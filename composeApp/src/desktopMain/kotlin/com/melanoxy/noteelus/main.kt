@@ -1,13 +1,27 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.melanoxy.noteelus.data.model.AppConfiguration
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 fun main() = application {
+
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Noteelus",
+        title = "Notee",
     ) {
-        App()
+        val windowState = rememberWindowState()
+        App(
+            appConfiguration = AppConfiguration(
+                windowSizeClass = calculateWindowSizeClass(),
+                screenWidthInDp = windowState.size.width,
+                screenHeightInDp = windowState.size.height
+            )
+        )
     }
+
 }

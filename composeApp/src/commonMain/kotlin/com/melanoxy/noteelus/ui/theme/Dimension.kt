@@ -1,0 +1,28 @@
+package com.melanoxy.noteelus.ui.theme
+
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// ---- PADDING ----
+val DefaultPadding = 4.dp
+val SmallPadding = 2.dp
+val MediumPadding = 8.dp
+val BigPadding = 24.dp
+
+// ---- TEXT ----
+val DefaultTextSize = 14.sp
+val SmallTextSize = 12.sp
+val BigTextSize = 24.sp
+
+// ---- SIZE ----
+val IconSize = 28.dp
+
+// ---- ELEVATION ----
+val DefaultElevation = 6.dp
+val PressedElevation = DefaultElevation * 2
+
+// ---- CORNER RADIUS ----
+val DefaultBorderSize = 2.dp
+val CornerShapeInSize = 8.dp
+val CornerShapeOutSize = CornerShapeInSize + DefaultBorderSize/2
+val CornerShapeMaxSize = 16.dp

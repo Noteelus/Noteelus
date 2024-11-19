@@ -1,0 +1,85 @@
+package com.melanoxy.noteelus.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// -- NOTEE COLOR
+
+val CoralOrangeColor = Color(0xFFff876f)
+val SteelBlueColor = Color(0xFF5a90cc)
+val OceanTealColor = Color(0xFF39A0AD)
+val StormGrayColor = Color(0xFF222021)
+val PureWhiteColor = Color(0xFFFFFFFF)
+val SnowWhiteColor = Color(0xFFfcfcfd)
+val ForestGreenColor = Color(0xFF74c579)
+val AquaGreenColor = Color(0xFF00d289)
+val PhoenixRedColor = Color(0xFFff5433)
+val SteelGrayColor = Color(0xFFcccccc)
+val SteamyGrayColor = Color(0xFFEEEEEE)
+val AmberGoldColor = Color(0xFFFFB949)
+val BlossomPinkColor = Color(0xFFff7fb4)
+val TwilightPurpleColor = Color(0xFFb2a8e4)
+val RoyalPurpleColor = Color(0xFFbf64ff)
+val ElectricBlueColor = Color(0xFF1985f6)
+val RavenBlackColor = Color(0xFF313131)
+
+// ---- LIGHT THEME ----
+val md_theme_light_primary = CoralOrangeColor
+val md_theme_light_onPrimary = PureWhiteColor
+val md_theme_light_primaryContainer = SnowWhiteColor
+val md_theme_light_onPrimaryContainer = RavenBlackColor
+val md_theme_light_secondary = ElectricBlueColor
+val md_theme_light_onSecondary = Color(0xFFFFFFFF)
+val md_theme_light_secondaryContainer = Color(0xFFFFD9E2)
+val md_theme_light_onSecondaryContainer = Color(0xFF2B151C)
+val md_theme_light_tertiary = AmberGoldColor
+val md_theme_light_onTertiary = Color(0xFFFFFFFF)
+val md_theme_light_tertiaryContainer = Color(0xFFFFDCC2)
+val md_theme_light_onTertiaryContainer = Color(0xFF2E1500)
+val md_theme_light_error = Color(0xFFBA1A1A)
+val md_theme_light_errorContainer = Color(0xFFFFDAD6)
+val md_theme_light_onError = Color(0xFFFFFFFF)
+val md_theme_light_onErrorContainer = Color(0xFF410002)
+val md_theme_light_background = RavenBlackColor
+val md_theme_light_onBackground = SteelGrayColor
+val md_theme_light_surface = SteamyGrayColor
+val md_theme_light_onSurface = RavenBlackColor
+val md_theme_light_surfaceVariant = Color(0xFFF2DDE2)
+val md_theme_light_onSurfaceVariant = Color(0xFF514347)
+val md_theme_light_outline = Color(0xFF837377)
+val md_theme_light_inverseOnSurface = Color(0xFFFAEEEF)
+val md_theme_light_inverseSurface = Color(0xFF352F30)
+val md_theme_light_inversePrimary = Color(0xFFFFB0C9)
+val md_theme_light_surfaceTint = Color(0xFF984062)
+val md_theme_light_outlineVariant = Color(0xFFD5C2C6)
+val md_theme_light_scrim = Color(0xFF000000)
+
+// ---- DARK THEME ----
+val md_theme_dark_primary = CoralOrangeColor
+val md_theme_dark_onPrimary = Color(0xFF5E1133)
+val md_theme_dark_primaryContainer = StormGrayColor
+val md_theme_dark_onPrimaryContainer = SteamyGrayColor
+val md_theme_dark_secondary = Color(0xFFE2BDC7)
+val md_theme_dark_onSecondary = Color(0xFF422931)
+val md_theme_dark_secondaryContainer = Color(0xFF5A3F47)
+val md_theme_dark_onSecondaryContainer = Color(0xFFFFD9E2)
+val md_theme_dark_tertiary = Color(0xFFEFBD94)
+val md_theme_dark_onTertiary = Color(0xFF48290C)
+val md_theme_dark_tertiaryContainer = Color(0xFF623F20)
+val md_theme_dark_onTertiaryContainer = Color(0xFFFFDCC2)
+val md_theme_dark_error = Color(0xFFFFB4AB)
+val md_theme_dark_errorContainer = Color(0xFF93000A)
+val md_theme_dark_onError = Color(0xFF690005)
+val md_theme_dark_onErrorContainer = Color(0xFFFFDAD6)
+val md_theme_dark_background = Color(0xFF1c1d1f)
+val md_theme_dark_onBackground = SteelGrayColor
+val md_theme_dark_surface = Color(0xFF201A1B)
+val md_theme_dark_onSurface = Color(0xFFEBE0E1)
+val md_theme_dark_surfaceVariant = Color(0xFF514347)
+val md_theme_dark_onSurfaceVariant = Color(0xFFD5C2C6)
+val md_theme_dark_outline = Color(0xFF9E8C90)
+val md_theme_dark_inverseOnSurface = Color(0xFF201A1B)
+val md_theme_dark_inverseSurface = Color(0xFFEBE0E1)
+val md_theme_dark_inversePrimary = Color(0xFF984062)
+val md_theme_dark_surfaceTint = Color(0xFFFFB0C9)
+val md_theme_dark_outlineVariant = Color(0xFF514347)
+val md_theme_dark_scrim = Color(0xFF000000)
