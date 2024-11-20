@@ -4,6 +4,10 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
+import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.navigation.Navigator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +26,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- PRIVATE MEMBERS ----
 
-    //private val editorParser = PrettifyParser()
-    //private val editorTheme = if(noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme
+    private val editorParser = PrettifyParser()
+    private val editorTheme = if(noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme
 
     val text = """
     # Big Title
@@ -41,16 +45,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
     /* strikethrough text */
     """.trimIndent()
 
-    /*private var annotatedString = parseCodeAsAnnotatedString(
+    private var annotatedString = parseCodeAsAnnotatedString(
         parser = editorParser,
         theme = editorTheme,
         lang = CodeLang.Notee,
         code = text
-    )*/
+    )
 
-    //private val editorTextValueMutableStateFlow = MutableStateFlow(TextFieldValue(annotatedString))
+    private val editorTextValueMutableStateFlow = MutableStateFlow(TextFieldValue(annotatedString))
 
-    //private val editorTextValueStateFlow = editorTextValueMutableStateFlow.asStateFlow()
+    private val editorTextValueStateFlow = editorTextValueMutableStateFlow.asStateFlow()
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
@@ -251,10 +255,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
     )*/
 
     // ---- SCREEN USE ----
-    /*val uiState = EditorUiState(
+    val uiState = EditorUiState(
         editorTextFieldValueStateFlow = editorTextValueStateFlow,
         toolbarItemList = MutableStateFlow(toolbarItems)
-    )*/
+    )
 
     fun onBack() {
 
@@ -281,7 +285,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     fun onEditorTextFieldValueChange(editorTextFieldValue: TextFieldValue) {
 
-      /*  annotatedString = parseCodeAsAnnotatedString(
+       annotatedString = parseCodeAsAnnotatedString(
             parser = editorParser,
             theme = editorTheme,
             lang = CodeLang.Notee,
@@ -290,7 +294,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         editorTextValueMutableStateFlow.value = editorTextFieldValue.copy(
             annotatedString = annotatedString
-        )*/
+        )
 
     }
 
