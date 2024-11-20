@@ -1,0 +1,39 @@
+<resources>
+
+    <!-- History Operations -->
+    <string name="toolbar_undo">Annuler</string>
+    <string name="toolbar_redo">Rétablir</string>
+
+    <!-- Basic Text Formatting -->
+    <string name="toolbar_bold">Gras</string>
+    <string name="toolbar_italic">Italique</string>
+    <string name="toolbar_underline">Souligné</string>
+    <string name="toolbar_strikethrough">Barré</string>
+    <string name="toolbar_remove_syntax">Effacer syntaxe</string>
+
+    <!-- Text Styling -->
+    <string name="toolbar_text_color">Couleur Texte</string>
+    <string name="toolbar_color_red">Rouge</string>
+    <string name="toolbar_color_green">Vert</string>
+    <string name="toolbar_color_blue">Bleu</string>
+    <string name="toolbar_highlight_color">Surligner</string>
+
+    <!-- Structure & Hierarchy -->
+    <string name="toolbar_text_size">Taille du texte</string>
+    <string name="toolbar_heading_normal">Normal</string>
+    <string name="toolbar_heading_1">Grand titre</string>
+    <string name="toolbar_heading_2">Titre moyen</string>
+    <string name="toolbar_heading_3">Titre</string>
+    <string name="toolbar_blockquote">Citation</string>
+    <string name="toolbar_checkbox">Case à cocher</string>
+    <string name="toolbar_collapsed_section">Section réduite</string>
+
+    <!-- Rich Content -->
+    <string name="toolbar_media">Média</string>
+    <string name="toolbar_code">Code</string>
+    <string name="toolbar_graph">Graphique</string>
+    <string name="toolbar_table">Tableau</string>
+
+    <!-- Special Operations -->
+    <string name="toolbar_join_file">Fichier joint</string>
+</resources>

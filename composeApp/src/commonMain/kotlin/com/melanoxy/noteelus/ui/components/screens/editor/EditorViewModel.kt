@@ -8,10 +8,60 @@ import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
+import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.components.navigation.Navigator
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowForward
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Bold
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Checkbox
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorFilter
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.toolbar_blockquote
+import noteelus.composeapp.generated.resources.toolbar_bold
+import noteelus.composeapp.generated.resources.toolbar_checkbox
+import noteelus.composeapp.generated.resources.toolbar_code
+import noteelus.composeapp.generated.resources.toolbar_collapsed_section
+import noteelus.composeapp.generated.resources.toolbar_color_blue
+import noteelus.composeapp.generated.resources.toolbar_color_green
+import noteelus.composeapp.generated.resources.toolbar_color_red
+import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_heading_1
+import noteelus.composeapp.generated.resources.toolbar_heading_2
+import noteelus.composeapp.generated.resources.toolbar_heading_3
+import noteelus.composeapp.generated.resources.toolbar_heading_normal
+import noteelus.composeapp.generated.resources.toolbar_highlight_color
+import noteelus.composeapp.generated.resources.toolbar_italic
+import noteelus.composeapp.generated.resources.toolbar_join_file
+import noteelus.composeapp.generated.resources.toolbar_media
+import noteelus.composeapp.generated.resources.toolbar_redo
+import noteelus.composeapp.generated.resources.toolbar_remove_syntax
+import noteelus.composeapp.generated.resources.toolbar_table
+import noteelus.composeapp.generated.resources.toolbar_text_color
+import noteelus.composeapp.generated.resources.toolbar_text_size
+import noteelus.composeapp.generated.resources.toolbar_underline
+import noteelus.composeapp.generated.resources.toolbar_undo
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -59,15 +109,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
-    private val toolbarItems = emptyList<ToolbarItem>() /*listOf(
+    private val toolbarItems = listOf(
 
         ToolbarItem(
-            icon = NoteeIconPack.ArrowBack,
+            icon = ToolbarIconPack.ArrowBack,
             labelResourceId = Res.string.toolbar_undo,
             action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.ArrowForward,
+            icon = ToolbarIconPack.ArrowForward,
             labelResourceId = Res.string.toolbar_redo,
             action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) }
         ),
@@ -75,22 +125,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
             isSpacer = true
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Bold,
+            icon = ToolbarIconPack.Bold,
             labelResourceId = Res.string.toolbar_bold,
             action = { onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Italic,
+            icon = ToolbarIconPack.Italic,
             labelResourceId = Res.string.toolbar_italic,
             action = { onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Underline,
+            icon = ToolbarIconPack.Underline,
             labelResourceId = Res.string.toolbar_underline,
             action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Eraser,
+            icon = ToolbarIconPack.Eraser,
             labelResourceId = Res.string.toolbar_remove_syntax,
             action = { onToolbarItemAction(ToolbarItemAction.OnRemoveSyntaxClicked) }
         ),
@@ -98,11 +148,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             isSpacer = true
         ),
         ToolbarItem(
-            icon = NoteeIconPack.ColorFilter,
+            icon = ToolbarIconPack.ColorFilter,
             labelResourceId = Res.string.toolbar_text_color,
             dropdownItems = listOf(
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = PhoenixRedColor,
                     labelResourceId = Res.string.toolbar_color_red,
                     action = {
@@ -114,7 +164,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     }
                 ),
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ForestGreenColor,
                     labelResourceId = Res.string.toolbar_color_green,
                     action = {
@@ -126,7 +176,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     }
                 ),
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ElectricBlueColor,
                     labelResourceId = Res.string.toolbar_color_blue,
                     action = {
@@ -140,11 +190,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             )
         ),
         ToolbarItem(
-            icon = NoteeIconPack.ColorSwatch,
+            icon = ToolbarIconPack.ColorSwatch,
             labelResourceId = Res.string.toolbar_highlight_color,
             dropdownItems = listOf(
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = PhoenixRedColor,
                     labelResourceId = Res.string.toolbar_color_red,
                     action = {
@@ -156,7 +206,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     }
                 ),
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ForestGreenColor,
                     labelResourceId = Res.string.toolbar_color_green,
                     action = {
@@ -168,7 +218,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     }
                 ),
                 DropDownItem(
-                    icon = NoteeIconPack.InnerShadowBottomLeft,
+                    icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ElectricBlueColor,
                     labelResourceId = Res.string.toolbar_color_blue,
                     action = {
@@ -185,7 +235,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             isSpacer = true
         ),
         ToolbarItem(
-            icon = NoteeIconPack.TextSize,
+            icon = ToolbarIconPack.TextSize,
             labelResourceId = Res.string.toolbar_text_size,
             dropdownItems = listOf(
                 DropDownItem(
@@ -207,17 +257,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
             )
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Blockquote,
+            icon = ToolbarIconPack.Blockquote,
             labelResourceId = Res.string.toolbar_blockquote,
             action = { onToolbarItemAction(ToolbarItemAction.OnBlockquoteButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Checkbox,
+            icon = ToolbarIconPack.Checkbox,
             labelResourceId = Res.string.toolbar_checkbox,
             action = { onToolbarItemAction(ToolbarItemAction.OnCheckBoxButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.SourceCode,
+            icon = ToolbarIconPack.SourceCode,
             labelResourceId = Res.string.toolbar_collapsed_section,
             action = { onToolbarItemAction(ToolbarItemAction.OnCollapsedSectionButtonClicked) }
         ),
@@ -225,22 +275,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
             isSpacer = true
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Polaroid,
+            icon = ToolbarIconPack.Polaroid,
             labelResourceId = Res.string.toolbar_media,
             action = { onToolbarItemAction(ToolbarItemAction.OnMediaButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Prompt,
+            icon = ToolbarIconPack.Prompt,
             labelResourceId = Res.string.toolbar_code,
             action = { onToolbarItemAction(ToolbarItemAction.OnCodeButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.ChartDots,
+            icon = ToolbarIconPack.ChartDots,
             labelResourceId = Res.string.toolbar_graph,
             action = { onToolbarItemAction(ToolbarItemAction.OnGraphButtonClicked) }
         ),
         ToolbarItem(
-            icon = NoteeIconPack.TableRow,
+            icon = ToolbarIconPack.TableRow,
             labelResourceId = Res.string.toolbar_table,
             action = { onToolbarItemAction(ToolbarItemAction.OnTableButtonClicked) }
         ),
@@ -248,11 +298,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             isSpacer = true
         ),
         ToolbarItem(
-            icon = NoteeIconPack.Paperclip,
+            icon = ToolbarIconPack.Paperclip,
             labelResourceId = Res.string.toolbar_join_file,
             action = { onToolbarItemAction(ToolbarItemAction.OnJoinFileButtonClicked) }
         ),
-    )*/
+    )
 
     // ---- SCREEN USE ----
     val uiState = EditorUiState(
@@ -298,7 +348,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
-    /*private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
+    private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
 
         when (toolbarItemAction) {
             else -> {
@@ -310,7 +360,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
         }
 
-    }*/
+    }
 
 
     //Inserts symbols at specified range in text

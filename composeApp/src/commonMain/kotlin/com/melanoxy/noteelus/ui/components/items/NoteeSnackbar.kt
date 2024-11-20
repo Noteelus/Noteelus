@@ -98,7 +98,7 @@ fun CustomSnackbar(
 
                /* Icon(
                     modifier = Modifier.padding(end = MediumPadding),
-                    imageVector = NoteeIconPack.AlertSquare,
+                    imageVector = ToolbarIconPack.AlertSquare,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary
                 )*/

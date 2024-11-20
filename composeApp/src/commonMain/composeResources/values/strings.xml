@@ -1,0 +1,41 @@
+<resources>
+    <string name="app_name" translatable="false">Notee</string>
+
+    <!-- History Operations -->
+    <string name="toolbar_undo">Undo</string>
+    <string name="toolbar_redo">Redo</string>
+
+    <!-- Basic Text Formatting -->
+    <string name="toolbar_bold">Bold</string>
+    <string name="toolbar_italic">Italic</string>
+    <string name="toolbar_underline">Underline</string>
+    <string name="toolbar_strikethrough">Strikethrough</string>
+    <string name="toolbar_remove_syntax">Clear Formatting</string>
+
+    <!-- Text Styling -->
+    <string name="toolbar_text_color">Text Color</string>
+    <string name="toolbar_color_red">Red</string>
+    <string name="toolbar_color_green">Green</string>
+    <string name="toolbar_color_blue">Blue</string>
+    <string name="toolbar_highlight_color">Highlight Color</string>
+
+    <!-- Structure & Hierarchy -->
+    <string name="toolbar_text_size">Text Size</string>
+    <string name="toolbar_heading_normal">Normal</string>
+    <string name="toolbar_heading_1">Big Title</string>
+    <string name="toolbar_heading_2">Medium Title</string>
+    <string name="toolbar_heading_3">Default title</string>
+    <string name="toolbar_blockquote">Quote</string>
+    <string name="toolbar_checkbox">Checkbox</string>
+    <string name="toolbar_collapsed_section">Collapsible Section</string>
+
+    <!-- Rich Content -->
+    <string name="toolbar_media">Media</string>
+    <string name="toolbar_code">Code</string>
+    <string name="toolbar_graph">Graph</string>
+    <string name="toolbar_table">Table</string>
+
+    <!-- Special Operations -->
+    <string name="toolbar_join_file">File</string>
+
+</resources>
