@@ -6,8 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.melanoxy.noteelus.ui.components.screens.editor.EditorRoute
-import com.melanoxy.noteelus.ui.components.screens.space.SpaceRoute
+import com.melanoxy.noteelus.ui.screens.editor.EditorRoute
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.NoteeMainRoute
+import com.melanoxy.noteelus.ui.screens.space.SpaceRoute
 
 import kotlinx.coroutines.flow.collectLatest
 
@@ -39,6 +40,10 @@ fun AppNavigation(
 
         composable(NoteeScreen.Editor.route){
             EditorRoute()
+        }
+
+        composable(NoteeScreen.Main.route){
+            NoteeMainRoute()
         }
 
     }

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.screens.space
+package com.melanoxy.noteelus.ui.screens.space
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +21,7 @@ class SpaceViewModel : ViewModel(), KoinComponent {
         //noteeManager.triggerCogTelSnackBar("to be continue")
 
         viewModelScope.launch {
-            navigator.navigateTo(NoteeScreen.Editor.route)
+            navigator.navigateTo(NoteeScreen.Main.route)
         }
     }
 

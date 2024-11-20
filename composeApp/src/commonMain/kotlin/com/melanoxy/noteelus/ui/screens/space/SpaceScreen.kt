@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.screens.space
+package com.melanoxy.noteelus.ui.screens.space
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.Button

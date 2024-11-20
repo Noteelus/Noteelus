@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.screens.space
+package com.melanoxy.noteelus.ui.screens.space
 
 data class SpaceUiState(
     val title: String = "First Screen",

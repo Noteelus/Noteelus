@@ -1,8 +1,8 @@
-package com.melanoxy.noteelus.ui.components.screens.space
+package com.melanoxy.noteelus.ui.screens.space
 
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.ui.components.screens.space.SpaceScreen
-import com.melanoxy.noteelus.ui.components.screens.space.SpaceViewModel
+import com.melanoxy.noteelus.ui.screens.space.SpaceScreen
+import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable

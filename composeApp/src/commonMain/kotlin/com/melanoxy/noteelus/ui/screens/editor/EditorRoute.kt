@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.screens.editor
+package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.Composable
 import org.koin.compose.viewmodel.koinViewModel
