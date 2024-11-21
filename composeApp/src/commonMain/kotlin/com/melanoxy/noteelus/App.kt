@@ -1,11 +1,9 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.MaterialTheme
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -78,12 +76,12 @@ fun App(
                             }
                         )
                     },
-                    contentWindowInsets = WindowInsets.ime, // resize on software keyboard open/close
+                    //contentWindowInsets = WindowInsets.ime, // resize on software keyboard open/close
                 ){
                         contentPadding ->
 
                     AppNavigation(
-                        modifier = Modifier.padding(contentPadding),
+                        modifier = Modifier.padding(contentPadding).safeDrawingPadding(), //status/nav bar/software keyboard avoidance
                         navigator = navigator
                     )
 

@@ -1,8 +1,8 @@
 [versions]
 agp = "8.5.2"
-android-compileSdk = "34"
+android-compileSdk = "35"
 android-minSdk = "24"
-android-targetSdk = "34"
+android-targetSdk = "35"
 androidx-activityCompose = "1.9.3"
 androidx-appcompat = "1.7.0"
 androidx-constraintlayout = "2.1.4"
@@ -17,6 +17,7 @@ kotlin = "2.0.21"
 kotlinx-coroutines = "1.9.0"
 koin = "4.0.0" # https://insert-koin.io/docs/reference/koin-mp/kmp/
 navigation-compose = "2.7.0-alpha07" #https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-navigation-routing.html#setup
+compose-foundation = "1.8.0-alpha06" # https://developer.android.com/jetpack/androidx/releases/compose-foundation?hl=fr#1.7.5
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -44,6 +45,9 @@ navigation-compose = { group = "org.jetbrains.androidx.navigation", name = "navi
 compose-material3-window-size = { module = "org.jetbrains.compose.material3:material3-window-size-class", version.ref = "compose-multiplatform" }
 # splitpane
 compose-splitpane = { module = "org.jetbrains.compose.components:components-splitpane-desktop", version.ref = "compose-multiplatform" }
+# compose fondation
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose-foundation" }
+compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "compose-foundation" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

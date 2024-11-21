@@ -36,10 +36,13 @@ kotlin {
         androidMain.dependencies {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
+            // Compose foundation
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.foundation.layout)
         }
         commonMain.dependencies {
             implementation(compose.runtime)
-            implementation(compose.foundation)
+            //implementation(compose.foundation)
             implementation(compose.material)
             implementation(compose.material3)
             implementation(compose.ui)
@@ -57,11 +60,17 @@ kotlin {
             implementation(libs.compose.material3.window.size)
         }
         desktopMain.dependencies {
+            implementation(compose.foundation)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             // Splitpane
             implementation(libs.compose.splitpane)
         }
+        iosMain.dependencies{
+            implementation(compose.foundation)
+        }
+
+
     }
 }
 
