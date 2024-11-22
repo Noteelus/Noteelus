@@ -5,17 +5,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,7 +85,6 @@ actual fun TwoPaneLayout(
 
             ) {
                 val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
-                //var index by rememberSaveable { mutableIntStateOf(0) }
 
                 SwitchPaneContent(
                     modifier = Modifier.weight(1f),
@@ -95,7 +94,16 @@ actual fun TwoPaneLayout(
                     onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected
                 )
 
-                actionBar.invoke()
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+
+                ){
+
+                    actionBar.invoke()
+
+                }
+
+
 
             }
 

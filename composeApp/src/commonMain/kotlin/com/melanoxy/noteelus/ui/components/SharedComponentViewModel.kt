@@ -32,7 +32,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
     val twoPaneLayoutUiState= TwoPaneLayoutUiState(
-        splitPosition = 0.3f,
+        splitPosition = 0.8f,
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,

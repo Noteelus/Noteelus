@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
@@ -151,6 +153,7 @@ private fun ToolbarIcon(
 
         Box(
             modifier = Modifier.size(if (item.isSpacer) IconSize * 0.4f else IconSize)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
                     color = if (item.isSpacer) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else if (isHovered || isExpanded) MaterialTheme.colorScheme.primary else Color.LightGray.copy(
                         alpha = 0.2f

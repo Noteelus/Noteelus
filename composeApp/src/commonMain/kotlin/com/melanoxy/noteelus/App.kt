@@ -1,15 +1,21 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.Card
 import androidx.compose.material.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -19,6 +25,7 @@ import com.melanoxy.noteelus.di.viewModelModule
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.components.navigation.Navigator
+import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -65,6 +72,25 @@ fun App(
                 noteeManager.setSnackbarHostState(snackbarHostState)
 
                 Scaffold(
+                    modifier = Modifier,
+                    topBar = {
+                        /*if (getPlatform().platformCategory == PlatformCategory.DESKTOP) Row(
+                            Modifier
+                                .padding(horizontal = BigPadding)
+                                .height(25.dp)
+                        ) {
+
+                            Card(
+                                modifier = Modifier.fillMaxSize(),
+                                elevation = 8.dp,
+                                //backgroundColor = MaterialTheme.colorScheme.onBackground,
+
+                            ) { }
+
+
+                        }*/
+                    },
+                    backgroundColor =MaterialTheme.colorScheme.secondaryContainer, //Color( 0xFFebebeb),//MaterialTheme.colorScheme.onPrimary,
                     snackbarHost = {
                         SnackbarHost(hostState = snackbarHostState,
                             modifier = Modifier.fillMaxSize(),
@@ -73,7 +99,7 @@ fun App(
                             })
                     },
 
-                ) { contentPadding ->
+                    ) { contentPadding ->
 
                     AppNavigation(
                         modifier = Modifier.padding(contentPadding)

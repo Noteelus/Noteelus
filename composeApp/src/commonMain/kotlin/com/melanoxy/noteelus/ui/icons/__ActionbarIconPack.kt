@@ -1,19 +1,21 @@
 package com.melanoxy.noteelus.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowBarLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowBarRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
 import kotlin.collections.List as ____KtList
 
 public object ActionbarIconPack
 
-private var __ActionbarIconPack: ____KtList<ImageVector>? = null
+private var __Actionbar: ____KtList<ImageVector>? = null
 
-public val ActionbarIconPack.ActionbarIconPack: ____KtList<ImageVector>
+public val ActionbarIconPack.Actionbar: ____KtList<ImageVector>
   get() {
-    if (__ActionbarIconPack != null) {
-      return __ActionbarIconPack!!
+    if (__Actionbar != null) {
+      return __Actionbar!!
     }
-    __ActionbarIconPack= listOf(Transfer, Menu2)
-    return __ActionbarIconPack!!
+    __Actionbar= listOf(Transfer, Menu2, ArrowBarLeft, ArrowBarRight)
+    return __Actionbar!!
   }

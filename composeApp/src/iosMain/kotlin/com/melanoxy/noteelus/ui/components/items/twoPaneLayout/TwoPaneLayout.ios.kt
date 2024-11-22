@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
@@ -78,11 +81,8 @@ actual fun TwoPaneLayout(
         },
         content = {
 
-            Column(
-                //modifier = modifier
-            ) {
+            Column {
                 val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
-                //var index by rememberSaveable { mutableIntStateOf(0) }
 
                 SwitchPaneContent(
                     modifier = Modifier.weight(1f),
@@ -92,7 +92,14 @@ actual fun TwoPaneLayout(
                     onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected
                 )
 
-                actionBar.invoke()
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+
+                ) {
+
+                    actionBar.invoke()
+
+                }
 
             }
 

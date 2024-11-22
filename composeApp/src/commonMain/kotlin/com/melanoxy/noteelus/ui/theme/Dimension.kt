@@ -16,6 +16,7 @@ val BigTextSize = 24.sp
 
 // ---- SIZE ----
 val IconSize = 28.dp
+val ActionBarSize = 50.dp
 
 // ---- ELEVATION ----
 val DefaultElevation = 6.dp
@@ -23,6 +24,7 @@ val PressedElevation = DefaultElevation * 2
 
 // ---- CORNER RADIUS ----
 val DefaultBorderSize = 2.dp
+val CornerShapeMinSize = 4.dp
 val CornerShapeInSize = 8.dp
 val CornerShapeOutSize = CornerShapeInSize + DefaultBorderSize/2
 val CornerShapeMaxSize = 16.dp

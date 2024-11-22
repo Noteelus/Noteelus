@@ -13,8 +13,11 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "Notee",
+        //undecorated = true,
     ) {
+
         val windowState = rememberWindowState()
+
         App(
             appConfiguration = AppConfiguration(
                 windowSizeClass = calculateWindowSizeClass(),
@@ -22,6 +25,7 @@ fun main() = application {
                 screenHeightInDp = windowState.size.height
             )
         )
+
     }
 
 }

@@ -7,12 +7,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.inter_regular
+import noteelus.composeapp.generated.resources.inter_semi_bold
 import noteelus.composeapp.generated.resources.jetbrains_mono_regular
-import noteelus.composeapp.generated.resources.roboto_regular
 import org.jetbrains.compose.resources.Font
 
-// ---- FONT ----
+/*
 
+FontWeight.Thin       // W100
+FontWeight.ExtraLight // W200
+FontWeight.Light      // W300
+FontWeight.Normal     // W400
+FontWeight.Medium     // W500
+FontWeight.SemiBold   // W600
+FontWeight.Bold       // W700
+FontWeight.ExtraBold  // W800
+FontWeight.Black      // W900
+
+*/
+
+// ---- FONT ----
 
 @Composable
 fun EditorFontFamily() = FontFamily(
@@ -24,10 +38,9 @@ fun EditorFontFamily() = FontFamily(
 
 @Composable
 fun NoteeFontFamily() = FontFamily(
-    Font(
-        resource = Res.font.roboto_regular,
-        weight = FontWeight.Bold
-    )
+    Font(Res.font.inter_regular),
+    Font(Res.font.inter_semi_bold,FontWeight.SemiBold),
+    Font(Res.font.jetbrains_mono_regular,FontWeight.Normal)
 )
 
 
@@ -55,4 +68,13 @@ fun EditorStyle() = TextStyle(
     lineHeightStyle = LineHeightStyle(
         alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None
     )
+)
+
+@Composable
+fun NoteeStyle() = TextStyle(
+    fontSize = DefaultTextSize,
+    fontFamily =  NoteeFontFamily(),//FontFamily.Monospace,
+    fontWeight = FontWeight.SemiBold,
+    lineHeight = DefaultTextSize * 1.2,
+
 )

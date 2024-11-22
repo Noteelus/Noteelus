@@ -1,0 +1,98 @@
+package com.melanoxy.noteelus.ui.components.items.actionBar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.utils.RoundedCutoutShape
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
+import com.melanoxy.noteelus.ui.theme.ActionBarSize
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+
+@Composable
+fun MobileActionBar(
+    modifier: Modifier,
+    onActionClick: (ActionBarAction) -> Unit
+) {
+
+
+    BoxWithConstraints(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.background)
+            .padding(DefaultPadding)
+    ) {
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCutoutShape())
+                .background(MaterialTheme.colorScheme.onBackground)
+        )
+
+
+        Icon(
+            ActionbarIconPack.Transfer,
+            contentDescription = "tt",
+            modifier = Modifier
+                .padding(end = maxWidth * 0.02f)
+                .padding(bottom = maxHeight - maxHeight * 0.65f + DefaultPadding, top = 2.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                .align(Alignment.TopEnd)
+                .height(maxHeight * 0.65f)
+                .width(maxWidth * 0.25f)
+                .padding(1.dp)
+                .clickable {
+                    onActionClick(ActionBarAction.OnToggleSwitchViewButtonClicked)
+                },
+            tint = MaterialTheme.colorScheme.onPrimary
+        )
+
+
+        Box(
+            modifier = Modifier
+                .padding(DefaultPadding)
+                .clip(RoundedCornerShape(4.dp))
+                .align(Alignment.TopStart)
+                .aspectRatio(1f)
+                .wrapContentSize()
+                .clickable {
+                    onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                }
+        ) {
+
+            Icon(
+                ActionbarIconPack.Menu2,
+                contentDescription = "tt",
+                modifier = Modifier.size(ActionBarSize).offset(x = 2.dp, y = 2.dp),
+                tint = MaterialTheme.colorScheme.background.copy(alpha = 0.1f)
+            )
+
+            Icon(
+                ActionbarIconPack.Menu2,
+                contentDescription = "tt",
+                modifier = Modifier.size(ActionBarSize),
+                tint = MaterialTheme.colorScheme.background//if (isHovered || isExpanded) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
+            )
+
+        }
+
+    }
+}

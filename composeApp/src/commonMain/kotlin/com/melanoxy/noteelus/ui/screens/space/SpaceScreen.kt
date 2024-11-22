@@ -7,6 +7,8 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -26,7 +28,10 @@ fun SpaceScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Button(onClick = onNavigateToSecond) {
+        Button(
+            onClick = onNavigateToSecond,
+            modifier = Modifier
+        ) {
             Text("Go to Second Screen")
         }
     }
