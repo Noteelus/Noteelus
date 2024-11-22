@@ -54,11 +54,12 @@ fun ActionBar(
             contentDescription = "tt",
             modifier = Modifier
                 .padding(end = maxWidth * 0.02f)
-                .padding(bottom = maxHeight - 20.dp + DefaultPadding)
+                .padding(bottom = maxHeight - maxHeight * 0.65f + DefaultPadding, top = 2.dp)
                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
                 .align(Alignment.TopEnd)
-                .height(20.dp)
+                .height(maxHeight * 0.65f)
                 .width(maxWidth * 0.25f)
+                .padding(1.dp)
                 .clickable {
                     onActionClick(ActionBarAction.OnToggleSwitchViewButtonClicked)
                 }

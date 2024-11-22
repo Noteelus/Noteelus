@@ -49,21 +49,21 @@ class RoundedCutoutShape(private val cornerRadius: Float = 16f) : Shape {
                 )
 
                 // Vertical line down
-                lineTo(cutoutX, size.height / 2f - cornerRadius)
+                lineTo(cutoutX, size.height / 1.4f - cornerRadius)
 
                 // Cutout bottom corner
                 quadraticTo(
-                    cutoutX, size.height / 2f,
-                    cutoutX + cornerRadius, size.height / 2f
+                    cutoutX, size.height / 1.4f,
+                    cutoutX + cornerRadius, size.height / 1.4f
                 )
 
                 // Horizontal line to right edge
-                lineTo(size.width - cornerRadius, size.height / 2f)
+                lineTo(size.width - cornerRadius, size.height / 1.4f)
 
                 // Right curve
                 quadraticTo(
-                    size.width, size.height / 2f,
-                    size.width, size.height / 2f + cornerRadius
+                    size.width, size.height / 1.4f,
+                    size.width, size.height / 1.4f + cornerRadius
                 )
 
                 // Right side vertical

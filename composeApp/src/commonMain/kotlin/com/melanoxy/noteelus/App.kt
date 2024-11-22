@@ -40,6 +40,7 @@ fun App(
 
             val navigator = LocalKoinScope.current.get<Navigator>()
             val noteeManager = LocalKoinScope.current.get<NoteeManager>()
+
             snackbarHostState = remember { SnackbarHostState() }
 
             // ---- GLOBAL EVENTS ----
@@ -47,8 +48,7 @@ fun App(
             val scope = rememberCoroutineScope()
 
             ObserveAsEvents(
-                flow = noteeManager.eventFlow,
-                snackbarHostState
+                flow = noteeManager.eventFlow, snackbarHostState
             ) { noteeEvent ->
 
                 observeEvent(noteeEvent, scope)
@@ -62,26 +62,22 @@ fun App(
                 darkTheme = isSystemOnDarkMode
             ) {
 
-
                 noteeManager.setSnackbarHostState(snackbarHostState)
-
 
                 Scaffold(
                     snackbarHost = {
-                        SnackbarHost(
-                            hostState = snackbarHostState,
+                        SnackbarHost(hostState = snackbarHostState,
                             modifier = Modifier.fillMaxSize(),
                             snackbar = { snackBarData ->
                                 NoteeSnackbar(snackBarData)
-                            }
-                        )
+                            })
                     },
-                    //contentWindowInsets = WindowInsets.ime, // resize on software keyboard open/close
-                ){
-                        contentPadding ->
+
+                ) { contentPadding ->
 
                     AppNavigation(
-                        modifier = Modifier.padding(contentPadding).safeDrawingPadding(), //status/nav bar/software keyboard avoidance
+                        modifier = Modifier.padding(contentPadding)
+                            .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
                         navigator = navigator
                     )
 
@@ -96,10 +92,8 @@ fun App(
 }
 
 
-
 private fun observeEvent(
-    noteeEvent: NoteeEvent,
-    scope: CoroutineScope
+    noteeEvent: NoteeEvent, scope: CoroutineScope
 ) {
     when (noteeEvent) {
 
@@ -111,9 +105,7 @@ private fun observeEvent(
                 snackbarHostState.currentSnackbarData?.dismiss()
 
                 val actionToPerformed = snackbarHostState.showSnackbar(
-                    message = noteeEvent.messageNativeText,
-                    duration = SnackbarDuration.Short
-                    /*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
+                    message = noteeEvent.messageNativeText, duration = SnackbarDuration.Short/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
                                 this@RootActivity
                             )
                                 .toString(),
