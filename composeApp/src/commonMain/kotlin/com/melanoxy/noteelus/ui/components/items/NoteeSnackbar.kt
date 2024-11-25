@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.utils.brighten
+import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -76,7 +77,7 @@ fun CustomSnackbar(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primary.brighten(0.1f),
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = DefaultElevation),
+        elevation = CardDefaults.cardElevation(defaultElevation =  BigElevation ),
     ) {
 
         Card(

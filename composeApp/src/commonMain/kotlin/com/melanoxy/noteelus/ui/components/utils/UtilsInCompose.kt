@@ -1,10 +1,17 @@
 package com.melanoxy.noteelus.ui.components.utils
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 
@@ -14,6 +21,24 @@ fun Color.brighten(factor: Float): Color {
         green = (green + (1 - green) * factor).coerceIn(0f, 1f),
         blue = (blue + (1 - blue) * factor).coerceIn(0f, 1f),
         alpha = alpha
+    )
+}
+
+fun Modifier.clickable(
+    interactionSource: MutableInteractionSource? = null,
+    enabled: Boolean = true,
+    showRipple: Boolean = false,
+    onClickLabel: String? = null,
+    role: Role? = null,
+    onClick: () -> Unit,
+): Modifier = composed {
+    clickable(
+        interactionSource = interactionSource ?: remember { MutableInteractionSource() },
+        indication = if (showRipple) LocalIndication.current else null,
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        role = role,
+        onClick = onClick,
     )
 }
 

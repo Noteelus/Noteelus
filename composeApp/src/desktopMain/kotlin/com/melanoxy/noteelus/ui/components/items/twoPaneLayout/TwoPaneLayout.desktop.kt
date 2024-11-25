@@ -114,15 +114,11 @@ actual fun TwoPaneLayout(
 
     Row(
         modifier = modifier
-            .padding(top = BigPadding, bottom = DefaultPadding)
-            .padding(
-                horizontal = DefaultPadding,
-                //vertical = BigPadding
-            ),
+            .padding(DefaultPadding)
     ) {
 
         Box(
-            modifier = Modifier.wrapContentSize()
+            modifier = Modifier.wrapContentSize().padding(end = DefaultPadding),
         ) {
             actionBar()
         }
@@ -133,7 +129,7 @@ actual fun TwoPaneLayout(
         ) {
 
         HorizontalSplitPane(
-            modifier = Modifier.weight(1f)/*.padding(bottom = BigPadding)*/,
+            modifier = Modifier.weight(1f),
             splitPaneState = splitPaneState
         ) {
 
@@ -149,9 +145,7 @@ actual fun TwoPaneLayout(
 
                 visiblePart {
                     Box(
-                        modifier = Modifier.width(20.dp).fillMaxHeight()/*.background(
-                            if (isHovered) Color.Red else Color.Blue
-                        )*/
+                        modifier = Modifier.width(20.dp).fillMaxHeight()
                     )
                 }
 
@@ -165,10 +159,7 @@ actual fun TwoPaneLayout(
                             .fillMaxHeight()
                             .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
                             .hoverable(interactionSource)
-                            .markAsHandle() // Important: This makes the handle draggable
                             .cursorForHorizontalResize()
-
-
                     ) {
                         // Drag indicators
                         Column(
@@ -179,7 +170,9 @@ actual fun TwoPaneLayout(
                                     colorAnimated,
                                     RoundedCornerShape(4.dp)
                                 )
-                                .align(Alignment.Center),
+                                .align(Alignment.Center)
+                                .markAsHandle() // Important: This makes the handle draggable
+                            ,
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -190,8 +183,6 @@ actual fun TwoPaneLayout(
                                     modifier = Modifier
                                         .height(8.dp)
                                         .width(4.dp)
-
-                                        //.padding(vertical = 4.dp)
                                         .background(
                                         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
                                         RoundedCornerShape(4.dp)
@@ -199,13 +190,6 @@ actual fun TwoPaneLayout(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                             }
-
-                            /*Icon(
-                                Icons.Default.MoreVert,
-                                "More options",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                            )*/
 
                         }
 

@@ -44,13 +44,13 @@ fun MobileActionBar(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCutoutShape())
-                .background(MaterialTheme.colorScheme.onBackground)
+                .background(MaterialTheme.colorScheme.tertiaryContainer)
         )
 
 
         Icon(
             ActionbarIconPack.Transfer,
-            contentDescription = "tt",
+            contentDescription = "switchViewIcon",
             modifier = Modifier
                 .padding(end = maxWidth * 0.02f)
                 .padding(bottom = maxHeight - maxHeight * 0.65f + DefaultPadding, top = 2.dp)
