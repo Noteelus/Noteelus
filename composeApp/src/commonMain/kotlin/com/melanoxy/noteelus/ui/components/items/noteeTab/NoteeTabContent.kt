@@ -1,0 +1,72 @@
+package com.melanoxy.noteelus.ui.components.items.noteeTab
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.SmallPadding
+
+@Composable
+fun NoteeTabContent(
+    modifier: Modifier = Modifier,
+    noteeTabUiState: NoteeTabUiState
+) {
+
+    val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+
+    val selectedTabIndex by remember {
+        derivedStateOf {
+            tabs.indexOfFirst { it.selected }
+        }
+    }
+
+    Row(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = SmallPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        NoteeTabRow(
+            selectedIndex = selectedTabIndex,
+            accentColor = MaterialTheme.colorScheme.secondary,
+            modifier = modifier.weight(1f)
+        ) {
+
+            tabs.forEachIndexed { index, noteTabStateItem ->
+
+                NoteeTab(
+                    selected = selectedTabIndex == index,
+                    onClick = { noteeTabUiState.onTabClick(index) },
+                    selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+
+                    Text(
+                        text = noteTabStateItem.title,
+                        modifier = Modifier
+                            .wrapContentSize()
+                            .padding(bottom = SmallPadding)
+                            .padding(horizontal = DefaultPadding)
+                    )
+
+                }
+
+            }
+        }
+
+        AdditionalTabOption(
+            onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction
+        )
+
+    }
+
+}

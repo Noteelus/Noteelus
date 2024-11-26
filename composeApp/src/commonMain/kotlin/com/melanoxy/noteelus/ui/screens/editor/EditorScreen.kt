@@ -12,27 +12,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 
 @Composable
 fun EditorScreen(
-    uiState: EditorUiState,
+    editorUiState: EditorUiState,
     onEditorTextFieldValueChange:(TextFieldValue) -> Unit,
 ) {
 
-    val editorTextFieldValue by uiState.editorTextFieldValueStateFlow.collectAsStateWithLifecycle()
-    val toolbarItemList by uiState.toolbarItemList.collectAsStateWithLifecycle()
+    val editorTextFieldValue by editorUiState.editorTextFieldValueStateFlow.collectAsStateWithLifecycle()
+    val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
 
 
     Column(
-        modifier = Modifier
-            //.padding(bottom = animatedHeight.dp)
+        modifier = Modifier.padding(top = SmallPadding)
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.primaryContainer)
 
     ) {
+
+        NoteeTabContent(
+            modifier = Modifier,
+            noteeTabUiState = editorUiState.noteeTabUiState
+        )
 
         TextFieldWithLineCount(
             modifier = Modifier

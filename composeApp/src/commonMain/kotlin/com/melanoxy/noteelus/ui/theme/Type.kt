@@ -52,7 +52,7 @@ fun Typography() = androidx.compose.material3.Typography(
     bodyLarge = TextStyle(
         fontFamily = NoteeFontFamily(),
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
+        fontSize = 14.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.5.sp
     )

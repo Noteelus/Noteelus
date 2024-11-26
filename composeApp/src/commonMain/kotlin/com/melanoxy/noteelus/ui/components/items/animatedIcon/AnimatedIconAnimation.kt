@@ -4,5 +4,6 @@ private const val animationFileRootFolder = "files/jsonAnimations/"
 
 enum class AnimatedIconAnimation(val path: String) {
     MENU(path = "${animationFileRootFolder}menu_v2.json"),
-    SETTINGS(path = "${animationFileRootFolder}settings.json")
+    SETTINGS(path = "${animationFileRootFolder}settings.json"),
+    ALERT(path = "${animationFileRootFolder}alert_circle.json")
 }

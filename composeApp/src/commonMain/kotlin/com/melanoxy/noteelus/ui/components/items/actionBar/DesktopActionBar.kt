@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 
 @Composable
 fun DesktopActionBar(
@@ -50,7 +51,8 @@ fun DesktopActionBar(
 
     Column(
         modifier = modifier.padding(end = DefaultPadding).shadow(
-            elevation = DefaultElevation, shape = RoundedCornerShape(
+            elevation = 1.dp,
+            shape = RoundedCornerShape(
                 topStart = CornerShapeMinSize,
                 topEnd = CornerShapeMinSize,
                 bottomEnd = CornerShapeMinSize
@@ -73,7 +75,7 @@ fun DesktopActionBar(
         ) {
 
             Row(
-                modifier = modifier.fillMaxWidth().padding(DefaultPadding),
+                modifier = modifier.fillMaxWidth().padding(vertical = DefaultPadding, horizontal = SmallPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
 
@@ -82,42 +84,51 @@ fun DesktopActionBar(
                 ) {
 
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                        iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         animationType = AnimationType.CLICK,
                         modifier = Modifier.size(actionBarScale),
                         onClick = {
                             isToggled = !isToggled
                             onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
                         })
-                    if (isToggled) HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color(0xFFf1806a),
-                        thickness = 2.dp
-                    )
+
+                    if (isToggled) {
+                        HorizontalDivider(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFfd876f),
+                            thickness = 2.dp
+                        )
+                    }
+
                 }
 
                 if (isToggled) {
 
-                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                        iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    AnimatedIcon(
+                        animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
+                        iconColor = Color(0xFFfd876f),
                         animationType = AnimationType.HOVER,
                         withReverseAnimation = false,
                         modifier = Modifier.size(IconSize),
                         onClick = {
                             isToggled = !isToggled
                             onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
-                        })
+                        }
+                    )
 
                 }
 
-
             }
 
-            if (isToggled) Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(250.dp)
-            ) {}
+            if (isToggled) {
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(300.dp)
+                ) {}
+
+            }
 
         }
 

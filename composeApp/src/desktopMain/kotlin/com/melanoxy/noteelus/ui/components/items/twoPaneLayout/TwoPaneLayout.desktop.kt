@@ -82,7 +82,7 @@ actual fun TwoPaneLayout(
     )
 
     val colorAnimated by animateColorAsState(
-        targetValue = if (isHovered || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+        targetValue = if (isHovered || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
         animationSpec = tween(durationMillis = 300), label = ""
     )
 
@@ -208,7 +208,7 @@ actual fun TwoPaneLayout(
 
                 Text(
                     modifier = Modifier.wrapContentWidth(),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceTint,
                     text ="55 Words • 348 Characters • 13 Lines",
                     fontSize = 12.sp,
 

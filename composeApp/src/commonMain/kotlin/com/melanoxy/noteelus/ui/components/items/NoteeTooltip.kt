@@ -38,7 +38,7 @@ fun NoteeTooltip(
             labelResourceId?.let {
                 RichTooltip(
                     colors = TooltipDefaults.richTooltipColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
                     shape = TooltipDefaults.plainTooltipContainerShape,
                     caretSize = TooltipDefaults.caretSize

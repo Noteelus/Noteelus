@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import io.github.alexzhirkevich.compottie.Compottie
 import io.github.alexzhirkevich.compottie.LottieCancellationBehavior
 import io.github.alexzhirkevich.compottie.LottieCompositionSpec
 import io.github.alexzhirkevich.compottie.animateLottieCompositionAsState
@@ -34,6 +35,7 @@ fun AnimatedIcon(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
+
     val composition by rememberLottieComposition {
         LottieCompositionSpec.JsonString(
             Res.readBytes(animatedIconAnimation.path).decodeToString()
@@ -46,11 +48,11 @@ fun AnimatedIcon(
 
     val progress by animateLottieCompositionAsState(
         composition = composition,
-        isPlaying = withReverseAnimation || isHovered || isActive,
+        isPlaying = withReverseAnimation || isHovered || isActive || animationType == AnimationType.INFINITE,
         speed = if ((animationType == AnimationType.CLICK && isActive) ||
             (animationType == AnimationType.HOVER && isHovered)) 1.5f else -2.3f,
         cancellationBehavior = LottieCancellationBehavior.OnIterationFinish,
-        iterations = 1
+        iterations = if( animationType == AnimationType.INFINITE ) Compottie.IterateForever else 1
     )
 
     Image(
@@ -68,79 +70,11 @@ fun AnimatedIcon(
                         onClick?.invoke()
                     }
                     AnimationType.HOVER -> Modifier.hoverable(interactionSource)
+                    else -> Modifier
                 }
             ),
         colorFilter = ColorFilter.tint(iconColor)
     )
+
+
 }
-
-
-
-/*
-@Composable
-fun AnimatedIcon(
-    animationPath: String,
-    animationType: AnimationType,
-    modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
-    contentDescription: String = "",
-    onClick: (() -> Unit)? = null,
-) {
-    val composition by rememberLottieComposition {
-        LottieCompositionSpec.JsonString(
-            Res.readBytes(animationPath).decodeToString()
-        )
-    }
-
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-
-    val lottieAnimatable = rememberLottieAnimatable()
-    var shouldAnimate by remember { mutableStateOf(false) }
-
-    LaunchedEffect(shouldAnimate, isHovered) {
-        when (animationType) {
-            AnimationType.CLICK -> {
-                if (shouldAnimate) {
-                    lottieAnimatable.animate(
-                        composition = composition,
-                        iterations = 1,
-                        initialProgress = 0f
-                    )
-                    shouldAnimate = false
-                }
-            }
-            AnimationType.HOVER -> {
-                if (isHovered) {
-                    lottieAnimatable.animate(
-                        composition = composition,
-                        iterations = 1,
-                        initialProgress = 0f
-                    )
-                } else {
-                    // Optional: Reverse animation when hover ends
-                    lottieAnimatable.snapTo(progress = 0f)
-                }
-            }
-        }
-    }
-
-    Image(
-        painter = rememberLottiePainter(
-            composition = composition,
-            progress = { lottieAnimatable.progress }
-        ),
-        contentDescription = contentDescription,
-        modifier = modifier
-            .size(size)
-            .then(
-                when (animationType) {
-                    AnimationType.CLICK -> Modifier.clickable {
-                        shouldAnimate = true
-                        onClick?.invoke()
-                    }
-                    AnimationType.HOVER -> Modifier.hoverable(interactionSource)
-                }
-            )
-    )
-}*/

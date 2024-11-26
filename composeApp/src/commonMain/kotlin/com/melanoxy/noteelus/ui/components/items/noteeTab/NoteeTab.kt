@@ -69,14 +69,17 @@ fun NoteeTabRow(
                 Layout(
                     content = { tabs() },
                     modifier = Modifier
-                ) { measurables, constraints ->
-                    val tabPlaceables = measurables.map { measurable ->
+                ) { measures, constraints ->
+
+                    val tabPlaceable = measures.map { measurable ->
                         measurable.measure(constraints.copy(minWidth = 0))
                     }
 
                     tabPositions.clear()
+
                     var left = 0
-                    tabPlaceables.forEach { placeable ->
+
+                    tabPlaceable.forEach { placeable ->
                         tabPositions.add(
                             Rect(
                                 left = left.toFloat(),
@@ -90,13 +93,13 @@ fun NoteeTabRow(
 
                     val width = maxOf(left, constraints.minWidth)
                     val height = maxOf(
-                        tabPlaceables.maxByOrNull { it.height }?.height ?: 0,
+                        tabPlaceable.maxByOrNull { it.height }?.height ?: 0,
                         constraints.minHeight
                     )
 
                     layout(width, height) {
                         var x = 0
-                        tabPlaceables.forEach { placeable ->
+                        tabPlaceable.forEach { placeable ->
                             placeable.place(x, 0)
                             x += placeable.width
                         }
@@ -176,12 +179,12 @@ fun NoteeTab(
         contentAlignment = Alignment.Center
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides if (selected) selectedTabColor else MaterialTheme.colorScheme.onSecondaryContainer
+            LocalContentColor provides if (selected) selectedTabColor else MaterialTheme.colorScheme.surfaceTint
         ) {
             ProvideTextStyle(
                 MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = if (selected) MaterialTheme.typography.bodyLarge.fontSize else MaterialTheme.typography.bodyLarge.fontSize*0.9f
+                    fontSize = if (selected) MaterialTheme.typography.bodyLarge.fontSize else MaterialTheme.typography.bodyLarge.fontSize * 0.9f
                 )
             ) {
                 content()

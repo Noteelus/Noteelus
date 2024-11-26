@@ -20,7 +20,7 @@ val IconSize = 28.dp
 val ActionBarSize = 50.dp
 
 // ---- ELEVATION ----
-val DefaultElevation = 4.dp
+val DefaultElevation = 2.dp
 val BigElevation = 6.dp
 
 // ---- CORNER RADIUS ----

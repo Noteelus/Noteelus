@@ -107,6 +107,7 @@ fun TextFieldWithLineCount(
     ) {
         // Line numbers
         repeat(lineCount) { line ->
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -115,14 +116,15 @@ fun TextFieldWithLineCount(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.Start
             ) {
+
                 Text(
                     text =  " ${line + 1}",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(
-                        alpha = if (line == currentLine) 0.5f else 0.2f
-                    ),
+                    color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
                     style = EditorStyle()
                 )
+
             }
+
         }
 
         val customTextSelectionColors = TextSelectionColors(
@@ -204,5 +206,8 @@ fun TextFieldWithLineCount(
             )
 
         }
+
+
+
     }
 }

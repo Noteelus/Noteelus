@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Text
@@ -28,14 +28,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
+import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
+import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.utils.brighten
 import com.melanoxy.noteelus.ui.theme.BigElevation
+import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeOutSize
 import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
-import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -52,8 +55,11 @@ fun NoteeSnackbar(snackBarData: SnackbarData) {
     ) {
 
         CustomSnackbar(
-            modifier = Modifier.let { if(getPlatform().platformCategory == PlatformCategory.DESKTOP) it.align(
-                Alignment.TopEnd) else it.align(Alignment.Center) },//.align(Alignment.TopEnd),
+            modifier = Modifier.let {
+                if (getPlatform().platformCategory == PlatformCategory.DESKTOP) it.align(
+                    Alignment.TopEnd
+                ) else it.align(Alignment.Center)
+            },
             message = snackBarData.visuals.message,
             actionLabel = snackBarData.visuals.actionLabel,
             onActionClicked = { snackBarData.performAction() },
@@ -77,7 +83,7 @@ fun CustomSnackbar(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primary.brighten(0.1f),
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation =  BigElevation ),
+        elevation = CardDefaults.cardElevation(defaultElevation = BigElevation),
     ) {
 
         Card(
@@ -91,18 +97,18 @@ fun CustomSnackbar(
         ) {
 
             Row(
-                modifier = Modifier
-                    .padding(horizontal = BigPadding, vertical = MediumPadding),
+                modifier = Modifier.padding(horizontal = BigPadding, vertical = MediumPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
 
-               /* Icon(
-                    modifier = Modifier.padding(end = MediumPadding),
-                    imageVector = ToolbarIconPack.AlertSquare,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )*/
+                AnimatedIcon(
+                    animatedIconAnimation = AnimatedIconAnimation.ALERT,
+                    iconColor = MaterialTheme.colorScheme.onPrimary,
+                    animationType = AnimationType.INFINITE,
+                    withReverseAnimation = false,
+                    modifier = Modifier.size(BigIconSize).padding(end = MediumPadding),
+                )
 
                 Text(
                     modifier = Modifier,
@@ -115,8 +121,7 @@ fun CustomSnackbar(
 
                 if (actionLabel != null) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = onActionClicked,
+                    Button(onClick = onActionClicked,
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                         content = {
                             Text(
@@ -125,8 +130,7 @@ fun CustomSnackbar(
                                 fontSize = BigTextSize,
                                 style = TextStyle(textDecoration = TextDecoration.Underline)
                             )
-                        }
-                    )
+                        })
                 }
 
             }

@@ -16,13 +16,17 @@ class SpaceViewModel : ViewModel(), KoinComponent {
 
     val uiState = SpaceUiState()
 
-    fun onNextScreen() {
-
-        //noteeManager.triggerCogTelSnackBar("to be continue")
+    fun onNextScreen(screenIndex: Int) {
 
         viewModelScope.launch {
-            navigator.navigateTo(NoteeScreen.Main.route)
+
+            when(screenIndex) {
+                0 -> navigator.navigateTo(NoteeScreen.Editor.route)
+                1 -> navigator.navigateTo(NoteeScreen.Main.route)
+            }
+
         }
+
     }
 
  }

@@ -8,6 +8,9 @@ import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
@@ -108,6 +111,33 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
+
+    private val tabListMutableStateFlow: MutableStateFlow<List<NoteTabStateItem>> = MutableStateFlow(
+        listOf(
+            NoteTabStateItem(
+                index = 0,
+                title = "Note 1",
+                selected = true
+            ),
+            NoteTabStateItem(
+                index = 1,
+                title = "Note 2",
+                selected = false
+            ),
+            NoteTabStateItem(
+                index = 2,
+                title = "Note 3",
+                selected = false
+            ),
+            NoteTabStateItem(
+                index = 3,
+                title = "Note 4",
+                selected = false
+            )
+        )
+    )
+
+    private val tabListStateFlow = tabListMutableStateFlow.asStateFlow()
 
     private val toolbarItems = listOf(
 
@@ -307,31 +337,49 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- SCREEN USE ----
     val uiState = EditorUiState(
         editorTextFieldValueStateFlow = editorTextValueStateFlow,
-        toolbarItemList = MutableStateFlow(toolbarItems)
+        toolbarItemList = MutableStateFlow(toolbarItems),
+        noteeTabUiState = NoteeTabUiState(
+            tabListStateFlow = tabListStateFlow,
+            onTabClick = ::selectNoteTab,
+            onAdditionalTabAction = ::onAdditionalTabAction
+        )
     )
 
-    fun onBack() {
+    private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
+        when (additionalTabAction) {
+            is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> {}
+            is AdditionalTabAction.OnNextNoteClicked  -> {
 
-        /*viewModelScope.launch {
-            navigator.navigateBack()
-        }*/
+                val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
 
-        /*editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
-            selection = textSelectionStateFlow.value,
-            annotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = insertSymbolsAtRange(
-                    text = text,
-                    overrideSelectionMode = OverrideSelectionMode.BETWEEN_RANGE,
-                    noteeSyntaxType = NoteeSyntaxType.AngleBrackets,
-                    range = textSelectionStateFlow.value
-                )
-            )
-        )*/
+                if (currentNoteIndex != -1) {
+                    val nextNoteIndex = (currentNoteIndex + 1) % tabListStateFlow.value.size
+                    selectNoteTab(nextNoteIndex)
+                }
+
+
+            }
+            is AdditionalTabAction.OnPreviousNoteClicked -> {
+
+                val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
+
+                if (currentNoteIndex != -1) {
+                    val previousNoteIndex = (currentNoteIndex - 1 + tabListStateFlow.value.size) % tabListStateFlow.value.size
+                    selectNoteTab(previousNoteIndex)
+                }
+            }
+        }
+    }
+
+    private fun selectNoteTab(indexToSelect: Int) {
+
+        tabListMutableStateFlow.value = tabListStateFlow.value.map {
+            it.copy(selected = it.index == indexToSelect)
+        }
 
     }
+
+    fun onBack() {}
 
     fun onEditorTextFieldValueChange(editorTextFieldValue: TextFieldValue) {
 
@@ -353,10 +401,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         when (toolbarItemAction) {
             else -> {
                 println(toolbarItemAction.toString())
-                //viewModelScope.launch {
                 noteeManager.triggerCogTelSnackBar(toolbarItemAction.toString())
-                // }
-
             }
         }
 
@@ -397,3 +442,5 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
 
 }
+
+
