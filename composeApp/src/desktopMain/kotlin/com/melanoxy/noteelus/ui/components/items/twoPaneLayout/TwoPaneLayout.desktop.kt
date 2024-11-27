@@ -1,8 +1,14 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,6 +42,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import kotlinx.coroutines.Job
@@ -60,6 +68,8 @@ actual fun TwoPaneLayout(
     actionBar: @Composable () -> Unit,
 ) {
 
+    val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+
     val splitPaneState =
         rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition)
     val interactionSource = remember { MutableInteractionSource() }
@@ -73,12 +83,14 @@ actual fun TwoPaneLayout(
 
     val scaleInDp by animateDpAsState(
         targetValue = if (isHovered || isDragging) 12.dp else 8.dp,
-        animationSpec = tween(durationMillis = 300), label = ""
+        animationSpec = tween(durationMillis = 300),
+        label = ""
     )
 
     val colorAnimated by animateColorAsState(
-        targetValue = if (isHovered || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-        animationSpec = tween(durationMillis = 300), label = ""
+        targetValue = if (isHovered || isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(
+            alpha = 0.7f
+        ), animationSpec = tween(durationMillis = 300), label = ""
     )
 
 
@@ -104,18 +116,47 @@ actual fun TwoPaneLayout(
         }
     }
 
+    LaunchedEffect(isOnMinimalist) {
+
+        if (isOnMinimalist) {
+            splitPaneState.positionPercentage = 1f
+
+        } else {
+
+            val animator = Animatable(1f)
+
+            animator.animateTo(
+                targetValue = twoPaneLayoutUiState.splitPosition,
+                animationSpec = tween(300)
+            ) {
+                splitPaneState.positionPercentage = this.value
+            }
+        }
+
+    }
+
 
 
 
     Row(
-        modifier = modifier
-            .padding(DefaultPadding)
+        modifier = modifier.padding(DefaultPadding)
     ) {
 
-        Box(
-            modifier = Modifier.wrapContentSize().padding(end = DefaultPadding),
+
+        AnimatedVisibility(
+            visible = !isOnMinimalist, enter = slideInHorizontally(
+                initialOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(durationMillis = 400)
+            ), exit = slideOutHorizontally(
+                targetOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(durationMillis = 400)
+            )
         ) {
-            actionBar()
+            if (!isOnMinimalist) Box(
+                modifier = Modifier.wrapContentSize().padding(end = DefaultPadding),
+            ) {
+                actionBar()
+            }
         }
 
         Column(
@@ -123,98 +164,89 @@ actual fun TwoPaneLayout(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-        HorizontalSplitPane(
-            modifier = Modifier.weight(1f),
-            splitPaneState = splitPaneState
-        ) {
+            HorizontalSplitPane(
+                modifier = Modifier
+                    .weight(1f),
+                splitPaneState = splitPaneState
+            ) {
 
-            first(twoPaneLayoutUiState.paneMinSize) {
-                firstContent()
-            }
-
-            second(twoPaneLayoutUiState.paneMinSize) {
-                secondContent()
-            }
-
-            splitter {
-
-                visiblePart {
-                    Box(
-                        modifier = Modifier.width(20.dp).fillMaxHeight()
-                    )
+                first(twoPaneLayoutUiState.paneMinSize) {
+                    firstContent()
                 }
 
-                handle(
-                    alignment = SplitterHandleAlignment.ABOVE
-                ) {
+                second(if (isOnMinimalist) 0.dp else twoPaneLayoutUiState.paneMinSize) {
+                    if (!isOnMinimalist) secondContent()
+                }
+                if (!isOnMinimalist) splitter {
 
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .width(14.dp)
-                            .fillMaxHeight()
-                            .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-                            .hoverable(interactionSource)
-                            .cursorForHorizontalResize()
+                    visiblePart {
+                        Box(
+                            modifier = Modifier.width(20.dp).fillMaxHeight()
+                        )
+                    }
+
+                    handle(
+                        alignment = SplitterHandleAlignment.ABOVE
                     ) {
-                        // Drag indicators
-                        Column(
-                            modifier = Modifier
-                                .width(scaleInDp)
-                                .height(maxHeight / 2 + scaleInDp * 6)
-                                .background(
-                                    colorAnimated,
-                                    RoundedCornerShape(4.dp)
-                                )
-                                .align(Alignment.Center)
-                                .markAsHandle() // Important: This makes the handle draggable
-                            ,
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
 
-                            repeat(3) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .height(8.dp)
-                                        .width(4.dp)
-                                        .background(
-                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
-                                        RoundedCornerShape(4.dp)
+                        BoxWithConstraints(
+                            modifier = Modifier.width(14.dp).fillMaxHeight()
+                                .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+                                .hoverable(interactionSource).cursorForHorizontalResize()
+                        ) {
+                            // Drag indicators
+                            Column(
+                                modifier = Modifier.width(scaleInDp)
+                                    .height(maxHeight / 2 + scaleInDp * 6).background(
+                                        colorAnimated, RoundedCornerShape(4.dp)
+                                    ).align(Alignment.Center)
+                                    .markAsHandle() // Important: This makes the handle draggable
+                                ,
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+
+                                repeat(3) {
+
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                    Box(
+                                        modifier = Modifier.height(8.dp).width(4.dp).background(
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                                            RoundedCornerShape(4.dp)
+                                        )
                                     )
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
+
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                }
+
                             }
 
                         }
-
                     }
+
                 }
-
             }
-        }
-
-            Row(
+            if (!isOnMinimalist) Row(
                 modifier = Modifier.height(BigPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End
 
-            ){
+            ) {
 
                 Text(
                     modifier = Modifier.wrapContentWidth(),
                     color = MaterialTheme.colorScheme.surfaceTint,
-                    text ="55 Words • 348 Characters • 13 Lines",
+                    text = "55 Words • 348 Characters • 13 Lines",
                     fontSize = 12.sp,
 
-                )
+                    )
 
             }
 
 
-
-    }
-
+        }
 
 
     }

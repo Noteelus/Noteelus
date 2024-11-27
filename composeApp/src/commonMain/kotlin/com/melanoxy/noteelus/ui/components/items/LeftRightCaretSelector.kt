@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.clickable
@@ -35,6 +37,7 @@ fun LeftRightCaretSelector(
                 .clip(startShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = startShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
                     showRipple = true,
                     role = Role.Button
@@ -55,6 +58,7 @@ fun LeftRightCaretSelector(
                 .clip(endShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
                     showRipple = true,
                     role = Role.Button

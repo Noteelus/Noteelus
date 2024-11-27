@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,17 +61,17 @@ fun EditorScreen(
 
 
     Column(
-        modifier = Modifier.padding(top = SmallPadding)
+        modifier = Modifier
+            .padding(top = SmallPadding)
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.primaryContainer)
-
+            .animateContentSize()
     ) {
 
         NoteeTabContent(
             modifier = Modifier,
             noteeTabUiState = editorUiState.noteeTabUiState
         )
-
 
 
         AnimatedVisibility(isSearchBarForEditorVisible) {

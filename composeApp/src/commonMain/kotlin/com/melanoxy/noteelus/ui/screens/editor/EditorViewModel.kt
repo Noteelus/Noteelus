@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.model.KeyShortcut
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
@@ -16,7 +17,7 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
-import com.melanoxy.noteelus.ui.components.navigation.Navigator
+import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowForward
@@ -36,11 +37,13 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
@@ -354,12 +357,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
         
         when (additionalTabAction) {
-            
-            is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> {}
+            is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
             is AdditionalTabAction.OnNextNoteClicked  -> moveCurrentIndexBy(1)
             is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
         }
+
     }
 
     private fun toggleSearchBarForEditor() {
@@ -404,7 +407,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (toolbarItemAction) {
             else -> {
-                println(toolbarItemAction.toString())
                 noteeManager.triggerCogTelSnackBar(toolbarItemAction.toString())
             }
         }

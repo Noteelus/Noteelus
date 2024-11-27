@@ -3,8 +3,8 @@ package com.melanoxy.noteelus.ui.screens.space
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.ui.components.navigation.Navigator
-import com.melanoxy.noteelus.ui.components.navigation.NoteeScreen
+import com.melanoxy.noteelus.ui.navigation.Navigator
+import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject

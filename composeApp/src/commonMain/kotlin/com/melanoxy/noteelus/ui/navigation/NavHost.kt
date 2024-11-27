@@ -1,5 +1,11 @@
-package com.melanoxy.noteelus.ui.components.navigation
+package com.melanoxy.noteelus.ui.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -17,21 +23,36 @@ fun AppNavigation(
     modifier: Modifier = Modifier,
     navigator: Navigator
 ) {
+
     val navController = rememberNavController()
+    navigator.setNavController(navController)
 
     LaunchedEffect(Unit) {
+
         navigator.navigationAction.collectLatest { action ->
+
             when (action) {
                 is NavigationAction.Navigate -> navController.navigate(action.destination)
                 NavigationAction.Back -> navController.popBackStack()
             }
+
         }
+
     }
 
     NavHost(
         navController = navController,
         startDestination = NoteeScreen.Space.route,
-        modifier = modifier
+        modifier = modifier,
+        /*enterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> fullWidth }
+            ) + fadeIn(initialAlpha = 0.3f)
+        },*/
+        /*exitTransition = {
+            fadeOut(animationSpec = tween(700)) +
+                    scaleOut(animationSpec = tween(700), targetScale = 0.9f)
+        }*/
     ) {
 
         composable(NoteeScreen.Space.route) {

@@ -11,7 +11,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.data.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -19,8 +18,8 @@ import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.di.appModules
 import com.melanoxy.noteelus.di.viewModelModule
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
-import com.melanoxy.noteelus.ui.components.navigation.AppNavigation
-import com.melanoxy.noteelus.ui.components.navigation.Navigator
+import com.melanoxy.noteelus.ui.navigation.AppNavigation
+import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -86,10 +85,9 @@ fun App(
                         }*/
                     },
                     backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-
-                    //MaterialTheme.colorScheme.secondaryContainer,
                     snackbarHost = {
-                        SnackbarHost(hostState = snackbarHostState,
+                        SnackbarHost(
+                            hostState = snackbarHostState,
                             modifier = Modifier.fillMaxSize(),
                             snackbar = { snackBarData ->
                                 NoteeSnackbar(snackBarData)

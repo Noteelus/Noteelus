@@ -63,7 +63,7 @@ fun NoteeTabContent(
             }
         }
 
-        AdditionalTabOption(
+        AdditionalTabOptionContent(
             onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction
         )
 

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-
+// Components: DRAWER - ACTION BAR - SPLIT LAYOUT
 class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
@@ -33,6 +33,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     val twoPaneLayoutUiState= TwoPaneLayoutUiState(
         splitPosition = 0.8f,
+        isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,
