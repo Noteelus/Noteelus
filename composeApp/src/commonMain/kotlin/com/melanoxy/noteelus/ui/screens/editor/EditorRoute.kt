@@ -11,6 +11,7 @@ fun EditorRoute() {
     EditorScreen(
         editorUiState = editorViewModel.uiState,
         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
+        onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
     )
 
 }

@@ -6,7 +6,8 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.StateFlow
 
 data class EditorUiState(
+    val noteeTabUiState: NoteeTabUiState,
+    val isSearchBarEditorVisible: StateFlow<Boolean>,
     val editorTextFieldValueStateFlow: StateFlow<TextFieldValue>,
     val toolbarItemList: StateFlow<List<ToolbarItem>>,
-    val noteeTabUiState: NoteeTabUiState,
 )

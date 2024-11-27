@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
+import com.melanoxy.noteelus.data.model.KeyShortcut
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -111,6 +112,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
+
+    private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
+    private val isSearchBarForEditorVisibleStateFlow = isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
 
     private val tabListMutableStateFlow: MutableStateFlow<List<NoteTabStateItem>> = MutableStateFlow(
         listOf(
@@ -336,38 +340,38 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- SCREEN USE ----
     val uiState = EditorUiState(
-        editorTextFieldValueStateFlow = editorTextValueStateFlow,
-        toolbarItemList = MutableStateFlow(toolbarItems),
         noteeTabUiState = NoteeTabUiState(
             tabListStateFlow = tabListStateFlow,
             onTabClick = ::selectNoteTab,
             onAdditionalTabAction = ::onAdditionalTabAction
-        )
+        ),
+        isSearchBarEditorVisible = isSearchBarForEditorVisibleStateFlow,
+        editorTextFieldValueStateFlow = editorTextValueStateFlow,
+        toolbarItemList = MutableStateFlow(toolbarItems),
+
     )
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
+        
         when (additionalTabAction) {
+            
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> {}
-            is AdditionalTabAction.OnNextNoteClicked  -> {
+            is AdditionalTabAction.OnNextNoteClicked  -> moveCurrentIndexBy(1)
+            is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexBy(-1)
+            is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
+        }
+    }
 
-                val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
+    private fun toggleSearchBarForEditor() {
+        isSearchBarForEditorVisibleMutableStateFlow.value = !isSearchBarForEditorVisibleStateFlow.value
+    }
 
-                if (currentNoteIndex != -1) {
-                    val nextNoteIndex = (currentNoteIndex + 1) % tabListStateFlow.value.size
-                    selectNoteTab(nextNoteIndex)
-                }
+    private fun moveCurrentIndexBy(value: Int) {
+        val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
 
-
-            }
-            is AdditionalTabAction.OnPreviousNoteClicked -> {
-
-                val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
-
-                if (currentNoteIndex != -1) {
-                    val previousNoteIndex = (currentNoteIndex - 1 + tabListStateFlow.value.size) % tabListStateFlow.value.size
-                    selectNoteTab(previousNoteIndex)
-                }
-            }
+        if (currentNoteIndex != -1) {
+            val nextNoteIndex = (currentNoteIndex + value + tabListStateFlow.value.size) % tabListStateFlow.value.size
+            selectNoteTab(nextNoteIndex)
         }
     }
 
@@ -405,6 +409,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
         }
 
+    }
+
+    fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
+        when(keyShortcut) {
+            KeyShortcut.FIND -> toggleSearchBarForEditor()
+            KeyShortcut.REPLACE -> toggleSearchBarForEditor()
+            else -> {}
+        }
     }
 
 

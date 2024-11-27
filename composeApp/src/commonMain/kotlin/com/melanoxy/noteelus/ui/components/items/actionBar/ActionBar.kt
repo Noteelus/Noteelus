@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 @Composable
 fun ActionBar(
@@ -13,7 +14,7 @@ fun ActionBar(
     onActionClick: (ActionBarAction) -> Unit
 ) {
 
-    if(getPlatform().platformCategory == PlatformCategory.DESKTOP) {
+    if(platformIsDesktop()) {
         DesktopActionBar(modifier.fillMaxHeight(), onActionClick)
     } else {
         MobileActionBar(modifier.fillMaxSize(), onActionClick)

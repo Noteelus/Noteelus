@@ -42,6 +42,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 @Composable
 fun NoteeSnackbar(snackBarData: SnackbarData) {
@@ -56,7 +57,7 @@ fun NoteeSnackbar(snackBarData: SnackbarData) {
 
         CustomSnackbar(
             modifier = Modifier.let {
-                if (getPlatform().platformCategory == PlatformCategory.DESKTOP) it.align(
+                if (platformIsDesktop()) it.align(
                     Alignment.TopEnd
                 ) else it.align(Alignment.Center)
             },

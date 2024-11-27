@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -37,7 +38,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.data.model.KeyShortcut
 import com.melanoxy.noteelus.data.model.TextMetrics
+import com.melanoxy.noteelus.data.model.toShortcut
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.launch
@@ -48,6 +51,7 @@ fun TextFieldWithLineCount(
     modifier: Modifier = Modifier,
     textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    onKeyShortcutPressed: (KeyShortcut) -> Unit
 ) {
     val (lineCount, setLineCount) = remember { mutableStateOf(0) }
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
@@ -103,6 +107,15 @@ fun TextFieldWithLineCount(
 
     Box(
         modifier = modifier
+            .onPreviewKeyEvent { keyEvent ->
+                val shortcut = keyEvent.toShortcut()
+                if (shortcut != null) {
+                    onKeyShortcutPressed(shortcut)
+                    true // Consume the event if a shortcut is detected
+                } else {
+                    false // Do not consume the event if no shortcut is detected
+                }
+            }
             .verticalScroll(scrollState)
     ) {
         // Line numbers

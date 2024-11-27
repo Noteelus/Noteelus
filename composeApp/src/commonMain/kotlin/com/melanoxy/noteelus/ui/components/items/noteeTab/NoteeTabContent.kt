@@ -44,7 +44,7 @@ fun NoteeTabContent(
 
             tabs.forEachIndexed { index, noteTabStateItem ->
 
-                NoteeTab(
+                NoteeTabItem(
                     selected = selectedTabIndex == index,
                     onClick = { noteeTabUiState.onTabClick(index) },
                     selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer

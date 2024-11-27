@@ -39,6 +39,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -59,7 +60,7 @@ fun ResponsiveToolbar(
         val availableWidth = maxWidth
         val maxItems = (availableWidth.value / IconSize.value).toInt().coerceAtLeast(1)
 
-        if (getPlatform().platformCategory == PlatformCategory.DESKTOP) {
+        if (platformIsDesktop()) {
 
             Row(
                 modifier = Modifier.background(MaterialTheme.colorScheme.background).fillMaxWidth()

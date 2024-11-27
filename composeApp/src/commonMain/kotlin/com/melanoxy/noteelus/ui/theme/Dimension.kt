@@ -18,6 +18,7 @@ val BigTextSize = 24.sp
 val BigIconSize = 40.dp
 val IconSize = 28.dp
 val ActionBarSize = 50.dp
+val DefaultBarSize = 22.dp
 
 // ---- ELEVATION ----
 val DefaultElevation = 2.dp
