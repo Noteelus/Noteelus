@@ -4,24 +4,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.clickable
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 
 @Composable
-fun LeftRightCaretSelector(
+fun LeftRightSelector(
     modifier: Modifier = Modifier,
+    leftIcon: ImageVector? = null,
+    rightIcon: ImageVector? = null,
+    leftLabel: String,
+    rightLabel: String,
     onLeftClick: () -> Unit,
     onRightClick: () -> Unit
 ) {
@@ -44,10 +52,26 @@ fun LeftRightCaretSelector(
                 ) {  onLeftClick() }
         ) {
 
-            Icon(
-                imageVector = NoteeIconPack.CaretLeft,
-                contentDescription = null
-            )
+            if(leftIcon != null) {
+
+                Icon(
+                    imageVector = leftIcon,//NoteeIconPack.CaretLeft,
+                    contentDescription = leftLabel
+                )
+
+            } else {
+
+                Text(
+                    text = leftLabel,
+                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                    style = NoteeStyle().copy(
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+
+            }
+
+
 
         }
 
@@ -65,10 +89,25 @@ fun LeftRightCaretSelector(
                 ) {  onRightClick() }
 
         ) {
-            Icon(
-                imageVector = NoteeIconPack.CaretRight,
-                contentDescription = null
-            )
+
+            if(rightIcon != null){
+                Icon(
+                    imageVector = rightIcon,//NoteeIconPack.CaretRight,
+                    contentDescription = rightLabel
+                )
+            } else {
+
+                Text(
+                    text = rightLabel,
+                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                    style = NoteeStyle().copy(
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
+
+
+
         }
 
     }

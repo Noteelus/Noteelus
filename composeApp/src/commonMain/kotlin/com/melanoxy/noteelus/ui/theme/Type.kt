@@ -7,6 +7,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.inter_bold
+import noteelus.composeapp.generated.resources.inter_light
 import noteelus.composeapp.generated.resources.inter_regular
 import noteelus.composeapp.generated.resources.inter_semi_bold
 import noteelus.composeapp.generated.resources.jetbrains_mono_regular
@@ -38,9 +40,10 @@ fun EditorFontFamily() = FontFamily(
 
 @Composable
 fun NoteeFontFamily() = FontFamily(
+    Font(Res.font.inter_light,FontWeight.Light),
     Font(Res.font.inter_regular),
     Font(Res.font.inter_semi_bold,FontWeight.SemiBold),
-    Font(Res.font.jetbrains_mono_regular,FontWeight.Normal)
+    Font(Res.font.inter_bold,FontWeight.Bold)
 )
 
 

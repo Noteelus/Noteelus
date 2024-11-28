@@ -17,20 +17,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.LeftRightCaretSelector
+import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowsDiagonal
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowsDiagonalMinimize2
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
-import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
-import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
 
@@ -41,15 +38,19 @@ fun AdditionalTabOptionContent(
 ) {
 
 
-    var iconIsClicked by remember { mutableStateOf(false) } //todo remember saveable ?
+    var iconIsClicked by remember { mutableStateOf(false) } // todo remember saveable ?
 
     Row(
         modifier = modifier.height(DefaultBarSize),
         verticalAlignment = Alignment.CenterVertically,
     ) {
 
-        LeftRightCaretSelector(
+        LeftRightSelector(
+            leftIcon = NoteeIconPack.CaretLeft,
+            leftLabel = "previousNote",
             onLeftClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked)},
+            rightIcon = NoteeIconPack.CaretLeft,
+            rightLabel = "nextNote",
             onRightClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) }
         )
 
@@ -62,24 +63,13 @@ fun AdditionalTabOptionContent(
                 iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 animationType = AnimationType.CLICK,
                 withReverseAnimation = true,
-                modifier = Modifier.size(IconSize),//.padding(end = MediumPadding),
+                modifier = Modifier.size(IconSize),
                 onClick = {
                     iconIsClicked = !iconIsClicked
                     onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
                 }
             )
 
-            /*Icon(
-                imageVector =  if(iconIsClicked) NoteeIconPack.ArrowsDiagonalMinimize2 else NoteeIconPack.ArrowsDiagonal,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(1.dp)
-                    .clickable {
-                        iconIsClicked = !iconIsClicked
-                        onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
-                               },
-                tint = MaterialTheme.colorScheme.onTertiaryContainer
-            )*/
         } else { // mobile
 
             Icon(

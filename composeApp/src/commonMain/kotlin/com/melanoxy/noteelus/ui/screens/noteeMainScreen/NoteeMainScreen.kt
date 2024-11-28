@@ -16,12 +16,10 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 
 @Composable
 fun NoteeMainScreen(
-    editorViewModel: EditorViewModel,
-    sharedComponentViewModel: SharedComponentViewModel
+    editorViewModel: EditorViewModel, sharedComponentViewModel: SharedComponentViewModel
 ) {
 
-    TwoPaneLayout(
-        modifier = Modifier.fillMaxSize(),
+    TwoPaneLayout(modifier = Modifier.fillMaxSize(),
         twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
         firstContent = {
 
@@ -37,9 +35,11 @@ fun NoteeMainScreen(
             Box(
                 modifier = Modifier.fillMaxSize().background(Color(0xFFF5F5F5))
             ) {
+
                 Text(
-                    "Right Panel", modifier = Modifier.align(Alignment.Center)
+                    text = "Right Panel", modifier = Modifier.align(Alignment.Center)
                 )
+
             }
 
         },

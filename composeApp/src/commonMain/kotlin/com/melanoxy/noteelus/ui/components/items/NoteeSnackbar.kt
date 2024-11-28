@@ -98,7 +98,10 @@ fun CustomSnackbar(
         ) {
 
             Row(
-                modifier = Modifier.padding(horizontal = BigPadding, vertical = MediumPadding),
+                modifier = Modifier.padding(
+                    horizontal = BigPadding,
+                    vertical = MediumPadding
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
