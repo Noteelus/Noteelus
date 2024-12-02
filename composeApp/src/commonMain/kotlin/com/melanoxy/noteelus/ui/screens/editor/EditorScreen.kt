@@ -61,7 +61,7 @@ fun EditorScreen(
 
     Column(
         modifier = Modifier.padding(top = SmallPadding).fillMaxSize()
-            .background(MaterialTheme.colorScheme.primaryContainer).animateContentSize()
+            .background(MaterialTheme.colorScheme.primaryContainer)//.animateContentSize()
     ) {
 
         NoteeTabContent(

@@ -55,7 +55,7 @@ fun LeftRightSelector(
             if(leftIcon != null) {
 
                 Icon(
-                    imageVector = leftIcon,//NoteeIconPack.CaretLeft,
+                    imageVector = leftIcon,
                     contentDescription = leftLabel
                 )
 
@@ -92,7 +92,7 @@ fun LeftRightSelector(
 
             if(rightIcon != null){
                 Icon(
-                    imageVector = rightIcon,//NoteeIconPack.CaretRight,
+                    imageVector = rightIcon,
                     contentDescription = rightLabel
                 )
             } else {

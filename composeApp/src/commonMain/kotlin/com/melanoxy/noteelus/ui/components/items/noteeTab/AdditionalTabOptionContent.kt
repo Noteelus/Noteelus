@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimat
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -49,7 +50,7 @@ fun AdditionalTabOptionContent(
             leftIcon = NoteeIconPack.CaretLeft,
             leftLabel = "previousNote",
             onLeftClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked)},
-            rightIcon = NoteeIconPack.CaretLeft,
+            rightIcon = NoteeIconPack.CaretRight,
             rightLabel = "nextNote",
             onRightClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) }
         )

@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.searchBar
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,9 +34,9 @@ fun SearchBarEditor(
 
 
     Column(
-        modifier = modifier.animateContentSize()
+        modifier = modifier
     ) {
-        var checked by remember { mutableStateOf(false) }
+        var isReplaceChecked by remember { mutableStateOf(false) }
 
         Row(
             modifier = Modifier,
@@ -68,8 +68,8 @@ fun SearchBarEditor(
                 )
 
                 RoundedCornerCheckbox(
-                    isChecked = checked,
-                    onValueChange = { checked = it },
+                    isChecked = isReplaceChecked,
+                    onValueChange = { isReplaceChecked = it },
                     modifier = Modifier.padding(start = DefaultPadding),
                     size = DefaultBarSize.value * 0.6f
                 )
@@ -86,7 +86,7 @@ fun SearchBarEditor(
 
         }
 // ---- REPLACE ----
-        if (checked) {
+        AnimatedVisibility(isReplaceChecked) {
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -103,7 +103,7 @@ fun SearchBarEditor(
 
                 Text(
                     text = ":",
-                    modifier = Modifier.padding(horizontal = DefaultPadding),//.padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                    modifier = Modifier.padding(horizontal = DefaultPadding),
                     style = NoteeStyle().copy(
                         fontWeight = FontWeight.Normal
                     )
