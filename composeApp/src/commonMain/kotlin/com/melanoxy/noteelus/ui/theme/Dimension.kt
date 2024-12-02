@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.theme
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.PlatformCategory
+import com.melanoxy.noteelus.getPlatform
 
 // ---- PADDING ----
 val DefaultPadding = 4.dp
@@ -18,7 +20,7 @@ val BigTextSize = 24.sp
 val BigIconSize = 40.dp
 val IconSize = 28.dp
 val ActionBarSize = 50.dp
-val DefaultBarSize = 22.dp
+val DefaultBarSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.7f else 1f).dp
 
 // ---- ELEVATION ----
 val DefaultElevation = 2.dp

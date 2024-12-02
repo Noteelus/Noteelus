@@ -95,7 +95,7 @@ fun DesktopActionBar(
                     if (isToggled) {
                         HorizontalDivider(
                             modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFFfd876f),
+                            color = MaterialTheme.colorScheme.outline,
                             thickness = 2.dp
                         )
                     }
@@ -106,7 +106,7 @@ fun DesktopActionBar(
 
                     AnimatedIcon(
                         animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                        iconColor = Color(0xFFfd876f),
+                        iconColor = MaterialTheme.colorScheme.outline,
                         animationType = AnimationType.HOVER,
                         withReverseAnimation = false,
                         modifier = Modifier.size(IconSize),

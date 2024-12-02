@@ -53,10 +53,10 @@ fun MobileActionBar(
             contentDescription = "switchViewIcon",
             modifier = Modifier
                 .padding(end = maxWidth * 0.02f)
-                .padding(bottom = maxHeight - maxHeight * 0.65f + DefaultPadding, top = 2.dp)
+                .padding(bottom = maxHeight - maxHeight * 0.75f + DefaultPadding, top = 2.dp)
                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
                 .align(Alignment.TopEnd)
-                .height(maxHeight * 0.65f)
+                .height(maxHeight * 0.75f)
                 .width(maxWidth * 0.25f)
                 .padding(1.dp)
                 .clickable {

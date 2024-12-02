@@ -16,7 +16,8 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 
 @Composable
 fun NoteeMainScreen(
-    editorViewModel: EditorViewModel, sharedComponentViewModel: SharedComponentViewModel
+    editorViewModel: EditorViewModel,
+    sharedComponentViewModel: SharedComponentViewModel
 ) {
 
     TwoPaneLayout(modifier = Modifier.fillMaxSize(),

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,16 +24,22 @@ import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.searchbar_replace_all_hint
+import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SearchBarEditor(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchBarEditorUiState: SearchBarEditorUiState
 ) {
 
 
     Column(
         modifier = modifier
     ) {
+
         var isReplaceChecked by remember { mutableStateOf(false) }
 
         Row(
@@ -47,8 +51,7 @@ fun SearchBarEditor(
                 modifier = Modifier
                     .padding(horizontal = DefaultPadding, vertical = SmallPadding)
                     .weight(1f),
-                leadingIcon = Icons.Default.Search,
-                hint = "Search"
+                noteeSearchBarUiState = searchBarEditorUiState.searchBarUiState,
             )
 
             Row(
@@ -61,10 +64,10 @@ fun SearchBarEditor(
                 LeftRightSelector(
                     leftIcon = NoteeIconPack.CaretLeft,
                     leftLabel = "previousItemFound",
-                    onLeftClick = { /* TODO Handle left arrow click */ },
+                    onLeftClick = { searchBarEditorUiState.onNavigateToNextOrPreviousFoundItemClicked(-1) },
                     rightIcon = NoteeIconPack.CaretRight,
                     rightLabel = "nextItemFound",
-                    onRightClick = { /*TODO Handle right arrow click */ }
+                    onRightClick = { searchBarEditorUiState.onNavigateToNextOrPreviousFoundItemClicked(1) }
                 )
 
                 RoundedCornerCheckbox(
@@ -75,7 +78,8 @@ fun SearchBarEditor(
                 )
 
                 Text(
-                    text = "Replace", modifier = Modifier.padding(horizontal = DefaultPadding),
+                    text = stringResource(Res.string.searchbar_replace_hint),
+                    modifier = Modifier.padding(horizontal = DefaultPadding),
                     style = NoteeStyle().copy(
                         fontWeight = FontWeight.Light
                     )
@@ -95,10 +99,10 @@ fun SearchBarEditor(
 
                 LeftRightSelector(
                     modifier = Modifier.padding(start = DefaultPadding),
-                    leftLabel = "Replace",
-                    onLeftClick = { /* TODO Handle left arrow click */ },
-                    rightLabel = "All",
-                    onRightClick = { /*TODO Handle right arrow click */ }
+                    leftLabel = stringResource(Res.string.searchbar_replace_hint),
+                    onLeftClick = searchBarEditorUiState.onReplaceClicked,
+                    rightLabel = stringResource(Res.string.searchbar_replace_all_hint),
+                    onRightClick = searchBarEditorUiState.onReplaceAllClicked
                 )
 
                 Text(
@@ -114,7 +118,7 @@ fun SearchBarEditor(
                         horizontal = DefaultPadding,
                         vertical = SmallPadding
                     ).weight(1f),
-                    hint = "Replace"
+                    noteeSearchBarUiState = searchBarEditorUiState.replaceBarUiState,
                 )
 
 
@@ -122,9 +126,6 @@ fun SearchBarEditor(
             }
 
         }
-
-
-        // todo replace bar below search bar
 
     }
 }

@@ -22,28 +22,37 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
+import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NoteeSearchBar(
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null,
-    hint: String? = null,
+    noteeSearchBarUiState: NoteeSearchBarUiState,
 ) {
 
-    var searchQuery by remember { mutableStateOf("") }
+    val searchQuery by noteeSearchBarUiState.searchFieldValueStateFlow.collectAsState()
+    val trailingHint = noteeSearchBarUiState.trailingHintStateFlow?.collectAsState()
     val interactionSource = remember { MutableInteractionSource() }
+    val focusRequester = remember { FocusRequester() }
     val isFocused by interactionSource.collectIsFocusedAsState()
+
+    LaunchedEffect(Unit) {
+            focusRequester.requestFocus() // initial request focus on show
+    }
 
 
     Row(
@@ -54,12 +63,13 @@ fun NoteeSearchBar(
                 color = if (isFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceTint,
                 shape = RoundedCornerShape(8.dp)
             )
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
-        leadingIcon?.let {
+
+        noteeSearchBarUiState.leadingIcon?.let {
             Icon(
                 imageVector = it,
                 contentDescription = "Search",
@@ -76,11 +86,8 @@ fun NoteeSearchBar(
 
             BasicTextField(
                 value = searchQuery,
-                onValueChange = {
-                    searchQuery = it
-                    // Perform search operation here
-                },
-                modifier = Modifier.fillMaxWidth(),
+                onValueChange = noteeSearchBarUiState.onSearchBarTextFieldValueChange,
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 singleLine = true,
                 textStyle = EditorStyle(),
                 interactionSource = interactionSource,
@@ -91,11 +98,11 @@ fun NoteeSearchBar(
                         contentAlignment = Alignment.CenterStart
                     ) {
 
-                        if (searchQuery.isEmpty() && hint != null) {
+                        if (searchQuery.isEmpty() && noteeSearchBarUiState.hintResourceId != null) {
 
                             Text(
                                 modifier = Modifier,
-                                text = hint,
+                                text = stringResource(noteeSearchBarUiState.hintResourceId),
                                 color = MaterialTheme.colorScheme.surfaceTint,
                                 style = EditorStyle()
                             )
@@ -110,8 +117,20 @@ fun NoteeSearchBar(
 
         if (searchQuery.isNotEmpty()) {
 
+            trailingHint?.let {
+                Text(
+                    text = it.value,
+                    color = SteelBlueColor,
+                    style = EditorStyle(),
+                    fontSize = DefaultTextSize * 0.8f
+                )
+            }
+
             IconButton(
-                onClick = { searchQuery = "" }, modifier = Modifier.size(24.dp)
+                onClick = {
+                    noteeSearchBarUiState.onSearchBarTextFieldValueChange("") //reset the field
+                          },
+                modifier = Modifier.size(24.dp)
             ) {
 
                 Icon(

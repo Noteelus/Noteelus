@@ -33,7 +33,7 @@ fun NoteeTabContent(
     Row(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = SmallPadding),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom
     ) {
 
         NoteeTabRow(

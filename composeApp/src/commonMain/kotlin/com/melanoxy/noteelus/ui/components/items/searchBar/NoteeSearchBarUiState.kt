@@ -1,0 +1,13 @@
+package com.melanoxy.noteelus.ui.components.items.searchBar
+
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.flow.StateFlow
+import org.jetbrains.compose.resources.StringResource
+
+data class NoteeSearchBarUiState(
+    val leadingIcon: ImageVector? = null,
+    val hintResourceId: StringResource? = null,
+    val trailingHintStateFlow: StateFlow<String>? = null,
+    val searchFieldValueStateFlow: StateFlow<String>,
+    val onSearchBarTextFieldValueChange : (String) -> Unit
+)

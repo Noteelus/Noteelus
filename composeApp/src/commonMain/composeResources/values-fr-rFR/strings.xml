@@ -1,5 +1,12 @@
 <resources>
 
+<!-- SEARCHBAR -->
+    <string name="searchbar_search_hint">Rechercher</string>
+    <string name="searchbar_replace_hint">Remplacer</string>
+    <string name="searchbar_replace_all_hint">Tout</string>
+
+<!-- TOOLBAR ITEMS -->
+
     <!-- History Operations -->
     <string name="toolbar_undo">Annuler</string>
     <string name="toolbar_redo">Rétablir</string>

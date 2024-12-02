@@ -1,8 +1,19 @@
 package com.melanoxy.noteelus.ui.components.codeDetector.theme
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.ui.theme.AmberGoldColor
+import com.melanoxy.noteelus.ui.theme.AshGrayColor
+import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
+import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
+import com.melanoxy.noteelus.ui.theme.DefaultTextSize
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.SteelGrayColor
 
 abstract class CodeTheme(private val colors: SyntaxColors) {
 
@@ -21,6 +32,22 @@ abstract class CodeTheme(private val colors: SyntaxColors) {
         Prettify.PR_ATTRIB_VALUE to colors.attrValue,
         Prettify.PR_NOCODE to colors.nocode,
         Prettify.NR_TAG_COMPLEX_COMPONENT to colors.complexComponent,
+    )
+
+    open fun createSearchHighlightStyle(): SpanStyle = SpanStyle( // todo theme ready
+        color = Color(0xFF505050),
+        background = CanaryYellowColor
+    )
+
+    fun createSelectedHighlightStyle(): SpanStyle = SpanStyle(
+        color = IslandWhiteColor,
+        fontSize = DefaultTextSize,
+        background = ElectricBlueColor,
+        shadow = androidx.compose.ui.graphics.Shadow(
+            color = Color.Black,
+            offset = androidx.compose.ui.geometry.Offset(2f, 1f),
+            blurRadius = 0f
+        )
     )
 
     open infix fun toSpanStyle(result: ParseResult): SpanStyle {

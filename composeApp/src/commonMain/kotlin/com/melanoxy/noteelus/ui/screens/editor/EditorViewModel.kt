@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -9,10 +11,13 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
+import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
@@ -37,14 +42,17 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
-import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_checkbox
@@ -84,7 +92,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- PRIVATE MEMBERS ----
 
     private val editorParser = PrettifyParser()
-    private val editorTheme = if(noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme
+    private val editorTheme =
+        if (noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme
 
     val text = """
     # Big Title
@@ -109,40 +118,58 @@ class EditorViewModel : ViewModel(), KoinComponent {
         code = text
     )
 
-    private val editorTextValueMutableStateFlow = MutableStateFlow(TextFieldValue(annotatedString))
+    // ---- SEARCH ---
+    private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
+    private val isSearchBarForEditorVisibleStateFlow =
+        isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
 
+    private val searchOnEditorStringValueMutableStateFlow = MutableStateFlow("")
+    private val searchOnEditorStringValueStateFlow =
+        searchOnEditorStringValueMutableStateFlow.asStateFlow()
+
+    private val currentFoundItemSelectedIndexMutableStateFlow = MutableStateFlow(0)
+    private val currentFoundItemSelectedIndexStateFlow = currentFoundItemSelectedIndexMutableStateFlow.asStateFlow()
+
+    private val matchCountItemFoundMutableStateFlow = MutableStateFlow(0)
+    private val matchCountItemFoundStateFlow = matchCountItemFoundMutableStateFlow.asStateFlow()
+
+    // ---- REPLACE ----
+    private val replaceOnEditorStringValueMutableStateFlow = MutableStateFlow("")
+    private val replaceOnEditorStringValueStateFlow =
+        replaceOnEditorStringValueMutableStateFlow.asStateFlow()
+
+    // ---- EDITOR
+    private val editorTextValueMutableStateFlow = MutableStateFlow(TextFieldValue(annotatedString))
     private val editorTextValueStateFlow = editorTextValueMutableStateFlow.asStateFlow()
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
-    private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
-    private val isSearchBarForEditorVisibleStateFlow = isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
-
-    private val tabListMutableStateFlow: MutableStateFlow<List<NoteTabStateItem>> = MutableStateFlow(
-        listOf(
-            NoteTabStateItem(
-                index = 0,
-                title = "Note 1",
-                selected = true
-            ),
-            NoteTabStateItem(
-                index = 1,
-                title = "Note 2",
-                selected = false
-            ),
-            NoteTabStateItem(
-                index = 2,
-                title = "Note 3",
-                selected = false
-            ),
-            NoteTabStateItem(
-                index = 3,
-                title = "Note 4",
-                selected = false
+    private val tabListMutableStateFlow: MutableStateFlow<List<NoteTabStateItem>> =
+        MutableStateFlow(
+            listOf(
+                NoteTabStateItem(
+                    index = 0,
+                    title = "Note 1",
+                    selected = true
+                ),
+                NoteTabStateItem(
+                    index = 1,
+                    title = "Note 2",
+                    selected = false
+                ),
+                NoteTabStateItem(
+                    index = 2,
+                    title = "Note 3",
+                    selected = false
+                ),
+                NoteTabStateItem(
+                    index = 3,
+                    title = "Note 4",
+                    selected = false
+                )
             )
         )
-    )
 
     private val tabListStateFlow = tabListMutableStateFlow.asStateFlow()
 
@@ -341,6 +368,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ),
     )
 
+
     // ---- SCREEN USE ----
     val uiState = EditorUiState(
         noteeTabUiState = NoteeTabUiState(
@@ -348,32 +376,112 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onTabClick = ::selectNoteTab,
             onAdditionalTabAction = ::onAdditionalTabAction
         ),
-        isSearchBarEditorVisible = isSearchBarForEditorVisibleStateFlow,
+        searchBarEditorUiState = SearchBarEditorUiState(
+            isSearchBarEditorVisible = isSearchBarForEditorVisibleStateFlow,
+            searchBarUiState = NoteeSearchBarUiState(
+                leadingIcon = Icons.Default.Search, //todo replace with notee one ?
+                hintResourceId = Res.string.searchbar_search_hint,
+                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(matchCountItemFoundStateFlow){ index, count ->
+                    if (count == 0) return@combine ""
+                    "${index+1}/$count"
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ""),
+                searchFieldValueStateFlow = searchOnEditorStringValueStateFlow,
+                onSearchBarTextFieldValueChange = ::onSearchBarEditorTextFieldValueChange
+            ),
+            replaceBarUiState = NoteeSearchBarUiState(
+                leadingIcon = null,
+                hintResourceId = Res.string.searchbar_replace_hint,
+                searchFieldValueStateFlow = replaceOnEditorStringValueStateFlow,
+                onSearchBarTextFieldValueChange = ::onReplaceBarTextFieldValueChange
+            ),
+            onNavigateToNextOrPreviousFoundItemClicked =::onNavigateToNextOrPreviousFoundItemClicked,
+            onReplaceClicked = ::onReplaceSelectedItemFoundClicked,
+            onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
+        ),
         editorTextFieldValueStateFlow = editorTextValueStateFlow,
         toolbarItemList = MutableStateFlow(toolbarItems),
 
-    )
+        )
+
+    private fun onNavigateToNextOrPreviousFoundItemClicked(increment: Int) {
+
+        currentFoundItemSelectedIndexMutableStateFlow.value = resolveFountItemIndexToSelect(increment)
+
+        val highlightAnnotatedResult = highlightSearchText(
+            baseAnnotatedString = annotatedString,
+            searchText = searchOnEditorStringValueStateFlow.value,
+            theme = editorTheme,
+            selectedMatchIndex = currentFoundItemSelectedIndexStateFlow.value
+        )
+
+        editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
+            annotatedString = highlightAnnotatedResult.annotatedString
+        )
+    }
+
+    private fun resolveFountItemIndexToSelect(increment: Int): Int {
+        val count = matchCountItemFoundStateFlow.value
+        if (count == 0) return -1
+
+        val currentIndex = currentFoundItemSelectedIndexStateFlow.value
+        return (currentIndex + increment + count) % count
+    }
+
+    private fun onReplaceAllItemFoundClicked() {
+        TODO("Not yet implemented")
+    }
+
+    private fun onReplaceSelectedItemFoundClicked() {
+        TODO("Not yet implemented")
+    }
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
-        
+
         when (additionalTabAction) {
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
-            is AdditionalTabAction.OnNextNoteClicked  -> moveCurrentIndexBy(1)
+            is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexBy(1)
             is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
         }
 
     }
 
+    private fun onSearchBarEditorTextFieldValueChange(valueToSearch: String) {
+
+        searchOnEditorStringValueMutableStateFlow.value = valueToSearch
+
+        val highlightAnnotatedResult = highlightSearchText(
+            baseAnnotatedString = annotatedString, valueToSearch,
+            theme = editorTheme
+        )
+
+        matchCountItemFoundMutableStateFlow.value = highlightAnnotatedResult.matchCount
+
+
+        editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
+            annotatedString = highlightAnnotatedResult.annotatedString,
+            selection = highlightAnnotatedResult.matchPositions.getOrElse(currentFoundItemSelectedIndexStateFlow.value){
+                editorTextValueStateFlow.value.selection
+            }
+        )
+
+    }
+
+    private fun onReplaceBarTextFieldValueChange(valueUsedForReplacement: String) {
+        replaceOnEditorStringValueMutableStateFlow.value = valueUsedForReplacement
+    }
+
     private fun toggleSearchBarForEditor() {
-        isSearchBarForEditorVisibleMutableStateFlow.value = !isSearchBarForEditorVisibleStateFlow.value
+        isSearchBarForEditorVisibleMutableStateFlow.value =
+            !isSearchBarForEditorVisibleStateFlow.value
     }
 
     private fun moveCurrentIndexBy(value: Int) {
         val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
 
         if (currentNoteIndex != -1) {
-            val nextNoteIndex = (currentNoteIndex + value + tabListStateFlow.value.size) % tabListStateFlow.value.size
+            val nextNoteIndex =
+                (currentNoteIndex + value + tabListStateFlow.value.size) % tabListStateFlow.value.size
             selectNoteTab(nextNoteIndex)
         }
     }
@@ -388,9 +496,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     fun onBack() {}
 
-    fun onEditorTextFieldValueChange(editorTextFieldValue: TextFieldValue) {
-
-       annotatedString = parseCodeAsAnnotatedString(
+    fun onEditorTextFieldValueChange(
+        editorTextFieldValue: TextFieldValue,
+    ) {
+        annotatedString = parseCodeAsAnnotatedString(
             parser = editorParser,
             theme = editorTheme,
             lang = CodeLang.Notee,
@@ -400,7 +509,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorTextValueMutableStateFlow.value = editorTextFieldValue.copy(
             annotatedString = annotatedString
         )
-
     }
 
     private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
@@ -414,7 +522,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
-        when(keyShortcut) {
+        when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
             else -> {}
