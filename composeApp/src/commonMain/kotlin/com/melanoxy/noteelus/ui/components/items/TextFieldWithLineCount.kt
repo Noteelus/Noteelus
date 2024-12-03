@@ -1,13 +1,23 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -19,17 +29,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -38,28 +55,65 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import com.melanoxy.noteelus.data.model.KeyShortcut
 import com.melanoxy.noteelus.data.model.TextMetrics
 import com.melanoxy.noteelus.data.model.toShortcut
+import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
+import com.melanoxy.noteelus.ui.components.scroller.indicator.IndicatorConstants
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 
 @Composable
 fun TextFieldWithLineCount(
     modifier: Modifier = Modifier,
-    textFieldValue: TextFieldValue,
+    textFieldValueStateFlow: StateFlow<TextFieldValue>,
     onValueChange: (TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit
 ) {
+
+    val textFieldValue by textFieldValueStateFlow.collectAsState()
+
+    val scrollState = rememberScrollState()
+    var enablePressToScroll by remember { mutableStateOf(false) }
+    var isScrollInProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { isScrollInProgress = it }
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDragging by interactionSource.collectIsDraggedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val indicatorAlpha by animateFloatAsState(if (isDragging || isHovered) 1f else 0f)
+    val scrollbarAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
+        launch {
+            if (isDragging || isHovered || isScrollInProgress) {
+                scrollbarAlpha.animateTo(1f)
+            } else {
+                delay(1000L)
+                scrollbarAlpha.animateTo(0f)
+            }
+        }
+    }
+
     val (lineCount, setLineCount) = remember { mutableStateOf(0) }
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
-    val (currentLine, setCurrentLine) = remember { mutableStateOf(0) } //selected line
-    // Add this to store the TextLayoutResult
+    val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
 
     val textMeasurer = rememberTextMeasurer()
+    //val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     val lineNumberMetrics = with(LocalDensity.current) {
         val textLayoutResult = textMeasurer.measure(
@@ -77,33 +131,67 @@ fun TextFieldWithLineCount(
         lineHeight.toDp()
     }
 
-    // Update current line whenever the cursor moves
     textLayoutResultState.value?.let { textLayoutResult ->
         val cursorPosition = textFieldValue.selection.start
         setCurrentLine(textLayoutResult.getLineForOffset(cursorPosition))
     }
 
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
+    // Auto-scroll handling
+    /*LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
+        textLayoutResultState.value?.let { textLayoutResult ->
+            val cursorPosition = textFieldValue.selection.start
+            val cursorLine = textLayoutResult.getLineForOffset(cursorPosition)
 
-    /*LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.value }
-            .collect { scrollOffset ->
-                // Do something when scroll position changes
-                println("Current scroll position: $scrollOffset")
-                println("Is currently scrolling: ${scrollState.isScrollInProgress}")
-                println("Can scroll forward: ${scrollState.canScrollForward}")
-                println("Can scroll backward: ${scrollState.canScrollBackward}")
-                println("Maximum scroll: ${scrollState.maxValue}")
+            // Get the pixel position of the current line
+            val lineTop = textLayoutResult.getLineTop(cursorLine)
+            //val lineHeight = lineNumberMetrics.height
 
-                if (scrollOffset >= scrollState.maxValue - 200) {  // 200px threshold
-                    // Add more items
-                    //onBottomOfEditorReached()
-                    println("end reached")
-                }else println("end not reached")
+            // Calculate target scroll position
+            val visibleHeight = scrollState.maxValue
+            val currentScroll = scrollState.value
+            val targetScroll = (lineTop - (visibleHeight / 2) + lineHeight)
+                .toInt()
+                .coerceIn(0, scrollState.maxValue)
 
+            // Only scroll if needed
+            if (targetScroll != currentScroll) {
+                scope.launch {
+                    scrollState.animateScrollTo(targetScroll)
+                }
             }
+        }
     }*/
+    LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
+        textLayoutResultState.value?.let { textLayoutResult ->
+            val cursorPosition = textFieldValue.selection.start
+            val cursorLine = textLayoutResult.getLineForOffset(cursorPosition)
+
+            // Get the pixel position of the current line
+            val lineTop = textLayoutResult.getLineTop(cursorLine)
+            val lineBottom = textLayoutResult.getLineBottom(cursorLine)
+
+            // Get viewport dimensions
+            val viewportHeight = scrollState.maxValue + scrollState.viewportSize
+            val visibleTop = scrollState.value
+            val visibleBottom = scrollState.value + scrollState.viewportSize
+
+            // Check if line is outside visible area
+            val isLineAboveView = lineTop < visibleTop
+            val isLineBelowView = lineBottom > visibleBottom
+
+            if (isLineAboveView || isLineBelowView) {
+                // If line is above view, scroll to put it at the top with some padding
+                val targetScroll = when {
+                    isLineAboveView -> (lineTop - 50f).toInt()
+                    else -> (lineBottom - scrollState.viewportSize + 50f).toInt()
+                }.coerceIn(0, scrollState.maxValue)
+
+                scope.launch {
+                    scrollState.animateScrollTo(targetScroll)
+                }
+            }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -111,116 +199,154 @@ fun TextFieldWithLineCount(
                 val shortcut = keyEvent.toShortcut()
                 if (shortcut != null) {
                     onKeyShortcutPressed(shortcut)
-                    true // Consume the event if a shortcut is detected
+                    true
                 } else {
-                    false // Do not consume the event if no shortcut is detected
+                    false
                 }
             }
-            .verticalScroll(scrollState)
     ) {
-        // Line numbers
-        repeat(lineCount) { line ->
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(lineNumberMetrics.height)
-                    .offset(y = totalLineSpacing * line),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.Start
-            ) {
-
-                Text(
-                    text =  " ${line + 1}",
-                    color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                    style = EditorStyle()
-                )
-
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+        ) {
+            // Line numbers
+            repeat(lineCount) { line ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(lineNumberMetrics.height)
+                        .offset(y = totalLineSpacing * line),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = " ${line + 1}",
+                        color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
+                        style = EditorStyle()
+                    )
+                }
             }
 
-        }
-
-        val customTextSelectionColors = TextSelectionColors(
-            handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            backgroundColor = MaterialTheme.colorScheme.onBackground
-        )
-
-        CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
-
-            val accentColor = MaterialTheme.colorScheme.primary
-            val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
-            val surfaceColor = MaterialTheme.colorScheme.surface
-
-            BasicTextField(
-                modifier = Modifier
-                    .drawBehind {
-                        // Draw highlight for current line
-                        val yOffset = currentLine * lineHeight
-                        drawRect(
-                            color = onBackgroundColor.copy(alpha = 0.02f),
-                            topLeft = Offset(0f, yOffset),
-                            size = Size(size.width, lineHeight)
-                        )
-                        drawRoundRect(
-                            color = accentColor,
-                            topLeft = Offset(0f, yOffset),
-                            size = Size(6f, lineHeight),
-                            cornerRadius = CornerRadius(2f, 2f)
-                        )
-
-                        drawRoundRect(
-                            color = surfaceColor,  // little border to show where is the edit part on the selected line
-                            topLeft = Offset((lineNumberMetrics.width + BigPadding).toPx(), yOffset),
-                            size = Size(size.width -(lineNumberMetrics.width + BigPadding).toPx(), lineHeight),
-                            style = Stroke(width = 1f),
-                            cornerRadius = CornerRadius(4f, 4f)
-                        )
-                    }
-                    .fillMaxSize()
-                    .padding(start = lineNumberMetrics.width + BigPadding),
-                value = textFieldValue,
-                onValueChange = onValueChange,
-                textStyle = EditorStyle(),
-                onTextLayout = { result ->
-
-                    if (result.lineCount > 0) {
-
-                        setLineCount(result.lineCount)
-                        setLineHeight(result.multiParagraph.height / result.lineCount)
-
-                        textLayoutResultState.value = result //to trigger the visual show the line where we are
-
-                        // Update current line where we at
-                        val cursorPosition = textFieldValue.selection.start
-                        setCurrentLine(result.getLineForOffset(cursorPosition))
-
-                        // Check if cursor is near bottom
-                        val isNearBottom = currentLine >= result.lineCount - 3
-
-                        if (isNearBottom) { //if near bottom scroll to it
-                            scope.launch {
-                                scrollState.animateScrollTo(scrollState.maxValue)
-                            }
-                        }
-
-                    }
-                },
-                cursorBrush = SolidColor(accentColor),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        // Handle done action
-                    }
-                ),
-                visualTransformation = VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    keyboardType = KeyboardType.Text
-                ),
+            val customTextSelectionColors = TextSelectionColors(
+                handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                backgroundColor = MaterialTheme.colorScheme.onBackground
             )
 
+            CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
+                val accentColor = MaterialTheme.colorScheme.primary
+                val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
+                val surfaceColor = MaterialTheme.colorScheme.surface
+
+                BasicTextField(
+                    modifier = Modifier
+                        .drawBehind {
+                            val yOffset = currentLine * lineHeight
+                            drawRect(
+                                color = onBackgroundColor.copy(alpha = 0.02f),
+                                topLeft = Offset(0f, yOffset),
+                                size = Size(size.width, lineHeight)
+                            )
+                            drawRoundRect(
+                                color = accentColor,
+                                topLeft = Offset(0f, yOffset),
+                                size = Size(6f, lineHeight),
+                                cornerRadius = CornerRadius(2f, 2f)
+                            )
+                            drawRoundRect(
+                                color = surfaceColor,
+                                topLeft = Offset((lineNumberMetrics.width + BigPadding).toPx(), yOffset),
+                                size = Size(size.width -(lineNumberMetrics.width + BigPadding).toPx(), lineHeight),
+                                style = Stroke(width = 1f),
+                                cornerRadius = CornerRadius(4f, 4f)
+                            )
+                        }
+                        .fillMaxSize()
+                        .padding(start = lineNumberMetrics.width + BigPadding),
+                    value = textFieldValue,
+                    onValueChange = onValueChange,
+                    textStyle = EditorStyle(),
+                    onTextLayout = { result ->
+                        if (result.lineCount > 0) {
+                            setLineCount(result.lineCount)
+                            setLineHeight(result.multiParagraph.height / result.lineCount)
+                            textLayoutResultState.value = result
+                            val cursorPosition = textFieldValue.selection.start
+                            setCurrentLine(result.getLineForOffset(cursorPosition))
+                            val isNearBottom = currentLine >= result.lineCount - 3
+                            if (isNearBottom) {
+                                scope.launch {
+                                    scrollState.animateScrollTo(scrollState.maxValue)
+                                }
+                            }
+                        }
+                    },
+                    cursorBrush = SolidColor(accentColor),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            // Handle done action
+                        }
+                    ),
+                    visualTransformation = VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Text
+                    ),
+                )
+            }
         }
 
 
-
+        VerticalScrollbar(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    alpha = scrollbarAlpha.value
+                },
+            adapter = rememberScrollbarAdapter(
+                scrollState = scrollState
+            ),
+            interactionSource = interactionSource,
+            style = DefaultMaterialScrollbarStyle(),
+            enablePressToScroll = enablePressToScroll,
+           /* indicator = { position, isVisible ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = IndicatorConstants.Default.PADDING)
+                        .graphicsLayer {
+                            val y = -((IndicatorConstants.Default.MIN_HEIGHT / 2).toPx())
+                            translationY = (y + position).coerceAtLeast(0f)
+                            alpha = indicatorAlpha
+                        },
+                ) {
+                    val indicatorColor = if (isVisible) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent
+                    val textColor = if (isVisible) androidx.compose.material3.MaterialTheme.colorScheme.onPrimary else Color.Transparent
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(
+                                minHeight = IndicatorConstants.Default.MIN_HEIGHT,
+                                minWidth = IndicatorConstants.Default.MIN_WIDTH,
+                            )
+                            .graphicsLayer {
+                                clip = true
+                                shape = IndicatorConstants.Default.SHAPE
+                            }
+                            .drawBehind { drawRect(indicatorColor) },
+                    )
+                    androidx.compose.material3.Text(
+                        text = "${scrollState.value}",
+                        color = textColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .wrapContentHeight()
+                            .padding(end = IndicatorConstants.Default.PADDING)
+                            .width(IndicatorConstants.Default.MIN_HEIGHT),
+                    )
+                }
+            }*/
+        )
     }
 }

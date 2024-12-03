@@ -28,7 +28,7 @@ fun EditorScreen(
     onKeyShortcutPressed: (KeyShortcut) -> Unit
 ) {
 
-    val editorTextFieldValue by editorUiState.editorTextFieldValueStateFlow.collectAsStateWithLifecycle()
+    //val editorTextFieldValue by editorUiState.editorTextFieldValueStateFlow.collectAsStateWithLifecycle()
     val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
 
@@ -60,7 +60,7 @@ fun EditorScreen(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(
                 vertical = DefaultPadding, horizontal = MediumPadding
             ),
-            textFieldValue = editorTextFieldValue,
+            textFieldValueStateFlow = editorUiState.editorTextFieldValueStateFlow,
             onValueChange = onEditorTextFieldValueChange,
             onKeyShortcutPressed = onKeyShortcutPressed
         )

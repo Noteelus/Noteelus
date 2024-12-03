@@ -482,7 +482,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         )
 
         editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
-            annotatedString = highlightAnnotatedResult.annotatedString
+            annotatedString = highlightAnnotatedResult.annotatedString,
+            selection = highlightAnnotatedResult.matchPositions[currentFoundItemSelectedIndexStateFlow.value]
         )
     }
 
@@ -589,8 +590,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (additionalTabAction) {
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
-            is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexBy(1)
-            is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexBy(-1)
+            is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexNoteBy(1)
+            is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexNoteBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()
         }
 
@@ -630,7 +631,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             !isSearchBarForEditorVisibleStateFlow.value
     }
 
-    private fun moveCurrentIndexBy(value: Int) {
+    private fun moveCurrentIndexNoteBy(value: Int) {
         val currentNoteIndex = tabListStateFlow.value.indexOfFirst { it.selected }
 
         if (currentNoteIndex != -1) {
