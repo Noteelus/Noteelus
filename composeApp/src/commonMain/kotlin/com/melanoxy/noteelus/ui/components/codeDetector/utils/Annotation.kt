@@ -7,26 +7,20 @@ import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 
-fun List<ParseResult>.toAnnotatedString(theme: CodeTheme, source: String): AnnotatedString = AnnotatedString(
-    text = source,
-    spanStyles = map {
+fun List<ParseResult>.toAnnotatedString(theme: CodeTheme, source: String): AnnotatedString =
+    AnnotatedString(text = source, spanStyles = map {
         AnnotatedString.Range(theme toSpanStyle it, it.offset, it.offset + it.length)
-    }
-)
+    })
 
 fun parseCodeAsAnnotatedString(
-    parser: PrettifyParser,
-    theme: CodeTheme,
-    lang: String,
-    code: String
+    parser: PrettifyParser, theme: CodeTheme, lang: String, code: String
 ): AnnotatedString = parser.parse(lang, code).toAnnotatedString(theme, code)
 
 fun parseCodeAsAnnotatedString(
-    parser: PrettifyParser,
-    theme: CodeTheme,
-    lang: CodeLang,
-    code: String
+    parser: PrettifyParser, theme: CodeTheme, lang: CodeLang, code: String
 ): AnnotatedString = lang.langProvider?.let {
     parser.parse(it, code).toAnnotatedString(theme, code)
 } ?: parseCodeAsAnnotatedString(
@@ -38,35 +32,58 @@ fun parseCodeAsAnnotatedString(
 
 data class SearchHighlightResult(
     val annotatedString: AnnotatedString,
-    val matchCount: Int,
-    val matchPositions: List<TextRange>  // Store positions for future reference
+    val matchPositions: List<TextRange>
 )
 
 fun highlightSearchText(
     baseAnnotatedString: AnnotatedString,
+    searchOptions: List<SearchOption>,
     searchText: String,
     theme: CodeTheme,
     selectedMatchIndex: Int = 0
 ): SearchHighlightResult {
+
     if (searchText.isBlank()) return SearchHighlightResult(
-        baseAnnotatedString,
-        matchCount = 0,
-        matchPositions = emptyList()
+        baseAnnotatedString, matchPositions = emptyList()
     )
 
     val text = baseAnnotatedString.text
     val highlightSpans = mutableListOf<AnnotatedString.Range<SpanStyle>>()
     val matchPositions = mutableListOf<TextRange>()
 
+    // Extract search options
+    val ignoreCase =
+        searchOptions.find { it.optionType == SearchOptionType.IGNORE_CASE }?.isChecked ?: true
+    val contains =
+        searchOptions.find { it.optionType == SearchOptionType.CONTAINS }?.isChecked ?: true
+    val startWith =
+        searchOptions.find { it.optionType == SearchOptionType.START_WITH }?.isChecked ?: false
+    val fullWord =
+        searchOptions.find { it.optionType == SearchOptionType.FULL_WORD }?.isChecked ?: false
+
     var startIndex = 0
     var currentMatch = 0
 
     while (true) {
-        startIndex = text.indexOf(searchText, startIndex, ignoreCase = true)
-        if (startIndex == -1) break
+        val nextMatch = findNextMatch(
+            text = text,
+            searchText = searchText,
+            startIndex = startIndex,
+            ignoreCase = ignoreCase,
+            contains = contains,
+            startWith = startWith,
+            fullWord = fullWord
+        ) ?: break
 
-        val endIndex = startIndex + searchText.length
-        val range = TextRange(startIndex, endIndex)
+        val (matchStart, matchEnd) = nextMatch
+
+        // If START_WITH is enabled and we're not at the start of a word, skip this match
+        if (startWith && matchStart > 0 && !text[matchStart - 1].isWhitespace()) {
+            startIndex = matchEnd
+            continue
+        }
+
+        val range = TextRange(matchStart, matchEnd)
         matchPositions.add(range)
 
         // Apply different style for selected match
@@ -78,13 +95,11 @@ fun highlightSearchText(
 
         highlightSpans.add(
             AnnotatedString.Range(
-                style,
-                startIndex,
-                endIndex
+                style, matchStart, matchEnd
             )
         )
 
-        startIndex = endIndex
+        startIndex = matchEnd
         currentMatch++
     }
 
@@ -92,42 +107,62 @@ fun highlightSearchText(
         annotatedString = AnnotatedString(
             text = baseAnnotatedString.text,
             spanStyles = baseAnnotatedString.spanStyles + highlightSpans
-        ),
-        matchCount = currentMatch,
-        matchPositions = matchPositions
+        ), matchPositions = matchPositions
     )
 }
 
-/*fun highlightSearchText(
-    baseAnnotatedString: AnnotatedString,
+private fun findNextMatch(
+    text: String,
     searchText: String,
-    theme: CodeTheme  // Add theme parameter
-): AnnotatedString {
+    startIndex: Int,
+    ignoreCase: Boolean,
+    contains: Boolean,
+    startWith: Boolean,
+    fullWord: Boolean
+): Pair<Int, Int>? {
 
-    if (searchText.isBlank()) return baseAnnotatedString
+    var currentIndex = startIndex
 
-    val text = baseAnnotatedString.text
-    val highlightSpans = mutableListOf<AnnotatedString.Range<SpanStyle>>()
+    while (currentIndex < text.length) {
 
-    var startIndex = 0
-    while (true) {
-        startIndex = text.indexOf(searchText, startIndex, ignoreCase = true)
-        if (startIndex == -1) break
+        val remainingText = text.substring(currentIndex)
 
-        val endIndex = startIndex + searchText.length
-        highlightSpans.add(
-            AnnotatedString.Range(
-                theme.createSearchHighlightStyle(),  // Now we can access the style through theme
-                startIndex,
-                endIndex
-            )
-        )
-        startIndex = endIndex
+        val searchResult = if (ignoreCase) {
+            remainingText.indexOf(searchText, ignoreCase = true)
+        } else {
+            remainingText.indexOf(searchText)
+        }
+
+        if (searchResult == -1) {
+            return null
+        }
+
+        val matchStart = currentIndex + searchResult
+        val matchEnd = matchStart + searchText.length
+
+        // Check if the match meets our criteria
+        val isValidMatch = when {
+            fullWord -> {
+                val beforeChar = if (matchStart > 0) text[matchStart - 1] else ' '
+                val afterChar = if (matchEnd < text.length) text[matchEnd] else ' '
+                !beforeChar.isLetterOrDigit() && !afterChar.isLetterOrDigit()
+            }
+
+            startWith -> {
+                matchStart == 0 || text[matchStart - 1].isWhitespace()
+            }
+
+            contains -> true
+            else -> false
+        }
+
+        if (isValidMatch) {
+            return Pair(matchStart, matchEnd)
+        }
+
+        currentIndex = matchStart + 1
     }
 
-    return AnnotatedString(
-        text = baseAnnotatedString.text,
-        spanStyles = baseAnnotatedString.spanStyles + highlightSpans
-    )
-}*/
+    return null
+}
 

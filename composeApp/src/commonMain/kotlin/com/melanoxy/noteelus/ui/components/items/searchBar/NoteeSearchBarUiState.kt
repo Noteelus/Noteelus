@@ -6,6 +6,7 @@ import org.jetbrains.compose.resources.StringResource
 
 data class NoteeSearchBarUiState(
     val leadingIcon: ImageVector? = null,
+    val leadingIconSearchOptionListStateFlow: StateFlow<List<SearchOption>>? = null,
     val hintResourceId: StringResource? = null,
     val trailingHintStateFlow: StateFlow<String>? = null,
     val searchFieldValueStateFlow: StateFlow<String>,

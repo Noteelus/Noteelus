@@ -49,7 +49,10 @@ fun SearchBarEditor(
             // ---- SEARCH ----
             NoteeSearchBar(
                 modifier = Modifier
-                    .padding(horizontal = DefaultPadding, vertical = SmallPadding)
+                    .padding(
+                        horizontal = DefaultPadding,
+                        vertical = SmallPadding
+                    )
                     .weight(1f),
                 noteeSearchBarUiState = searchBarEditorUiState.searchBarUiState,
             )

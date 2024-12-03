@@ -1,8 +1,13 @@
 package com.melanoxy.noteelus.utils
 
+import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.getPlatform
 
 fun platformIsDesktop(): Boolean {
     return getPlatform().platformCategory == PlatformCategory.DESKTOP
+}
+
+fun TextRange.toIntRange(): IntRange {
+    return IntRange(this.min, this.max -1)
 }

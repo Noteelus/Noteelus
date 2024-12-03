@@ -5,6 +5,13 @@
     <string name="searchbar_replace_hint">Remplacer</string>
     <string name="searchbar_replace_all_hint">Tout</string>
 
+    <!-- SEARCH OPTIONS -->
+    <string name="searchbar_option_ignore_case">Ignorer majus./min.</string>
+    <string name="searchbar_option_cycle_search">Recherche en boucle</string>
+    <string name="searchbar_option_contains">Contient</string>
+    <string name="searchbar_option_start_with">Doit commencer par</string>
+    <string name="searchbar_option_full_word">Mot exact</string>
+
 <!-- TOOLBAR ITEMS -->
 
     <!-- History Operations -->

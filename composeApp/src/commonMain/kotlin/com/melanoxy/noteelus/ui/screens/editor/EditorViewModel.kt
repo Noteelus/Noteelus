@@ -1,7 +1,5 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -18,12 +16,16 @@ import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowForward
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
@@ -45,12 +47,18 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.searchbar_option_contains
+import noteelus.composeapp.generated.resources.searchbar_option_cycle_search
+import noteelus.composeapp.generated.resources.searchbar_option_full_word
+import noteelus.composeapp.generated.resources.searchbar_option_ignore_case
+import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.toolbar_blockquote
@@ -123,6 +131,56 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val isSearchBarForEditorVisibleStateFlow =
         isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
 
+    private val leadingIconSearchOptionListMutableStateFlow = MutableStateFlow(
+        listOf(
+            SearchOption(
+                optionType = SearchOptionType.IGNORE_CASE,
+                searchOptionNameResourceId = Res.string.searchbar_option_ignore_case,
+                isChecked = true,
+                onCheckedChange = { onSearchOptionChange(SearchOptionType.IGNORE_CASE) }
+            ),
+            SearchOption(
+                optionType = SearchOptionType.CYCLE_SEARCH,
+                searchOptionNameResourceId = Res.string.searchbar_option_cycle_search,
+                isChecked = true,
+                onCheckedChange = { onSearchOptionChange(SearchOptionType.CYCLE_SEARCH) }
+            ),
+            SearchOption(
+                optionType = SearchOptionType.CONTAINS,
+                searchOptionNameResourceId = Res.string.searchbar_option_contains,
+                isChecked = true,
+                onCheckedChange = { onSearchOptionChange(SearchOptionType.CONTAINS) }
+            ),
+            SearchOption(
+                optionType = SearchOptionType.START_WITH,
+                searchOptionNameResourceId = Res.string.searchbar_option_start_with,
+                isChecked = false,
+                onCheckedChange = { onSearchOptionChange(SearchOptionType.START_WITH) }
+            ),
+            SearchOption(
+                optionType = SearchOptionType.FULL_WORD,
+                searchOptionNameResourceId = Res.string.searchbar_option_full_word,
+                isChecked = false,
+                onCheckedChange = { onSearchOptionChange(SearchOptionType.FULL_WORD) }
+            )
+        )
+    )
+
+    private fun onSearchOptionChange(searchOptionType: SearchOptionType) {
+
+        leadingIconSearchOptionListMutableStateFlow.value = leadingIconSearchOptionListStateFlow.value.map {
+            if (it.optionType == searchOptionType) {
+                it.copy(isChecked = !it.isChecked)
+            } else {
+                it
+            }
+        }
+
+        onSearchBarEditorTextFieldValueChange(searchOnEditorStringValueStateFlow.value)
+    }
+
+    private val leadingIconSearchOptionListStateFlow = leadingIconSearchOptionListMutableStateFlow.asStateFlow()
+
     private val searchOnEditorStringValueMutableStateFlow = MutableStateFlow("")
     private val searchOnEditorStringValueStateFlow =
         searchOnEditorStringValueMutableStateFlow.asStateFlow()
@@ -130,13 +188,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val currentFoundItemSelectedIndexMutableStateFlow = MutableStateFlow(0)
     private val currentFoundItemSelectedIndexStateFlow = currentFoundItemSelectedIndexMutableStateFlow.asStateFlow()
 
-    private val matchCountItemFoundMutableStateFlow = MutableStateFlow(0)
-    private val matchCountItemFoundStateFlow = matchCountItemFoundMutableStateFlow.asStateFlow()
+    private val searchOnEditorTextRangeListFoundMutableStateFlow = MutableStateFlow(emptyList<TextRange>())
+    private val searchOnEditorTextRangeListFoundStateFlow = searchOnEditorTextRangeListFoundMutableStateFlow.asStateFlow()
 
     // ---- REPLACE ----
     private val replaceOnEditorStringValueMutableStateFlow = MutableStateFlow("")
     private val replaceOnEditorStringValueStateFlow =
         replaceOnEditorStringValueMutableStateFlow.asStateFlow()
+
+    private val trailingMessageReplaceOnEditorMutableStateFlow = MutableStateFlow("")
+    private val trailingMessageReplaceOnEditorStateFlow = trailingMessageReplaceOnEditorMutableStateFlow.asStateFlow()
 
     // ---- EDITOR
     private val editorTextValueMutableStateFlow = MutableStateFlow(TextFieldValue(annotatedString))
@@ -379,11 +440,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchBarEditorUiState = SearchBarEditorUiState(
             isSearchBarEditorVisible = isSearchBarForEditorVisibleStateFlow,
             searchBarUiState = NoteeSearchBarUiState(
-                leadingIcon = Icons.Default.Search, //todo replace with notee one ?
+                leadingIcon = NoteeIconPack.ManageSearch,
+                leadingIconSearchOptionListStateFlow = leadingIconSearchOptionListStateFlow,
                 hintResourceId = Res.string.searchbar_search_hint,
-                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(matchCountItemFoundStateFlow){ index, count ->
-                    if (count == 0) return@combine ""
-                    "${index+1}/$count"
+                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(searchOnEditorTextRangeListFoundStateFlow){ index, fountList ->
+                    if (fountList.isEmpty()) return@combine ""
+                    "${index+1}/${fountList.size}"
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ""),
                 searchFieldValueStateFlow = searchOnEditorStringValueStateFlow,
                 onSearchBarTextFieldValueChange = ::onSearchBarEditorTextFieldValueChange
@@ -391,6 +453,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             replaceBarUiState = NoteeSearchBarUiState(
                 leadingIcon = null,
                 hintResourceId = Res.string.searchbar_replace_hint,
+                trailingHintStateFlow = trailingMessageReplaceOnEditorStateFlow,
                 searchFieldValueStateFlow = replaceOnEditorStringValueStateFlow,
                 onSearchBarTextFieldValueChange = ::onReplaceBarTextFieldValueChange
             ),
@@ -405,10 +468,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onNavigateToNextOrPreviousFoundItemClicked(increment: Int) {
 
-        currentFoundItemSelectedIndexMutableStateFlow.value = resolveFountItemIndexToSelect(increment)
+        currentFoundItemSelectedIndexMutableStateFlow.value = resolveFoundItemIndexToSelect(
+            increment = increment,
+            cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked ?: true
+            )
 
         val highlightAnnotatedResult = highlightSearchText(
             baseAnnotatedString = annotatedString,
+            searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,
             selectedMatchIndex = currentFoundItemSelectedIndexStateFlow.value
@@ -419,20 +486,103 @@ class EditorViewModel : ViewModel(), KoinComponent {
         )
     }
 
-    private fun resolveFountItemIndexToSelect(increment: Int): Int {
-        val count = matchCountItemFoundStateFlow.value
+    private fun resolveFoundItemIndexToSelect(
+        increment: Int,
+        cycleBetweenItem: Boolean
+    ): Int {
+        val count = searchOnEditorTextRangeListFoundStateFlow.value.size
         if (count == 0) return -1
 
         val currentIndex = currentFoundItemSelectedIndexStateFlow.value
-        return (currentIndex + increment + count) % count
+        return if (cycleBetweenItem) {
+            (currentIndex + increment + count) % count
+        } else {
+            val newIndex = currentIndex + increment
+            when {
+                newIndex < 0 -> 0
+                newIndex >= count -> count - 1
+                else -> newIndex
+            }
+        }
     }
 
     private fun onReplaceAllItemFoundClicked() {
-        TODO("Not yet implemented")
+        if (
+            searchOnEditorStringValueStateFlow.value.isNotEmpty()
+            && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
+            && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
+        ) {
+            val oldText = editorTextValueStateFlow.value
+            var newText = oldText.text
+
+            // Need to replace from last to first to keep indices valid
+            searchOnEditorTextRangeListFoundStateFlow.value
+                .sortedByDescending { it.start }
+                .forEach { range ->
+                    newText = newText.replaceRange(
+                        range.toIntRange(),
+                        replaceOnEditorStringValueStateFlow.value
+                    )
+                }
+
+            annotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = newText
+            )
+
+            editorTextValueMutableStateFlow.value = oldText.copy(
+                annotatedString = annotatedString
+            )
+
+            resetSearchOnEditor()
+            trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
+        } else {
+            noteeManager.triggerCogTelSnackBar("Replace failed")
+        }
     }
 
     private fun onReplaceSelectedItemFoundClicked() {
-        TODO("Not yet implemented")
+
+        if(
+            searchOnEditorStringValueStateFlow.value.isNotEmpty()
+            && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
+            && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
+            ){
+
+            val oldText = editorTextValueStateFlow.value
+
+            val newText = oldText.text.replaceRange(
+                searchOnEditorTextRangeListFoundStateFlow.value[currentFoundItemSelectedIndexStateFlow.value].toIntRange(),
+                replaceOnEditorStringValueStateFlow.value
+            )
+
+            annotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = newText
+            )
+
+            editorTextValueMutableStateFlow.value = oldText.copy(
+                annotatedString = annotatedString
+            )
+
+            resetSearchOnEditor()
+
+            trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
+
+
+        }else{
+            noteeManager.triggerCogTelSnackBar("Replace failed")
+        }
+
+    }
+
+    private fun resetSearchOnEditor() {
+        searchOnEditorStringValueMutableStateFlow.value = ""
+        currentFoundItemSelectedIndexMutableStateFlow.value = 0
     }
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
@@ -451,12 +601,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
 
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = annotatedString, valueToSearch,
+            baseAnnotatedString = annotatedString,
+            searchOptions = leadingIconSearchOptionListStateFlow.value,
+            searchText = valueToSearch,
             theme = editorTheme
         )
 
-        matchCountItemFoundMutableStateFlow.value = highlightAnnotatedResult.matchCount
-
+        searchOnEditorTextRangeListFoundMutableStateFlow.value = highlightAnnotatedResult.matchPositions
 
         editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
             annotatedString = highlightAnnotatedResult.annotatedString,
@@ -469,6 +620,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onReplaceBarTextFieldValueChange(valueUsedForReplacement: String) {
         replaceOnEditorStringValueMutableStateFlow.value = valueUsedForReplacement
+        if(trailingMessageReplaceOnEditorStateFlow.value.isNotEmpty()) {
+            trailingMessageReplaceOnEditorMutableStateFlow.value = ""
+        }
     }
 
     private fun toggleSearchBarForEditor() {

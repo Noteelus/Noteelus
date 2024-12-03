@@ -6,6 +6,13 @@
     <string name="searchbar_replace_hint">Replace</string>
     <string name="searchbar_replace_all_hint">All</string>
 
+    <!-- SEARCH OPTIONS -->
+    <string name="searchbar_option_ignore_case">Ignore Case</string>
+    <string name="searchbar_option_cycle_search">Cycle Search</string>
+    <string name="searchbar_option_contains">Contains</string>
+    <string name="searchbar_option_start_with">Start With</string>
+    <string name="searchbar_option_full_word">Full Word</string>
+
 
  <!-- TOOLBAR ITEMS -->
 
