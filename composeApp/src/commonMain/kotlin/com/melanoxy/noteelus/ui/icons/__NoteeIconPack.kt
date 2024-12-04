@@ -1,10 +1,9 @@
 package com.melanoxy.noteelus.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowsDiagonal
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowsDiagonalMinimize2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
@@ -19,7 +18,6 @@ public val NoteeIconPack.Notee: ____KtList<ImageVector>
     if (__Notee != null) {
       return __Notee!!
     }
-    __Notee= listOf(Search, ManageSearch, CaretLeft, CaretRight, ArrowsDiagonalMinimize2, SearchOff,
-        ArrowsDiagonal)
+    __Notee= listOf(Search, ManageSearch, CaretLeft, CaretRight, FilePlus2, SearchOff)
     return __Notee!!
   }

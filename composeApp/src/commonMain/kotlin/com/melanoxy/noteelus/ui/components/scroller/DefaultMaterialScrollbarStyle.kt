@@ -3,8 +3,14 @@ package com.melanoxy.noteelus.ui.components.scroller
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.SteelGrayColor
+import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
+import com.melanoxy.noteelus.ui.theme.DustyGrayColor
+import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
+import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 
 @Composable
 fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
@@ -14,13 +20,32 @@ fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
         hoverDurationMillis = 300,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = MaterialTheme.colorScheme.onTertiary,
-            hoverColor = MaterialTheme.colorScheme.onTertiary,
+            unhoverColor = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.2f),
+            hoverColor = MaterialTheme.colorScheme.onTertiary.copy(alpha = 0.5f),
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-            hoverColor = SteelGrayColor.copy(alpha = 0.7f),
+            unhoverColor = Color.Transparent,//MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+            hoverColor = Color.Transparent, //SteelGrayColor.copy(alpha = 0.7f),
+        ),
+    )
+}
+
+@Composable
+fun DefaultSpaceExploreScrollbarStyle(): ScrollbarStyle {
+    return ScrollbarStyle(
+        minimalHeight = 52.dp,
+        thickness = 4.dp,
+        hoverDurationMillis = 300,
+        thumbStyle = ThumbStyle(
+            shape = RoundedCornerShape(4.dp),
+            unhoverColor = RavenBlackColor,
+            hoverColor = RavenBlackColor,
+        ),
+        trackStyle = TrackStyle(
+            shape = RoundedCornerShape(4.dp),
+            unhoverColor = Color.Transparent,
+            hoverColor = Color.Transparent,
         ),
     )
 }

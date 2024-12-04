@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -45,6 +46,19 @@ fun AdditionalTabOptionContent(
         modifier = modifier.height(DefaultBarSize),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+
+        Icon(
+            imageVector =  NoteeIconPack.FilePlus2 ,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(1.dp)
+                .clickable {
+                    //todo on click
+                },
+            tint =  MaterialTheme.colorScheme.onTertiaryContainer
+        )
+
+        Spacer(Modifier.width(DefaultPadding))
 
         LeftRightSelector(
             leftIcon = NoteeIconPack.CaretLeft,

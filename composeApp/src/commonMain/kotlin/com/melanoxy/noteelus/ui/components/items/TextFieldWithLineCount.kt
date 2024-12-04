@@ -64,6 +64,7 @@ import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.indicator.IndicatorConstants
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -207,6 +208,7 @@ fun TextFieldWithLineCount(
     ) {
         Box(
             modifier = Modifier
+                .padding(end = DefaultPadding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
         ) {

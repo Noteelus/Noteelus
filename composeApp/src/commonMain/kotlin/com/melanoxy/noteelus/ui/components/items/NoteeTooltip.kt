@@ -20,13 +20,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun NoteeTooltip(
     modifier: Modifier = Modifier,
-    labelResourceId: StringResource?,
+    labelResourceId: StringResource,
     contentAffectedByTooltip: @Composable () -> Unit,
 ) {
 
     val tooltipState = rememberTooltipState(isPersistent = true)
-
-
 
     TooltipBox(
         modifier = modifier,
@@ -35,7 +33,6 @@ fun NoteeTooltip(
         ),
         tooltip = {
 
-            labelResourceId?.let {
                 RichTooltip(
                     colors = TooltipDefaults.richTooltipColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -45,7 +42,7 @@ fun NoteeTooltip(
                 ) {
 
                     Text(
-                        text = stringResource(it),
+                        text = stringResource(labelResourceId),
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
@@ -53,7 +50,6 @@ fun NoteeTooltip(
                     )
                 }
 
-            }
 
         },
         state = tooltipState

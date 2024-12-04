@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 fun NoteeIconWithShadow(
     modifier: Modifier,
     imageVector: ImageVector,
+    tint: Color,
     onClick: () -> Unit
 ) {
 
@@ -38,7 +40,7 @@ fun NoteeIconWithShadow(
             contentDescription = "iconShadow",
             modifier = Modifier
                 .fillMaxSize()
-                .offset(x = 2.dp, y = 2.dp),
+                .offset(x = 2.dp, y = 0.dp),
             tint = MaterialTheme.colorScheme.background.copy(alpha = 0.1f)
         )
 
@@ -46,7 +48,7 @@ fun NoteeIconWithShadow(
             imageVector = imageVector,
             contentDescription = "icon",
             modifier = Modifier.fillMaxSize(),
-            tint = MaterialTheme.colorScheme.background
+            tint = tint
         )
 
     }

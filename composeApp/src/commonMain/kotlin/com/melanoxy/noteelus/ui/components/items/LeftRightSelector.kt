@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -30,6 +31,7 @@ fun LeftRightSelector(
     rightIcon: ImageVector? = null,
     leftLabel: String,
     rightLabel: String,
+    backgroundColor: Color = MaterialTheme.colorScheme.primaryContainer,
     onLeftClick: () -> Unit,
     onRightClick: () -> Unit
 ) {
@@ -44,7 +46,7 @@ fun LeftRightSelector(
             Modifier
                 .clip(startShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = startShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(backgroundColor)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
                     showRipple = true,
@@ -81,7 +83,7 @@ fun LeftRightSelector(
             Modifier
                 .clip(endShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(backgroundColor)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
                     showRipple = true,

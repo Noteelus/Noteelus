@@ -1,7 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,14 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
@@ -46,6 +41,8 @@ import org.jetbrains.compose.resources.stringResource
 fun ResponsiveToolbar(
     modifier: Modifier = Modifier,
     items: List<ToolbarItem>,
+    contentAlignment: Alignment = Alignment.Center,
+    responsiveToolbarStyle: ResponsiveToolbarStyle
 ) {
 
     // State for dropdown menus
@@ -54,18 +51,19 @@ fun ResponsiveToolbar(
 
 
     BoxWithConstraints(
-        modifier = modifier
+        modifier = modifier.background(responsiveToolbarStyle.backgroundToolbarColor),
+        contentAlignment = contentAlignment
     ) {
 
         val availableWidth = maxWidth
-        val maxItems = (availableWidth.value / IconSize.value).toInt().coerceAtLeast(1)
+        val maxItems = (availableWidth.value / responsiveToolbarStyle.iconSize.value).toInt().coerceAtLeast(1)
 
         if (platformIsDesktop()) {
 
             Row(
-                modifier = Modifier.background(MaterialTheme.colorScheme.background).fillMaxWidth()
-                    .padding(DefaultPadding).requiredHeight(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .padding(responsiveToolbarStyle.toolbarPadding)
+                    .requiredHeight(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
@@ -78,7 +76,9 @@ fun ResponsiveToolbar(
 
 
                 visibleItems.forEachIndexed { index, item ->
-                    ToolbarIcon(item = item,
+                    ToolbarIcon(
+                        item = item,
+                        responsiveToolbarStyle = responsiveToolbarStyle,
                         isExpanded = toolbarExpandedMenuIndex == index,
                         onExpandChange = { expanded ->
                             toolbarExpandedMenuIndex = if (expanded) index else null
@@ -96,7 +96,7 @@ fun ResponsiveToolbar(
                             Icon(
                                 Icons.Default.MoreVert,
                                 "More options",
-                                tint = MaterialTheme.colorScheme.onBackground,
+                                tint = responsiveToolbarStyle.iconTint,
                             )
                         }
 
@@ -115,13 +115,14 @@ fun ResponsiveToolbar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(responsiveToolbarStyle.backgroundToolbarColor)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEachIndexed { index, item ->
                     ToolbarIcon(item = item,
+                        responsiveToolbarStyle = responsiveToolbarStyle,
                         isExpanded = toolbarExpandedMenuIndex == index,
                         onExpandChange = { expanded ->
                             toolbarExpandedMenuIndex = if (expanded) index else null
@@ -138,6 +139,7 @@ fun ResponsiveToolbar(
 @Composable
 private fun ToolbarIcon(
     item: ToolbarItem,
+    responsiveToolbarStyle: ResponsiveToolbarStyle,
     isExpanded: Boolean,
     onExpandChange: (Boolean) -> Unit,
 ) {
@@ -146,41 +148,77 @@ private fun ToolbarIcon(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
+    if(item.labelResourceId == null){
+        BoxedIcon(
+            item,
+            responsiveToolbarStyle,
+            interactionSource,
+            isHovered,
+            isExpanded,
+            onExpandChange
+        )
 
-    NoteeTooltip(
-        labelResourceId = item.labelResourceId,
-    ) {
+    }else {
+
+        NoteeTooltip(
+            labelResourceId = item.labelResourceId,
+        ) {
+
+            BoxedIcon(
+                item,
+                responsiveToolbarStyle,
+                interactionSource,
+                isHovered,
+                isExpanded,
+                onExpandChange
+            )
+
+        }
 
 
-        Box(
-            modifier = Modifier.size(if (item.isSpacer) IconSize * 0.4f else IconSize)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
-                    color = if (item.isSpacer) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else if (isHovered || isExpanded) MaterialTheme.colorScheme.primary else Color.LightGray.copy(
-                        alpha = 0.2f
-                    ), shape = RoundedCornerShape(4.dp)
-                ).clickable {
-                    if (item.dropdownItems != null) {
-                        onExpandChange(!isExpanded)
-                    } else item.action?.invoke()
-                }) {
+    }
 
-            if (!item.isSpacer) {
 
-                Icon(
-                    item.icon!!,
-                    contentDescription = stringResource(item.labelResourceId!!),
-                    tint = if (isHovered || isExpanded) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
-                )
 
-                ToolbarDropDownMenu(
-                    isExpanded = isExpanded,
-                    onExpandChange = onExpandChange,
-                    directAccessToSubMenu = true,
-                    toolbarItems = listOf(item),
-                )
+}
 
-            }
+@Composable
+fun BoxedIcon(
+    item: ToolbarItem,
+    responsiveToolbarStyle: ResponsiveToolbarStyle,
+    interactionSource: MutableInteractionSource,
+    isHovered: Boolean,
+    isExpanded: Boolean,
+    onExpandChange: (Boolean) -> Unit
+) {
+
+    Box(
+        modifier = Modifier.size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
+                color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isHovered || isExpanded) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
+                shape = RoundedCornerShape(4.dp)
+            ).clickable {
+                if (item.dropdownItems != null) {
+                    onExpandChange(!isExpanded)
+                } else item.action?.invoke()
+            }) {
+
+        if (!item.isSpacer) {
+
+            Icon(
+                item.icon!!,
+                contentDescription = if(item.labelResourceId == null) item.icon.name else stringResource(item.labelResourceId),
+                tint = if (isHovered || isExpanded) responsiveToolbarStyle.iconTintAccent else responsiveToolbarStyle.iconTint,
+            )
+
+            ToolbarDropDownMenu(
+                isExpanded = isExpanded,
+                onExpandChange = onExpandChange,
+                directAccessToSubMenu = true,
+                toolbarItems = listOf(item),
+            )
+
         }
     }
 }

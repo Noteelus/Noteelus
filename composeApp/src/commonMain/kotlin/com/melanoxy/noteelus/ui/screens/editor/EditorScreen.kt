@@ -16,7 +16,9 @@ import com.melanoxy.noteelus.data.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
+import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -57,9 +59,11 @@ fun EditorScreen(
         // ---- EDITOR ----
 
         TextFieldWithLineCount(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(
-                vertical = DefaultPadding, horizontal = MediumPadding
-            ),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = DefaultPadding)
+                .padding(start = MediumPadding, end = DefaultPadding),
             textFieldValueStateFlow = editorUiState.editorTextFieldValueStateFlow,
             onValueChange = onEditorTextFieldValueChange,
             onKeyShortcutPressed = onKeyShortcutPressed
@@ -69,6 +73,7 @@ fun EditorScreen(
 
         ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth(),
+            responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,
         )
 

@@ -64,6 +64,7 @@ fun NoteeTabContent(
         }
 
         AdditionalTabOptionContent(
+            modifier = Modifier.padding(bottom = SmallPadding),
             onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction
         )
 
