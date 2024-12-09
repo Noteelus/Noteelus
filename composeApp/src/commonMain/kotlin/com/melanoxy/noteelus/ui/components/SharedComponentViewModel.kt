@@ -2,8 +2,10 @@ package com.melanoxy.noteelus.ui.components
 
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
@@ -19,6 +21,8 @@ import org.koin.core.component.inject
 class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
+
+    // ---- TWO PANE ----
 
     //handle event for this screen
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
@@ -39,6 +43,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         drawerValueStateFlow = drawerStateStateFlow,
         twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow
     )
+
+
+    // ---- ACTION BAR ACTIONS ----
 
 
     fun onActionClick(actionBarAction: ActionBarAction) {

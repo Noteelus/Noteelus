@@ -17,6 +17,7 @@ room = "2.7.0-alpha11" # https://developer.android.com/kotlin/multiplatform/room
 ksp = "2.1.0-1.0.29" # https://kotlinlang.org/docs/ksp-quickstart.html
 sqlite = "2.5.0-SNAPSHOT"
 kotlinx-datetime = "0.6.1" # https://github.com/Kotlin/kotlinx-datetime?tab=readme-ov-file#using-in-your-projects
+kotlinxSerialization = "1.7.3" # https://github.com/Kotlin/kotlinx.serialization
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
@@ -46,6 +47,9 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 # datetime
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+# kotlinx (Json)
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
@@ -55,3 +59,4 @@ composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "k
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

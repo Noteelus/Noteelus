@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -59,6 +60,8 @@ kotlin {
             implementation(libs.sqlite.bundled)
             //Date time
             implementation(libs.kotlinx.datetime)
+            //kotkinx serialization
+            implementation(libs.kotlinx.serialization.json)
         }
 
         androidMain.dependencies {

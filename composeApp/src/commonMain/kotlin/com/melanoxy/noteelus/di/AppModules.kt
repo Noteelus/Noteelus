@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.di
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.repository.NoteRepository
+import com.melanoxy.noteelus.data.repository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -46,7 +48,11 @@ val viewModelModule = module {
     viewModel { EditorViewModel() }
 }
 
-fun appModule() = listOf(appModules, databaseModule,viewModelModule, platformModule())
+val repositoryModule = module {
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
+}
+
+fun appModule() = listOf(appModules, databaseModule,viewModelModule, repositoryModule, platformModule())
 
 fun initKoin(
     config: (KoinApplication.() -> Unit)? = null

@@ -48,7 +48,8 @@ fun NoteeMainScreen(
         actionBar = {
 
             ActionBar(
-                modifier = Modifier, onActionClick = sharedComponentViewModel::onActionClick
+                modifier = Modifier,
+                onActionClick = sharedComponentViewModel::onActionClick
             )
 
         })

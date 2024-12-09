@@ -94,7 +94,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val navigator: Navigator by inject()
     private val noteeManager: NoteeManager by inject()
 
-    // ---- TEST ----
+    // ---- INIT ----
+
+    init {
+
+    }
 
 
     // ---- PRIVATE MEMBERS ----
