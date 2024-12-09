@@ -11,6 +11,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -44,6 +47,31 @@ fun App(
 
             val navigator = LocalKoinScope.current.get<Navigator>()
             val noteeManager = LocalKoinScope.current.get<NoteeManager>()
+            val getUserPreferencesUseCase = LocalKoinScope.current.get<GetUserPreferencesUseCase>()
+            val upsertUserPreferencesUseCase = LocalKoinScope.current.get<UpsertUserPreferencesUseCase>()
+
+
+            LaunchedEffect(Unit) {
+
+                getUserPreferencesUseCase.invoke().collect { userPreferencesEntity ->
+
+                    if (userPreferencesEntity != null) {
+
+                        noteeManager.setUserPreferences(userPreferencesEntity)
+
+                        // todo handle change (version of the app or platform)
+
+                    } else {
+                        upsertUserPreferencesUseCase.invoke(UserPreferencesEntity().copy(
+                            platform = getPlatform()
+                        ))
+
+                    }
+
+
+                }
+
+            }
 
             snackbarHostState = remember { SnackbarHostState() }
 

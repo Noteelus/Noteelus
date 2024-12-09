@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.UserPreferencesEntity
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 
 @Database(

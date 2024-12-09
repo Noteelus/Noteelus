@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "f512d550062020b91c0ef8f6a154ac25",
+    "identityHash": "96bd5ecb25d449e4c9aec817ebae18af",
     "entities": [
       {
         "tableName": "userPreferences",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteeIsAlwaysOnTop` INTEGER NOT NULL, `isEditorStartInMinimalistMode` INTEGER NOT NULL, `isEditorShowLineNumber` INTEGER NOT NULL, `grantRecordingPermissionTimeAsked` INTEGER NOT NULL, `platform` TEXT NOT NULL, `appVersionName` TEXT, `appVersionCode` INTEGER NOT NULL, `uniqueId` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteeIsAlwaysOnTop` INTEGER NOT NULL, `isEditorStartInMinimalistMode` INTEGER NOT NULL, `isEditorShowLineNumber` INTEGER NOT NULL, `grantRecordingPermissionTimeAsked` INTEGER NOT NULL, `platform` TEXT, `appVersionName` TEXT, `appVersionCode` INTEGER NOT NULL, `uniqueId` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -41,8 +41,7 @@
           {
             "fieldPath": "platform",
             "columnName": "platform",
-            "affinity": "TEXT",
-            "notNull": true
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "appVersionName",
@@ -245,7 +244,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f512d550062020b91c0ef8f6a154ac25')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '96bd5ecb25d449e4c9aec817ebae18af')"
     ]
   }
 }

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import androidx.compose.material3.SnackbarHostState
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,11 +12,15 @@ import kotlinx.coroutines.flow.receiveAsFlow
 interface NoteeManager {
 
     val eventFlow: Flow<NoteeEvent>
+    val userPreferencesStateFlow: StateFlow<UserPreferencesEntity>
     fun toggleIsOnMinimalistVersion()
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
     fun setIsPlatformInDarkMode(isOnDarkMode: Boolean)
     fun isPlatformInDarkMode(): Boolean
+    fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
+    suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity)
+
 
     fun triggerCogTelSnackBar(
         messageNativeText: String,
@@ -59,6 +64,19 @@ class NoteeManagerImpl : NoteeManager {
     override fun triggerCogTelSnackBar(messageNativeText: String) {
         eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText))
 
+    }
+
+    // ---- USER PREFERENCES ----
+
+    private val userPreferencesMutableStateFlow = MutableStateFlow(UserPreferencesEntity())
+    override val userPreferencesStateFlow = userPreferencesMutableStateFlow.asStateFlow()
+
+    override fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity) {
+        this.userPreferencesMutableStateFlow.value = userPreferencesEntity
+    }
+
+    override suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity) {
+        //updateDevicePreferencesUseCase.invoke(userPreferencesEntity) todo
     }
 
     // ---- TWO PANE LAYOUT ----

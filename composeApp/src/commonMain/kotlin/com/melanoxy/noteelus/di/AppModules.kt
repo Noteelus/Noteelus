@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.di
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.repository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -17,6 +19,7 @@ import kotlinx.coroutines.IO
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -30,10 +33,12 @@ val appModules = module {
 
 val databaseModule = module {
     single {
-        get<RoomDatabase.Builder<NoteeDatabase>>()
-            //.fallbackToDestructiveMigrationOnDowngrade() todo
+        get<RoomDatabase.Builder<NoteeDatabase>>() // todo
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
+            .fallbackToDestructiveMigration(
+                dropAllTables = true
+            )
             .build()
     }
     single { get<NoteeDatabase>().userPreferencesDao() }
@@ -48,11 +53,23 @@ val viewModelModule = module {
     viewModel { EditorViewModel() }
 }
 
+val provideUseCaseModule = module {
+    single { GetUserPreferencesUseCase(get()) }
+    single { UpsertUserPreferencesUseCase(get()) }
+}
+
 val repositoryModule = module {
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
 }
 
-fun appModule() = listOf(appModules, databaseModule,viewModelModule, repositoryModule, platformModule())
+fun appModule() = listOf(
+    appModules,
+    databaseModule,
+    viewModelModule,
+    provideUseCaseModule,
+    repositoryModule,
+    platformModule()
+)
 
 fun initKoin(
     config: (KoinApplication.() -> Unit)? = null
