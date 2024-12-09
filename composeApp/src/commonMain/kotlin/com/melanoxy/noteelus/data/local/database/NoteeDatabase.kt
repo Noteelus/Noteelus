@@ -1,0 +1,42 @@
+package com.melanoxy.noteelus.data.local.database
+
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import com.melanoxy.noteelus.data.local.dao.FolderDao
+import com.melanoxy.noteelus.data.local.dao.HookDao
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
+import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.UserPreferencesEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+
+@Database(
+    entities = [
+        UserPreferencesEntity::class,
+        FolderEntity::class,
+        NoteEntity::class,
+        HookEntity::class,
+    ],
+    version = 1,
+    //exportSchema = false
+)
+@ConstructedBy(AppDatabaseConstructor::class)
+abstract class NoteeDatabase : RoomDatabase() {
+
+    abstract fun userPreferencesDao() : UserPreferencesDao
+    abstract fun folderDao() : FolderDao
+    abstract fun noteDao() : NoteDao
+    abstract fun hookDao() : HookDao
+
+
+}
+
+// The Room compiler generates the `actual` implementations.
+@Suppress("NO_ACTUAL_FOR_EXPECT")
+expect object AppDatabaseConstructor : RoomDatabaseConstructor<NoteeDatabase> {
+    override fun initialize(): NoteeDatabase
+}
+

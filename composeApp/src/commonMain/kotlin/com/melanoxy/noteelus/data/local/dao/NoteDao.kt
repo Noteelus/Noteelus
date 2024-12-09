@@ -1,0 +1,23 @@
+package com.melanoxy.noteelus.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface NoteDao {
+
+    @Upsert // update or insert
+    suspend fun upsert(noteEntity : NoteEntity) : Long
+
+    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id")
+    fun getById(id : Long) : Flow<NoteEntity?>
+
+    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id=:noteId")
+    suspend fun delete(noteId: Long)
+
+
+}

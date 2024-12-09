@@ -4,7 +4,8 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
-import com.melanoxy.noteelus.data.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.di.initKoin
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.UIKit.UIScreen
@@ -12,7 +13,7 @@ import platform.UIKit.UIScreen
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalForeignApi::class)
 fun MainViewController() = ComposeUIViewController(
     configure = {
-        //initKoin()
+        initKoin()
     }
 ) {
 

@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.model
+package com.melanoxy.noteelus.data.local.domain.model
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent

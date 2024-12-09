@@ -7,11 +7,12 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 kotlin {
     androidTarget {
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
@@ -32,14 +33,7 @@ kotlin {
     
     sourceSets {
         val desktopMain by getting
-        
-        androidMain.dependencies {
-            implementation(compose.preview)
-            implementation(libs.androidx.activity.compose)
-            // Compose foundation
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.foundation.layout)
-        }
+
         commonMain.dependencies {
             implementation(compose.runtime)
             //implementation(compose.foundation)
@@ -60,7 +54,23 @@ kotlin {
             implementation(libs.compose.material3.window.size)
             // Compottie (lottie)
             implementation(libs.compottie)
+            //Room
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
+            //Date time
+            implementation(libs.kotlinx.datetime)
         }
+
+        androidMain.dependencies {
+            implementation(compose.preview)
+            implementation(libs.androidx.activity.compose)
+            // Compose foundation
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.foundation.layout)
+            //Koin
+            implementation(libs.koin.android) // for context access mostly
+        }
+
         desktopMain.dependencies {
             implementation(compose.foundation)
             implementation(compose.desktop.currentOs)
@@ -68,6 +78,7 @@ kotlin {
             // Splitpane
             implementation(libs.compose.splitpane)
         }
+
         iosMain.dependencies{
             implementation(compose.foundation)
         }
@@ -77,6 +88,7 @@ kotlin {
 }
 
 android {
+
     namespace = "com.melanoxy.noteelus"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
@@ -103,8 +115,13 @@ android {
     }
 }
 
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
     debugImplementation(compose.uiTooling)
+    ksp(libs.room.compiler)
 }
 
 compose.desktop {

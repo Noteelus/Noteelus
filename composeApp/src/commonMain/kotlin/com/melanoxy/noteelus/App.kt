@@ -11,11 +11,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.melanoxy.noteelus.data.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.di.appModules
+import com.melanoxy.noteelus.di.databaseModule
+import com.melanoxy.noteelus.di.platformModule
 import com.melanoxy.noteelus.di.viewModelModule
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
@@ -24,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.compose.KoinApplication
+import org.koin.compose.KoinContext
 import org.koin.compose.LocalKoinScope
 
 private lateinit var snackbarHostState: SnackbarHostState
@@ -33,7 +36,7 @@ fun App(
     appConfiguration: AppConfiguration
 ) {
 
-    KoinApplication({ modules(appModules, viewModelModule) }) {
+    KoinContext {
 
         CompositionLocalProvider(
             LocalAppConfiguration provides appConfiguration
