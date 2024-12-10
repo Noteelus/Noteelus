@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 
@@ -49,7 +50,8 @@ fun NoteeMainScreen(
 
             ActionBar(
                 modifier = Modifier,
-                onActionClick = sharedComponentViewModel::onActionClick
+                actionBarUiState = sharedComponentViewModel.actionBarUiState
+                //onActionClick = sharedComponentViewModel::onActionClick
             )
 
         })

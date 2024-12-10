@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
@@ -73,9 +77,12 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.theme.AshGrayColor
+import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.DustyGrayColor
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -93,8 +100,9 @@ import noteelus.composeapp.generated.resources.searchbar_search_hint
 @Composable
 fun DesktopActionBar(
     modifier: Modifier,
-    onActionClick: (ActionBarAction) -> Unit
+    actionBarUiState: ActionBarUiState
 ) {
+
     var isToggled by remember { mutableStateOf(false) }
 
     val actionBarMenuIconSizeScale by animateDpAsState(
@@ -118,8 +126,16 @@ fun DesktopActionBar(
         label = ""
     )
 
-    val spaceContentAlpha by animateFloatAsState(if (isToggled) 1f else 0f)
+    val spaceContentAlpha by animateFloatAsState(
+        targetValue = if (isToggled) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 300, // Adjust duration as needed
+            delayMillis = 100     // Add a 100ms delay
+        )
+    )
 
+
+// ACTION BAR SHAPE
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -141,10 +157,12 @@ fun DesktopActionBar(
                     bottomEnd = CornerShapeMinSize
                 )
             ),
-        //.animateContentSize(),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+
+        //CONTENT OF ACTIONBAR
+
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -152,7 +170,8 @@ fun DesktopActionBar(
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top section with menu and settings
+
+            // Top section with menu and settings ICONS
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,9 +179,11 @@ fun DesktopActionBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+
                 Column(
                     modifier = Modifier.width(IntrinsicSize.Min),
                 ) {
+
                     AnimatedIcon(
                         animatedIconAnimation = AnimatedIconAnimation.MENU,
                         iconColor = StormGrayColor,
@@ -170,7 +191,7 @@ fun DesktopActionBar(
                         modifier = Modifier.size(actionBarMenuIconSizeScale),
                         onClick = {
                             isToggled = !isToggled
-                            onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                            actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
                         }
                     )
 
@@ -182,9 +203,10 @@ fun DesktopActionBar(
                         )
                     }
                 }
+
                 if (isToggled)
                 Text(
-                    modifier = Modifier,//.padding(bottom = DefaultPadding),
+                    modifier = Modifier,
                     text = "Notee Explorer",
                     style = NoteeStyle(),
                     fontWeight = FontWeight.SemiBold
@@ -199,17 +221,16 @@ fun DesktopActionBar(
                         modifier = Modifier.size(IconSize),
                         onClick = {
                             isToggled = !isToggled
-                            onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
                         }
                     )
                 }
             }
 
-            // Content section
+            // FOLDER SEARCH SECTION
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    //.height(IntrinsicSize.Min)
                     .weight(1f)
                     .padding(DefaultPadding),
                 verticalAlignment = Alignment.Top,
@@ -224,7 +245,7 @@ fun DesktopActionBar(
                         .width(actionBarExpansionSize)
                 ) {
 
-
+                    if(isToggled)
                     ResponsiveToolbar(
                         modifier = Modifier.fillMaxWidth(),
                         responsiveToolbarStyle = ResponsiveToolbarStyle(
@@ -238,61 +259,27 @@ fun DesktopActionBar(
                             backgroundToolbarColor = Color.Transparent,
                         ),
                         contentAlignment = Alignment.CenterEnd,
-                        items = listOf(
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Pencil,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Trash,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.FolderPlus,
-                            ),
-                            ToolbarItem(
-                                isSpacer = true,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Files,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Cut,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.ClipboardPaste,
-                            ),
-                            ToolbarItem(
-                                isSpacer = true,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Focus2,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.Selector,
-                            ),
-                            ToolbarItem(
-                                icon = ActionbarIconPack.SelectorInverted,
-                            ),
-                        ),
+                        items = actionBarUiState.explorerToolItem,
                     )
 
 
 
-
+                    if(isToggled)
                     HorizontalDivider(
                         modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.outline, //TitaniumGrayColor,
+                        color = MaterialTheme.colorScheme.outline,
                         thickness = 2.dp
                     )
 
-
+                    if(isToggled)
                     Row(
                         modifier = Modifier
-                            //.padding(BigPadding)
                             .padding(vertical = DefaultPadding),
                     ) {
 
                         NoteeSearchBar(
                             modifier = Modifier.weight(1f),
+                            accentColor = SteelBlueColor,
                             noteeSearchBarUiState = NoteeSearchBarUiState(
                                 leadingIcon = ActionbarIconPack.FolderSearch,
                                 leadingIconSearchOptionListStateFlow = null,
@@ -306,7 +293,7 @@ fun DesktopActionBar(
                             modifier = Modifier.padding(start = DefaultPadding),
                             leftLabel = "Name",
                             rightLabel = "Date",
-                            backgroundColor = SnowWhiteColor.copy(alpha = 0.4f), //IslandWhiteColor ,
+                            backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
                             onLeftClick = {},
                             onRightClick = { }
                         )
@@ -315,7 +302,7 @@ fun DesktopActionBar(
                     }
                     val tree = composeTree()
 
-
+                    if(isToggled)
                     Box(
                         modifier = Modifier
                             .padding(horizontal = DefaultPadding)
@@ -332,17 +319,13 @@ fun DesktopActionBar(
                     }
 
 
-
-                    tree.expandAll() // todo for test
-
                 }
 
                 if (isToggled)
                     VerticalDivider(
                         modifier = Modifier
                             .fillMaxHeight()
-                            .padding(horizontal = DefaultPadding)
-                            .alpha(spaceContentAlpha),
+                            .padding(horizontal = DefaultPadding),
                         color = TitaniumGrayColor.copy(alpha = 0.2f),
                         thickness = 2.dp
                     )
@@ -350,107 +333,27 @@ fun DesktopActionBar(
                 // Icon column - Modified to ensure visibility
                 Column(
                     modifier = Modifier
-                        .wrapContentSize().padding(top = DefaultPadding),
+                        .fillMaxHeight()  // This ensures the Column has vertical space
+                        .wrapContentWidth()
+                        .padding(top = DefaultPadding),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
-                    Icon(
-                        imageVector = ActionbarIconPack.Save,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
 
-                    Icon(
-                        imageVector = ActionbarIconPack.Dots,
-                        contentDescription = "NoteStackAdd",
-                        tint = TitaniumGrayColor,
-                        modifier = Modifier
-                            .padding(vertical = SmallPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
+                    actionBarUiState.actionItems.forEach { actionItem ->
 
+                        HoverAccentIcon(
+                            modifier = Modifier
+                                .padding(vertical = DefaultPadding)
+                                .size(actionBarIconSizeScale),
+                            imageVector = actionItem.imageVector,
+                            tint = actionItem.iconTint ?: if(actionItem .imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
+                            accentColor = MaterialTheme.colorScheme.outline,
+                            onClick = actionItem.onClick
+                        )
 
-                    Icon(
-                        imageVector = ActionbarIconPack.BookmarkFilled,
-                        contentDescription = "NoteStackAdd",
-                        tint = SteelBlueColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-
-
-                    Icon(
-                        imageVector = ActionbarIconPack.FileShredder,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-                    Icon(
-                        imageVector = ActionbarIconPack.FileDownload,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-                    Icon(
-                        imageVector = ActionbarIconPack.FileSymlink,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-
-
-
-
-                    Icon(
-                        imageVector = ActionbarIconPack.Dots,
-                        contentDescription = "NoteStackAdd",
-                        tint = TitaniumGrayColor,
-                        modifier = Modifier
-                            .padding(vertical = SmallPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-                    Icon(
-                        imageVector = ActionbarIconPack.FileTypeJpg,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-                    Icon(
-                        imageVector = ActionbarIconPack.FileTypePdf,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
-
-                    Icon(
-                        imageVector = ActionbarIconPack.Share,
-                        contentDescription = "NoteStackAdd",
-                        tint = RavenBlackColor,
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .size(actionBarIconSizeScale) // Added explicit size
-                    )
+                    }
 
                 }
             }
@@ -512,7 +415,6 @@ fun NoteIcon() {
         contentDescription = "NoteStackAdd",
         tint = RavenBlackColor,
         modifier = Modifier
-            //.padding(vertical = DefaultPadding)
             .size(SmallIconSize) // Added explicit size
     )
 }
@@ -530,9 +432,4 @@ fun BonsaiContent(
         ),
         modifier = modifier
     )
-}
-
-@Composable
-private fun EmojiIcon(emoji: String) {
-    androidx.compose.material.Text(emoji)
 }

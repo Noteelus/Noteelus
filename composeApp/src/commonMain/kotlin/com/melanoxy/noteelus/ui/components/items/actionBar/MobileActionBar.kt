@@ -30,7 +30,8 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 @Composable
 fun MobileActionBar(
     modifier: Modifier,
-    onActionClick: (ActionBarAction) -> Unit
+    actionBarUiState: ActionBarUiState
+    //onActionClick: (ActionBarAction) -> Unit
 ) {
 
 
@@ -60,7 +61,7 @@ fun MobileActionBar(
                 .width(maxWidth * 0.25f)
                 .padding(1.dp)
                 .clickable {
-                    onActionClick(ActionBarAction.OnToggleSwitchViewButtonClicked)
+                    actionBarUiState.onActionClick(ActionBarAction.OnToggleSwitchViewButtonClicked)
                 },
             tint = MaterialTheme.colorScheme.onPrimary
         )
@@ -74,7 +75,7 @@ fun MobileActionBar(
                 .aspectRatio(1f)
                 .wrapContentSize()
                 .clickable {
-                    onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                    actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
                 }
         ) {
 

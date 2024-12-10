@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -653,7 +654,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteRepository.createNote(
                 NoteEntity(
                     folderId = noteRepository.selectedFolderStateFlow.value!!.id, //todo protect from no folder selected (should not happen)
-                    title = "Note ${notesAssociatedWithSelectedFolder.value.size +1}",
+                    title = "Notee ${notesAssociatedWithSelectedFolder.value.size +1}",
                     content = "Write here..."
                 )
             )

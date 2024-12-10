@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.components.items.searchBar
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 

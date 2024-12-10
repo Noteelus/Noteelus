@@ -11,13 +11,19 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 @Composable
 fun ActionBar(
     modifier: Modifier = Modifier,
-    onActionClick: (ActionBarAction) -> Unit
+    actionBarUiState: ActionBarUiState,
 ) {
 
     if(platformIsDesktop()) {
-        DesktopActionBar(modifier.fillMaxHeight(), onActionClick)
+        DesktopActionBar(
+            modifier = modifier.fillMaxHeight(),
+            actionBarUiState = actionBarUiState,
+        )
     } else {
-        MobileActionBar(modifier.fillMaxSize(), onActionClick)
+        MobileActionBar(
+            modifier = modifier.fillMaxSize(),
+            actionBarUiState = actionBarUiState,
+        )
     }
 
 }

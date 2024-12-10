@@ -53,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun NoteeSearchBar(
     modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.secondary,
     noteeSearchBarUiState: NoteeSearchBarUiState,
 ) {
 
@@ -75,7 +76,7 @@ fun NoteeSearchBar(
             .height(DefaultBarSize)
             .border(
                 width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceTint,
+                color = if (isFocused) accentColor else MaterialTheme.colorScheme.surfaceTint,
                 shape = RoundedCornerShape(8.dp)
             )
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
@@ -164,7 +165,8 @@ fun NoteeSearchBar(
                                 modifier = Modifier,
                                 text = stringResource(noteeSearchBarUiState.hintResourceId),
                                 color = MaterialTheme.colorScheme.surfaceTint,
-                                style = EditorStyle()
+                                style = EditorStyle(),
+                                maxLines = 1,
                             )
 
                         }
