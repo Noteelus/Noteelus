@@ -22,5 +22,5 @@ data class FolderEntity(
     val id: Long = 0,
     val name: String,
     val color: Color,
-    val updated: Instant = Clock.System.now(),
+    val updatedInstant: Instant = Clock.System.now(),
 )

@@ -32,8 +32,8 @@ data class NoteEntity(
     val id: Long = 0,
     @ColumnInfo(index = true)
     val folderId: Long, // foreign key
-    val name: String,
+    val title: String,
     val content: String,
-    val creationInstant: Instant,
+    val creationInstant: Instant = Clock.System.now(),
     val updatedInstant: Instant = Clock.System.now(),
 )

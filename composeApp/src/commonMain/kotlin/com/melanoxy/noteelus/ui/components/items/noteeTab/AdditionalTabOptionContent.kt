@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
@@ -47,15 +48,12 @@ fun AdditionalTabOptionContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
 
-        Icon(
+        HoverAccentIcon(
             imageVector =  NoteeIconPack.FilePlus2 ,
-            contentDescription = null,
-            modifier = Modifier
-                .padding(1.dp)
-                .clickable {
-                    //todo on click
-                },
-            tint =  MaterialTheme.colorScheme.onTertiaryContainer
+            modifier = Modifier.padding(1.dp),
+            tint =  MaterialTheme.colorScheme.onTertiaryContainer,
+            accentColor = MaterialTheme.colorScheme.primary,
+            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) }
         )
 
         Spacer(Modifier.width(DefaultPadding))

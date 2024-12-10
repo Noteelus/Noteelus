@@ -99,7 +99,7 @@ fun NoteeTabRow(
             }
 
             // Animated Indicator
-            if (tabPositions.isNotEmpty()) {
+            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex) {
                 val indicatorOffset by animateFloatAsState(
                     targetValue = tabPositions[selectedIndex].left,
                     animationSpec = spring(

@@ -5,4 +5,5 @@ sealed class AdditionalTabAction {
     object OnNextNoteClicked : AdditionalTabAction()
     object OnToggleMaximiseMinimiseEditorClicked : AdditionalTabAction()
     object OnToggleSearchBarForEditorClicked : AdditionalTabAction()
+    object OnNewNoteClicked: AdditionalTabAction()
 }

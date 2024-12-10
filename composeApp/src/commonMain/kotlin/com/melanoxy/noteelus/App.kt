@@ -11,24 +11,24 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
-import com.melanoxy.noteelus.di.appModules
-import com.melanoxy.noteelus.di.databaseModule
-import com.melanoxy.noteelus.di.platformModule
-import com.melanoxy.noteelus.di.viewModelModule
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.koin.compose.KoinApplication
+import kotlinx.datetime.Clock
 import org.koin.compose.KoinContext
 import org.koin.compose.LocalKoinScope
 
@@ -49,28 +49,11 @@ fun App(
             val noteeManager = LocalKoinScope.current.get<NoteeManager>()
             val getUserPreferencesUseCase = LocalKoinScope.current.get<GetUserPreferencesUseCase>()
             val upsertUserPreferencesUseCase = LocalKoinScope.current.get<UpsertUserPreferencesUseCase>()
+            val noteRepository = LocalKoinScope.current.get<NoteRepository>()
 
 
             LaunchedEffect(Unit) {
-
-                getUserPreferencesUseCase.invoke().collect { userPreferencesEntity ->
-
-                    if (userPreferencesEntity != null) {
-
-                        noteeManager.setUserPreferences(userPreferencesEntity)
-
-                        // todo handle change (version of the app or platform)
-
-                    } else {
-                        upsertUserPreferencesUseCase.invoke(UserPreferencesEntity().copy(
-                            platform = getPlatform()
-                        ))
-
-                    }
-
-
-                }
-
+                initUserPreferences(getUserPreferencesUseCase, noteeManager, upsertUserPreferencesUseCase,noteRepository )
             }
 
             snackbarHostState = remember { SnackbarHostState() }
@@ -141,6 +124,51 @@ fun App(
 
     }
 
+}
+
+private suspend fun initUserPreferences(
+    getUserPreferencesUseCase: GetUserPreferencesUseCase,
+    noteeManager: NoteeManager,
+    upsertUserPreferencesUseCase: UpsertUserPreferencesUseCase,
+    noteRepository: NoteRepository
+) {
+    val userPreferencesEntity = getUserPreferencesUseCase.invoke().first()
+
+    if (userPreferencesEntity != null) {
+
+        noteeManager.setUserPreferences(userPreferencesEntity)
+
+        //todo for demo we use the first folder
+        val folder = noteRepository.getAllFoldersFlow().first()
+        noteRepository.setSelectedFolder(folder.first())
+        val note = noteRepository.getNotesAssociatedWithAFolderFlow(folder.first().id).first()
+        noteRepository.setSelectedNote(note[0].noteEntity)
+
+        // todo handle change (version of the app or platform)
+
+    } else {
+        upsertUserPreferencesUseCase.invoke(
+            UserPreferencesEntity().copy(
+                platform = getPlatform()
+            )
+        )
+
+        val folder = FolderEntity(
+            name = "Demo Folder",
+            color = Color.Black,
+            updatedInstant = Clock.System.now()
+        )
+
+        // todo for demo we insert also a folder
+        val folderId = noteRepository.createFolder(
+            folder
+        )
+
+        noteRepository.setSelectedFolder(folder.copy(
+            id = folderId
+        ))
+
+    }
 }
 
 

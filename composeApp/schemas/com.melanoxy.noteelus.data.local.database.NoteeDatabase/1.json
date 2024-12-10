@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "96bd5ecb25d449e4c9aec817ebae18af",
+    "identityHash": "80fbb21aa41fcc32d7abd428394f2421",
     "entities": [
       {
         "tableName": "userPreferences",
@@ -69,7 +69,7 @@
       },
       {
         "tableName": "folder",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `updated` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -90,8 +90,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "updated",
-            "columnName": "updated",
+            "fieldPath": "updatedInstant",
+            "columnName": "updatedInstant",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -105,7 +105,7 @@
       },
       {
         "tableName": "note",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `folderId` INTEGER NOT NULL, `name` TEXT NOT NULL, `content` TEXT NOT NULL, `creationInstant` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL, FOREIGN KEY(`folderId`) REFERENCES `folder`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `folderId` INTEGER NOT NULL, `title` TEXT NOT NULL, `content` TEXT NOT NULL, `creationInstant` INTEGER NOT NULL, `updatedInstant` INTEGER NOT NULL, FOREIGN KEY(`folderId`) REFERENCES `folder`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -120,8 +120,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "name",
-            "columnName": "name",
+            "fieldPath": "title",
+            "columnName": "title",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -244,7 +244,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '96bd5ecb25d449e4c9aec817ebae18af')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '80fbb21aa41fcc32d7abd428394f2421')"
     ]
   }
 }
