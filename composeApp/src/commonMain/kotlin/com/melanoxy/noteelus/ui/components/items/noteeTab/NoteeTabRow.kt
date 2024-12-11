@@ -47,14 +47,13 @@ fun NoteeTabRow(
         modifier = modifier
             .fillMaxWidth()
     ) {
+
         val maxWidthPx = with(density) { maxWidth.toPx() }
 
-        Box(
-            modifier = Modifier
-        ) {
             // Scrollable tabs
             Row(
-                modifier = Modifier.horizontalScroll(scrollState)
+                modifier = Modifier
+                    .horizontalScroll(scrollState)
             ) {
 
                 Layout(
@@ -130,17 +129,37 @@ fun NoteeTabRow(
                         )
                 )
             }
+
+
+        // Handle width changes - immediate scroll adjustment
+        LaunchedEffect(maxWidth) {
+            if (tabPositions.isNotEmpty()) {
+                val selectedTab = tabPositions[selectedIndex]
+                val tabCenter = (selectedTab.left + selectedTab.right) / 2
+                val scrollCenter = maxWidthPx / 2
+
+                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                val targetScroll = (tabCenter - scrollCenter)
+                    .coerceAtLeast(0f)
+                    .coerceAtMost(maxScroll)
+
+                scrollState.scrollTo(targetScroll.roundToInt())
+            }
         }
 
-        // Scroll to selected tab
+        // Handle tab selection changes - animated scroll
         LaunchedEffect(selectedIndex) {
             if (tabPositions.isNotEmpty()) {
                 val selectedTab = tabPositions[selectedIndex]
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2
 
+                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                val targetScroll = (tabCenter - scrollCenter)
+                    .coerceAtLeast(0f)
+                    .coerceAtMost(maxScroll)
+
                 coroutineScope.launch {
-                    val targetScroll = (tabCenter - scrollCenter).coerceAtLeast(0f)
                     scrollState.animateScrollTo(
                         targetScroll.roundToInt(),
                         animationSpec = spring(

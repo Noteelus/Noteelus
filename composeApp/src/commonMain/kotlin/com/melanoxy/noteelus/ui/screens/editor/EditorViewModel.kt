@@ -143,13 +143,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
     -> this is a symbol - > but this is not
     /* strikethrough text */
     """.trimIndent()*/
-
+/*
     private var annotatedString = parseCodeAsAnnotatedString(
         parser = editorParser,
         theme = editorTheme,
         lang = CodeLang.Notee,
         code = ""
-    )
+    )*/
 
     // ---- SEARCH ---
     private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
@@ -226,7 +226,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- EDITOR
     private val editorTextValueMutableStateFlow = MutableStateFlow(
-        TextFieldValue(annotatedString)
+        TextFieldValue(
+            parseCodeAsAnnotatedString(
+            parser = editorParser,
+            theme = editorTheme,
+            lang = CodeLang.Notee,
+            code = ""
+        )
+        )
     )
     private val editorTextValueStateFlow = editorTextValueMutableStateFlow.asStateFlow()
 
@@ -237,11 +244,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val tabListStateFlow = noteRepository.selectedNoteStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNote, notesInCurrentFolder ->
 
 
-        if(
+        if( // to handle the save old note -> show new note on tab selection change
             selectedNote == null && notesInCurrentFolder.isNotEmpty() ||
             currentNoteIdEditedStateFlow.value != selectedNote?.id
         ) {
-
+            // Detection Note as to be saved before switching to another
             if(currentNoteIdEditedStateFlow.value != null) {
                 noteRepository.updateNote(
                     notesAssociatedWithSelectedFolder.value.first {
@@ -252,7 +259,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     )
                 )
             }
-
+            // we place the new note content in the editor
             val noteSelected = selectedNote ?: notesInCurrentFolder.last().noteEntity
 
             editorTextValueMutableStateFlow.value = TextFieldValue(
@@ -264,6 +271,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 )
             )
 
+            resetSearchOnEditor()
             currentNoteIdEditedMutableStateFlow.value = noteSelected.id
 
         }
@@ -525,7 +533,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             )
 
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = annotatedString,
+            baseAnnotatedString = editorTextValueStateFlow.value.annotatedString,
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,
@@ -559,6 +567,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun onReplaceAllItemFoundClicked() {
+
         if (
             searchOnEditorStringValueStateFlow.value.isNotEmpty()
             && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
@@ -577,15 +586,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     )
                 }
 
-            annotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = newText
-            )
-
             editorTextValueMutableStateFlow.value = oldText.copy(
-                annotatedString = annotatedString
+                annotatedString = parseCodeAsAnnotatedString(
+                    parser = editorParser,
+                    theme = editorTheme,
+                    lang = CodeLang.Notee,
+                    code = newText
+                )
             )
 
             resetSearchOnEditor()
@@ -610,15 +617,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 replaceOnEditorStringValueStateFlow.value
             )
 
-            annotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = newText
-            )
 
             editorTextValueMutableStateFlow.value = oldText.copy(
-                annotatedString = annotatedString
+                annotatedString = parseCodeAsAnnotatedString(
+                    parser = editorParser,
+                    theme = editorTheme,
+                    lang = CodeLang.Notee,
+                    code = newText
+                )
             )
 
             resetSearchOnEditor()
@@ -668,7 +674,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
 
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = annotatedString,
+            baseAnnotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = editorTextValueStateFlow.value.text
+            ) ,
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = valueToSearch,
             theme = editorTheme
@@ -724,15 +735,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun onEditorTextFieldValueChange(
         editorTextFieldValue: TextFieldValue,
     ) {
-        annotatedString = parseCodeAsAnnotatedString(
-            parser = editorParser,
-            theme = editorTheme,
-            lang = CodeLang.Notee,
-            code = editorTextFieldValue.text
-        )
+
 
         editorTextValueMutableStateFlow.value = editorTextFieldValue.copy(
-            annotatedString = annotatedString
+            annotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = editorTextFieldValue.text
+            )
         )
     }
 
