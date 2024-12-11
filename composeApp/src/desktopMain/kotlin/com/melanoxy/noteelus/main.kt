@@ -13,7 +13,7 @@ import java.io.File
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 fun main() {
     // Clear database first, before anything else
-    clearDatabaseForDevelopment()
+    //clearDatabaseForDevelopment()
 
     // Then start your composable application
     application {

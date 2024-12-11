@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.tree.node
+package com.melanoxy.noteelus.ui.components.explorer.node
 
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import com.melanoxy.noteelus.ui.components.tree.tree.TreeScope
+import com.melanoxy.noteelus.ui.components.explorer.tree.TreeScope
 
 @Composable
 public fun <T> TreeScope.Leaf(

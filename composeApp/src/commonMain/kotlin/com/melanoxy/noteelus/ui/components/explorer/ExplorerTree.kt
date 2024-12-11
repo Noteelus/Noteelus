@@ -1,0 +1,91 @@
+package com.melanoxy.noteelus.ui.components.explorer
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.explorer.node.Branch
+import com.melanoxy.noteelus.ui.components.explorer.node.BranchNode
+import com.melanoxy.noteelus.ui.components.explorer.node.Leaf
+import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
+import com.melanoxy.noteelus.ui.components.explorer.tree.TreeScope
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Anchor
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
+import com.melanoxy.noteelus.ui.theme.SmallIconSize
+
+@Composable
+fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
+    nodeNameStartPadding = 4.dp,
+    /* nodeNameTextStyle = BonsaiStyle.DefaultNodeTextStyle.copy(
+         fontFamily = FontFamily.Monospace
+     )*/
+    nodeIconSize = SmallIconSize,
+    nodeCollapsedIcon = { node ->
+        rememberVectorPainter(
+            when (node.content) {
+                is FolderElement -> ActionbarIconPack.Folder
+                is NoteElement -> ActionbarIconPack.FileDescription
+                else -> ActionbarIconPack.Anchor
+            }
+
+        )
+    },
+    nodeExpandedIcon = { node ->
+        rememberVectorPainter(
+            if (node is BranchNode && node.content is FolderElement) ActionbarIconPack.FolderOpen else ActionbarIconPack.FileDescription
+        )
+    })
+
+@Composable
+fun ExplorerTree(
+    folderList: List<FolderElement>,
+): Tree<ExplorerElement> = Tree {
+
+    folderList.forEach { folder ->
+        BranchNode(folder)
+    }
+}
+
+@Composable
+private fun TreeScope.BranchNode(
+    explorerElement: ExplorerElement
+) {
+    when (explorerElement) {
+
+        is FolderElement, is NoteElement -> if (explorerElement.children?.isNotEmpty() == true) {
+
+            Branch(
+                content = explorerElement,
+                name = explorerElement.name,
+            ) {
+                explorerElement.children!!.forEach { child ->
+
+                    BranchNode(child)
+
+                }
+            }
+
+        } else {
+
+            LeafNode(explorerElement)
+
+        }
+
+        is HookElement -> LeafNode(explorerElement)
+    }
+}
+
+@Composable
+private fun TreeScope.LeafNode(
+    explorerElement: ExplorerElement
+) {
+
+    Leaf(
+        content = explorerElement,
+        name = explorerElement.name
+    )
+
+}
+

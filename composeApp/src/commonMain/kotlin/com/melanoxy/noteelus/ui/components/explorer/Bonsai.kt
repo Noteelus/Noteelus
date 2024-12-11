@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.tree
+package com.melanoxy.noteelus.ui.components.explorer
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.TextStyle
@@ -42,17 +41,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
-import com.melanoxy.noteelus.ui.components.tree.node.Node
-import com.melanoxy.noteelus.ui.components.tree.tree.Tree
-import com.melanoxy.noteelus.ui.components.tree.tree.extension.ExpandableTree
-import com.melanoxy.noteelus.ui.components.tree.tree.extension.SelectableTree
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.components.explorer.node.Node
+import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
+import com.melanoxy.noteelus.ui.components.explorer.tree.extension.ExpandableTree
+import com.melanoxy.noteelus.ui.components.explorer.tree.extension.SelectableTree
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -82,9 +77,9 @@ public data class BonsaiStyle<T>(
     public val nodeShape: Shape = RoundedCornerShape(size = 4.dp),
     public val nodeSelectedBackgroundColor: Color = Color.LightGray.copy(alpha = .8f),
     public val nodeCollapsedIcon: NodeIcon<T> = { null },
-    public val nodeCollapsedIconColorFilter: ColorFilter? = null,
+    public val nodeCollapsedIconColorFilter: ColorFilter? = null, // todo replace to color
     public val nodeExpandedIcon: NodeIcon<T> = nodeCollapsedIcon,
-    public val nodeExpandedIconColorFilter: ColorFilter? = nodeCollapsedIconColorFilter,
+    public val nodeExpandedIconColorFilter: ColorFilter? = nodeCollapsedIconColorFilter, // todo replace to color
     public val nodeNameStartPadding: Dp = 0.dp,
     public val nodeNameTextStyle: TextStyle = DefaultNodeTextStyle,
     public val useHorizontalScroll : Boolean = true

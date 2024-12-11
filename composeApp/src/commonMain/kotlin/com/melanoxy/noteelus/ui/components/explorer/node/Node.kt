@@ -1,11 +1,11 @@
-package com.melanoxy.noteelus.ui.components.tree.node
+package com.melanoxy.noteelus.ui.components.explorer.node
 
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.ui.components.tree.BonsaiScope
-import com.melanoxy.noteelus.ui.components.tree.node.extension.ExpandableNode
-import com.melanoxy.noteelus.ui.components.tree.node.extension.ExpandableNodeHandler
-import com.melanoxy.noteelus.ui.components.tree.node.extension.SelectableNode
-import com.melanoxy.noteelus.ui.components.tree.node.extension.SelectableNodeHandler
+import com.melanoxy.noteelus.ui.components.explorer.BonsaiScope
+import com.melanoxy.noteelus.ui.components.explorer.node.extension.ExpandableNode
+import com.melanoxy.noteelus.ui.components.explorer.node.extension.ExpandableNodeHandler
+import com.melanoxy.noteelus.ui.components.explorer.node.extension.SelectableNode
+import com.melanoxy.noteelus.ui.components.explorer.node.extension.SelectableNodeHandler
 import com.melanoxy.noteelus.utils.randomUUID
 
 public typealias NodeComponent<T> = @Composable BonsaiScope<T>.(Node<T>) -> Unit

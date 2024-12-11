@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.tree.node
+package com.melanoxy.noteelus.ui.components.explorer.node
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -21,7 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import com.melanoxy.noteelus.ui.components.tree.BonsaiScope
+import com.melanoxy.noteelus.ui.components.explorer.BonsaiScope
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
@@ -113,9 +114,10 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
     }
 
     if (icon != null) {
-        Image(
+        Icon(
             painter = icon,
-            colorFilter = colorFilter,
+            modifier = Modifier.size(style.nodeIconSize).padding(end = style.nodeNameStartPadding),
+            //colorFilter = colorFilter,
             contentDescription = node.name,
         )
     }

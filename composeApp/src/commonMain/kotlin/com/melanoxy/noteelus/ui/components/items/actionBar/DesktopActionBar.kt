@@ -12,18 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -46,47 +43,26 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimat
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
-import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
-import com.melanoxy.noteelus.ui.components.tree.Bonsai
-import com.melanoxy.noteelus.ui.components.tree.BonsaiStyle
-import com.melanoxy.noteelus.ui.components.tree.node.Branch
-import com.melanoxy.noteelus.ui.components.tree.node.Leaf
-import com.melanoxy.noteelus.ui.components.tree.tree.Tree
+import com.melanoxy.noteelus.ui.components.explorer.Bonsai
+import com.melanoxy.noteelus.ui.components.explorer.BonsaiStyle
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerBonsaiStyle
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerTree
+import com.melanoxy.noteelus.ui.components.explorer.FolderElement
+import com.melanoxy.noteelus.ui.components.explorer.HookElement
+import com.melanoxy.noteelus.ui.components.explorer.NoteElement
+import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileShredder
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Notes
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Save
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.theme.AshGrayColor
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
@@ -300,7 +276,42 @@ fun DesktopActionBar(
 
 
                     }
-                    val tree = composeTree()
+
+                    val tree = ExplorerTree(
+                        listOf(
+                            FolderElement(
+                                id = 1,
+                                name = "Folder 1",
+                                children = listOf(
+                                    NoteElement(
+                                        id = 1,
+                                        name = "Notee 1",
+                                        children = listOf(
+                                            HookElement(
+                                                id = 1,
+                                                name = "Hook 1"
+                                            ),
+                                            HookElement(
+                                                id = 2,
+                                                name = "Hook 2"
+                                            )
+                                        )
+                                    ),
+                                    NoteElement(
+                                        id = 2,
+                                        name = "Notee 2",
+                                        children = emptyList()
+                                    )
+
+                                )
+                            ),
+                            FolderElement(
+                                id = 2,
+                                name = "Folder 2",
+                                children = emptyList()
+                            )
+                        )
+                    )
 
                     if(isToggled)
                     Box(
@@ -362,74 +373,13 @@ fun DesktopActionBar(
 }
 
 @Composable
-fun composeTree(): Tree<String> =
-    Tree {
-        Branch("Animalia", customIcon = { Icon(
-            imageVector = ActionbarIconPack.Folder,
-            contentDescription = "NoteStackAdd",
-            tint = RavenBlackColor,
-            modifier = Modifier
-                //.padding(vertical = DefaultPadding)
-                .size(SmallIconSize) // Added explicit size
-        ) }) {
-            Branch("Chordata") {
-                Branch("Mammalia") {
-                    Branch("Carnivora") {
-                        Branch("Canidae") {
-                            Branch("Canis") {
-                                Leaf("Wolf", customIcon = { NoteIcon() })
-                                Leaf("Dog", customIcon = { NoteIcon() })
-                            }
-                        }
-                        Branch("Felidae") {
-                            Branch("Felis") {
-                                Leaf("Cat", customIcon = { NoteIcon() })
-                            }
-                            Branch("Panthera") {
-                                Leaf("Lion", customIcon = { NoteIcon() })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Branch("Plantae") {
-            Branch("Solanales") {
-                Branch("Convolvulaceae") {
-                    Branch("Ipomoea") {
-                        Leaf("Sweet Potato", customIcon = { NoteIcon() })
-                    }
-                }
-                Branch("Solanaceae") {
-                    Leaf("Potato", customIcon = { NoteIcon() })
-                    Leaf("Tomato", customIcon = { NoteIcon() })
-                }
-            }
-        }
-    }
-
-@Composable
-fun NoteIcon() {
-    Icon(
-        imageVector = ActionbarIconPack.Notes,
-        contentDescription = "NoteStackAdd",
-        tint = RavenBlackColor,
-        modifier = Modifier
-            .size(SmallIconSize) // Added explicit size
-    )
-}
-
-
-@Composable
 fun BonsaiContent(
-    tree: Tree<String>,
+    tree: Tree<ExplorerElement>,
     modifier: Modifier
 ) {
     Bonsai(
         tree = tree,
-        style = BonsaiStyle(
-            nodeNameStartPadding = 4.dp,
-        ),
+        style = ExplorerBonsaiStyle(),
         modifier = modifier
     )
 }

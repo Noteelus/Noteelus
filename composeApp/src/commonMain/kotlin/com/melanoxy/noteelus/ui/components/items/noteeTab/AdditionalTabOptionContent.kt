@@ -31,6 +31,7 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
 
@@ -44,7 +45,7 @@ fun AdditionalTabOptionContent(
     var iconIsClicked by remember { mutableStateOf(false) } // todo remember saveable ?
 
     Row(
-        modifier = modifier.height(DefaultBarSize),
+        modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
 
