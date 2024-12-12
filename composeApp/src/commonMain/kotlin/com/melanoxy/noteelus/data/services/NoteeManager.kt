@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.services
 
 import androidx.compose.material3.SnackbarHostState
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,8 @@ interface NoteeManager {
         onActionDismissed: () -> Unit = {},
         isWithInfiniteDuration: Boolean = false*/
     )
+
+    fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem)
 }
 
 class NoteeManagerImpl : NoteeManager {
@@ -64,6 +67,10 @@ class NoteeManagerImpl : NoteeManager {
     override fun triggerCogTelSnackBar(messageNativeText: String) {
         eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText))
 
+    }
+
+    override fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem) {
+        eventChannel.trySend(NoteeEvent.DisplayNoteeDialogBox(noteeDialogBoxStateItem))
     }
 
     // ---- USER PREFERENCES ----

@@ -22,6 +22,8 @@ import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -33,6 +35,7 @@ import org.koin.compose.KoinContext
 import org.koin.compose.LocalKoinScope
 
 private lateinit var snackbarHostState: SnackbarHostState
+private lateinit var noteeDialogBoxState: MutableState<NoteeDialogBoxStateItem?>
 
 @Composable
 fun App(
@@ -44,81 +47,100 @@ fun App(
         CompositionLocalProvider(
             LocalAppConfiguration provides appConfiguration
         ) {
-
+            // ---- DI -----
             val navigator = LocalKoinScope.current.get<Navigator>()
             val noteeManager = LocalKoinScope.current.get<NoteeManager>()
             val getUserPreferencesUseCase = LocalKoinScope.current.get<GetUserPreferencesUseCase>()
-            val upsertUserPreferencesUseCase = LocalKoinScope.current.get<UpsertUserPreferencesUseCase>()
+            val upsertUserPreferencesUseCase =
+                LocalKoinScope.current.get<UpsertUserPreferencesUseCase>()
             val noteRepository = LocalKoinScope.current.get<NoteRepository>()
 
 
             LaunchedEffect(Unit) {
-                initUserPreferences(getUserPreferencesUseCase, noteeManager, upsertUserPreferencesUseCase,noteRepository )
+                initUserPreferences(getUserPreferencesUseCase, noteeManager, upsertUserPreferencesUseCase, noteRepository)
             }
 
             snackbarHostState = remember { SnackbarHostState() }
+            noteeDialogBoxState = remember { mutableStateOf(null) }
 
             // ---- GLOBAL EVENTS ----
 
-            val scope = rememberCoroutineScope()
+            val coroutineScope = rememberCoroutineScope()
 
             ObserveAsEvents(
                 flow = noteeManager.eventFlow, snackbarHostState
             ) { noteeEvent ->
 
-                observeEvent(noteeEvent, scope)
+                observeEvent(noteeEvent, coroutineScope)
             }
 
             // ---- SYSTEM DARK MODE OR LIGHT MODE ? ----
             val isSystemOnDarkMode = isSystemInDarkTheme()
             noteeManager.setIsPlatformInDarkMode(isSystemOnDarkMode)
 
-            NoteeTheme(
-                darkTheme = isSystemOnDarkMode
-            ) {
+                NoteeTheme(
+                    darkTheme = isSystemOnDarkMode
+                ) {
 
-                noteeManager.setSnackbarHostState(snackbarHostState)
+                    noteeManager.setSnackbarHostState(snackbarHostState)
 
-                Scaffold(
-                    modifier = Modifier,
-                    topBar = {
-                        /*if (getPlatform().platformCategory == PlatformCategory.DESKTOP) Row(
-                            Modifier
-                                .padding(horizontal = BigPadding)
-                                .height(25.dp)
-                        ) {
-
-                            Card(
+                    Scaffold(
+                        modifier = Modifier,
+                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                        snackbarHost = {
+                            SnackbarHost(
+                                hostState = snackbarHostState,
                                 modifier = Modifier.fillMaxSize(),
-                                elevation = 8.dp,
-                                //backgroundColor = MaterialTheme.colorScheme.onBackground,
+                                snackbar = { snackBarData ->
+                                    NoteeSnackbar(snackBarData)
+                                })
+                        },
 
-                            ) { }
+                        ) { contentPadding ->
 
+                        AppNavigation(
+                            modifier = Modifier.padding(contentPadding)
+                                .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
+                            navigator = navigator
+                        )
 
-                        }*/
-                    },
-                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                    snackbarHost = {
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier.fillMaxSize(),
-                            snackbar = { snackBarData ->
-                                NoteeSnackbar(snackBarData)
-                            })
-                    },
+                        noteeDialogBoxState.value?.let {
+                            NoteeDialogBox(
+                                topCenterImageVector = it.topCenterImageVector,
+                                dialogTitleResourceId = it.dialogTitleResourceId,
+                                dialogTextResourceId = it.dialogTextResourceId,
+                                dismissTextResourceId = it.dismissTextResourceId,
+                                onDismissRequest = {
+                                    coroutineScope.launch {
+                                        it.onDismissRequest()
+                                    }
+                                    noteeDialogBoxState.value = null
 
-                    ) { contentPadding ->
+                                },
+                                confirmTextResourceId = it.confirmTextResourceId,
+                                onConfirmation = {
+                                    coroutineScope.launch {
+                                        it.onConfirmation()
+                                    }
+                                    noteeDialogBoxState.value = null
 
-                    AppNavigation(
-                        modifier = Modifier.padding(contentPadding)
-                            .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
-                        navigator = navigator
-                    )
+                                },
+                                additionalButtonTextResourceId = it.additionalButtonTextResourceId,
+                                onAdditionalButtonClicked = {
+                                    coroutineScope.launch {
+                                        it.onAdditionalButtonClicked()
+                                    }
+                                    noteeDialogBoxState.value = null
+
+                                },
+                                additionalContent = it.additionalContent
+                            )
+                        }
+
+                    }
 
                 }
 
-            }
 
         }
 
@@ -177,7 +199,7 @@ private fun observeEvent(
 ) {
     when (noteeEvent) {
 
-
+        // ---- SNACKBAR ----
         is NoteeEvent.DisplaySnackBar -> {
 
             println("NoteeEvent.DisplaySnackBar")
@@ -202,6 +224,13 @@ private fun observeEvent(
 
             }
         }
+
+        is NoteeEvent.DisplayNoteeDialogBox -> {
+            noteeDialogBoxState.value = noteeEvent.noteeDialogBoxStateItem
+        }
+
+
+
     }
 }
 

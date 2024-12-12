@@ -255,7 +255,7 @@ fun DesktopActionBar(
 
                         NoteeSearchBar(
                             modifier = Modifier.weight(1f),
-                            accentColor = SteelBlueColor,
+                            accentColor = SteelBlueColor.copy(alpha = 0.8f),
                             noteeSearchBarUiState = NoteeSearchBarUiState(
                                 leadingIcon = ActionbarIconPack.FolderSearch,
                                 leadingIconSearchOptionListStateFlow = null,
@@ -380,6 +380,10 @@ fun BonsaiContent(
     Bonsai(
         tree = tree,
         style = ExplorerBonsaiStyle(),
-        modifier = modifier
+        modifier = modifier,
+        onClick = {
+            tree.clearSelection()
+            tree.toggleSelection(it)
+        }
     )
 }

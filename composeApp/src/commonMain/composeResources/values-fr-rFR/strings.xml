@@ -50,4 +50,8 @@
 
     <!-- Special Operations -->
     <string name="toolbar_join_file">Fichier joint</string>
+
+<!-- DIALOG BOX -->
+    <string name="dialog_box_title_folder_name">Nom du dossier</string>
+    <string name="dialog_box_dismiss_button">Annuler</string>
 </resources>

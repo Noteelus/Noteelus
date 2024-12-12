@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,9 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.ui.components.explorer.BonsaiScope
+import com.melanoxy.noteelus.ui.components.utils.clickable
 
 @Composable
 internal fun <T> BonsaiScope<T>.Node(
@@ -59,6 +61,7 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
                 .clickable { expandableManager.toggleExpansion(node) }
                 .size(style.nodeIconSize)
                 .requiredSize(style.toggleIconSize)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .rotate(rotationDegrees)
         )
     } else {

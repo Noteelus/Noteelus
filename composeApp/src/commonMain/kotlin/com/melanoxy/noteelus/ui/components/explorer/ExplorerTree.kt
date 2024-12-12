@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.explorer
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
@@ -14,6 +15,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 
 @Composable
 fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
@@ -21,6 +23,7 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
     /* nodeNameTextStyle = BonsaiStyle.DefaultNodeTextStyle.copy(
          fontFamily = FontFamily.Monospace
      )*/
+    nodeSelectedBackgroundColor = SteelBlueColor.copy(alpha = 0.8f),
     nodeIconSize = SmallIconSize,
     nodeCollapsedIcon = { node ->
         rememberVectorPainter(

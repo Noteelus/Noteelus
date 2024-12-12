@@ -53,4 +53,10 @@
     <!-- Special Operations -->
     <string name="toolbar_join_file">File</string>
 
+
+<!-- DIALOG BOX -->
+    <string name="dialog_box_confirm_button" translatable="false">Ok</string>
+    <string name="dialog_box_dismiss_button">Cancel</string>
+    <string name="dialog_box_title_folder_name">Folder name</string>
+
 </resources>
