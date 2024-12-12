@@ -30,8 +30,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 @Composable
 fun MobileActionBar(
     modifier: Modifier,
-    actionBarUiState: ActionBarUiState
-    //onActionClick: (ActionBarAction) -> Unit
+    actionBarUiState: ActionBarUiState,
 ) {
 
 

@@ -208,6 +208,7 @@ fun BoxedIcon(
 
             Icon(
                 item.icon!!,
+                modifier = Modifier.size(responsiveToolbarStyle.iconSize),
                 contentDescription = if(item.labelResourceId == null) item.icon.name else stringResource(item.labelResourceId),
                 tint = if (isHovered || isExpanded) responsiveToolbarStyle.iconTintAccent else responsiveToolbarStyle.iconTint,
             )

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Anchor
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowForward
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
@@ -35,7 +36,7 @@ public val ToolbarIconPack.Toolbar: ____KtList<ImageVector>
       return __Toolbar!!
     }
     __Toolbar= listOf(Underline, Eraser, ArrowBack, ChartDots, Prompt, Flag, Bold, Blockquote,
-        Paperclip, ColorFilter, Checkbox, TableRow, Polaroid, H1, SourceCode, H2, Italic, H3,
-        ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch)
+        Paperclip, ColorFilter, Anchor, Checkbox, TableRow, Polaroid, H1, SourceCode, H2, Italic,
+        H3, ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch)
     return __Toolbar!!
   }

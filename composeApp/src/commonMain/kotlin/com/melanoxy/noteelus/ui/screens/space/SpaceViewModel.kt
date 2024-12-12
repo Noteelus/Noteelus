@@ -23,24 +23,14 @@ class SpaceViewModel : ViewModel(), KoinComponent {
 
     fun onNextScreen(screenIndex: Int) {
 
-        noteeManager.triggerNoteeDialogBox(
-            NoteeDialogBoxStateItem(
-                topCenterImageVector = ActionbarIconPack.Hash,
-                dialogTitleResourceId = Res.string.dialog_box_title_folder_name,
-                dialogTextResourceId = null,
-                dismissTextResourceId = null,
-
-            )
-        )
-
-        /*viewModelScope.launch {
+        viewModelScope.launch {
 
             when(screenIndex) {
                 0 -> navigator.navigateTo(NoteeScreen.Editor.route)
                 1 -> navigator.navigateTo(NoteeScreen.Main.route)
             }
 
-        }*/
+        }
 
     }
 

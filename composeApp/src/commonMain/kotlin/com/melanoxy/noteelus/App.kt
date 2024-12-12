@@ -164,7 +164,8 @@ private suspend fun initUserPreferences(
         val folder = noteRepository.getAllFoldersFlow().first()
         noteRepository.setSelectedFolder(folder.first())
         val note = noteRepository.getNotesAssociatedWithAFolderFlow(folder.first().id).first()
-        noteRepository.setSelectedNote(note[0].noteEntity)
+        if(note.isNotEmpty())  noteRepository.setSelectedNote(note[0].noteEntity)
+
 
         // todo handle change (version of the app or platform)
 

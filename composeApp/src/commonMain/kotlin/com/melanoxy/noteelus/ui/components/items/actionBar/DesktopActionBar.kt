@@ -76,7 +76,7 @@ import noteelus.composeapp.generated.resources.searchbar_search_hint
 @Composable
 fun DesktopActionBar(
     modifier: Modifier,
-    actionBarUiState: ActionBarUiState
+    actionBarUiState: ActionBarUiState,
 ) {
 
     var isToggled by remember { mutableStateOf(false) }
@@ -94,17 +94,13 @@ fun DesktopActionBar(
     )
 
     val actionBarExpansionSize by animateDpAsState(
-        targetValue = if (isToggled) 300.dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = ""
+        targetValue = if (isToggled) 300.dp else 0.dp, animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow
+        ), label = ""
     )
 
     val spaceContentAlpha by animateFloatAsState(
-        targetValue = if (isToggled) 1f else 0f,
-        animationSpec = tween(
+        targetValue = if (isToggled) 1f else 0f, animationSpec = tween(
             durationMillis = 300, // Adjust duration as needed
             delayMillis = 100     // Add a 100ms delay
         )
@@ -113,21 +109,15 @@ fun DesktopActionBar(
 
 // ACTION BAR SHAPE
     Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .wrapContentHeight()
-            .padding(end = DefaultPadding)
+        modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
             .shadow(
-                elevation = 1.dp,
-                shape = RoundedCornerShape(
+                elevation = 1.dp, shape = RoundedCornerShape(
                     topStart = CornerShapeMinSize,
                     topEnd = CornerShapeMinSize,
                     bottomEnd = CornerShapeMinSize
                 )
-            )
-            .background(
-                MaterialTheme.colorScheme.tertiaryContainer,
-                RoundedCornerShape(
+            ).background(
+                MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(
                     topStart = CornerShapeMinSize,
                     topEnd = CornerShapeMinSize,
                     bottomEnd = CornerShapeMinSize
@@ -140,17 +130,14 @@ fun DesktopActionBar(
         //CONTENT OF ACTIONBAR
 
         Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(IntrinsicSize.Min),
+            modifier = Modifier.fillMaxHeight().width(IntrinsicSize.Min),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
             // Top section with menu and settings ICONS
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxWidth()
                     .padding(vertical = DefaultPadding, horizontal = SmallPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -160,16 +147,14 @@ fun DesktopActionBar(
                     modifier = Modifier.width(IntrinsicSize.Min),
                 ) {
 
-                    AnimatedIcon(
-                        animatedIconAnimation = AnimatedIconAnimation.MENU,
+                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
                         iconColor = StormGrayColor,
                         animationType = AnimationType.CLICK,
                         modifier = Modifier.size(actionBarMenuIconSizeScale),
                         onClick = {
                             isToggled = !isToggled
                             actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
-                        }
-                    )
+                        })
 
                     if (isToggled) {
                         HorizontalDivider(
@@ -180,8 +165,7 @@ fun DesktopActionBar(
                     }
                 }
 
-                if (isToggled)
-                Text(
+                if (isToggled) Text(
                     modifier = Modifier,
                     text = "Notee Explorer",
                     style = NoteeStyle(),
@@ -189,8 +173,7 @@ fun DesktopActionBar(
                 )
 
                 if (isToggled) {
-                    AnimatedIcon(
-                        animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
+                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
                         iconColor = MaterialTheme.colorScheme.outline,
                         animationType = AnimationType.HOVER,
                         withReverseAnimation = false,
@@ -198,154 +181,36 @@ fun DesktopActionBar(
                         onClick = {
                             isToggled = !isToggled
                             actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                        }
-                    )
+                        })
                 }
             }
 
             // FOLDER SEARCH SECTION
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(DefaultPadding),
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(DefaultPadding),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.Center
             ) {
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(horizontal =  if(isToggled) DefaultPadding else 0.dp)
-                        .alpha(spaceContentAlpha)
-                        .width(actionBarExpansionSize)
+                    modifier = Modifier.fillMaxHeight()
+                        .padding(horizontal = if (isToggled) DefaultPadding else 0.dp)
+                        .alpha(spaceContentAlpha).width(actionBarExpansionSize)
                 ) {
 
-                    if(isToggled)
-                    ResponsiveToolbar(
-                        modifier = Modifier.fillMaxWidth(),
-                        responsiveToolbarStyle = ResponsiveToolbarStyle(
-                            iconSize = SmallIconSize,
-                            iconTint = StormGrayColor,
-                            spacerTint = MaterialTheme.colorScheme.outline,
-                            backgroundIconColor = SnowWhiteColor.copy(alpha = 0.4f),
-                            iconTintAccent = CoralOrangeColor,
-                            backgroundIconAccentColor = SnowWhiteColor,
-                            toolbarPadding = SmallPadding,
-                            backgroundToolbarColor = Color.Transparent,
-                        ),
-                        contentAlignment = Alignment.CenterEnd,
-                        items = actionBarUiState.explorerToolItem,
-                    )
-
-
-
-                    if(isToggled)
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.outline,
-                        thickness = 2.dp
-                    )
-
-                    if(isToggled)
-                    Row(
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding),
-                    ) {
-
-                        NoteeSearchBar(
-                            modifier = Modifier.weight(1f),
-                            accentColor = SteelBlueColor.copy(alpha = 0.8f),
-                            noteeSearchBarUiState = NoteeSearchBarUiState(
-                                leadingIcon = ActionbarIconPack.FolderSearch,
-                                leadingIconSearchOptionListStateFlow = null,
-                                hintResourceId = Res.string.searchbar_search_hint,
-                                trailingHintStateFlow = null,
-                                searchFieldValueStateFlow = MutableStateFlow(""),
-                                onSearchBarTextFieldValueChange = {}),
-                        )
-
-                        LeftRightSelector(
-                            modifier = Modifier.padding(start = DefaultPadding),
-                            leftLabel = "Name",
-                            rightLabel = "Date",
-                            backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
-                            onLeftClick = {},
-                            onRightClick = { }
-                        )
-
-
-                    }
-
-                    val tree = ExplorerTree(
-                        listOf(
-                            FolderElement(
-                                id = 1,
-                                name = "Folder 1",
-                                children = listOf(
-                                    NoteElement(
-                                        id = 1,
-                                        name = "Notee 1",
-                                        children = listOf(
-                                            HookElement(
-                                                id = 1,
-                                                name = "Hook 1"
-                                            ),
-                                            HookElement(
-                                                id = 2,
-                                                name = "Hook 2"
-                                            )
-                                        )
-                                    ),
-                                    NoteElement(
-                                        id = 2,
-                                        name = "Notee 2",
-                                        children = emptyList()
-                                    )
-
-                                )
-                            ),
-                            FolderElement(
-                                id = 2,
-                                name = "Folder 2",
-                                children = emptyList()
-                            )
-                        )
-                    )
-
-                    if(isToggled)
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = DefaultPadding)
-                            .padding(bottom = MediumPadding)
-                    ){
-
-                        BonsaiContent(
-                            tree = tree,
-                            modifier = Modifier
-                                .border(1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(CornerShapeMinSize))
-                                .background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize))
-                        )
-
-                    }
-
+                    if (isToggled) actionBarUiState.explorerContent?.let { it(actionBarUiState) }
 
                 }
 
-                if (isToggled)
-                    VerticalDivider(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(horizontal = DefaultPadding),
-                        color = TitaniumGrayColor.copy(alpha = 0.2f),
-                        thickness = 2.dp
-                    )
+                if (isToggled) VerticalDivider(
+                    modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
+                    color = TitaniumGrayColor.copy(alpha = 0.2f),
+                    thickness = 2.dp
+                )
 
-                // Icon column - Modified to ensure visibility
+
                 Column(
-                    modifier = Modifier
-                        .fillMaxHeight()  // This ensures the Column has vertical space
-                        .wrapContentWidth()
+                    modifier = Modifier.fillMaxHeight().wrapContentWidth()
                         .padding(top = DefaultPadding),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -355,11 +220,11 @@ fun DesktopActionBar(
                     actionBarUiState.actionItems.forEach { actionItem ->
 
                         HoverAccentIcon(
-                            modifier = Modifier
-                                .padding(vertical = DefaultPadding)
+                            modifier = Modifier.padding(vertical = DefaultPadding)
                                 .size(actionBarIconSizeScale),
                             imageVector = actionItem.imageVector,
-                            tint = actionItem.iconTint ?: if(actionItem .imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = actionItem.iconTint
+                                ?: if (actionItem.imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
                             accentColor = MaterialTheme.colorScheme.outline,
                             onClick = actionItem.onClick
                         )
@@ -372,18 +237,3 @@ fun DesktopActionBar(
     }
 }
 
-@Composable
-fun BonsaiContent(
-    tree: Tree<ExplorerElement>,
-    modifier: Modifier
-) {
-    Bonsai(
-        tree = tree,
-        style = ExplorerBonsaiStyle(),
-        modifier = modifier,
-        onClick = {
-            tree.clearSelection()
-            tree.toggleSelection(it)
-        }
-    )
-}

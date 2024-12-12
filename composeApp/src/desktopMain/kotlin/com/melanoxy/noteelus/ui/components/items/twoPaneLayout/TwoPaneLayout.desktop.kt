@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import kotlinx.coroutines.Job
@@ -63,9 +64,10 @@ private fun Modifier.cursorForHorizontalResize(): Modifier =
 actual fun TwoPaneLayout(
     modifier: Modifier,
     twoPaneLayoutUiState: TwoPaneLayoutUiState,
+    actionBarUiState: ActionBarUiState,
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
-    actionBar: @Composable () -> Unit,
+    actionBar: @Composable (ActionBarUiState) -> Unit,
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
@@ -155,7 +157,7 @@ actual fun TwoPaneLayout(
             if (!isOnMinimalist) Box(
                 modifier = Modifier.wrapContentSize().padding(end = DefaultPadding),
             ) {
-                actionBar()
+                actionBar(actionBarUiState)
             }
         }
 

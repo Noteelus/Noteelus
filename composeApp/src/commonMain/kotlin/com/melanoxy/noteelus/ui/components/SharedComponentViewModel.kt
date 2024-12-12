@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
@@ -29,6 +31,12 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Save
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareArrowDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareArrowUp
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareChevronDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareChevronUp
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareRoundedArrowDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareRoundedArrowUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,19 +120,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         ),
         explorerToolItem = listOf(
             ToolbarItem(
-                icon = ActionbarIconPack.Pencil,
-                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Trash,
-                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
-            ),
-            ToolbarItem(
                 icon = ActionbarIconPack.FolderPlus,
                 action = { onActionClick(ActionBarAction.CreateNewFolder) }
-            ),
-            ToolbarItem(
-                isSpacer = true,
             ),
             ToolbarItem(
                 icon = ActionbarIconPack.Files,
@@ -142,6 +139,25 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 isSpacer = true,
             ),
             ToolbarItem(
+                icon = ActionbarIconPack.Pencil,
+                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.Trash,
+                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.ArrowMoveUp,
+                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.ArrowMoveDown,
+                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                isSpacer = true,
+            ),
+            ToolbarItem(
                 icon = ActionbarIconPack.Focus2,
                 action = { onActionClick(ActionBarAction.SelectOpenedNote) }
             ),
@@ -152,7 +168,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ToolbarItem(
                 icon = ActionbarIconPack.SelectorInverted,
                 action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
-            ),
+            )
         ),
         onActionClick = ::onActionClick
     )

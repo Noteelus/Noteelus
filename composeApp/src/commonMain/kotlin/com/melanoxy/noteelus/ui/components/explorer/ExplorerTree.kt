@@ -10,10 +10,11 @@ import com.melanoxy.noteelus.ui.components.explorer.node.Leaf
 import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
 import com.melanoxy.noteelus.ui.components.explorer.tree.TreeScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Anchor
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Anchor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 
@@ -30,7 +31,7 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
             when (node.content) {
                 is FolderElement -> ActionbarIconPack.Folder
                 is NoteElement -> ActionbarIconPack.FileDescription
-                else -> ActionbarIconPack.Anchor
+                else -> ToolbarIconPack.Anchor
             }
 
         )

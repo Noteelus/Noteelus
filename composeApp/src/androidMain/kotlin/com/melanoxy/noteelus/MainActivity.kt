@@ -17,11 +17,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-
-        this.window?.let {
-            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
-        }
-
         setContent {
 
             val configuration = LocalConfiguration.current

@@ -13,38 +13,28 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 
-public val ActionbarIconPack.Anchor: ImageVector
+public val ActionbarIconPack.X: ImageVector
     get() {
-        if (_anchor != null) {
-            return _anchor!!
+        if (_x != null) {
+            return _x!!
         }
-        _anchor = Builder(name = "Anchor", defaultWidth = 24.0.dp, defaultHeight = 24.0.dp,
-                viewportWidth = 24.0f, viewportHeight = 24.0f).apply {
+        _x = Builder(name = "X", defaultWidth = 24.0.dp, defaultHeight = 24.0.dp, viewportWidth =
+                24.0f, viewportHeight = 24.0f).apply {
             path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
                     strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
                     StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(12.0f, 22.0f)
-                verticalLineTo(8.0f)
+                moveTo(18.0f, 6.0f)
+                lineToRelative(-12.0f, 12.0f)
             }
             path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
                     strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
                     StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(5.0f, 12.0f)
-                horizontalLineTo(2.0f)
-                arcToRelative(10.0f, 10.0f, 0.0f, false, false, 20.0f, 0.0f)
-                horizontalLineToRelative(-3.0f)
-            }
-            path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
-                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
-                    StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(12.0f, 5.0f)
-                moveToRelative(-3.0f, 0.0f)
-                arcToRelative(3.0f, 3.0f, 0.0f, true, true, 6.0f, 0.0f)
-                arcToRelative(3.0f, 3.0f, 0.0f, true, true, -6.0f, 0.0f)
+                moveTo(6.0f, 6.0f)
+                lineToRelative(12.0f, 12.0f)
             }
         }
         .build()
-        return _anchor!!
+        return _x!!
     }
 
-private var _anchor: ImageVector? = null
+private var _x: ImageVector? = null

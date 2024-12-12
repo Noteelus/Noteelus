@@ -6,16 +6,27 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,13 +36,27 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -40,9 +65,10 @@ import kotlin.math.abs
 actual fun TwoPaneLayout(
     modifier: Modifier,
     twoPaneLayoutUiState: TwoPaneLayoutUiState,
+    actionBarUiState: ActionBarUiState,
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
-    actionBar: @Composable () -> Unit,
+    actionBar: @Composable (ActionBarUiState) -> Unit,
 ) {
 
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -68,20 +94,17 @@ actual fun TwoPaneLayout(
         drawerState = drawerState,
         drawerShape =  RoundedCornerShape(topEnd = CornerShapeMaxSize, bottomEnd = CornerShapeMaxSize),
         drawerContent = {
-            Column {
-                Text("Text in Drawer")
-                Button(onClick = {
-                    scope.launch {
-                        drawerState.close()
-                    }
-                }) {
-                    Text("Close Drawer")
-                }
-            }
+            ActionBarDrawerContent(
+                actionBarUiState,
+                drawerState,
+                scope
+            )
         },
         content = {
 
-            Column {
+            Column(
+
+            ) {
                 val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
 
                 SwitchPaneContent(
@@ -95,16 +118,92 @@ actual fun TwoPaneLayout(
                 Box(
                     modifier = Modifier.fillMaxWidth().height(50.dp)
 
-                ) {
+                ){
 
-                    actionBar.invoke()
+                    actionBar.invoke(actionBarUiState)
 
                 }
+
+
 
             }
 
         }
     )
+
+}
+
+@Composable
+fun ActionBarDrawerContent(
+    actionBarUiState: ActionBarUiState,
+    drawerState: DrawerState,
+    scope: CoroutineScope
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize().padding(DefaultPadding),
+        //.width(IntrinsicSize.Min),
+        verticalArrangement = Arrangement.Top,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        // Top section with menu and settings ICONS
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = DefaultPadding, horizontal = SmallPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+
+            Column(
+                modifier = Modifier.width(IntrinsicSize.Min),
+            ) {
+
+                Icon(
+                    imageVector = ActionbarIconPack.X,
+                    contentDescription = "Close",
+                    tint = StormGrayColor,
+                    modifier = Modifier.size(IconSize).clickable {
+                        scope.launch {
+                            drawerState.close()
+                        }
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.outline,
+                    thickness = 2.dp
+                )
+
+            }
+
+
+            Text(
+                modifier = Modifier,
+                text = "Notee Explorer",
+                style = NoteeStyle(),
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Icon(
+                imageVector = ActionbarIconPack.Settings,
+                contentDescription = "Close",
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(IconSize).clickable {
+                    actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                }
+            )
+
+
+        }
+
+        Spacer(modifier = Modifier.height(DefaultPadding))
+
+        actionBarUiState.explorerContent?.invoke(actionBarUiState)
+
+    }
 
 }
 
