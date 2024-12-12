@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.sp
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.inter_bold
 import noteelus.composeapp.generated.resources.inter_light
+import noteelus.composeapp.generated.resources.inter_medium
 import noteelus.composeapp.generated.resources.inter_regular
 import noteelus.composeapp.generated.resources.inter_semi_bold
 import noteelus.composeapp.generated.resources.jetbrains_mono_regular
@@ -42,6 +43,7 @@ fun EditorFontFamily() = FontFamily(
 fun NoteeFontFamily() = FontFamily(
     Font(Res.font.inter_light,FontWeight.Light),
     Font(Res.font.inter_regular),
+    Font(Res.font.inter_medium,FontWeight.Medium),
     Font(Res.font.inter_semi_bold,FontWeight.SemiBold),
     Font(Res.font.inter_bold,FontWeight.Bold)
 )

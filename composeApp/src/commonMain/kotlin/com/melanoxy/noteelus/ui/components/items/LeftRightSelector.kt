@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -20,9 +22,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.AshGrayColor
+import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.DustyGrayColor
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.StormGrayColor
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 @Composable
 fun LeftRightSelector(
@@ -31,6 +38,7 @@ fun LeftRightSelector(
     rightIcon: ImageVector? = null,
     leftLabel: String,
     rightLabel: String,
+    fontWeightLabel:FontWeight = if(platformIsDesktop())FontWeight.Normal else FontWeight.SemiBold,
     backgroundColor: Color = MaterialTheme.colorScheme.primaryContainer,
     onLeftClick: () -> Unit,
     onRightClick: () -> Unit
@@ -44,6 +52,7 @@ fun LeftRightSelector(
 
         Box(
             Modifier
+                .fillMaxHeight()
                 .clip(startShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = startShape)
                 .background(backgroundColor)
@@ -58,16 +67,20 @@ fun LeftRightSelector(
 
                 Icon(
                     imageVector = leftIcon,
-                    contentDescription = leftLabel
+                    contentDescription = leftLabel,
+                    modifier = Modifier.align(Alignment.Center)
                 )
 
             } else {
 
                 Text(
                     text = leftLabel,
-                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                    color = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding).align(
+                        Alignment.Center
+                    ),
                     style = NoteeStyle().copy(
-                        fontWeight = FontWeight.Normal
+                        fontWeight = fontWeightLabel
                     )
                 )
 
@@ -81,6 +94,7 @@ fun LeftRightSelector(
 
         Box(
             Modifier
+                .fillMaxHeight()
                 .clip(endShape)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
                 .background(backgroundColor)
@@ -95,15 +109,19 @@ fun LeftRightSelector(
             if(rightIcon != null){
                 Icon(
                     imageVector = rightIcon,
-                    contentDescription = rightLabel
+                    contentDescription = rightLabel,
+                    modifier = Modifier.align(Alignment.Center)
                 )
             } else {
 
                 Text(
                     text = rightLabel,
-                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding),
+                    color = MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.padding(horizontal = DefaultPadding, vertical = SmallPadding).align(
+                        Alignment.Center
+                    ),
                     style = NoteeStyle().copy(
-                        fontWeight = FontWeight.Normal
+                        fontWeight = fontWeightLabel
                     )
                 )
             }

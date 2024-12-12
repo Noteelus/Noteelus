@@ -60,6 +60,7 @@ fun AdditionalTabOptionContent(
         Spacer(Modifier.width(DefaultPadding))
 
         LeftRightSelector(
+            modifier = Modifier.padding(SmallPadding),
             leftIcon = NoteeIconPack.CaretLeft,
             leftLabel = "previousNote",
             onLeftClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked)},

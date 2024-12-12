@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.searchBar
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -96,12 +97,13 @@ fun SearchBarEditor(
         AnimatedVisibility(isReplaceChecked) {
 
             Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
 
                 LeftRightSelector(
-                    modifier = Modifier.padding(start = DefaultPadding),
+                    modifier = Modifier.padding(DefaultPadding),
                     leftLabel = stringResource(Res.string.searchbar_replace_hint),
                     onLeftClick = searchBarEditorUiState.onReplaceClicked,
                     rightLabel = stringResource(Res.string.searchbar_replace_all_hint),

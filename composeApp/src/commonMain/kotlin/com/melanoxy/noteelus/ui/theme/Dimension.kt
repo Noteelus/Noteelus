@@ -7,7 +7,7 @@ import com.melanoxy.noteelus.getPlatform
 
 // ---- PADDING ----
 val DefaultPadding = 4.dp
-val SmallPadding = 2.dp
+val SmallPadding = (2.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1f else 0.5f).dp
 val MediumPadding = 8.dp
 val BigPadding = 24.dp
 
