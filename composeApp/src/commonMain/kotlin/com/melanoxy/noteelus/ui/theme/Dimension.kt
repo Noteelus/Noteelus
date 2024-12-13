@@ -12,6 +12,7 @@ val MediumPadding = 8.dp
 val BigPadding = 24.dp
 
 // ---- TEXT ----
+val MediumTextSize = 16.sp
 val DefaultTextSize = 14.sp
 val SmallTextSize = 12.sp
 val BigTextSize = 24.sp
@@ -25,6 +26,7 @@ val DefaultBarSize = (22.dp.value * if(getPlatform().platformCategory == Platfor
 
 // ---- ELEVATION ----
 val DefaultElevation = 2.dp
+val MediumElevation = 3.dp
 val BigElevation = 6.dp
 
 // ---- CORNER RADIUS ----

@@ -40,10 +40,13 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
@@ -107,32 +110,10 @@ fun ExplorerContent(
     actionBarUiState: ActionBarUiState
 ) {
 
-    ResponsiveToolbar(
-        modifier = Modifier.fillMaxWidth(),
-        responsiveToolbarStyle = ResponsiveToolbarStyle(
-            iconSize = SmallIconSize,
-            iconTint = StormGrayColor,
-            spacerTint = MaterialTheme.colorScheme.outline,
-            backgroundIconColor = SnowWhiteColor.copy(alpha = 0.4f),
-            iconTintAccent = CoralOrangeColor,
-            backgroundIconAccentColor = SnowWhiteColor,
-            toolbarPadding = SmallPadding,
-            backgroundToolbarColor = Color.Transparent,
-        ),
-        contentAlignment = Alignment.CenterEnd,
-        items = actionBarUiState.explorerToolItem,
-    )
-
-    HorizontalDivider(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.outline,
-        thickness = 2.dp
-    )
-
     Row(
         modifier = Modifier
             .height(IntrinsicSize.Min)
-            .padding(vertical = DefaultPadding),
+            .padding(top = MediumPadding, bottom = DefaultPadding),
     ) {
 
         NoteeSearchBar(
@@ -157,6 +138,31 @@ fun ExplorerContent(
         )
 
     }
+
+    ResponsiveToolbar(
+        modifier = Modifier.fillMaxWidth(),
+        responsiveToolbarStyle = ResponsiveToolbarStyle(
+            iconSize = SmallIconSize,
+            iconTint = StormGrayColor,
+            spacerTint = MaterialTheme.colorScheme.outline,
+            backgroundIconColor = SnowWhiteColor.copy(alpha = 0.4f),
+            iconTintAccent = CoralOrangeColor,
+            backgroundIconAccentColor = SnowWhiteColor,
+            toolbarPadding = SmallPadding,
+            backgroundToolbarColor = Color.Transparent,
+        ),
+        contentAlignment = Alignment.CenterEnd,
+        items = actionBarUiState.explorerToolItem,
+    )
+
+    HorizontalDivider(
+        modifier = Modifier.fillMaxWidth()
+            .padding(DefaultPadding),
+        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+        thickness = 1.dp
+    )
+
+
 
     val tree = ExplorerTree(
         listOf(

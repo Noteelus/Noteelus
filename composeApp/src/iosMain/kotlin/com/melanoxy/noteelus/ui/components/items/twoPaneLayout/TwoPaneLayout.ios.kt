@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,16 +44,22 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
+import com.melanoxy.noteelus.ui.components.items.VerticalGrid
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
@@ -89,71 +96,65 @@ actual fun TwoPaneLayout(
 
 // Screen content
 
-    ModalDrawer(
-        modifier = modifier,
-        drawerState = drawerState,
-        drawerShape =  RoundedCornerShape(topEnd = CornerShapeMaxSize, bottomEnd = CornerShapeMaxSize),
-        drawerContent = {
-            ActionBarDrawerContent(
-                actionBarUiState,
-                drawerState,
-                scope
-            )
-        },
-        content = {
+    ModalDrawer(modifier = modifier, drawerState = drawerState, drawerShape = RoundedCornerShape(
+        topEnd = CornerShapeMaxSize, bottomEnd = CornerShapeMaxSize
+    ), drawerContent = {
+        ActionBarDrawerContent(
+            actionBarUiState, drawerState, scope
+        )
+    }, content = {
 
-            Column(
+        Column(
+
+        ) {
+            val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
+
+            SwitchPaneContent(
+                modifier = Modifier.weight(1f),
+                index = index,
+                firstContent = firstContent,
+                secondContent = secondContent,
+                onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
 
             ) {
-                val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
 
-                SwitchPaneContent(
-                    modifier = Modifier.weight(1f),
-                    index= index,
-                    firstContent = firstContent,
-                    secondContent = secondContent,
-                    onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected
-                )
-
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
-
-                ){
-
-                    actionBar.invoke(actionBarUiState)
-
-                }
-
-
+                actionBar.invoke(actionBarUiState)
 
             }
 
+
         }
-    )
+
+    })
 
 }
 
 @Composable
 fun ActionBarDrawerContent(
-    actionBarUiState: ActionBarUiState,
-    drawerState: DrawerState,
-    scope: CoroutineScope
+    actionBarUiState: ActionBarUiState, drawerState: DrawerState, scope: CoroutineScope
 ) {
 
     Column(
         modifier = Modifier
-            .fillMaxSize().padding(DefaultPadding),
-        //.width(IntrinsicSize.Min),
+            .fillMaxSize()
+            .padding(DefaultPadding),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        // Top section with menu and settings ICONS
+
+        // ---- HEADER (close - title - settings) ----
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = DefaultPadding, horizontal = SmallPadding),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
 
@@ -161,16 +162,16 @@ fun ActionBarDrawerContent(
                 modifier = Modifier.width(IntrinsicSize.Min),
             ) {
 
-                Icon(
-                    imageVector = ActionbarIconPack.X,
+                Icon(imageVector = ActionbarIconPack.X,
                     contentDescription = "Close",
                     tint = StormGrayColor,
-                    modifier = Modifier.size(IconSize).clickable {
-                        scope.launch {
-                            drawerState.close()
-                        }
-                    }
-                )
+                    modifier = Modifier
+                        .size(IconSize)
+                        .clickable {
+                            scope.launch {
+                                drawerState.close()
+                            }
+                        })
                 HorizontalDivider(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.outline,
@@ -182,26 +183,75 @@ fun ActionBarDrawerContent(
 
             Text(
                 modifier = Modifier,
-                text = "Notee Explorer",
-                style = NoteeStyle(),
-                fontWeight = FontWeight.SemiBold
+                text = "Notee Actions :",
+                style = NoteeStyle().copy(
+                    fontSize = MediumTextSize,
+                ),
+                fontWeight = FontWeight.Bold,
             )
 
-            Icon(
-                imageVector = ActionbarIconPack.Settings,
+            Icon(imageVector = ActionbarIconPack.Settings,
                 contentDescription = "Close",
                 tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(IconSize).clickable {
-                    actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                }
-            )
+                modifier = Modifier
+                    .size(IconSize)
+                    .clickable {
+                        actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                    })
 
 
         }
 
-        Spacer(modifier = Modifier.height(DefaultPadding))
+        Spacer(modifier = Modifier.height(MediumPadding))
 
-        actionBarUiState.explorerContent?.invoke(actionBarUiState)
+        VerticalGrid(
+            modifier = Modifier//.padding(horizontal = DefaultPadding)
+                .border(
+                    2.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(CornerShapeMaxSize)
+                )
+                .height(SmallIconSize * 3f), columns = 4
+        ) {
+            actionBarUiState.actionItems.forEach { actionItem ->
+
+                if (actionItem.imageVector != ActionbarIconPack.Dots) {
+                    HoverAccentIcon(
+                        modifier = Modifier.size(SmallIconSize),
+                        imageVector = actionItem.imageVector,
+                        tint = actionItem.iconTint ?: MaterialTheme.colorScheme.onPrimaryContainer,
+                        accentColor = MaterialTheme.colorScheme.outline,
+                        onClick = actionItem.onClick
+                    )
+                }
+
+            }
+
+
+        }
+
+        Spacer(modifier = Modifier.height(MediumPadding))
+        // ---- EXPLORER ----
+        Column(
+            modifier = Modifier.padding(vertical = DefaultPadding)
+                .fillMaxSize(),
+            //horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                modifier = Modifier
+                    .padding(top = DefaultPadding)
+                    .padding(horizontal = DefaultPadding),
+                text = "Notee Explorer :",
+                style = NoteeStyle(),
+                fontWeight = FontWeight.Bold
+            )
+            actionBarUiState.explorerContent?.invoke(actionBarUiState)
+        }
+
+
+        // ---- ActionItems ----
+
+
+
+
 
     }
 
@@ -221,65 +271,50 @@ private fun SwitchPaneContent(
         with(LocalDensity.current) { LocalAppConfiguration.current.screenWidthInDp.toPx() }
 
     //CONTENT TAB
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            //.weight(1f)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        // If dragged more than 1/3 of the screen width, switch content
-                        if (abs(offsetX) > screenWidth / 3) {
-                            if (offsetX > 0 && index > 0) {
-                                // Swiping right, go back
-                                onSwipeDetected()
-                            } else if (offsetX < 0 && index == 0) {
-                                // Swiping left, go forward
-                                onSwipeDetected()
-                            }
-                        }
-                        // Reset offset
-                        offsetX = 0f
-                    },
-                    onDragCancel = {
-                        offsetX = 0f
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        // Only allow dragging in valid directions
-                        when {
-                            index == 0 && dragAmount > 0 -> return@detectHorizontalDragGestures // Can't swipe right on first page
-                            index == 1 && dragAmount < 0 -> return@detectHorizontalDragGestures // Can't swipe left on last page
-                            else -> offsetX += dragAmount
-                        }
+    Box(modifier = modifier
+        .fillMaxSize()
+        //.weight(1f)
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(onDragEnd = {
+                // If dragged more than 1/3 of the screen width, switch content
+                if (abs(offsetX) > screenWidth / 3) {
+                    if (offsetX > 0 && index > 0) {
+                        // Swiping right, go back
+                        onSwipeDetected()
+                    } else if (offsetX < 0 && index == 0) {
+                        // Swiping left, go forward
+                        onSwipeDetected()
                     }
-                )
-            }
-    ) {
+                }
+                // Reset offset
+                offsetX = 0f
+            }, onDragCancel = {
+                offsetX = 0f
+            }, onHorizontalDrag = { change, dragAmount ->
+                change.consume()
+                // Only allow dragging in valid directions
+                when {
+                    index == 0 && dragAmount > 0 -> return@detectHorizontalDragGestures // Can't swipe right on first page
+                    index == 1 && dragAmount < 0 -> return@detectHorizontalDragGestures // Can't swipe left on last page
+                    else -> offsetX += dragAmount
+                }
+            })
+        }) {
 
         AnimatedContent(
-            modifier = Modifier.fillMaxSize(),
-            targetState = index,
-            transitionSpec = {
+            modifier = Modifier.fillMaxSize(), targetState = index, transitionSpec = {
                 if (targetState > initialState) {
-                    slideInHorizontally(
+                    slideInHorizontally(animationSpec = tween(CONTENT_ANIMATION_DURATION),
+                        initialOffsetX = { fullWidth -> fullWidth }) togetherWith slideOutHorizontally(
                         animationSpec = tween(CONTENT_ANIMATION_DURATION),
-                        initialOffsetX = { fullWidth -> fullWidth }
-                    ) togetherWith slideOutHorizontally(
-                        animationSpec = tween(CONTENT_ANIMATION_DURATION),
-                        targetOffsetX = { fullWidth -> -fullWidth }
-                    )
+                        targetOffsetX = { fullWidth -> -fullWidth })
                 } else {
-                    slideInHorizontally(
+                    slideInHorizontally(animationSpec = tween(CONTENT_ANIMATION_DURATION),
+                        initialOffsetX = { fullWidth -> -fullWidth }) togetherWith slideOutHorizontally(
                         animationSpec = tween(CONTENT_ANIMATION_DURATION),
-                        initialOffsetX = { fullWidth -> -fullWidth }
-                    ) togetherWith slideOutHorizontally(
-                        animationSpec = tween(CONTENT_ANIMATION_DURATION),
-                        targetOffsetX = { fullWidth -> fullWidth }
-                    )
+                        targetOffsetX = { fullWidth -> fullWidth })
                 }
-            },
-            label = ""
+            }, label = ""
         ) { targetState ->
 
             if (targetState == 0) firstContent.invoke() else secondContent.invoke()
