@@ -44,6 +44,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_bookmark_note
+import noteelus.composeapp.generated.resources.action_item_delete_note
+import noteelus.composeapp.generated.resources.action_item_download_note
+import noteelus.composeapp.generated.resources.action_item_export_note_as_image
+import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf
+import noteelus.composeapp.generated.resources.action_item_import_note
+import noteelus.composeapp.generated.resources.action_item_save_note
+import noteelus.composeapp.generated.resources.action_item_share_note
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
@@ -80,41 +89,51 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         actionItems = listOf(
             ActionItem(
                 imageVector = ActionbarIconPack.Save,
+                labelResourceId = Res.string.action_item_save_note,
                 onClick = { onActionClick(ActionBarAction.SaveCurrentNote) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.Dots,
+                //labelResourceId = Res.string.action_item_dots_divider,
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.BookmarkFilled,
+                labelResourceId = Res.string.action_item_bookmark_note,
                 iconTint = SteelBlueColor,
                 onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.FileShredder,
+                labelResourceId = Res.string.action_item_delete_note,
                 onClick = { onActionClick(ActionBarAction.DeleteCurrentNote) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.FileDownload,
+                labelResourceId = Res.string.action_item_download_note,
                 onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.FileSymlink,
+                labelResourceId = Res.string.action_item_import_note,
                 onClick = { onActionClick(ActionBarAction.ImportNote) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.Dots,
+                //labelResourceId = Res.string.action_item_dots_divider,
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.FileTypeJpg,
+                labelResourceId = Res.string.action_item_export_note_as_image,
                 onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.FileTypePdf,
+                labelResourceId = Res.string.action_item_export_note_as_pdf,
                 onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }
             ),
             ActionItem(
                 imageVector = ActionbarIconPack.Share,
+                labelResourceId = Res.string.action_item_share_note,
                 onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }
             ),
         ),

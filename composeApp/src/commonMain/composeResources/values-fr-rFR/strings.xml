@@ -54,4 +54,14 @@
 <!-- DIALOG BOX -->
     <string name="dialog_box_title_folder_name">Nom du dossier</string>
     <string name="dialog_box_dismiss_button">Annuler</string>
+<!-- ACTION BAR ITEMS -->
+    <string name="action_item_save_note">Enregistrer</string>
+    <string name="action_item_bookmark_note">Favoris</string>
+    <string name="action_item_delete_note">Supprimer</string>
+    <string name="action_item_download_note">Télécharger</string>
+    <string name="action_item_import_note">Importer une note</string>
+    <string name="action_item_export_note_as_image">Exporter en image</string>
+    <string name="action_item_export_note_as_pdf">Exporter en PDF</string>
+    <string name="action_item_share_note">Partager</string>
+
 </resources>

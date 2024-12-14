@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.NoteeIconWithShadow
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.VerticalGrid
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
@@ -256,14 +257,22 @@ fun ActionBarDrawerContent(
                     actionBarUiState.actionItems.forEach { actionItem ->
 
                         if (actionItem.imageVector != ActionbarIconPack.Dots) {
-                            HoverAccentIcon(
-                                modifier = Modifier.size(SmallIconSize),
-                                imageVector = actionItem.imageVector,
-                                tint = actionItem.iconTint
-                                    ?: MaterialTheme.colorScheme.onPrimaryContainer,
-                                accentColor = MaterialTheme.colorScheme.outline,
-                                onClick = actionItem.onClick
-                            )
+
+                            NoteeTooltip(
+                                labelResourceId = actionItem.labelResourceId,
+                                backgroundColor = RavenBlackColor,
+                                textColor = IslandWhiteColor
+                            ) {
+                                HoverAccentIcon(
+                                    modifier = Modifier.size(SmallIconSize),
+                                    imageVector = actionItem.imageVector,
+                                    tint = actionItem.iconTint
+                                        ?: MaterialTheme.colorScheme.onPrimaryContainer,
+                                    accentColor = MaterialTheme.colorScheme.outline,
+                                    onClick = actionItem.onClick
+                                )
+
+                            }
                         }
 
                     }

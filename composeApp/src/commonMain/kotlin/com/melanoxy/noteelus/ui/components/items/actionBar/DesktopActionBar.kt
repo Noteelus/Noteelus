@@ -6,9 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -33,45 +31,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
-import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
-import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
-import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
-import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
-import com.melanoxy.noteelus.ui.components.explorer.Bonsai
-import com.melanoxy.noteelus.ui.components.explorer.BonsaiStyle
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerBonsaiStyle
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerTree
-import com.melanoxy.noteelus.ui.components.explorer.FolderElement
-import com.melanoxy.noteelus.ui.components.explorer.HookElement
-import com.melanoxy.noteelus.ui.components.explorer.NoteElement
-import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
-import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
-import kotlinx.coroutines.flow.MutableStateFlow
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.searchbar_search_hint
 
 @Composable
 fun DesktopActionBar(
@@ -219,15 +195,23 @@ fun DesktopActionBar(
 
                     actionBarUiState.actionItems.forEach { actionItem ->
 
-                        HoverAccentIcon(
-                            modifier = Modifier.padding(vertical = DefaultPadding)
-                                .size(actionBarIconSizeScale),
-                            imageVector = actionItem.imageVector,
-                            tint = actionItem.iconTint
-                                ?: if (actionItem.imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
-                            accentColor = MaterialTheme.colorScheme.outline,
-                            onClick = actionItem.onClick
-                        )
+
+                        NoteeTooltip(
+                            labelResourceId = actionItem.labelResourceId,
+                            isWithCaret = false
+                        ) {
+
+                            HoverAccentIcon(
+                                modifier = Modifier.padding(vertical = DefaultPadding)
+                                    .size(actionBarIconSizeScale),
+                                imageVector = actionItem.imageVector,
+                                tint = actionItem.iconTint
+                                    ?: if (actionItem.imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
+                                accentColor = MaterialTheme.colorScheme.outline,
+                                onClick = actionItem.onClick
+                            )
+
+                        }
 
                     }
 

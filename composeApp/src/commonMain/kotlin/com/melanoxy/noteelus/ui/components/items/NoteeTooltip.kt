@@ -10,7 +10,9 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import org.jetbrains.compose.resources.StringResource
@@ -20,9 +22,19 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun NoteeTooltip(
     modifier: Modifier = Modifier,
-    labelResourceId: StringResource,
+    labelResourceId: StringResource?,
+    backgroundColor:Color = MaterialTheme.colorScheme.primaryContainer,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    isWithCaret: Boolean = true,
     contentAffectedByTooltip: @Composable () -> Unit,
 ) {
+
+    if(labelResourceId == null) {
+
+        contentAffectedByTooltip()
+
+        return
+    }
 
     val tooltipState = rememberTooltipState(isPersistent = true)
 
@@ -35,15 +47,15 @@ fun NoteeTooltip(
 
                 RichTooltip(
                     colors = TooltipDefaults.richTooltipColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        containerColor = backgroundColor,
                     ),
                     shape = TooltipDefaults.plainTooltipContainerShape,
-                    caretSize = TooltipDefaults.caretSize
+                    caretSize = if(isWithCaret) TooltipDefaults.caretSize else  DpSize.Unspecified,
                 ) {
 
                     Text(
                         text = stringResource(labelResourceId),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = textColor,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .padding(horizontal = DefaultPadding, vertical = SmallPadding),
