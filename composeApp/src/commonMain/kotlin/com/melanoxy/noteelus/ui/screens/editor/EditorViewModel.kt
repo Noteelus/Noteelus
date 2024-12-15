@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -51,6 +50,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +71,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_ignore_case
 import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
+import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_checkbox
@@ -598,7 +599,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             resetSearchOnEditor()
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
         } else {
-            noteeManager.triggerCogTelSnackBar("Replace failed")
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
         }
     }
 
@@ -633,7 +634,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
 
         }else{
-            noteeManager.triggerCogTelSnackBar("Replace failed")
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
         }
 
     }
@@ -751,7 +752,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (toolbarItemAction) {
             else -> {
-                noteeManager.triggerCogTelSnackBar(toolbarItemAction.toString())
+                noteeManager.triggerNoteeSnackBar(NativeText.StringText(toolbarItemAction.toString()))
             }
         }
 

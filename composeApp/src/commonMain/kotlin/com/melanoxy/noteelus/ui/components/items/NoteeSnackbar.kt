@@ -26,15 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.PlatformCategory
-import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.utils.brighten
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.BigIconSize
-import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeOutSize
@@ -49,8 +47,8 @@ fun NoteeSnackbar(snackBarData: SnackbarData) {
 
     Box(
         modifier = Modifier
-            .padding(top = BigPadding / 2)
-            .padding(horizontal = BigPadding)
+            .padding(top = MaxPadding / 2)
+            .padding(horizontal = MaxPadding)
             .fillMaxWidth()
 
     ) {
@@ -99,7 +97,7 @@ fun CustomSnackbar(
 
             Row(
                 modifier = Modifier.padding(
-                    horizontal = BigPadding,
+                    horizontal = MaxPadding,
                     vertical = MediumPadding
                 ),
                 verticalAlignment = Alignment.CenterVertically,

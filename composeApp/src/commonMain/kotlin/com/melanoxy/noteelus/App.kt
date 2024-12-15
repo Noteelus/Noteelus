@@ -208,7 +208,8 @@ private fun observeEvent(
                 snackbarHostState.currentSnackbarData?.dismiss()
 
                 val actionToPerformed = snackbarHostState.showSnackbar(
-                    message = noteeEvent.messageNativeText, duration = SnackbarDuration.Short/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
+                    message = noteeEvent.messageNativeText.toTextString(),
+                    duration = SnackbarDuration.Short/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
                                 this@RootActivity
                             )
                                 .toString(),

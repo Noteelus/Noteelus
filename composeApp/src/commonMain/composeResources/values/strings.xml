@@ -57,6 +57,7 @@
 <!-- DIALOG BOX -->
     <string name="dialog_box_confirm_button" translatable="false">Ok</string>
     <string name="dialog_box_dismiss_button">Cancel</string>
+    <string name="dialog_box_title_create_new_folder">Create New Folder</string>
     <string name="dialog_box_title_folder_name">Folder name</string>
 
 <!-- ACTION BAR ITEMS -->
@@ -69,4 +70,8 @@
     <string name="action_item_export_note_as_pdf">Export as PDF</string>
     <string name="action_item_share_note">Share</string>
 
+
+<!-- SNACKBAR -->
+    <string name="snackbar_field_empty">Field cannot be empty</string>
+    <string name="snackbar_editor_replace_failed">Replace failed</string>
 </resources>

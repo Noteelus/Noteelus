@@ -54,6 +54,7 @@
 <!-- DIALOG BOX -->
     <string name="dialog_box_title_folder_name">Nom du dossier</string>
     <string name="dialog_box_dismiss_button">Annuler</string>
+    <string name="dialog_box_title_create_new_folder">Nouveau dossier</string>
 <!-- ACTION BAR ITEMS -->
     <string name="action_item_save_note">Enregistrer</string>
     <string name="action_item_bookmark_note">Favoris</string>
@@ -64,4 +65,7 @@
     <string name="action_item_export_note_as_pdf">Exporter en PDF</string>
     <string name="action_item_share_note">Partager</string>
 
+    <!-- SNACKBAR -->
+    <string name="snackbar_field_empty">Le champ ne peut pas être vide</string>
+    <string name="snackbar_editor_replace_failed">Le remplacement a échoué</string>
 </resources>

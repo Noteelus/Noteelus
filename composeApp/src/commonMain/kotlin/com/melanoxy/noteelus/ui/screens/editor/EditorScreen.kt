@@ -18,7 +18,6 @@ import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
-import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding

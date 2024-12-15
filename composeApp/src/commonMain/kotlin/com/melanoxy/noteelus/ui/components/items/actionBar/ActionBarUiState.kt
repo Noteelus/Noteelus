@@ -1,11 +1,17 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.runtime.Composable
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
+import com.melanoxy.noteelus.ui.components.explorer.FolderElement
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 
 data class ActionBarUiState(
     val actionItems: List<ActionItem>,
     val explorerToolItem: List<ToolbarItem>,
     val onActionClick: (ActionBarAction) -> Unit,
-    val explorerContent: @Composable ((ActionBarUiState) -> Unit)? = null
+    val explorerEventSharedFlow: SharedFlow<ExplorerEvent>,
+    val explorerElementsStateFlow: StateFlow<List<FolderElement>>,
+    val explorerContent: @Composable (ActionBarUiState) -> Unit = { }//need to be implemented in the screen composable with .copy(...)
 )

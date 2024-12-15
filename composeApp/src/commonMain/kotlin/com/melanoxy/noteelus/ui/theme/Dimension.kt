@@ -9,7 +9,8 @@ import com.melanoxy.noteelus.getPlatform
 val DefaultPadding = 4.dp
 val SmallPadding = (2.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1f else 0.5f).dp
 val MediumPadding = 8.dp
-val BigPadding = 24.dp
+val BigPadding = 16.dp
+val MaxPadding = 24.dp
 
 // ---- TEXT ----
 val MediumTextSize = 16.sp
@@ -18,7 +19,7 @@ val SmallTextSize = 12.sp
 val BigTextSize = 24.sp
 
 // ---- SIZE ----
-val BigIconSize = 40.dp
+val BigIconSize = 52.dp
 val IconSize = (28.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
 val SmallIconSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
 val ActionBarSize = 50.dp

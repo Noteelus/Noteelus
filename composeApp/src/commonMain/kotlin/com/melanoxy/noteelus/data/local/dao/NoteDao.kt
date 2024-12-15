@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -20,6 +21,7 @@ interface NoteDao {
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id=:noteId")
     suspend fun delete(noteId: Long)
 
+    @Transaction
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
     fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteWithHooksEntity>>
 

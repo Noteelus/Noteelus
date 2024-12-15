@@ -8,16 +8,12 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,7 +39,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,15 +50,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.TextMetrics
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
-import com.melanoxy.noteelus.ui.components.scroller.indicator.IndicatorConstants
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
-import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.delay
@@ -257,14 +250,14 @@ fun TextFieldWithLineCount(
                             )
                             drawRoundRect(
                                 color = surfaceColor,
-                                topLeft = Offset((lineNumberMetrics.width + BigPadding).toPx(), yOffset),
-                                size = Size(size.width -(lineNumberMetrics.width + BigPadding).toPx(), lineHeight),
+                                topLeft = Offset((lineNumberMetrics.width + MaxPadding).toPx(), yOffset),
+                                size = Size(size.width -(lineNumberMetrics.width + MaxPadding).toPx(), lineHeight),
                                 style = Stroke(width = 1f),
                                 cornerRadius = CornerRadius(4f, 4f)
                             )
                         }
                         .fillMaxSize()
-                        .padding(start = lineNumberMetrics.width + BigPadding),
+                        .padding(start = lineNumberMetrics.width + MaxPadding),
                     value = textFieldValue,
                     onValueChange = onValueChange,
                     textStyle = EditorStyle(),

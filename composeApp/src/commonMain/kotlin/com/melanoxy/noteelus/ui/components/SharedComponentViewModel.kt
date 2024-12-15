@@ -1,13 +1,26 @@
 package com.melanoxy.noteelus.ui.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
+import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
+import com.melanoxy.noteelus.ui.components.explorer.FolderElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionItem
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
@@ -31,19 +44,23 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Save
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareArrowDown
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareArrowUp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareChevronDown
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareChevronUp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareRoundedArrowDown
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.SquareRoundedArrowUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.NoteeOutlinedTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
 import noteelus.composeapp.generated.resources.action_item_delete_note
@@ -53,12 +70,23 @@ import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf
 import noteelus.composeapp.generated.resources.action_item_import_note
 import noteelus.composeapp.generated.resources.action_item_save_note
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.dialog_box_confirm_button
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
+import noteelus.composeapp.generated.resources.dialog_box_title_folder_name
+import noteelus.composeapp.generated.resources.snackbar_field_empty
+import org.jetbrains.compose.resources.stringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+
+
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 class SharedComponentViewModel : ViewModel(), KoinComponent {
 
+    // ---- DI ----
+
     private val noteeManager: NoteeManager by inject()
+    private val noteRepository: NoteRepository by inject()
 
     // ---- TWO PANE ----
 
@@ -73,7 +101,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val drawerStateStateFlow = drawerStateMutableStateFlow.asStateFlow()
 
 
-    val twoPaneLayoutUiState= TwoPaneLayoutUiState(
+    val twoPaneLayoutUiState = TwoPaneLayoutUiState(
         splitPosition = 0.8f,
         isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
         onSwipeDetected = ::togglePane,
@@ -85,111 +113,91 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     // ---- ACTION BAR ----
 
+    private val explorerEventMutableSharedFlow = MutableSharedFlow<ExplorerEvent>()
+    private val explorerEventSharedFlow = explorerEventMutableSharedFlow.asSharedFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val actionBarUiState = ActionBarUiState(
         actionItems = listOf(
-            ActionItem(
-                imageVector = ActionbarIconPack.Save,
+            ActionItem(imageVector = ActionbarIconPack.Save,
                 labelResourceId = Res.string.action_item_save_note,
-                onClick = { onActionClick(ActionBarAction.SaveCurrentNote) }
-            ),
+                onClick = { onActionClick(ActionBarAction.SaveCurrentNote) }),
             ActionItem(
                 imageVector = ActionbarIconPack.Dots,
-                //labelResourceId = Res.string.action_item_dots_divider,
             ),
-            ActionItem(
-                imageVector = ActionbarIconPack.BookmarkFilled,
+            ActionItem(imageVector = ActionbarIconPack.BookmarkFilled,
                 labelResourceId = Res.string.action_item_bookmark_note,
                 iconTint = SteelBlueColor,
-                onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }
-            ),
-            ActionItem(
-                imageVector = ActionbarIconPack.FileShredder,
+                onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
+            ActionItem(imageVector = ActionbarIconPack.FileShredder,
                 labelResourceId = Res.string.action_item_delete_note,
-                onClick = { onActionClick(ActionBarAction.DeleteCurrentNote) }
-            ),
-            ActionItem(
-                imageVector = ActionbarIconPack.FileDownload,
+                onClick = { onActionClick(ActionBarAction.DeleteCurrentNote) }),
+            ActionItem(imageVector = ActionbarIconPack.FileDownload,
                 labelResourceId = Res.string.action_item_download_note,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }
-            ),
-            ActionItem(
-                imageVector = ActionbarIconPack.FileSymlink,
+                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
+            ActionItem(imageVector = ActionbarIconPack.FileSymlink,
                 labelResourceId = Res.string.action_item_import_note,
-                onClick = { onActionClick(ActionBarAction.ImportNote) }
-            ),
+                onClick = { onActionClick(ActionBarAction.ImportNote) }),
             ActionItem(
                 imageVector = ActionbarIconPack.Dots,
-                //labelResourceId = Res.string.action_item_dots_divider,
             ),
-            ActionItem(
-                imageVector = ActionbarIconPack.FileTypeJpg,
+            ActionItem(imageVector = ActionbarIconPack.FileTypeJpg,
                 labelResourceId = Res.string.action_item_export_note_as_image,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
-            ),
-            ActionItem(
-                imageVector = ActionbarIconPack.FileTypePdf,
+                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
+            ActionItem(imageVector = ActionbarIconPack.FileTypePdf,
                 labelResourceId = Res.string.action_item_export_note_as_pdf,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }
-            ),
-            ActionItem(
-                imageVector = ActionbarIconPack.Share,
+                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
+            ActionItem(imageVector = ActionbarIconPack.Share,
                 labelResourceId = Res.string.action_item_share_note,
-                onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }
-            ),
+                onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
         ),
         explorerToolItem = listOf(
-            ToolbarItem(
-                icon = ActionbarIconPack.FolderPlus,
-                action = { onActionClick(ActionBarAction.CreateNewFolder) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Files,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Cut,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ClipboardPaste,
-                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
-            ),
+            ToolbarItem(icon = ActionbarIconPack.FolderPlus,
+                action = { onActionClick(ActionBarAction.CreateNewFolder) }),
+            ToolbarItem(icon = ActionbarIconPack.Files,
+                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
+            ToolbarItem(icon = ActionbarIconPack.Cut,
+                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }),
+            ToolbarItem(icon = ActionbarIconPack.ClipboardPaste,
+                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }),
             ToolbarItem(
                 isSpacer = true,
             ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Pencil,
-                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Trash,
-                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveUp,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveDown,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
-            ),
+            ToolbarItem(icon = ActionbarIconPack.Pencil,
+                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }),
+            ToolbarItem(icon = ActionbarIconPack.Trash,
+                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }),
+            ToolbarItem(icon = ActionbarIconPack.ArrowMoveUp,
+                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
+            ToolbarItem(icon = ActionbarIconPack.ArrowMoveDown,
+                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }),
             ToolbarItem(
                 isSpacer = true,
             ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Focus2,
-                action = { onActionClick(ActionBarAction.SelectOpenedNote) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Selector,
-                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.SelectorInverted,
-                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
-            )
+            ToolbarItem(icon = ActionbarIconPack.Focus2,
+                action = { onActionClick(ActionBarAction.SelectOpenedNote) }),
+            ToolbarItem(icon = ActionbarIconPack.Selector,
+                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }),
+            ToolbarItem(icon = ActionbarIconPack.SelectorInverted,
+                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) })
         ),
-        onActionClick = ::onActionClick
+        onActionClick = ::onActionClick,
+        explorerEventSharedFlow = explorerEventSharedFlow,
+        explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
+            .flatMapLatest { folderEntities ->
+                combine(folderEntities.map { folderEntity ->
+                    noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
+                        .map { noteEntitiesWithHooks ->
+                            FolderElement(id = folderEntity.id,
+                                name = folderEntity.name,
+                                children = noteEntitiesWithHooks.map { it.toExplorerElement() })
+                        }
+                }) { it.toList() }
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(),
+                initialValue = emptyList()
+            )
     )
 
     fun onActionClick(actionBarAction: ActionBarAction) {
@@ -203,9 +211,55 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 }
             }
 
+            is ActionBarAction.CreateNewFolder -> {
 
+                val folderNameMutableStateFlow = MutableStateFlow("")
 
-            else -> noteeManager.triggerCogTelSnackBar(actionBarAction.toString())
+                noteeManager.triggerNoteeDialogBox(
+                    noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                        topCenterImageVector = ActionbarIconPack.FolderPlus,
+                        dialogTitleResourceId = Res.string.dialog_box_title_create_new_folder,
+                        dialogTextResourceId = null,
+                        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                        confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                        onConfirmation = {
+
+                            if(folderNameMutableStateFlow.value.isEmpty()){
+                                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
+                            } else {
+                                noteRepository.createFolder(
+                                    FolderEntity(
+                                        name = folderNameMutableStateFlow.value,
+                                        updatedInstant = Clock.System.now()
+                                    )
+                                )
+                            }
+                        },
+                        additionalContent = {
+
+                            val text by folderNameMutableStateFlow.collectAsState()
+
+                            OutlinedTextField(
+                                value = text,
+                                onValueChange = { folderNameMutableStateFlow.value = it },
+                                label = {
+                                    Text(
+                                        text = stringResource(Res.string.dialog_box_title_folder_name)
+                                    )
+                                        },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(BigPadding),
+                                singleLine = true,
+                                colors = NoteeOutlinedTextFieldDefaults.colors()
+                            )
+
+                        }
+                    )
+                )
+            }
+
+            else -> noteeManager.triggerNoteeSnackBar(NativeText.StringText(actionBarAction.toString()))
 
         }
 

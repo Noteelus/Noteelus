@@ -21,6 +21,6 @@ data class FolderEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val color: Color,
+    val color: Color = Color.Unspecified,
     val updatedInstant: Instant = Clock.System.now(),
 )

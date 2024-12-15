@@ -12,12 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
@@ -25,35 +31,38 @@ import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.explorer.Bonsai
 import com.melanoxy.noteelus.ui.components.explorer.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.explorer.ExplorerTree
-import com.melanoxy.noteelus.ui.components.explorer.FolderElement
-import com.melanoxy.noteelus.ui.components.explorer.HookElement
-import com.melanoxy.noteelus.ui.components.explorer.NoteElement
 import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_button
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_title_folder_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 
 @Composable
@@ -61,6 +70,7 @@ fun NoteeMainScreen(
     editorViewModel: EditorViewModel,
     sharedComponentViewModel: SharedComponentViewModel
 ) {
+
 
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
 
@@ -109,6 +119,42 @@ fun NoteeMainScreen(
 fun ExplorerContent(
     actionBarUiState: ActionBarUiState
 ) {
+
+    val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
+    val explorerTree = ExplorerTree(explorerElements)
+
+    /*LaunchedEffect(true) {
+        actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
+            when (event) {
+                is ExplorerEvent.createNewFolder -> {
+
+                    var text by remember { mutableStateOf("") }
+
+                    event.noteeManager.triggerNoteeDialogBox(
+                        noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                            topCenterImageVector = NoteeIconPack.FilePlus2,
+                            dialogTitleResourceId = Res.string.dialog_box_title_folder_name,
+                            dialogTextResourceId = null,
+                            dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                            //onDismissRequest = ,
+                            confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                            onConfirmation = {
+                                actionBarUiState.onActionClick(ActionBarAction.CreateNewFolder)
+                            },
+                            //additionalButtonTextResourceId = null,
+                            //onAdditionalButtonClicked =,
+                            additionalContent = {
+
+                                CustomEditText()
+
+                            }
+                        )
+                    )
+
+                }
+            }
+        }
+    }*/
 
     Row(
         modifier = Modifier
@@ -162,44 +208,6 @@ fun ExplorerContent(
         thickness = 1.dp
     )
 
-
-
-    val tree = ExplorerTree(
-        listOf(
-            FolderElement(
-                id = 1,
-                name = "Folder 1",
-                children = listOf(
-                    NoteElement(
-                        id = 1,
-                        name = "Notee 1",
-                        children = listOf(
-                            HookElement(
-                                id = 1,
-                                name = "Hook 1"
-                            ),
-                            HookElement(
-                                id = 2,
-                                name = "Hook 2"
-                            )
-                        )
-                    ),
-                    NoteElement(
-                        id = 2,
-                        name = "Notee 2",
-                        children = emptyList()
-                    )
-
-                )
-            ),
-            FolderElement(
-                id = 2,
-                name = "Folder 2",
-                children = emptyList()
-            )
-        )
-    )
-
     Box(
         modifier = Modifier
             .padding(horizontal = DefaultPadding)
@@ -207,7 +215,7 @@ fun ExplorerContent(
     ) {
 
         BonsaiContent(
-            tree = tree,
+            tree = explorerTree,
             modifier = Modifier
                 .border(
                     1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(
@@ -229,4 +237,19 @@ fun BonsaiContent(
         tree.clearSelection()
         tree.toggleSelection(it)
     })
+}
+
+@Composable
+fun CustomEditText() {
+    var text by remember { mutableStateOf("") }
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { Text("Enter text") },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        singleLine = true
+    )
 }
