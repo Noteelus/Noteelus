@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
+
 sealed class ActionBarAction {
     object OnToggleDrawerButtonClicked : ActionBarAction()
     object OnToggleSwitchViewButtonClicked : ActionBarAction()
@@ -18,7 +20,8 @@ sealed class ActionBarAction {
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
-    object SelectOpenedNote : ActionBarAction()
+    object FocusOpenedNoteOnExplorer : ActionBarAction()
     object ExpandAllExplorerItems : ActionBarAction()
     object CollapseAllExplorerItems : ActionBarAction()
+    data class SelectExplorerItem(val explorerElement: ExplorerElement) : ActionBarAction()
 }

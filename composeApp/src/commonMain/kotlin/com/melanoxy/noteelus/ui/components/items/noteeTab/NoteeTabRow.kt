@@ -98,7 +98,7 @@ fun NoteeTabRow(
             }
 
             // Animated Indicator
-            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex) {
+            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex && selectedIndex != -1) {
                 val indicatorOffset by animateFloatAsState(
                     targetValue = tabPositions[selectedIndex].left,
                     animationSpec = spring(
@@ -149,7 +149,7 @@ fun NoteeTabRow(
 
         // Handle tab selection changes - animated scroll
         LaunchedEffect(selectedIndex) {
-            if (tabPositions.isNotEmpty()) {
+            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex && selectedIndex != -1) {
                 val selectedTab = tabPositions[selectedIndex]
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2

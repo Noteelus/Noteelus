@@ -62,6 +62,10 @@ class NoteRepositoryImp(
        return noteDao.getNotesAssociatedWithAFolderFlow(folderId)
     }
 
+    override fun getNoteById(noteId: Long): Flow<NoteEntity?> {
+        return noteDao.getNoteById(noteId)
+    }
+
 
     // ---- HOOK ----
 

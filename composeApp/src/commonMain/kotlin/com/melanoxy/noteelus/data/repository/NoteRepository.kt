@@ -20,6 +20,7 @@ interface NoteRepository {
     suspend fun createNote(note: NoteEntity):Long
     suspend fun updateNote(note: NoteEntity)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>>
+    fun getNoteById(noteId: Long): Flow<NoteEntity?>
 
     // ---- HOOK ----
 

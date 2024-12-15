@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -113,6 +115,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
         .flatMapLatest { folder ->
             if (folder != null) {
                 noteRepository.getNotesAssociatedWithAFolderFlow(folder.id)
+                    .distinctUntilChanged { old, new ->
+                        if (old.size != new.size) return@distinctUntilChanged false
+
+                        old.zip(new).all { (oldNote, newNote) ->
+                            // Only compare the properties we care about
+                            oldNote.noteEntity.id == newNote.noteEntity.id &&
+                                    oldNote.noteEntity.title == newNote.noteEntity.title &&
+                                    oldNote.noteEntity.folderId == newNote.noteEntity.folderId
+                        }
+                    }
             } else {
                 flowOf(emptyList())
             }
@@ -122,8 +134,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
             started = SharingStarted.WhileSubscribed(),
             initialValue = emptyList()
         )
-    private val currentNoteIdEditedMutableStateFlow = MutableStateFlow<Long?>(null)
-    private val currentNoteIdEditedStateFlow = currentNoteIdEditedMutableStateFlow.asStateFlow()
+
+    private val currentNoteIdEditedAndFolderNoteNumberMutableStateFlow = MutableStateFlow<Pair<Long,Int>?>(null)
+    private val currentNoteIdEditedAndFolderNoteNumberStateFlow = currentNoteIdEditedAndFolderNoteNumberMutableStateFlow.asStateFlow()
 
     private val editorParser = PrettifyParser()
     private val editorTheme =
@@ -232,7 +245,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             parser = editorParser,
             theme = editorTheme,
             lang = CodeLang.Notee,
-            code = ""
+            code = "test"
         )
         )
     )
@@ -241,58 +254,65 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
-
     private val tabListStateFlow = noteRepository.selectedNoteStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNote, notesInCurrentFolder ->
 
+        if (selectedNote == null && notesInCurrentFolder.isNotEmpty()) {
+            noteRepository.setSelectedNote(notesInCurrentFolder.last().noteEntity)
+        }
 
-        if( // to handle the save old note -> show new note on tab selection change
-            selectedNote == null && notesInCurrentFolder.isNotEmpty() ||
-            currentNoteIdEditedStateFlow.value != selectedNote?.id
-        ) {
-            // Detection Note as to be saved before switching to another
-            if(currentNoteIdEditedStateFlow.value != null) {
-                noteRepository.updateNote(
-                    notesAssociatedWithSelectedFolder.value.first {
-                        it.noteEntity.id == currentNoteIdEditedStateFlow.value
-                    }.noteEntity.copy(
-                        content = editorTextValueStateFlow.value.text,
-                        updatedInstant = Clock.System.now()
-                    )
-                )
-            }
-            // we place the new note content in the editor
-            val noteSelected = selectedNote ?: notesInCurrentFolder.last().noteEntity
-
+        selectedNote?.let {
             editorTextValueMutableStateFlow.value = TextFieldValue(
                 parseCodeAsAnnotatedString(
                     parser = editorParser,
                     theme = editorTheme,
                     lang = CodeLang.Notee,
-                    code = noteSelected.content
+                    code = noteRepository.getNoteById(it.id).first()?.content ?: ""
                 )
             )
-
-            resetSearchOnEditor()
-            currentNoteIdEditedMutableStateFlow.value = noteSelected.id
-
         }
 
         notesInCurrentFolder.mapIndexed { index, note ->
-
             NoteTabStateItem(
                 index = index,
                 noteId = note.noteEntity.id,
                 title = note.noteEntity.title,
-                selected = if(selectedNote != null) {
+                selected = if (selectedNote != null) {
                     selectedNote.id == note.noteEntity.id
                 } else {
                     index == (notesInCurrentFolder.size - 1)
                 }
             )
+        }
+    }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = emptyList()
+        )
 
+
+    /*private val tabListStateFlow = noteRepository.selectedNoteStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNote, notesInCurrentFolder ->
+
+        if( selectedNote == null && notesInCurrentFolder.isNotEmpty()) { // auto select last note if no note is selected
+            noteRepository.setSelectedNote(selectedNote ?: notesInCurrentFolder.last().noteEntity)
         }
 
-    }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(), initialValue = emptyList())
+            notesInCurrentFolder.mapIndexed { index, note ->
+
+                NoteTabStateItem(
+                    index = index,
+                    noteId = note.noteEntity.id,
+                    title = note.noteEntity.title,
+                    selected = if (selectedNote != null) {
+                        selectedNote.id == note.noteEntity.id
+                    } else {
+                        index == (notesInCurrentFolder.size - 1)
+                    }
+                )
+
+            }
+
+
+    }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(), initialValue = emptyList())*/
 
     private val toolbarItems = listOf(
 
@@ -662,7 +682,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 NoteEntity(
                     folderId = noteRepository.selectedFolderStateFlow.value!!.id, //todo protect from no folder selected (should not happen)
                     title = "Notee ${notesAssociatedWithSelectedFolder.value.size +1}",
-                    content = "Write here..."
+                    content = editorTextValueStateFlow.value.text
                 )
             )
             noteRepository.setSelectedNote(null)
@@ -737,7 +757,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorTextFieldValue: TextFieldValue,
     ) {
 
-
         editorTextValueMutableStateFlow.value = editorTextFieldValue.copy(
             annotatedString = parseCodeAsAnnotatedString(
                 parser = editorParser,
@@ -746,6 +765,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 code = editorTextFieldValue.text
             )
         )
+        noteRepository.selectedNoteStateFlow.value?.let{
+            viewModelScope.launch {
+                noteRepository.updateNote(
+                    it.copy(
+                        content = editorTextValueStateFlow.value.text,
+                        updatedInstant = Clock.System.now()
+                    )
+                )
+            }
+
+        }
+
     }
 
     private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {

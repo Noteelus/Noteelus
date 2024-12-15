@@ -16,7 +16,7 @@ interface NoteDao {
     suspend fun upsert(noteEntity : NoteEntity) : Long
 
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id")
-    fun getById(id : Long) : Flow<NoteEntity?>
+    fun getNoteById(id : Long) : Flow<NoteEntity?>
 
     @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id=:noteId")
     suspend fun delete(noteId: Long)

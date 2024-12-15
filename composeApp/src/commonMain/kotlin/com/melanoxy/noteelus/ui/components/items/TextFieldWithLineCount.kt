@@ -224,8 +224,8 @@ fun TextFieldWithLineCount(
             }
 
             val customTextSelectionColors = TextSelectionColors(
-                handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                backgroundColor = MaterialTheme.colorScheme.onBackground
+                handleColor = MaterialTheme.colorScheme.primary,
+                backgroundColor = MaterialTheme.colorScheme.primary.copy(0.5f)
             )
 
             CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {

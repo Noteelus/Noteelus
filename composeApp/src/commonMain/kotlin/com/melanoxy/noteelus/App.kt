@@ -57,7 +57,12 @@ fun App(
 
 
             LaunchedEffect(Unit) {
-                initUserPreferences(getUserPreferencesUseCase, noteeManager, upsertUserPreferencesUseCase, noteRepository)
+                initUserPreferences(
+                    getUserPreferencesUseCase,
+                    noteeManager,
+                    upsertUserPreferencesUseCase,
+                    noteRepository
+                )
             }
 
             snackbarHostState = remember { SnackbarHostState() }
@@ -78,68 +83,68 @@ fun App(
             val isSystemOnDarkMode = isSystemInDarkTheme()
             noteeManager.setIsPlatformInDarkMode(isSystemOnDarkMode)
 
-                NoteeTheme(
-                    darkTheme = isSystemOnDarkMode
-                ) {
+            NoteeTheme(
+                darkTheme = isSystemOnDarkMode
+            ) {
 
-                    noteeManager.setSnackbarHostState(snackbarHostState)
+                noteeManager.setSnackbarHostState(snackbarHostState)
 
-                    Scaffold(
-                        modifier = Modifier,
-                        backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                        snackbarHost = {
-                            SnackbarHost(
-                                hostState = snackbarHostState,
-                                modifier = Modifier.fillMaxSize(),
-                                snackbar = { snackBarData ->
-                                    NoteeSnackbar(snackBarData)
-                                })
-                        },
+                Scaffold(
+                    modifier = Modifier,
+                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.fillMaxSize(),
+                            snackbar = { snackBarData ->
+                                NoteeSnackbar(snackBarData)
+                            })
+                    },
 
-                        ) { contentPadding ->
+                    ) { contentPadding ->
 
-                        AppNavigation(
-                            modifier = Modifier.padding(contentPadding)
-                                .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
-                            navigator = navigator
+                    AppNavigation(
+                        modifier = Modifier.padding(contentPadding)
+                            .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
+                        navigator = navigator
+                    )
+
+                    noteeDialogBoxState.value?.let {
+                        NoteeDialogBox(
+                            topCenterImageVector = it.topCenterImageVector,
+                            dialogTitleResourceId = it.dialogTitleResourceId,
+                            dialogTextResourceId = it.dialogTextResourceId,
+                            dismissTextResourceId = it.dismissTextResourceId,
+                            onDismissRequest = {
+                                coroutineScope.launch {
+                                    it.onDismissRequest()
+                                }
+                                noteeDialogBoxState.value = null
+
+                            },
+                            confirmTextResourceId = it.confirmTextResourceId,
+                            onConfirmation = {
+                                coroutineScope.launch {
+                                    it.onConfirmation()
+                                }
+                                noteeDialogBoxState.value = null
+
+                            },
+                            additionalButtonTextResourceId = it.additionalButtonTextResourceId,
+                            onAdditionalButtonClicked = {
+                                coroutineScope.launch {
+                                    it.onAdditionalButtonClicked()
+                                }
+                                noteeDialogBoxState.value = null
+
+                            },
+                            additionalContent = it.additionalContent
                         )
-
-                        noteeDialogBoxState.value?.let {
-                            NoteeDialogBox(
-                                topCenterImageVector = it.topCenterImageVector,
-                                dialogTitleResourceId = it.dialogTitleResourceId,
-                                dialogTextResourceId = it.dialogTextResourceId,
-                                dismissTextResourceId = it.dismissTextResourceId,
-                                onDismissRequest = {
-                                    coroutineScope.launch {
-                                        it.onDismissRequest()
-                                    }
-                                    noteeDialogBoxState.value = null
-
-                                },
-                                confirmTextResourceId = it.confirmTextResourceId,
-                                onConfirmation = {
-                                    coroutineScope.launch {
-                                        it.onConfirmation()
-                                    }
-                                    noteeDialogBoxState.value = null
-
-                                },
-                                additionalButtonTextResourceId = it.additionalButtonTextResourceId,
-                                onAdditionalButtonClicked = {
-                                    coroutineScope.launch {
-                                        it.onAdditionalButtonClicked()
-                                    }
-                                    noteeDialogBoxState.value = null
-
-                                },
-                                additionalContent = it.additionalContent
-                            )
-                        }
-
                     }
 
                 }
+
+            }
 
 
         }
@@ -159,14 +164,6 @@ private suspend fun initUserPreferences(
     if (userPreferencesEntity != null) {
 
         noteeManager.setUserPreferences(userPreferencesEntity)
-
-        //todo for demo we use the first folder
-        val folder = noteRepository.getAllFoldersFlow().first()
-        noteRepository.setSelectedFolder(folder.first())
-        val note = noteRepository.getNotesAssociatedWithAFolderFlow(folder.first().id).first()
-        if(note.isNotEmpty())  noteRepository.setSelectedNote(note[0].noteEntity)
-
-
         // todo handle change (version of the app or platform)
 
     } else {
@@ -175,22 +172,6 @@ private suspend fun initUserPreferences(
                 platform = getPlatform()
             )
         )
-
-        val folder = FolderEntity(
-            name = "Demo Folder",
-            color = Color.Black,
-            updatedInstant = Clock.System.now()
-        )
-
-        // todo for demo we insert also a folder
-        val folderId = noteRepository.createFolder(
-            folder
-        )
-
-        noteRepository.setSelectedFolder(folder.copy(
-            id = folderId
-        ))
-
     }
 }
 
@@ -230,7 +211,6 @@ private fun observeEvent(
         is NoteeEvent.DisplayNoteeDialogBox -> {
             noteeDialogBoxState.value = noteeEvent.noteeDialogBoxStateItem
         }
-
 
 
     }

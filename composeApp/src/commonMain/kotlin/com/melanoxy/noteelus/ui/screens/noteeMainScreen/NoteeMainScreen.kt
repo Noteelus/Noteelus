@@ -12,15 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,15 +33,12 @@ import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
@@ -60,9 +53,6 @@ import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.dialog_box_confirm_button
-import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
-import noteelus.composeapp.generated.resources.dialog_box_title_folder_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 
 @Composable
@@ -123,38 +113,14 @@ fun ExplorerContent(
     val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
     val explorerTree = ExplorerTree(explorerElements)
 
-    /*LaunchedEffect(true) {
+    LaunchedEffect(true) {
         actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
             when (event) {
-                is ExplorerEvent.createNewFolder -> {
-
-                    var text by remember { mutableStateOf("") }
-
-                    event.noteeManager.triggerNoteeDialogBox(
-                        noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
-                            topCenterImageVector = NoteeIconPack.FilePlus2,
-                            dialogTitleResourceId = Res.string.dialog_box_title_folder_name,
-                            dialogTextResourceId = null,
-                            dismissTextResourceId = Res.string.dialog_box_dismiss_button,
-                            //onDismissRequest = ,
-                            confirmTextResourceId = Res.string.dialog_box_confirm_button,
-                            onConfirmation = {
-                                actionBarUiState.onActionClick(ActionBarAction.CreateNewFolder)
-                            },
-                            //additionalButtonTextResourceId = null,
-                            //onAdditionalButtonClicked =,
-                            additionalContent = {
-
-                                CustomEditText()
-
-                            }
-                        )
-                    )
-
-                }
+                ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // we never expand the hook automatically
+                ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
             }
         }
-    }*/
+    }
 
     Row(
         modifier = Modifier
@@ -215,14 +181,15 @@ fun ExplorerContent(
     ) {
 
         BonsaiContent(
-            tree = explorerTree,
             modifier = Modifier
                 .border(
                     1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(
                         CornerShapeMinSize
                     )
                 )
-                .background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize))
+                .background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)),
+            tree = explorerTree,
+            actionBarUiState = actionBarUiState
         )
 
     }
@@ -231,25 +198,17 @@ fun ExplorerContent(
 
 @Composable
 fun BonsaiContent(
-    tree: Tree<ExplorerElement>, modifier: Modifier
+    modifier: Modifier,
+    tree: Tree<ExplorerElement>,
+    actionBarUiState: ActionBarUiState,
 ) {
-    Bonsai(tree = tree, style = ExplorerBonsaiStyle(), modifier = modifier, onClick = {
+    Bonsai(
+        tree = tree,
+        style = ExplorerBonsaiStyle(),
+        modifier = modifier,
+        onClick = {
+        actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(it.content))
         tree.clearSelection()
         tree.toggleSelection(it)
     })
-}
-
-@Composable
-fun CustomEditText() {
-    var text by remember { mutableStateOf("") }
-
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        label = { Text("Enter text") },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        singleLine = true
-    )
 }

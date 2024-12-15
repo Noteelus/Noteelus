@@ -17,6 +17,8 @@ import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.explorer.FolderElement
+import com.melanoxy.noteelus.ui.components.explorer.HookElement
+import com.melanoxy.noteelus.ui.components.explorer.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionItem
@@ -116,6 +118,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val explorerEventMutableSharedFlow = MutableSharedFlow<ExplorerEvent>()
     private val explorerEventSharedFlow = explorerEventMutableSharedFlow.asSharedFlow()
 
+/*    private val folderListMutableStateFlow = MutableStateFlow<List<FolderEntity>>(emptyList())
+    private val folderListStateFlow = folderListMutableStateFlow.asStateFlow()
+
+    private val noteListMutableStateFlow = MutableStateFlow<List<NoteWithHooksEntity>>(emptyList())
+    private val noteListStateFlow = noteListMutableStateFlow.asStateFlow()*/
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val actionBarUiState = ActionBarUiState(
         actionItems = listOf(
@@ -175,7 +183,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 isSpacer = true,
             ),
             ToolbarItem(icon = ActionbarIconPack.Focus2,
-                action = { onActionClick(ActionBarAction.SelectOpenedNote) }),
+                action = { onActionClick(ActionBarAction.FocusOpenedNoteOnExplorer) }),
             ToolbarItem(icon = ActionbarIconPack.Selector,
                 action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }),
             ToolbarItem(icon = ActionbarIconPack.SelectorInverted,
@@ -185,12 +193,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerEventSharedFlow = explorerEventSharedFlow,
         explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
             .flatMapLatest { folderEntities ->
+                //folderListMutableStateFlow.value = folderEntities
                 combine(folderEntities.map { folderEntity ->
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
                         .map { noteEntitiesWithHooks ->
+                            //noteListMutableStateFlow.value = noteEntitiesWithHooks
                             FolderElement(id = folderEntity.id,
                                 name = folderEntity.name,
-                                children = noteEntitiesWithHooks.map { it.toExplorerElement() })
+                                children = noteEntitiesWithHooks.map { it.toExplorerElement(folderEntity) },
+                                folderEntity = folderEntity
+                            )
                         }
                 }) { it.toList() }
             }.stateIn(
@@ -203,15 +215,39 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     fun onActionClick(actionBarAction: ActionBarAction) {
 
         when (actionBarAction) {
-            is ActionBarAction.OnToggleSwitchViewButtonClicked -> togglePane()
 
-            is ActionBarAction.OnToggleDrawerButtonClicked -> {
+            // ---- MOBILE ONLY ----
+
+            ActionBarAction.OnToggleSwitchViewButtonClicked -> togglePane()
+
+            ActionBarAction.OnToggleDrawerButtonClicked -> {
                 viewModelScope.launch {
                     _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.OpenDrawer)
                 }
             }
 
-            is ActionBarAction.CreateNewFolder -> {
+            // ---- ACTIONS ITEMS ----
+            ActionBarAction.OpenNoteeSettings -> TODO()
+            //---
+            ActionBarAction.BookmarkCurrentNote -> TODO()
+            ActionBarAction.SaveCurrentNote -> TODO()
+            ActionBarAction.DeleteCurrentNote -> TODO()
+
+            // ---- EXPLORER ----
+
+            is ActionBarAction.SelectExplorerItem -> {
+
+                    when(actionBarAction.explorerElement){
+                        is FolderElement -> noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity)
+                        is NoteElement -> {
+                            noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity)
+                            noteRepository.setSelectedNote(actionBarAction.explorerElement.noteEntity)
+                        }
+                        is HookElement -> TODO()
+                    }
+            }
+
+            ActionBarAction.CreateNewFolder -> {
 
                 val folderNameMutableStateFlow = MutableStateFlow("")
 
@@ -219,7 +255,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
                         topCenterImageVector = ActionbarIconPack.FolderPlus,
                         dialogTitleResourceId = Res.string.dialog_box_title_create_new_folder,
-                        dialogTextResourceId = null,
                         dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                         confirmTextResourceId = Res.string.dialog_box_confirm_button,
                         onConfirmation = {
@@ -259,8 +294,22 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 )
             }
 
-            else -> noteeManager.triggerNoteeSnackBar(NativeText.StringText(actionBarAction.toString()))
+            ActionBarAction.ExpandAllExplorerItems -> {
+                emitExplorerEvent(ExplorerEvent.ExpandAllExplorerItems)
+            }
+            ActionBarAction.CollapseAllExplorerItems -> {
+                emitExplorerEvent(ExplorerEvent.CollapseAllExplorerItems)
+            }
+            ActionBarAction.CopyExplorerSelectedItem -> TODO()
+            ActionBarAction.CutExplorerSelectedItem -> TODO()
+            ActionBarAction.DeleteExplorerSelectedItem -> TODO()
+            ActionBarAction.EditExplorerSelectedItem -> TODO()
+            ActionBarAction.PasteExplorerSelectedItem -> TODO()
+            ActionBarAction.FocusOpenedNoteOnExplorer -> TODO()
 
+            else -> noteeManager.triggerNoteeSnackBar(
+                NativeText.StringText(actionBarAction.toString())
+            )
         }
 
     }
@@ -268,6 +317,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private fun togglePane() {
         if (indexTwoPaneViewStateFlow.value == 0) indexTwoPaneViewMutableStateFlow.value = 1
         else indexTwoPaneViewMutableStateFlow.value = 0
+    }
+
+    private fun emitExplorerEvent(event: ExplorerEvent) {
+        viewModelScope.launch {
+            explorerEventMutableSharedFlow.emit(event)
+        }
     }
 
 
