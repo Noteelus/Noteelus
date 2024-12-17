@@ -6,8 +6,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,15 +41,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.NoteeIconWithShadow
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.VerticalGrid
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -59,16 +54,13 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.X
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
-import com.melanoxy.noteelus.ui.theme.MediumElevation
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -76,8 +68,6 @@ import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +91,7 @@ actual fun TwoPaneLayout(
     LaunchedEffect(true) {
         twoPaneLayoutUiState.twoPaneLayoutEventSharedFlow.collectLatest { event ->
             when (event) {
-                is TwoPaneEvent.OpenDrawer -> {
+                is TwoPaneEvent.ToggleDrawerOpening -> {
                     scope.launch {
                         drawerState.open()
                     }

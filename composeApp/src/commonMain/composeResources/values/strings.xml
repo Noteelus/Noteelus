@@ -58,7 +58,11 @@
     <string name="dialog_box_confirm_button" translatable="false">Ok</string>
     <string name="dialog_box_dismiss_button">Cancel</string>
     <string name="dialog_box_title_create_new_folder">Create New Folder</string>
-    <string name="dialog_box_title_folder_name">Folder name</string>
+    <string name="dialog_box_hint_folder_name">Folder name</string>
+    <string name="dialog_box_title_edit_explorer_element_name">Edit Name</string>
+    <string name="dialog_box_hint_rename_explorer_element">New name</string>
+
+
 
 <!-- ACTION BAR ITEMS -->
     <string name="action_item_save_note">Save</string>
@@ -74,4 +78,6 @@
 <!-- SNACKBAR -->
     <string name="snackbar_field_empty">Field cannot be empty</string>
     <string name="snackbar_editor_replace_failed">Replace failed</string>
+    <string name="snackbar_no_item_selected_in_explorer">No item selected in explorer</string>
+    <string name = "snackbar_no_folder_selected">Please select a folder</string>
 </resources>

@@ -24,7 +24,6 @@ import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +83,7 @@ actual fun TwoPaneLayout(
     LaunchedEffect(true) {
         twoPaneLayoutUiState.twoPaneLayoutEventSharedFlow.collectLatest { event ->
             when (event) {
-                is TwoPaneEvent.OpenDrawer -> {
+                is TwoPaneEvent.ToggleDrawerOpening -> {
                     scope.launch {
                         drawerState.open()
                     }

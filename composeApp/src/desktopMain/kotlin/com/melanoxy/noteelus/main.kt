@@ -21,7 +21,6 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Notee",
-            //undecorated = true,
         ) {
             val windowState = rememberWindowState()
 

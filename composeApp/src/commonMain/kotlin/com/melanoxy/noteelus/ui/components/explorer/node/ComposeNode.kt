@@ -36,7 +36,7 @@ public fun <T> TreeScope.Leaf(
 }
 
 @Composable
-public fun <T> TreeScope.Branch(
+fun <T> TreeScope.Branch(
     content: T,
     customIcon: NodeComponent<T>? = null,
     customName: NodeComponent<T>? = null,

@@ -25,5 +25,8 @@ interface NoteDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
     fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteWithHooksEntity>>
 
+    @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId")
+    suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long)
+
 
 }

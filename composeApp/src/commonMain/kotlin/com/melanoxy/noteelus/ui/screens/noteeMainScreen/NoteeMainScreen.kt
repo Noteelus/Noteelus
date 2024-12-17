@@ -113,13 +113,17 @@ fun ExplorerContent(
     val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
     val explorerTree = ExplorerTree(explorerElements)
 
+
     LaunchedEffect(true) {
+
         actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
             when (event) {
                 ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // we never expand the hook automatically
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
+                ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
             }
         }
+
     }
 
     Row(

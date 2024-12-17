@@ -9,16 +9,21 @@ import kotlinx.coroutines.flow.StateFlow
 interface NoteRepository {
 
     // ---- FOLDER ----
-    fun setSelectedFolder(folder: FolderEntity)
-    val selectedFolderStateFlow: StateFlow<FolderEntity?>
+    fun setSelectedFolder(folderId: Long?)
+    val selectedFolderIdStateFlow: StateFlow<Long?>
     suspend fun createFolder(folder: FolderEntity): Long
+    suspend fun updateFolder(folder: FolderEntity)
+    suspend fun deleteFolder(folderId: Long)
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
+    fun getFolderById(folderId: Long): Flow<FolderEntity?>
 
     // ---- NOTE ----
-    fun setSelectedNote(note: NoteEntity?)
-    val selectedNoteStateFlow: StateFlow<NoteEntity?>
+    fun setSelectedNote(noteId: Long?)
+    val selectedNoteIdStateFlow: StateFlow<Long?>
     suspend fun createNote(note: NoteEntity):Long
     suspend fun updateNote(note: NoteEntity)
+    suspend fun updateContentNote(noteId: Long, content: String, instant: Long)
+    suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
 

@@ -21,13 +21,13 @@ class NoteRepositoryImp(
 
     // ---- FOLDER ----
 
-    private val selectedFolderMutableStateFlow = MutableStateFlow<FolderEntity?>(null)
+    private val selectedFolderMutableStateFlow = MutableStateFlow<Long?>(null)
 
-    override fun setSelectedFolder(folder: FolderEntity) {
-        selectedFolderMutableStateFlow.value = folder
+    override fun setSelectedFolder(folderId: Long?) {
+        selectedFolderMutableStateFlow.value = folderId
     }
 
-    override val selectedFolderStateFlow = selectedFolderMutableStateFlow.asStateFlow()
+    override val selectedFolderIdStateFlow = selectedFolderMutableStateFlow.asStateFlow()
 
             // ---- CRUD ----
 
@@ -35,18 +35,30 @@ class NoteRepositoryImp(
        return folderDao.upsert(folder)
     }
 
+    override suspend fun updateFolder(folder: FolderEntity) {
+        folderDao.upsert(folder)
+    }
+
+    override suspend fun deleteFolder(folderId: Long) {
+        folderDao.delete(folderId)
+    }
+
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> {
-        return folderDao.getFoldersWithNotesAndHooks()
+        return folderDao.getAllFoldersFlow()
+    }
+
+    override fun getFolderById(folderId: Long): Flow<FolderEntity?> {
+        return folderDao.getFolderById(folderId)
     }
 
 
     // ---- NOTE ----
 
-    private val selectedNoteMutableStateFlow = MutableStateFlow<NoteEntity?>(null)
-    override val selectedNoteStateFlow = selectedNoteMutableStateFlow.asStateFlow()
+    private val selectedNoteMutableStateFlow = MutableStateFlow<Long?>(null)
+    override val selectedNoteIdStateFlow = selectedNoteMutableStateFlow.asStateFlow()
 
-    override fun setSelectedNote(note: NoteEntity?) {
-        selectedNoteMutableStateFlow.value = note
+    override fun setSelectedNote(noteId: Long?) {
+        selectedNoteMutableStateFlow.value = noteId
     }
 
             // ---- CRUD ----
@@ -56,6 +68,14 @@ class NoteRepositoryImp(
 
     override suspend fun updateNote(note: NoteEntity) {
         noteDao.upsert(note)
+    }
+
+    override suspend fun updateContentNote(noteId: Long, content: String, instant: Long) {
+        noteDao.updateContentNote(noteId, content, instant)
+    }
+
+    override suspend fun deleteNote(noteId: Long) {
+        noteDao.delete(noteId)
     }
 
     override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> {

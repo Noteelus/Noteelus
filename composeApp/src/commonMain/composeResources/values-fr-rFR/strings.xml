@@ -52,9 +52,11 @@
     <string name="toolbar_join_file">Fichier joint</string>
 
 <!-- DIALOG BOX -->
-    <string name="dialog_box_title_folder_name">Nom du dossier</string>
+    <string name="dialog_box_hint_folder_name">Nom du dossier</string>
     <string name="dialog_box_dismiss_button">Annuler</string>
     <string name="dialog_box_title_create_new_folder">Nouveau dossier</string>
+    <string name="dialog_box_title_edit_explorer_element_name">Renommer l'élément</string>
+    <string name="dialog_box_hint_rename_explorer_element">Nouveau nom</string>
 <!-- ACTION BAR ITEMS -->
     <string name="action_item_save_note">Enregistrer</string>
     <string name="action_item_bookmark_note">Favoris</string>
@@ -68,4 +70,6 @@
     <!-- SNACKBAR -->
     <string name="snackbar_field_empty">Le champ ne peut pas être vide</string>
     <string name="snackbar_editor_replace_failed">Le remplacement a échoué</string>
+    <string name="snackbar_no_item_selected_in_explorer">Aucun item sélectionné</string>
+    <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
 </resources>

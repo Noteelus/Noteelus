@@ -1,24 +1,19 @@
 package com.melanoxy.noteelus.ui.components
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
 import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.explorer.FolderElement
 import com.melanoxy.noteelus.ui.components.explorer.HookElement
 import com.melanoxy.noteelus.ui.components.explorer.NoteElement
+import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionItem
@@ -47,8 +42,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.NoteeOutlinedTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,7 +51,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,10 +69,12 @@ import noteelus.composeapp.generated.resources.action_item_save_note
 import noteelus.composeapp.generated.resources.action_item_share_note
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_hint_folder_name
+import noteelus.composeapp.generated.resources.dialog_box_hint_rename_explorer_element
 import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
-import noteelus.composeapp.generated.resources.dialog_box_title_folder_name
+import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
 import noteelus.composeapp.generated.resources.snackbar_field_empty
-import org.jetbrains.compose.resources.stringResource
+import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -118,11 +115,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val explorerEventMutableSharedFlow = MutableSharedFlow<ExplorerEvent>()
     private val explorerEventSharedFlow = explorerEventMutableSharedFlow.asSharedFlow()
 
-/*    private val folderListMutableStateFlow = MutableStateFlow<List<FolderEntity>>(emptyList())
-    private val folderListStateFlow = folderListMutableStateFlow.asStateFlow()
-
-    private val noteListMutableStateFlow = MutableStateFlow<List<NoteWithHooksEntity>>(emptyList())
-    private val noteListStateFlow = noteListMutableStateFlow.asStateFlow()*/
+    private val explorerElementSelectedMutableStateFlow = MutableStateFlow<ExplorerElement?>(null)
+    private val explorerElementSelectedStateFlow =
+        explorerElementSelectedMutableStateFlow.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val actionBarUiState = ActionBarUiState(
@@ -183,7 +178,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 isSpacer = true,
             ),
             ToolbarItem(icon = ActionbarIconPack.Focus2,
-                action = { onActionClick(ActionBarAction.FocusOpenedNoteOnExplorer) }),
+                action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }),
             ToolbarItem(icon = ActionbarIconPack.Selector,
                 action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }),
             ToolbarItem(icon = ActionbarIconPack.SelectorInverted,
@@ -193,18 +188,25 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerEventSharedFlow = explorerEventSharedFlow,
         explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
             .flatMapLatest { folderEntities ->
-                //folderListMutableStateFlow.value = folderEntities
-                combine(folderEntities.map { folderEntity ->
-                    noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
-                        .map { noteEntitiesWithHooks ->
-                            //noteListMutableStateFlow.value = noteEntitiesWithHooks
-                            FolderElement(id = folderEntity.id,
-                                name = folderEntity.name,
-                                children = noteEntitiesWithHooks.map { it.toExplorerElement(folderEntity) },
-                                folderEntity = folderEntity
-                            )
-                        }
-                }) { it.toList() }
+                if (folderEntities.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    combine(folderEntities.map { folderEntity ->
+                        noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
+                            .map { noteEntitiesWithHooks ->
+                                FolderElement(
+                                    id = folderEntity.id,
+                                    name = folderEntity.name,
+                                    children = noteEntitiesWithHooks.map {
+                                        it.toExplorerElement(
+                                            folderEntity
+                                        )
+                                    },
+                                    folderEntity = folderEntity
+                                )
+                            }
+                    }) { it.toList() }
+                }
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(),
@@ -221,8 +223,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.OnToggleSwitchViewButtonClicked -> togglePane()
 
             ActionBarAction.OnToggleDrawerButtonClicked -> {
+
+                explorerElementSelectedMutableStateFlow.value = null
+
                 viewModelScope.launch {
-                    _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.OpenDrawer)
+                    _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
                 }
             }
 
@@ -237,14 +242,17 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
             is ActionBarAction.SelectExplorerItem -> {
 
-                    when(actionBarAction.explorerElement){
-                        is FolderElement -> noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity)
-                        is NoteElement -> {
-                            noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity)
-                            noteRepository.setSelectedNote(actionBarAction.explorerElement.noteEntity)
-                        }
-                        is HookElement -> TODO()
+                explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
+
+                when (actionBarAction.explorerElement) {
+                    is FolderElement -> noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
+                    is NoteElement -> {
+                        noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
+                        noteRepository.setSelectedNote(actionBarAction.explorerElement.noteEntity.id)
                     }
+
+                    is HookElement -> TODO()
+                }
             }
 
             ActionBarAction.CreateNewFolder -> {
@@ -259,7 +267,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         confirmTextResourceId = Res.string.dialog_box_confirm_button,
                         onConfirmation = {
 
-                            if(folderNameMutableStateFlow.value.isEmpty()){
+                            if (folderNameMutableStateFlow.value.isEmpty()) {
                                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
                             } else {
                                 noteRepository.createFolder(
@@ -271,24 +279,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                             }
                         },
                         additionalContent = {
-
-                            val text by folderNameMutableStateFlow.collectAsState()
-
-                            OutlinedTextField(
-                                value = text,
-                                onValueChange = { folderNameMutableStateFlow.value = it },
-                                label = {
-                                    Text(
-                                        text = stringResource(Res.string.dialog_box_title_folder_name)
-                                    )
-                                        },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(BigPadding),
-                                singleLine = true,
-                                colors = NoteeOutlinedTextFieldDefaults.colors()
+                            NoteeOutlinedTextField(
+                                textFieldValueMutableStateFlow = folderNameMutableStateFlow,
+                                labelResourceId = Res.string.dialog_box_hint_folder_name
                             )
-
                         }
                     )
                 )
@@ -297,15 +291,116 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.ExpandAllExplorerItems -> {
                 emitExplorerEvent(ExplorerEvent.ExpandAllExplorerItems)
             }
+
             ActionBarAction.CollapseAllExplorerItems -> {
                 emitExplorerEvent(ExplorerEvent.CollapseAllExplorerItems)
             }
+
             ActionBarAction.CopyExplorerSelectedItem -> TODO()
             ActionBarAction.CutExplorerSelectedItem -> TODO()
-            ActionBarAction.DeleteExplorerSelectedItem -> TODO()
-            ActionBarAction.EditExplorerSelectedItem -> TODO()
             ActionBarAction.PasteExplorerSelectedItem -> TODO()
-            ActionBarAction.FocusOpenedNoteOnExplorer -> TODO()
+            ActionBarAction.DeleteExplorerSelectedItem -> {
+
+                viewModelScope.launch {
+
+                    when (explorerElementSelectedStateFlow.value) {
+                        is FolderElement -> {
+                            noteRepository.deleteFolder((explorerElementSelectedStateFlow.value as FolderElement).id)
+                        }
+
+                        is NoteElement -> {
+                            noteRepository.deleteNote((explorerElementSelectedStateFlow.value as NoteElement).id)
+
+                        }
+
+                        is HookElement -> TODO()
+                        null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
+
+                    }
+
+                    explorerElementSelectedMutableStateFlow.value = null
+                }
+
+            }
+
+            ActionBarAction.EditExplorerSelectedItem -> {
+
+                if(explorerElementSelectedStateFlow.value == null) {
+
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
+
+                } else {
+
+                    val folderNameMutableStateFlow = MutableStateFlow(explorerElementSelectedStateFlow.value!!.name)
+
+                    noteeManager.triggerNoteeDialogBox(
+                        noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                            topCenterImageVector = ActionbarIconPack.Pencil,
+                            dialogTitleResourceId = Res.string.dialog_box_title_edit_explorer_element_name,
+                            dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                            confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                            onConfirmation = {
+
+                                if (folderNameMutableStateFlow.value.isEmpty()) {
+                                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
+                                } else {
+
+                                    viewModelScope.launch {
+
+                                        when(explorerElementSelectedStateFlow.value) {
+
+                                            null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
+
+                                            is FolderElement -> {
+                                                noteRepository.getFolderById(explorerElementSelectedStateFlow.value!!.id).first()
+                                                    ?.let {
+                                                        noteRepository.updateFolder(
+                                                            it.copy(
+                                                                name = folderNameMutableStateFlow.value,
+                                                                updatedInstant = Clock.System.now()
+
+                                                            )
+                                                        )
+                                                    }
+                                            }
+
+                                            is NoteElement -> {
+
+                                                noteRepository.getNoteById(explorerElementSelectedStateFlow.value!!.id).first()
+                                                    ?.let {
+                                                        noteRepository.updateNote(
+                                                            it.copy(
+                                                                title = folderNameMutableStateFlow.value,
+                                                                updatedInstant = Clock.System.now()
+
+                                                            )
+                                                        )
+                                                    }
+
+                                            }
+
+                                            is HookElement -> TODO()
+
+
+                                        }
+
+
+                                    }
+
+                                }
+
+                            },
+                            additionalContent = {
+                                NoteeOutlinedTextField(
+                                    textFieldValueMutableStateFlow = folderNameMutableStateFlow,
+                                    labelResourceId = Res.string.dialog_box_hint_rename_explorer_element
+                                )
+                            }
+                        )
+                    )
+                }
+            }
+            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> TODO()
 
             else -> noteeManager.triggerNoteeSnackBar(
                 NativeText.StringText(actionBarAction.toString())

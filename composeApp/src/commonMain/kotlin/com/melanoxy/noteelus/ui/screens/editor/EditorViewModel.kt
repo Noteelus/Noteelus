@@ -74,6 +74,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
+import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_checkbox
@@ -111,10 +112,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- PRIVATE MEMBERS ----
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> = noteRepository.selectedFolderStateFlow
-        .flatMapLatest { folder ->
-            if (folder != null) {
-                noteRepository.getNotesAssociatedWithAFolderFlow(folder.id)
+    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> = noteRepository.selectedFolderIdStateFlow
+        .flatMapLatest { folderId ->
+            if (folderId != null) {
+                noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
                     .distinctUntilChanged { old, new ->
                         if (old.size != new.size) return@distinctUntilChanged false
 
@@ -254,19 +255,19 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
-    private val tabListStateFlow = noteRepository.selectedNoteStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNote, notesInCurrentFolder ->
+    private val tabListStateFlow = noteRepository.selectedNoteIdStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
 
-        if (selectedNote == null && notesInCurrentFolder.isNotEmpty()) {
-            noteRepository.setSelectedNote(notesInCurrentFolder.last().noteEntity)
+        if (selectedNoteId == null && notesInCurrentFolder.isNotEmpty()) {
+            noteRepository.setSelectedNote(notesInCurrentFolder.last().noteEntity.id)
         }
 
-        selectedNote?.let {
+        selectedNoteId?.let {
             editorTextValueMutableStateFlow.value = TextFieldValue(
                 parseCodeAsAnnotatedString(
                     parser = editorParser,
                     theme = editorTheme,
                     lang = CodeLang.Notee,
-                    code = noteRepository.getNoteById(it.id).first()?.content ?: ""
+                    code = noteRepository.getNoteById(it).first()?.content ?: ""
                 )
             )
         }
@@ -276,8 +277,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 index = index,
                 noteId = note.noteEntity.id,
                 title = note.noteEntity.title,
-                selected = if (selectedNote != null) {
-                    selectedNote.id == note.noteEntity.id
+                selected = if (selectedNoteId != null) {
+                    selectedNoteId == note.noteEntity.id
                 } else {
                     index == (notesInCurrentFolder.size - 1)
                 }
@@ -677,16 +678,30 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun createNewNoteInCurrentFolder() {
-        viewModelScope.launch {
-            noteRepository.createNote(
-                NoteEntity(
-                    folderId = noteRepository.selectedFolderStateFlow.value!!.id, //todo protect from no folder selected (should not happen)
-                    title = "Notee ${notesAssociatedWithSelectedFolder.value.size +1}",
-                    content = editorTextValueStateFlow.value.text
+
+        val selectedFolderId = noteRepository.selectedFolderIdStateFlow.value
+
+        if(selectedFolderId != null) {
+
+            viewModelScope.launch {
+                noteRepository.createNote(
+                    NoteEntity(
+                        folderId = selectedFolderId,
+                        title = "Notee ${notesAssociatedWithSelectedFolder.value.size +1}",
+                        content = editorTextValueStateFlow.value.text // if there is already something written in the not we use it as content
+                    )
                 )
-            )
-            noteRepository.setSelectedNote(null)
+                noteRepository.setSelectedNote(null)
+            }
+
+        } else {
+
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+
         }
+
+
+
     }
 
 
@@ -746,7 +761,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         noteRepository.setSelectedNote(
             notesAssociatedWithSelectedFolder.value.first {
                 it.noteEntity.id == noteId
-            }.noteEntity
+            }.noteEntity.id
         )
 
     }
@@ -765,14 +780,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 code = editorTextFieldValue.text
             )
         )
-        noteRepository.selectedNoteStateFlow.value?.let{
+        noteRepository.selectedNoteIdStateFlow.value?.let{
             viewModelScope.launch {
-                noteRepository.updateNote(
-                    it.copy(
-                        content = editorTextValueStateFlow.value.text,
-                        updatedInstant = Clock.System.now()
-                    )
-                )
+                noteRepository.updateContentNote(it, editorTextFieldValue.text, Clock.System.now().toEpochMilliseconds())
             }
 
         }

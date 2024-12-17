@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.explorer
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.explorer.node.Branch
@@ -46,9 +47,10 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
 fun ExplorerTree(
     folderList: List<FolderElement>,
 ): Tree<ExplorerElement> = Tree {
-
     folderList.forEach { folder ->
-        BranchNode(folder)
+        key(folder.name) {  // Add a key for stable identity
+            BranchNode(folder)
+        }
     }
 }
 
@@ -57,26 +59,22 @@ private fun TreeScope.BranchNode(
     explorerElement: ExplorerElement
 ) {
     when (explorerElement) {
-
         is FolderElement, is NoteElement -> if (explorerElement.children?.isNotEmpty() == true) {
-
-            Branch(
-                content = explorerElement,
-                name = explorerElement.name,
-            ) {
-                explorerElement.children!!.forEach { child ->
-
-                    BranchNode(child)
-
+            key(explorerElement.name) {  // Add a key for stable identity
+                Branch(
+                    content = explorerElement,
+                    name = explorerElement.name,
+                ) {
+                    explorerElement.children!!.forEach { child ->
+                        key(child.name) {  // Add a key for stable identity
+                            BranchNode(child)
+                        }
+                    }
                 }
             }
-
         } else {
-
             LeafNode(explorerElement)
-
         }
-
         is HookElement -> LeafNode(explorerElement)
     }
 }
@@ -85,11 +83,10 @@ private fun TreeScope.BranchNode(
 private fun TreeScope.LeafNode(
     explorerElement: ExplorerElement
 ) {
-
-    Leaf(
-        content = explorerElement,
-        name = explorerElement.name
-    )
-
+    key(explorerElement.name) {  // Add a key for stable identity
+        Leaf(
+            content = explorerElement,
+            name = explorerElement.name
+        )
+    }
 }
-

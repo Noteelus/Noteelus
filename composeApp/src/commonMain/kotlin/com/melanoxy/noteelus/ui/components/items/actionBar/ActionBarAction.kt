@@ -20,7 +20,7 @@ sealed class ActionBarAction {
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
-    object FocusOpenedNoteOnExplorer : ActionBarAction()
+    object FocusSelectedExplorerElementOnExplorer : ActionBarAction()
     object ExpandAllExplorerItems : ActionBarAction()
     object CollapseAllExplorerItems : ActionBarAction()
     data class SelectExplorerItem(val explorerElement: ExplorerElement) : ActionBarAction()
