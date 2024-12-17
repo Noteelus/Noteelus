@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.components.items.toolbar
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 
@@ -17,7 +19,8 @@ return ResponsiveToolbarStyle(
     backgroundIconColor = MaterialTheme.colorScheme.onTertiary,
     backgroundIconAccentColor = MaterialTheme.colorScheme.primary,
     toolbarPadding = DefaultPadding,
-    backgroundToolbarColor = MaterialTheme.colorScheme.background
+    backgroundToolbarColor = MaterialTheme.colorScheme.background,
+    scrollbarStyle = DefaultToolbarScrollbarStyle()
 )
 }
 

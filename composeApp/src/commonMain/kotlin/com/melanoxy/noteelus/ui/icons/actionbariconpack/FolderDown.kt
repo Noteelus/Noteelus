@@ -13,43 +13,43 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 
-public val ActionbarIconPack.SquareArrowUp: ImageVector
+public val ActionbarIconPack.FolderDown: ImageVector
     get() {
-        if (_squareArrowUp != null) {
-            return _squareArrowUp!!
+        if (_folderDown != null) {
+            return _folderDown!!
         }
-        _squareArrowUp = Builder(name = "SquareArrowUp", defaultWidth = 24.0.dp, defaultHeight =
-                24.0.dp, viewportWidth = 24.0f, viewportHeight = 24.0f).apply {
+        _folderDown = Builder(name = "FolderDown", defaultWidth = 24.0.dp, defaultHeight = 24.0.dp,
+                viewportWidth = 24.0f, viewportHeight = 24.0f).apply {
             path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
                     strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
                     StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(16.0f, 12.0f)
-                lineToRelative(-4.0f, -4.0f)
-                lineToRelative(-4.0f, 4.0f)
-            }
-            path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
-                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
-                    StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(12.0f, 16.0f)
-                verticalLineToRelative(-8.0f)
-            }
-            path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
-                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
-                    StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(3.0f, 3.0f)
-                moveToRelative(0.0f, 2.0f)
-                arcToRelative(2.0f, 2.0f, 0.0f, false, true, 2.0f, -2.0f)
-                horizontalLineToRelative(14.0f)
-                arcToRelative(2.0f, 2.0f, 0.0f, false, true, 2.0f, 2.0f)
-                verticalLineToRelative(14.0f)
-                arcToRelative(2.0f, 2.0f, 0.0f, false, true, -2.0f, 2.0f)
-                horizontalLineToRelative(-14.0f)
+                moveTo(12.0f, 19.0f)
+                horizontalLineToRelative(-7.0f)
                 arcToRelative(2.0f, 2.0f, 0.0f, false, true, -2.0f, -2.0f)
-                close()
+                verticalLineToRelative(-11.0f)
+                arcToRelative(2.0f, 2.0f, 0.0f, false, true, 2.0f, -2.0f)
+                horizontalLineToRelative(4.0f)
+                lineToRelative(3.0f, 3.0f)
+                horizontalLineToRelative(7.0f)
+                arcToRelative(2.0f, 2.0f, 0.0f, false, true, 2.0f, 2.0f)
+                verticalLineToRelative(3.5f)
+            }
+            path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
+                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
+                    StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
+                moveTo(19.0f, 16.0f)
+                verticalLineToRelative(6.0f)
+            }
+            path(fill = SolidColor(Color(0x00000000)), stroke = SolidColor(Color(0xFF000000)),
+                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin =
+                    StrokeJoin.Companion.Round, strokeLineMiter = 4.0f, pathFillType = NonZero) {
+                moveTo(22.0f, 19.0f)
+                lineToRelative(-3.0f, 3.0f)
+                lineToRelative(-3.0f, -3.0f)
             }
         }
         .build()
-        return _squareArrowUp!!
+        return _folderDown!!
     }
 
-private var _squareArrowUp: ImageVector? = null
+private var _folderDown: ImageVector? = null

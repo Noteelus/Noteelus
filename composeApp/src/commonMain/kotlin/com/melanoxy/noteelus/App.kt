@@ -184,7 +184,6 @@ private fun observeEvent(
         // ---- SNACKBAR ----
         is NoteeEvent.DisplaySnackBar -> {
 
-            println("NoteeEvent.DisplaySnackBar")
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
 

@@ -48,7 +48,7 @@ fun AdditionalTabOptionContent(
         modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-
+        if(!platformIsDesktop() || iconIsClicked)
         HoverAccentIcon(
             imageVector =  NoteeIconPack.FilePlus2 ,
             modifier = Modifier.padding(1.dp),

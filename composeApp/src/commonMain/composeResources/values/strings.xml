@@ -65,11 +65,11 @@
 
 
 <!-- ACTION BAR ITEMS -->
-    <string name="action_item_save_note">Save</string>
+    <string name="action_item_new_note">New note</string>
     <string name="action_item_bookmark_note">Bookmark</string>
-    <string name="action_item_delete_note">Delete</string>
-    <string name="action_item_download_note">Download</string>
-    <string name="action_item_import_note">Import</string>
+    <string name="action_item_download_folder">Download folder</string>
+    <string name="action_item_download_note">Download note</string>
+    <string name="action_item_import_note">Import note</string>
     <string name="action_item_export_note_as_image">Export as Image</string>
     <string name="action_item_export_note_as_pdf">Export as PDF</string>
     <string name="action_item_share_note">Share</string>

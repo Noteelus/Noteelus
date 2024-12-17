@@ -5,6 +5,7 @@ import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -22,26 +23,27 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayoutUiState
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileShredder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Save
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Share
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,12 +62,12 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
-import noteelus.composeapp.generated.resources.action_item_delete_note
+import noteelus.composeapp.generated.resources.action_item_download_folder
 import noteelus.composeapp.generated.resources.action_item_download_note
 import noteelus.composeapp.generated.resources.action_item_export_note_as_image
 import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf
 import noteelus.composeapp.generated.resources.action_item_import_note
-import noteelus.composeapp.generated.resources.action_item_save_note
+import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.action_item_share_note
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -74,6 +76,7 @@ import noteelus.composeapp.generated.resources.dialog_box_hint_rename_explorer_e
 import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
 import noteelus.composeapp.generated.resources.snackbar_field_empty
+import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -120,27 +123,55 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerElementSelectedMutableStateFlow.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    private val explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
+        .flatMapLatest { folderEntities ->
+            if (folderEntities.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(folderEntities.map { folderEntity ->
+                    noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
+                        .map { noteEntitiesWithHooks ->
+                            FolderElement(
+                                id = folderEntity.id,
+                                name = folderEntity.name,
+                                children = noteEntitiesWithHooks.map {
+                                    it.toExplorerElement(
+                                        folderEntity
+                                    )
+                                },
+                                folderEntity = folderEntity
+                            )
+                        }
+                }) { it.toList() }
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = emptyList()
+        )
+
+
     val actionBarUiState = ActionBarUiState(
         actionItems = listOf(
-            ActionItem(imageVector = ActionbarIconPack.Save,
-                labelResourceId = Res.string.action_item_save_note,
-                onClick = { onActionClick(ActionBarAction.SaveCurrentNote) }),
-            ActionItem(
-                imageVector = ActionbarIconPack.Dots,
-            ),
-            ActionItem(imageVector = ActionbarIconPack.BookmarkFilled,
+            ActionItem(imageVector = ActionbarIconPack.Bookmark,
                 labelResourceId = Res.string.action_item_bookmark_note,
                 iconTint = SteelBlueColor,
                 onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
-            ActionItem(imageVector = ActionbarIconPack.FileShredder,
-                labelResourceId = Res.string.action_item_delete_note,
-                onClick = { onActionClick(ActionBarAction.DeleteCurrentNote) }),
-            ActionItem(imageVector = ActionbarIconPack.FileDownload,
-                labelResourceId = Res.string.action_item_download_note,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
+            ActionItem(imageVector = NoteeIconPack.FilePlus2,
+                labelResourceId = Res.string.action_item_new_note,
+                onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
+            ActionItem(
+                imageVector = ActionbarIconPack.Dots,
+            ),
             ActionItem(imageVector = ActionbarIconPack.FileSymlink,
                 labelResourceId = Res.string.action_item_import_note,
                 onClick = { onActionClick(ActionBarAction.ImportNote) }),
+            ActionItem(imageVector = ActionbarIconPack.FileDownload,
+                labelResourceId = Res.string.action_item_download_note,
+                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
+            ActionItem(imageVector = ActionbarIconPack.FolderDown,
+                labelResourceId = Res.string.action_item_download_folder,
+                onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
             ActionItem(
                 imageVector = ActionbarIconPack.Dots,
             ),
@@ -186,32 +217,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         ),
         onActionClick = ::onActionClick,
         explorerEventSharedFlow = explorerEventSharedFlow,
-        explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
-            .flatMapLatest { folderEntities ->
-                if (folderEntities.isEmpty()) {
-                    flowOf(emptyList())
-                } else {
-                    combine(folderEntities.map { folderEntity ->
-                        noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
-                            .map { noteEntitiesWithHooks ->
-                                FolderElement(
-                                    id = folderEntity.id,
-                                    name = folderEntity.name,
-                                    children = noteEntitiesWithHooks.map {
-                                        it.toExplorerElement(
-                                            folderEntity
-                                        )
-                                    },
-                                    folderEntity = folderEntity
-                                )
-                            }
-                    }) { it.toList() }
-                }
-            }.stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(),
-                initialValue = emptyList()
-            )
+        explorerElementsStateFlow = explorerElementsStateFlow
     )
 
     fun onActionClick(actionBarAction: ActionBarAction) {
@@ -235,8 +241,21 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.OpenNoteeSettings -> TODO()
             //---
             ActionBarAction.BookmarkCurrentNote -> TODO()
-            ActionBarAction.SaveCurrentNote -> TODO()
-            ActionBarAction.DeleteCurrentNote -> TODO()
+            ActionBarAction.CreateNewNote -> {
+
+                val selectedFolderId = noteRepository.selectedFolderIdStateFlow.value
+
+                if (selectedFolderId != null) {
+                    viewModelScope.launch {
+                        noteRepository.createNewNote(selectedFolderId)
+                    }
+                } else {
+
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+
+                }
+            }
+            ActionBarAction.DownloadCurrentFolder -> TODO()
 
             // ---- EXPLORER ----
 
@@ -245,7 +264,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
-                    is FolderElement -> noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
+                    is FolderElement -> {
+                        noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
+                        noteRepository.setSelectedNote(null)
+                    }
                     is NoteElement -> {
                         noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
                         noteRepository.setSelectedNote(actionBarAction.explorerElement.noteEntity.id)
@@ -276,6 +298,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                                         updatedInstant = Clock.System.now()
                                     )
                                 )
+
                             }
                         },
                         additionalContent = {
@@ -310,7 +333,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                         is NoteElement -> {
                             noteRepository.deleteNote((explorerElementSelectedStateFlow.value as NoteElement).id)
-
                         }
 
                         is HookElement -> TODO()

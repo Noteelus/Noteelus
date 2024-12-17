@@ -20,7 +20,8 @@ val BigTextSize = 24.sp
 
 // ---- SIZE ----
 val BigIconSize = 52.dp
-val IconSize = (28.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
+val MediumIconSize = (36.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1f else 0.8f).dp
+val IconSize = (28.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.2f else 1f).dp
 val SmallIconSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
 val ActionBarSize = 50.dp
 val DefaultBarSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.7f else 1f).dp

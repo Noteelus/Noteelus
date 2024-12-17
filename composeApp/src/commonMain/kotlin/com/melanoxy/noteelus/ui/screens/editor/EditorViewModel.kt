@@ -112,32 +112,35 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- PRIVATE MEMBERS ----
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> = noteRepository.selectedFolderIdStateFlow
-        .flatMapLatest { folderId ->
-            if (folderId != null) {
-                noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
-                    .distinctUntilChanged { old, new ->
-                        if (old.size != new.size) return@distinctUntilChanged false
+    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> =
+        noteRepository.selectedFolderIdStateFlow
+            .flatMapLatest { folderId ->
+                if (folderId != null) {
+                    noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
+                        .distinctUntilChanged { old, new ->
+                            if (old.size != new.size) return@distinctUntilChanged false
 
-                        old.zip(new).all { (oldNote, newNote) ->
-                            // Only compare the properties we care about
-                            oldNote.noteEntity.id == newNote.noteEntity.id &&
-                                    oldNote.noteEntity.title == newNote.noteEntity.title &&
-                                    oldNote.noteEntity.folderId == newNote.noteEntity.folderId
+                            old.zip(new).all { (oldNote, newNote) ->
+                                // noteEntity.content for example will not trigger the StateFlow
+                                oldNote.noteEntity.id == newNote.noteEntity.id &&
+                                oldNote.noteEntity.title == newNote.noteEntity.title &&
+                                oldNote.noteEntity.folderId == newNote.noteEntity.folderId
+                            }
                         }
-                    }
-            } else {
-                flowOf(emptyList())
+                } else {
+                    flowOf(emptyList())
+                }
             }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(),
-            initialValue = emptyList()
-        )
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(),
+                initialValue = emptyList()
+            )
 
-    private val currentNoteIdEditedAndFolderNoteNumberMutableStateFlow = MutableStateFlow<Pair<Long,Int>?>(null)
-    private val currentNoteIdEditedAndFolderNoteNumberStateFlow = currentNoteIdEditedAndFolderNoteNumberMutableStateFlow.asStateFlow()
+    private val currentNoteIdEditedAndFolderNoteNumberMutableStateFlow =
+        MutableStateFlow<Pair<Long, Int>?>(null)
+    private val currentNoteIdEditedAndFolderNoteNumberStateFlow =
+        currentNoteIdEditedAndFolderNoteNumberMutableStateFlow.asStateFlow()
 
     private val editorParser = PrettifyParser()
     private val editorTheme =
@@ -158,13 +161,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
     -> this is a symbol - > but this is not
     /* strikethrough text */
     """.trimIndent()*/
-/*
-    private var annotatedString = parseCodeAsAnnotatedString(
-        parser = editorParser,
-        theme = editorTheme,
-        lang = CodeLang.Notee,
-        code = ""
-    )*/
+    /*
+        private var annotatedString = parseCodeAsAnnotatedString(
+            parser = editorParser,
+            theme = editorTheme,
+            lang = CodeLang.Notee,
+            code = ""
+        )*/
 
     // ---- SEARCH ---
     private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
@@ -208,28 +211,33 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onSearchOptionChange(searchOptionType: SearchOptionType) {
 
-        leadingIconSearchOptionListMutableStateFlow.value = leadingIconSearchOptionListStateFlow.value.map {
-            if (it.optionType == searchOptionType) {
-                it.copy(isChecked = !it.isChecked)
-            } else {
-                it
+        leadingIconSearchOptionListMutableStateFlow.value =
+            leadingIconSearchOptionListStateFlow.value.map {
+                if (it.optionType == searchOptionType) {
+                    it.copy(isChecked = !it.isChecked)
+                } else {
+                    it
+                }
             }
-        }
 
         onSearchBarEditorTextFieldValueChange(searchOnEditorStringValueStateFlow.value)
     }
 
-    private val leadingIconSearchOptionListStateFlow = leadingIconSearchOptionListMutableStateFlow.asStateFlow()
+    private val leadingIconSearchOptionListStateFlow =
+        leadingIconSearchOptionListMutableStateFlow.asStateFlow()
 
     private val searchOnEditorStringValueMutableStateFlow = MutableStateFlow("")
     private val searchOnEditorStringValueStateFlow =
         searchOnEditorStringValueMutableStateFlow.asStateFlow()
 
     private val currentFoundItemSelectedIndexMutableStateFlow = MutableStateFlow(0)
-    private val currentFoundItemSelectedIndexStateFlow = currentFoundItemSelectedIndexMutableStateFlow.asStateFlow()
+    private val currentFoundItemSelectedIndexStateFlow =
+        currentFoundItemSelectedIndexMutableStateFlow.asStateFlow()
 
-    private val searchOnEditorTextRangeListFoundMutableStateFlow = MutableStateFlow(emptyList<TextRange>())
-    private val searchOnEditorTextRangeListFoundStateFlow = searchOnEditorTextRangeListFoundMutableStateFlow.asStateFlow()
+    private val searchOnEditorTextRangeListFoundMutableStateFlow =
+        MutableStateFlow(emptyList<TextRange>())
+    private val searchOnEditorTextRangeListFoundStateFlow =
+        searchOnEditorTextRangeListFoundMutableStateFlow.asStateFlow()
 
     // ---- REPLACE ----
     private val replaceOnEditorStringValueMutableStateFlow = MutableStateFlow("")
@@ -237,17 +245,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
         replaceOnEditorStringValueMutableStateFlow.asStateFlow()
 
     private val trailingMessageReplaceOnEditorMutableStateFlow = MutableStateFlow("")
-    private val trailingMessageReplaceOnEditorStateFlow = trailingMessageReplaceOnEditorMutableStateFlow.asStateFlow()
+    private val trailingMessageReplaceOnEditorStateFlow =
+        trailingMessageReplaceOnEditorMutableStateFlow.asStateFlow()
 
     // ---- EDITOR
     private val editorTextValueMutableStateFlow = MutableStateFlow(
         TextFieldValue(
             parseCodeAsAnnotatedString(
-            parser = editorParser,
-            theme = editorTheme,
-            lang = CodeLang.Notee,
-            code = "test"
-        )
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = ""
+            )
         )
     )
     private val editorTextValueStateFlow = editorTextValueMutableStateFlow.asStateFlow()
@@ -255,65 +264,41 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
-    private val tabListStateFlow = noteRepository.selectedNoteIdStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
+    private val tabListStateFlow =
+        noteRepository.selectedNoteIdStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
 
-        if (selectedNoteId == null && notesInCurrentFolder.isNotEmpty()) {
-            noteRepository.setSelectedNote(notesInCurrentFolder.last().noteEntity.id)
-        }
+            println("$selectedNoteId:$notesInCurrentFolder")
 
-        selectedNoteId?.let {
-            editorTextValueMutableStateFlow.value = TextFieldValue(
-                parseCodeAsAnnotatedString(
-                    parser = editorParser,
-                    theme = editorTheme,
-                    lang = CodeLang.Notee,
-                    code = noteRepository.getNoteById(it).first()?.content ?: ""
+            if (selectedNoteId == null && notesInCurrentFolder.isNotEmpty()) {
+                noteRepository.setSelectedNote(notesInCurrentFolder.first().noteEntity.id)
+            }
+
+                editorTextValueMutableStateFlow.value = TextFieldValue(
+                    parseCodeAsAnnotatedString(
+                        parser = editorParser,
+                        theme = editorTheme,
+                        lang = CodeLang.Notee,
+                        code = if(selectedNoteId != null && notesInCurrentFolder.isNotEmpty()) noteRepository.getNoteById(selectedNoteId).first()?.content ?: "" else ""
+                    )
                 )
-            )
-        }
-
-        notesInCurrentFolder.mapIndexed { index, note ->
-            NoteTabStateItem(
-                index = index,
-                noteId = note.noteEntity.id,
-                title = note.noteEntity.title,
-                selected = if (selectedNoteId != null) {
-                    selectedNoteId == note.noteEntity.id
-                } else {
-                    index == (notesInCurrentFolder.size - 1)
-                }
-            )
-        }
-    }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(),
-            initialValue = emptyList()
-        )
-
-
-    /*private val tabListStateFlow = noteRepository.selectedNoteStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNote, notesInCurrentFolder ->
-
-        if( selectedNote == null && notesInCurrentFolder.isNotEmpty()) { // auto select last note if no note is selected
-            noteRepository.setSelectedNote(selectedNote ?: notesInCurrentFolder.last().noteEntity)
-        }
 
             notesInCurrentFolder.mapIndexed { index, note ->
-
                 NoteTabStateItem(
                     index = index,
                     noteId = note.noteEntity.id,
                     title = note.noteEntity.title,
-                    selected = if (selectedNote != null) {
-                        selectedNote.id == note.noteEntity.id
+                    selected = if (selectedNoteId != null) {
+                        selectedNoteId == note.noteEntity.id
                     } else {
                         index == (notesInCurrentFolder.size - 1)
                     }
                 )
-
             }
-
-
-    }.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(), initialValue = emptyList())*/
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = emptyList()
+        )
 
     private val toolbarItems = listOf(
 
@@ -524,9 +509,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 leadingIcon = NoteeIconPack.ManageSearch,
                 leadingIconSearchOptionListStateFlow = leadingIconSearchOptionListStateFlow,
                 hintResourceId = Res.string.searchbar_search_hint,
-                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(searchOnEditorTextRangeListFoundStateFlow){ index, fountList ->
+                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(
+                    searchOnEditorTextRangeListFoundStateFlow
+                ) { index, fountList ->
                     if (fountList.isEmpty()) return@combine ""
-                    "${index+1}/${fountList.size}"
+                    "${index + 1}/${fountList.size}"
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ""),
                 searchFieldValueStateFlow = searchOnEditorStringValueStateFlow,
                 onSearchBarTextFieldValueChange = ::onSearchBarEditorTextFieldValueChange
@@ -538,7 +525,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 searchFieldValueStateFlow = replaceOnEditorStringValueStateFlow,
                 onSearchBarTextFieldValueChange = ::onReplaceBarTextFieldValueChange
             ),
-            onNavigateToNextOrPreviousFoundItemClicked =::onNavigateToNextOrPreviousFoundItemClicked,
+            onNavigateToNextOrPreviousFoundItemClicked = ::onNavigateToNextOrPreviousFoundItemClicked,
             onReplaceClicked = ::onReplaceSelectedItemFoundClicked,
             onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
         ),
@@ -551,8 +538,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         currentFoundItemSelectedIndexMutableStateFlow.value = resolveFoundItemIndexToSelect(
             increment = increment,
-            cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked ?: true
-            )
+            cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked
+                ?: true
+        )
 
         val highlightAnnotatedResult = highlightSearchText(
             baseAnnotatedString = editorTextValueStateFlow.value.annotatedString,
@@ -626,11 +614,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onReplaceSelectedItemFoundClicked() {
 
-        if(
+        if (
             searchOnEditorStringValueStateFlow.value.isNotEmpty()
             && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
             && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
-            ){
+        ) {
 
             val oldText = editorTextValueStateFlow.value
 
@@ -654,7 +642,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
 
 
-        }else{
+        } else {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
         }
 
@@ -681,17 +669,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         val selectedFolderId = noteRepository.selectedFolderIdStateFlow.value
 
-        if(selectedFolderId != null) {
+        if (selectedFolderId != null) {
 
             viewModelScope.launch {
-                noteRepository.createNote(
-                    NoteEntity(
-                        folderId = selectedFolderId,
-                        title = "Notee ${notesAssociatedWithSelectedFolder.value.size +1}",
-                        content = editorTextValueStateFlow.value.text // if there is already something written in the not we use it as content
-                    )
-                )
-                noteRepository.setSelectedNote(null)
+                noteRepository.createNewNote(selectedFolderId)
             }
 
         } else {
@@ -699,7 +680,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
 
         }
-
 
 
     }
@@ -715,17 +695,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 theme = editorTheme,
                 lang = CodeLang.Notee,
                 code = editorTextValueStateFlow.value.text
-            ) ,
+            ),
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = valueToSearch,
             theme = editorTheme
         )
 
-        searchOnEditorTextRangeListFoundMutableStateFlow.value = highlightAnnotatedResult.matchPositions
+        searchOnEditorTextRangeListFoundMutableStateFlow.value =
+            highlightAnnotatedResult.matchPositions
 
         editorTextValueMutableStateFlow.value = editorTextValueStateFlow.value.copy(
             annotatedString = highlightAnnotatedResult.annotatedString,
-            selection = highlightAnnotatedResult.matchPositions.getOrElse(currentFoundItemSelectedIndexStateFlow.value){
+            selection = highlightAnnotatedResult.matchPositions.getOrElse(
+                currentFoundItemSelectedIndexStateFlow.value
+            ) {
                 editorTextValueStateFlow.value.selection
             }
         )
@@ -734,7 +717,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onReplaceBarTextFieldValueChange(valueUsedForReplacement: String) {
         replaceOnEditorStringValueMutableStateFlow.value = valueUsedForReplacement
-        if(trailingMessageReplaceOnEditorStateFlow.value.isNotEmpty()) {
+        if (trailingMessageReplaceOnEditorStateFlow.value.isNotEmpty()) {
             trailingMessageReplaceOnEditorMutableStateFlow.value = ""
         }
     }
@@ -766,7 +749,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
-    fun onBack() {}
 
     fun onEditorTextFieldValueChange(
         editorTextFieldValue: TextFieldValue,
@@ -780,12 +762,25 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 code = editorTextFieldValue.text
             )
         )
-        noteRepository.selectedNoteIdStateFlow.value?.let{
+
+        val selectedNoteId = noteRepository.selectedNoteIdStateFlow.value
+
+        if (selectedNoteId != null) {
+
             viewModelScope.launch {
-                noteRepository.updateContentNote(it, editorTextFieldValue.text, Clock.System.now().toEpochMilliseconds())
+                noteRepository.updateContentNote(
+                    selectedNoteId,
+                    editorTextFieldValue.text,
+                    Clock.System.now().toEpochMilliseconds()
+                )
             }
 
+        } else {
+
+            noteRepository.setTempNoteContent(editorTextFieldValue.text)
+
         }
+
 
     }
 

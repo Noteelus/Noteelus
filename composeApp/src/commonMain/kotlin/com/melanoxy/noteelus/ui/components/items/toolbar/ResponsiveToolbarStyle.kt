@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.toolbar
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import com.melanoxy.noteelus.ui.components.scroller.ScrollbarStyle
 
 @Immutable
 data class ResponsiveToolbarStyle(
@@ -14,4 +15,5 @@ data class ResponsiveToolbarStyle(
     val backgroundIconAccentColor: Color,
     val toolbarPadding: Dp,
     val backgroundToolbarColor: Color,
+    val scrollbarStyle: ScrollbarStyle,
 )

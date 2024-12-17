@@ -103,8 +103,12 @@ actual fun TwoPaneLayout(
 
 // Screen content
 
-    ModalDrawer(modifier = modifier, drawerState = drawerState, drawerShape = RoundedCornerShape(
-        topEnd = CornerShapeMaxSize, bottomEnd = CornerShapeMaxSize
+    ModalDrawer(
+        modifier = modifier,
+        drawerState = drawerState,
+        drawerShape = RoundedCornerShape(
+        topEnd = CornerShapeMaxSize,
+        bottomEnd = CornerShapeMaxSize
     ), drawerContent = {
         ActionBarDrawerContent(
             actionBarUiState, drawerState, scope
@@ -128,7 +132,6 @@ actual fun TwoPaneLayout(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-
             ) {
 
                 actionBar.invoke(actionBarUiState)
@@ -150,13 +153,13 @@ fun ActionBarDrawerContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(DefaultPadding),
+            .padding(vertical = DefaultPadding, horizontal = MediumPadding),
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-
         // ---- HEADER (close - title - settings) ----
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -215,14 +218,9 @@ fun ActionBarDrawerContent(
         }
 
         Spacer(modifier = Modifier.height(MediumPadding))
-        /*Text(
-            modifier = Modifier,
-            text = "Notee Action",
-            style = NoteeStyle().copy(
-                fontSize = MediumTextSize,
-            ),
-            fontWeight = FontWeight.Bold,
-        )*/
+
+        // ---- ACTION ITEMS IN A GRID ----
+
         Card(
             modifier = Modifier
                 .padding(horizontal = DefaultPadding)
@@ -237,11 +235,9 @@ fun ActionBarDrawerContent(
             ),
         ){
 
-
-
                 VerticalGrid(
                     modifier = Modifier
-                        .height(SmallIconSize * 3f),
+                        .height(IconSize * 3f),
                     columns = 4,
                 ) {
                     actionBarUiState.actionItems.forEach { actionItem ->
@@ -254,7 +250,7 @@ fun ActionBarDrawerContent(
                                 textColor = IslandWhiteColor
                             ) {
                                 HoverAccentIcon(
-                                    modifier = Modifier.size(SmallIconSize),
+                                    modifier = Modifier.size(IconSize),
                                     imageVector = actionItem.imageVector,
                                     tint = actionItem.iconTint
                                         ?: MaterialTheme.colorScheme.onPrimaryContainer,
@@ -275,24 +271,14 @@ fun ActionBarDrawerContent(
 
 
         Spacer(modifier = Modifier.height(MediumPadding))
+
         // ---- EXPLORER ----
         Column(
             modifier = Modifier
-                //.padding(DefaultPadding)
+                .padding(DefaultPadding)
                 .fillMaxSize(),
-            //horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            /*Text(
-                modifier = Modifier
-                    .padding(top = DefaultPadding)
-                    .padding(horizontal = DefaultPadding),
-                text = "Notee Explorer :",
-                style = NoteeStyle().copy(
-                    fontSize = MediumTextSize
-                ),
-                fontWeight = FontWeight.Bold
-            )*/
-            actionBarUiState.explorerContent?.invoke(actionBarUiState)
+            actionBarUiState.explorerContent.invoke(actionBarUiState)
         }
 
 

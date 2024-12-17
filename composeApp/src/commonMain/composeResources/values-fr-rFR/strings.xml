@@ -58,10 +58,10 @@
     <string name="dialog_box_title_edit_explorer_element_name">Renommer l'élément</string>
     <string name="dialog_box_hint_rename_explorer_element">Nouveau nom</string>
 <!-- ACTION BAR ITEMS -->
-    <string name="action_item_save_note">Enregistrer</string>
+    <string name="action_item_new_note">Nouvelle note</string>
     <string name="action_item_bookmark_note">Favoris</string>
-    <string name="action_item_delete_note">Supprimer</string>
-    <string name="action_item_download_note">Télécharger</string>
+    <string name="action_item_download_folder">Télécharger dossier</string>
+    <string name="action_item_download_note">Télécharger note</string>
     <string name="action_item_import_note">Importer une note</string>
     <string name="action_item_export_note_as_image">Exporter en image</string>
     <string name="action_item_export_note_as_pdf">Exporter en PDF</string>

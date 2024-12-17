@@ -133,7 +133,7 @@ fun NoteeTabRow(
 
         // Handle width changes - immediate scroll adjustment
         LaunchedEffect(maxWidth) {
-            if (tabPositions.isNotEmpty()) {
+            if (tabPositions.isNotEmpty() && tabPositions.size > selectedIndex && selectedIndex != -1) {
                 val selectedTab = tabPositions[selectedIndex]
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2

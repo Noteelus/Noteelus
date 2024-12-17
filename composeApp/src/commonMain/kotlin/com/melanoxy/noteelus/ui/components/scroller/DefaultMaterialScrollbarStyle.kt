@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
+import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.DustyGrayColor
 import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
@@ -25,8 +26,8 @@ fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = Color.Transparent,//MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-            hoverColor = Color.Transparent, //SteelGrayColor.copy(alpha = 0.7f),
+            unhoverColor = Color.Transparent,
+            hoverColor = Color.Transparent,
         ),
     )
 }
@@ -48,4 +49,29 @@ fun DefaultSpaceExploreScrollbarStyle(): ScrollbarStyle {
             hoverColor = Color.Transparent,
         ),
     )
+}
+
+
+@Composable
+fun DefaultToolbarScrollbarStyle(): ScrollbarStyle {
+    return ScrollbarStyle(
+        minimalHeight = 52.dp,
+        thickness = 4.dp,
+        hoverDurationMillis = 300,
+        thumbStyle = ThumbStyle(
+            shape = RoundedCornerShape(4.dp),
+            unhoverColor = MaterialTheme.colorScheme.primary.copy(
+                alpha = 0.7f
+            ),
+            hoverColor = MaterialTheme.colorScheme.primary.copy(
+                alpha = 0.7f
+            ),
+        ),
+        trackStyle = TrackStyle(
+            shape = RoundedCornerShape(4.dp),
+            unhoverColor = RavenBlackColor,
+            hoverColor = RavenBlackColor,
+        ),
+    )
+
 }

@@ -37,19 +37,25 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.ThumbStyle
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import noteelus.composeapp.generated.resources.Res
@@ -57,19 +63,17 @@ import noteelus.composeapp.generated.resources.searchbar_search_hint
 
 @Composable
 fun NoteeMainScreen(
-    editorViewModel: EditorViewModel,
-    sharedComponentViewModel: SharedComponentViewModel
+    editorViewModel: EditorViewModel, sharedComponentViewModel: SharedComponentViewModel
 ) {
 
 
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
 
-    TwoPaneLayout(
-        modifier = Modifier.fillMaxSize(),
+    TwoPaneLayout(modifier = Modifier.fillMaxSize(),
         twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
-        actionBarUiState = actionBarUiState.copy(
-            explorerContent = { ExplorerContent(actionBarUiState) }
-        ),
+        actionBarUiState = actionBarUiState.copy(explorerContent = {
+            ExplorerContent(actionBarUiState)
+        }),
         firstContent = {
 
             EditorScreen(
@@ -96,8 +100,7 @@ fun NoteeMainScreen(
         actionBar = { actionBarUiState ->
 
             ActionBar(
-                modifier = Modifier,
-                actionBarUiState = actionBarUiState
+                modifier = Modifier, actionBarUiState = actionBarUiState
             )
 
         })
@@ -127,16 +130,14 @@ fun ExplorerContent(
     }
 
     Row(
-        modifier = Modifier
-            .height(IntrinsicSize.Min)
+        modifier = Modifier.height(IntrinsicSize.Min)
             .padding(top = MediumPadding, bottom = DefaultPadding),
     ) {
 
         NoteeSearchBar(
             modifier = Modifier.weight(1f),
             accentColor = SteelBlueColor.copy(alpha = 0.8f),
-            noteeSearchBarUiState = NoteeSearchBarUiState(
-                leadingIcon = ActionbarIconPack.FolderSearch,
+            noteeSearchBarUiState = NoteeSearchBarUiState(leadingIcon = ActionbarIconPack.FolderSearch,
                 leadingIconSearchOptionListStateFlow = null,
                 hintResourceId = Res.string.searchbar_search_hint,
                 trailingHintStateFlow = null,
@@ -144,21 +145,19 @@ fun ExplorerContent(
                 onSearchBarTextFieldValueChange = {}),
         )
 
-        LeftRightSelector(
-            modifier = Modifier.padding(SmallPadding),
+        LeftRightSelector(modifier = Modifier.padding(SmallPadding),
             leftLabel = "Name",
             rightLabel = "Date",
             backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
             onLeftClick = {},
-            onRightClick = { }
-        )
+            onRightClick = { })
 
     }
 
     ResponsiveToolbar(
         modifier = Modifier.fillMaxWidth(),
         responsiveToolbarStyle = ResponsiveToolbarStyle(
-            iconSize = SmallIconSize,
+            iconSize = if (platformIsDesktop()) SmallIconSize else IconSize,
             iconTint = StormGrayColor,
             spacerTint = MaterialTheme.colorScheme.outline,
             backgroundIconColor = SnowWhiteColor.copy(alpha = 0.4f),
@@ -166,34 +165,37 @@ fun ExplorerContent(
             backgroundIconAccentColor = SnowWhiteColor,
             toolbarPadding = SmallPadding,
             backgroundToolbarColor = Color.Transparent,
+            scrollbarStyle = DefaultToolbarScrollbarStyle().copy(
+                thumbStyle = ThumbStyle(
+                    shape = RoundedCornerShape(4.dp),
+                    unhoverColor = CoralOrangeColor,
+                    hoverColor = CoralOrangeColor,
+                )
+            )
         ),
         contentAlignment = Alignment.CenterEnd,
         items = actionBarUiState.explorerToolItem,
     )
 
+    if(platformIsDesktop())
     HorizontalDivider(
-        modifier = Modifier.fillMaxWidth()
-            .padding(DefaultPadding),
-        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+        modifier = Modifier.fillMaxWidth().padding(DefaultPadding),
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
         thickness = 1.dp
     )
 
     Box(
-        modifier = Modifier
-            .padding(horizontal = DefaultPadding)
-            .padding(bottom = MediumPadding)
+        modifier = Modifier.padding(bottom = MediumPadding)
     ) {
 
         BonsaiContent(
-            modifier = Modifier
-                .border(
-                    1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(
-                        CornerShapeMinSize
-                    )
-                )
-                .background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)),
-            tree = explorerTree,
-            actionBarUiState = actionBarUiState
+            modifier = Modifier.padding(top = DefaultPadding).let {
+                    if (platformIsDesktop()) it.border(
+                        1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(
+                            CornerShapeMinSize
+                        )
+                    ).background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)) else it
+                }, tree = explorerTree, actionBarUiState = actionBarUiState
         )
 
     }
@@ -206,11 +208,7 @@ fun BonsaiContent(
     tree: Tree<ExplorerElement>,
     actionBarUiState: ActionBarUiState,
 ) {
-    Bonsai(
-        tree = tree,
-        style = ExplorerBonsaiStyle(),
-        modifier = modifier,
-        onClick = {
+    Bonsai(tree = tree, style = ExplorerBonsaiStyle(), modifier = modifier, onClick = {
         actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(it.content))
         tree.clearSelection()
         tree.toggleSelection(it)

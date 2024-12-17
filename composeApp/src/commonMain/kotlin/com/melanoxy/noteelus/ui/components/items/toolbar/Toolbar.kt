@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +32,16 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.HorizontalScrollbar
+import com.melanoxy.noteelus.ui.components.scroller.ScrollbarStyle
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
@@ -112,23 +121,42 @@ fun ResponsiveToolbar(
 
         } else {
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(responsiveToolbarStyle.backgroundToolbarColor)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items.forEachIndexed { index, item ->
-                    ToolbarIcon(item = item,
-                        responsiveToolbarStyle = responsiveToolbarStyle,
-                        isExpanded = toolbarExpandedMenuIndex == index,
-                        onExpandChange = { expanded ->
-                            toolbarExpandedMenuIndex = if (expanded) index else null
-                        })
+            val scrollState = rememberScrollState()
+
+            Column(){
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = DefaultPadding)
+                        .background(responsiveToolbarStyle.backgroundToolbarColor)
+                        .horizontalScroll(scrollState),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEachIndexed { index, item ->
+                        ToolbarIcon(item = item,
+                            responsiveToolbarStyle = responsiveToolbarStyle,
+                            isExpanded = toolbarExpandedMenuIndex == index,
+                            onExpandChange = { expanded ->
+                                toolbarExpandedMenuIndex = if (expanded) index else null
+                            })
+                    }
                 }
+
+                HorizontalScrollbar(
+                    modifier = Modifier,//.align(Alignment.BottomCenter),
+                    adapter = rememberScrollbarAdapter(
+                        scrollState = scrollState
+                    ),
+                    style = responsiveToolbarStyle.scrollbarStyle
+                )
+
             }
+
+
+
+
 
         }
     }

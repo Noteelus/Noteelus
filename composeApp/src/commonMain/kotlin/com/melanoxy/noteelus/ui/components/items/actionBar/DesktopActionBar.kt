@@ -40,9 +40,11 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -187,7 +189,7 @@ fun DesktopActionBar(
 
                 Column(
                     modifier = Modifier.fillMaxHeight().wrapContentWidth()
-                        .padding(top = DefaultPadding),
+                        .padding(top = BigPadding),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -202,7 +204,7 @@ fun DesktopActionBar(
                         ) {
 
                             HoverAccentIcon(
-                                modifier = Modifier.padding(vertical = DefaultPadding)
+                                modifier = Modifier.padding(vertical =if (actionItem.imageVector == ActionbarIconPack.Dots) SmallPadding else MediumPadding)
                                     .size(actionBarIconSizeScale),
                                 imageVector = actionItem.imageVector,
                                 tint = actionItem.iconTint

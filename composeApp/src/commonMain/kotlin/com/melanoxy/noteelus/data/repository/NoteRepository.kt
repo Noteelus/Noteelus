@@ -20,7 +20,10 @@ interface NoteRepository {
     // ---- NOTE ----
     fun setSelectedNote(noteId: Long?)
     val selectedNoteIdStateFlow: StateFlow<Long?>
-    suspend fun createNote(note: NoteEntity):Long
+    fun setTempNoteContent(content: String)
+    val tempNoteContentStateFlow: StateFlow<String>
+    //suspend fun createNote(note: NoteEntity):Long
+    suspend fun createNewNote(folderId: Long):Long
     suspend fun updateNote(note: NoteEntity)
     suspend fun updateContentNote(noteId: Long, content: String, instant: Long)
     suspend fun deleteNote(noteId: Long)
