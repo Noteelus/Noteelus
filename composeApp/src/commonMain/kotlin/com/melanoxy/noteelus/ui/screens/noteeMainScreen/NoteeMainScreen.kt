@@ -41,11 +41,11 @@ import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.ThumbStyle
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
-import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
-import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
@@ -63,7 +63,9 @@ import noteelus.composeapp.generated.resources.searchbar_search_hint
 
 @Composable
 fun NoteeMainScreen(
-    editorViewModel: EditorViewModel, sharedComponentViewModel: SharedComponentViewModel
+    editorViewModel: EditorViewModel,
+    compositionViewModel: CompositionViewModel,
+    sharedComponentViewModel: SharedComponentViewModel,
 ) {
 
 
@@ -77,7 +79,7 @@ fun NoteeMainScreen(
         firstContent = {
 
             EditorScreen(
-                editorUiState = editorViewModel.uiState,
+                editorUiState = editorViewModel.editorUiState,
                 onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
                 onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
             )
@@ -85,15 +87,9 @@ fun NoteeMainScreen(
         },
         secondContent = {
 
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFFF5F5F5))
-            ) {
-
-                Text(
-                    text = "Right Panel", modifier = Modifier.align(Alignment.Center)
-                )
-
-            }
+            CompositionScreen(
+                compositionUiState = compositionViewModel.compositionUiState
+            )
 
         },
 

@@ -9,7 +9,7 @@ fun EditorRoute() {
     val editorViewModel: EditorViewModel = koinViewModel()
 
     EditorScreen(
-        editorUiState = editorViewModel.uiState,
+        editorUiState = editorViewModel.editorUiState,
         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
     )

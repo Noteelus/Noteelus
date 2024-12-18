@@ -63,12 +63,6 @@ class LangNotee : Lang() {
             Regex("^\\|.*?[\\n\\r]")  // matches lines starting with |
         )
 
-        //blockquote
-        /*fallthroughStylePatterns.new(
-            Prettify.PR_KEYWORD,
-            Regex("^>.*")
-        )*/
-
 
         // Quoted strings in commands
         fallthroughStylePatterns.new(

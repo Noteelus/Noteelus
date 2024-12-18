@@ -5,7 +5,8 @@ import com.melanoxy.noteelus.ui.components.codeDetector.parser.Parser
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Job
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 
-class PrettifyParser : Parser {
+class PrettifyParser(
+) : Parser {
 
     private val prettify: Prettify = Prettify()
 
@@ -32,6 +33,7 @@ class PrettifyParser : Parser {
             )
             i += 2
         }
+
         return returnList
     }
 }

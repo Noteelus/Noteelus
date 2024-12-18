@@ -1,16 +1,23 @@
 package com.melanoxy.noteelus.data.repository
 
+import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.HookDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
+import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
+import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
+import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
+import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.SearchHighlightResult
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.Clock
 
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
@@ -57,15 +64,68 @@ class NoteRepositoryImp(
 
     // ---- NOTE ----
 
+    private val editorParser = PrettifyParser()
+    private val editorTheme = CodeThemeType.NoteeLight.theme
+        //if (noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme todo fix theme on codeEditor
+
+
     private val selectedNoteMutableStateFlow = MutableStateFlow<Long?>(null)
     override val selectedNoteIdStateFlow = selectedNoteMutableStateFlow.asStateFlow()
 
-    private val tempNoteContentMutableStateFlow = MutableStateFlow("")
-    override val tempNoteContentStateFlow = tempNoteContentMutableStateFlow.asStateFlow()
+    override fun setCurrentEditorNoteContent(noteContent: String) {
+        currentNoteContentMutableStateFlow.value = TextFieldValue(
+            parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = noteContent,
+                onCodeParsed = ::setParseResultList
+            )
+        )
+    }
 
 
-    override fun setTempNoteContent(content: String) {
-        tempNoteContentMutableStateFlow.value = content
+    override fun updateCurrentTextFieldEditorNote(textFieldValue: TextFieldValue) {
+        currentNoteContentMutableStateFlow.value = textFieldValue.copy(
+            annotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = textFieldValue.text,
+                onCodeParsed = ::setParseResultList
+            )
+        )
+    }
+
+    override fun setCurrentTextFieldEditorNote(textFieldValue: TextFieldValue) {
+        currentNoteContentMutableStateFlow.value = textFieldValue
+    }
+
+
+    private val currentNoteContentMutableStateFlow = MutableStateFlow(
+        TextFieldValue(
+            parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = ""
+            )
+        )
+    )
+    override val currentNoteContentStateFlow = currentNoteContentMutableStateFlow.asStateFlow()
+
+    private val parseResultListMutableStateFlow = MutableStateFlow<List<ParseResult>>(emptyList())
+    override val parseResultListStateFlow = parseResultListMutableStateFlow.asStateFlow()
+    override fun setParseResultList(parseResultList: List<ParseResult>) {
+        parseResultListMutableStateFlow.value = parseResultList
+    }
+
+    override fun provideEditorThemeForNote(): CodeTheme {
+        return editorTheme
+    }
+
+    override fun provideEditorParserForNote(): PrettifyParser {
+        return editorParser
     }
 
 
@@ -86,10 +146,10 @@ class NoteRepositoryImp(
             NoteEntity(
                 folderId = selectedFolderId,
                 title = "Notee ${getNotesAssociatedWithAFolderFlow(selectedFolderId).first().size + 1}",
-                content = if(selectedNoteIdStateFlow.value == null) tempNoteContentStateFlow.value else "" // if there is already something written in the editor we use it as content
+                content = if(selectedNoteIdStateFlow.value == null) currentNoteContentStateFlow.value.text else "" // if there is already something written in the editor we use it as content
             )
         )
-        setTempNoteContent("")
+        setCurrentEditorNoteContent("")
         setSelectedNote(null)
         return newNoteId
     }

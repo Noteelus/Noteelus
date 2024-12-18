@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.melanoxy.noteelus.ui.screens.composition.CompositionRoute
 import com.melanoxy.noteelus.ui.screens.editor.EditorRoute
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.NoteeMainRoute
 import com.melanoxy.noteelus.ui.screens.space.SpaceRoute
@@ -61,6 +62,10 @@ fun AppNavigation(
 
         composable(NoteeScreen.Editor.route){
             EditorRoute()
+        }
+
+        composable(NoteeScreen.Composition.route){
+            CompositionRoute()
         }
 
         composable(NoteeScreen.Main.route){

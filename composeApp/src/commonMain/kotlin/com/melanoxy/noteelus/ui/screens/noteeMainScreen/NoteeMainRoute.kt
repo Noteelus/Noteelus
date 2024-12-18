@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -9,11 +10,14 @@ import org.koin.compose.viewmodel.koinViewModel
 fun NoteeMainRoute() {
 
     val editorViewModel: EditorViewModel = koinViewModel()
+    val compositionViewModel: CompositionViewModel = koinViewModel()
     val sharedComponentViewModel: SharedComponentViewModel = koinViewModel()
+
 
     NoteeMainScreen(
         editorViewModel,
-        sharedComponentViewModel
+        compositionViewModel,
+        sharedComponentViewModel,
     )
 
 }

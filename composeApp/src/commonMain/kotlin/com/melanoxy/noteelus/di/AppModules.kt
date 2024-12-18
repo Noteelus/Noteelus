@@ -10,8 +10,11 @@ import com.melanoxy.noteelus.data.repository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.codeDetector.parser.Parser
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
+import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,7 @@ val viewModelModule = module {
     viewModel { SharedComponentViewModel() }
     viewModel { SpaceViewModel() }
     viewModel { EditorViewModel() }
+    viewModel { CompositionViewModel() }
 }
 
 val provideUseCaseModule = module {
@@ -62,12 +66,17 @@ val repositoryModule = module {
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
 }
 
+val serviceModule = module {
+    //single<PrettifyParser> { PrettifyParser() }
+}
+
 fun appModule() = listOf(
     appModules,
     databaseModule,
     viewModelModule,
     provideUseCaseModule,
     repositoryModule,
+    serviceModule,
     platformModule()
 )
 

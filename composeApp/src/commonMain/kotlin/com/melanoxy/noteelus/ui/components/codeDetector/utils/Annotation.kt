@@ -20,15 +20,22 @@ fun parseCodeAsAnnotatedString(
 ): AnnotatedString = parser.parse(lang, code).toAnnotatedString(theme, code)
 
 fun parseCodeAsAnnotatedString(
-    parser: PrettifyParser, theme: CodeTheme, lang: CodeLang, code: String
+    parser: PrettifyParser,
+    theme: CodeTheme,
+    lang: CodeLang,
+    code: String,
+    onCodeParsed: (List<ParseResult>) -> Unit = {}
 ): AnnotatedString = lang.langProvider?.let {
-    parser.parse(it, code).toAnnotatedString(theme, code)
+    parser.parse(it, code).also(onCodeParsed).toAnnotatedString(theme, code)
 } ?: parseCodeAsAnnotatedString(
     parser = parser,
     theme = theme,
     lang = lang.value.first(),
     code = code,
 )
+
+
+// Visual hint for search in editor
 
 data class SearchHighlightResult(
     val annotatedString: AnnotatedString,
