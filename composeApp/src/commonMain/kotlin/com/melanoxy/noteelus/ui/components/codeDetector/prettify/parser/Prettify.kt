@@ -2,7 +2,8 @@ package com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser
 
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.Lang
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangNotee
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangCosmeticNotee
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangLogicNotee
 
 open class StylePattern(
     val tokenStyle: String,
@@ -69,7 +70,8 @@ class Prettify {
     private val extensionMap by lazy {
         hashMapOf<String, LangProvider>().apply {
             // registering extensions for available languages
-            registerExtensions(LangNotee.fileExtensions){ LangNotee() }
+            registerExtensions(LangCosmeticNotee.fileExtensions){ LangCosmeticNotee() }
+            registerExtensions(LangLogicNotee.fileExtensions){ LangLogicNotee() }
         }
     }
 

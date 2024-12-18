@@ -1,0 +1,98 @@
+package com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang
+
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.StylePattern
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
+
+class LangLogicNotee : Lang() {
+    companion object {
+        val fileExtensions = listOf("nl", "noteeLogic")
+    }
+
+    override fun getFileExtensions(): List<String> = fileExtensions
+
+    override val fallthroughStylePatterns = ArrayList<StylePattern>() // checked after shortcut one, for more complex
+    override val shortcutStylePatterns = ArrayList<StylePattern>() // Used for common, simple patterns that can be identified by their first character
+
+    init { // top element will be prioritized
+
+        //symbols
+      /*  fallthroughStylePatterns.new(
+            Prettify.PR_TAG,
+            Regex("^([~*|+{}]|->)")
+        )*/
+
+        //variables
+        fallthroughStylePatterns.new(
+            Prettify.PR_DECLARATION,
+            Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
+        )
+
+        // @ type of element
+       /* fallthroughStylePatterns.new(
+            Prettify.NR_TAG_COMPLEX_COMPONENT,
+            Regex("@[\\w-]+")
+        )*/
+        fallthroughStylePatterns.new(
+            Prettify.NR_TAG_COMPLEX_COMPONENT,
+            Regex("@[\\w-]+\\{[^}]*\\}")
+        )
+
+        // divider: --- (or more)
+        fallthroughStylePatterns.new(
+            Prettify.PR_TAG,
+            Regex("^-{3,}.*")  // matches lines starting with 3 or more dashes
+        )
+
+        // # mardown size font wait for /n
+        /*fallthroughStylePatterns.new(
+            Prettify.PR_DECLARATION,
+            Regex("^#.*?[\\n\\r]")
+        )*/
+
+        // # mardown size font : # BigTitme
+        fallthroughStylePatterns.new(
+            Prettify.PR_KEYWORD,
+            Regex("^#.*")
+        )
+
+        // | My quote
+        fallthroughStylePatterns.new(
+            Prettify.PR_TAG,
+            Regex("^\\|.*")  // matches lines starting with |
+        )
+
+
+       /* // Quoted strings in commands: "quoted string"
+        fallthroughStylePatterns.new(
+            Prettify.PR_STRING,
+            Regex("\"[^\"]*\"")
+        )*/
+
+        //avoid highlight var1 like a number
+       /* fallthroughStylePatterns.new(
+            Prettify.PR_PLAIN,
+            Regex("[a-zA-Z]\\d+[a-zA-Z]|[a-zA-Z]\\d+|\\d+[a-zA-Z]")
+        )*/
+
+
+        //path or link
+        fallthroughStylePatterns.new(
+            Prettify.PR_SOURCE,
+            Regex("(?:[A-Za-z]:[\\\\/]|/|https?://)[\\w\\-./]+(?:\\.[\\w]+)?")
+        )
+
+        // Numbers in commands
+        /*fallthroughStylePatterns.new(
+            Prettify.PR_ATTRIB_VALUE,
+            Regex("\\b\\d+(?:\\.\\d+)?\\b")
+        )*/
+
+        // xml style tag
+        fallthroughStylePatterns.new(
+            Prettify.PR_PUNCTUATION,
+            Regex("<[^>]*>")
+        )
+
+    }
+}

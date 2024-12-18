@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.StylePattern
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
 
-class LangNotee : Lang() {
+class LangCosmeticNotee : Lang() {
     companion object {
         val fileExtensions = listOf("nr", "noteeRaw")
     }
@@ -14,7 +14,7 @@ class LangNotee : Lang() {
     override val fallthroughStylePatterns = ArrayList<StylePattern>() // checked after shortcut one, for more complex
     override val shortcutStylePatterns = ArrayList<StylePattern>() // Used for common, simple patterns that can be identified by their first character
 
-    init {
+    init { // top element will be prioritized
 
         //whitespace
         /*shortcutStylePatterns.new(
@@ -22,6 +22,10 @@ class LangNotee : Lang() {
             Regex("^[\\t\\n\\r \\xA0]+"),
             null
         )*/
+
+        // curlybrace test
+
+
 
         //symbols
         fallthroughStylePatterns.new(
@@ -41,6 +45,7 @@ class LangNotee : Lang() {
             Regex("@[\\w-]+")
         )
 
+        // divider: --- (or more)
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
             Regex("^-{3,}.*")  // matches lines starting with 3 or more dashes
@@ -52,7 +57,7 @@ class LangNotee : Lang() {
             Regex("^#.*?[\\n\\r]")
         )*/
 
-        // # mardown size font
+        // # mardown size font : # BigTitme
         fallthroughStylePatterns.new(
             Prettify.PR_KEYWORD,
             Regex("^#.*")
@@ -64,7 +69,7 @@ class LangNotee : Lang() {
         )
 
 
-        // Quoted strings in commands
+        // Quoted strings in commands: "quoted string"
         fallthroughStylePatterns.new(
             Prettify.PR_STRING,
             Regex("\"[^\"]*\"")
@@ -94,8 +99,6 @@ class LangNotee : Lang() {
             Prettify.PR_PUNCTUATION,
             Regex("<[^>]*>")
          )
-
-
 
     }
 }

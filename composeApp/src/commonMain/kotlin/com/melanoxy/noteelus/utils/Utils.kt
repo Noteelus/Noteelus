@@ -17,3 +17,10 @@ fun TextRange.toIntRange(): IntRange {
 @OptIn(ExperimentalUuidApi::class)
 internal val randomUUID: String
     get() = Uuid.random().toString()
+
+fun String.removeLineBreaks(): String {
+    return this.replace("\n", " ")
+        .replace("\r", " ")
+        //.replace(System.lineSeparator(), " ")
+        .trim()
+}

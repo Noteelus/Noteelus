@@ -67,6 +67,7 @@ class NoteRepositoryImp(
     private val editorParser = PrettifyParser()
     private val editorTheme = CodeThemeType.NoteeLight.theme
         //if (noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme todo fix theme on codeEditor
+    private val editorLang = CodeLang.LogicNotee
 
 
     private val selectedNoteMutableStateFlow = MutableStateFlow<Long?>(null)
@@ -77,7 +78,7 @@ class NoteRepositoryImp(
             parseCodeAsAnnotatedString(
                 parser = editorParser,
                 theme = editorTheme,
-                lang = CodeLang.Notee,
+                lang = editorLang,
                 code = noteContent,
                 onCodeParsed = ::setParseResultList
             )
@@ -90,7 +91,7 @@ class NoteRepositoryImp(
             annotatedString = parseCodeAsAnnotatedString(
                 parser = editorParser,
                 theme = editorTheme,
-                lang = CodeLang.Notee,
+                lang = editorLang,
                 code = textFieldValue.text,
                 onCodeParsed = ::setParseResultList
             )
@@ -107,7 +108,7 @@ class NoteRepositoryImp(
             parseCodeAsAnnotatedString(
                 parser = editorParser,
                 theme = editorTheme,
-                lang = CodeLang.Notee,
+                lang = editorLang,
                 code = ""
             )
         )
