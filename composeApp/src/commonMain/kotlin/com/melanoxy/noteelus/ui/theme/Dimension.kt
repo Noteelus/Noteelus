@@ -19,7 +19,7 @@ val SmallTextSize = 12.sp
 val BigTextSize = 24.sp
     // ---- NOTEE COMPOSITION TEXT SIZE ----
 val BigTitleTextSize = 40.sp
-val MediumTitleTextSize = 30.sp
+val MediumTitleTextSize = 28.sp
 val DefaultTitleTextSize = 20.sp
 
 

@@ -176,7 +176,7 @@ fun DesktopActionBar(
                         .alpha(spaceContentAlpha).width(actionBarExpansionSize)
                 ) {
 
-                    if (isToggled) actionBarUiState.explorerContent?.let { it(actionBarUiState) }
+                    if (isToggled) actionBarUiState.explorerContent(actionBarUiState)
 
                 }
 
