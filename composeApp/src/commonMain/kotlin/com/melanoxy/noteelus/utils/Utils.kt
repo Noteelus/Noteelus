@@ -18,9 +18,21 @@ fun TextRange.toIntRange(): IntRange {
 internal val randomUUID: String
     get() = Uuid.random().toString()
 
-fun String.removeLineBreaks(): String {
-    return this.replace("\n", " ")
-        .replace("\r", " ")
-        //.replace(System.lineSeparator(), " ")
-        .trim()
+fun String.trimOneNewline(): String {
+    var result = this
+    // Remove one newline at start if present
+    if (result.startsWith("\n")) {
+        result = result.substring(1)
+    } else if (result.startsWith("\r")) {
+        result = result.substring(1)
+    }
+
+    // Remove one newline at end if present
+    if (result.endsWith("\n")) {
+        result = result.substring(0, result.length - 1)
+    } else if (result.endsWith("\r")) {
+        result = result.substring(0, result.length - 1)
+    }
+
+    return result
 }
