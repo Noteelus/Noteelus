@@ -41,7 +41,7 @@ class LangCosmeticNotee : Lang() {
 
         // @ type of element
         fallthroughStylePatterns.new(
-            Prettify.NR_TAG_COMPLEX_COMPONENT,
+            Prettify.PR_TYPE,
             Regex("@[\\w-]+")
         )
 

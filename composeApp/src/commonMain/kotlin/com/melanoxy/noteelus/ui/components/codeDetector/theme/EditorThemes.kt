@@ -18,7 +18,6 @@ class DefaultTheme : CodeTheme(
         attrName = Color(0xFF268BD2),
         attrValue = Color(0xFF269186),
         nocode = Color(0xFF586E75),
-        complexComponent = Color(0xFF268BD2),
     )
 )
 class NoteeLightTheme : CodeTheme(
@@ -36,7 +35,6 @@ class NoteeLightTheme : CodeTheme(
         attrName = RoyalPurpleColor,
         attrValue = ElectricBlueColor,
         nocode = RavenBlackColor,
-        complexComponent = CoralOrangeColor,
     )
 )
 class NoteeDarkTheme : CodeTheme(
@@ -54,7 +52,6 @@ class NoteeDarkTheme : CodeTheme(
         attrName = RoyalPurpleColor,
         attrValue = ElectricBlueColor,
         nocode = SteelGrayColor,
-        complexComponent = CoralOrangeColor,
     )
 )
 class MonokaiTheme : CodeTheme(
@@ -72,6 +69,5 @@ class MonokaiTheme : CodeTheme(
         attrName = Color(0xFFA6E22E),
         attrValue = Color(0xFFE6DB74),
         nocode = Color(0xFFF8F8F0),
-        complexComponent = Color(0xFFF92672),
     )
 )

@@ -16,83 +16,49 @@ class LangLogicNotee : Lang() {
 
     init { // top element will be prioritized
 
-        //symbols
-      /*  fallthroughStylePatterns.new(
-            Prettify.PR_TAG,
-            Regex("^([~*|+{}]|->)")
-        )*/
 
-        //variables
+      /*  // Operator : $val1 or ${ 2 * 3 }
         fallthroughStylePatterns.new(
-            Prettify.PR_DECLARATION,
+            Prettify.NR_LOGIC_KEY_OPERATOR,
             Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
-        )
+        )*/
 
         // @ type of element
-       /* fallthroughStylePatterns.new(
-            Prettify.NR_TAG_COMPLEX_COMPONENT,
-            Regex("@[\\w-]+")
-        )*/
         fallthroughStylePatterns.new(
-            Prettify.NR_TAG_COMPLEX_COMPONENT,
+            Prettify.NR_LOGIC_KEY_TAG,
             Regex("@[\\w-]+\\{[^}]*\\}")
         )
 
         // divider: --- (or more)
         fallthroughStylePatterns.new(
-            Prettify.PR_TAG,
+            Prettify.NR_LOGIC_DIVIDER,
             Regex("^-{3,}.*")  // matches lines starting with 3 or more dashes
         )
 
-        // # mardown size font wait for /n
-        /*fallthroughStylePatterns.new(
-            Prettify.PR_DECLARATION,
-            Regex("^#.*?[\\n\\r]")
-        )*/
-
         // # mardown size font : # BigTitme
         fallthroughStylePatterns.new(
-            Prettify.PR_KEYWORD,
+            Prettify.NR_LOGIC_KEY_TITLE,
             Regex("^#.*")
         )
 
         // | My quote
         fallthroughStylePatterns.new(
-            Prettify.PR_TAG,
+            Prettify.NR_LOGIC_KEY_QUOTE,
             Regex("^\\|.*")  // matches lines starting with |
         )
 
 
-       /* // Quoted strings in commands: "quoted string"
-        fallthroughStylePatterns.new(
-            Prettify.PR_STRING,
-            Regex("\"[^\"]*\"")
-        )*/
-
-        //avoid highlight var1 like a number
-       /* fallthroughStylePatterns.new(
-            Prettify.PR_PLAIN,
-            Regex("[a-zA-Z]\\d+[a-zA-Z]|[a-zA-Z]\\d+|\\d+[a-zA-Z]")
-        )*/
-
-
         //path or link
         fallthroughStylePatterns.new(
-            Prettify.PR_SOURCE,
+            Prettify.NR_LOGIC_KEY_PATH_LINK,
             Regex("(?:[A-Za-z]:[\\\\/]|/|https?://)[\\w\\-./]+(?:\\.[\\w]+)?")
         )
 
-        // Numbers in commands
-        /*fallthroughStylePatterns.new(
-            Prettify.PR_ATTRIB_VALUE,
-            Regex("\\b\\d+(?:\\.\\d+)?\\b")
-        )*/
-
-        // xml style tag
+        /*// xml style tag
         fallthroughStylePatterns.new(
-            Prettify.PR_PUNCTUATION,
+            Prettify.NR_LOGIC_XML,
             Regex("<[^>]*>")
-        )
+        )*/
 
     }
 }

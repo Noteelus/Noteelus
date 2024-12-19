@@ -719,20 +719,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun onEditorTextFieldValueChange(
         editorTextFieldValue: TextFieldValue,
     ) {
+
         noteRepository.updateCurrentTextFieldEditorNote(editorTextFieldValue)
-        /*editorTextValueMutableStateFlow.value = editorTextFieldValue.copy(
-            annotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = editorTextFieldValue.text,
-                onCodeParsed = ::onCodeParsed
-            )
-        )*/
 
         val selectedNoteId = noteRepository.selectedNoteIdStateFlow.value
 
-        if (selectedNoteId != null) { // auto save
+        if (selectedNoteId != null) { // auto save behavior
 
             viewModelScope.launch {
                 noteRepository.updateContentNote(
@@ -742,11 +734,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 )
             }
 
-        } /*else {
-
-            noteRepository.updateCurrentTextFieldEditorNoteContent(editorTextFieldValue.text)
-
-        }*/
+        }
 
 
     }

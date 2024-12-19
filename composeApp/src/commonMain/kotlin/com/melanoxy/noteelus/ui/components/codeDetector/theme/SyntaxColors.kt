@@ -16,5 +16,4 @@ class SyntaxColors(
     val attrName: Color,
     val attrValue: Color,
     val nocode: Color,
-    val complexComponent: Color,
 )
