@@ -45,15 +45,19 @@ fun AppNavigation(
         navController = navController,
         startDestination = NoteeScreen.Space.route,
         modifier = modifier,
-        /*enterTransition = {
+        enterTransition = {
             slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth }
-            ) + fadeIn(initialAlpha = 0.3f)
-        },*/
-        /*exitTransition = {
-            fadeOut(animationSpec = tween(700)) +
-                    scaleOut(animationSpec = tween(700), targetScale = 0.9f)
-        }*/
+                initialOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(0) // Set duration to 0 for immediate transition
+            ) + fadeIn(
+                initialAlpha = 0.3f,
+                animationSpec = tween(0) // Set duration to 0 for immediate transition
+            )
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(0)) + // Set duration to 0 for immediate transition
+                    scaleOut(animationSpec = tween(0), targetScale = 0.9f) // Set duration to 0 for immediate transition
+        }
     ) {
 
         composable(NoteeScreen.Space.route) {

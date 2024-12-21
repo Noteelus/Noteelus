@@ -1,20 +1,18 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,134 +21,122 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitle
-import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
-import com.melanoxy.noteelus.ui.theme.ActionBarSize
-import com.melanoxy.noteelus.ui.theme.BigElevation
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
+import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
-import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
-import com.melanoxy.noteelus.ui.theme.CornerShapeOutSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
-import com.melanoxy.noteelus.ui.theme.IconSize
-import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.PureWhiteColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.SteelGrayColor
-import com.melanoxy.noteelus.ui.theme.SunsetOrangeColor
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
 
 @Composable
 fun CompositionScreen(
     compositionUiState: CompositionUiState
 ) {
 
-    val compositionItems by compositionUiState.compositionItemList.collectAsStateWithLifecycle()
+    val scrollState = rememberLazyListState()
+    val interactionSource = remember { MutableInteractionSource() }
+    val scrollbarAlpha = remember { Animatable(0f) }
+    var isScrollInProgress by remember { mutableStateOf(false) }
+
+    LaunchedEffect(scrollState) {
+        snapshotFlow { scrollState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { isScrollInProgress = it }
+    }
+
+    val isDragging by interactionSource.collectIsDraggedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    LaunchedEffect(isDragging, isHovered, isScrollInProgress) {
+        launch {
+            if (isDragging || isHovered || isScrollInProgress) {
+                scrollbarAlpha.animateTo(1f)
+            } else {
+                delay(1000L)
+                scrollbarAlpha.animateTo(0f)
+            }
+        }
+    }
+
+    val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
+    val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+
 
     Card(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = DefaultPadding)
-            .padding(horizontal = if(platformIsDesktop()) DefaultPadding else 0.dp),
-        shape = RoundedCornerShape(if(platformIsDesktop()) CornerShapeInSize else 0.dp),
+            .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
+            .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
+        shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if(platformIsDesktop()) DefaultElevation else 0.dp
+            defaultElevation = if (platformIsDesktop() && !isFullScreen) DefaultElevation else 0.dp
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = SnowWhiteColor
         )
     ) {
-        if(platformIsDesktop())
-        Column (
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SmallIconSize)
-                .shadow(
-                    elevation = BigElevation ,
-                    /*shape = RoundedCornerShape(
-                        topStart = CornerShapeInSize,
-                        topEnd = CornerShapeInSize,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp
-                    )*/
-                )
-                .background(SteelGrayColor),
-            verticalArrangement = Arrangement.Bottom,
 
-                /*.shadow(
-                    elevation = DefaultElevation,
-                    shape = RoundedCornerShape(
-                        topStart = CornerShapeInSize,
-                        topEnd = CornerShapeInSize,
-                        bottomStart = 0.dp,
-                        bottomEnd = 0.dp
-                    )
-                )*/
-        ) {
-
-
-            Row(
+        if (platformIsDesktop())
+            Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
+                    .fillMaxWidth()
+                    .height(SmallIconSize)
+                    .shadow(
+                        elevation = if (isFullScreen) 0.dp else DefaultElevation,
+                    )
+                    .background(if (isFullScreen) SnowWhiteColor else SteelGrayColor),
+                verticalArrangement = Arrangement.Bottom,
 
-            ){
+                ) {
 
-                /*LeftRightSelector(
-                    modifier = Modifier.padding(SmallPadding),
-                    leftIcon = NoteeIconPack.CaretLeft,
-                    leftLabel = "previousNote",
-                    onLeftClick = { *//*onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked)*//*}, // todo action
-                    rightIcon = NoteeIconPack.CaretRight,
-                    rightLabel = "nextNote",
-                    onRightClick = { *//*onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked)*//* } // todo action
-                )*/
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+
+                ) {
+
+                    TrafficLightControls(
+                        modifier = Modifier,
+                        windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
+                    )
+
+                }
 
             }
 
-            HorizontalDivider(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = TitaniumGrayColor.copy(alpha = 0.3f)
-            )
-        }
+        /*Box(
+            modifier = Modifier.fillMaxSize().weight(1f),
+            contentAlignment = Alignment.TopEnd
+        ) {*/
+
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().weight(1f)
-                /*.border(
-                    width = 2.dp,
-                    color = Color.White,
-                    shape = RoundedCornerShape(CornerShapeOutSize)
-                )*/
-                /*.shadow(
-                    elevation = DefaultElevation,
-                    shape = RoundedCornerShape(CornerShapeOutSize)
-                )*/
-                .background(/*SteelGrayColor*//*if(platformIsDesktop()) Color.White else */SnowWhiteColor),
+            state = scrollState,
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(16.dp)
         ) {
@@ -160,16 +146,9 @@ fun CompositionScreen(
                 key = { item -> item.index }
             ) { item ->
 
-
-                /*     val backgroundColor = if (item.index % 2 == 0) {
-                         Color.Red//Color(0xFFF3F4F6) // Light gray for even items
-                     } else {
-                         Color.Blue//Color(0xFFE5E7EB) // Darker gray for odd items
-                     }*/
-
                 when (item) {
                     is CompositionItem.Title -> NoteeTitle(
-                        modifier = Modifier,//.background(backgroundColor),
+                        modifier = Modifier,
                         uiState = item.uiState
                     )
 
@@ -177,7 +156,6 @@ fun CompositionScreen(
                         if (item.text.isNotEmpty())
                             Text(
                                 modifier = Modifier,
-                                //.background(backgroundColor),
                                 style = NoteeStyle().copy(
                                     fontWeight = FontWeight.Normal
                                 ),
@@ -188,6 +166,7 @@ fun CompositionScreen(
 
             }
         }
+
 
     }
 

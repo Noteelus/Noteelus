@@ -76,7 +76,7 @@ fun TextFieldWithLineCount(
     val textFieldValue by textFieldValueStateFlow.collectAsState()
 
     val scrollState = rememberScrollState()
-    var enablePressToScroll by remember { mutableStateOf(false) }
+    //var enablePressToScroll by remember { mutableStateOf(false) }
     var isScrollInProgress by remember { mutableStateOf(false) }
     LaunchedEffect(scrollState) {
         snapshotFlow { scrollState.isScrollInProgress }
@@ -304,7 +304,7 @@ fun TextFieldWithLineCount(
             ),
             interactionSource = interactionSource,
             style = DefaultMaterialScrollbarStyle(),
-            enablePressToScroll = enablePressToScroll,
+            enablePressToScroll = true,
            /* indicator = { position, isVisible ->
                 Box(
                     modifier = Modifier

@@ -6,7 +6,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,9 +53,10 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.X
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -66,7 +66,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
-import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
@@ -174,7 +173,7 @@ fun ActionBarDrawerContent(
                 modifier = Modifier.width(IntrinsicSize.Min),
             ) {
 
-                Icon(imageVector = ActionbarIconPack.X,
+                Icon(imageVector = NoteeIconPack.X,
                     contentDescription = "Close",
                     tint = StormGrayColor,
                     modifier = Modifier
@@ -241,7 +240,7 @@ fun ActionBarDrawerContent(
                     .height(IconSize * 3f),
                 columns = 4,
             ) {
-                actionBarUiState.actionItems.forEach { actionItem ->
+                actionBarUiState.actionStateItems.forEach { actionItem ->
 
                     if (actionItem.imageVector != ActionbarIconPack.Dots) {
 

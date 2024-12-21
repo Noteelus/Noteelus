@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.icons.actionbariconpack
+package com.melanoxy.noteelus.ui.icons.actionbariconpack.noteeiconpack
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -11,9 +11,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.NoteeIconPack
 
-public val ActionbarIconPack.X: ImageVector
+public val NoteeIconPack.X: ImageVector
     get() {
         if (_x != null) {
             return _x!!

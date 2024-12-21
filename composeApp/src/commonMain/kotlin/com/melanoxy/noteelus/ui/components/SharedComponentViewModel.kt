@@ -5,7 +5,6 @@ import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -17,7 +16,7 @@ import com.melanoxy.noteelus.ui.components.explorer.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.items.actionBar.ActionItem
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneEvent
@@ -106,6 +105,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     val twoPaneLayoutUiState = TwoPaneLayoutUiState(
         splitPosition = 0.8f,
         isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
+        isSecondScreenToFoldStateFlow = noteeManager.isSecondScreenToFoldStateFlow,
+        onUnFoldSecondScreen = { noteeManager.toggleIsSecondScreenToFold() },
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,
@@ -152,36 +153,36 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
     val actionBarUiState = ActionBarUiState(
-        actionItems = listOf(
-            ActionItem(imageVector = ActionbarIconPack.Bookmark,
+        actionStateItems = listOf(
+            ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
                 labelResourceId = Res.string.action_item_bookmark_note,
                 iconTint = SteelBlueColor,
                 onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
-            ActionItem(imageVector = NoteeIconPack.FilePlus2,
+            ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
                 labelResourceId = Res.string.action_item_new_note,
                 onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
-            ActionItem(
+            ActionStateItem(
                 imageVector = ActionbarIconPack.Dots,
             ),
-            ActionItem(imageVector = ActionbarIconPack.FileSymlink,
+            ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
                 labelResourceId = Res.string.action_item_import_note,
                 onClick = { onActionClick(ActionBarAction.ImportNote) }),
-            ActionItem(imageVector = ActionbarIconPack.FileDownload,
+            ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
                 labelResourceId = Res.string.action_item_download_note,
                 onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
-            ActionItem(imageVector = ActionbarIconPack.FolderDown,
+            ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
                 labelResourceId = Res.string.action_item_download_folder,
                 onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
-            ActionItem(
+            ActionStateItem(
                 imageVector = ActionbarIconPack.Dots,
             ),
-            ActionItem(imageVector = ActionbarIconPack.FileTypeJpg,
+            ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
                 labelResourceId = Res.string.action_item_export_note_as_image,
                 onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
-            ActionItem(imageVector = ActionbarIconPack.FileTypePdf,
+            ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
                 labelResourceId = Res.string.action_item_export_note_as_pdf,
                 onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
-            ActionItem(imageVector = ActionbarIconPack.Share,
+            ActionStateItem(imageVector = ActionbarIconPack.Share,
                 labelResourceId = Res.string.action_item_share_note,
                 onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
         ),

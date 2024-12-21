@@ -195,7 +195,7 @@ fun DesktopActionBar(
                 ) {
 
 
-                    actionBarUiState.actionItems.forEach { actionItem ->
+                    actionBarUiState.actionStateItems.forEach { actionItem ->
 
 
                         NoteeTooltip(

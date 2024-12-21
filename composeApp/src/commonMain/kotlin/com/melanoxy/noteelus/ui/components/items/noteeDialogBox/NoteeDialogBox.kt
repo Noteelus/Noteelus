@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
@@ -67,6 +68,9 @@ fun NoteeDialogBox(
                 .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.6f)
                 .width(LocalAppConfiguration.current.screenWidthInDp * 0.8f),
             shape = RoundedCornerShape(CornerShapeInSize),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = BigElevation
+            ),
             colors = CardDefaults.cardColors(
                 containerColor = Color.White
             )

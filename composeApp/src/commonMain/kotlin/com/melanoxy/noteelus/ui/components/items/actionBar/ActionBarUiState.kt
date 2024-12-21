@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class ActionBarUiState(
-    val actionItems: List<ActionItem>,
+    val actionStateItems: List<ActionStateItem>,
     val explorerToolItem: List<ToolbarItem>,
     val onActionClick: (ActionBarAction) -> Unit,
     val explorerEventSharedFlow: SharedFlow<ExplorerEvent>,

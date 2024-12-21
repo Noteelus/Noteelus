@@ -13,6 +13,8 @@ data class TwoPaneLayoutUiState (
     val splitPosition: Float = 0.5f,
     val paneMinSize: Dp = 250.dp,
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>,
+    val isSecondScreenToFoldStateFlow: StateFlow<Boolean>,
+    val onUnFoldSecondScreen: () -> Unit,
     // ---- MOBILE ----
     val onSwipeDetected: () -> Unit,
     val paneIndexStateFlow: StateFlow<Int>,

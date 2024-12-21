@@ -16,7 +16,11 @@ interface NoteeManager {
     val eventFlow: Flow<NoteeEvent>
     val userPreferencesStateFlow: StateFlow<UserPreferencesEntity>
     fun toggleIsOnMinimalistVersion()
+    fun toggleIsCompositionScreenMaximized()
+    fun toggleIsSecondScreenToFold()
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
+    val isCompositionScreenMaximizedStateFlow: StateFlow<Boolean>
+    val isSecondScreenToFoldStateFlow: StateFlow<Boolean>
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
     fun setIsPlatformInDarkMode(isOnDarkMode: Boolean)
     fun isPlatformInDarkMode(): Boolean
@@ -41,6 +45,8 @@ class NoteeManagerImpl : NoteeManager {
 
     private var isPlatformInDarkMode = false
     private val isOnMinimalistVersionMutableStateFlow = MutableStateFlow(false)
+    private val isCompositionScreenMaximizedMutableStateFlow = MutableStateFlow(false)
+    private val isSecondScreenToFoldMutableStateFlow = MutableStateFlow(false)
 
 
     // ---- EVENT ----
@@ -84,7 +90,7 @@ class NoteeManagerImpl : NoteeManager {
     }
 
     override suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity) {
-        //updateDevicePreferencesUseCase.invoke(userPreferencesEntity) todo
+        // updateDevicePreferencesUseCase.invoke(userPreferencesEntity) todo
     }
 
     // ---- TWO PANE LAYOUT ----
@@ -92,7 +98,18 @@ class NoteeManagerImpl : NoteeManager {
     override fun toggleIsOnMinimalistVersion() {
         isOnMinimalistVersionMutableStateFlow.value = !isOnMinimalistVersionStateFlow.value
     }
+    override fun toggleIsCompositionScreenMaximized() {
+        isCompositionScreenMaximizedMutableStateFlow.value = !isCompositionScreenMaximizedStateFlow.value
+    }
+
+    override fun toggleIsSecondScreenToFold() {
+        isSecondScreenToFoldMutableStateFlow.value = !isSecondScreenToFoldStateFlow.value
+    }
+
+
     override val isOnMinimalistVersionStateFlow = isOnMinimalistVersionMutableStateFlow.asStateFlow()
+    override val isCompositionScreenMaximizedStateFlow = isCompositionScreenMaximizedMutableStateFlow.asStateFlow()
+    override val isSecondScreenToFoldStateFlow = isSecondScreenToFoldMutableStateFlow.asStateFlow()
 
 
 

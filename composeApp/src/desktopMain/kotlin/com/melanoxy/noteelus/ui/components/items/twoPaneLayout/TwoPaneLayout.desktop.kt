@@ -17,13 +17,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,14 +40,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowLeftFromLine
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.DustyGrayColor
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.SteelGrayColor
+import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +86,9 @@ actual fun TwoPaneLayout(
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
+    val isSecondScreenToFold by twoPaneLayoutUiState.isSecondScreenToFoldStateFlow.collectAsStateWithLifecycle()
+
+    val hideSecondScreen = isSecondScreenToFold || isOnMinimalist
 
     val splitPaneState =
         rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition)
@@ -115,9 +136,9 @@ actual fun TwoPaneLayout(
         }
     }
 
-    LaunchedEffect(isOnMinimalist) {
+    LaunchedEffect(hideSecondScreen) {
 
-        if (isOnMinimalist) {
+        if (hideSecondScreen) {
             splitPaneState.positionPercentage = 1f
 
         } else {
@@ -173,12 +194,13 @@ actual fun TwoPaneLayout(
                     firstContent()
                 }
 
-                second(if (isOnMinimalist) 0.dp else twoPaneLayoutUiState.paneMinSize) {
-                    if (!isOnMinimalist) secondContent()
+                second(if (isSecondScreenToFold) 0.dp else twoPaneLayoutUiState.paneMinSize) {
+                    if (!isSecondScreenToFold) secondContent()
                 }
                 if (!isOnMinimalist) splitter {
 
                     visiblePart {
+
                         Box(
                             modifier = Modifier.width(20.dp).fillMaxHeight()
                         )
@@ -188,39 +210,80 @@ actual fun TwoPaneLayout(
                         alignment = SplitterHandleAlignment.ABOVE
                     ) {
 
-                        BoxWithConstraints(
-                            modifier = Modifier.width(14.dp).fillMaxHeight()
-                                .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-                                .hoverable(interactionSource).cursorForHorizontalResize()
-                        ) {
-                            // Drag indicators
-                            Column(
-                                modifier = Modifier.width(scaleInDp)
-                                    .height(maxHeight / 2 + scaleInDp * 6).background(
-                                        colorAnimated, RoundedCornerShape(4.dp)
-                                    ).align(Alignment.Center)
-                                    .markAsHandle() // Important: This makes the handle draggable
-                                ,
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
+                        if (!isSecondScreenToFold) {
+
+                            BoxWithConstraints(
+                                modifier = Modifier.width(14.dp).fillMaxHeight()
+                                    .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+                                    .hoverable(interactionSource).cursorForHorizontalResize()
                             ) {
+                                // Drag indicators
+                                Column(
+                                    modifier = Modifier.width(scaleInDp)
+                                        .height(maxHeight / 2 + scaleInDp * 6).background(
+                                            colorAnimated, RoundedCornerShape(4.dp)
+                                        ).align(Alignment.Center)
+                                        .markAsHandle() // Important: This makes the handle draggable
+                                    ,
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
 
-                                repeat(3) {
+                                    repeat(3) {
 
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
 
-                                    Box(
-                                        modifier = Modifier.height(8.dp).width(4.dp).background(
-                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
-                                            RoundedCornerShape(4.dp)
+                                        Box(
+                                            modifier = Modifier.height(8.dp).width(4.dp)
+                                                .background(
+                                                    MaterialTheme.colorScheme.onPrimary.copy(
+                                                        alpha = 0.9f
+                                                    ),
+                                                    RoundedCornerShape(4.dp)
+                                                )
                                         )
-                                    )
 
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
+
+                                    }
 
                                 }
+                            }
+
+                        } else {
+
+                            Box(
+                                Modifier
+                                    .padding(vertical = BigPadding * 4)
+                                    .background(
+                                        Color.Transparent,
+                                        RoundedCornerShape(
+                                        topStart = CornerShapeInSize,
+                                        bottomStart = CornerShapeInSize,
+                                        topEnd = 0.dp,
+                                        bottomEnd = 0.dp
+                                    ))
+                                    .wrapContentWidth()
+                                    .fillMaxHeight()
+
+                            ){
+
+                                Icon(
+                                    imageVector = NoteeIconPack.CaretLeft,
+                                    contentDescription = "contentDescription",
+                                    modifier = Modifier
+                                        .size(SmallIconSize)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable{ twoPaneLayoutUiState.onUnFoldSecondScreen() }
+                                        .padding(SmallPadding)
+                                        .aspectRatio(1f)
+                                        .align(Alignment.Center),
+                                    tint = RavenBlackColor
+                                )
+
 
                             }
+
 
                         }
                     }
