@@ -25,9 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,28 +38,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.ArrowLeftFromLine
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SteelGrayColor
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -268,19 +260,19 @@ actual fun TwoPaneLayout(
 
                             ){
 
-                                Icon(
-                                    imageVector = NoteeIconPack.CaretLeft,
-                                    contentDescription = "contentDescription",
+                                HoverAccentIcon(
                                     modifier = Modifier
                                         .size(SmallIconSize)
                                         .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable{ twoPaneLayoutUiState.onUnFoldSecondScreen() }
+                                        //.clickable{ twoPaneLayoutUiState.onUnFoldSecondScreen() }
                                         .padding(SmallPadding)
                                         .aspectRatio(1f)
                                         .align(Alignment.Center),
-                                    tint = RavenBlackColor
+                                    imageVector = NoteeIconPack.CaretLeft,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    onClick = { twoPaneLayoutUiState.onUnFoldSecondScreen() }
                                 )
-
 
                             }
 

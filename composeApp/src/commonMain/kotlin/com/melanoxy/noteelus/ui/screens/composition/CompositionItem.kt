@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
 
 sealed class CompositionItem {
@@ -11,9 +12,23 @@ sealed class CompositionItem {
         val uiState: NoteeTitleUiState
     ) : CompositionItem ()
 
+    data class Quote(
+        override val index: Int,
+        val quote: String // todo to annotatedString later
+    ) : CompositionItem ()
+
+    data class Divider(
+        override val index: Int,
+    ) : CompositionItem ()
+
     data class Text(
         override val index: Int,
         val text: String // todo to annotatedString later
+    ) : CompositionItem ()
+
+    data class Graph(
+        override val index: Int,
+        val uiState: NoteeGraphUiState
     ) : CompositionItem ()
 
 }

@@ -8,8 +8,13 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_DIVIDER
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_KEY_QUOTE
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_KEY_TAG
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_KEY_TITLE
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.PR_PLAIN
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
@@ -128,6 +133,17 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
                                 }
 
+                                NR_LOGIC_DIVIDER -> CompositionItem.Divider(index = index)
+
+                                NR_LOGIC_KEY_QUOTE -> CompositionItem.Quote(
+                                    index = index,
+                                    quote = currentNoteParsedContent[index].removePrefix("|")
+                                )
+
+                                NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
+                                    index = index,
+                                    input = currentNoteParsedContent[index])
+
 
                                 else -> CompositionItem.Text(
                                     index = index,
@@ -168,7 +184,59 @@ class CompositionViewModel : ViewModel(), KoinComponent {
             isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
         )
 
-        private fun processTitle(title: String): Pair<String, Int> {
+    private fun resolveTagToCompositionItem(index: Int, input: String): CompositionItem {
+
+        val tag = extractTagInfo(input)
+        val tagCode = parseToTagCode(tag)
+
+        return when (tagCode) {
+
+            is TagCode.Graph -> {
+
+                CompositionItem.Graph(
+                    index = index,
+                    uiState = NoteeGraphUiState(
+                        title = input.substringAfter('{').substringBefore(';').replace("\"", ""),
+                        graphType = tagCode.parameterOne,
+                        graphItems = input.toNoteeGraphItems()
+                    )
+                )
+
+            }
+            else -> CompositionItem.Text(
+                    index = index,
+                    text = input
+                )
+
+        }
+
+    }
+
+
+
+    private fun parseToTagCode(input: String): TagCode {
+        // Remove @ symbol and split by first dash
+        val cleanInput = input.removePrefix("@")
+        val parts = cleanInput.split("-", limit = 3)
+
+        val root = TagRoot.fromCode(parts[0])
+        val levelTwoCode = parts.getOrNull(1)
+        val levelThreeCode = parts.getOrNull(2)
+
+        return TagCode.create(root, levelTwoCode, levelThreeCode)
+    }
+
+    // Helper function to extract tag from complex string formats
+    private fun extractTagInfo(input: String): String {
+        val tagEndIndex = input.indexOf("{")
+        return if (tagEndIndex != -1) {
+            input.substring(0, tagEndIndex)
+        } else {
+            input
+        }
+    }
+
+    private fun processTitle(title: String): Pair<String, Int> {
             val hashCount = title.takeWhile { it == '#' }.count()
             // No trimStart() needed since we just want to remove the # symbols
             return title.substring(hashCount) to hashCount

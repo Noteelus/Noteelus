@@ -33,14 +33,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
+import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.SteelGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
@@ -60,8 +64,7 @@ fun CompositionScreen(
     var isScrollInProgress by remember { mutableStateOf(false) }
 
     LaunchedEffect(scrollState) {
-        snapshotFlow { scrollState.isScrollInProgress }
-            .distinctUntilChanged()
+        snapshotFlow { scrollState.isScrollInProgress }.distinctUntilChanged()
             .collect { isScrollInProgress = it }
     }
 
@@ -84,9 +87,7 @@ fun CompositionScreen(
 
 
     Card(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
+        modifier = Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else DefaultPadding)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
         elevation = CardDefaults.cardElevation(
@@ -97,36 +98,29 @@ fun CompositionScreen(
         )
     ) {
 
-        if (platformIsDesktop())
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SmallIconSize)
-                    .shadow(
-                        elevation = if (isFullScreen) 0.dp else DefaultElevation,
-                    )
-                    .background(if (isFullScreen) SnowWhiteColor else SteelGrayColor),
-                verticalArrangement = Arrangement.Bottom,
+        if (platformIsDesktop()) Column(
+            modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
+                elevation = if (isFullScreen) 0.dp else DefaultElevation,
+            ).background(if (isFullScreen) SnowWhiteColor else SteelGrayColor),
+            verticalArrangement = Arrangement.Bottom,
 
-                ) {
+            ) {
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End
+            Row(
+                modifier = Modifier.fillMaxSize().weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
 
-                ) {
+            ) {
 
-                    TrafficLightControls(
-                        modifier = Modifier,
-                        windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
-                    )
-
-                }
+                TrafficLightControls(
+                    modifier = Modifier,
+                    windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
+                )
 
             }
+
+        }
 
         /*Box(
             modifier = Modifier.fillMaxSize().weight(1f),
@@ -137,31 +131,39 @@ fun CompositionScreen(
         LazyColumn(
             state = scrollState,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(16.dp)
+            verticalArrangement = Arrangement.spacedBy(MediumPadding),
+            contentPadding = PaddingValues(BigPadding)
         ) {
 
-            items(
-                items = compositionItems,
-                key = { item -> item.index }
-            ) { item ->
+            items(items = compositionItems, key = { item -> item.index }) { item ->
 
                 when (item) {
+
                     is CompositionItem.Title -> NoteeTitle(
-                        modifier = Modifier,
-                        uiState = item.uiState
+                        modifier = Modifier, uiState = item.uiState
+                    )
+
+                    is CompositionItem.Quote -> NoteeQuote(
+                        modifier = Modifier, quote = item.quote
+                    )
+
+                    is CompositionItem.Divider -> NoteeDivider(
+                        modifier = Modifier
                     )
 
                     is CompositionItem.Text -> {
-                        if (item.text.isNotEmpty())
-                            Text(
-                                modifier = Modifier,
-                                style = NoteeStyle().copy(
-                                    fontWeight = FontWeight.Normal
-                                ),
-                                text = item.text
-                            )
+                        if (item.text.isNotEmpty()) Text(
+                            modifier = Modifier, style = NoteeStyle().copy(
+                                fontWeight = FontWeight.Normal
+                            ), text = item.text
+                        )
                     }
+
+                    is CompositionItem.Graph -> NoteeGraph(
+                        modifier = Modifier,
+                        noteeGraphUiState = item.uiState,
+                    )
+
                 }
 
             }
