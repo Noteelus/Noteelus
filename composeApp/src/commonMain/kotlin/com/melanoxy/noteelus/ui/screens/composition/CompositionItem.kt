@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariableUiState
 
 sealed class CompositionItem {
 
@@ -29,6 +30,11 @@ sealed class CompositionItem {
     data class Graph(
         override val index: Int,
         val uiState: NoteeGraphUiState
+    ) : CompositionItem ()
+
+    data class Variable(
+        override val index: Int,
+        val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 
 }

@@ -16,3 +16,17 @@ object NoteeOutlinedTextFieldDefaults {
         )
 
 }
+
+@Immutable
+object NoteeVariableTextFieldDefaults {
+
+    @Composable
+    fun colors(): TextFieldColors =
+        OutlinedTextFieldDefaults.colors().copy(
+            focusedIndicatorColor = CoralOrangeColor,
+            unfocusedIndicatorColor = SteamyGrayColor,
+            focusedLabelColor = AshGrayColor,
+            unfocusedLabelColor = AshGrayColor,
+        )
+
+}

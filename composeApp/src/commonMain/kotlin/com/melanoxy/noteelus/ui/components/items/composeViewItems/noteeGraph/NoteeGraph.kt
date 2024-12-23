@@ -51,7 +51,7 @@ fun NoteeGraph(
     val textMeasurer = rememberTextMeasurer()
 
     Column(
-        modifier = modifier.fillMaxWidth()//.padding(DefaultPadding)
+        modifier = modifier.fillMaxWidth()
     ) {
 
         Text(
@@ -65,7 +65,6 @@ fun NoteeGraph(
         if(noteeGraphUiState.graphItems.isNotEmpty())
             Canvas(
                 modifier = Modifier.fillMaxWidth()
-                    //.padding(horizontal = MediumPadding)
                     .height(300.dp)
                     .align(Alignment.CenterHorizontally)
             ) {

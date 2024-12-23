@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.Not
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariableUiState
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -51,24 +52,21 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     private val logicParser = PrettifyParser()
     private val langProvider = CodeLang.LogicNotee.langProvider
+    private var currentNoteParseResult : List<ParseResult> = emptyList()
 
     private val windowControlButtonListInitial = listOf(
 
-        WindowControlButtonStateItem(
-            color = CoralOrangeColor.copy(alpha = 0.7f),
+        WindowControlButtonStateItem(color = CoralOrangeColor.copy(alpha = 0.7f),
             colorHover = CoralOrangeColor,
             iconImageVector = NoteeIconPack.CaretRight,
             contentDescriptionResourceId = Res.string.window_control_button_collapse_composition_screen,
-            onClick = { onWindowControlActionClick(WindowControlAction.OnFoldCompositionScreenClick) }
-        ),
+            onClick = { onWindowControlActionClick(WindowControlAction.OnFoldCompositionScreenClick) }),
 
-        WindowControlButtonStateItem(
-            color = AmberGoldColor.copy(alpha = 0.7f),
+        WindowControlButtonStateItem(color = AmberGoldColor.copy(alpha = 0.7f),
             colorHover = AmberGoldColor,
             iconImageVector = NoteeIconPack.ExpandTraffic,
             contentDescriptionResourceId = Res.string.window_control_button_maximize_minimize_composition_screen,
-            onClick = { onWindowControlActionClick(WindowControlAction.OnToggleCompositionScreenExpansionClick) }
-        ),
+            onClick = { onWindowControlActionClick(WindowControlAction.OnToggleCompositionScreenExpansionClick) }),
 
         )
 
@@ -80,7 +78,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                 viewModelScope.launch {
 
                     noteeManager.toggleIsCompositionScreenMaximized().also {
-                        if(!noteeManager.isCompositionScreenMaximizedStateFlow.value) {
+                        if (!noteeManager.isCompositionScreenMaximizedStateFlow.value) {
                             navigator.navigateBack()
                         } else {
                             navigator.navigateTo(NoteeScreen.Composition.route)
@@ -101,117 +99,158 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     }
 
-        @OptIn(FlowPreview::class)
-        val compositionUiState = CompositionUiState(
-            compositionItemListStateFlow = noteRepository.currentNoteContentStateFlow
-                .debounce(150) // Add debounce to be less aggressive
-                .map { noteContentTextField ->
+    @OptIn(FlowPreview::class)
+    val compositionUiState = CompositionUiState(
+        compositionItemListStateFlow = noteRepository.currentNoteContentStateFlow
+            //.debounce(150) // Add debounce to be less aggressive
+            .map { noteContentTextField ->
 
-                    try {
+                try {
 
-                        val text = noteContentTextField.text
-                        val currentNoteParseResult = logicParser.parse(langProvider!!, text)
-                        val currentNoteParsedContent =
-                            getCurrentNoteParsedContent(currentNoteParseResult, text)
+                    val text = noteContentTextField.text
+                    currentNoteParseResult = logicParser.parse(langProvider!!, text)
+                    val currentNoteParsedContent =
+                        getCurrentNoteParsedContent(currentNoteParseResult, text)
 
-                        currentNoteParseResult.mapIndexed { index, parseResult ->
+                    currentNoteParseResult.mapIndexed { index, parseResult ->
 
-                            when (parseResult.styleKeysString) {
+                        when (parseResult.styleKeysString) {
 
-                                NR_LOGIC_KEY_TITLE -> {
+                            NR_LOGIC_KEY_TITLE -> {
 
-                                    val (title, size) = processTitle(currentNoteParsedContent[index])
+                                val (title, size) = processTitle(currentNoteParsedContent[index])
 
-                                    CompositionItem.Title(
-                                        index = index,
-                                        uiState = NoteeTitleUiState(
-                                            title = title,
-                                            size = NoteeTitleSize.entries[size - 1]
-                                        )
+                                CompositionItem.Title(
+                                    index = index, uiState = NoteeTitleUiState(
+                                        title = title, size = NoteeTitleSize.entries[size - 1]
                                     )
-
-
-                                }
-
-                                NR_LOGIC_DIVIDER -> CompositionItem.Divider(index = index)
-
-                                NR_LOGIC_KEY_QUOTE -> CompositionItem.Quote(
-                                    index = index,
-                                    quote = currentNoteParsedContent[index].removePrefix("|")
                                 )
 
-                                NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
-                                    index = index,
-                                    input = currentNoteParsedContent[index])
-
-
-                                else -> CompositionItem.Text(
-                                    index = index,
-                                    text = currentNoteParsedContent[index]
-                                )
 
                             }
 
+                            NR_LOGIC_DIVIDER -> CompositionItem.Divider(index = index)
+
+                            NR_LOGIC_KEY_QUOTE -> CompositionItem.Quote(
+                                index = index,
+                                quote = currentNoteParsedContent[index].removePrefix("|")
+                            )
+
+                            NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
+                                index = index, input = currentNoteParsedContent[index]
+                            )
+
+
+                            else -> CompositionItem.Text(
+                                index = index, text = currentNoteParsedContent[index]
+                            )
+
                         }
 
-
-                    } catch (e: Exception) {
-                        emptyList()  // Return empty list if any error occurs
                     }
 
 
-                }.distinctUntilChanged() // Only emit if the result actually changed
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
-            windowControlButtonsStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow.map { isMaximized ->
-
-                windowControlButtonListInitial.let { windowControlButtonStateItems ->
-
-                    if (isMaximized) windowControlButtonStateItems.subList(1, 2).map {
-                        it.copy( // only one remaining
-                            iconImageVector = NoteeIconPack.MinimizeTraffic,
-                            color = TitaniumGrayColor,
-                            colorHover = Color(0xFFFF5F57)
-                        )
-                    } else windowControlButtonStateItems
-
+                } catch (e: Exception) {
+                    emptyList()  // Return empty list if any error occurs
                 }
 
-            }.stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(),
-                windowControlButtonListInitial
-            ),
-            isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
-        )
+
+            }
+            //.distinctUntilChanged() // Only emit if the result actually changed
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
+        windowControlButtonsStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow.map { isMaximized ->
+
+            windowControlButtonListInitial.let { windowControlButtonStateItems ->
+
+                if (isMaximized) windowControlButtonStateItems.subList(1, 2).map {
+                    it.copy( // only one remaining
+                        iconImageVector = NoteeIconPack.MinimizeTraffic,
+                        color = TitaniumGrayColor,
+                        colorHover = Color(0xFFFF5F57)
+                    )
+                } else windowControlButtonStateItems
+
+            }
+
+        }.stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
+        ),
+        isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
+    )
 
     private fun resolveTagToCompositionItem(index: Int, input: String): CompositionItem {
 
         val tag = extractTagInfo(input)
-        val tagCode = parseToTagCode(tag)
 
-        return when (tagCode) {
+        return when (
+            val tagCode = parseToTagCode(tag)
+        ) {
 
-            is TagCode.Graph -> {
-
-                CompositionItem.Graph(
-                    index = index,
-                    uiState = NoteeGraphUiState(
+            is TagCode.Graph -> CompositionItem.Graph(
+                    index = index, uiState = NoteeGraphUiState(
                         title = input.substringAfter('{').substringBefore(';').replace("\"", ""),
                         graphType = tagCode.parameterOne,
                         graphItems = input.toNoteeGraphItems()
                     )
                 )
 
-            }
-            else -> CompositionItem.Text(
-                    index = index,
-                    text = input
+            is TagCode.Variable -> {
+
+                val varInfo = getVarInfo(input)
+
+                CompositionItem.Variable(
+                    index = index, uiState = NoteeVariableUiState(
+                        editType = tagCode.parameterOne,
+                        inputType = tagCode.parameterTwo,
+                        onValueChange = { newValue ->
+
+                        val newTag = input.replace(varInfo.third, if(newValue.isEmpty()) " " else newValue)
+                        viewModelScope.launch {
+                            noteRepository.setCurrentEditorNoteContent(
+                                noteRepository.currentNoteContentStateFlow.value.text.replace(
+                                    input, newTag
+                                )
+                            )
+                           /* val newNoteContent = noteRepository.updateContentNote(
+                                content = noteRepository.currentNoteContentStateFlow.value.text.replace(
+                                    input, newTag
+                                ),
+                                instant = Clock.System.now().toEpochMilliseconds()
+                            )*/
+                        }
+                        },
+                        name = varInfo.first,
+                        label = varInfo.second,
+                        value = varInfo.third
+                    )
                 )
+            }
+
+            else -> CompositionItem.Text(
+                index = index, text = input
+            )
 
         }
 
     }
 
+    private fun getVarInfo(input: String): Triple<String, String, String> {
+        return try {
+            // Remove @var-edit-str{ and } from the string
+            val content = input.substringAfter("{").substringBefore("}")
+            // Split by semicolon to separate comment and value part
+            val parts = content.split(";")
+            // Get the comment (first part)
+            val comment = parts[0].trim().removeSurrounding("\"")
+            // Get the variable name (val1)
+            val varName = parts[1].substringBefore("=").trim()
+            // Get the value
+            val value = parts[1].substringAfter("=").trim().removeSurrounding("\"")
+            Triple(varName, comment, value)
+        } catch (e: Exception) {
+            Triple("", "", "")
+        }
+    }
 
 
     private fun parseToTagCode(input: String): TagCode {
@@ -237,64 +276,59 @@ class CompositionViewModel : ViewModel(), KoinComponent {
     }
 
     private fun processTitle(title: String): Pair<String, Int> {
-            val hashCount = title.takeWhile { it == '#' }.count()
-            // No trimStart() needed since we just want to remove the # symbols
-            return title.substring(hashCount) to hashCount
-        }
+        val hashCount = title.takeWhile { it == '#' }.count()
+        // No trimStart() needed since we just want to remove the # symbols
+        return title.substring(hashCount) to hashCount
+    }
 
 
-        private fun getCurrentNoteParsedContent(
-            currentNoteParsedResult: List<ParseResult>,
-            text: String
-        ) = currentNoteParsedResult.mapNotNull { parseResult ->
+    private fun getCurrentNoteParsedContent(
+        currentNoteParsedResult: List<ParseResult>, text: String
+    ) = currentNoteParsedResult.mapNotNull { parseResult ->
 
-            if (text.isEmpty() || parseResult.offset < 0 ||
-                parseResult.length < 0 ||
-                parseResult.offset + parseResult.length > text.length
-            ) {
-                null  // Skip invalid ranges
-            } else {
+        if (text.isEmpty() || parseResult.offset < 0 || parseResult.length < 0 || parseResult.offset + parseResult.length > text.length) {
+            null  // Skip invalid ranges
+        } else {
 
-                try {
-                    text.substring(parseResult.offset, parseResult.offset + parseResult.length)
-                        .let {
-                            if (parseResult.styleKeysString == PR_PLAIN) it.trimOneNewline() else it.trim()
-                        }//.trim()//.removeLineBreaks()
-                } catch (e: Exception) {
-                    null  // Skip if substring fails
-                }
-
+            try {
+                text.substring(parseResult.offset, parseResult.offset + parseResult.length).let {
+                    if (parseResult.styleKeysString == PR_PLAIN) it.trimOneNewline() else it.trim()
+                }//.trim()//.removeLineBreaks()
+            } catch (e: Exception) {
+                null  // Skip if substring fails
             }
+
         }
+    }
 
 
-        /*    @OptIn(FlowPreview::class)
-            val compositionUiState = CompositionUiState(
-                demoListParseResult = noteRepository.currentNoteContentStateFlow
-                    .debounce(150) // Add debounce to be less aggressive
-                    .map { noteContentTextField ->
-                        try {
-                            val text = noteContentTextField.text
-                            logicParser.parse(langProvider!!,text).mapNotNull { parseResult ->
-                                if (text.isEmpty() || parseResult.offset < 0 ||
-                                    parseResult.length < 0 ||
-                                    parseResult.offset + parseResult.length > text.length) {
-                                    null  // Skip invalid ranges
-                                } else {
-                                    try {
-                                        "${text.substring(parseResult.offset, parseResult.offset + parseResult.length).removeLineBreaks()} : $parseResult"
-                                    } catch (e: Exception) {
-                                        null  // Skip if substring fails
-                                    }
+    /*    @OptIn(FlowPreview::class)
+        val compositionUiState = CompositionUiState(
+            demoListParseResult = noteRepository.currentNoteContentStateFlow
+                .debounce(150) // Add debounce to be less aggressive
+                .map { noteContentTextField ->
+                    try {
+                        val text = noteContentTextField.text
+                        logicParser.parse(langProvider!!,text).mapNotNull { parseResult ->
+                            if (text.isEmpty() || parseResult.offset < 0 ||
+                                parseResult.length < 0 ||
+                                parseResult.offset + parseResult.length > text.length) {
+                                null  // Skip invalid ranges
+                            } else {
+                                try {
+                                    "${text.substring(parseResult.offset, parseResult.offset + parseResult.length).removeLineBreaks()} : $parseResult"
+                                } catch (e: Exception) {
+                                    null  // Skip if substring fails
                                 }
                             }
-                        } catch (e: Exception) {
-                            emptyList()  // Return empty list if any error occurs
                         }
+                    } catch (e: Exception) {
+                        emptyList()  // Return empty list if any error occurs
                     }
-                    .distinctUntilChanged() // Only emit if the result actually changed
-                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
-            )*/
+                }
+                .distinctUntilChanged() // Only emit if the result actually changed
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+        )*/
 
 
 }

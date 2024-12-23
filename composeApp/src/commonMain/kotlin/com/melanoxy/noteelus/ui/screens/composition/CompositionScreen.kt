@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeDivider.N
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitle
+import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -162,6 +163,11 @@ fun CompositionScreen(
                     is CompositionItem.Graph -> NoteeGraph(
                         modifier = Modifier,
                         noteeGraphUiState = item.uiState,
+                    )
+
+                    is CompositionItem.Variable -> NoteeVariable(
+                        modifier = Modifier,
+                        uiState = item.uiState
                     )
 
                 }

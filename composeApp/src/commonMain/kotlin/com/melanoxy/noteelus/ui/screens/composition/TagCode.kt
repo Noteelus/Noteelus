@@ -23,6 +23,13 @@ sealed class TagCode {
         override val rootTag = TagRoot.MEDIA
     }
 
+    data class Variable(
+        override val parameterOne: String,
+        override val parameterTwo: String
+    ) : TagCode() {
+        override val rootTag = TagRoot.VARIABLE
+    }
+
     data class Unknown(
         override val parameterOne: String? = null,
         override val parameterTwo: String? = null
@@ -41,6 +48,11 @@ sealed class TagCode {
                     levelTwoCode ?: throw IllegalArgumentException("Level two code is required")
                     Media(levelTwoCode, levelThreeCode)
                 }
+                TagRoot.VARIABLE -> {
+                    levelTwoCode ?: throw IllegalArgumentException("Level two code is required")
+                    levelThreeCode ?: throw IllegalArgumentException("Level three code is required")
+                    Variable(levelTwoCode, levelThreeCode)
+                }
 
                 else -> Unknown()
             }
@@ -52,6 +64,7 @@ enum class TagRoot(val code: String) {
 
     GRAPH("graph"),
     MEDIA("media"),
+    VARIABLE("var"),
     UNKNOWN("unknown");
 
     companion object {
