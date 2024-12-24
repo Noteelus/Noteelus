@@ -203,21 +203,8 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                         editType = tagCode.parameterOne,
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
-
-                        val newTag = input.replace(varInfo.third, if(newValue.isEmpty()) " " else newValue)
-                        viewModelScope.launch {
-                            noteRepository.setCurrentEditorNoteContent(
-                                noteRepository.currentNoteContentStateFlow.value.text.replace(
-                                    input, newTag
-                                )
-                            )
-                           /* val newNoteContent = noteRepository.updateContentNote(
-                                content = noteRepository.currentNoteContentStateFlow.value.text.replace(
-                                    input, newTag
-                                ),
-                                instant = Clock.System.now().toEpochMilliseconds()
-                            )*/
-                        }
+                        val newTag = input.replace(varInfo.third, newValue.ifEmpty { "" })
+                        replaceTextInCurrentNote(index, newTag)
                         },
                         name = varInfo.first,
                         label = varInfo.second,
@@ -232,6 +219,15 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
         }
 
+    }
+
+    private fun replaceTextInCurrentNote(index:Int,replacement: String) {
+
+        val parseResult = currentNoteParseResult[index]
+
+        noteRepository.setCurrentEditorNoteContent(
+            noteRepository.currentNoteContentStateFlow.value.text.replaceRange(parseResult.offset, parseResult.offset + parseResult.length, replacement)
+        )
     }
 
     private fun getVarInfo(input: String): Triple<String, String, String> {

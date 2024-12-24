@@ -186,7 +186,7 @@ actual fun TwoPaneLayout(
                     firstContent()
                 }
 
-                second(if (isSecondScreenToFold) 0.dp else twoPaneLayoutUiState.paneMinSize) {
+                second(if (isSecondScreenToFold || isOnMinimalist) 0.dp else twoPaneLayoutUiState.paneMinSize) {
                     if (!isSecondScreenToFold) secondContent()
                 }
                 if (!isOnMinimalist) splitter {

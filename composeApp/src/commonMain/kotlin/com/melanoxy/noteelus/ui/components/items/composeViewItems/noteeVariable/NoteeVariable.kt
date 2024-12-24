@@ -20,14 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
-import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
-import com.melanoxy.noteelus.ui.theme.NoteeOutlinedTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
 
@@ -36,8 +31,6 @@ fun NoteeVariable(
     modifier: Modifier = Modifier,
     uiState: NoteeVariableUiState,
 ) {
-
-    //var text by remember { mutableStateOf(uiState.value) }
 
     Row(
         modifier = modifier.fillMaxWidth(),
