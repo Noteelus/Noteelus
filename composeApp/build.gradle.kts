@@ -80,6 +80,11 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             // Splitpane
             implementation(libs.compose.splitpane)
+            // jna
+            implementation(libs.jna)
+            implementation(libs.jna.platform)
+            implementation(libs.dbus.java.core)
+            implementation(libs.dbus.java.transport.native.unixsocket)
         }
 
         iosMain.dependencies{

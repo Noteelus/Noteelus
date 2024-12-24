@@ -18,6 +18,8 @@ ksp = "2.1.0-1.0.29" # https://kotlinlang.org/docs/ksp-quickstart.html
 sqlite = "2.5.0-SNAPSHOT"
 kotlinx-datetime = "0.6.1" # https://github.com/Kotlin/kotlinx-datetime?tab=readme-ov-file#using-in-your-projects
 kotlinxSerialization = "1.7.3" # https://github.com/Kotlin/kotlinx.serialization
+dbus-java = "5.1.0"
+jna = "5.15.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
@@ -49,7 +51,12 @@ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sql
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 # kotlinx (Json)
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
-
+# dbus
+dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
+dbus-java-transport-native-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
+# jna
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

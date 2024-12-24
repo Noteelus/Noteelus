@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.runtime.Composable
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
-import com.melanoxy.noteelus.ui.components.explorer.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow

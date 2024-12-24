@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,12 +23,12 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.components.explorer.Bonsai
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerBonsaiStyle
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerTree
-import com.melanoxy.noteelus.ui.components.explorer.tree.Tree
+import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
+import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState

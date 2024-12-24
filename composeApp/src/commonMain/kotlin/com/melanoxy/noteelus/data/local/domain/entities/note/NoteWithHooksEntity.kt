@@ -4,8 +4,8 @@ import androidx.room.Embedded
 import androidx.room.Relation
 import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.ui.components.explorer.HookElement
-import com.melanoxy.noteelus.ui.components.explorer.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.HookElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 
 data class NoteWithHooksEntity(
     @Embedded

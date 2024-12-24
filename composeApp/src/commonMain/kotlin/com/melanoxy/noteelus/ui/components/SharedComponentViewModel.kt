@@ -8,11 +8,11 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerEvent
-import com.melanoxy.noteelus.ui.components.explorer.FolderElement
-import com.melanoxy.noteelus.ui.components.explorer.HookElement
-import com.melanoxy.noteelus.ui.components.explorer.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.HookElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState

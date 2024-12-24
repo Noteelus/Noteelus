@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
-import com.melanoxy.noteelus.ui.components.explorer.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
 sealed class ActionBarAction {
     object OnToggleDrawerButtonClicked : ActionBarAction()
