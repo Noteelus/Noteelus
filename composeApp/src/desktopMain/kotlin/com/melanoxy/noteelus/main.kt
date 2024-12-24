@@ -7,6 +7,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import java.io.File
 
@@ -28,7 +29,8 @@ fun main() {
                 appConfiguration = AppConfiguration(
                     windowSizeClass = calculateWindowSizeClass(),
                     screenWidthInDp = windowState.size.width,
-                    screenHeightInDp = windowState.size.height
+                    screenHeightInDp = windowState.size.height,
+                    platformSettings = FileKitPlatformSettings(this.window)
                 )
             )
         }
