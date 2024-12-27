@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository
+package com.melanoxy.noteelus.data.repository.noteRepository
 
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.dao.FolderDao
@@ -12,7 +12,6 @@ import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.SearchHighlightResult
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -5,13 +5,13 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
-import com.melanoxy.noteelus.data.repository.NoteRepository
-import com.melanoxy.noteelus.data.repository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
-import com.melanoxy.noteelus.ui.components.codeDetector.parser.Parser
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
@@ -22,7 +22,6 @@ import kotlinx.coroutines.IO
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
-import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -48,6 +47,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().folderDao() }
     single { get<NoteeDatabase>().noteDao() }
     single { get<NoteeDatabase>().hookDao() }
+    single { get<NoteeDatabase>().documentFileDao() }
 }
 
 val viewModelModule = module {
@@ -64,6 +64,7 @@ val provideUseCaseModule = module {
 
 val repositoryModule = module {
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
+    single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
 }
 
 val serviceModule = module {

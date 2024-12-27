@@ -49,6 +49,10 @@ class FileStorageManagerImpl : FileStorageManager {
         return url
     }
 
+    override fun getStoragePath(): String {
+        return getAppSupportDirectory().path ?: throw Exception("Could not get app support path")
+    }
+
     override suspend fun saveFile(fileName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
         try {
             val directory = getAppSupportDirectory()

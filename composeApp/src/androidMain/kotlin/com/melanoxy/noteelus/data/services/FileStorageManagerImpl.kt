@@ -12,6 +12,10 @@ class FileStorageManagerImpl(
     private val fileDir: File
         get() = context.filesDir
 
+    override fun getStoragePath(): String {
+        return fileDir.absolutePath
+    }
+
     override suspend fun saveFile(fileName: String, data: ByteArray): String = withContext(
         Dispatchers.IO) {
         try {

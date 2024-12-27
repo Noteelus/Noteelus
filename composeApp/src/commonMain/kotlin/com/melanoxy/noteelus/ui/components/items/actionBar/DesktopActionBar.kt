@@ -42,6 +42,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
+import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -89,7 +90,7 @@ fun DesktopActionBar(
     Column(
         modifier = modifier.fillMaxHeight().wrapContentHeight().padding(end = DefaultPadding)
             .shadow(
-                elevation = 1.dp, shape = RoundedCornerShape(
+                elevation = DefaultElevation, shape = RoundedCornerShape(
                     topStart = CornerShapeMinSize,
                     topEnd = CornerShapeMinSize,
                     bottomEnd = CornerShapeMinSize

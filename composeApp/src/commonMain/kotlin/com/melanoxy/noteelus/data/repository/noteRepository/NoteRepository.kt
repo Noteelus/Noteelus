@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.data.repository
+package com.melanoxy.noteelus.data.repository.noteRepository
 
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity

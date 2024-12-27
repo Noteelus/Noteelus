@@ -98,7 +98,6 @@ fun EditorScreen(
         )
 
         // ---- TOOLBAR FOR EDITOR ----
-
         ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),

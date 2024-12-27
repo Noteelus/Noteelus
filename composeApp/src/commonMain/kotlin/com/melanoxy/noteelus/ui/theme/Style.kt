@@ -13,8 +13,8 @@ object NoteeOutlinedTextFieldDefaults {
     @Composable
     fun colors(): TextFieldColors =
         OutlinedTextFieldDefaults.colors().copy(
-            focusedLabelColor = Color.Black,
-            unfocusedLabelColor = Color.Black,
+            focusedLabelColor = CoralOrangeColor,
+            unfocusedLabelColor = CoralOrangeColor,
         )
 
 }

@@ -19,6 +19,7 @@ fun main() {
 
     // Then start your composable application
     application {
+
         initKoin()
 
         Window(

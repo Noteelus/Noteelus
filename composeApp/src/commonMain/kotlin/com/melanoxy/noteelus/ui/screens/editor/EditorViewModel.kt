@@ -4,15 +4,16 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.repository.NoteRepository
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
-import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -121,6 +122,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
     private val fileStorageManager: FileStorageManager by inject()
+    private val documentFileRepository : DocumentFileRepository by inject()
 
     // ---- PRIVATE MEMBERS ----
 
@@ -532,10 +534,23 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
                 viewModelScope.launch {
                     files.forEach {
+
+                        // 1. Save file in private app space
                         fileStorageManager.saveFile(
                             fileName = it.name,
                             data = it.readBytes()
                         )
+
+                        // 2. Register the entry in DB
+
+                        documentFileRepository.createDocumentFileEntry(
+                            DocumentFileEntity(
+                                filePath = "${fileStorageManager.getStoragePath()}/${it.name}",
+                                fileName = it.name,
+                            )
+                        )
+
+
                     }
                 }
 
