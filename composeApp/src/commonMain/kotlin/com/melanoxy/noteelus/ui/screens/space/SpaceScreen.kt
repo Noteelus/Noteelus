@@ -121,9 +121,26 @@ fun SpaceScreen(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+
+            Button(
+                onClick = { onNavigateToSecond(0) },
+                modifier = Modifier
+            ) {
+                Text("Go to Editor Screen")
+            }
+
+
+            Button(
+                onClick = { onNavigateToSecond(1) },
+                modifier = Modifier
+            ) {
+                Text("Go to Notee Screen")
+            }
+
             Button(onClick = { singleFilePicker.launch() }) {
                 androidx.compose.material3.Text("Single file picker")
             }
@@ -164,6 +181,7 @@ fun SpaceScreen(
                     PhotoItem(file = it, onSaveFile = ::saveFile)
                 }
             }
+
         }
     }
 

@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import kotlinx.coroutines.launch
 
 @Composable
-public fun <Out> rememberFilePickerLauncher(
+fun <Out> rememberFilePickerLauncher(
     type: PickerType = PickerType.File(),
     mode: PickerMode<Out>,
     title: String? = null,

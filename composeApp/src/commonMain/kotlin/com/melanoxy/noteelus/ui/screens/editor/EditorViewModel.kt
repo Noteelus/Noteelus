@@ -7,10 +7,15 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.repository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
+import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
@@ -25,6 +30,7 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ManageSearch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowForward
@@ -50,9 +56,11 @@ import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -63,6 +71,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
+import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_hint_legend
+import noteelus.composeapp.generated.resources.dialog_box_text_file_supported
+import noteelus.composeapp.generated.resources.dialog_box_title_add_files
 import noteelus.composeapp.generated.resources.searchbar_option_contains
 import noteelus.composeapp.generated.resources.searchbar_option_cycle_search
 import noteelus.composeapp.generated.resources.searchbar_option_full_word
@@ -71,6 +85,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
+import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
@@ -105,8 +120,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val navigator: Navigator by inject()
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val fileStorageManager: FileStorageManager by inject()
 
     // ---- PRIVATE MEMBERS ----
+
+    private val editorEventMutableSharedFlow = MutableSharedFlow<EditorEvent>()
+    private val editorEventSharedFlow = editorEventMutableSharedFlow.asSharedFlow()
+
+    private fun emitEditorEvent(event: EditorEvent) {
+        viewModelScope.launch {
+            editorEventMutableSharedFlow.emit(event)
+        }
+    }
 
     private val editorParser = noteRepository.provideEditorParserForNote()
     private val editorTheme = noteRepository.provideEditorThemeForNote()
@@ -462,6 +487,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- SCREEN USE ----
     val editorUiState = EditorUiState(
+        editorEventSharedFlow = editorEventSharedFlow,
         noteeTabUiState = NoteeTabUiState(
             tabListStateFlow = tabListStateFlow,
             onTabClick = ::selectNoteTab,
@@ -495,8 +521,30 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ),
         editorTextFieldValueStateFlow = editorTextFieldValueStateFlow,
         toolbarItemList = MutableStateFlow(toolbarItems),
-
+        onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
         )
+
+    private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
+
+        //privatePlatformDirectory?.let {
+
+            platformFiles?.let { files ->
+
+                viewModelScope.launch {
+                    files.forEach {
+                        fileStorageManager.saveFile(
+                            fileName = it.name,
+                            data = it.readBytes()
+                        )
+                    }
+                }
+
+            }
+
+
+        //}
+
+    }
 
     private fun onNavigateToNextOrPreviousFoundItemClicked(increment: Int) {
 
@@ -742,10 +790,47 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
 
         when (toolbarItemAction) {
+
+            ToolbarItemAction.OnMediaButtonClicked -> triggerJoinFileDialogBox()
+
             else -> {
                 noteeManager.triggerNoteeSnackBar(NativeText.StringText(toolbarItemAction.toString()))
             }
         }
+
+    }
+
+    private fun triggerJoinFileDialogBox() {
+
+
+        val mediaLegendMutableStateFlow = MutableStateFlow("")
+
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = NoteeIconPack.HardDrive,
+                dialogTitleResourceId = Res.string.dialog_box_title_add_files,
+                dialogTextResourceId = Res.string.dialog_box_text_file_supported,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_add_new_files,
+                additionalButtonTextResourceId = Res.string.dialog_box_confirm_add_old_files,
+                onConfirmation = {
+
+                    if (mediaLegendMutableStateFlow.value.isEmpty()) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
+                    } else {
+                        emitEditorEvent(EditorEvent.OpenPickerFiles)
+                    }
+
+                },
+                onAdditionalButtonClicked = { /*todo: create an inner picker screen ?*/ },
+                additionalContent = {
+                    NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = mediaLegendMutableStateFlow,
+                        labelResourceId = Res.string.dialog_box_hint_legend
+                    )
+                }
+            )
+        )
 
     }
 

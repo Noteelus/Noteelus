@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -25,7 +27,7 @@ class MainActivity : ComponentActivity() {
                 appConfiguration = AppConfiguration(
                     windowSizeClass = calculateWindowSizeClass(this),
                     screenWidthInDp = configuration.screenWidthDp.dp,
-                    screenHeightInDp = configuration.screenHeightDp.dp
+                    screenHeightInDp = configuration.screenHeightDp.dp,
                 )
             )
 

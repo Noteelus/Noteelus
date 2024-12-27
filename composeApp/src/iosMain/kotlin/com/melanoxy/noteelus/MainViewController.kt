@@ -6,8 +6,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.di.initKoin
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSBundle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSSearchPathDirectory
+import platform.Foundation.NSSearchPathDomainMask
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIScreen
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalForeignApi::class)
@@ -27,11 +36,12 @@ fun MainViewController() = ComposeUIViewController(
     val widthDp = widthPoints.toFloat().dp
     val heightDp = heightPoints.toFloat().dp
 
+
     App(
         appConfiguration = AppConfiguration(
             windowSizeClass = calculateWindowSizeClass(),
             screenWidthInDp = widthDp,
-            screenHeightInDp = heightDp
+            screenHeightInDp = heightDp,
         )
     )
 }

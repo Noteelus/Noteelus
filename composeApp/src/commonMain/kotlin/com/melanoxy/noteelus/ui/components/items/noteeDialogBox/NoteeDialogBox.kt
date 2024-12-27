@@ -41,6 +41,8 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +67,7 @@ fun NoteeDialogBox(
         Card(
             modifier = Modifier
                 .wrapContentHeight()
-                .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.6f)
+                .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.9f)
                 .width(LocalAppConfiguration.current.screenWidthInDp * 0.8f),
             shape = RoundedCornerShape(CornerShapeInSize),
             elevation = CardDefaults.cardElevation(
@@ -83,7 +85,8 @@ fun NoteeDialogBox(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Top Image (if provided)
+
+                // Top Icon (if provided)
                 topCenterImageVector?.let { imageVector ->
                     Icon(
                         imageVector = imageVector,
@@ -113,7 +116,7 @@ fun NoteeDialogBox(
                     Text(
                         text = stringResource(textResource),
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = BigPadding)
+                        modifier = Modifier.padding(bottom = MediumPadding)
                     )
                 }
 
@@ -121,7 +124,7 @@ fun NoteeDialogBox(
                 additionalContent?.let { content ->
                     Box(
                         modifier = Modifier
-                            //.weight(1f)
+                            .padding(vertical = DefaultPadding)
                             .fillMaxWidth()
                     ) {
                         content()
@@ -163,9 +166,15 @@ fun NoteeDialogBox(
                     dismissTextResourceId?.let { dismissText ->
                         TextButton(
                             onClick = { onDismissRequest() },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(text = stringResource(dismissText))
+                            Text(
+                                text = stringResource(dismissText),
+                                style = NoteeStyle()
+                            )
                         }
                     }
                 }

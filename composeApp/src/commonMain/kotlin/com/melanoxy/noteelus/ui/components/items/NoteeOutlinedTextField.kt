@@ -33,8 +33,8 @@ fun NoteeOutlinedTextField(
             )
         },
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(BigPadding),
+            .fillMaxWidth(),
+            //.padding(BigPadding),
         singleLine = true,
         colors = NoteeOutlinedTextFieldDefaults.colors()
     )

@@ -148,6 +148,7 @@ actual object FileKit {
         initialDirectory: String?,
         platformSettings: FileKitPlatformSettings?,
     ): PlatformFile? = withContext(Dispatchers.IO) {
+
         suspendCoroutine { continuation ->
             // Throw exception if registry is not initialized
             val registry = registry ?: throw FileKitNotInitializedException()

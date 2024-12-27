@@ -57,6 +57,11 @@
     <string name="dialog_box_title_create_new_folder">Nouveau dossier</string>
     <string name="dialog_box_title_edit_explorer_element_name">Renommer l'élément</string>
     <string name="dialog_box_hint_rename_explorer_element">Nouveau nom</string>
+    <string name="dialog_box_title_add_files">Joindre des fichier(s)</string>
+    <string name="dialog_box_text_file_supported">Format supportés: image, audio, format brut</string>
+    <string name="dialog_box_confirm_add_new_files">Nouveaux fichier(s)</string>
+    <string name="dialog_box_confirm_add_old_files">Ancien fichier(s)</string>
+    <string name="dialog_box_hint_legend">Légende</string>
 <!-- ACTION BAR ITEMS -->
     <string name="action_item_new_note">Nouvelle note</string>
     <string name="action_item_bookmark_note">Favoris</string>

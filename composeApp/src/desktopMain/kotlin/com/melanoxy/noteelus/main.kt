@@ -8,6 +8,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import java.io.File
 
@@ -19,6 +20,7 @@ fun main() {
     // Then start your composable application
     application {
         initKoin()
+
         Window(
             onCloseRequest = ::exitApplication,
             title = "Notee",
@@ -30,7 +32,7 @@ fun main() {
                     windowSizeClass = calculateWindowSizeClass(),
                     screenWidthInDp = windowState.size.width,
                     screenHeightInDp = windowState.size.height,
-                    platformSettings = FileKitPlatformSettings(this.window)
+                    platformSettings = FileKitPlatformSettings(this.window),
                 )
             )
         }
