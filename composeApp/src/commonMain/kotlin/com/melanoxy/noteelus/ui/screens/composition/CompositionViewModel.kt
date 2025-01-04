@@ -201,7 +201,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                         editType = tagCode.parameterOne,
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
-                        val newTag = input.replace(varInfo.third, newValue.ifEmpty { "" })
+                        val newTag = input.updateVariableValue(newValue)
                         replaceTextInCurrentNote(index, newTag)
                         },
                         name = varInfo.first,
@@ -325,4 +325,11 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         )*/
 
 
+}
+
+private fun String.updateVariableValue(newValue: String): String {
+    val pattern = """(.*=\s*")(.*?)(".*$)""".toRegex() // using three capture group the middle [2] is to replace by the new updated value
+    return pattern.find(this)?.let { matchResult ->
+        matchResult.groupValues[1] + newValue + matchResult.groupValues[3]
+    } ?: this
 }
