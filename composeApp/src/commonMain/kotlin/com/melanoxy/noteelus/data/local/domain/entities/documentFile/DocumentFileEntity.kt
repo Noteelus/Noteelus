@@ -20,6 +20,8 @@ data class DocumentFileEntity(
     val id: Long = 0,
     val filePath : String,
     val fileName: String,
-    val description: String? = null,
+    val fileExtension: String,
+    val fileSize: Long?,
+    val fileDescription: String? = null,
     val uploadedInstant: Instant = Clock.System.now(),
 )

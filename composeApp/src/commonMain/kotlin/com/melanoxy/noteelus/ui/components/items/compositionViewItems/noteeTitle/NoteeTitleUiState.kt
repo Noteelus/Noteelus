@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
 
 import androidx.compose.ui.unit.TextUnit
 import com.melanoxy.noteelus.ui.theme.BigTitleTextSize

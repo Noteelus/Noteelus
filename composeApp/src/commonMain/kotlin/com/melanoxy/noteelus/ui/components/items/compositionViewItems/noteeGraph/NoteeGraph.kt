@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,10 +32,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlin.math.ceil
 import kotlin.math.floor

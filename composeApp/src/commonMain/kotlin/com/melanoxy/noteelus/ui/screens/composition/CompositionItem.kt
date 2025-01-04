@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraphUiState
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 
 sealed class CompositionItem {
 

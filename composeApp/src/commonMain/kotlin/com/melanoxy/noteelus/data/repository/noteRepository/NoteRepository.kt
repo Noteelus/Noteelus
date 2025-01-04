@@ -24,6 +24,7 @@ interface NoteRepository {
     fun setSelectedNote(noteId: Long?)
     val selectedNoteIdStateFlow: StateFlow<Long?>
     fun setCurrentEditorNoteContent(noteContent: String)
+    fun insertContentAtCursorPosition(content: String)
     fun updateCurrentTextFieldEditorNote(textFieldValue: TextFieldValue)
     fun setCurrentTextFieldEditorNote(textFieldValue: TextFieldValue)
     fun provideEditorThemeForNote(): CodeTheme

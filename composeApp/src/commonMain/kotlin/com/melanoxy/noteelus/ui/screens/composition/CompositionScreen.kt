@@ -33,11 +33,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeDivider.NoteeDivider
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraph
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeQuote.NoteeQuote
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitle
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariable
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize

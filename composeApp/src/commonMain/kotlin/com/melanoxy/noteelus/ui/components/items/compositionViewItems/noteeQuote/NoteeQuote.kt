@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeQuote
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints

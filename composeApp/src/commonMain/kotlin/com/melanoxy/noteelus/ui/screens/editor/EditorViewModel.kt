@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
+import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
@@ -51,6 +52,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -86,7 +88,6 @@ import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
-import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
@@ -125,6 +126,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val documentFileRepository : DocumentFileRepository by inject()
 
     // ---- PRIVATE MEMBERS ----
+
+    private val filesLegendMutableStateFlow = MutableStateFlow("")
 
     private val editorEventMutableSharedFlow = MutableSharedFlow<EditorEvent>()
     private val editorEventSharedFlow = editorEventMutableSharedFlow.asSharedFlow()
@@ -528,11 +531,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
 
-        //privatePlatformDirectory?.let {
-
             platformFiles?.let { files ->
 
                 viewModelScope.launch {
+
+                    val ids = mutableListOf<Pair<Long, FileType>>()
+
                     files.forEach {
 
                         // 1. Save file in private app space
@@ -542,22 +546,29 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         )
 
                         // 2. Register the entry in DB
-
-                        documentFileRepository.createDocumentFileEntry(
+                        val id = documentFileRepository.createDocumentFileEntry(
                             DocumentFileEntity(
                                 filePath = "${fileStorageManager.getStoragePath()}/${it.name}",
                                 fileName = it.name,
+                                fileExtension = it.extension,
+                                fileSize = it.getSize(),
+                                fileDescription = filesLegendMutableStateFlow.value
                             )
                         )
 
+                        // 3. add the file for later mediaTag integration
+                        ids.add(
+                            Pair(id, FileType.fromExtension(it.extension))
+                        )
 
                     }
+
+                    // 4. update note with media tags
+
+                    filesLegendMutableStateFlow.value = ""
                 }
 
             }
-
-
-        //}
 
     }
 
@@ -625,14 +636,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     )
                 }
             noteRepository.setCurrentEditorNoteContent(newText)
-            /*editorTextValueMutableStateFlow.value = oldText.copy(
-                annotatedString = parseCodeAsAnnotatedString(
-                    parser = editorParser,
-                    theme = editorTheme,
-                    lang = CodeLang.Notee,
-                    code = newText
-                )
-            )*/
 
             resetSearchOnEditor()
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
@@ -657,15 +660,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             )
 
             noteRepository.setCurrentEditorNoteContent(newText)
-           /* editorTextValueMutableStateFlow.value = oldText.copy(
-                annotatedString = parseCodeAsAnnotatedString(
-                    parser = editorParser,
-                    theme = editorTheme,
-                    lang = CodeLang.Notee,
-                    code = newText
-                )
-            )
-*/
+
             resetSearchOnEditor()
 
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
@@ -817,9 +812,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun triggerJoinFileDialogBox() {
 
-
-        val mediaLegendMutableStateFlow = MutableStateFlow("")
-
         noteeManager.triggerNoteeDialogBox(
             noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
                 topCenterImageVector = NoteeIconPack.HardDrive,
@@ -829,18 +821,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 confirmTextResourceId = Res.string.dialog_box_confirm_add_new_files,
                 additionalButtonTextResourceId = Res.string.dialog_box_confirm_add_old_files,
                 onConfirmation = {
-
-                    if (mediaLegendMutableStateFlow.value.isEmpty()) {
-                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_field_empty))
-                    } else {
                         emitEditorEvent(EditorEvent.OpenPickerFiles)
-                    }
-
                 },
                 onAdditionalButtonClicked = { /*todo: create an inner picker screen ?*/ },
                 additionalContent = {
                     NoteeOutlinedTextField(
-                        textFieldValueMutableStateFlow = mediaLegendMutableStateFlow,
+                        textFieldValueMutableStateFlow = filesLegendMutableStateFlow,
                         labelResourceId = Res.string.dialog_box_hint_legend
                     )
                 }
@@ -859,13 +845,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
 
     //Inserts symbols at specified range in text
-    /*private fun insertSymbolsAtRange(
+/*    private fun insertSymbolsAtRange(
         text: String,
         overrideSelectionMode: OverrideSelectionMode,
         noteeSyntaxType: NoteeSyntaxType,
         range: TextRange,
         parameter: String = ""
     ): String {
+
         require(range.min >= 0 && range.max <= text.length) {
             "Range indices out of bounds: min=${range.min}, max=${range.max}, text length=${text.length}"
         }

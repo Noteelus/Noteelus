@@ -83,6 +83,12 @@ class NoteRepositoryImp(
         )
     }
 
+    override fun insertContentAtCursorPosition(content: String) {
+        currentNoteContentMutableStateFlow.value = currentNoteContentStateFlow.value.copy(
+            text = currentNoteContentMutableStateFlow.value.text.substring(0, currentNoteContentMutableStateFlow.value.selection.start) + content + currentNoteContentMutableStateFlow.value.text.substring(
+                currentNoteContentMutableStateFlow.value.selection.start ))
+    }
+
 
     override fun updateCurrentTextFieldEditorNote(textFieldValue: TextFieldValue) {
         currentNoteContentMutableStateFlow.value = textFieldValue.copy(

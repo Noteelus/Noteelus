@@ -13,11 +13,11 @@ import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_KEY_TAG
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.NR_LOGIC_KEY_TITLE
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify.Companion.PR_PLAIN
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.NoteeGraphUiState
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph.toNoteeGraphItems
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleSize
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle.NoteeTitleUiState
-import com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -178,10 +178,10 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     private fun resolveTagToCompositionItem(index: Int, input: String): CompositionItem {
 
-        val tag = extractTagInfo(input)
+        val tagRawFormat = extractTagInfo(input)
 
         return when (
-            val tagCode = parseToTagCode(tag)
+            val tagCode = parseToTagCode(tagRawFormat)
         ) {
 
             is TagCode.Graph -> CompositionItem.Graph(
@@ -194,7 +194,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
             is TagCode.Variable -> {
 
-                val varInfo = getVarInfo(input)
+                val varInfo = getVariableTagParameters(input)
 
                 CompositionItem.Variable(
                     index = index, uiState = NoteeVariableUiState(
@@ -228,7 +228,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         )
     }
 
-    private fun getVarInfo(input: String): Triple<String, String, String> {
+    private fun getVariableTagParameters(input: String): Triple<String, String, String> {
         return try {
             // Remove @var-edit-str{ and } from the string
             val content = input.substringAfter("{").substringBefore("}")

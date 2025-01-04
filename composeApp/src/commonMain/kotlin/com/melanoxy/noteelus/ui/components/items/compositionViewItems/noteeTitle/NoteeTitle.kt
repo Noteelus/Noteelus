@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeTitle
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

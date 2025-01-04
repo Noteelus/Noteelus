@@ -1,7 +1,6 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeGraph
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
 import androidx.compose.ui.graphics.Color
-import com.melanoxy.noteelus.utils.generateDistinctMaterialColors
 import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
 
 data class NoteeGraphUiState(

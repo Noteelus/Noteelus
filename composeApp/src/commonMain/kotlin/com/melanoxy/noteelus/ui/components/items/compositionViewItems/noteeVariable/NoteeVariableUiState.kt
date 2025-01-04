@@ -1,4 +1,4 @@
-package com.melanoxy.noteelus.ui.components.items.composeViewItems.noteeVariable
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
 data class NoteeVariableUiState (
     val editType: String, // todo to EditType enum later

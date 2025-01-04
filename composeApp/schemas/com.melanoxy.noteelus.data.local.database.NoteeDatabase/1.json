@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "45546d4ff8b04ec8230f727d9f145274",
+    "identityHash": "ed53919f8ca40afcc29aee8da60fdac1",
     "entities": [
       {
         "tableName": "userPreferences",
@@ -243,7 +243,7 @@
       },
       {
         "tableName": "documentFile",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `filePath` TEXT NOT NULL, `fileName` TEXT NOT NULL, `description` TEXT, `uploadedInstant` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `filePath` TEXT NOT NULL, `fileName` TEXT NOT NULL, `fileExtension` TEXT NOT NULL, `fileSize` INTEGER, `fileDescription` TEXT, `uploadedInstant` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -264,8 +264,19 @@
             "notNull": true
           },
           {
-            "fieldPath": "description",
-            "columnName": "description",
+            "fieldPath": "fileExtension",
+            "columnName": "fileExtension",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "fileSize",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fileDescription",
+            "columnName": "fileDescription",
             "affinity": "TEXT"
           },
           {
@@ -285,7 +296,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '45546d4ff8b04ec8230f727d9f145274')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ed53919f8ca40afcc29aee8da60fdac1')"
     ]
   }
 }
