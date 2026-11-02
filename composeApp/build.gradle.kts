@@ -35,14 +35,14 @@ kotlin {
         val desktopMain by getting
 
         commonMain.dependencies {
-            implementation(compose.runtime)
-            //implementation(compose.foundation)
-            implementation(compose.material)
-            implementation(compose.material3)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material)
+            implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.core)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
             // DI with Koin
@@ -66,17 +66,12 @@ kotlin {
         }
 
         androidMain.dependencies {
-            implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
-            // Compose foundation
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.foundation.layout)
             //Koin
             implementation(libs.koin.android) // for context access mostly
         }
 
         desktopMain.dependencies {
-            implementation(compose.foundation)
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             // Splitpane
@@ -87,11 +82,6 @@ kotlin {
             implementation(libs.dbus.java.core)
             implementation(libs.dbus.java.transport.native.unixsocket)
         }
-
-        iosMain.dependencies{
-            implementation(compose.foundation)
-        }
-
 
     }
 }
@@ -129,7 +119,7 @@ room3 {
 }
 
 dependencies {
-    debugImplementation(compose.uiTooling)
+    debugImplementation(libs.compose.ui.tooling)
     add("kspAndroid", libs.room.compiler)
     add("kspDesktop", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)

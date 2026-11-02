@@ -6,13 +6,13 @@ android-targetSdk = "36"
 androidx-activityCompose = "1.13.0"
 androidx-lifecycle = "2.10.0"
 compose-multiplatform = "1.11.1"
+compose-material3 = "1.9.0" # what the Compose Gradle plugin pairs with Compose Multiplatform
 material-icons = "1.7.3" # no longer transitive since CMP 1.8 and pinned at 1.7.3 upstream
 androidx-compose = "1.8.0-alpha06"
 kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2" # https://insert-koin.io/docs/reference/koin-mp/kmp/
 navigation-compose = "2.9.2" #https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-navigation-routing.html#setup
-compose-foundation = "1.8.0-alpha06" # https://developer.android.com/jetpack/androidx/releases/compose-foundation?hl=fr#1.7.5
 compottie="2.2.4" # https://github.com/alexzhirkevich/compottie
 room = "3.0.3" # https://developer.android.com/kotlin/multiplatform/room
 ksp = "2.3.13" # https://kotlinlang.org/docs/ksp-quickstart.html
@@ -36,13 +36,19 @@ koin-composeVM = { module = "io.insert-koin:koin-compose-viewmodel", version.ref
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 # nav graph
 navigation-compose = { group = "org.jetbrains.androidx.navigation", name = "navigation-compose", version.ref = "navigation-compose" }
+# compose
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
+compose-material = { module = "org.jetbrains.compose.material:material", version.ref = "compose-multiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
+compose-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "compose-multiplatform" }
+compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-multiplatform" }
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
 # splitpane
-compose-splitpane = { module = "org.jetbrains.compose.components:components-splitpane-desktop", version.ref = "compose-multiplatform" }
+compose-splitpane = { module = "org.jetbrains.compose.components:components-splitpane", version.ref = "compose-multiplatform" }
 # material icons
 compose-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "material-icons" }
-# compose fondation
-compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose-foundation" }
-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "compose-foundation" }
 # compottie (lottie) animation
 compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "compottie" }
 # room
