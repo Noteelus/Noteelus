@@ -4,8 +4,6 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
@@ -15,7 +13,6 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 
 class MainActivity : ComponentActivity() {
-    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -25,7 +22,6 @@ class MainActivity : ComponentActivity() {
 
             App(
                 appConfiguration = AppConfiguration(
-                    windowSizeClass = calculateWindowSizeClass(this),
                     screenWidthInDp = configuration.screenWidthDp.dp,
                     screenHeightInDp = configuration.screenHeightDp.dp,
                 )

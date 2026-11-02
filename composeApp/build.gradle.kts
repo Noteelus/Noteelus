@@ -51,8 +51,6 @@ kotlin {
             implementation(libs.koin.composeVM)
             // Navgraph
             implementation(libs.navigation.compose)
-            // Window size class
-            implementation(libs.compose.material3.window.size)
             // Compottie (lottie)
             implementation(libs.compottie)
             //Room
