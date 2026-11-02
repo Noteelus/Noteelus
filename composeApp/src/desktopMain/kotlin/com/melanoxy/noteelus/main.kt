@@ -1,7 +1,5 @@
 package com.melanoxy.noteelus
 
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -12,7 +10,6 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import java.io.File
 
-@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 fun main() {
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()
@@ -30,7 +27,6 @@ fun main() {
 
             App(
                 appConfiguration = AppConfiguration(
-                    windowSizeClass = calculateWindowSizeClass(),
                     screenWidthInDp = windowState.size.width,
                     screenHeightInDp = windowState.size.height,
                     platformSettings = FileKitPlatformSettings(this.window),
