@@ -18,6 +18,7 @@ private annotation class TreeMarker
 
 @Immutable
 @TreeMarker
+@ConsistentCopyVisibility
 data class TreeScope internal constructor(
     val depth: Int,
     internal val isExpanded: Boolean = false,

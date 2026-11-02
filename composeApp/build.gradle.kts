@@ -13,6 +13,10 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     android {
         namespace = "com.melanoxy.noteelus.composeapp"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -38,7 +42,7 @@ kotlin {
     jvm("desktop")
     
     sourceSets {
-        val desktopMain by getting
+        val desktopMain = getByName("desktopMain")
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -64,8 +68,6 @@ kotlin {
             //Room
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
-            //Date time
-            implementation(libs.kotlinx.datetime)
             //kotkinx serialization
             implementation(libs.kotlinx.serialization.json)
             // coil
