@@ -1,18 +1,18 @@
 package com.melanoxy.noteelus.data.local.domain.entities.documentFile
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-import androidx.room.TypeConverters
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.data.local.database.converters.ColorConverter
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 const val DOCUMENT_FILE_TABLE_NAME = "documentFile"
 const val DOCUMENT_FILE_ID_ALIAS_FK = "documentFileId"
 
 @Entity(tableName =  DOCUMENT_FILE_TABLE_NAME)
-@TypeConverters(
+@ColumnTypeConverters(
     InstantConverter::class
 )
 data class DocumentFileEntity(

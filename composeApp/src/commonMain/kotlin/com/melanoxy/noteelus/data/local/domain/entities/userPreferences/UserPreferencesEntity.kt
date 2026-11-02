@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.local.domain.entities.userPreferences
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-import androidx.room.TypeConverters
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.Platform
 import com.melanoxy.noteelus.data.local.database.converters.PlatformConverter
 
@@ -10,7 +10,7 @@ const val USER_PREFERENCES_TABLE_NAME = "userPreferences"
 const val USER_PREFERENCES_ID_ALIAS_FK = "userPreferencesId"
 
 @Entity(tableName = USER_PREFERENCES_TABLE_NAME)
-@TypeConverters(
+@ColumnTypeConverters(
     PlatformConverter::class
 )
 data class UserPreferencesEntity (

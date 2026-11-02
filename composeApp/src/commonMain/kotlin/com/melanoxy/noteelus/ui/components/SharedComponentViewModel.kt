@@ -58,7 +58,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
 import noteelus.composeapp.generated.resources.action_item_download_folder

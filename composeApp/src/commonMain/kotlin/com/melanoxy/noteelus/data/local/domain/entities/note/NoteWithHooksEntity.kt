@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus.data.local.domain.entities.note
 
-import androidx.room.Embedded
-import androidx.room.Relation
+import androidx.room3.Embedded
+import androidx.room3.Relation
 import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.ui.components.fileTree.HookElement
@@ -11,8 +11,8 @@ data class NoteWithHooksEntity(
     @Embedded
     val noteEntity: NoteEntity,
     @Relation(
-        parentColumn = "id",
-        entityColumn = NOTE_ID_ALIAS_FK
+        parentColumns = ["id"],
+        entityColumns = [NOTE_ID_ALIAS_FK]
     )
     val hooksEntity: List<HookEntity>,
 )

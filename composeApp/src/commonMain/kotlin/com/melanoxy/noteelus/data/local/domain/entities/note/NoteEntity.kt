@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.local.domain.entities.note
 
-import androidx.room.ColumnInfo
-import androidx.room.Entity
-import androidx.room.ForeignKey
-import androidx.room.PrimaryKey
-import androidx.room.TypeConverters
+import androidx.room3.ColumnInfo
+import androidx.room3.Entity
+import androidx.room3.ForeignKey
+import androidx.room3.PrimaryKey
+import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_ID_ALIAS_FK
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 const val NOTE_TABLE_NAME = "note"
 const val NOTE_ID_ALIAS_FK = "noteId"
@@ -24,7 +24,7 @@ const val NOTE_ID_ALIAS_FK = "noteId"
         ),
     ],
 )
-@TypeConverters(
+@ColumnTypeConverters(
     InstantConverter::class
 )
 data class NoteEntity(

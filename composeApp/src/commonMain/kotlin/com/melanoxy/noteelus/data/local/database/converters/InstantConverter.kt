@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.data.local.database.converters
 
-import androidx.room.TypeConverter
-import kotlinx.datetime.Instant
+import androidx.room3.ColumnTypeConverter
+import kotlin.time.Instant
 
 class InstantConverter {
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTimestamp(instant: Instant): Long {
         return instant.toEpochMilliseconds()
     }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toTimestamp(value: Long): Instant {
         return Instant.fromEpochMilliseconds(value)
     }
