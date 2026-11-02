@@ -29,7 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.KoinContext
-import org.koin.compose.LocalKoinScope
+import org.koin.compose.currentKoinScope
 
 private lateinit var snackbarHostState: SnackbarHostState
 private lateinit var noteeDialogBoxState: MutableState<NoteeDialogBoxStateItem?>
@@ -46,12 +46,12 @@ fun App(
         ) {
 
             // ---- DI -----
-            val navigator = LocalKoinScope.current.get<Navigator>()
-            val noteeManager = LocalKoinScope.current.get<NoteeManager>()
-            val getUserPreferencesUseCase = LocalKoinScope.current.get<GetUserPreferencesUseCase>()
+            val navigator = currentKoinScope().get<Navigator>()
+            val noteeManager = currentKoinScope().get<NoteeManager>()
+            val getUserPreferencesUseCase = currentKoinScope().get<GetUserPreferencesUseCase>()
             val upsertUserPreferencesUseCase =
-                LocalKoinScope.current.get<UpsertUserPreferencesUseCase>()
-            val noteRepository = LocalKoinScope.current.get<NoteRepository>()
+                currentKoinScope().get<UpsertUserPreferencesUseCase>()
+            val noteRepository = currentKoinScope().get<NoteRepository>()
 
 
             LaunchedEffect(Unit) {
