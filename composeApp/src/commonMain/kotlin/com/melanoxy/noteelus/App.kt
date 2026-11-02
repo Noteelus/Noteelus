@@ -28,7 +28,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.koin.compose.KoinContext
 import org.koin.compose.currentKoinScope
 
 private lateinit var snackbarHostState: SnackbarHostState
@@ -39,113 +38,109 @@ fun App(
     appConfiguration: AppConfiguration
 ) {
 
-    KoinContext {
+    CompositionLocalProvider(
+        LocalAppConfiguration provides appConfiguration
+    ) {
 
-        CompositionLocalProvider(
-            LocalAppConfiguration provides appConfiguration
+        // ---- DI -----
+        val navigator = currentKoinScope().get<Navigator>()
+        val noteeManager = currentKoinScope().get<NoteeManager>()
+        val getUserPreferencesUseCase = currentKoinScope().get<GetUserPreferencesUseCase>()
+        val upsertUserPreferencesUseCase =
+            currentKoinScope().get<UpsertUserPreferencesUseCase>()
+        val noteRepository = currentKoinScope().get<NoteRepository>()
+
+
+        LaunchedEffect(Unit) {
+            initUserPreferences(
+                getUserPreferencesUseCase,
+                noteeManager,
+                upsertUserPreferencesUseCase,
+                noteRepository
+            )
+        }
+
+        snackbarHostState = remember { SnackbarHostState() }
+        noteeDialogBoxState = remember { mutableStateOf(null) }
+
+        // ---- GLOBAL EVENTS ----
+
+        val coroutineScope = rememberCoroutineScope()
+
+        ObserveAsEvents(
+            flow = noteeManager.eventFlow, snackbarHostState
+        ) { noteeEvent ->
+
+            observeEvent(noteeEvent, coroutineScope)
+        }
+
+        // ---- SYSTEM DARK MODE OR LIGHT MODE ? ----
+        val isSystemOnDarkMode = isSystemInDarkTheme()
+        noteeManager.setIsPlatformInDarkMode(isSystemOnDarkMode)
+
+        NoteeTheme(
+            darkTheme = isSystemOnDarkMode
         ) {
 
-            // ---- DI -----
-            val navigator = currentKoinScope().get<Navigator>()
-            val noteeManager = currentKoinScope().get<NoteeManager>()
-            val getUserPreferencesUseCase = currentKoinScope().get<GetUserPreferencesUseCase>()
-            val upsertUserPreferencesUseCase =
-                currentKoinScope().get<UpsertUserPreferencesUseCase>()
-            val noteRepository = currentKoinScope().get<NoteRepository>()
+            noteeManager.setSnackbarHostState(snackbarHostState)
 
+            Scaffold(
+                modifier = Modifier,
+                backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.fillMaxSize(),
+                        snackbar = { snackBarData ->
+                            NoteeSnackbar(snackBarData)
+                        })
+                },
 
-            LaunchedEffect(Unit) {
-                initUserPreferences(
-                    getUserPreferencesUseCase,
-                    noteeManager,
-                    upsertUserPreferencesUseCase,
-                    noteRepository
+                ) { contentPadding ->
+
+                AppNavigation(
+                    modifier = Modifier.padding(contentPadding)
+                        .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
+                    navigator = navigator
                 )
-            }
 
-            snackbarHostState = remember { SnackbarHostState() }
-            noteeDialogBoxState = remember { mutableStateOf(null) }
+                noteeDialogBoxState.value?.let {
+                    NoteeDialogBox(
+                        topCenterImageVector = it.topCenterImageVector,
+                        dialogTitleResourceId = it.dialogTitleResourceId,
+                        dialogTextResourceId = it.dialogTextResourceId,
+                        dismissTextResourceId = it.dismissTextResourceId,
+                        onDismissRequest = {
+                            coroutineScope.launch {
+                                it.onDismissRequest()
+                            }
+                            noteeDialogBoxState.value = null
 
-            // ---- GLOBAL EVENTS ----
+                        },
+                        confirmTextResourceId = it.confirmTextResourceId,
+                        onConfirmation = {
+                            coroutineScope.launch {
+                                it.onConfirmation()
+                            }
+                            noteeDialogBoxState.value = null
 
-            val coroutineScope = rememberCoroutineScope()
+                        },
+                        additionalButtonTextResourceId = it.additionalButtonTextResourceId,
+                        onAdditionalButtonClicked = {
+                            coroutineScope.launch {
+                                it.onAdditionalButtonClicked()
+                            }
+                            noteeDialogBoxState.value = null
 
-            ObserveAsEvents(
-                flow = noteeManager.eventFlow, snackbarHostState
-            ) { noteeEvent ->
-
-                observeEvent(noteeEvent, coroutineScope)
-            }
-
-            // ---- SYSTEM DARK MODE OR LIGHT MODE ? ----
-            val isSystemOnDarkMode = isSystemInDarkTheme()
-            noteeManager.setIsPlatformInDarkMode(isSystemOnDarkMode)
-
-            NoteeTheme(
-                darkTheme = isSystemOnDarkMode
-            ) {
-
-                noteeManager.setSnackbarHostState(snackbarHostState)
-
-                Scaffold(
-                    modifier = Modifier,
-                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                    snackbarHost = {
-                        SnackbarHost(
-                            hostState = snackbarHostState,
-                            modifier = Modifier.fillMaxSize(),
-                            snackbar = { snackBarData ->
-                                NoteeSnackbar(snackBarData)
-                            })
-                    },
-
-                    ) { contentPadding ->
-
-                    AppNavigation(
-                        modifier = Modifier.padding(contentPadding)
-                            .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
-                        navigator = navigator
+                        },
+                        additionalContent = it.additionalContent
                     )
-
-                    noteeDialogBoxState.value?.let {
-                        NoteeDialogBox(
-                            topCenterImageVector = it.topCenterImageVector,
-                            dialogTitleResourceId = it.dialogTitleResourceId,
-                            dialogTextResourceId = it.dialogTextResourceId,
-                            dismissTextResourceId = it.dismissTextResourceId,
-                            onDismissRequest = {
-                                coroutineScope.launch {
-                                    it.onDismissRequest()
-                                }
-                                noteeDialogBoxState.value = null
-
-                            },
-                            confirmTextResourceId = it.confirmTextResourceId,
-                            onConfirmation = {
-                                coroutineScope.launch {
-                                    it.onConfirmation()
-                                }
-                                noteeDialogBoxState.value = null
-
-                            },
-                            additionalButtonTextResourceId = it.additionalButtonTextResourceId,
-                            onAdditionalButtonClicked = {
-                                coroutineScope.launch {
-                                    it.onAdditionalButtonClicked()
-                                }
-                                noteeDialogBoxState.value = null
-
-                            },
-                            additionalContent = it.additionalContent
-                        )
-                    }
-
                 }
 
             }
 
-
         }
+
 
     }
 

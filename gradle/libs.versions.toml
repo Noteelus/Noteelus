@@ -16,7 +16,6 @@ compottie="2.3.3" # https://github.com/alexzhirkevich/compottie
 room = "3.0.3" # https://developer.android.com/kotlin/multiplatform/room
 ksp = "2.3.13" # https://kotlinlang.org/docs/ksp-quickstart.html
 sqlite = "2.7.1"
-kotlinx-datetime = "0.8.0" # https://github.com/Kotlin/kotlinx-datetime?tab=readme-ov-file#using-in-your-projects
 kotlinxSerialization = "1.12.0" # https://github.com/Kotlin/kotlinx.serialization
 dbus-java = "5.2.2"
 jna = "5.19.1"
@@ -55,8 +54,6 @@ compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "comp
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
-# datetime
-kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 # kotlinx (Json)
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 # dbus
