@@ -8,7 +8,6 @@ androidx-lifecycle = "2.10.0"
 compose-multiplatform = "1.11.1"
 compose-material3 = "1.9.0" # what the Compose Gradle plugin pairs with Compose Multiplatform
 material-icons = "1.7.3" # no longer transitive since CMP 1.8 and pinned at 1.7.3 upstream
-androidx-compose = "1.8.0-alpha06"
 kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
 koin = "4.2.2" # https://insert-koin.io/docs/reference/koin-mp/kmp/
@@ -67,7 +66,6 @@ jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 # coil
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
-coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
