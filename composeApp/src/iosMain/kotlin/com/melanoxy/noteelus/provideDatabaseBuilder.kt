@@ -1,7 +1,7 @@
 package com.melanoxy.noteelus
 
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import kotlinx.cinterop.ExperimentalForeignApi

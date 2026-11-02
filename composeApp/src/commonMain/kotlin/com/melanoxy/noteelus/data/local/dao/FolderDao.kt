@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.data.local.dao
 
-import androidx.room.Dao
-import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.Query
+import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import kotlinx.coroutines.flow.Flow

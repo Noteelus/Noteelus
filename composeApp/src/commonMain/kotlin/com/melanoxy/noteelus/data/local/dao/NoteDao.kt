@@ -1,9 +1,9 @@
 package com.melanoxy.noteelus.data.local.dao
 
-import androidx.room.Dao
-import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity

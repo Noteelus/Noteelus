@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import org.jetbrains.compose.resources.StringResource
@@ -50,7 +49,7 @@ fun NoteeTooltip(
                         containerColor = backgroundColor,
                     ),
                     shape = TooltipDefaults.plainTooltipContainerShape,
-                    caretSize = if(isWithCaret) TooltipDefaults.caretSize else  DpSize.Unspecified,
+                    caretShape = if(isWithCaret) TooltipDefaults.caretShape() else null,
                 ) {
 
                     Text(

@@ -4,19 +4,20 @@ android-compileSdk = "36"
 android-minSdk = "26"
 android-targetSdk = "36"
 androidx-activityCompose = "1.9.3"
-androidx-lifecycle = "2.8.4"
-compose-multiplatform = "1.7.1"
+androidx-lifecycle = "2.10.0"
+compose-multiplatform = "1.11.1"
+material-icons = "1.7.3" # no longer transitive since CMP 1.8 and pinned at 1.7.3 upstream
 androidx-compose = "1.8.0-alpha06"
-kotlin = "2.1.0"
+kotlin = "2.4.21"
 kotlinx-coroutines = "1.9.0"
 koin = "4.0.0" # https://insert-koin.io/docs/reference/koin-mp/kmp/
-navigation-compose = "2.7.0-alpha07" #https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-navigation-routing.html#setup
+navigation-compose = "2.9.2" #https://www.jetbrains.com/help/kotlin-multiplatform-dev/compose-navigation-routing.html#setup
 compose-foundation = "1.8.0-alpha06" # https://developer.android.com/jetpack/androidx/releases/compose-foundation?hl=fr#1.7.5
 compottie="2.0.0-rc02" # https://github.com/alexzhirkevich/compottie
-room = "2.7.0-alpha11" # https://developer.android.com/kotlin/multiplatform/room
-ksp = "2.1.0-1.0.29" # https://kotlinlang.org/docs/ksp-quickstart.html
-sqlite = "2.5.0-SNAPSHOT"
-kotlinx-datetime = "0.6.1" # https://github.com/Kotlin/kotlinx-datetime?tab=readme-ov-file#using-in-your-projects
+room = "3.0.3" # https://developer.android.com/kotlin/multiplatform/room
+ksp = "2.3.13" # https://kotlinlang.org/docs/ksp-quickstart.html
+sqlite = "2.7.1"
+kotlinx-datetime = "0.8.0" # https://github.com/Kotlin/kotlinx-datetime?tab=readme-ov-file#using-in-your-projects
 kotlinxSerialization = "1.7.3" # https://github.com/Kotlin/kotlinx.serialization
 dbus-java = "5.1.0"
 jna = "5.15.0"
@@ -37,15 +38,16 @@ koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 navigation-compose = { group = "org.jetbrains.androidx.navigation", name = "navigation-compose", version.ref = "navigation-compose" }
 # splitpane
 compose-splitpane = { module = "org.jetbrains.compose.components:components-splitpane-desktop", version.ref = "compose-multiplatform" }
+# material icons
+compose-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "material-icons" }
 # compose fondation
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation", version.ref = "compose-foundation" }
 compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "compose-foundation" }
 # compottie (lottie) animation
 compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "compottie" }
 # room
-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" } # for kmp
-room-runtime-android = { module = "androidx.room:room-runtime-android", version.ref = "room" } # for android
-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 # datetime
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
@@ -68,5 +70,5 @@ composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose-mu
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-room = { id = "androidx.room", version.ref = "room" }
+room = { id = "androidx.room3", version.ref = "room" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
