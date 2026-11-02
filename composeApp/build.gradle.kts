@@ -45,6 +45,8 @@ kotlin {
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtime.compose)
+            // Coroutines
+            implementation(libs.kotlinx.coroutines.core)
             // DI with Koin
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
