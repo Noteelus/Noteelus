@@ -94,6 +94,7 @@ class EditorTestApp : AutoCloseable {
     // ---- WHAT THE TESTS SEE ----
 
     val editorText get() = editorState.textFieldValue.text
+    val cursor get() = editorState.textFieldValue.selection.start
     val openNoteId get() = editorState.noteId
     val selectedFolderId get() = editorState.folderId
     val openVariable

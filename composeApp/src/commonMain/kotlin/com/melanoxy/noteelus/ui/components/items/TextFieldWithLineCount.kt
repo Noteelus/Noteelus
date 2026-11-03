@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +67,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TextFieldWithLineCount(
     modifier: Modifier = Modifier,
+    bufferId: Long,
     textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit
@@ -229,61 +231,64 @@ fun TextFieldWithLineCount(
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
 
-                BasicTextField(
-                    modifier = Modifier
-                        .drawBehind {
-                            val yOffset = currentLine * lineHeight
-                            drawRect(
-                                color = onBackgroundColor.copy(alpha = 0.02f),
-                                topLeft = Offset(0f, yOffset),
-                                size = Size(size.width, lineHeight)
-                            )
-                            drawRoundRect(
-                                color = accentColor,
-                                topLeft = Offset(0f, yOffset),
-                                size = Size(6f, lineHeight),
-                                cornerRadius = CornerRadius(2f, 2f)
-                            )
-                            drawRoundRect(
-                                color = surfaceColor,
-                                topLeft = Offset((lineNumberMetrics.width + MaxPadding).toPx(), yOffset),
-                                size = Size(size.width -(lineNumberMetrics.width + MaxPadding).toPx(), lineHeight),
-                                style = Stroke(width = 1f),
-                                cornerRadius = CornerRadius(4f, 4f)
-                            )
-                        }
-                        .fillMaxSize()
-                        .padding(start = lineNumberMetrics.width + MaxPadding),
-                    value = textFieldValue,
-                    onValueChange = onValueChange,
-                    textStyle = EditorStyle(),
-                    onTextLayout = { result ->
-                        if (result.lineCount > 0) {
-                            setLineCount(result.lineCount)
-                            setLineHeight(result.multiParagraph.height / result.lineCount)
-                            textLayoutResultState.value = result
-                            val cursorPosition = textFieldValue.selection.start
-                            setCurrentLine(result.getLineForOffset(cursorPosition))
-                            val isNearBottom = currentLine >= result.lineCount - 3
-                            if (isNearBottom) {
-                                scope.launch {
-                                    scrollState.animateScrollTo(scrollState.maxValue)
+                // The undo history lives in the field: a new one for each note, undo stays in its note
+                key(bufferId) {
+                    BasicTextField(
+                        modifier = Modifier
+                            .drawBehind {
+                                val yOffset = currentLine * lineHeight
+                                drawRect(
+                                    color = onBackgroundColor.copy(alpha = 0.02f),
+                                    topLeft = Offset(0f, yOffset),
+                                    size = Size(size.width, lineHeight)
+                                )
+                                drawRoundRect(
+                                    color = accentColor,
+                                    topLeft = Offset(0f, yOffset),
+                                    size = Size(6f, lineHeight),
+                                    cornerRadius = CornerRadius(2f, 2f)
+                                )
+                                drawRoundRect(
+                                    color = surfaceColor,
+                                    topLeft = Offset((lineNumberMetrics.width + MaxPadding).toPx(), yOffset),
+                                    size = Size(size.width -(lineNumberMetrics.width + MaxPadding).toPx(), lineHeight),
+                                    style = Stroke(width = 1f),
+                                    cornerRadius = CornerRadius(4f, 4f)
+                                )
+                            }
+                            .fillMaxSize()
+                            .padding(start = lineNumberMetrics.width + MaxPadding),
+                        value = textFieldValue,
+                        onValueChange = onValueChange,
+                        textStyle = EditorStyle(),
+                        onTextLayout = { result ->
+                            if (result.lineCount > 0) {
+                                setLineCount(result.lineCount)
+                                setLineHeight(result.multiParagraph.height / result.lineCount)
+                                textLayoutResultState.value = result
+                                val cursorPosition = textFieldValue.selection.start
+                                setCurrentLine(result.getLineForOffset(cursorPosition))
+                                val isNearBottom = currentLine >= result.lineCount - 3
+                                if (isNearBottom) {
+                                    scope.launch {
+                                        scrollState.animateScrollTo(scrollState.maxValue)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    cursorBrush = SolidColor(accentColor),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            // Handle done action
-                        }
-                    ),
-                    visualTransformation = VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Text
-                    ),
-                )
+                        },
+                        cursorBrush = SolidColor(accentColor),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                // Handle done action
+                            }
+                        ),
+                        visualTransformation = VisualTransformation.None,
+                        keyboardOptions = KeyboardOptions(
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Text
+                        ),
+                    )
+                }
             }
         }
 
