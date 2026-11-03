@@ -18,8 +18,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-private const val EDITOR_FIRST_LINE_X = 300f
-private const val EDITOR_FIRST_LINE_Y = 38f
+internal const val EDITOR_FIRST_LINE_X = 300f
+internal const val EDITOR_FIRST_LINE_Y = 38f
 
 // What only exists inside the text field, like the undo history, takes the real editor screen
 // with real key events.
