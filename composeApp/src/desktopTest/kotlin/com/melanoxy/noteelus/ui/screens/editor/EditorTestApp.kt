@@ -159,6 +159,7 @@ class EditorTestApp(
     val selection get() = editorState.textFieldValue.selection
     val searchCounter get() = searchCounterFlow.value
     val openNoteId get() = editorState.noteId
+    val bufferId get() = editorState.bufferId
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
     val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>().firstOrNull()
