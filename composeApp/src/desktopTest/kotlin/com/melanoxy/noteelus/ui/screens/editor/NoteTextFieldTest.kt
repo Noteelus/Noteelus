@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -19,6 +20,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 internal const val EDITOR_FIRST_LINE_X = 300f
 internal const val EDITOR_FIRST_LINE_Y = 38f
@@ -318,6 +320,26 @@ class NoteTextFieldTest {
         app.settle()
 
         assertEquals(TextRange("alpha text".length), screen.focusedFieldSelection)
+    }
+
+    // The editor only gives up its own focus: the search bar keeps its own when its keyboard closes
+    @Test
+    fun closingTheKeyboardOfTheSearchBarLeavesItTheFocus() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+
+        // The search bar takes the focus as it shows
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.waitUntil("the search bar has the focus") { screen.focusedFieldSelection != null }
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
+        app.ui { isSoftKeyboardOpen = false }
+        app.settle()
+
+        assertTrue(screen.focusedFieldSelection != null, "The search bar lost the focus with its keyboard")
     }
 
     // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
