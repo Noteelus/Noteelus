@@ -25,12 +25,16 @@ import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
@@ -40,7 +44,10 @@ import noteelus.composeapp.generated.resources.window_control_button_maximize_mi
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-class CompositionViewModel : ViewModel(), KoinComponent {
+class CompositionViewModel(
+    // How a note is read into its parts, for a test to slow it down
+    private val parseNote: (String) -> List<NoteeBlock> = ::parseNoteeBlocks
+) : ViewModel(), KoinComponent {
 
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
@@ -93,13 +100,17 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     }
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
-            .map { editorState ->
-                compositionItemsOf(bufferId = editorState.bufferId, text = editorState.textFieldValue.text)
+            // Off the main thread, so that the editor never waits for it. A newer text cancels the
+            // parse of an older one: a parse that ends late can never replace a newer one
+            .mapLatest { editorState ->
+                withContext(Dispatchers.Default) {
+                    compositionItemsOf(bufferId = editorState.bufferId, text = editorState.textFieldValue.text)
+                }
             }
             //.distinctUntilChanged() // Only emit if the result actually changed
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
@@ -132,7 +143,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         val partsOfKind = mutableMapOf<String, Int>()
 
         // Blank lines keep the other parts apart, they are not shown
-        parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.map { block ->
+        parseNote(text).filter { it !is NoteeBlock.Blank }.map { block ->
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
