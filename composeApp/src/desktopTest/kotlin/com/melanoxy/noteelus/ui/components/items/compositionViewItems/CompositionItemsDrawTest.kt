@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
@@ -144,5 +145,14 @@ class CompositionItemsDrawTest {
 
         val reason = runBlocking { getString(Res.string.composition_error_unknown_file_type) }
         assertEquals(listOf(" Before", "@media-xyz{\"a\"}", reason, " after"), texts)
+    }
+
+    @Test
+    fun aCodeBlockIsDrawnAsTyped() {
+        val code = "fun main() {\n    println(\"} # |\")\n}"
+
+        val texts = assertDraws("a code block") { NoteeCode(code = code) }
+
+        assertEquals(listOf(code), texts)
     }
 }

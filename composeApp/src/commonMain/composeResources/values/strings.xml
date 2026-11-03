@@ -98,4 +98,5 @@
 <!-- COMPOSITION ERRORS -->
     <string name="composition_error_cannot_show">This part cannot be shown</string>
     <string name="composition_error_unknown_file_type">Unknown file type</string>
+    <string name="composition_error_unclosed_tag">This tag is missing the } that closes it</string>
 </resources>

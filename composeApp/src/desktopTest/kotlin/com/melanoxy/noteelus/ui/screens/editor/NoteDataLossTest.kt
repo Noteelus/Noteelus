@@ -299,7 +299,8 @@ class NoteDataLossTest {
 
     @Test
     fun loss10_anEmojiInsideAndAfterAVariableSurvivesAKeystroke() = runBlocking {
-        val after = " \uD83C\uDDEB\uD83C\uDDF7 the end"
+        // A tag is a field only alone on its line
+        val after = "\n\uD83C\uDDEB\uD83C\uDDF7 the end"
         val (folder, notes) = app.folder("Folder", "Note" to "@var-edit-str{\"\uD83D\uDE00\";age=\"4\uD83D\uDE002\"}$after")
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "4\uD83D\uDE002" }
@@ -316,7 +317,7 @@ class NoteDataLossTest {
         app.waitForEditorText(notes[0].content)
 
         app.waitUntil("the title is rendered") {
-            app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title } == listOf(" Title")
+            app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title } == listOf("Title")
         }
     }
 
