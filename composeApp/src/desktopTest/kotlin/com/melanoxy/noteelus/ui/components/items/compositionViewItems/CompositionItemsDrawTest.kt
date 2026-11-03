@@ -6,15 +6,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
@@ -31,24 +38,32 @@ import noteelus.composeapp.generated.resources.composition_error_unknown_file_ty
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.thread
 import kotlin.math.nextUp
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // What the view model hands to the rendered pane is drawn by these composables, where nothing can
 // catch a crash: they must draw whatever the note holds, and in a bounded time
 class CompositionItemsDrawTest {
 
     // Draws the content once, on a thread of its own: a draw that never ends fails the test instead
-    // of hanging it, and a crash while composing or drawing reaches the test. Gives the texts drawn
-    private fun assertDraws(what: String, content: @Composable () -> Unit): List<String> {
+    // of hanging it, and a crash while composing or drawing reaches the test. Gives the texts drawn,
+    // and hands the scene and its pixels to inspect
+    private fun assertDraws(
+        what: String,
+        width: Int = 800,
+        inspect: (ImageComposeScene, PixelMap) -> Unit = { _, _ -> },
+        content: @Composable () -> Unit,
+    ): List<String> {
         var texts = emptyList<String>()
         var failure: Throwable? = null
         val worker = thread(isDaemon = true) {
             try {
-                val scene = ImageComposeScene(width = 800, height = 600, density = Density(1f), content = content)
+                val scene = ImageComposeScene(width = width, height = 600, density = Density(1f), content = content)
                 try {
-                    scene.render()
+                    inspect(scene, scene.render().toComposeImageBitmap().toPixelMap())
                     texts = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
                 } finally {
                     scene.close()
@@ -66,6 +81,54 @@ class CompositionItemsDrawTest {
     private fun textsOf(node: SemanticsNode): List<String> =
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             node.children.flatMap { textsOf(it) }
+
+    private fun nodesOf(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap { nodesOf(it) }
+
+    // The ink of the labels under a graph, in runs of columns, left to right: one run per label, or
+    // one for two labels that run into each other. They are the lowest text of the graph's canvas,
+    // 300 px high under its title
+    private fun xLabelRuns(scene: ImageComposeScene, pixels: PixelMap, title: String): List<IntRange> {
+        val canvasTop = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+            .first { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == title } }
+            .boundsInRoot.bottom.roundToInt()
+        // The scene has no background: ink is a dark pixel that is not transparent
+        fun isInk(x: Int, y: Int) = pixels[x, y].let { it.alpha > 0.5f && it.red < 0.4f && it.green < 0.4f && it.blue < 0.4f }
+        fun hasInk(y: Int) = (0 until pixels.width).any { x -> isInk(x, y) }
+
+        // From the bottom of the canvas up, the first rows with ink are the labels, up to a blank row
+        val rows = (canvasTop until canvasTop + 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
+        val columns = (0 until pixels.width).filter { x -> rows.any { y -> isInk(x, y) } }
+
+        // Ink a few columns apart is one label: the space between two of its letters
+        val runs = mutableListOf<IntRange>()
+        columns.forEach { x ->
+            if (runs.isNotEmpty() && x - runs.last().last <= 3) runs[runs.lastIndex] = runs.last().first..x
+            else runs += x..x
+        }
+        return runs
+    }
+
+    // Whatever the width, no two labels under the graph of the tag run into each other: no run of
+    // their ink is wider than the widest of them
+    private fun assertLabelsStandApart(what: String, tag: String, labels: List<String>) {
+        val uiState = NoteeGraphUiState(title = what, graphType = "xy", graphItems = tag.toNoteeGraphItems())
+
+        listOf(800, 400).forEach { width ->
+            var widestLabel = 0
+            var runs = emptyList<IntRange>()
+            assertDraws("a graph of $what, $width px wide", width, inspect = { scene, pixels -> runs = xLabelRuns(scene, pixels, what) }) {
+                val textMeasurer = rememberTextMeasurer()
+                widestLabel = labels.maxOf { textMeasurer.measure(it, TextStyle(fontSize = 12.sp)).size.width }
+                NoteeGraph(noteeGraphUiState = uiState)
+            }
+
+            assertTrue(runs.size >= 2, "Labels under the graph of $what, $width px wide: $runs")
+            assertTrue(
+                runs.all { it.last - it.first < widestLabel },
+                "Two labels run into each other under the graph of $what, $width px wide: $runs, a label is at most $widestLabel px"
+            )
+        }
+    }
 
     private fun assertGraphDraws(what: String, vararg series: Pair<List<Double>, List<Double>>) {
         val uiState = NoteeGraphUiState(
@@ -88,6 +151,33 @@ class CompositionItemsDrawTest {
     @Test
     fun aGraphOfDayNumbersIsDrawn() {
         assertGraphDraws("day numbers", listOf(20240101.0, 20240102.0, 20240103.0) to listOf(1.0, 3.0, 2.0))
+    }
+
+    @Test
+    fun theLabelsOfDayNumbersStandApart() {
+        assertLabelsStandApart(
+            "day numbers",
+            "@graph-xy{\"day numbers\"; \"d\" = \"\"=[20240101, 20240102, 20240103, 20240104, 20240105] & \"\"=[1, 3, 2, 5, 4]}",
+            labels = (2 * 20240101..2 * 20240105).map { "${it / 2}.${it % 2 * 5}" }
+        )
+    }
+
+    @Test
+    fun theLabelsOfAStepOfFiveHundredthsStandApart() {
+        assertLabelsStandApart(
+            "a 0.05 step",
+            "@graph-xy{\"a 0.05 step\"; \"s\" = \"\"=[0, 0.1, 0.2, 0.3, 0.4] & \"\"=[0.3, 0.1, 0.4, 0.2, 0.25]}",
+            labels = (0..40 step 5).map { "0.${it.toString().padStart(2, '0')}" }
+        )
+    }
+
+    @Test
+    fun theLabelsOfBillionsStandApart() {
+        assertLabelsStandApart(
+            "billions",
+            "@graph-xy{\"billions\"; \"b\" = \"\"=[0, 1000000000, 2000000000, 3e9] & \"\"=[1e9, -1e9, 3e9, 2e9]}",
+            labels = (0..6).map { if (it == 0) "0" else "${it * 5}00000000" }
+        )
     }
 
     @Test

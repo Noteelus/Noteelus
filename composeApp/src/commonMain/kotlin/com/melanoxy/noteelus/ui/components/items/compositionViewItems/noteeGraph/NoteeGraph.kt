@@ -82,12 +82,14 @@ fun NoteeGraph(
                 }
 
                 var maxXLabelHeight = 0f
+                var maxXLabelWidth = 0f
                 xAxis.ticks.forEach { x ->
                     val xLabel = textMeasurer.measure(
                         text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
                     )
                     maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
+                    maxXLabelWidth = maxOf(maxXLabelWidth, xLabel.size.width.toFloat())
                 }
 
                 // Calculate dynamic padding with better centering
@@ -99,6 +101,13 @@ fun NoteeGraph(
                 // Calculate scales with dynamic padding
                 val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
                 val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
+
+                // Labels of the x axis too wide for their ticks are written on fewer of them, with
+                // half a line of space between two
+                val xLabelEvery = graphLabelEvery(
+                    tickGap = (xAxis.step * xScale).toFloat(),
+                    labelWidth = maxXLabelWidth + maxXLabelHeight / 2
+                )
 
                 // Draw grid lines with dynamic padding
                 drawGridLines(
@@ -113,6 +122,7 @@ fun NoteeGraph(
                     yAxis = yAxis,
                     xScale = xScale,
                     yScale = yScale,
+                    xLabelEvery = xLabelEvery,
                     textMeasurer = textMeasurer,
                     xUnitLabel = xUnitLabel,
                     yUnitLabel = yUnitLabel
@@ -181,6 +191,7 @@ private fun DrawScope.drawGridLines(
     yAxis: GraphAxis,
     xScale: Double,
     yScale: Double,
+    xLabelEvery: Int,
     textMeasurer: TextMeasurer,
     xUnitLabel: String,
     yUnitLabel: String
@@ -188,7 +199,7 @@ private fun DrawScope.drawGridLines(
     val gridColor = Color.LightGray
 
     // Vertical grid lines
-    xAxis.ticks.forEach { x ->
+    xAxis.ticks.forEachIndexed { index, x ->
         val xPos = (leftPadding + (x - xAxis.start) * xScale).toFloat()
 
         drawLine(
@@ -198,7 +209,8 @@ private fun DrawScope.drawGridLines(
             strokeWidth = 1f
         )
 
-        // X-axis labels
+        // X-axis labels, on the ticks they have room for
+        if (index % xLabelEvery != 0) return@forEachIndexed
         val xLabel = textMeasurer.measure(
             text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)

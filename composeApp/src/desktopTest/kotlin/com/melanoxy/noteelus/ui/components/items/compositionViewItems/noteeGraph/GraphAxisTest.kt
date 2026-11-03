@@ -222,4 +222,14 @@ class GraphAxisTest {
             assertFalse('E' in label, "The label of $tick, $step apart: $label")
         }
     }
+
+    @Test
+    fun labelsTooWideForTheirTicksAreWrittenEveryOtherTickOrLess() {
+        assertEquals(1, graphLabelEvery(tickGap = 90f, labelWidth = 80f))
+        assertEquals(1, graphLabelEvery(tickGap = 80f, labelWidth = 80f))
+        assertEquals(2, graphLabelEvery(tickGap = 79f, labelWidth = 80f))
+        assertEquals(3, graphLabelEvery(tickGap = 30f, labelWidth = 80f))
+        // Ticks with no space between them: the first one alone has a label
+        assertEquals(Int.MAX_VALUE, graphLabelEvery(tickGap = 0f, labelWidth = 80f))
+    }
 }
