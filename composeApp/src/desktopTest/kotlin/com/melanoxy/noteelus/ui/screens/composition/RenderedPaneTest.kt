@@ -15,6 +15,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,6 +162,49 @@ class RenderedPaneTest {
             "graph xy 'Temps' [Paris [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
             "quote 'end'",
         )
+    }
+
+    @Test
+    fun aVarTagTheFieldCannotReadIsAnErrorLine() = runBlocking {
+        openNote(
+            "@var{\"Prénom\"}\n@var-edit-str{\"Prénom\"; prenom}\n@var-edit-str{prenom = \"Jean\"}\n" +
+                "@var-ro-str{\"no value\"}\n@var{\"Age\";age=\"42\"}\n# End"
+        )
+
+        // As a field, each would show what is typed in it and write none of it into the note
+        assertPaneShows(
+            "error '@var{\"Prénom\"}' composition_error_unreadable_variable",
+            "error '@var-edit-str{\"Prénom\"; prenom}' composition_error_unreadable_variable",
+            "error '@var-edit-str{prenom = \"Jean\"}' composition_error_unreadable_variable",
+            "error '@var-ro-str{\"no value\"}' composition_error_unreadable_variable",
+            "variable edit-str 'Age' age=42",
+            "title BIG_TITLE 'End'",
+        )
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText(
+            "@var{\"Prénom\"}\n@var-edit-str{\"Prénom\"; prenom}\n@var-edit-str{prenom = \"Jean\"}\n" +
+                "@var-ro-str{\"no value\"}\n@var{\"Age\";age=\"43\"}\n# End"
+        )
+    }
+
+    // The text of a reason in this language
+    private suspend fun reasonIn(locale: Locale, reason: StringResource): String {
+        val default = Locale.getDefault()
+        Locale.setDefault(locale)
+        try {
+            return getString(reason)
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+
+    @Test
+    fun theReasonOfAFieldKeepsItsQuotes() = runBlocking {
+        val reason = Res.string.composition_error_unreadable_variable
+
+        assertEquals("This field needs \"Label\"; name = value", reasonIn(Locale.ENGLISH, reason))
+        assertEquals("Ce champ attend \"Libellé\"; nom = valeur", reasonIn(Locale.FRANCE, reason))
     }
 
     @Test

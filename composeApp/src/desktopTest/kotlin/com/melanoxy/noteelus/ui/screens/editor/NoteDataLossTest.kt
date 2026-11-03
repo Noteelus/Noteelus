@@ -452,7 +452,6 @@ class NoteDataLossTest {
             "@var-edit-str{\"Two\";a=\"1\";b=\"2\"}" to Triple("a", "Two", "1"),
             "@var-edit-str{\"my name\";my var=\"x\"}" to Triple("my var", "my name", "x"),
             "@var-edit-str{\"line\nbreak\";a=\"1\"}" to Triple("a", "line\nbreak", "1"),
-            "@var-edit-str{\"no value\"}" to Triple("", "", ""),
         )
         val (folder, notes) = app.folder("Folder", *tags.map { "Note" to it.first }.toTypedArray())
 

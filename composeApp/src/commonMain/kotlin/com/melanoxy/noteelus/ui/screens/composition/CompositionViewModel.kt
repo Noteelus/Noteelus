@@ -46,6 +46,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
+import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.koin.core.component.KoinComponent
@@ -268,6 +269,12 @@ class CompositionViewModel(
                 )
 
             is TagCode.Variable -> {
+
+                // The field writes its value back through this same pattern: a tag it cannot read
+                // would take what is typed and write none of it into the note
+                if (!variableTagPattern.matches(input)) {
+                    return CompositionItem.Error(key = key, raw = input, reason = Res.string.composition_error_unreadable_variable)
+                }
 
                 val varInfo = getVariableTagParameters(input)
 
