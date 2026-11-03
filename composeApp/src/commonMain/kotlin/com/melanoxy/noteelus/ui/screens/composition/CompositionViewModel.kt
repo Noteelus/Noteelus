@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.koin.core.component.KoinComponent
@@ -345,7 +346,11 @@ internal inline fun compositionItemOrError(index: Int, raw: String, build: () ->
     return try {
         build()
     } catch (e: Exception) {
-        CompositionItem.Error(index = index, raw = raw, reason = Res.string.composition_error_cannot_show)
+        val reason = when (e) {
+            is UnknownFileTypeException -> Res.string.composition_error_unknown_file_type
+            else -> Res.string.composition_error_cannot_show
+        }
+        CompositionItem.Error(index = index, raw = raw, reason = reason)
     }
 }
 
