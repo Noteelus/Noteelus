@@ -38,6 +38,13 @@ sealed class CompositionItem {
         val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 
+    // A ``` block: language is the word after the opening ```, empty when there is none
+    data class Code(
+        override val index: Int,
+        val language: String,
+        val code: String
+    ) : CompositionItem ()
+
     // A part of the note that could not be shown: its text as typed, and why in a few words
     data class Error(
         override val index: Int,

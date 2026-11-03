@@ -91,4 +91,5 @@
     <!-- COMPOSITION ERRORS -->
     <string name="composition_error_cannot_show">Cette partie ne peut pas être affichée</string>
     <string name="composition_error_unknown_file_type">Type de fichier inconnu</string>
+    <string name="composition_error_unclosed_tag">Il manque la } qui ferme ce tag</string>
 </resources>

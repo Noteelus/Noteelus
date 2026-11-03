@@ -34,6 +34,7 @@ class RenderedPaneTest {
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value"
             }
+            is CompositionItem.Code -> "code ${item.language} '${item.code}'"
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}"
         }
     }
@@ -57,9 +58,9 @@ class RenderedPaneTest {
         openNote("# Before\n@media-xyz{\"a\"}\n| after")
 
         assertPaneShows(
-            "title BIG_TITLE ' Before'",
+            "title BIG_TITLE 'Before'",
             "error '@media-xyz{\"a\"}' composition_error_unknown_file_type",
-            "quote ' after'",
+            "quote 'after'",
         )
     }
 
@@ -69,7 +70,7 @@ class RenderedPaneTest {
 
         assertPaneShows(
             "error '@media{\"x\"}' composition_error_unknown_file_type",
-            "title BIG_TITLE ' After'",
+            "title BIG_TITLE 'After'",
         )
     }
 
@@ -79,7 +80,7 @@ class RenderedPaneTest {
 
         assertPaneShows(
             "text '@media-img{\"beach.jpg\"}'",
-            "title BIG_TITLE ' After'",
+            "title BIG_TITLE 'After'",
         )
     }
 
@@ -90,7 +91,7 @@ class RenderedPaneTest {
         listOf("", "  \n \n").forEach { blank ->
             // Back to a title first, so that an empty pane is the answer to this text
             app.type("# A")
-            assertPaneShows("title BIG_TITLE ' A'")
+            assertPaneShows("title BIG_TITLE 'A'")
 
             app.type(blank)
             assertPaneShows()
@@ -102,10 +103,10 @@ class RenderedPaneTest {
         openNote("# Big\n#### Deep\n###### Deeper\n| quote")
 
         assertPaneShows(
-            "title BIG_TITLE ' Big'",
-            "title DEFAULT_TITLE ' Deep'",
-            "title DEFAULT_TITLE ' Deeper'",
-            "quote ' quote'",
+            "title BIG_TITLE 'Big'",
+            "title DEFAULT_TITLE 'Deep'",
+            "title DEFAULT_TITLE 'Deeper'",
+            "quote 'quote'",
         )
     }
 
@@ -114,7 +115,7 @@ class RenderedPaneTest {
         openNote("# Title\n@var{\"Age\";age=\"42\"}")
 
         assertPaneShows(
-            "title BIG_TITLE ' Title'",
+            "title BIG_TITLE 'Title'",
             "variable edit-str 'Age' age=42",
         )
 
@@ -129,7 +130,7 @@ class RenderedPaneTest {
         assertPaneShows(
             "variable edit-str 'A' a=1",
             "variable ro-str 'B' b=2",
-            "title BIG_TITLE ' End'",
+            "title BIG_TITLE 'End'",
         )
     }
 
@@ -138,9 +139,9 @@ class RenderedPaneTest {
         openNote("# Title\n@graph{\"Temps\"; \"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}\n| end")
 
         assertPaneShows(
-            "title BIG_TITLE ' Title'",
+            "title BIG_TITLE 'Title'",
             "graph xy 'Temps' [Paris [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
-            "quote ' end'",
+            "quote 'end'",
         )
     }
 
@@ -150,5 +151,142 @@ class RenderedPaneTest {
             CompositionItem.Error(index = 3, raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
             compositionItemOrError(index = 3, raw = "@raw{}") { error("any failure") }
         )
+    }
+
+    // ---- A PART STARTS AT THE START OF A LINE ----
+
+    @Test
+    fun cSharpIsOneParagraph() = runBlocking {
+        openNote("C# is fun")
+
+        assertPaneShows("text 'C# is fun'")
+    }
+
+    @Test
+    fun slashesAndADateStayInTheirSentence() = runBlocking {
+        openNote("a/b et/ou le 03/11/2026")
+
+        assertPaneShows("text 'a/b et/ou le 03/11/2026'")
+    }
+
+    @Test
+    fun aPipeInsideASentenceIsText() = runBlocking {
+        openNote("x | y")
+
+        assertPaneShows("text 'x | y'")
+    }
+
+    @Test
+    fun aTagInATitleIsPartOfTheTitle() = runBlocking {
+        openNote("# Hi @var-edit-str{\"Age\";age=\"42\"}")
+
+        assertPaneShows("title BIG_TITLE 'Hi @var-edit-str{\"Age\";age=\"42\"}'")
+    }
+
+    @Test
+    fun twoTagsOnOneLineAreShownAsTyped() = runBlocking {
+        openNote("@a-x{1}@b-y{2}\n@var-edit-str{\"A\";a=\"1\"}@var-edit-str{\"B\";b=\"2\"}\n\n# End")
+
+        assertPaneShows(
+            "text '@a-x{1}@b-y{2}\n@var-edit-str{\"A\";a=\"1\"}@var-edit-str{\"B\";b=\"2\"}'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    @Test
+    fun aDividerIsDashesAloneOnTheirLine() = runBlocking {
+        openNote("--- end\n\n---\nafter")
+
+        assertPaneShows("text '--- end'", "divider", "text 'after'")
+    }
+
+    @Test
+    fun sevenHashesAreTheSmallestTitle() = runBlocking {
+        openNote("####### deep")
+
+        assertPaneShows("title DEFAULT_TITLE 'deep'")
+    }
+
+    @Test
+    fun aParagraphOverSeveralLinesIsOneItem() = runBlocking {
+        openNote("one\ntwo /a/path\nthree https://x.org\n\nfour")
+
+        assertPaneShows("text 'one\ntwo /a/path\nthree https://x.org'", "text 'four'")
+    }
+
+    @Test
+    fun quoteLinesThatFollowEachOtherAreOneQuote() = runBlocking {
+        openNote("| a\n> b\n|c\nafter")
+
+        assertPaneShows("quote 'a\nb\nc'", "text 'after'")
+    }
+
+    @Test
+    fun aTableIsShownAsTypedUntilTablesCome() = runBlocking {
+        openNote("| a | b |\n|---|---|\n| 1 | 2 |")
+
+        assertPaneShows("text '| a | b |\n|---|---|\n| 1 | 2 |'")
+    }
+
+    @Test
+    fun aCodeBlockIsOneItem() = runBlocking {
+        openNote("```kotlin\nval x = 1 // a } and a # here\n```\n# After")
+
+        assertPaneShows("code kotlin 'val x = 1 // a } and a # here'", "title BIG_TITLE 'After'")
+    }
+
+    @Test
+    fun anUnclosedCodeBlockRunsToTheEndOfTheNote() = runBlocking {
+        openNote("# Before\n```\na\n# b")
+
+        assertPaneShows("title BIG_TITLE 'Before'", "code  'a\n# b'")
+    }
+
+    @Test
+    fun anUnclosedTagIsAnErrorLineAndTheRestIsShown() = runBlocking {
+        openNote("@var-edit-str{\"Age\";age=\"42\"\n# After\nend")
+
+        assertPaneShows(
+            "error '@var-edit-str{\"Age\";age=\"42\"' composition_error_unclosed_tag",
+            "title BIG_TITLE 'After'",
+            "text 'end'",
+        )
+    }
+
+    @Test
+    fun aBraceInsideAStringDoesNotEndTheTag() = runBlocking {
+        openNote("@var-edit-str{\"a}b\";age=\"1\"}\n# After")
+
+        assertPaneShows("variable edit-str 'a}b' age=1", "title BIG_TITLE 'After'")
+    }
+
+    @Test
+    fun aTagOverTwoLinesIsOneGraph() = runBlocking {
+        openNote("@graph-xy{\"Temps\";\n\"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n# After")
+
+        assertPaneShows("graph xy 'Temps' [Paris [1.0, 2.0] [10.0, 12.0]]", "title BIG_TITLE 'After'")
+    }
+
+    // ---- A FIELD WRITES ITS VALUE BACK ----
+
+    private suspend fun typeAndWaitFor(text: String, vararg shown: String) {
+        app.type(text)
+        app.waitForEditorText(text)
+        assertPaneShows(*shown)
+    }
+
+    @Test
+    fun aFieldWhoseTagHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
+        openNote("@var-edit-str{\"Age\";age=\"4\"}")
+        assertPaneShows("variable edit-str 'Age' age=4")
+        val fieldOfTheOldPane = app.openVariable!!
+
+        typeAndWaitFor("x\n\n@var-edit-str{\"Age\";age=\"4\"}", "text 'x'", "variable edit-str 'Age' age=4")
+        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
+        app.settle()
+        assertEquals("x\n\n@var-edit-str{\"Age\";age=\"4\"}", app.editorText)
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText("x\n\n@var-edit-str{\"Age\";age=\"43\"}")
     }
 }

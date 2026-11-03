@@ -33,6 +33,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
@@ -169,6 +170,11 @@ fun CompositionScreen(
                     is CompositionItem.Variable -> NoteeVariable(
                         modifier = Modifier,
                         uiState = item.uiState
+                    )
+
+                    is CompositionItem.Code -> NoteeCode(
+                        modifier = Modifier,
+                        code = item.code
                     )
 
                     is CompositionItem.Error -> NoteeError(
