@@ -40,6 +40,9 @@ fun NoteePictureCollage(
 
     }
 
+    // No photo, no collage
+    if (photos.isEmpty()) return
+
     Box(
         modifier = modifier.aspectRatio(16 / 9f)
     ) {
