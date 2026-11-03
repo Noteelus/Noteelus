@@ -548,4 +548,75 @@ class RenderedPaneTest {
         assertPaneShows("list - 'a'", "list - 'b'")
         assertEquals(keys.distinct(), keys)
     }
+
+    // ---- A BOX WRITES ITSELF BACK ----
+
+    private val tasks get() = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().flatMap { it.uiState.items }
+
+    @Test
+    fun tickingABoxWritesAnXInItsLine() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "- [ ] a\n- [ ] b")
+        app.ui { app.clickNote(folder, notes[0]) }
+        assertPaneShows("list - [ ] 'a' | - [ ] 'b'")
+
+        app.ui { tasks[1].onCheckedChange(true) }
+
+        app.waitForEditorText("- [ ] a\n- [x] b")
+        assertPaneShows("list - [ ] 'a' | - [x] 'b'")
+        app.waitForDatabaseText(notes[0].id, "- [ ] a\n- [x] b")
+    }
+
+    @Test
+    fun untickingABoxWritesASpaceInItsLine() = runBlocking {
+        openNote("- [x] a\n- [X] b")
+        assertPaneShows("list - [x] 'a' | - [x] 'b'")
+
+        app.ui { tasks[1].onCheckedChange(false) }
+        app.waitForEditorText("- [x] a\n- [ ] b")
+        assertPaneShows("list - [x] 'a' | - [ ] 'b'")
+
+        app.ui { tasks[0].onCheckedChange(false) }
+        app.waitForEditorText("- [ ] a\n- [ ] b")
+    }
+
+    @Test
+    fun aBoxKeepsTheEditorSelectionWhereItWas() = runBlocking {
+        openNote("before\n- [ ] a\nafter")
+        assertPaneShows("text 'before'", "list - [ ] 'a'", "text 'after'")
+        // From inside "before" to inside the box
+        app.select(TextRange(2, 11))
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("before\n- [x] a\nafter")
+
+        assertEquals(TextRange(2, 11), app.selection)
+    }
+
+    @Test
+    fun aBoxWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("x\n\n- [ ] a", "text 'x'", "list - [ ] 'a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+        assertEquals("x\n\n- [ ] a", app.editorText)
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("x\n\n- [x] a")
+    }
+
+    @Test
+    fun aBoxWhoseLineHasChangedWritesNothing() = runBlocking {
+        openNote("- [ ] a\nb")
+        assertPaneShows("list - [ ] 'a'", "text 'b'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("- [ ] ab\nb", "list - [ ] 'ab'", "text 'b'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [ ] ab\nb", app.editorText)
+    }
 }
