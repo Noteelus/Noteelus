@@ -70,13 +70,16 @@ fun App(
 
         val coroutineScope = rememberCoroutineScope()
 
-        // ON_STOP is the last moment Android and iOS promise before they may end the process.
+        // Android can end the process right after ON_PAUSE, before ON_STOP comes. ON_STOP still
+        // saves what changed after the pause, and a save with nothing new is skipped.
         // Started undispatched: on the way out a dispatched launch may never get to run
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        fun flushOpenNote() {
             coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 noteRepository.noteEditorSession.flush()
             }
         }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { flushOpenNote() }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { flushOpenNote() }
 
         ObserveAsEvents(
             flow = noteeManager.eventFlow, snackbarHostState
