@@ -46,8 +46,10 @@ sealed class TagCode {
                     Graph(parameterOne = levelTwoCode as? String ?: "xy", parameterTwo =  levelThreeCode as? String)
                 }
                 TagRoot.MEDIA -> {
-                    levelTwoCode as? FileType ?: throw IllegalArgumentException("Level two code is required")
-                    Media(parameterOne = levelTwoCode, parameterTwo = levelThreeCode as? String)
+                    // The level is the code of the file type, as in @media-img
+                    val fileType = (levelTwoCode as? String)?.let { FileType.fromCode(it) }
+                        ?: throw UnknownFileTypeException(levelTwoCode as? String)
+                    Media(parameterOne = fileType, parameterTwo = levelThreeCode as? String)
                 }
                 TagRoot.VARIABLE -> {
                     Variable(levelTwoCode as? String ?: "edit", levelThreeCode as? String ?: "str")
@@ -59,6 +61,9 @@ sealed class TagCode {
 
     }
 }
+
+// A media tag whose file type is none of FileType, like @media-xyz{...} or @media{...}
+class UnknownFileTypeException(code: String?) : IllegalArgumentException("Unknown file type: $code")
 
 enum class TagRoot(val code: String) {
 

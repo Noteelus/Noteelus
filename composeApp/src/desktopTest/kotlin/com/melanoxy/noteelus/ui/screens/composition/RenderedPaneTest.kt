@@ -58,8 +58,28 @@ class RenderedPaneTest {
 
         assertPaneShows(
             "title BIG_TITLE ' Before'",
-            "error '@media-xyz{\"a\"}' composition_error_cannot_show",
+            "error '@media-xyz{\"a\"}' composition_error_unknown_file_type",
             "quote ' after'",
+        )
+    }
+
+    @Test
+    fun aMediaTagWithoutAFileTypeIsAnErrorLine() = runBlocking {
+        openNote("@media{\"x\"}\n# After")
+
+        assertPaneShows(
+            "error '@media{\"x\"}' composition_error_unknown_file_type",
+            "title BIG_TITLE ' After'",
+        )
+    }
+
+    @Test
+    fun aPictureTagNoLongerEmptiesThePane() = runBlocking {
+        openNote("@media-img{\"beach.jpg\"}\n# After")
+
+        assertPaneShows(
+            "text '@media-img{\"beach.jpg\"}'",
+            "title BIG_TITLE ' After'",
         )
     }
 
