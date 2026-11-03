@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
@@ -14,6 +17,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
 
 class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -25,8 +29,10 @@ class MainActivity : ComponentActivity() {
 
             val configuration = LocalConfiguration.current
 
-            // A phone has a soft keyboard: the editor keeps its focus only while it is open
-            ProvideSoftKeyboard {
+            // A phone has a soft keyboard: the editor keeps its focus only while it is open.
+            // Judged by where it is going: a note opened while it slides down after Back would
+            // take the focus and bring it back up
+            ProvideSoftKeyboard(WindowInsets.imeAnimationTarget) {
                 App(
                     appConfiguration = AppConfiguration(
                         screenWidthInDp = configuration.screenWidthDp.dp,
