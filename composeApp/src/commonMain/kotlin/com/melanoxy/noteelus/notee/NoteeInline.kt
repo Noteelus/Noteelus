@@ -67,6 +67,10 @@ private class NoteeInlineParser(private val text: String) {
     // time that grows with its length squared
     private val noCloserFrom = mutableMapOf<String, Pair<Int, Int>>()
 
+    // The ] of the last label that made no link, and the end of the text it was read in. Without it,
+    // a run of [ before a ] would take a time that grows with its length squared
+    private var noLinkBefore = -1 to -1
+
     // Where the mark of bold, italic or strike that opens at an offset is closed
     private val emphasisClosers = mutableMapOf<Int, Int>()
 
@@ -286,17 +290,27 @@ private class NoteeInlineParser(private val text: String) {
 
     // [label](https://...): the label is read for its marks, the address must be a web one
     private fun readLink(index: Int, to: Int): Int? {
+        // A [ before the ] of a label that made no link makes none either: its label ends at that ]
+        if (index < noLinkBefore.first && to == noLinkBefore.second) return null
         val labelEnd = closerOf("]", index + 1, to) { (index + 1 until to).firstOrNull { text[it] == ']' } } ?: return null
-        if (labelEnd == index + 1 || !startsWithAt("(", labelEnd + 1, to)) return null
+        val closingBracket = linkEnd(labelEnd, to)
+        if (labelEnd == index + 1 || closingBracket == null) {
+            noLinkBefore = labelEnd to to
+            return null
+        }
 
-        val addressStart = labelEnd + 2
-        val closingBracket = addressEnd(addressStart, to)
-        if (!startsWithAt(")", closingBracket, to)) return null
-        val address = text.substring(addressStart, closingBracket)
-        if (!address.isWebAddress()) return null
-
+        val address = text.substring(labelEnd + 2, closingBracket)
         styled({ start, end -> NoteeSpan.Link(start, end, address) }) { read(index + 1, labelEnd, canLink = false) }
         return closingBracket + 1
+    }
+
+    // Where the ) is that ends the web address in brackets just after the ] of a label, or null when
+    // no such address follows it
+    private fun linkEnd(labelEnd: Int, to: Int): Int? {
+        if (!startsWithAt("(", labelEnd + 1, to)) return null
+        val closingBracket = addressEnd(labelEnd + 2, to)
+        val isAWebAddress = startsWithAt(")", closingBracket, to) && text.substring(labelEnd + 2, closingBracket).isWebAddress()
+        return closingBracket.takeIf { isAWebAddress }
     }
 
     // An address on its own, as https://example.com, without the dot or the comma after it
