@@ -70,12 +70,6 @@ private class NoteeBlockParser(private val text: String) {
         return index
     }
 
-    private fun indexBeforeSpaces(from: Int, to: Int): Int {
-        var index = to
-        while (index > from && text[index - 1].isWhitespace()) index--
-        return index
-    }
-
     // ---- ONE PART ----
 
     // Reads the part that starts on this line, and gives the line after it
@@ -136,10 +130,11 @@ private class NoteeBlockParser(private val text: String) {
         return line + 1
     }
 
+    // Three -, * or _ or more alone on their line, all the same, with or without spaces between them,
+    // as in markdown: ---, ***, - - -
     private fun isDivider(line: Int): Boolean {
-        val from = indexAfterSpaces(lineStart(line), lineEnd(line))
-        val to = indexBeforeSpaces(from, lineEnd(line))
-        return to - from >= 3 && (from until to).all { text[it] == '-' }
+        val marks = text.substring(lineStart(line), lineEnd(line)).filterNot { it.isWhitespace() }
+        return marks.length >= 3 && marks[0] in "-*_" && marks.all { it == marks[0] }
     }
 
     // ---- QUOTES AND TABLES ----
@@ -220,11 +215,11 @@ private class NoteeBlockParser(private val text: String) {
         )
     }
 
-    // The items that follow each other, from this line on
+    // The items that follow each other, from this line on. A divider is no item: - - - ends the list
     private fun readList(line: Int): Int {
         val items = mutableListOf<NoteeListItem>()
         var next = line
-        while (next < lineCount) {
+        while (next < lineCount && !isDivider(next)) {
             items += listItemAt(next, isUnderAnItem = items.isNotEmpty()) ?: break
             next++
         }

@@ -89,12 +89,32 @@ class NoteeBlockParserTest {
         assertParts("---\r\nafter", "divider", "paragraph 'after'")
     }
 
+    // As in markdown
+    @Test
+    fun threeStarsOrUnderscoresOrMarksWithSpacesBetweenThemAreADivider() {
+        assertParts("***", "divider")
+        assertParts("___", "divider")
+        assertParts("- - -", "divider")
+        assertParts("* * *", "divider")
+        assertParts(" _ _ _ ", "divider")
+        assertParts("text\n***", "paragraph 'text'", "divider")
+    }
+
     @Test
     fun dashesWithTextAreText() {
         assertParts("--- end", "paragraph '--- end'")
         assertParts("--", "paragraph '--'")
-        // A - and a space start an item: dashes with spaces between them are an item of dashes
-        assertParts("- - -", "list - '- -'")
+        assertParts("**", "paragraph '**'")
+        assertParts("-*-", "paragraph '-*-'")
+    }
+
+    // A divider wins over an item, as in markdown
+    @Test
+    fun aDividerIsNoItemOfAList() {
+        assertParts("- - -\n- a", "divider", "list - 'a'")
+        assertParts("- a\n- - -\n- b", "list - 'a'", "divider", "list - 'b'")
+        assertParts("- a\n* * *", "list - 'a'", "divider")
+        assertParts("- -", "list - '-'")
     }
 
     @Test
@@ -404,7 +424,7 @@ class NoteeBlockParserTest {
         val pieces = listOf(
             "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", TAG,
             "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D",
-            "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- "
+            "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- ", "- - -", "* * *", "___"
         )
         val random = Random(1)
 
