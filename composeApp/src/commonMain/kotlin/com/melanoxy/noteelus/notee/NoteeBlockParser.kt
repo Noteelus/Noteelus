@@ -93,12 +93,14 @@ private class NoteeBlockParser(private val text: String) {
             blocks += tag
             return nextLine
         }
+        if (listItemAt(line, isUnderAnItem = false) != null) return readList(line)
         return readParagraph(line)
     }
 
     // Whether this line starts a part of its own, which ends the paragraph above it
     private fun startsABlock(line: Int) =
-        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isQuoteLine(line) || tagLineAt(line) != null
+        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isQuoteLine(line) ||
+            tagLineAt(line) != null || listItemAt(line, isUnderAnItem = false) != null
 
     private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
 
@@ -181,6 +183,53 @@ private class NoteeBlockParser(private val text: String) {
         while (lastLine + 1 < lineCount && lineStart(lastLine + 1) < end) lastLine++
         val isAloneOnItsLines = indexAfterSpaces(end, lineEnd(lastLine)) == lineEnd(lastLine)
         return if (isAloneOnItsLines) NoteeBlock.Tag(start, end) to lastLine + 1 else null
+    }
+
+    // ---- LISTS ----
+
+    // The item this line is, or null when it is none: "- ", "* " or "1. " at the start of the line,
+    // or after spaces under another item, which makes it one level deeper. A [ ], [x] or [X] after
+    // the mark makes it a task
+    private fun listItemAt(line: Int, isUnderAnItem: Boolean): NoteeListItem? {
+        val start = lineStart(line)
+        val end = lineEnd(line)
+        val markStart = indexAfterSpaces(start, end)
+        if (markStart > start && !isUnderAnItem) return null
+
+        var markEnd = markStart
+        while (markEnd < end && text[markEnd].isDigit()) markEnd++
+        val digits = markEnd - markStart
+        markEnd = when {
+            digits == 0 && markEnd < end && (text[markEnd] == '-' || text[markEnd] == '*') -> markEnd + 1
+            digits in 1..9 && markEnd < end && text[markEnd] == '.' -> markEnd + 1
+            else -> return null
+        }
+        if (markEnd >= end || (text[markEnd] != ' ' && text[markEnd] != '\t')) return null
+
+        val textStart = markEnd + 1
+        val hasABox = textStart + 3 <= end && text[textStart] == '[' && text[textStart + 1] in " xX" &&
+            text[textStart + 2] == ']' && (textStart + 3 == end || text[textStart + 3].isWhitespace())
+        return NoteeListItem(
+            start = start,
+            end = end,
+            level = if (markStart > start) 1 else 0,
+            number = if (digits > 0) text.substring(markStart, markEnd) else null,
+            box = if (hasABox) textStart + 1 else null,
+            isChecked = hasABox && text[textStart + 1] != ' ',
+            text = text.substring(if (hasABox) minOf(textStart + 4, end) else textStart, end),
+        )
+    }
+
+    // The items that follow each other, from this line on
+    private fun readList(line: Int): Int {
+        val items = mutableListOf<NoteeListItem>()
+        var next = line
+        while (next < lineCount) {
+            items += listItemAt(next, isUnderAnItem = items.isNotEmpty()) ?: break
+            next++
+        }
+        blocks += NoteeBlock.ItemList(lineStart(line), lineEnd(next - 1), items)
+        return next
     }
 
     // ---- CODE ----

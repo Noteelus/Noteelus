@@ -55,6 +55,13 @@ sealed class NoteeBlock {
         val code: String,
     ) : NoteeBlock()
 
+    // Lines that follow each other and start with "- ", "* " or "1. ", one item each
+    data class ItemList(
+        override val start: Int,
+        override val end: Int,
+        val items: List<NoteeListItem>,
+    ) : NoteeBlock()
+
     // Lines that are none of the above, up to a blank line or a line that starts another part
     data class Paragraph(
         override val start: Int,
@@ -68,3 +75,14 @@ sealed class NoteeBlock {
     ) : NoteeBlock()
 
 }
+
+// One line of a list, from the start of its line to its end
+data class NoteeListItem(
+    val start: Int,
+    val end: Int,
+    val level: Int, // 0, or 1 when it is indented under the item above it
+    val number: String?, // "1." as typed for a numbered item, null for a - or * one
+    val box: Int?, // where the space or the x between its [ ] is, null when it has no box
+    val isChecked: Boolean,
+    val text: String, // what follows its mark and its box
+)
