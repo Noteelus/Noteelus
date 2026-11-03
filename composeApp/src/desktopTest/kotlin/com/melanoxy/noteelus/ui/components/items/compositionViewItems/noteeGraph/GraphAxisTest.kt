@@ -71,6 +71,14 @@ class GraphAxisTest {
     }
 
     @Test
+    fun theTicksOfAStepOfATenthHaveOneDecimal() {
+        // Worked out from the ends of the grid, their step is 0.09999999999999994
+        val axis = assertSensibleAxis(-3.0, -2.45)
+
+        assertEquals((30 downTo 24).map { "-${it / 10}.${it % 10}" }, labelsOf(axis))
+    }
+
+    @Test
     fun theTicksOfBillionsAreWrittenInFull() {
         val axis = assertSensibleAxis(0.0, 1e9, 2e9, 3e9)
 
@@ -191,8 +199,8 @@ class GraphAxisTest {
         assertEquals("0.15", graphTickLabel(0.15, 0.05))
         assertEquals("0.20", graphTickLabel(0.2, 0.05))
         assertEquals("0.00001", graphTickLabel(0.00001, 0.00001))
-        // 0.3 - 0.2 is 0.09999999999999998: a step of a tenth all the same
-        assertEquals("0.1", graphTickLabel(0.1, 0.3 - 0.2))
+        // The ticks of -3 to -2.45 are 0.09999999999999994 apart: a step of a tenth all the same
+        assertEquals("-2.5", graphTickLabel(-2.5, 0.09999999999999994))
     }
 
     @Test
