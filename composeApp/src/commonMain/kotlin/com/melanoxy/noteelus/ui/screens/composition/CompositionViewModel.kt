@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.notee.noteeTagEnd
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
@@ -183,10 +185,23 @@ class CompositionViewModel(
                         key = key, language = block.language, code = AnnotatedString(block.code)
                     )
 
+                    is NoteeBlock.ItemList -> CompositionItem.ItemList(
+                        key = key, uiState = NoteeListUiState(
+                            items = block.items.map { item ->
+                                NoteeListItemUiState(
+                                    level = item.level,
+                                    number = item.number,
+                                    isChecked = item.isChecked.takeIf { item.box != null },
+                                    text = noteeStyledText(item.text)
+                                )
+                            }
+                        )
+                    )
+
                     is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
 
                     // A table is shown as typed until tables come with M3
-                    is NoteeBlock.Table, is NoteeBlock.ItemList, is NoteeBlock.Blank -> CompositionItem.Text(
+                    is NoteeBlock.Table, is NoteeBlock.Blank -> CompositionItem.Text(
                         key = key, text = AnnotatedString(raw)
                     )
 

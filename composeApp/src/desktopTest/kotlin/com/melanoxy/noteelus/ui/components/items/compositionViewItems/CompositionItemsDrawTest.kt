@@ -15,6 +15,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -155,5 +158,21 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("a code block") { NoteeCode(code = AnnotatedString(code)) }
 
         assertEquals(listOf(code), texts)
+    }
+
+    @Test
+    fun aListIsDrawnWithItsBulletsNumbersAndBoxes() {
+        val uiState = NoteeListUiState(
+            items = listOf(
+                NoteeListItemUiState(level = 0, number = null, isChecked = null, text = AnnotatedString("a")),
+                NoteeListItemUiState(level = 1, number = null, isChecked = null, text = AnnotatedString("b")),
+                NoteeListItemUiState(level = 0, number = "2.", isChecked = null, text = AnnotatedString("c")),
+                NoteeListItemUiState(level = 0, number = null, isChecked = true, text = AnnotatedString("d")),
+            )
+        )
+
+        val texts = assertDraws("a list") { NoteeList(uiState = uiState) }
+
+        assertEquals(listOf("•", "a", "◦", "b", "2.", "c", "d"), texts)
     }
 }
