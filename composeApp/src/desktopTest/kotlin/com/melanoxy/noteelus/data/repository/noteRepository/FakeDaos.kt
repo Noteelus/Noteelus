@@ -1,0 +1,101 @@
+package com.melanoxy.noteelus.data.repository.noteRepository
+
+import com.melanoxy.noteelus.data.local.dao.FolderDao
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlin.time.Instant
+
+// Rows in memory, slow on demand, in virtual time. Room answers on Dispatchers.IO, which virtual
+// time cannot drive. A write lands at the end of its delay, like a real one: two writes that
+// overlap can finish in the wrong order.
+class FakeNoteDao : NoteDao {
+
+    val notes = mutableListOf<NoteEntity>()
+    val loads = mutableListOf<Long>()
+    val writes = mutableListOf<Pair<Long, String>>()
+    val loadMillis = mutableMapOf<Long, Long>()
+    val writeMillis = ArrayDeque<Long>()
+    var insertMillis = 0L
+    var writesToFail = 0
+
+    fun note(id: Long): NoteEntity = notes.single { it.id == id }
+
+    override suspend fun upsert(noteEntity: NoteEntity): Long {
+        delay(insertMillis)
+        val id = (notes.maxOfOrNull { it.id } ?: 0) + 1
+        notes += noteEntity.copy(id = id)
+        return id
+    }
+
+    override fun getNoteById(id: Long): Flow<NoteEntity?> = flow {
+        loads += id
+        delay(loadMillis[id] ?: 0)
+        emit(notes.singleOrNull { it.id == id && it.deletedAt == null })
+    }
+
+    override suspend fun softDelete(noteId: Long, deletedInstant: Long) {
+        replace(noteId) { it.copy(deletedAt = Instant.fromEpochMilliseconds(deletedInstant)) }
+    }
+
+    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> = flow {
+        emit(
+            notes.filter { it.folderId == folderId && it.deletedAt == null }
+                .map { NoteWithHooksEntity(it, emptyList()) }
+        )
+    }
+
+    override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {
+        delay(writeMillis.removeFirstOrNull() ?: 0)
+        if (writesToFail > 0) {
+            writesToFail--
+            throw IllegalStateException("disk full")
+        }
+        writes += noteId to content
+        replace(noteId) {
+            if (it.deletedAt == null) {
+                it.copy(content = content, updatedInstant = Instant.fromEpochMilliseconds(updatedInstant))
+            } else {
+                it
+            }
+        }
+    }
+
+    private fun replace(noteId: Long, change: (NoteEntity) -> NoteEntity) {
+        val index = notes.indexOfFirst { it.id == noteId }
+        notes[index] = change(notes[index])
+    }
+}
+
+class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
+
+    val folders = mutableListOf<FolderEntity>()
+
+    override suspend fun upsert(folderEntity: FolderEntity): Long {
+        val id = (folders.maxOfOrNull { it.id } ?: 0) + 1
+        folders += folderEntity.copy(id = id)
+        return id
+    }
+
+    override fun getAllFoldersFlow(): Flow<List<FolderEntity>> = flow {
+        emit(folders.filter { it.deletedAt == null })
+    }
+
+    override fun getFolderById(id: Long): Flow<FolderEntity?> = flow {
+        emit(folders.singleOrNull { it.id == id && it.deletedAt == null })
+    }
+
+    override suspend fun softDeleteFolder(folderId: Long, deletedInstant: Long) {
+        val index = folders.indexOfFirst { it.id == folderId }
+        folders[index] = folders[index].copy(deletedAt = Instant.fromEpochMilliseconds(deletedInstant))
+    }
+
+    override suspend fun softDeleteNotesOfFolder(folderId: Long, deletedInstant: Long) {
+        noteDao.notes.filter { it.folderId == folderId && it.deletedAt == null }
+            .forEach { noteDao.softDelete(it.id, deletedInstant) }
+    }
+}
