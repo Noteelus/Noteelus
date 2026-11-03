@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
@@ -110,6 +111,20 @@ class CompositionItemsDrawTest {
     @Test
     fun aGraphOfHugeNumbersIsDrawn() {
         assertGraphDraws("huge numbers", listOf(-Float.MAX_VALUE, 0f, Float.MAX_VALUE) to listOf(1e9f, -1e9f, 3e9f))
+    }
+
+    @Test
+    fun aCollageOfNoPhotoIsDrawn() {
+        assertDraws("a collage of no photo") { NoteePictureCollage(photos = emptyList(), onPhotoClicked = {}) }
+    }
+
+    @Test
+    fun aCollageOfFivePhotosIsStillDrawn() {
+        val photos = List(5) { "missing-photo-$it.jpg" }
+
+        val texts = assertDraws("a collage of five photos") { NoteePictureCollage(photos = photos, onPhotoClicked = {}) }
+
+        assertEquals(listOf("+2 more"), texts)
     }
 
     @Test
