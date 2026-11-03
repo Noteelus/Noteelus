@@ -220,6 +220,14 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun blankLinesAreNotItems() = runBlocking {
+        openNote("\none\n\n \n\ntwo\n\n")
+
+        assertPaneShows("text 'one'", "text 'two'")
+        assertEquals(2, app.renderedItems.size, "${app.renderedItems}")
+    }
+
+    @Test
     fun quoteLinesThatFollowEachOtherAreOneQuote() = runBlocking {
         openNote("| a\n> b\n|c\nafter")
 
@@ -390,15 +398,16 @@ class RenderedPaneTest {
 
     @Test
     fun aFieldKeepsTheEditorCursorInsideItsTagInTheTag() = runBlocking {
-        val text = "@var-edit-str{\"Age\";age=\"4567\"}"
-        openNote(text)
-        assertPaneShows("variable edit-str 'Age' age=4567")
-        app.select(TextRange(text.length - 1))
+        val tag = "@var-edit-str{\"Age\";age=\"4567\"}"
+        openNote("$tag\nafter")
+        assertPaneShows("variable edit-str 'Age' age=4567", "text 'after'")
+        app.select(TextRange(tag.length - 1))
 
         app.ui { app.openVariable!!.uiState.onValueChange("4") }
-        app.waitForEditorText("@var-edit-str{\"Age\";age=\"4\"}")
+        app.waitForEditorText("@var-edit-str{\"Age\";age=\"4\"}\nafter")
 
-        assertEquals(TextRange(app.editorText.length), app.selection)
+        // Before, it was just before the }: the shorter tag ends before that place
+        assertEquals(TextRange(tag.length - 3), app.selection)
     }
 
     @Test
