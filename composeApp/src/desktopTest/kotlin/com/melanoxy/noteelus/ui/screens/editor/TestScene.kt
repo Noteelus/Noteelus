@@ -1,0 +1,74 @@
+@file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.Dispatchers
+import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
+
+// Real composition and real input events, on the main thread like a window, without a window
+class TestScene(content: @Composable () -> Unit) : AutoCloseable {
+
+    private lateinit var scene: ImageComposeScene
+
+    init {
+        SwingUtilities.invokeAndWait {
+            scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main, content)
+        }
+    }
+
+    private val frames = thread(isDaemon = true) {
+        try {
+            while (true) {
+                SwingUtilities.invokeLater { scene.render() }
+                Thread.sleep(16)
+            }
+        } catch (_: InterruptedException) {
+        }
+    }
+
+    override fun close() {
+        frames.interrupt()
+        frames.join()
+        SwingUtilities.invokeAndWait { scene.close() }
+    }
+
+    fun clickAt(x: Float, y: Float) {
+        SwingUtilities.invokeAndWait {
+            val position = Offset(x, y)
+            scene.sendPointerEvent(PointerEventType.Move, position)
+            scene.sendPointerEvent(
+                PointerEventType.Press,
+                position,
+                buttons = PointerButtons(isPrimaryPressed = true),
+                button = PointerButton.Primary
+            )
+            scene.sendPointerEvent(PointerEventType.Release, position, button = PointerButton.Primary)
+        }
+    }
+
+    fun pressKey(key: Key, withCommandKey: Boolean = false) {
+        val isMac = System.getProperty("os.name").contains("Mac")
+        val isMetaPressed = withCommandKey && isMac
+        val isCtrlPressed = withCommandKey && !isMac
+        SwingUtilities.invokeAndWait {
+            listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
+                scene.sendKeyEvent(
+                    KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
+                )
+            }
+        }
+    }
+}

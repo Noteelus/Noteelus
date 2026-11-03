@@ -95,6 +95,7 @@ fun EditorScreen(
                 .fillMaxWidth()
                 .padding(vertical = DefaultPadding)
                 .padding(start = MediumPadding, end = DefaultPadding),
+            bufferId = editorState.bufferId,
             textFieldValue = editorState.textFieldValue,
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed
