@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.KeyboardType
@@ -110,12 +111,16 @@ fun TextFieldWithLineCount(
     var isFieldFocused by remember { mutableStateOf(false) }
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
     val focusManager = LocalFocusManager.current
+    val windowInfo = LocalWindowInfo.current
 
     // Back closes the keyboard of a phone but leaves the field focused: the focus goes too, or
     // the keyboard would come back on its own. Only when it closes: a tap focuses the field
-    // a few frames before its keyboard opens
+    // a few frames before its keyboard opens. And only with the window focused: leaving the
+    // app closes the keyboard too, and it opens again on the way back
     LaunchedEffect(isSoftKeyboardOpen) {
-        if (isSoftKeyboardOpen == false && isFieldFocused) focusManager.clearFocus()
+        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused) {
+            focusManager.clearFocus()
+        }
     }
 
     val textMeasurer = rememberTextMeasurer()
