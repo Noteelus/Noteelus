@@ -120,15 +120,12 @@ fun NoteeGraph(
 
                 // Draw data lines with adjusted padding
                 noteeGraphUiState.graphItems.forEach { item ->
-                    val points = item.xValues.zip(item.yValues)
-                        // A point that is not a number has no place on the axes
-                        .filter { (x, y) -> x.isFinite() && y.isFinite() }
-                        .map { (x, y) ->
-                            Offset(
-                                x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
-                                y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
-                            )
-                        }
+                    val points = graphPoints(item.xValues, item.yValues).map { (x, y) ->
+                        Offset(
+                            x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
+                            y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
+                        )
+                    }
 
                     // Draw line
                     drawLines(points, item.color)

@@ -51,6 +51,11 @@ internal fun graphTicks(start: Double, end: Double, step: Double): List<Double> 
     return List(count + 1) { (first + it) * tickStep }
 }
 
+// The points of a series that can be placed on the axes. One that is not a number, like NaN, would
+// stop its whole line from being drawn
+internal fun graphPoints(xValues: List<Float>, yValues: List<Float>): List<Pair<Float, Float>> =
+    xValues.zip(yValues).filter { (x, y) -> x.isFinite() && y.isFinite() }
+
 // One decimal, as 12.5. Adding 0.0 turns -0.0 into 0.0
 internal fun graphTickLabel(tick: Double): String = "${round(tick * 10) / 10 + 0.0}"
 

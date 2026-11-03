@@ -112,6 +112,14 @@ class GraphAxisTest {
     }
 
     @Test
+    fun aPointThatIsNotANumberIsLeftOutOfTheLine() {
+        assertEquals(
+            listOf(1f to 2f, 4f to 1f),
+            graphPoints(listOf(1f, Float.NaN, 3f, 4f), listOf(2f, 4f, Float.POSITIVE_INFINITY, 1f))
+        )
+    }
+
+    @Test
     fun aLabelShowsOneDecimal() {
         assertEquals("2.0", graphTickLabel(2.0))
         assertEquals("0.3", graphTickLabel(0.1 + 0.2))
