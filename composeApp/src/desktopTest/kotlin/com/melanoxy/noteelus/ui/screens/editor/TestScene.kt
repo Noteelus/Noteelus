@@ -107,6 +107,21 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return node.children.firstNotNullOfOrNull { focusedFieldSelection(it) }
     }
 
+    // The text fields on the screen, in the order they are drawn: what each one shows, and its center
+    val textFields: List<Pair<String, Offset>>
+        get() {
+            var fields = emptyList<Pair<String, Offset>>()
+            SwingUtilities.invokeAndWait {
+                fields = scene.semanticsOwners.flatMap { textFieldsIn(it.unmergedRootSemanticsNode) }
+            }
+            return fields
+        }
+
+    private fun textFieldsIn(node: SemanticsNode): List<Pair<String, Offset>> {
+        val here = node.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text to node.boundsInRoot.center) }
+        return here.orEmpty() + node.children.flatMap { textFieldsIn(it) }
+    }
+
     fun pressKey(key: Key, withCommandKey: Boolean = false) {
         val isMac = System.getProperty("os.name").contains("Mac")
         val isMetaPressed = withCommandKey && isMac
