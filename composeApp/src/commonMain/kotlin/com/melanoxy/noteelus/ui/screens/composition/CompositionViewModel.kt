@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -263,9 +264,7 @@ class CompositionViewModel(
             val tag = tagEnd?.let { text.substring(tagStart, it) }
 
             if (tagEnd != null && tag?.updateVariableValue("") == input.updateVariableValue("")) {
-                TextFieldValue(
-                    text.replaceRange(tagStart, tagEnd, tag.updateVariableValue(newValue))
-                )
+                textFieldValue.replaceKeepingSelection(tagStart, tagEnd, tag.updateVariableValue(newValue))
             } else {
                 textFieldValue
             }
@@ -338,6 +337,22 @@ internal inline fun compositionItemOrError(key: String, raw: String, build: () -
         }
         CompositionItem.Error(key = key, raw = raw, reason = reason)
     }
+}
+
+// The text with start until end replaced. The cursor and the selection of the editor stay where they
+// were in the rest of the text, and one that was inside the replaced range stays inside it
+private fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replacement: String): TextFieldValue {
+    val newEnd = start + replacement.length
+    fun moved(offset: Int) = when {
+        offset <= start -> offset
+        offset >= end -> offset + newEnd - end
+        else -> minOf(offset, newEnd)
+    }
+    return TextFieldValue(
+        text = text.replaceRange(start, end, replacement),
+        selection = TextRange(moved(selection.start), moved(selection.end)),
+        composition = null // what the keyboard was composing has moved
+    )
 }
 
 // @var-edit-str{"label";name="value"}. Reading a tag and writing it back share this one pattern,

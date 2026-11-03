@@ -255,6 +255,14 @@ class EditorTestApp(
 
     fun type(text: String) = ui { composedEditorField()(text) }
 
+    // A click or a drag in the editor: the same text, another cursor or selection
+    fun select(selection: TextRange) = ui {
+        editorViewModel.onEditorTextFieldValueChange(
+            editorState.bufferId,
+            TextFieldValue(editorState.textFieldValue.text, selection)
+        )
+    }
+
     // ---- WAITING ----
 
     suspend fun waitUntil(

@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.delay
@@ -361,6 +362,44 @@ class RenderedPaneTest {
     }
 
     // ---- A FIELD WRITES ITS VALUE BACK ----
+
+    @Test
+    fun aFieldKeepsTheEditorCursorWhereItWasAfterTheTag() = runBlocking {
+        val text = "before\n@var-edit-str{\"Age\";age=\"4\"}\nafter"
+        openNote(text)
+        assertPaneShows("text 'before'", "variable edit-str 'Age' age=4", "text 'after'")
+        app.select(TextRange(text.length - 2))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("4321") }
+        app.waitForEditorText("before\n@var-edit-str{\"Age\";age=\"4321\"}\nafter")
+
+        assertEquals(TextRange(text.length - 2 + 3), app.selection)
+    }
+
+    @Test
+    fun aFieldKeepsTheEditorSelectionWhereItWasBeforeTheTag() = runBlocking {
+        openNote("before\n@var-edit-str{\"Age\";age=\"4\"}\nafter")
+        assertPaneShows("text 'before'", "variable edit-str 'Age' age=4", "text 'after'")
+        app.select(TextRange(1, 4))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("") }
+        app.waitForEditorText("before\n@var-edit-str{\"Age\";age=\"\"}\nafter")
+
+        assertEquals(TextRange(1, 4), app.selection)
+    }
+
+    @Test
+    fun aFieldKeepsTheEditorCursorInsideItsTagInTheTag() = runBlocking {
+        val text = "@var-edit-str{\"Age\";age=\"4567\"}"
+        openNote(text)
+        assertPaneShows("variable edit-str 'Age' age=4567")
+        app.select(TextRange(text.length - 1))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("4") }
+        app.waitForEditorText("@var-edit-str{\"Age\";age=\"4\"}")
+
+        assertEquals(TextRange(app.editorText.length), app.selection)
+    }
 
     @Test
     fun aFieldWhoseTagHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
