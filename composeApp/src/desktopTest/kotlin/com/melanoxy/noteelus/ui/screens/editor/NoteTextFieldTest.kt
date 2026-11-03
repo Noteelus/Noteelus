@@ -132,6 +132,26 @@ class NoteTextFieldTest {
         app.waitUntil("the field still has the focus") { app.cursor == "draft".length - 2 }
     }
 
+    // On a phone, that would open the keyboard over a note that is only being read
+    @Test
+    fun aFieldWithoutTheFocusDoesNotTakeItOnASwitch() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+        screen.typeText("new ")
+        app.settle()
+
+        assertEquals(emptyList(), sentByTheField)
+        assertEquals("beta", app.editorText)
+    }
+
     // The click put the cursor after the text: the state has it at once, the field once composed
     private suspend fun waitForTheFieldToHaveTheFocus(text: String) {
         app.waitUntil("the field has the focus, with the cursor after '$text'") {
