@@ -66,6 +66,12 @@ class NoteeInlineTest {
     }
 
     @Test
+    fun aMarkJustBeforeALetterOrADigitClosesNothing() {
+        assertPlain("*a*b", "_a_b", "**a**2", "~~a~~b")
+        assertShows("*a*.", "<i>a</i>.")
+    }
+
+    @Test
     fun punctuationAroundAMarkDoesNotStopIt() {
         assertShows("(*a*)", "(<i>a</i>)")
         assertShows("**a**, then", "<b>a</b>, then")
