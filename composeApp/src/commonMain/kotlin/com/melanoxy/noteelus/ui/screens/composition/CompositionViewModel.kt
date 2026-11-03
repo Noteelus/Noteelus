@@ -128,7 +128,9 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
                                     CompositionItem.Title(
                                         index = index, uiState = NoteeTitleUiState(
-                                            title = title, size = NoteeTitleSize.entries[size - 1]
+                                            title = title,
+                                            // #### and more take the smallest size there is
+                                            size = NoteeTitleSize.entries.getOrElse(size - 1) { NoteeTitleSize.entries.last() }
                                         )
                                     )
 

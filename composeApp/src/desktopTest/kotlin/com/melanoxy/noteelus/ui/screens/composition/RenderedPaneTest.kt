@@ -78,6 +78,18 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun fourHashesOrMoreTakeTheSmallestTitleSize() = runBlocking {
+        openNote("# Big\n#### Deep\n###### Deeper\n| quote")
+
+        assertPaneShows(
+            "title BIG_TITLE ' Big'",
+            "title DEFAULT_TITLE ' Deep'",
+            "title DEFAULT_TITLE ' Deeper'",
+            "quote ' quote'",
+        )
+    }
+
+    @Test
     fun anyFailureOfAPartBecomesAnErrorLine() {
         assertEquals(
             CompositionItem.Error(index = 3, raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
