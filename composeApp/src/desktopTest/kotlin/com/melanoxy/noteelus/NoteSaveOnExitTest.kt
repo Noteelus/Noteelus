@@ -5,6 +5,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -62,20 +63,28 @@ class NoteSaveOnExitTest {
         }
     }
 
+    // Through what the window calls. The autosave waits a minute and the database is read at the
+    // moment the app exits: only a save before the exit gets the text there
     @Test
     fun closingTheWindowSavesBeforeTheAppExits() = runBlocking {
-        EditorTestApp().use { app ->
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
             val (folder, notes) = app.folder("Folder", "Note" to "text")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("text")
+            var textWhenExiting: String? = null
+            val application = object : ApplicationScope {
+                override fun exitApplication() {
+                    textWhenExiting = runBlocking { app.databaseText(notes[0].id) }
+                }
+            }
 
             // On the main thread like onCloseRequest, which blocks it for the whole save
             app.ui {
                 app.composedEditorField()("typed just before closing")
-                saveOpenNote(app.noteRepository.noteEditorSession)
+                application.closeWindow()
             }
 
-            assertEquals("typed just before closing", app.databaseText(notes[0].id))
+            assertEquals("typed just before closing", textWhenExiting)
         }
     }
 
