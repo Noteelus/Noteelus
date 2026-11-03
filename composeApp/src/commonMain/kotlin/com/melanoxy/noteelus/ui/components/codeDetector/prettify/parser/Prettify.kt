@@ -3,7 +3,6 @@ package com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.Lang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangCosmeticNotee
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangLogicNotee
 
 open class StylePattern(
     val tokenStyle: String,
@@ -71,7 +70,6 @@ class Prettify {
         hashMapOf<String, LangProvider>().apply {
             // registering extensions for available languages
             registerExtensions(LangCosmeticNotee.fileExtensions){ LangCosmeticNotee() }
-            registerExtensions(LangLogicNotee.fileExtensions){ LangLogicNotee() }
         }
     }
 
@@ -760,15 +758,6 @@ class Prettify {
     }
 
     companion object {
-        //Notee Logic Keywords ( need to set here, then CodeTheme, then SyntaxColors)
-        const val NR_LOGIC_KEY_TITLE = "title"
-        const val NR_LOGIC_KEY_QUOTE = "quote"
-        const val NR_LOGIC_KEY_OPERATOR = "operator"
-        const val NR_LOGIC_KEY_TAG = "tag"
-        const val NR_LOGIC_DIVIDER = "divider"
-        const val NR_LOGIC_KEY_PATH_LINK = "pathLink"
-        const val NR_LOGIC_XML = "xml"
-
         // Keyword lists for various languages.
         private const val FLOW_CONTROL_KEYWORDS = "break,continue,do,else,for,if,return,while"
         private const val C_KEYWORDS = (FLOW_CONTROL_KEYWORDS + "," + "auto,case,char,const,default,"
