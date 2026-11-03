@@ -185,6 +185,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }),
             ToolbarItem(icon = ActionbarIconPack.Trash,
                 action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }),
+            // Move up and move down should send an action that moves the selected item, which
+            // does not exist yet: they send Copy and Cut, so they say they are coming soon
             ToolbarItem(icon = ActionbarIconPack.ArrowMoveUp,
                 action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
             ToolbarItem(icon = ActionbarIconPack.ArrowMoveDown,
