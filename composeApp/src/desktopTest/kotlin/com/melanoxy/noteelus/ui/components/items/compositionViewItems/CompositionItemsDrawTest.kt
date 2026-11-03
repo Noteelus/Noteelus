@@ -109,7 +109,7 @@ class CompositionItemsDrawTest {
     }
 
     // Whatever the width, no two labels under the graph of the tag run into each other: no run of
-    // their ink is wider than the widest of them
+    // their ink is wider than the widest of them. None is cut at an edge of the graph either
     private fun assertLabelsStandApart(what: String, tag: String, labels: List<String>) {
         val uiState = NoteeGraphUiState(title = what, graphType = "xy", graphItems = tag.toNoteeGraphItems())
 
@@ -127,6 +127,7 @@ class CompositionItemsDrawTest {
                 runs.all { it.last - it.first < widestLabel },
                 "Two labels run into each other under the graph of $what, $width px wide: $runs, a label is at most $widestLabel px"
             )
+            assertTrue(runs.first().first > 0 && runs.last().last < width - 1, "A label cut at an edge of the graph of $what, $width px wide: $runs")
         }
     }
 
@@ -177,6 +178,15 @@ class CompositionItemsDrawTest {
             "billions",
             "@graph-xy{\"billions\"; \"b\" = \"\"=[0, 1000000000, 2000000000, 3e9] & \"\"=[1e9, -1e9, 3e9, 2e9]}",
             labels = (0..6).map { if (it == 0) "0" else "${it * 5}00000000" }
+        )
+    }
+
+    @Test
+    fun theLabelsOfNumbersWithAUnitStandApart() {
+        assertLabelsStandApart(
+            "billions of metres",
+            "@graph-xy{\"billions of metres\"; \"b\" = \" metres\"=[0, 1000000000, 2000000000, 3e9] & \"\"=[1e9, -1e9, 3e9, 2e9]}",
+            labels = (0..6).map { (if (it == 0) "0" else "${it * 5}00000000") + " metres" }
         )
     }
 

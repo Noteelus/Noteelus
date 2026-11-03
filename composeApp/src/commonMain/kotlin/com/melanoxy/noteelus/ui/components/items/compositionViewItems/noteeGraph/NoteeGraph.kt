@@ -96,7 +96,8 @@ fun NoteeGraph(
                 val leftPadding = maxYLabelWidth + basePadding * 1.5f
                 val bottomPadding = maxXLabelHeight + basePadding
                 val topPadding = basePadding / 2  // Reduced top padding for better vertical balance
-                val rightPadding = basePadding  // Keeping some right padding for visual balance
+                // Keeping some right padding for visual balance, and room for half the last x label
+                val rightPadding = maxOf(basePadding, maxXLabelWidth / 2)
 
                 // Calculate scales with dynamic padding
                 val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
