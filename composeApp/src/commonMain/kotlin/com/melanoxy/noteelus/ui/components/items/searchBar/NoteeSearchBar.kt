@@ -51,6 +51,7 @@ fun NoteeSearchBar(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.secondary,
     noteeSearchBarUiState: NoteeSearchBarUiState,
+    takesTheFocus: Boolean = false,
 ) {
 
     val searchQuery by noteeSearchBarUiState.searchFieldValueStateFlow.collectAsState()
@@ -62,8 +63,10 @@ fun NoteeSearchBar(
     var isSearchOptionExpanded by remember { mutableStateOf(false) }
 
 
+    // Only a bar the user opens takes the focus, which opens the keyboard of a phone. One that is
+    // just there, in the closed drawer or in a pane that comes back, leaves it alone
     LaunchedEffect(Unit) {
-            focusRequester.requestFocus() // initial request focus on show
+        if (takesTheFocus) focusRequester.requestFocus()
     }
 
 

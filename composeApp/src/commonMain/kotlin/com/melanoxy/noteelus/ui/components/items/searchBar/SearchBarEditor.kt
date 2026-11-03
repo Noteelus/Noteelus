@@ -33,7 +33,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SearchBarEditor(
     modifier: Modifier = Modifier,
-    searchBarEditorUiState: SearchBarEditorUiState
+    searchBarEditorUiState: SearchBarEditorUiState,
+    takesTheFocus: Boolean
 ) {
 
 
@@ -56,6 +57,7 @@ fun SearchBarEditor(
                     )
                     .weight(1f),
                 noteeSearchBarUiState = searchBarEditorUiState.searchBarUiState,
+                takesTheFocus = takesTheFocus
             )
 
             Row(
@@ -124,6 +126,8 @@ fun SearchBarEditor(
                         vertical = SmallPadding
                     ).weight(1f),
                     noteeSearchBarUiState = searchBarEditorUiState.replaceBarUiState,
+                    // Shown by a tick on Replace: the user is about to type the replacement
+                    takesTheFocus = true
                 )
 
 

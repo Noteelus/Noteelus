@@ -50,13 +50,16 @@ class NoteTextFieldTest {
         override val isWindowFocused get() = this@NoteTextFieldTest.isWindowFocused
     }
 
+    // The editor pane of a phone goes when the user swipes to the rendered note, and comes back
+    private var isEditorShown by mutableStateOf(true)
+
     private val screen = TestScene {
         CompositionLocalProvider(
             LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
             LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen,
             LocalWindowInfo provides windowInfo
         ) {
-            EditorScreen(
+            if (isEditorShown) EditorScreen(
                 editorUiState = app.editorViewModel.editorUiState,
                 onEditorTextFieldValueChange = { bufferId, textFieldValue ->
                     sentByTheField += textFieldValue.text
@@ -347,6 +350,51 @@ class NoteTextFieldTest {
         app.settle()
 
         assertTrue(screen.focusedFieldSelection != null, "The search bar lost the focus with its keyboard")
+    }
+
+    // A phone opens its keyboard on the search bar the user opens
+    @Test
+    fun theSearchBarTakesTheFocusWhenTheUserOpensIt() = runBlocking {
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.waitUntil("the search bar has the focus") { screen.focusedFieldSelection != null }
+        screen.typeText("foo")
+
+        app.waitUntil("the query is 'foo', it is '${app.searchQuery}'") { app.searchQuery == "foo" }
+    }
+
+    // The search bar comes back with the editor pane, still open: taking the focus again would
+    // open the keyboard of a phone on its own
+    @Test
+    fun anOpenSearchBarLeavesTheFocusAloneWhenTheEditorComesBack() = runBlocking {
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.waitUntil("the search bar has the focus") { screen.focusedFieldSelection != null }
+        screen.typeText("foo")
+        app.waitUntil("the query is 'foo', it is '${app.searchQuery}'") { app.searchQuery == "foo" }
+
+        app.ui { isEditorShown = false }
+        app.settle()
+        app.ui { isEditorShown = true }
+        app.settle()
+
+        assertEquals(null, screen.focusedFieldSelection)
+        screen.typeText("bar")
+        app.settle()
+        assertEquals("foo", app.searchQuery)
+    }
+
+    // Ticking Replace shows the replace bar for the user to type in
+    @Test
+    fun theReplaceBarTakesTheFocusWhenTheUserTicksReplace() = runBlocking {
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox }
+        app.settle()
+        screen.typeText("QQ")
+
+        app.waitUntil("the replacement is 'QQ', it is '${app.replacement}'") { app.replacement == "QQ" }
     }
 
     // The field must keep the selection the search gives it, for the user to see what Replace

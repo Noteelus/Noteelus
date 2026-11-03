@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,7 +85,10 @@ fun EditorScreen(
         AnimatedVisibility(isSearchBarForEditorVisible) {
             SearchBarEditor(
                 modifier = Modifier.padding(SmallPadding),
-                searchBarEditorUiState = editorUiState.searchBarEditorUiState
+                searchBarEditorUiState = editorUiState.searchBarEditorUiState,
+                // It slides in when the user opens it. A screen that comes back with it open, like
+                // the editor pane of a phone, shows it at once
+                takesTheFocus = remember { transition.currentState != EnterExitState.Visible }
             )
         }
 
