@@ -201,10 +201,13 @@ private class NoteeInlineParser(private val text: String) {
         var at = from
         var found: Int? = null
         while (found == null && at < to) {
-            val run = runLength(at, to)
             when (text[at]) {
-                '`' -> at = codeEnd(at, run, to) ?: (at + run)
+                '`' -> {
+                    val run = runLength(at, to)
+                    at = codeEnd(at, run, to) ?: (at + run)
+                }
                 mark -> {
+                    val run = runLength(at, to)
                     val fits = if (length == 1) run == 1 else run == 2 || (mark == '*' && run == 3)
                     val closes = fits && at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
                     // In ***, the ** that closes is the last two

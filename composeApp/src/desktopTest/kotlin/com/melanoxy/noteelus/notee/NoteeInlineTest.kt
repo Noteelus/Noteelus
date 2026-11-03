@@ -272,4 +272,16 @@ class NoteeInlineTest {
         assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
     }
 
+    @Test
+    fun aMarkThatNeverClosesBeforeALongWordIsReadQuickly() {
+        val text = "*" + "x".repeat(100_000)
+
+        val start = System.nanoTime()
+        val inline = parseNoteeInline(text)
+        val millis = (System.nanoTime() - start) / 1_000_000
+
+        assertEquals(text, inline.text)
+        assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
+    }
+
 }
