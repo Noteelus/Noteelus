@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.ClearFocusWhenDrawerOpens
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,7 +43,10 @@ class DrawerFocusTest {
             LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
             LocalIsSoftKeyboardOpen provides true
         ) {
-            ModalDrawer(drawerState = drawerState, drawerContent = {}) {
+            ModalDrawer(
+                drawerState = drawerState,
+                drawerContent = { ExplorerContent(app.sharedComponentViewModel.actionBarUiState) }
+            ) {
                 EditorScreen(
                     editorUiState = app.editorViewModel.editorUiState,
                     onEditorTextFieldValueChange = { bufferId, textFieldValue ->
@@ -60,6 +64,16 @@ class DrawerFocusTest {
     fun closeApp() {
         screen.close()
         app.close()
+    }
+
+    // The closed drawer is there with the screen, search bar of its explorer included. Taking the
+    // focus would open the keyboard of a phone on its own, with no field in sight
+    @Test
+    fun theClosedDrawerLeavesTheFocusAlone() = runBlocking {
+        app.settle()
+
+        assertFalse(drawerState.isOpen)
+        assertEquals(null, screen.focusedFieldSelection)
     }
 
     // Otherwise the keyboard stays over the drawer, and a key typed there lands in the note behind it
