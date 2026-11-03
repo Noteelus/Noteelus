@@ -1,0 +1,62 @@
+package com.melanoxy.noteelus.di
+
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import org.koin.core.context.stopKoin
+import org.koin.mp.KoinPlatform
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertTrue
+
+// The crash net as the app sets it up. CrashNetTest installs the thread handler itself, so only
+// this test sees initKoin leave it out
+class InitKoinTest {
+
+    private val realHome = System.getProperty("user.home")
+    private val home = createTempDirectory().toFile()
+    private val realDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+    // Keeps the test away from the real application data folder, and the JVM as it was
+    @BeforeTest
+    fun redirectHome() {
+        System.setProperty("user.home", home.path)
+        assertTrue(FileStorageManagerImpl().getStoragePath().startsWith(home.path))
+    }
+
+    @AfterTest
+    fun restore() {
+        // What the crash had Koin create, to save the open note
+        KoinPlatform.getKoinOrNull()?.run {
+            getOrNull<CoroutineScope>()?.cancel()
+            getOrNull<NoteeDatabase>()?.close()
+        }
+        stopKoin()
+        Thread.setDefaultUncaughtExceptionHandler(realDefaultHandler)
+        System.setProperty("user.home", realHome)
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun aCrashOnAnyThreadIsWrittenToTheLog() {
+        // Stands for the handler the JVM had before, which the crash net hands the crash to
+        val handedOver = CountDownLatch(1)
+        Thread.setDefaultUncaughtExceptionHandler { _, _ -> handedOver.countDown() }
+        initKoin()
+
+        Thread { throw IllegalStateException("boom on a thread") }.start()
+
+        assertTrue(handedOver.await(10, TimeUnit.SECONDS), "The crash never reached the previous handler")
+        val crashLog = File(FileStorageManagerImpl().getStoragePath(), CRASH_LOG_FILE_NAME)
+        assertTrue(crashLog.isFile, "Nothing was written to $crashLog: initKoin left the crash net out")
+        assertContains(crashLog.readText(), "boom on a thread")
+    }
+}
