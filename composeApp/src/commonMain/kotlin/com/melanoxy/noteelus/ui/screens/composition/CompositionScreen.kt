@@ -138,7 +138,7 @@ fun CompositionScreen(
             contentPadding = PaddingValues(BigPadding)
         ) {
 
-            items(items = compositionItems, key = { item -> item.index }) { item ->
+            items(items = compositionItems, key = { item -> item.key }) { item ->
 
                 when (item) {
 

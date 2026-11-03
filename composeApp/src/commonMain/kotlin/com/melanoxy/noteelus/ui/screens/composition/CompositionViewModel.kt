@@ -127,45 +127,52 @@ class CompositionViewModel : ViewModel(), KoinComponent {
     // note as usual
     private fun compositionItemsOf(bufferId: Long, text: String): List<CompositionItem> = try {
 
+        // The key of an item is the n-th part of its kind in this note: typing inside a part, or
+        // adding a part of another kind before it, keeps it
+        val partsOfKind = mutableMapOf<String, Int>()
+
         // Blank lines keep the other parts apart, they are not shown
-        parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.mapIndexed { index, block ->
+        parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.map { block ->
 
             val raw = text.substring(block.start, block.end)
+            val kind = kindOf(block)
+            val key = "$bufferId:$kind:${partsOfKind[kind] ?: 0}"
+            partsOfKind[kind] = (partsOfKind[kind] ?: 0) + 1
 
-            compositionItemOrError(index = index, raw = raw) {
+            compositionItemOrError(key = key, raw = raw) {
 
                 when (block) {
 
                     is NoteeBlock.Title -> CompositionItem.Title(
-                        index = index, uiState = NoteeTitleUiState(
+                        key = key, uiState = NoteeTitleUiState(
                             title = block.text,
                             // #### and more take the smallest size there is
                             size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
                         )
                     )
 
-                    is NoteeBlock.Divider -> CompositionItem.Divider(index = index)
+                    is NoteeBlock.Divider -> CompositionItem.Divider(key = key)
 
-                    is NoteeBlock.Quote -> CompositionItem.Quote(index = index, quote = block.text)
+                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = block.text)
 
                     is NoteeBlock.Tag -> resolveTagToCompositionItem(
                         bufferId = bufferId,
-                        index = index,
+                        key = key,
                         tagStart = block.start,
                         input = raw
                     )
 
                     is NoteeBlock.UnclosedTag -> CompositionItem.Error(
-                        index = index, raw = raw, reason = Res.string.composition_error_unclosed_tag
+                        key = key, raw = raw, reason = Res.string.composition_error_unclosed_tag
                     )
 
                     is NoteeBlock.Code -> CompositionItem.Code(
-                        index = index, language = block.language, code = block.code
+                        key = key, language = block.language, code = block.code
                     )
 
                     // A table is shown as typed until tables come with M3
                     is NoteeBlock.Table, is NoteeBlock.Paragraph, is NoteeBlock.Blank -> CompositionItem.Text(
-                        index = index, text = raw
+                        key = key, text = raw
                     )
 
                 }
@@ -176,10 +183,22 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     } catch (e: Exception) {
         // Only a note that cannot be parsed at all gets here: it is shown as one error line
-        listOf(CompositionItem.Error(index = 0, raw = text, reason = Res.string.composition_error_cannot_show))
+        listOf(CompositionItem.Error(key = "$bufferId:note", raw = text, reason = Res.string.composition_error_cannot_show))
     }
 
-    private fun resolveTagToCompositionItem(bufferId: Long, index: Int, tagStart: Int, input: String): CompositionItem {
+    // An unclosed tag is a tag being typed: it keeps the key it will have once closed
+    private fun kindOf(block: NoteeBlock): String = when (block) {
+        is NoteeBlock.Title -> "title"
+        is NoteeBlock.Divider -> "divider"
+        is NoteeBlock.Quote -> "quote"
+        is NoteeBlock.Table -> "table"
+        is NoteeBlock.Tag, is NoteeBlock.UnclosedTag -> "tag"
+        is NoteeBlock.Code -> "code"
+        is NoteeBlock.Paragraph -> "paragraph"
+        is NoteeBlock.Blank -> "blank"
+    }
+
+    private fun resolveTagToCompositionItem(bufferId: Long, key: String, tagStart: Int, input: String): CompositionItem {
 
         val tagRawFormat = extractTagInfo(input)
 
@@ -188,7 +207,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         ) {
 
             is TagCode.Graph -> CompositionItem.Graph(
-                    index = index, uiState = NoteeGraphUiState(
+                    key = key, uiState = NoteeGraphUiState(
                         title = input.substringAfter('{').substringBefore(';').replace("\"", ""),
                         graphType = tagCode.parameterOne,
                         graphItems = input.toNoteeGraphItems()
@@ -200,7 +219,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                 val varInfo = getVariableTagParameters(input)
 
                 CompositionItem.Variable(
-                    index = index, uiState = NoteeVariableUiState(
+                    key = key, uiState = NoteeVariableUiState(
                         editType = tagCode.parameterOne,
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
@@ -214,7 +233,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
             }
 
             else -> CompositionItem.Text(
-                index = index, text = input
+                key = key, text = input
             )
 
         }
@@ -298,7 +317,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,
 // so that it does not take the rest of the rendered pane with it
-internal inline fun compositionItemOrError(index: Int, raw: String, build: () -> CompositionItem): CompositionItem {
+internal inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem): CompositionItem {
     return try {
         build()
     } catch (e: Exception) {
@@ -306,7 +325,7 @@ internal inline fun compositionItemOrError(index: Int, raw: String, build: () ->
             is UnknownFileTypeException -> Res.string.composition_error_unknown_file_type
             else -> Res.string.composition_error_cannot_show
         }
-        CompositionItem.Error(index = index, raw = raw, reason = reason)
+        CompositionItem.Error(key = key, raw = raw, reason = reason)
     }
 }
 

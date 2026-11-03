@@ -7,47 +7,48 @@ import org.jetbrains.compose.resources.StringResource
 
 sealed class CompositionItem {
 
-    abstract val index: Int
+    // Kept while the note is typed in, so that the rendered pane keeps the item and what it holds
+    abstract val key: String
 
     data class Title(
-        override val index: Int,
+        override val key: String,
         val uiState: NoteeTitleUiState
     ) : CompositionItem ()
 
     data class Quote(
-        override val index: Int,
+        override val key: String,
         val quote: String // todo to annotatedString later
     ) : CompositionItem ()
 
     data class Divider(
-        override val index: Int,
+        override val key: String,
     ) : CompositionItem ()
 
     data class Text(
-        override val index: Int,
+        override val key: String,
         val text: String // todo to annotatedString later
     ) : CompositionItem ()
 
     data class Graph(
-        override val index: Int,
+        override val key: String,
         val uiState: NoteeGraphUiState
     ) : CompositionItem ()
 
     data class Variable(
-        override val index: Int,
+        override val key: String,
         val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 
     // A ``` block: language is the word after the opening ```, empty when there is none
     data class Code(
-        override val index: Int,
+        override val key: String,
         val language: String,
         val code: String
     ) : CompositionItem ()
 
     // A part of the note that could not be shown: its text as typed, and why in a few words
     data class Error(
-        override val index: Int,
+        override val key: String,
         val raw: String,
         val reason: StringResource
     ) : CompositionItem ()
