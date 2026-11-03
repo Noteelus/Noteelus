@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import androidx.compose.ui.text.AnnotatedString
@@ -7,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
