@@ -1,11 +1,14 @@
 package com.melanoxy.noteelus.data.services
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 // Named like the real ones, kept in memory. Lets a test make the disk fail
 class InMemoryFileStorageManager : FileStorageManager {
 
     val files = ConcurrentHashMap<String, ByteArray>()
+    val crashLog = CopyOnWriteArrayList<String>()
+    var crashLogFailure: Throwable? = null
     var writeFailure: Throwable? = null
     var beforeWrite: suspend () -> Unit = {}
 
@@ -24,4 +27,9 @@ class InMemoryFileStorageManager : FileStorageManager {
     override suspend fun deleteFile(filePath: String): Boolean = files.remove(filePath) != null
 
     override suspend fun fileExists(filePath: String): Boolean = files.containsKey(filePath)
+
+    override fun appendToCrashLog(entry: String) {
+        crashLogFailure?.let { throw it }
+        crashLog += entry
+    }
 }

@@ -11,6 +11,8 @@ interface FileStorageManager {
     suspend fun readFile(filePath: String): ByteArray?
     suspend fun deleteFile(filePath: String): Boolean
     suspend fun fileExists(filePath: String): Boolean
+    // Called while the app is crashing, see CrashNet
+    fun appendToCrashLog(entry: String)
 }
 
 // A random name, so that two files never share one, with nothing of the original name but a plain
