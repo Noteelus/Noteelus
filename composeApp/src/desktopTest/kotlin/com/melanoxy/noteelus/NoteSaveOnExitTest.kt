@@ -64,6 +64,33 @@ class NoteSaveOnExitTest {
         }
     }
 
+    // Android can kill the app after ON_PAUSE, before ON_STOP. From resumed, ON_PAUSE comes alone
+    @Test
+    fun pausingTheAppSavesAtOnce() = runBlocking {
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            val lifecycleOwner = TestLifecycleOwner()
+            app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+
+            TestScene {
+                CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                    App(AppConfiguration(800.dp, 600.dp))
+                }
+            }.use {
+                app.settle()
+
+                app.ui {
+                    app.composedEditorField()("typed just before the pause")
+                    lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+                }
+
+                app.waitForDatabaseText(notes[0].id, "typed just before the pause")
+            }
+        }
+    }
+
     // Through what the window calls. The autosave waits a minute and the database is read at the
     // moment the app exits: only a save before the exit gets the text there
     @Test
