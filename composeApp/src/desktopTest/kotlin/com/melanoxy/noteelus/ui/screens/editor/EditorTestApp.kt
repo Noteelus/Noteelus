@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
@@ -104,6 +105,7 @@ class EditorTestApp : AutoCloseable {
 
     private val tabs = editorViewModel.editorUiState.noteeTabUiState
     private val search = editorViewModel.editorUiState.searchBarEditorUiState
+    private val searchCounterFlow = search.searchBarUiState.trailingHintStateFlow!!
     private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow
 
     private val screens = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -112,6 +114,7 @@ class EditorTestApp : AutoCloseable {
         ui {
             screens.launch { tabs.tabListStateFlow.collect {} }
             screens.launch { compositionItems.collect {} }
+            screens.launch { searchCounterFlow.collect {} }
         }
     }
 
@@ -129,6 +132,8 @@ class EditorTestApp : AutoCloseable {
 
     val editorText get() = editorState.textFieldValue.text
     val cursor get() = editorState.textFieldValue.selection.start
+    val selection get() = editorState.textFieldValue.selection
+    val searchCounter get() = searchCounterFlow.value
     val openNoteId get() = editorState.noteId
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
@@ -193,6 +198,16 @@ class EditorTestApp : AutoCloseable {
     fun search(text: String) = search.searchBarUiState.onSearchBarTextFieldValueChange(text)
 
     fun replaceBy(text: String) = search.replaceBarUiState.onSearchBarTextFieldValueChange(text)
+
+    fun clickNextMatch() = search.onNavigateToNextOrPreviousFoundItemClicked(1)
+
+    fun clickPreviousMatch() = search.onNavigateToNextOrPreviousFoundItemClicked(-1)
+
+    fun toggleSearchOption(optionType: SearchOptionType) {
+        search.searchBarUiState.leadingIconSearchOptionListStateFlow!!.value
+            .first { it.optionType == optionType }
+            .onCheckedChange()
+    }
 
     fun clickReplace() = search.onReplaceClicked()
 

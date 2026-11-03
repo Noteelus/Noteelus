@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -561,35 +562,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun onNavigateToNextOrPreviousFoundItemClicked(increment: Int) {
 
-        currentFoundItemSelectedIndexMutableStateFlow.value = resolveFoundItemIndexToSelect(
-            increment = increment,
-            cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked
-                ?: true
-        )
-
-        val editorState = editorStateFlow.value
-
-        val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = editorState.textFieldValue.annotatedString,
-            searchOptions = leadingIconSearchOptionListStateFlow.value,
-            searchText = searchOnEditorStringValueStateFlow.value,
-            theme = editorTheme,
-            selectedMatchIndex = currentFoundItemSelectedIndexStateFlow.value
-        )
-
-        noteEditorSession.setSearchHighlight(
-            bufferId = editorState.bufferId,
-            annotatedString = highlightAnnotatedResult.annotatedString,
-            selection = highlightAnnotatedResult.matchPositions[currentFoundItemSelectedIndexStateFlow.value]
+        showSearchResult(
+            selectedIndex = resolveFoundItemIndexToSelect(
+                count = findMatches(editorStateFlow.value.textFieldValue.text).size,
+                increment = increment,
+                cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked
+                    ?: true
+            )
         )
     }
 
     private fun resolveFoundItemIndexToSelect(
+        count: Int,
         increment: Int,
         cycleBetweenItem: Boolean
     ): Int {
-        val count = searchOnEditorTextRangeListFoundStateFlow.value.size
-        if (count == 0) return -1
+        if (count == 0) return 0
 
         val currentIndex = currentFoundItemSelectedIndexStateFlow.value
         return if (cycleBetweenItem) {
@@ -604,19 +592,58 @@ class EditorViewModel : ViewModel(), KoinComponent {
         }
     }
 
+    // A range is only good for the text it came from and the note can have changed since the last
+    // search, so what acts on the text looks for the matches again
+    private fun findMatches(text: String): List<TextRange> {
+        return highlightSearchText(
+            baseAnnotatedString = AnnotatedString(text),
+            searchOptions = leadingIconSearchOptionListStateFlow.value,
+            searchText = searchOnEditorStringValueStateFlow.value,
+            theme = editorTheme
+        ).matchPositions
+    }
+
+    private fun showSearchResult(selectedIndex: Int) {
+
+        val editorState = editorStateFlow.value
+
+        val highlightAnnotatedResult = highlightSearchText(
+            baseAnnotatedString = parseCodeAsAnnotatedString(
+                parser = editorParser,
+                theme = editorTheme,
+                lang = CodeLang.Notee,
+                code = editorState.textFieldValue.text
+            ),
+            searchOptions = leadingIconSearchOptionListStateFlow.value,
+            searchText = searchOnEditorStringValueStateFlow.value,
+            theme = editorTheme,
+            selectedMatchIndex = selectedIndex
+        )
+
+        searchOnEditorTextRangeListFoundMutableStateFlow.value =
+            highlightAnnotatedResult.matchPositions
+        currentFoundItemSelectedIndexMutableStateFlow.value = selectedIndex
+
+        noteEditorSession.setSearchHighlight(
+            bufferId = editorState.bufferId,
+            annotatedString = highlightAnnotatedResult.annotatedString,
+            selection = highlightAnnotatedResult.matchPositions.getOrElse(selectedIndex) {
+                editorState.textFieldValue.selection
+            }
+        )
+    }
+
     private fun onReplaceAllItemFoundClicked() {
 
-        if (
-            searchOnEditorStringValueStateFlow.value.isNotEmpty()
-            && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
-            && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
-        ) {
-            val editorState = editorStateFlow.value
+        val editorState = editorStateFlow.value
+        val matches = findMatches(editorState.textFieldValue.text)
+
+        if (matches.isNotEmpty() && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
+
             var newText = editorState.textFieldValue.text
 
             // Need to replace from last to first to keep indices valid
-            searchOnEditorTextRangeListFoundStateFlow.value
-                .sortedByDescending { it.start }
+            matches.sortedByDescending { it.start }
                 .forEach { range ->
                     newText = newText.replaceRange(
                         range.toIntRange(),
@@ -628,22 +655,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
             resetSearchOnEditor()
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
         } else {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
+            onReplaceRefused()
         }
     }
 
     private fun onReplaceSelectedItemFoundClicked() {
 
-        if (
-            searchOnEditorStringValueStateFlow.value.isNotEmpty()
-            && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
-            && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
-        ) {
+        val editorState = editorStateFlow.value
+        val match = findMatches(editorState.textFieldValue.text)
+            .getOrNull(currentFoundItemSelectedIndexStateFlow.value)
 
-            val editorState = editorStateFlow.value
+        if (match != null && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
 
             val newText = editorState.textFieldValue.text.replaceRange(
-                searchOnEditorTextRangeListFoundStateFlow.value[currentFoundItemSelectedIndexStateFlow.value].toIntRange(),
+                match.toIntRange(),
                 replaceOnEditorStringValueStateFlow.value
             )
 
@@ -655,14 +680,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
 
         } else {
-            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
+            onReplaceRefused()
         }
 
+    }
+
+    // Shows what the query finds now, so that a second click has something to act on
+    private fun onReplaceRefused() {
+        showSearchResult(selectedIndex = 0)
+        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
     }
 
     private fun resetSearchOnEditor() {
         searchOnEditorStringValueMutableStateFlow.value = ""
         currentFoundItemSelectedIndexMutableStateFlow.value = 0
+        searchOnEditorTextRangeListFoundMutableStateFlow.value = emptyList()
     }
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {
@@ -700,33 +732,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onSearchBarEditorTextFieldValueChange(valueToSearch: String) {
 
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
-
-        val editorState = editorStateFlow.value
-
-        val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = editorState.textFieldValue.text
-            ),
-            searchOptions = leadingIconSearchOptionListStateFlow.value,
-            searchText = valueToSearch,
-            theme = editorTheme
-        )
-
-        searchOnEditorTextRangeListFoundMutableStateFlow.value =
-            highlightAnnotatedResult.matchPositions
-
-        noteEditorSession.setSearchHighlight(
-            bufferId = editorState.bufferId,
-            annotatedString = highlightAnnotatedResult.annotatedString,
-            selection = highlightAnnotatedResult.matchPositions.getOrElse(
-                currentFoundItemSelectedIndexStateFlow.value
-            ) {
-                editorState.textFieldValue.selection
-            }
-        )
+        showSearchResult(selectedIndex = 0)
 
     }
 
