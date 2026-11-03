@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
@@ -9,6 +12,7 @@ import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 // A part of a note that cannot be shown must not take the rest of the rendered pane with it.
 // Each note mixes the part under test with parts that always render.
@@ -148,8 +152,8 @@ class RenderedPaneTest {
     @Test
     fun anyFailureOfAPartBecomesAnErrorLine() {
         assertEquals(
-            CompositionItem.Error(index = 3, raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
-            compositionItemOrError(index = 3, raw = "@raw{}") { error("any failure") }
+            CompositionItem.Error(key = "3", raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
+            compositionItemOrError(key = "3", raw = "@raw{}") { error("any failure") }
         )
     }
 
@@ -267,13 +271,96 @@ class RenderedPaneTest {
         assertPaneShows("graph xy 'Temps' [Paris [1.0, 2.0] [10.0, 12.0]]", "title BIG_TITLE 'After'")
     }
 
-    // ---- A FIELD WRITES ITS VALUE BACK ----
+    // ---- KEYS ----
+
+    private val keys get() = app.renderedItems.map { it.key }
 
     private suspend fun typeAndWaitFor(text: String, vararg shown: String) {
         app.type(text)
         app.waitForEditorText(text)
         assertPaneShows(*shown)
     }
+
+    @Test
+    fun eachItemHasAKeyOfItsOwnEvenForPartsThatAreAlike() = runBlocking {
+        openNote("---\n---\nsame\n\nsame\n@var{\"A\";a=\"1\"}\n@var{\"A\";a=\"1\"}\n# T\n# T")
+        assertPaneShows(
+            "divider", "divider", "text 'same'", "text 'same'",
+            "variable edit-str 'A' a=1", "variable edit-str 'A' a=1", "title BIG_TITLE 'T'", "title BIG_TITLE 'T'",
+        )
+
+        // Two items with one key would stop the LazyColumn of the pane
+        val uiState = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(app.renderedItems),
+            isFullScreenStateFlow = MutableStateFlow(false)
+        )
+        val scene = ImageComposeScene(width = 800, height = 1_200, density = Density(1f)) {
+            CompositionScreen(compositionUiState = uiState)
+        }
+        try {
+            scene.render()
+        } finally {
+            scene.close()
+        }
+
+        assertEquals(keys.distinct(), keys)
+    }
+
+    @Test
+    fun typingInsideAPartKeepsTheKeyOfEveryItem() = runBlocking {
+        openNote("# T\none\n\n@var{\"A\";a=\"1\"}\n\ntwo\n---")
+        assertPaneShows("title BIG_TITLE 'T'", "text 'one'", "variable edit-str 'A' a=1", "text 'two'", "divider")
+        val before = keys
+
+        typeAndWaitFor(
+            "# Tx\noxne\n\n@var{\"A\";a=\"1\"}\n\ntwo\n---",
+            "title BIG_TITLE 'Tx'", "text 'oxne'", "variable edit-str 'A' a=1", "text 'two'", "divider"
+        )
+
+        assertEquals(before, keys)
+    }
+
+    @Test
+    fun aNewPartAboveAFieldKeepsTheKeyOfTheField() = runBlocking {
+        openNote("one\n\n@var{\"A\";a=\"1\"}")
+        assertPaneShows("text 'one'", "variable edit-str 'A' a=1")
+        val keyOfTheField = app.openVariable!!.key
+
+        typeAndWaitFor("# New\nnew\n\none\n\n@var{\"A\";a=\"1\"}", "title BIG_TITLE 'New'", "text 'new'", "text 'one'", "variable edit-str 'A' a=1")
+
+        assertEquals(keyOfTheField, app.openVariable!!.key)
+    }
+
+    @Test
+    fun writingAFieldKeepsTheKeyOfEveryItem() = runBlocking {
+        openNote("# T\n@var{\"A\";a=\"1\"}\nafter")
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-str 'A' a=1", "text 'after'")
+        val before = keys
+
+        app.ui { app.openVariable!!.uiState.onValueChange("123") }
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-str 'A' a=123", "text 'after'")
+
+        assertEquals(before, keys)
+    }
+
+    @Test
+    fun theSameTextInAnotherNoteGivesOtherKeys() = runBlocking {
+        val text = "# T\n@var{\"A\";a=\"1\"}"
+        val (folder, notes) = app.folder("Folder", "One" to text, "Two" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("note One is open") { app.openNoteId == notes[0].id }
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-str 'A' a=1")
+        val keysOfOne = keys
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitUntil("note Two is shown") { app.openNoteId == notes[1].id && keys != keysOfOne }
+
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-str 'A' a=1")
+        keys.zip(keysOfOne).forEach { (two, one) -> assertNotEquals(one, two) }
+    }
+
+    // ---- A FIELD WRITES ITS VALUE BACK ----
 
     @Test
     fun aFieldWhoseTagHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {

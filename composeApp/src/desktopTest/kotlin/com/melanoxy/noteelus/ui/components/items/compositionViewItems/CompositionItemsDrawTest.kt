@@ -131,9 +131,9 @@ class CompositionItemsDrawTest {
     @Test
     fun anErrorLineIsDrawnAmongTheOtherItems() {
         val items = listOf(
-            CompositionItem.Title(index = 0, uiState = NoteeTitleUiState(title = " Before", size = NoteeTitleSize.BIG_TITLE)),
-            CompositionItem.Error(index = 2, raw = "@media-xyz{\"a\"}", reason = Res.string.composition_error_unknown_file_type),
-            CompositionItem.Quote(index = 4, quote = " after"),
+            CompositionItem.Title(key = "title 0", uiState = NoteeTitleUiState(title = "Before", size = NoteeTitleSize.BIG_TITLE)),
+            CompositionItem.Error(key = "tag 0", raw = "@media-xyz{\"a\"}", reason = Res.string.composition_error_unknown_file_type),
+            CompositionItem.Quote(key = "quote 0", quote = "after"),
         )
         val uiState = CompositionUiState(
             windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
@@ -144,7 +144,7 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("the pane with an error line") { CompositionScreen(compositionUiState = uiState) }
 
         val reason = runBlocking { getString(Res.string.composition_error_unknown_file_type) }
-        assertEquals(listOf(" Before", "@media-xyz{\"a\"}", reason, " after"), texts)
+        assertEquals(listOf("Before", "@media-xyz{\"a\"}", reason, "after"), texts)
     }
 
     @Test
