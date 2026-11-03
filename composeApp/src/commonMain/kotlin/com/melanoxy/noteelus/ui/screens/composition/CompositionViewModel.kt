@@ -11,6 +11,9 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.noteeTagEnd
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
+import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
@@ -58,6 +61,9 @@ class CompositionViewModel(
     private val noteeManager: NoteeManager by inject()
     private val navigator: Navigator by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
+
+    // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
+    private val codeParser by lazy { PrettifyParser() }
 
     private val windowControlButtonListInitial = listOf(
 
@@ -182,7 +188,7 @@ class CompositionViewModel(
                     )
 
                     is NoteeBlock.Code -> CompositionItem.Code(
-                        key = key, language = block.language, code = AnnotatedString(block.code)
+                        key = key, language = block.language, code = coloredCode(block.language, block.code)
                     )
 
                     is NoteeBlock.ItemList -> CompositionItem.ItemList(
@@ -220,6 +226,16 @@ class CompositionViewModel(
     } catch (e: Exception) {
         // Only a note that cannot be parsed at all gets here: it is shown as one error line
         listOf(CompositionItem.Error(key = "$bufferId:note", raw = text, reason = Res.string.composition_error_cannot_show))
+    }
+
+    // A ``` block coloured by the prettify language its fence names, plain when it names none
+    // prettify knows
+    private fun coloredCode(language: String, code: String): AnnotatedString {
+        val name = language.lowercase().let { prettifyNameOf[it] ?: it }
+        if (!codeParser.knowsLanguage(name)) return AnnotatedString(code)
+        return parseCodeAsAnnotatedString(
+            parser = codeParser, theme = CodeThemeType.NoteeLight.theme, lang = name, code = code
+        )
     }
 
     // An unclosed tag is a tag being typed: it keeps the key it will have once closed
@@ -385,6 +401,9 @@ internal inline fun compositionItemOrError(key: String, raw: String, build: () -
         CompositionItem.Error(key = key, raw = raw, reason = reason)
     }
 }
+
+// Kotlin is no language of its own in prettify: its words are in the one it uses by default
+private val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
 
 // The text with start until end replaced. The cursor and the selection of the editor stay where they
 // were in the rest of the text, and one that was inside the replaced range stays inside it
