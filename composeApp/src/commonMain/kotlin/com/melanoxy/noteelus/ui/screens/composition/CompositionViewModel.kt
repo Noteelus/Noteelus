@@ -207,8 +207,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                         editType = tagCode.parameterOne,
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
-                        val newTag = input.updateVariableValue(newValue)
-                        replaceTextInCurrentNote(bufferId, index, newTag)
+                            replaceVariableValueInCurrentNote(bufferId, index, input, newValue)
                         },
                         name = varInfo.first,
                         label = varInfo.second,
@@ -225,36 +224,24 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     }
 
-    private fun replaceTextInCurrentNote(bufferId: Long, index:Int,replacement: String) {
+    // A field can outlive the parse it came from, it only writes over the variable it was made for
+    private fun replaceVariableValueInCurrentNote(bufferId: Long, index: Int, input: String, newValue: String) {
 
         noteEditorSession.edit(bufferId) { textFieldValue ->
 
-            val parseResult = currentNoteParseResult[index]
+            val text = textFieldValue.text
+            val parseResult = currentNoteParseResult.getOrNull(index)
+            val tag = parseResult?.let { text.drop(it.offset).take(it.length) }
 
-            TextFieldValue(
-                textFieldValue.text.replaceRange(parseResult.offset, parseResult.offset + parseResult.length, replacement)
-            )
+            if (parseResult != null && tag?.updateVariableValue("") == input.updateVariableValue("")) {
+                TextFieldValue(
+                    text.replaceRange(parseResult.offset, parseResult.offset + parseResult.length, tag.updateVariableValue(newValue))
+                )
+            } else {
+                textFieldValue
+            }
         }
     }
-
-    private fun getVariableTagParameters(input: String): Triple<String, String, String> {
-        return try {
-            // Remove @var-edit-str{ and } from the string
-            val content = input.substringAfter("{").substringBefore("}")
-            // Split by semicolon to separate comment and value part
-            val parts = content.split(";")
-            // Get the comment (first part)
-            val comment = parts[0].trim().removeSurrounding("\"")
-            // Get the variable name (val1)
-            val varName = parts[1].substringBefore("=").trim()
-            // Get the value
-            val value = parts[1].substringAfter("=").trim().removeSurrounding("\"")
-            Triple(varName, comment, value)
-        } catch (e: Exception) {
-            Triple("", "", "")
-        }
-    }
-
 
     private fun parseToTagCode(input: String): TagCode {
         // Remove @ symbol and split by first dash
@@ -336,9 +323,33 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
 }
 
-private fun String.updateVariableValue(newValue: String): String {
-    val pattern = """(.*=\s*")(.*?)(".*$)""".toRegex() // using three capture group the middle [2] is to replace by the new updated value
-    return pattern.find(this)?.let { matchResult ->
-        matchResult.groupValues[1] + newValue + matchResult.groupValues[3]
+// @var-edit-str{"label";name="value"}. Reading a tag and writing it back share this one pattern,
+// its groups are: all that is before the value, the label, the name, the value, all that is after
+private val variableTagPattern =
+    """([^{]*\{\s*("[^"]*"|[^;]*?)\s*;\s*([^=;"]*?)\s*=\s*)("[^"]*"|[^;}]*)([\s\S]*)""".toRegex()
+
+// The tag ends at the first } and the value at the next ", so neither can be in the text as is.
+// Percent escapes need no change to the patterns, and leave older values alone
+private fun String.escapeVariableValue(): String =
+    replace("%", "%25").replace("\"", "%22").replace("}", "%7D")
+
+private fun String.unescapeVariableValue(): String =
+    replace("%7D", "}").replace("%22", "\"").replace("%25", "%")
+
+// name, label, value
+internal fun getVariableTagParameters(input: String): Triple<String, String, String> {
+    val (_, label, name, value) = variableTagPattern.matchEntire(input)?.destructured
+        ?: return Triple("", "", "")
+
+    return Triple(
+        name,
+        label.removeSurrounding("\""),
+        value.trim().removeSurrounding("\"").unescapeVariableValue()
+    )
+}
+
+internal fun String.updateVariableValue(newValue: String): String {
+    return variableTagPattern.matchEntire(this)?.let { matchResult ->
+        matchResult.groupValues[1] + "\"" + newValue.escapeVariableValue() + "\"" + matchResult.groupValues[5]
     } ?: this
 }
