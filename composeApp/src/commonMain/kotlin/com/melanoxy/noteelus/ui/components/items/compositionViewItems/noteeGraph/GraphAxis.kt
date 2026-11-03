@@ -68,7 +68,7 @@ private fun Double.fitsAnAxis() = abs(this) <= Float.MAX_VALUE
 // A tick written out in full, never as 2.02401015E7, with the decimals of its step: 0.5 apart the
 // ticks read 20240101.5, 0.05 apart 0.15 and 0.20, 1 apart 37
 internal fun graphTickLabel(tick: Double, step: Double): String {
-    // 0.3 - 0.2 is 0.09999999999999998: the margin keeps such a step to one decimal
+    // The ticks of -3 to -2.45 are 0.09999999999999994 apart: the margin keeps them to one decimal
     val decimals = ceil(-log10(step) - 1e-6).toInt().coerceAtLeast(0)
     // The tick counted in its last decimal: 20240101.5 is 202401015 tenths
     val units = round(tick * 10.0.pow(decimals))
