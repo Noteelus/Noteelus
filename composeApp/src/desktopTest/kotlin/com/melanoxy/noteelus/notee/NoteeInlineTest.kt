@@ -107,6 +107,8 @@ class NoteeInlineTest {
     fun aMarkNeverRunsOverABlankLine() {
         assertPlain("*a\n\nb*", "**a\n  \nb**", "`a\n\nb`", "~~a\n\t\nb~~")
         assertShows("*a\n\nb* and *c*", "*a\n\nb* and <i>c</i>")
+        // The * left open above takes nothing below, so the ** keeps its pair
+        assertShows("*a\n\n**b x* y**", "*a\n\n<b>b x* y</b>")
     }
 
     @Test
@@ -239,6 +241,11 @@ class NoteeInlineTest {
         assertShows("[a] (https://x.org)", "[a] (<link https://x.org>https://x.org</link>)")
         assertShows("[](https://x.org)", "[](<link https://x.org>https://x.org</link>)")
         assertShows("[a](https://x.org", "[a](<link https://x.org>https://x.org</link>")
+    }
+
+    @Test
+    fun aMarkInsideTheLabelOfALinkClosesNothingOutsideIt() {
+        assertShows("[*a](https://x.org) b*", "<link https://x.org>*a</link> b*")
     }
 
     @Test
