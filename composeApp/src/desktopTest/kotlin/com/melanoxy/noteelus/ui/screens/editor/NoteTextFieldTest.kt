@@ -342,6 +342,38 @@ class NoteTextFieldTest {
         assertTrue(screen.focusedFieldSelection != null, "The search bar lost the focus with its keyboard")
     }
 
+    // A Replace takes the match only while the field has it selected: the field must keep the
+    // selection the search gives it, and a click in the field moves it off
+    @Test
+    fun theFieldKeepsTheMatchTheSearchSelects() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("foo foo foo")
+
+        app.ui {
+            app.search("foo")
+            app.replaceBy("QQ")
+        }
+        waitForTheFieldToSelect(TextRange(0, 3))
+        app.ui { app.clickReplace() }
+        app.waitForEditorText("QQ foo foo")
+        waitForTheFieldToSelect(TextRange(3, 6))
+        app.ui { app.clickReplace() }
+        app.waitForEditorText("QQ QQ foo")
+        assertEquals(0, app.noteeManager.snackbars.size)
+
+        waitForTheFieldToSelect(TextRange(6, 9))
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("QQ QQ foo")
+        app.ui { app.clickReplace() }
+
+        assertEquals("QQ QQ foo", app.editorText)
+        assertEquals(1, app.noteeManager.snackbars.size) // the refusal
+    }
+
     // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
     // the field must keep the focus while the keyboard is still closed
     private suspend fun tapTheFieldAndOpenTheKeyboard(text: String) {
@@ -358,6 +390,11 @@ class NoteTextFieldTest {
         app.waitUntil("the field has the focus, with the cursor after '$text'") {
             screen.focusedFieldSelection == TextRange(text.length)
         }
+    }
+
+    private suspend fun waitForTheFieldToSelect(selection: TextRange) {
+        app.waitUntil("the field shows $selection selected") { screen.focusedFieldSelection == selection }
+        app.settle() // time for the field to change it, if it would
     }
 
     // A note opens with the cursor at its start, where the field it replaces did not have it

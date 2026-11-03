@@ -71,8 +71,10 @@ class EditorSearchTest {
         app.type("foo")
         app.ui {
             app.replaceBy("QQ")
-            app.clickReplace()
+            app.clickReplace() // the match typed is not selected yet: this click shows it
         }
+        assertEquals("foo", app.editorText)
+        app.ui { app.clickReplace() }
 
         app.waitForEditorText("QQ")
     }
@@ -189,8 +191,10 @@ class EditorSearchTest {
         app.type("more words, hello target")
         app.ui {
             app.replaceBy("QQ")
-            app.clickReplace()
+            app.clickReplace() // typing moved the selection off the match: this click shows it again
         }
+        assertEquals(TextRange(18, 24), app.selection)
+        app.ui { app.clickReplace() }
 
         app.waitForEditorText("more words, hello QQ")
     }
@@ -241,8 +245,10 @@ class EditorSearchTest {
         app.waitForEditorText("foo")
         app.ui {
             app.replaceBy("QQ")
-            app.clickReplace()
+            app.clickReplace() // nothing is selected in this note yet: this click shows its match
         }
+        assertEquals(TextRange(0, 3), app.selection)
+        app.ui { app.clickReplace() }
 
         app.waitForEditorText("QQ")
         app.waitForDatabaseText(notes[1].id, "QQ")
@@ -259,8 +265,10 @@ class EditorSearchTest {
         app.type("cat concat cat")
         app.ui {
             app.replaceBy("QQ")
-            app.clickReplace()
+            app.clickReplace() // typing moved the selection off the match: this click shows it again
         }
+        waitForCounter("1/2")
+        app.ui { app.clickReplace() }
 
         app.waitForEditorText("QQ concat cat")
     }
@@ -463,6 +471,48 @@ class EditorSearchTest {
         app.ui { app.clickReplace() }
 
         app.waitForEditorText("aa aa")
+    }
+
+    @Test
+    fun aReplaceAfterTypingDoesNotTakeAMatchThatIsNotSelected() = runBlocking {
+        openNote("foo bar foo")
+        app.ui { app.search("foo") }
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+        app.waitForEditorText("X bar foo")
+        assertEquals(TextRange(6, 9), app.selection)
+
+        app.type("foo X bar foo") // 'foo ' typed at the start, the cursor leaves the match
+        app.ui { app.clickReplace() }
+
+        assertEquals("foo X bar foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+        waitForCounter("1/2") // what is there now is shown, for a second click to take
+        assertEquals(TextRange(0, 3), app.selection)
+    }
+
+    @Test
+    fun aReplaceAfterSwitchingNotesDoesNotTakeAMatchThatIsNotSelected() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo", "Two" to "bar foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo")
+        app.waitForTabs(2)
+        app.ui { app.search("foo") }
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+        app.waitForEditorText("X foo")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("bar foo")
+        app.ui { app.clickReplace() }
+
+        assertEquals("bar foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+        assertEquals(TextRange(4, 7), app.selection) // the match of this note is shown
     }
 
     @Test
