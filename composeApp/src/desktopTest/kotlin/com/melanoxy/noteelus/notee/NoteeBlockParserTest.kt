@@ -1,0 +1,443 @@
+package com.melanoxy.noteelus.notee
+
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val TAG = "@var-edit-str{\"Age\";age=\"42\"}"
+
+// How the rendered pane cuts a note into parts. Each case is something a note holds, and what the
+// pane must make of it
+class NoteeBlockParserTest {
+
+    // The parts of the text, in a few words each, with the text they cover when it says more
+    private fun partsOf(text: String): List<String> = parseNoteeBlocks(text).map { block ->
+        val raw = text.substring(block.start, block.end)
+        when (block) {
+            is NoteeBlock.Title -> "title ${block.level} '${block.text}'"
+            is NoteeBlock.Divider -> "divider"
+            is NoteeBlock.Quote -> "quote '${block.text}'"
+            is NoteeBlock.Table -> "table '$raw'"
+            is NoteeBlock.Tag -> "tag '$raw'"
+            is NoteeBlock.UnclosedTag -> "unclosed tag '$raw'"
+            is NoteeBlock.Code -> "code ${block.language} '${block.code}'"
+            is NoteeBlock.Paragraph -> "paragraph '$raw'"
+            is NoteeBlock.Blank -> "blank"
+        }
+    }
+
+    private fun assertParts(text: String, vararg expected: String) {
+        assertEquals(expected.toList(), partsOf(text), "In '$text'")
+    }
+
+    // ---- TITLES ----
+
+    @Test
+    fun aTitleIsHashesAtTheStartOfALineThenASpace() {
+        assertParts("# Big\n## Medium\n### Small", "title 1 'Big'", "title 2 'Medium'", "title 3 'Small'")
+    }
+
+    @Test
+    fun fourHashesOrMoreAreDeeperTitles() {
+        assertParts("#### Four\n###### Six\n####### deep", "title 4 'Four'", "title 6 'Six'", "title 7 'deep'")
+    }
+
+    @Test
+    fun aHashInsideALineIsText() {
+        assertParts("C# is fun", "paragraph 'C# is fun'")
+    }
+
+    @Test
+    fun aHashWithoutASpaceIsText() {
+        assertParts("#hashtag", "paragraph '#hashtag'")
+        assertParts("#", "paragraph '#'")
+        assertParts(" # indented", "paragraph ' # indented'")
+    }
+
+    @Test
+    fun aTitleLeavesOutItsHashesAndTheSpacesAroundItsText() {
+        assertParts("#   Spaced out  ", "title 1 'Spaced out'")
+        assertParts("# ", "title 1 ''")
+    }
+
+    @Test
+    fun aTagInATitleIsPartOfItsText() {
+        assertParts("# Hi $TAG", "title 1 'Hi $TAG'")
+    }
+
+    @Test
+    fun aTitleCoversItsWholeLine() {
+        val text = "before\n## Title\nafter"
+        val title = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Title>().single()
+
+        assertEquals("## Title", text.substring(title.start, title.end))
+    }
+
+    // ---- DIVIDERS ----
+
+    @Test
+    fun threeDashesOrMoreAloneOnTheirLineAreADivider() {
+        assertParts("---", "divider")
+        assertParts("-----", "divider")
+        assertParts("  ---  ", "divider")
+        assertParts("---\r\nafter", "divider", "paragraph 'after'")
+    }
+
+    @Test
+    fun dashesWithTextAreText() {
+        assertParts("--- end", "paragraph '--- end'")
+        assertParts("--", "paragraph '--'")
+        assertParts("- - -", "paragraph '- - -'")
+    }
+
+    @Test
+    fun dashesUnderAParagraphAreADividerNotATitle() {
+        assertParts("text\n---", "paragraph 'text'", "divider")
+    }
+
+    // ---- QUOTES ----
+
+    @Test
+    fun linesThatStartWithAPipeOrAnArrowAreOneQuote() {
+        assertParts("| a\n> b\n|c", "quote 'a\nb\nc'")
+    }
+
+    @Test
+    fun aPipeInsideALineIsText() {
+        assertParts("x | y", "paragraph 'x | y'")
+    }
+
+    @Test
+    fun aQuoteEndsAtALineWithoutItsMark() {
+        assertParts("| a\nb\n\n> c", "quote 'a'", "paragraph 'b'", "blank", "quote 'c'")
+    }
+
+    @Test
+    fun aQuoteInterruptsAParagraph() {
+        assertParts("a\n| b", "paragraph 'a'", "quote 'b'")
+    }
+
+    // ---- TABLES ----
+
+    @Test
+    fun aPipeLineWithADelimiterRowUnderItIsATable() {
+        assertParts(
+            "| a | b |\n|---|:-:|\n| 1 | 2 |\nafter",
+            "table '| a | b |\n|---|:-:|\n| 1 | 2 |'",
+            "paragraph 'after'"
+        )
+    }
+
+    @Test
+    fun aQuoteStopsWhereATableStarts() {
+        assertParts("| a\n| b\n|---|", "quote 'a'", "table '| b\n|---|'")
+    }
+
+    @Test
+    fun aDelimiterRowWithoutAHeaderIsAQuote() {
+        assertParts("|---|", "quote '---|'")
+    }
+
+    // ---- TAGS ----
+
+    @Test
+    fun aTagAloneOnItsLineIsATag() {
+        assertParts(TAG, "tag '$TAG'")
+        assertParts("before\n$TAG\nafter", "paragraph 'before'", "tag '$TAG'", "paragraph 'after'")
+    }
+
+    @Test
+    fun aTagLeavesOutTheSpacesAroundIt() {
+        val text = "  $TAG \t"
+        val tag = parseNoteeBlocks(text).single() as NoteeBlock.Tag
+
+        assertEquals(TAG, text.substring(tag.start, tag.end))
+    }
+
+    @Test
+    fun aClosingBraceInAStringDoesNotEndTheTag() {
+        assertParts("@var-edit-str{\"a}b\";age=\"1\"}", "tag '@var-edit-str{\"a}b\";age=\"1\"}'")
+    }
+
+    @Test
+    fun bracesInsideATagAreCounted() {
+        assertParts("@x{a{b}c}\nafter", "tag '@x{a{b}c}'", "paragraph 'after'")
+    }
+
+    @Test
+    fun aTagCanRunOverSeveralLines() {
+        val graph = "@graph-xy{\"Temps\";\n\"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}"
+
+        assertParts("$graph\nafter", "tag '$graph'", "paragraph 'after'")
+    }
+
+    @Test
+    fun aLineBreakInAStringStaysInTheTag() {
+        val tag = "@var-edit-str{\"line\n\nbreak\";a=\"1\"}"
+
+        assertParts("$tag\n# After", "tag '$tag'", "title 1 'After'")
+    }
+
+    @Test
+    fun twoTagsOnOneLineAreText() {
+        assertParts("@a-x{1}@b-y{2}", "paragraph '@a-x{1}@b-y{2}'")
+    }
+
+    @Test
+    fun aTagWithTextAfterItIsText() {
+        assertParts("$TAG and more", "paragraph '$TAG and more'")
+    }
+
+    @Test
+    fun anAtWithoutBracesIsText() {
+        assertParts("@ home", "paragraph '@ home'")
+        assertParts("@name", "paragraph '@name'")
+        assertParts("mail@x{y}", "paragraph 'mail@x{y}'")
+    }
+
+    @Test
+    fun anUnclosedTagIsItsFirstLineAndTheNextLinesAreReadAsUsual() {
+        assertParts(
+            "@var-edit-str{\"Age\";age=\"42\"\n# After\nend",
+            "unclosed tag '@var-edit-str{\"Age\";age=\"42\"'",
+            "title 1 'After'",
+            "paragraph 'end'"
+        )
+    }
+
+    @Test
+    fun aTagWithAnUnclosedStringIsUnclosed() {
+        assertParts("@var{\"Age\n# After", "unclosed tag '@var{\"Age'", "title 1 'After'")
+    }
+
+    @Test
+    fun aTagInterruptsAParagraph() {
+        assertParts("a\n@var{\"A\"\nb", "paragraph 'a'", "unclosed tag '@var{\"A\"'", "paragraph 'b'")
+    }
+
+    @Test
+    fun theEndOfATagIsFoundFromWhereItStarts() {
+        val text = "before\n$TAG\nafter"
+        val start = text.indexOf('@')
+
+        assertEquals(start + TAG.length, noteeTagEnd(text, start))
+        assertNull(noteeTagEnd(text, 0), "No tag starts there")
+        assertNull(noteeTagEnd(text, text.length + 3), "Past the end of the text")
+        assertNull(noteeTagEnd("@var{\"A\";a=\"1\"", 0), "Its braces never close")
+    }
+
+    // ---- CODE ----
+
+    @Test
+    fun aFencedBlockIsCodeWithItsLanguage() {
+        assertParts(
+            "```kotlin\nval x = { 1 }\n# not a title\n@x{\n```\nafter",
+            "code kotlin 'val x = { 1 }\n# not a title\n@x{'",
+            "paragraph 'after'"
+        )
+    }
+
+    @Test
+    fun anUnclosedFenceRunsToTheEndOfTheNote() {
+        assertParts("# Before\n```\na\n\n# b", "title 1 'Before'", "code  'a\n\n# b'")
+    }
+
+    @Test
+    fun aFenceInterruptsAParagraph() {
+        assertParts("a\n```\nb\n```", "paragraph 'a'", "code  'b'")
+    }
+
+    @Test
+    fun aLongerFenceClosesAShorterOne() {
+        assertParts("```\nb\n`````\nafter", "code  'b'", "paragraph 'after'")
+    }
+
+    @Test
+    fun anEmptyFencedBlockIsEmptyCode() {
+        assertParts("```js\n```", "code js ''")
+    }
+
+    // ---- PARAGRAPHS AND BLANK LINES ----
+
+    @Test
+    fun slashesAndDatesStayInTheirParagraph() {
+        assertParts("a/b et/ou le 03/11/2026", "paragraph 'a/b et/ou le 03/11/2026'")
+        assertParts("see /a/path and https://x.org/y", "paragraph 'see /a/path and https://x.org/y'")
+    }
+
+    @Test
+    fun linesThatFollowEachOtherAreOneParagraph() {
+        assertParts("one\ntwo C#\nthree x | y", "paragraph 'one\ntwo C#\nthree x | y'")
+    }
+
+    @Test
+    fun blankLinesSeparateParagraphs() {
+        assertParts("a\n\n \n\nb", "paragraph 'a'", "blank", "paragraph 'b'")
+    }
+
+    @Test
+    fun anEmptyNoteIsOneBlankLine() {
+        assertParts("", "blank")
+        assertParts("a\n", "paragraph 'a'", "blank")
+    }
+
+    // ---- WHAT THE BLOCKS COVER ----
+
+    @Test
+    fun anyNoteIsCutInPartsInOrderAndNothingButSpacesIsLeftOut() {
+        val pieces = listOf(
+            "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", TAG,
+            "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D"
+        )
+        val random = Random(1)
+
+        repeat(3_000) {
+            val text = List(random.nextInt(12)) { pieces.random(random) }.joinToString(if (random.nextBoolean()) "\n" else "")
+            val blocks = parseNoteeBlocks(text)
+
+            var covered = 0
+            blocks.forEach { block ->
+                assertTrue(block.start in covered..block.end && block.end <= text.length, "$block in '$text'")
+                assertTrue(text.substring(covered, block.start).isBlank(), "Left out before $block in '$text'")
+                covered = block.end
+            }
+            assertTrue(text.substring(covered).isBlank(), "Left out at the end of '$text'")
+        }
+    }
+
+    // ---- SPEED ----
+
+    // What a long note of every day holds, with a tag being typed near its top
+    private fun longNote(lines: Int): String {
+        val pattern = listOf(
+            "# Courses de la semaine",
+            "Voir le magasin ; et/ou le 03/11/2026, la phrase reste entière.",
+            "Une deuxième ligne du paragraphe, avec C# et x | y.",
+            "",
+            "@var-edit-str{\"Budget (€)\";budget=\"80\"}",
+            "@graph-xy{\"Temps\";\"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}",
+            "| Ne jamais faire les courses le ventre vide.",
+            "> Une autre ligne de la citation",
+            "---",
+            "| Article | Qte |",
+            "|---------|----:|",
+            "| Pâtes   | 2   |",
+            "",
+            "```kotlin",
+            "fun main() = println(\"}\")",
+            "```",
+            "## Sous-titre",
+            "- un point de liste 😀",
+            "####### profond",
+            "",
+        )
+        val note = List(lines) { pattern[it % pattern.size] }.toMutableList()
+        note[3] = "@var{\"En cours\";a=\"1\""
+        return note.joinToString("\n")
+    }
+
+    // The fastest of the runs after a warm up, the first run, and the slowest, in milliseconds
+    private fun millisToParse(text: String): Triple<Double, Double, Double> {
+        val first = measure { parseNoteeBlocks(text) }
+        repeat(5) { parseNoteeBlocks(text) }
+        val runs = List(15) { measure { parseNoteeBlocks(text) } }.sorted()
+        return Triple(runs[runs.size / 2], first, runs.last())
+    }
+
+    private fun measure(block: () -> Unit): Double {
+        val start = System.nanoTime()
+        block()
+        return (System.nanoTime() - start) / 1_000_000.0
+    }
+
+    @Test
+    fun aNoteOfFiveThousandLinesIsParsedInLessThanFiftyMilliseconds() {
+        val text = longNote(5_000)
+        val (median, first, slowest) = millisToParse(text)
+
+        println("5,000 lines (${text.length} characters): median $median ms, first run $first ms, slowest $slowest ms")
+        assertTrue(median < 50, "5,000 lines took $median ms")
+    }
+
+    @Test
+    fun fiveThousandUnclosedTagsAreStillParsedInABoundedTime() {
+        val text = List(5_000) { "@x{" }.joinToString("\n")
+        val (median, first, slowest) = millisToParse(text)
+
+        println("5,000 unclosed tags: median $median ms, first run $first ms, slowest $slowest ms")
+        assertTrue(median < 2_000, "5,000 unclosed tags took $median ms")
+    }
+
+    // ---- OFFSETS AFTER LONG CHARACTERS ----
+    // A character that is not in the first Unicode plane takes two UTF-16 units, and every offset of
+    // the app counts in units. These were PrettifyParserTest's checks of the old render language
+
+    private fun assertTagIsFound(text: String, tag: String = TAG) {
+        val found = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Tag>().map { text.substring(it.start, it.end) }
+        assertEquals(listOf(tag), found, "In '$text'")
+    }
+
+    @Test
+    fun aTagIsFoundAfterAnEmoji() {
+        assertTagIsFound("$GRIN\n$TAG")
+        assertTagIsFound("hello $GRIN\n\n$TAG\nend")
+        assertTagIsFound("$GRIN$GRIN$GRIN\n$TAG")
+    }
+
+    @Test
+    fun aTagIsFoundAfterEveryKindOfLongCharacter() {
+        listOf(FLAG, THUMB_WITH_SKIN_TONE, FAMILY, OLD_CHINESE).forEach { character ->
+            assertTagIsFound("$character\n$TAG")
+        }
+    }
+
+    @Test
+    fun aTagIsFoundBeforeAnEmoji() {
+        assertTagIsFound("$TAG\n$GRIN")
+        assertTagIsFound("$TAG\n${GRIN}end")
+    }
+
+    @Test
+    fun aTagIsWholeWithAnEmojiInside() {
+        val tag = "@var-edit-str{\"Age $GRIN\";age=\"4${GRIN}2\"}"
+        assertTagIsFound(tag, tag)
+        assertTagIsFound("$GRIN\n$tag\n$GRIN", tag)
+    }
+
+    @Test
+    fun aTitleIsFoundAfterAnEmoji() {
+        val text = "$GRIN\n# Title\nend"
+        val title = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Title>().single()
+
+        assertEquals("# Title", text.substring(title.start, title.end))
+        assertEquals("Title", title.text)
+    }
+
+    @Test
+    fun aTagIsFoundAfterHalfAnEmoji() {
+        assertTagIsFound("lone high \uD83D $GRIN\n$TAG")
+        assertTagIsFound("lone low \uDE00 $GRIN\n$TAG")
+    }
+
+    @Test
+    fun theSameNoteGivesTheSamePartsAsThePrettifyCheckDid() {
+        val text = "# Title\n$TAG\n| quote\nplain /a/path 12\n--- end\n"
+
+        assertParts(
+            text,
+            "title 1 'Title'",
+            "tag '$TAG'",
+            "quote 'quote'",
+            "paragraph 'plain /a/path 12\n--- end'",
+            "blank",
+        )
+    }
+}
+
+private const val GRIN = "😀"
+private const val FLAG = "🇫🇷"
+private const val THUMB_WITH_SKIN_TONE = "👍🏽"
+private const val FAMILY = "👨‍👩‍👧"
+private const val OLD_CHINESE = "𠮷"
