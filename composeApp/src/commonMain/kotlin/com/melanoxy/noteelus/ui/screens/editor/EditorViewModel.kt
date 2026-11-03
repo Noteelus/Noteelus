@@ -667,7 +667,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 }
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
-            resetSearchOnEditor()
+            showSearchResult(selectedIndex = 0)
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
         } else {
             onReplaceRefused()
@@ -689,7 +689,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
-            resetSearchOnEditor()
+            // The query stays for the next click. It goes on from the first match after the
+            // replacement, or back to the first, so a replacement holding the query is not taken
+            val replacementEnd = match.start + replaceOnEditorStringValueStateFlow.value.length
+            showSearchResult(
+                selectedIndex = findMatches(newText)
+                    .indexOfFirst { it.start >= replacementEnd }
+                    .coerceAtLeast(0)
+            )
 
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
 
@@ -704,12 +711,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceRefused() {
         showSearchResult(selectedIndex = 0)
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
-    }
-
-    private fun resetSearchOnEditor() {
-        searchOnEditorStringValueMutableStateFlow.value = ""
-        currentFoundItemSelectedIndexMutableStateFlow.value = 0
-        searchOnEditorTextRangeListFoundMutableStateFlow.value = emptyList()
     }
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {

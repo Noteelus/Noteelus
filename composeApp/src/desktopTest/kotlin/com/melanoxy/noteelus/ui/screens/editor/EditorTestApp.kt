@@ -154,6 +154,8 @@ class EditorTestApp(
     val cursor get() = editorState.textFieldValue.selection.start
     val selection get() = editorState.textFieldValue.selection
     val searchCounter get() = searchCounterFlow.value
+    val searchQuery get() = search.searchBarUiState.searchFieldValueStateFlow.value
+    val replacement get() = search.replaceBarUiState.searchFieldValueStateFlow.value
     val openNoteId get() = editorState.noteId
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
