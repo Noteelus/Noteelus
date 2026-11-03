@@ -39,20 +39,18 @@ sealed class TagCode {
 
     companion object {
 
+        // A level left out takes its default: @graph is @graph-xy, @var is @var-edit-str
         fun create(root: TagRoot?, levelTwoCode: Any? = null, levelThreeCode: Any? = null): TagCode {
             return when (root) {
                 TagRoot.GRAPH -> {
-                    levelTwoCode as? String ?: throw IllegalArgumentException("Level two code is required")
-                    Graph(parameterOne = levelTwoCode, parameterTwo =  levelThreeCode as? String)
+                    Graph(parameterOne = levelTwoCode as? String ?: "xy", parameterTwo =  levelThreeCode as? String)
                 }
                 TagRoot.MEDIA -> {
                     levelTwoCode as? FileType ?: throw IllegalArgumentException("Level two code is required")
                     Media(parameterOne = levelTwoCode, parameterTwo = levelThreeCode as? String)
                 }
                 TagRoot.VARIABLE -> {
-                    levelTwoCode as? String ?: throw IllegalArgumentException("Level two code is required")
-                    levelThreeCode as? String ?: throw IllegalArgumentException("Level three code is required")
-                    Variable(levelTwoCode, levelThreeCode)
+                    Variable(levelTwoCode as? String ?: "edit", levelThreeCode as? String ?: "str")
                 }
 
                 else -> Unknown()
