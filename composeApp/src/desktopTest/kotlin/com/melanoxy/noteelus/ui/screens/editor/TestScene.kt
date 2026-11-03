@@ -67,6 +67,23 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         releaseAt(x, y)
     }
 
+    // A click in the middle of the first element that matches, where the user aims at it
+    fun clickOn(matches: (SemanticsNode) -> Boolean) {
+        var center: Offset? = null
+        SwingUtilities.invokeAndWait {
+            center = scene.semanticsOwners.firstNotNullOfOrNull {
+                firstMatch(it.rootSemanticsNode, matches)
+            }?.boundsInRoot?.center
+        }
+        val target = checkNotNull(center) { "Nothing on the screen to click" }
+        clickAt(target.x, target.y)
+    }
+
+    private fun firstMatch(node: SemanticsNode, matches: (SemanticsNode) -> Boolean): SemanticsNode? {
+        if (matches(node)) return node
+        return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
+    }
+
     fun longPressAt(x: Float, y: Float) {
         pressAt(x, y)
         Thread.sleep(LONG_PRESS_MILLIS)
