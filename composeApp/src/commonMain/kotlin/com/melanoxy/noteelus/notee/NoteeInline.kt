@@ -87,6 +87,7 @@ private class NoteeInlineParser(private val text: String) {
 
     // Reads what starts at index and gives where it ends, or null when nothing special starts there
     private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = when (text[index]) {
+        '-' -> readArrow(index, to)
         '`' -> readCode(index, to)
         '*', '_', '~' -> readEmphasis(index, to, canLink)
         '<' -> readColor(index, to, canLink)
@@ -122,6 +123,16 @@ private class NoteeInlineParser(private val text: String) {
             noCloserFrom[mark] = from to to
             null
         }
+    }
+
+    // ---- ARROW ----
+
+    // -> and a space at the start of a line is shown as an arrow
+    private fun readArrow(index: Int, to: Int): Int? {
+        val isAtALineStart = index == 0 || text[index - 1] == '\n'
+        if (!isAtALineStart || !startsWithAt("-> ", index, to)) return null
+        shown.append('→')
+        return index + 2
     }
 
     // ---- CODE ----
