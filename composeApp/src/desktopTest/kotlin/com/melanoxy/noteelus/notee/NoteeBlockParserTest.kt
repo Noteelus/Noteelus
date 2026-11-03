@@ -119,6 +119,13 @@ class NoteeBlockParserTest {
         assertParts("a\n| b", "paragraph 'a'", "quote 'b'")
     }
 
+    // Dashes without a | are no |---| line: they end the quote with a divider, as in the owner's notes
+    @Test
+    fun dashesUnderAQuoteAreADividerNotATable() {
+        assertParts("| Ne jamais faire les courses le ventre vide.\n---", "quote 'Ne jamais faire les courses le ventre vide.'", "divider")
+        assertParts("> a\n| b\n:---:", "quote 'a\nb'", "paragraph ':---:'")
+    }
+
     // ---- TABLES ----
 
     @Test
@@ -196,6 +203,7 @@ class NoteeBlockParserTest {
         assertParts("@name", "paragraph '@name'")
         assertParts("mail@x{y}", "paragraph 'mail@x{y}'")
         assertParts("name{1}", "paragraph 'name{1}'")
+        assertParts("@{1}", "paragraph '@{1}'")
     }
 
     @Test
@@ -253,6 +261,11 @@ class NoteeBlockParserTest {
     @Test
     fun aLongerFenceClosesAShorterOne() {
         assertParts("```\nb\n`````\nafter", "code  'b'", "paragraph 'after'")
+    }
+
+    @Test
+    fun aShorterFenceDoesNotCloseALongerOne() {
+        assertParts("`````md\n```\nb\n`````\nafter", "code md '```\nb'", "paragraph 'after'")
     }
 
     @Test
