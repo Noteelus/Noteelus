@@ -104,7 +104,8 @@ fun App(
                 snackbarHost = {
                     SnackbarHost(
                         hostState = snackbarHostState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize()
+                            .safeDrawingPadding(), //status bar and camera cutout avoidance
                         snackbar = { snackBarData ->
                             NoteeSnackbar(snackBarData)
                         })

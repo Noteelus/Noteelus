@@ -7,6 +7,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -69,14 +70,19 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
     // A click in the middle of the first element that matches, where the user aims at it
     fun clickOn(matches: (SemanticsNode) -> Boolean) {
-        var center: Offset? = null
-        SwingUtilities.invokeAndWait {
-            center = scene.semanticsOwners.firstNotNullOfOrNull {
-                firstMatch(it.rootSemanticsNode, matches)
-            }?.boundsInRoot?.center
-        }
-        val target = checkNotNull(center) { "Nothing on the screen to click" }
+        val target = checkNotNull(boundsOf(matches)?.center) { "Nothing on the screen to click" }
         clickAt(target.x, target.y)
+    }
+
+    // Where the first element that matches is on the screen, or null while there is none
+    fun boundsOf(matches: (SemanticsNode) -> Boolean): Rect? {
+        var bounds: Rect? = null
+        SwingUtilities.invokeAndWait {
+            bounds = scene.semanticsOwners.firstNotNullOfOrNull {
+                firstMatch(it.rootSemanticsNode, matches)
+            }?.boundsInRoot
+        }
+        return bounds
     }
 
     private fun firstMatch(node: SemanticsNode, matches: (SemanticsNode) -> Boolean): SemanticsNode? {
