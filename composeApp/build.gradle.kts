@@ -43,6 +43,7 @@ kotlin {
     
     sourceSets {
         val desktopMain = getByName("desktopMain")
+        val desktopTest = getByName("desktopTest")
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -90,6 +91,11 @@ kotlin {
             implementation(libs.jna.platform)
             implementation(libs.dbus.java.core)
             implementation(libs.dbus.java.transport.native.unixsocket)
+        }
+
+        desktopTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
 
     }
