@@ -221,6 +221,7 @@ class NoteeInlineTest {
         assertShows("https://x.org/a|b", "<link https://x.org/a>https://x.org/a</link>|b")
         assertShows("\"https://x.org/a\"", "\"<link https://x.org/a>https://x.org/a</link>\"")
         assertShows("<https://x.org/a>", "<<link https://x.org/a>https://x.org/a</link>>")
+        assertShows("https://x.org/a[1]", "<link https://x.org/a>https://x.org/a</link>[1]")
     }
 
     @Test
@@ -269,6 +270,18 @@ class NoteeInlineTest {
 
         assertEquals(text, inline.text)
         assertEquals(emptyList(), inline.spans)
+        assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
+    }
+
+    @Test
+    fun manyLabelsWithoutTheirAddressAreReadQuickly() {
+        val text = "[a](".repeat(25_000)
+
+        val start = System.nanoTime()
+        val inline = parseNoteeInline(text)
+        val millis = (System.nanoTime() - start) / 1_000_000
+
+        assertEquals(text, inline.text)
         assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
     }
 

@@ -45,7 +45,7 @@ enum class NoteeColor(val code: String) {
 fun parseNoteeInline(text: String): NoteeInline = NoteeInlineParser(text).parse()
 
 // What a web address cannot hold, as the platforms read it: an address stops before them
-private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}"
+private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}[]"
 
 // What ends a sentence after a bare address, without being part of it
 private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'"
