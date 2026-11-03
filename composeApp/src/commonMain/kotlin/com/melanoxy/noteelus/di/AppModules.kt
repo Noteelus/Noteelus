@@ -33,15 +33,19 @@ val appModules = module {
     single<NoteeManager> { NoteeManagerImpl() }
 }
 
+// Also called by the tests, so they open the database exactly like the app does
+fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
+    return setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .fallbackToDestructiveMigration(
+            dropAllTables = true
+        )
+        .build()
+}
+
 val databaseModule = module {
     single {
-        get<RoomDatabase.Builder<NoteeDatabase>>() // todo
-            .setDriver(BundledSQLiteDriver())
-            .setQueryCoroutineContext(Dispatchers.IO)
-            .fallbackToDestructiveMigration(
-                dropAllTables = true
-            )
-            .build()
+        get<RoomDatabase.Builder<NoteeDatabase>>().buildNoteeDatabase() // todo
     }
     single { get<NoteeDatabase>().userPreferencesDao() }
     single { get<NoteeDatabase>().folderDao() }
