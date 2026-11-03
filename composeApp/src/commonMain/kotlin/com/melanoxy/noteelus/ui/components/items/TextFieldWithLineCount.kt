@@ -36,6 +36,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,6 +105,7 @@ fun TextFieldWithLineCount(
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
+    var isFieldFocused by remember { mutableStateOf(false) }
 
     val textMeasurer = rememberTextMeasurer()
     //val scrollState = rememberScrollState()
@@ -233,8 +237,17 @@ fun TextFieldWithLineCount(
 
                 // The undo history lives in the field: a new one for each note, undo stays in its note
                 key(bufferId) {
+                    // The new field takes the focus if the one it replaces had it, so the keyboard
+                    // stays open. Read now: once the old field is gone, its focus is gone with it
+                    val focusRequester = remember { FocusRequester() }
+                    val takesTheFocus = remember { isFieldFocused }
+                    LaunchedEffect(Unit) {
+                        if (takesTheFocus) focusRequester.requestFocus()
+                    }
                     BasicTextField(
                         modifier = Modifier
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {
                                 val yOffset = currentLine * lineHeight
                                 drawRect(
