@@ -30,6 +30,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.thread
+import kotlin.math.nextUp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -66,7 +67,7 @@ class CompositionItemsDrawTest {
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             node.children.flatMap { textsOf(it) }
 
-    private fun assertGraphDraws(what: String, vararg series: Pair<List<Float>, List<Float>>) {
+    private fun assertGraphDraws(what: String, vararg series: Pair<List<Double>, List<Double>>) {
         val uiState = NoteeGraphUiState(
             title = what,
             graphType = "xy",
@@ -86,36 +87,45 @@ class CompositionItemsDrawTest {
 
     @Test
     fun aGraphOfDayNumbersIsDrawn() {
-        assertGraphDraws("day numbers", listOf(20240101f, 20240102f, 20240103f) to listOf(1f, 3f, 2f))
+        assertGraphDraws("day numbers", listOf(20240101.0, 20240102.0, 20240103.0) to listOf(1.0, 3.0, 2.0))
     }
 
     @Test
     fun aGraphOfAFlatSeriesIsDrawn() {
-        assertGraphDraws("a flat series", listOf(1f, 2f, 3f) to listOf(5f, 5f, 5f))
+        assertGraphDraws("a flat series", listOf(1.0, 2.0, 3.0) to listOf(5.0, 5.0, 5.0))
     }
 
     @Test
     fun aGraphOfASinglePointIsDrawn() {
-        assertGraphDraws("a single point", listOf(20240101f) to listOf(7f))
+        assertGraphDraws("a single point", listOf(20240101.0) to listOf(7.0))
     }
 
     @Test
     fun aGraphWithNumbersThatAreNotNumbersIsDrawn() {
         assertGraphDraws(
             "NaN and infinity",
-            listOf(1f, Float.NaN, 3f, 4f) to listOf(2f, 4f, Float.POSITIVE_INFINITY, 1f),
-            listOf(Float.NaN) to listOf(Float.NaN)
+            listOf(1.0, Double.NaN, 3.0, 4.0) to listOf(2.0, 4.0, Double.POSITIVE_INFINITY, 1.0),
+            listOf(Double.NaN) to listOf(Double.NaN)
         )
     }
 
     @Test
     fun aGraphOfSeriesWithoutNumbersIsDrawn() {
-        assertGraphDraws("empty series", emptyList<Float>() to emptyList(), listOf(1f) to emptyList())
+        assertGraphDraws("empty series", emptyList<Double>() to emptyList(), listOf(1.0) to emptyList())
     }
 
     @Test
     fun aGraphOfHugeNumbersIsDrawn() {
-        assertGraphDraws("huge numbers", listOf(-Float.MAX_VALUE, 0f, Float.MAX_VALUE) to listOf(1e9f, -1e9f, 3e9f))
+        assertGraphDraws("huge numbers", listOf(-Float.MAX_VALUE.toDouble(), 0.0, Float.MAX_VALUE.toDouble()) to listOf(1e9, -1e9, 3e9))
+    }
+
+    @Test
+    fun aGraphOfNumbersBeyondTheLargestFloatIsDrawn() {
+        assertGraphDraws(
+            "numbers beyond the largest Float",
+            listOf(-Double.MAX_VALUE, 1.0, Double.MAX_VALUE) to listOf(1e39, 2.0, -1e300),
+            listOf(0.0, Double.MIN_VALUE) to listOf(1.0, 1.0.nextUp())
+        )
     }
 
     @Test

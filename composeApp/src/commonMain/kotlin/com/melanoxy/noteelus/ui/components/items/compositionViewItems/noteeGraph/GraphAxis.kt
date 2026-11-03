@@ -15,16 +15,17 @@ internal data class GraphAxis(
     val ticks: List<Double>,
 )
 
-// The axis is worked out in Double: the range of two Floats can be too big for a Float, and a step
+// The axis is worked out in Double: the range of two numbers can be too big for a Float, and a step
 // too small to move one
-internal fun graphAxis(values: List<Float>): GraphAxis {
-    // NaN and infinity have no place on an axis, they are left out
-    val finiteValues = values.filter { it.isFinite() }
-    var min = finiteValues.minOrNull()?.toDouble() ?: 0.0
-    var max = finiteValues.maxOrNull()?.toDouble() ?: 0.0
+internal fun graphAxis(values: List<Double>): GraphAxis {
+    val axisValues = values.filter { it.fitsAnAxis() }
+    var min = axisValues.minOrNull() ?: 0.0
+    var max = axisValues.maxOrNull() ?: 0.0
 
-    // A flat series, a single point or no number at all has no range: it gets one around its value
-    if (max <= min) {
+    // A flat series, a single point or no number at all has no range: it gets one around its value.
+    // So do numbers too close to step between them, a millionth of a millionth of their size apart
+    // or less than the smallest Float
+    if (max - min <= maxOf(abs(min), abs(max)) * 1e-12 || max - min < Float.MIN_VALUE) {
         val margin = maxOf(abs(min) / 10, 1.0)
         min -= margin
         max += margin
@@ -53,8 +54,12 @@ internal fun graphTicks(start: Double, end: Double, step: Double): List<Double> 
 
 // The points of a series that can be placed on the axes. One that is not a number, like NaN, would
 // stop its whole line from being drawn
-internal fun graphPoints(xValues: List<Float>, yValues: List<Float>): List<Pair<Float, Float>> =
-    xValues.zip(yValues).filter { (x, y) -> x.isFinite() && y.isFinite() }
+internal fun graphPoints(xValues: List<Double>, yValues: List<Double>): List<Pair<Double, Double>> =
+    xValues.zip(yValues).filter { (x, y) -> x.fitsAnAxis() && y.fitsAnAxis() }
+
+// NaN and infinity have no place on an axis, nor a number beyond the largest Float, as when the
+// numbers were read as Floats: the range around it could be too big for a Double
+private fun Double.fitsAnAxis() = abs(this) <= Float.MAX_VALUE
 
 // One decimal, as 12.5. Adding 0.0 turns -0.0 into 0.0
 internal fun graphTickLabel(tick: Double): String = "${round(tick * 10) / 10 + 0.0}"

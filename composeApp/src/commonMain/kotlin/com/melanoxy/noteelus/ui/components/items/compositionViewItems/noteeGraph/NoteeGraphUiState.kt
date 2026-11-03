@@ -14,8 +14,8 @@ data class NoteeGraphItem(
     val color: Color,
     val xUnitLabel: String,
     val yUnitLabel: String,
-    val xValues: List<Float>,
-    val yValues: List<Float>,
+    val xValues: List<Double>,
+    val yValues: List<Double>,
 )
 
 fun String.toNoteeGraphItems(): List<NoteeGraphItem> {
@@ -40,14 +40,14 @@ fun String.toNoteeGraphItems(): List<NoteeGraphItem> {
             val xUnitLabel = xMatch?.groupValues?.get(1)?.takeIf { it.isNotEmpty() } ?: ""
             val xValues = xMatch?.groupValues?.get(2)
                 ?.split(",")
-                ?.map { it.trim().toFloat() } ?: emptyList()
+                ?.map { it.trim().toDouble() } ?: emptyList()
 
             // Extract y label and values
             val yMatch = "\"(.*?)\"=\\[(.*?)]".toRegex().find(yPart)
             val yUnitLabel = yMatch?.groupValues?.get(1)?.takeIf { it.isNotEmpty() } ?: ""
             val yValues = yMatch?.groupValues?.get(2)
                 ?.split(",")
-                ?.map { it.trim().toFloat() } ?: emptyList()
+                ?.map { it.trim().toDouble() } ?: emptyList()
 
             NoteeGraphItem(
                 label = label.trim().removeSurrounding("\""),
