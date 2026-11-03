@@ -694,6 +694,20 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun aBoxWhoseLineHasBecomeAnotherOfTheSameLengthWritesNothing() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        // The box and both ends of the line are where they were, only its text has changed
+        typeAndWaitFor("- [ ] b", "list - [ ] 'b'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [ ] b", app.editorText)
+    }
+
+    @Test
     fun aBoxWhoseBracketsHoldSomethingElseWritesNothing() = runBlocking {
         openNote("- [ ] a")
         assertPaneShows("list - [ ] 'a'")
