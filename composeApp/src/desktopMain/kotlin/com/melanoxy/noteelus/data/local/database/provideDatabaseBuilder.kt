@@ -6,8 +6,8 @@ import com.melanoxy.noteelus.data.services.appDataDirectory
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import java.io.File
 
-// In its own subfolder because attachments are saved at the root of the app data folder under
-// their original name, so an attachment named like the database would overwrite it
+// In its own subfolder, apart from the attachments, which are saved at the root of the app data
+// folder under a random name (see storageFileName)
 fun databaseFile(): File {
     return File(appDataDirectory(), "database/$NOTEE_DATABASE_NAME").apply {
         parentFile.mkdirs()
