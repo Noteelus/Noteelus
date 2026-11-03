@@ -389,7 +389,10 @@ class NoteDataLossTest {
         app.waitForEditorText("second")
         app.ui { app.clickTab(0) }
 
-        app.waitUntil("the value is back") { app.openVariable?.uiState?.value == value }
+        // The field from before the switch is still shown until the note is parsed again
+        app.waitUntil("the value is back") {
+            app.openVariable?.key?.startsWith("${app.bufferId}:") == true && app.openVariable?.uiState?.value == value
+        }
     }
 
     @Test
