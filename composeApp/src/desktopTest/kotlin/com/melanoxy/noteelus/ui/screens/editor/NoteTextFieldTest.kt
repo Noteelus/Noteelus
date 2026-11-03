@@ -251,6 +251,45 @@ class NoteTextFieldTest {
         assertEquals("beta", app.editorText)
     }
 
+    // Back hides the keyboard of a phone and leaves the field focused: a later switch or new
+    // note would open the keyboard again over a note that is only being read
+    @Test
+    fun closingTheKeyboardTakesTheFocusFromTheField() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { isSoftKeyboardOpen = false }
+        app.waitUntil("the field has lost the focus") { screen.focusedFieldSelection == null }
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+
+        app.ui { app.clickNewNote() }
+        app.waitUntil("a new note is open") {
+            app.openNoteId.let { it != null && it !in notes.map { note -> note.id } }
+        }
+        val newNoteId = app.openNoteId!!
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+        sentByTheField.clear()
+        screen.typeText("new ")
+        app.settle()
+
+        assertEquals(emptyList(), sentByTheField)
+        assertEquals("", app.editorText)
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("", app.databaseText(newNoteId))
+        assertEquals("beta", app.databaseText(notes[1].id))
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
     // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
     // the field must keep the focus while the keyboard is still closed
     private suspend fun tapTheFieldAndOpenTheKeyboard(text: String) {
