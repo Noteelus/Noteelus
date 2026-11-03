@@ -37,8 +37,12 @@ val appModules = module {
 fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
     return setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .fallbackToDestructiveMigration(
-            dropAllTables = true
+        // Version 1 only ever held throwaway development data, so it may be wiped. It has no
+        // migration and Room would refuse to open it otherwise. From version 2 on, a missing
+        // migration must crash rather than lose notes.
+        .fallbackToDestructiveMigrationFrom(
+            dropAllTables = true,
+            1
         )
         .build()
 }
