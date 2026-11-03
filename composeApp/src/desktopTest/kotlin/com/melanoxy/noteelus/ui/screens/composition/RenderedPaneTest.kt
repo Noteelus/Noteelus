@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -188,6 +189,22 @@ class RenderedPaneTest {
         )
     }
 
+    @Test
+    fun aGraphTagWithNoSeriesItCanReadIsAnErrorLine() = runBlocking {
+        openNote(
+            "@graph{\"Temps\"}\n@graph-xy{\"Temps\"; \"Paris\"=\"h\"=[1, 2]&\"°C\"=[10, 12]}\n" +
+                "@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n# End"
+        )
+
+        // As a graph, each would show its title alone
+        assertPaneShows(
+            "error '@graph{\"Temps\"}' composition_error_unreadable_graph",
+            "error '@graph-xy{\"Temps\"; \"Paris\"=\"h\"=[1, 2]&\"°C\"=[10, 12]}' composition_error_unreadable_graph",
+            "graph xy 'Temps' [Paris [1.0, 2.0] [10.0, 12.0]]",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
     // The text of a reason in this language
     private suspend fun reasonIn(locale: Locale, reason: StringResource): String {
         val default = Locale.getDefault()
@@ -205,6 +222,14 @@ class RenderedPaneTest {
 
         assertEquals("This field needs \"Label\"; name = value", reasonIn(Locale.ENGLISH, reason))
         assertEquals("Ce champ attend \"Libellé\"; nom = valeur", reasonIn(Locale.FRANCE, reason))
+    }
+
+    @Test
+    fun theReasonOfAGraphKeepsItsQuotes() = runBlocking {
+        val reason = Res.string.composition_error_unreadable_graph
+
+        assertEquals("This graph needs \"Title\"; \"Series\" = \"x\"=[1, 2] & \"y\"=[3, 4]", reasonIn(Locale.ENGLISH, reason))
+        assertEquals("Ce graphique attend \"Titre\"; \"Série\" = \"x\"=[1, 2] & \"y\"=[3, 4]", reasonIn(Locale.FRANCE, reason))
     }
 
     @Test

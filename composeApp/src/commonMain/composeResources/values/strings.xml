@@ -100,4 +100,5 @@
     <string name="composition_error_unknown_file_type">Unknown file type</string>
     <string name="composition_error_unclosed_tag">This tag is missing the } that closes it</string>
     <string name="composition_error_unreadable_variable">This field needs "Label"; name = value</string>
+    <string name="composition_error_unreadable_graph">This graph needs "Title"; "Series" = "x"=[1, 2] &amp; "y"=[3, 4]</string>
 </resources>

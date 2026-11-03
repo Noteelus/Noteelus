@@ -46,6 +46,7 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
+import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -260,13 +261,22 @@ class CompositionViewModel(
             val tagCode = parseToTagCode(tagRawFormat)
         ) {
 
-            is TagCode.Graph -> CompositionItem.Graph(
+            is TagCode.Graph -> {
+
+                // A graph with no series it can read would show its title alone, and not why
+                val graphItems = input.toNoteeGraphItems()
+                if (graphItems.isEmpty()) {
+                    return CompositionItem.Error(key = key, raw = input, reason = Res.string.composition_error_unreadable_graph)
+                }
+
+                CompositionItem.Graph(
                     key = key, uiState = NoteeGraphUiState(
                         title = input.substringAfter('{').substringBefore(';').replace("\"", ""),
                         graphType = tagCode.parameterOne,
-                        graphItems = input.toNoteeGraphItems()
+                        graphItems = graphItems
                     )
                 )
+            }
 
             is TagCode.Variable -> {
 
