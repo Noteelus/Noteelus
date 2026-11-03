@@ -35,6 +35,11 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     @Volatile
     var isFrozen = false
 
+    // The time of the frames. It stands still unless a test moves it, so an animation stays where
+    // it is
+    @Volatile
+    var clockMillis = 0L
+
     init {
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main, content)
@@ -44,7 +49,7 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     private val frames = thread(isDaemon = true) {
         try {
             while (true) {
-                SwingUtilities.invokeLater { if (!isFrozen) scene.render() }
+                SwingUtilities.invokeLater { if (!isFrozen) scene.render(clockMillis * 1_000_000) }
                 Thread.sleep(16)
             }
         } catch (_: InterruptedException) {

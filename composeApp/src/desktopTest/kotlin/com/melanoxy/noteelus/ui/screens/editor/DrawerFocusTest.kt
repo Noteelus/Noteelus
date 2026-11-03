@@ -22,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 // The explorer drawer of a phone over the real editor screen, with the keyboard open
 class DrawerFocusTest {
@@ -73,10 +74,22 @@ class DrawerFocusTest {
             screen.focusedFieldSelection == TextRange("alpha text".length)
         }
 
-        // The clock of the scene stands still, so the drawer jumps open rather than slides
-        app.ui { drawerScope.launch { drawerState.snapTo(DrawerValue.Open) } }
-        app.waitUntil("the drawer is open") { drawerState.isOpen }
+        // The menu button slides the drawer open in 256 ms. Its animation starts on a frame at
+        // the time 0, and the clock held at 100 ms keeps it on the way
+        val closedOffset = drawerState.offset
+        app.ui { drawerScope.launch { drawerState.open() } }
+        app.settle()
+        screen.clockMillis = 100
+        app.waitUntil("the drawer is on its way") { drawerState.offset > closedOffset }
         app.waitUntil("the field has lost the focus") { screen.focusedFieldSelection == null }
+        sentByTheField.clear()
+        screen.typeText("k")
+        app.settle()
+        assertFalse(drawerState.isOpen)
+        assertEquals(emptyList(), sentByTheField)
+
+        screen.clockMillis = 1_000
+        app.waitUntil("the drawer is open") { drawerState.isOpen }
 
         // The new note button of the drawer
         app.ui { app.clickNewNote() }
