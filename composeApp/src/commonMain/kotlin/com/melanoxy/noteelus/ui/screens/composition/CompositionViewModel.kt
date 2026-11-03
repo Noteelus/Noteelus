@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -32,6 +33,7 @@ import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.utils.trimOneNewline
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,6 +49,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
     private val noteRepository: NoteRepository by inject()
     private val noteeManager: NoteeManager by inject()
     private val navigator: Navigator by inject()
+    private val noteEditorSession = noteRepository.noteEditorSession
 
     private val logicParser = PrettifyParser()
     private val langProvider = CodeLang.LogicNotee.langProvider
@@ -99,13 +102,14 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     @OptIn(FlowPreview::class)
     val compositionUiState = CompositionUiState(
-        compositionItemListStateFlow = noteRepository.currentNoteContentStateFlow
+        compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
-            .map { noteContentTextField ->
+            .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
+            .map { editorState ->
 
                 try {
 
-                    val text = noteContentTextField.text
+                    val text = editorState.textFieldValue.text
                     currentNoteParseResult = logicParser.parse(langProvider!!, text)
                     val currentNoteParsedContent =
                         getCurrentNoteParsedContent(currentNoteParseResult, text)
@@ -135,7 +139,9 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                             )
 
                             NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
-                                index = index, input = currentNoteParsedContent[index]
+                                bufferId = editorState.bufferId,
+                                index = index,
+                                input = currentNoteParsedContent[index]
                             )
 
 
@@ -176,7 +182,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
     )
 
-    private fun resolveTagToCompositionItem(index: Int, input: String): CompositionItem {
+    private fun resolveTagToCompositionItem(bufferId: Long, index: Int, input: String): CompositionItem {
 
         val tagRawFormat = extractTagInfo(input)
 
@@ -202,7 +208,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
                         val newTag = input.updateVariableValue(newValue)
-                        replaceTextInCurrentNote(index, newTag)
+                        replaceTextInCurrentNote(bufferId, index, newTag)
                         },
                         name = varInfo.first,
                         label = varInfo.second,
@@ -219,13 +225,16 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
     }
 
-    private fun replaceTextInCurrentNote(index:Int,replacement: String) {
+    private fun replaceTextInCurrentNote(bufferId: Long, index:Int,replacement: String) {
 
-        val parseResult = currentNoteParseResult[index]
+        noteEditorSession.edit(bufferId) { textFieldValue ->
 
-        noteRepository.setCurrentEditorNoteContent(
-            noteRepository.currentNoteContentStateFlow.value.text.replaceRange(parseResult.offset, parseResult.offset + parseResult.length, replacement)
-        )
+            val parseResult = currentNoteParseResult[index]
+
+            TextFieldValue(
+                textFieldValue.text.replaceRange(parseResult.offset, parseResult.offset + parseResult.length, replacement)
+            )
+        }
     }
 
     private fun getVariableTagParameters(input: String): Triple<String, String, String> {

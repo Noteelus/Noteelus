@@ -7,7 +7,11 @@ import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runTest
@@ -25,10 +29,13 @@ class NoteRepositorySoftDeleteTest {
     private val database = inMemoryNoteeDatabase()
     private val folderDao = database.folderDao()
     private val noteDao = database.noteDao()
-    private val repository = NoteRepositoryImp(folderDao, noteDao, database.hookDao())
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val repository =
+        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
 
     @AfterTest
     fun closeDatabase() {
+        applicationScope.cancel()
         database.close()
     }
 
@@ -190,7 +197,7 @@ class NoteRepositorySoftDeleteTest {
         repository.deleteNote(noteId)
         val deleted = readRow("note", noteId)
 
-        repository.updateContentNote(noteId, "Typed too late", instant = 9_000_000_000_000)
+        noteDao.updateContentNote(noteId, "Typed too late", updatedInstant = 9_000_000_000_000)
 
         assertEquals(deleted, readRow("note", noteId))
     }

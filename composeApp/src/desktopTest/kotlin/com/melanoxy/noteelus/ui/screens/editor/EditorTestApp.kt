@@ -1,0 +1,196 @@
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.navigation.Navigator
+import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import javax.swing.SwingUtilities
+import kotlin.test.assertTrue
+
+// The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
+// screens collecting what they collect in the app. Everything runs in real time, because Room
+// answers on Dispatchers.IO and virtual time cannot drive that.
+class EditorTestApp : AutoCloseable {
+
+    private val database = inMemoryNoteeDatabase()
+    private val noteDao = database.noteDao()
+    private val folderDao = database.folderDao()
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val noteRepository: NoteRepository =
+        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
+    private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
+
+    init {
+        startKoin {
+            modules(module {
+                single<NoteRepository> { noteRepository }
+                single<NoteeManager> { NoteeManagerImpl() }
+                single<Navigator> { NavigatorImpl() }
+            })
+        }
+    }
+
+    private val viewModelStore = ViewModelStore()
+    private val viewModels = ViewModelProvider.create(viewModelStore, viewModelFactory {
+        initializer { EditorViewModel() }
+        initializer { SharedComponentViewModel() }
+        initializer { CompositionViewModel() }
+    })
+    val editorViewModel = viewModels[EditorViewModel::class]
+    val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]
+    val compositionViewModel = viewModels[CompositionViewModel::class]
+
+    private val tabs = editorViewModel.editorUiState.noteeTabUiState
+    private val search = editorViewModel.editorUiState.searchBarEditorUiState
+    private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow
+
+    private val screens = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    init {
+        ui {
+            screens.launch { tabs.tabListStateFlow.collect {} }
+            screens.launch { compositionItems.collect {} }
+        }
+    }
+
+    fun clearViewModels() = viewModelStore.clear()
+
+    override fun close() {
+        screens.cancel()
+        viewModelStore.clear()
+        applicationScope.cancel()
+        stopKoin()
+        database.close()
+    }
+
+    // ---- WHAT THE TESTS SEE ----
+
+    val editorText get() = editorState.textFieldValue.text
+    val openNoteId get() = editorState.noteId
+    val selectedFolderId get() = editorState.folderId
+    val openVariable
+        get() = compositionItems.value.filterIsInstance<CompositionItem.Variable>().firstOrNull()
+
+    suspend fun databaseText(noteId: Long): String? = noteDao.getNoteById(noteId).first()?.content
+
+    suspend fun liveNotes(): List<NoteEntity> {
+        return folderDao.getAllFoldersFlow().first().flatMap { folder ->
+            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().map { it.noteEntity }
+        }
+    }
+
+    suspend fun liveFolders(): List<FolderEntity> = folderDao.getAllFoldersFlow().first()
+
+    suspend fun folder(
+        name: String,
+        vararg notes: Pair<String, String>
+    ): Pair<FolderEntity, List<NoteEntity>> {
+        val folderId = folderDao.upsert(FolderEntity(name = name))
+        notes.forEach { (title, content) ->
+            noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
+        }
+        val folder = folderDao.getFolderById(folderId).first()!!
+        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+    }
+
+    // ---- WHAT THE USER DOES ----
+
+    // A click or a key: one plain task on the main thread, like an event handler
+    fun ui(block: () -> Unit) = SwingUtilities.invokeAndWait(block)
+
+    fun clickFolder(folder: FolderEntity) {
+        sharedComponentViewModel.onActionClick(
+            ActionBarAction.SelectExplorerItem(FolderElement(folder.id, folder.name, emptyList(), folder))
+        )
+    }
+
+    fun clickNote(folder: FolderEntity, note: NoteEntity) {
+        sharedComponentViewModel.onActionClick(
+            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, emptyList(), folder, note))
+        )
+    }
+
+    fun clickTab(index: Int) = tabs.onTabClick(index)
+
+    fun clickTrash() = sharedComponentViewModel.onActionClick(ActionBarAction.DeleteExplorerSelectedItem)
+
+    fun clickNewNote() = sharedComponentViewModel.onActionClick(ActionBarAction.CreateNewNote)
+
+    fun search(text: String) = search.searchBarUiState.onSearchBarTextFieldValueChange(text)
+
+    fun replaceBy(text: String) = search.replaceBarUiState.onSearchBarTextFieldValueChange(text)
+
+    fun clickReplace() = search.onReplaceClicked()
+
+    fun clickReplaceAll() = search.onReplaceAllClicked()
+
+    // The text field as it was composed: a key event goes through what the field saw last,
+    // even if the note has changed since
+    fun composedEditorField(): (String) -> Unit {
+        val bufferId = editorState.bufferId
+        return { text ->
+            editorViewModel.onEditorTextFieldValueChange(bufferId, TextFieldValue(text, TextRange(text.length)))
+        }
+    }
+
+    fun type(text: String) = ui { composedEditorField()(text) }
+
+    // ---- WAITING ----
+
+    suspend fun waitUntil(
+        what: String,
+        timeoutMillis: Long = 3_000,
+        condition: suspend () -> Boolean
+    ) {
+        val met = withTimeoutOrNull(timeoutMillis) {
+            while (!condition()) delay(10)
+            true
+        }
+        assertTrue(met == true, "Timed out waiting until $what")
+    }
+
+    suspend fun waitForEditorText(text: String) {
+        waitUntil("the editor shows '$text', it shows '$editorText'") { editorText == text }
+    }
+
+    suspend fun waitForDatabaseText(noteId: Long, text: String) {
+        waitUntil("note $noteId holds '$text' in the database, it holds '${databaseText(noteId)}'") {
+            databaseText(noteId) == text
+        }
+    }
+
+    suspend fun waitForTabs(count: Int) {
+        waitUntil("$count tabs are shown") { tabs.tabListStateFlow.value.size == count }
+    }
+
+    // Lets the reactions to a click finish when there is nothing precise to wait for
+    suspend fun settle() = delay(200)
+}

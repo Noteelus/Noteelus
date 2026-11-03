@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +59,6 @@ import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -68,12 +66,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun TextFieldWithLineCount(
     modifier: Modifier = Modifier,
-    textFieldValueStateFlow: StateFlow<TextFieldValue>,
+    textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit
 ) {
-
-    val textFieldValue by textFieldValueStateFlow.collectAsState()
 
     val scrollState = rememberScrollState()
     //var enablePressToScroll by remember { mutableStateOf(false) }

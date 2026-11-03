@@ -67,12 +67,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
@@ -124,6 +123,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val noteRepository: NoteRepository by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val documentFileRepository : DocumentFileRepository by inject()
+    private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- PRIVATE MEMBERS ----
 
@@ -143,7 +143,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> =
-        noteRepository.selectedFolderIdStateFlow
+        noteEditorSession.editorStateFlow
+            .map { it.folderId }
+            .distinctUntilChanged()
             .flatMapLatest { folderId ->
                 if (folderId != null) {
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
@@ -253,28 +255,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
         trailingMessageReplaceOnEditorMutableStateFlow.asStateFlow()
 
     // ---- EDITOR
-    private val editorTextFieldValueStateFlow : StateFlow<TextFieldValue> = noteRepository.currentNoteContentStateFlow
+    private val editorStateFlow = noteEditorSession.editorStateFlow
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
 
     private val tabListStateFlow =
-        noteRepository.selectedNoteIdStateFlow.combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
-
-            if (selectedNoteId == null && notesInCurrentFolder.isNotEmpty()) {
-                noteRepository.setSelectedNote(notesInCurrentFolder.first().noteEntity.id)
-            }
-                noteRepository.setCurrentEditorNoteContent(
-                    if(selectedNoteId != null && notesInCurrentFolder.isNotEmpty()) noteRepository.getNoteById(selectedNoteId).first()?.content ?: "" else ""
-                )
-                /*editorTextValueMutableStateFlow.value = TextFieldValue(
-                    parseCodeAsAnnotatedString(
-                        parser = editorParser,
-                        theme = editorTheme,
-                        lang = CodeLang.Notee,
-                        code = if(selectedNoteId != null && notesInCurrentFolder.isNotEmpty()) noteRepository.getNoteById(selectedNoteId).first()?.content ?: "" else ""
-                    )
-                )*/
+        editorStateFlow.map { it.noteId }.distinctUntilChanged().combine(notesAssociatedWithSelectedFolder) { selectedNoteId, notesInCurrentFolder ->
 
             notesInCurrentFolder.mapIndexed { index, note ->
                 NoteTabStateItem(
@@ -524,7 +511,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onReplaceClicked = ::onReplaceSelectedItemFoundClicked,
             onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
         ),
-        editorTextFieldValueStateFlow = editorTextFieldValueStateFlow,
+        editorStateFlow = editorStateFlow,
         toolbarItemList = MutableStateFlow(toolbarItems),
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
         )
@@ -580,19 +567,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 ?: true
         )
 
+        val editorState = editorStateFlow.value
+
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = editorTextFieldValueStateFlow.value.annotatedString,
+            baseAnnotatedString = editorState.textFieldValue.annotatedString,
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,
             selectedMatchIndex = currentFoundItemSelectedIndexStateFlow.value
         )
 
-        noteRepository.setCurrentTextFieldEditorNote(
-            editorTextFieldValueStateFlow.value.copy(
+        noteEditorSession.setSearchHighlight(
+            bufferId = editorState.bufferId,
             annotatedString = highlightAnnotatedResult.annotatedString,
             selection = highlightAnnotatedResult.matchPositions[currentFoundItemSelectedIndexStateFlow.value]
-        )
         )
     }
 
@@ -623,8 +611,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             && replaceOnEditorStringValueStateFlow.value.isNotEmpty()
             && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
         ) {
-            val oldText = editorTextFieldValueStateFlow.value
-            var newText = oldText.text
+            val editorState = editorStateFlow.value
+            var newText = editorState.textFieldValue.text
 
             // Need to replace from last to first to keep indices valid
             searchOnEditorTextRangeListFoundStateFlow.value
@@ -635,7 +623,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         replaceOnEditorStringValueStateFlow.value
                     )
                 }
-            noteRepository.setCurrentEditorNoteContent(newText)
+            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
             resetSearchOnEditor()
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
@@ -652,14 +640,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             && searchOnEditorTextRangeListFoundStateFlow.value.isNotEmpty()
         ) {
 
-            val oldText = editorTextFieldValueStateFlow.value
+            val editorState = editorStateFlow.value
 
-            val newText = oldText.text.replaceRange(
+            val newText = editorState.textFieldValue.text.replaceRange(
                 searchOnEditorTextRangeListFoundStateFlow.value[currentFoundItemSelectedIndexStateFlow.value].toIntRange(),
                 replaceOnEditorStringValueStateFlow.value
             )
 
-            noteRepository.setCurrentEditorNoteContent(newText)
+            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
             resetSearchOnEditor()
 
@@ -691,7 +679,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun createNewNoteInCurrentFolder() {
 
-        val selectedFolderId = noteRepository.selectedFolderIdStateFlow.value
+        val selectedFolderId = editorStateFlow.value.folderId
 
         if (selectedFolderId != null) {
 
@@ -713,12 +701,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
 
+        val editorState = editorStateFlow.value
+
         val highlightAnnotatedResult = highlightSearchText(
             baseAnnotatedString = parseCodeAsAnnotatedString(
                 parser = editorParser,
                 theme = editorTheme,
                 lang = CodeLang.Notee,
-                code = editorTextFieldValueStateFlow.value.text
+                code = editorState.textFieldValue.text
             ),
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = valueToSearch,
@@ -728,14 +718,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchOnEditorTextRangeListFoundMutableStateFlow.value =
             highlightAnnotatedResult.matchPositions
 
-        noteRepository.setCurrentTextFieldEditorNote( editorTextFieldValueStateFlow.value.copy(
+        noteEditorSession.setSearchHighlight(
+            bufferId = editorState.bufferId,
             annotatedString = highlightAnnotatedResult.annotatedString,
             selection = highlightAnnotatedResult.matchPositions.getOrElse(
                 currentFoundItemSelectedIndexStateFlow.value
             ) {
-                editorTextFieldValueStateFlow.value.selection
+                editorState.textFieldValue.selection
             }
-        ))
+        )
 
     }
 
@@ -765,35 +756,19 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         val noteId = tabListStateFlow.value[indexToSelect].noteId
 
-        noteRepository.setSelectedNote(
-            notesAssociatedWithSelectedFolder.value.first {
-                it.noteEntity.id == noteId
-            }.noteEntity.id
-        )
+        viewModelScope.launch {
+            noteEditorSession.openNote(noteId)
+        }
 
     }
 
 
     fun onEditorTextFieldValueChange(
+        bufferId: Long,
         editorTextFieldValue: TextFieldValue,
     ) {
 
-        noteRepository.updateCurrentTextFieldEditorNote(editorTextFieldValue)
-
-        val selectedNoteId = noteRepository.selectedNoteIdStateFlow.value
-
-        if (selectedNoteId != null) { // auto save behavior
-
-            viewModelScope.launch {
-                noteRepository.updateContentNote(
-                    selectedNoteId,
-                    editorTextFieldValue.text,
-                    Clock.System.now().toEpochMilliseconds()
-                )
-            }
-
-        }
-
+        noteEditorSession.edit(bufferId) { editorTextFieldValue }
 
     }
 

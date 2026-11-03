@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
-import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.HookDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
@@ -13,29 +12,22 @@ import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlin.time.Clock
+
+private const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
     private val hookDao: HookDao,
+    applicationScope: CoroutineScope,
 ) : NoteRepository {
 
 
     // ---- FOLDER ----
-
-    private val selectedFolderMutableStateFlow = MutableStateFlow<Long?>(null)
-
-    override fun setSelectedFolder(folderId: Long?) {
-        setSelectedNote(null)
-        selectedFolderMutableStateFlow.value = folderId
-    }
-
-    override val selectedFolderIdStateFlow = selectedFolderMutableStateFlow.asStateFlow()
 
     // ---- CRUD ----
 
@@ -48,9 +40,7 @@ class NoteRepositoryImp(
     }
 
     override suspend fun deleteFolder(folderId: Long) {
-        setSelectedFolder(null)
-        setSelectedNote(null)
-        folderDao.softDelete(folderId, Clock.System.now().toEpochMilliseconds())
+        noteEditorSession.deleteFolder(folderId)
     }
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> {
@@ -70,54 +60,20 @@ class NoteRepositoryImp(
     private val editorLang = CodeLang.Notee
 
 
-    private val selectedNoteMutableStateFlow = MutableStateFlow<Long?>(null)
-    override val selectedNoteIdStateFlow = selectedNoteMutableStateFlow.asStateFlow()
-
-    override fun setCurrentEditorNoteContent(noteContent: String) {
-        currentNoteContentMutableStateFlow.value = TextFieldValue(
+    override val noteEditorSession = NoteEditorSession(
+        noteDao = noteDao,
+        folderDao = folderDao,
+        scope = applicationScope,
+        debounceMillis = AUTOSAVE_DEBOUNCE_MILLIS,
+        highlight = { noteContent ->
             parseCodeAsAnnotatedString(
                 parser = editorParser,
                 theme = editorTheme,
                 lang = editorLang,
                 code = noteContent,
             )
-        )
-    }
-
-    override fun insertContentAtCursorPosition(content: String) {
-        currentNoteContentMutableStateFlow.value = currentNoteContentStateFlow.value.copy(
-            text = currentNoteContentMutableStateFlow.value.text.substring(0, currentNoteContentMutableStateFlow.value.selection.start) + content + currentNoteContentMutableStateFlow.value.text.substring(
-                currentNoteContentMutableStateFlow.value.selection.start ))
-    }
-
-
-    override fun updateCurrentTextFieldEditorNote(textFieldValue: TextFieldValue) {
-        currentNoteContentMutableStateFlow.value = textFieldValue.copy(
-            annotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = editorLang,
-                code = textFieldValue.text,
-            )
-        )
-    }
-
-    override fun setCurrentTextFieldEditorNote(textFieldValue: TextFieldValue) {
-        currentNoteContentMutableStateFlow.value = textFieldValue
-    }
-
-
-    private val currentNoteContentMutableStateFlow = MutableStateFlow(
-        TextFieldValue(
-            parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = editorLang,
-                code = ""
-            )
-        )
+        },
     )
-    override val currentNoteContentStateFlow = currentNoteContentMutableStateFlow.asStateFlow()
 
     private val parseResultListMutableStateFlow = MutableStateFlow<List<ParseResult>>(emptyList())
     override val parseResultListStateFlow = parseResultListMutableStateFlow.asStateFlow()
@@ -134,10 +90,6 @@ class NoteRepositoryImp(
     }
 
 
-    override fun setSelectedNote(noteId: Long?) {
-        selectedNoteMutableStateFlow.value = noteId
-    }
-
     // ---- CRUD ----
 /*    override suspend fun createNote(note: NoteEntity): Long {
         val newNoteId= noteDao.upsert(note)
@@ -147,36 +99,15 @@ class NoteRepositoryImp(
     }*/
 
     override suspend fun createNewNote(selectedFolderId: Long):Long {
-        val newNoteId = noteDao.upsert(
-            NoteEntity(
-                folderId = selectedFolderId,
-                title = "Notee ${getNotesAssociatedWithAFolderFlow(selectedFolderId).first().size + 1}",
-                content = if(selectedNoteIdStateFlow.value == null) currentNoteContentStateFlow.value.text else "" // if there is already something written in the editor we use it as content
-            )
-        )
-        setCurrentEditorNoteContent("")
-        setSelectedNote(null)
-        return newNoteId
+        return noteEditorSession.createNewNote(selectedFolderId)
     }
 
     override suspend fun updateNote(note: NoteEntity) {
         noteDao.upsert(note)
     }
 
-    override suspend fun updateContentNote(noteId: Long, content: String, instant: Long) {
-        noteDao.updateContentNote(noteId, content, instant)
-    }
-
     override suspend fun deleteNote(noteId: Long) {
-        setSelectedNote(null)
-        noteDao.softDelete(noteId, Clock.System.now().toEpochMilliseconds())
-        val selectedFolderId = selectedFolderIdStateFlow.value
-        if (selectedFolderId != null) {
-            setSelectedNote(
-                getNotesAssociatedWithAFolderFlow(selectedFolderId).first().first().noteEntity.id
-            )
-        }
-
+        noteEditorSession.deleteNote(noteId)
     }
 
     override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> {
