@@ -15,6 +15,13 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+val NASTY_VARIABLE_VALUES = listOf(
+    "\"", "\"\"", ";", "}", "{", "}{", "%", "%%", "%22", "%25", "%2522", "%7D", "%257D", "\\", "\\\"",
+    "=", "a=b", "\";x=\"", "\"}", "\"};@var-edit-str{\"x\";y=\"1\"}", " spaces around ", "   ",
+    "one\ntwo", "\uD83D\uDE00", "$", "\${x}", "# title", "| quote", "---", "@var-edit-str{", "",
+)
 
 // One test per loss of the "Pertes de données" table in docs/AUDIT-2026-11.md, through the real
 // ViewModels. Loss 2 needs a real text field, it is in NoteTextFieldTest.
@@ -305,6 +312,151 @@ class NoteDataLossTest {
 
         app.waitUntil("the title is rendered") {
             app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title } == listOf(" Title")
+        }
+    }
+
+    private suspend fun assertVariableEditKeepsTheNote(value: String) {
+        val (folder, notes) = app.folder("Folder", "Note" to "before\n@var-edit-str{\"Age\";age=\"42\"}\nafter")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+
+        app.ui { app.openVariable!!.uiState.onValueChange(value) }
+
+        app.waitUntil("the field shows '$value', the note holds '$app.editorText'") {
+            app.openVariable?.uiState?.value == value
+        }
+        assertEquals("age", app.openVariable!!.uiState.name)
+        assertTrue(app.editorText.startsWith("before\n@var-edit-str{\"Age\";age=\""), app.editorText)
+        assertTrue(app.editorText.endsWith("\"}\nafter"), app.editorText)
+    }
+
+    @Test
+    fun loss11_aQuoteInAValueKeepsTheTag() = runBlocking {
+        assertVariableEditKeepsTheNote("say \"hi\"")
+    }
+
+    @Test
+    fun loss11_aSemicolonInAValueKeepsTheTag() = runBlocking {
+        assertVariableEditKeepsTheNote("a;b")
+    }
+
+    @Test
+    fun loss11_aClosingBraceInAValueKeepsTheTag() = runBlocking {
+        assertVariableEditKeepsTheNote("a}b")
+    }
+
+    @Test
+    fun loss11_everyStepOfATypedValueKeepsTheTag() = runBlocking {
+        val tag = { value: String -> "@var-edit-str{\"Age\";age=$value}" }
+        val (folder, notes) = app.folder("Folder", "Note" to "before\n${tag("\"\"")}\nafter")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "" }
+
+        NASTY_VARIABLE_VALUES.forEach { value ->
+            app.ui { app.openVariable!!.uiState.onValueChange(value) }
+            app.waitUntil("the field shows '$value', the note holds '${app.editorText}'") {
+                app.openVariable?.uiState?.value == value
+            }
+            assertEquals(1, app.renderedItems.count { it is CompositionItem.Variable }, app.editorText)
+            assertTrue(app.editorText.startsWith("before\n@var-edit-str{\"Age\";age=\""), app.editorText)
+            assertTrue(app.editorText.endsWith("\"}\nafter"), app.editorText)
+        }
+
+        app.waitForDatabaseText(notes[0].id, app.editorText)
+    }
+
+    @Test
+    fun loss11_aSavedValueComesBackTheSame() = runBlocking {
+        val (folder, notes) = app.folder(
+            "Folder",
+            "One" to "@var-edit-str{\"Age\";age=\"42\"}",
+            "Two" to "second"
+        )
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+        app.waitForTabs(2)
+        val value = "\";}%{\"}"
+
+        app.ui { app.openVariable!!.uiState.onValueChange(value) }
+        app.waitUntil("the field shows the value") { app.openVariable?.uiState?.value == value }
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("second")
+        app.ui { app.clickTab(0) }
+
+        app.waitUntil("the value is back") { app.openVariable?.uiState?.value == value }
+    }
+
+    @Test
+    fun loss11_twoEditsInOneFrameEndOnTheLastValue() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "@var-edit-str{\"Age\";age=\"4\"}\nafter")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "4" }
+        val fieldAsComposed = app.openVariable!!
+
+        app.ui {
+            fieldAsComposed.uiState.onValueChange("43")
+            fieldAsComposed.uiState.onValueChange("4321")
+        }
+
+        app.waitForEditorText("@var-edit-str{\"Age\";age=\"4321\"}\nafter")
+    }
+
+    @Test
+    fun loss11_aFieldWhoseTagIsGoneWritesNothing() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "before\n@var-edit-str{\"Age\";age=\"42\"}")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+        val fieldOfTheOldTag = app.openVariable!!
+
+        app.type("a")
+        app.ui { fieldOfTheOldTag.uiState.onValueChange("43") }
+        app.settle()
+
+        assertEquals("a", app.editorText)
+    }
+
+    @Test
+    fun loss11_aFieldNeverWritesOverAnotherVariable() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "@var-edit-str{\"Age\";age=\"42\"}\nafter")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+        val fieldOfTheOldTag = app.openVariable!!
+        val newText = "@var-edit-str{\"Size\";size=\"7\"}\nafter"
+
+        app.type(newText)
+        app.ui { fieldOfTheOldTag.uiState.onValueChange("43") }
+        app.settle()
+
+        assertEquals(newText, app.editorText)
+    }
+
+    @Test
+    fun existingVariableTagsReadAsTheyAlwaysDid() = runBlocking {
+        val tags = listOf(
+            "@var-edit-str{\"Age\";age=\"42\"}" to Triple("age", "Age", "42"),
+            "@var-ro-int{\"Age\";age=\"42\"}" to Triple("age", "Age", "42"),
+            "@var-edit-str{ \"Age\" ; age = \"42\" }" to Triple("age", "Age", "42"),
+            "@var-edit-str{Age;age=42}" to Triple("age", "Age", "42"),
+            "@var-edit-str{Age ; age = 42 }" to Triple("age", "Age", "42"),
+            "@var-edit-str{\"\";age=\"\"}" to Triple("age", "", ""),
+            "@var-edit-str{\"Discount in %\";rate=\"100%\"}" to Triple("rate", "Discount in %", "100%"),
+            "@var-edit-str{\"Folder\";path=\"C:\\temp\\new\"}" to Triple("path", "Folder", "C:\\temp\\new"),
+            "@var-edit-str{\"a=b\";c=\"d\"}" to Triple("c", "a=b", "d"),
+            "@var-edit-str{\"a\";b=\"c=d\"}" to Triple("b", "a", "c=d"),
+            "@var-edit-str{\"Two\";a=\"1\";b=\"2\"}" to Triple("a", "Two", "1"),
+            "@var-edit-str{\"my name\";my var=\"x\"}" to Triple("my var", "my name", "x"),
+            "@var-edit-str{\"line\nbreak\";a=\"1\"}" to Triple("a", "line\nbreak", "1"),
+            "@var-edit-str{\"no value\"}" to Triple("", "", ""),
+        )
+        val (folder, notes) = app.folder("Folder", *tags.map { "Note" to it.first }.toTypedArray())
+
+        notes.zip(tags).forEach { (note, tag) ->
+            app.ui { app.clickNote(folder, note) }
+            app.waitUntil("'${tag.first}' is rendered") {
+                app.editorText == tag.first && app.openVariable != null
+            }
+            val uiState = app.openVariable!!.uiState
+            assertEquals(tag.second, Triple(uiState.name, uiState.label, uiState.value), tag.first)
         }
     }
 
