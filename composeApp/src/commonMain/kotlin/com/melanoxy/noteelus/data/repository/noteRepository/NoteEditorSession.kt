@@ -1,0 +1,270 @@
+package com.melanoxy.noteelus.data.repository.noteRepository
+
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.local.dao.FolderDao
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
+
+private const val DRAFT_FOLDER_NAME = "Notes"
+
+// What the editor shows, as one value: a note's id can never meet another note's text
+data class NoteEditorState(
+    val folderId: Long?,
+    val noteId: Long?, // null is a draft: text typed with no note open
+    val textFieldValue: TextFieldValue,
+    val savedText: String, // what the database holds, so that a save with nothing new is skipped
+    val bufferId: Long, // new for each note opened, a draft that becomes a note keeps its own
+)
+
+// The open note. All its text goes through here and it alone writes that text to the database
+class NoteEditorSession(
+    private val noteDao: NoteDao,
+    private val folderDao: FolderDao,
+    private val scope: CoroutineScope, // must outlive the ViewModels
+    debounceMillis: Long,
+    private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
+) {
+
+    private val editorStateMutableStateFlow = MutableStateFlow(
+        NoteEditorState(
+            folderId = null,
+            noteId = null,
+            textFieldValue = TextFieldValue(highlight("")),
+            savedText = "",
+            bufferId = 0,
+        )
+    )
+    val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
+
+    // Only the text changes outside of this lock. Opening a note, saving and deleting each run
+    // to the end, one at a time, so a save can never pass a newer one
+    private val databaseMutex = Mutex()
+
+    init {
+        autosave(debounceMillis)
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun autosave(debounceMillis: Long) {
+        scope.launch {
+            editorStateMutableStateFlow
+                .map { it.textFieldValue.text }
+                .distinctUntilChanged() // a cursor move must not hold the save back
+                .debounce(debounceMillis)
+                .collect {
+                    scope.launch { flush() } // on its own, so a failed save does not end the autosave
+                }
+        }
+    }
+
+    // ---- EDIT ----
+
+    // Every text change comes here. bufferId is the one the caller read the text from: if another
+    // note has been opened since, the edit was meant for that other note and is dropped
+    fun edit(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId == bufferId) {
+                val changed = change(current.textFieldValue)
+                current.copy(
+                    textFieldValue = changed.copy(annotatedString = highlight(changed.text))
+                )
+            } else {
+                current
+            }
+        }
+    }
+
+    fun insertContentAtCursorPosition(bufferId: Long, content: String) {
+        edit(bufferId) { textFieldValue ->
+            val position = textFieldValue.selection.start
+            textFieldValue.copy(
+                text = textFieldValue.text.substring(0, position) + content + textFieldValue.text.substring(position)
+            )
+        }
+    }
+
+    // For search only: colors and selection. A result computed on an older text is dropped
+    fun setSearchHighlight(bufferId: Long, annotatedString: AnnotatedString, selection: TextRange) {
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId == bufferId && current.textFieldValue.text == annotatedString.text) {
+                current.copy(
+                    textFieldValue = current.textFieldValue.copy(
+                        annotatedString = annotatedString,
+                        selection = selection,
+                    )
+                )
+            } else {
+                current
+            }
+        }
+    }
+
+    // ---- OPEN ----
+
+    suspend fun openNote(noteId: Long) {
+        inOrder {
+            if (noteId != editorStateFlow.value.noteId) {
+                noteDao.getNoteById(noteId).first()?.let { note ->
+                    save(swapTo(note.folderId, note))
+                }
+            }
+        }
+    }
+
+    suspend fun selectFolder(folderId: Long) {
+        inOrder {
+            if (folderId != editorStateFlow.value.folderId) {
+                save(swapTo(folderId, notesOf(folderId).firstOrNull()))
+            }
+        }
+    }
+
+    // A draft becomes the new note, otherwise the new note starts empty and replaces the open one
+    suspend fun createNewNote(folderId: Long): Long {
+        return inOrder {
+            val open = editorStateFlow.value
+            if (open.noteId == null) {
+                adoptDraft(open, folderId)
+            } else {
+                val note = insertNote(folderId, content = "")
+                save(swapTo(folderId, note))
+                note.id
+            }
+        }
+    }
+
+    // ---- DELETE ----
+
+    // Unsaved text of a deleted note goes with it: it is never saved, so no save can bring it back
+    suspend fun deleteNote(noteId: Long) {
+        inOrder {
+            val open = editorStateFlow.value
+            if (noteId == open.noteId) {
+                val notes = notesOf(open.folderId)
+                val position = notes.indexOfFirst { it.id == noteId }
+                val remainingNotes = notes.filter { it.id != noteId }
+                noteDao.softDelete(noteId, now())
+                swapTo(open.folderId, remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())
+            } else {
+                noteDao.softDelete(noteId, now())
+                save(open)
+            }
+        }
+    }
+
+    suspend fun deleteFolder(folderId: Long) {
+        inOrder {
+            folderDao.softDelete(folderId, now())
+            val open = editorStateFlow.value
+            when {
+                open.folderId != folderId -> save(open)
+                open.noteId != null -> swapTo(folderId = null, note = null)
+                // A draft does not belong to the folder yet, it moves on to the next one
+                else -> save(editorStateMutableStateFlow.updateAndGet { it.copy(folderId = null) })
+            }
+        }
+    }
+
+    // ---- SAVE ----
+
+    // Returns once the text is written
+    suspend fun flush() {
+        inOrder { save(editorStateFlow.value) }
+    }
+
+    // Runs in the session's scope so that clearing a ViewModel cannot stop it halfway, with the
+    // text of a swapped out note in nothing but a local value. Started undispatched: the lock is
+    // queued for before the caller moves on, so calls run in the order they were made
+    private suspend fun <T> inOrder(block: suspend () -> T): T {
+        return scope.async(start = CoroutineStart.UNDISPATCHED) {
+            databaseMutex.withLock { block() }
+        }.await()
+    }
+
+    // Keys typed during the load are in the state until here, so the swap hands them over. It
+    // returns the state it replaced, which is saved under its own id
+    private fun swapTo(folderId: Long?, note: NoteEntity?): NoteEditorState {
+        val text = note?.content ?: ""
+        val textFieldValue = TextFieldValue(highlight(text))
+        return editorStateMutableStateFlow.getAndUpdate { current ->
+            NoteEditorState(
+                folderId = folderId,
+                noteId = note?.id,
+                textFieldValue = textFieldValue,
+                savedText = text,
+                bufferId = current.bufferId + 1,
+            )
+        }
+    }
+
+    private suspend fun save(state: NoteEditorState) {
+        val text = state.textFieldValue.text
+        if (text == state.savedText) return
+
+        if (state.noteId != null) {
+            noteDao.updateContentNote(state.noteId, text, now())
+            editorStateMutableStateFlow.update { current ->
+                if (current.bufferId == state.bufferId) current.copy(savedText = text) else current
+            }
+        } else if (text.isNotBlank()) {
+            adoptDraft(state, state.folderId ?: firstFolderId())
+        }
+    }
+
+    // The buffer takes the new id unless it has moved on to another note in the meantime. Keys
+    // typed during the insert stay in it, and the next save writes them
+    private suspend fun adoptDraft(draft: NoteEditorState, folderId: Long): Long {
+        val text = draft.textFieldValue.text
+        val note = insertNote(folderId, text)
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId == draft.bufferId) {
+                current.copy(folderId = folderId, noteId = note.id, savedText = text)
+            } else {
+                current
+            }
+        }
+        return note.id
+    }
+
+    private suspend fun firstFolderId(): Long {
+        return folderDao.getAllFoldersFlow().first().firstOrNull()?.id
+            ?: folderDao.upsert(FolderEntity(name = DRAFT_FOLDER_NAME))
+    }
+
+    private suspend fun insertNote(folderId: Long, content: String): NoteEntity {
+        val note = NoteEntity(
+            folderId = folderId,
+            title = "Notee ${notesOf(folderId).size + 1}",
+            content = content,
+        )
+        return note.copy(id = noteDao.upsert(note))
+    }
+
+    private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
+        if (folderId == null) return emptyList()
+        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+    }
+
+    private fun now(): Long = Clock.System.now().toEpochMilliseconds()
+}
