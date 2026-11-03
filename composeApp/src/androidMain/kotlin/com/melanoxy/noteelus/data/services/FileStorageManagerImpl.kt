@@ -54,6 +54,12 @@ class FileStorageManagerImpl(
         file.exists() && isFileInAppDirectory(file)
     }
 
+    override fun appendToCrashLog(entry: String) {
+        val crashLog = File(fileDir, CRASH_LOG_FILE_NAME)
+        val log = if (crashLog.exists()) crashLog.readBytes() else ByteArray(0)
+        crashLog.writeBytes(keepCrashLogEnd(log + entry.encodeToByteArray()))
+    }
+
     private fun isFileInAppDirectory(file: File): Boolean {
         return try {
             file.canonicalPath.startsWith(fileDir.canonicalPath)

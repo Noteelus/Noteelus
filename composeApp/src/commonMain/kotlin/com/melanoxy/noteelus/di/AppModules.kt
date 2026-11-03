@@ -9,8 +9,10 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.CrashNet
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
@@ -73,8 +75,9 @@ val provideUseCaseModule = module {
 }
 
 val repositoryModule = module {
+    single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
-    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
 }
@@ -96,8 +99,9 @@ fun appModule() = listOf(
 fun initKoin(
     config: (KoinApplication.() -> Unit)? = null
 ) {
-    startKoin {
+    val koinApplication = startKoin {
         config?.invoke(this)
         modules(appModule())
     }
+    chainUncaughtExceptionHandler(koinApplication.koin.get())
 }
