@@ -677,8 +677,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceSelectedItemFoundClicked() {
 
         val editorState = editorStateFlow.value
+        // Only while the field still has the match selected: a key, a click or another note moves
+        // the selection, and the click is refused so that the user sees what the next one takes
         val match = findMatches(editorState.textFieldValue.text)
             .getOrNull(currentFoundItemSelectedIndexStateFlow.value)
+            ?.takeIf { it == editorState.textFieldValue.selection }
 
         if (match != null && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
 
