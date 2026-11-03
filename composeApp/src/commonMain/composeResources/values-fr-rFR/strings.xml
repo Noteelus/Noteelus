@@ -82,6 +82,7 @@
     <string name="snackbar_editor_replace_failed">Le remplacement a échoué</string>
     <string name="snackbar_no_item_selected_in_explorer">Aucun item sélectionné</string>
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
+    <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
 
     <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Agrandir/Réduire l'écran de composition</string>

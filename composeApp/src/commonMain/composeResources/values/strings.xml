@@ -89,6 +89,7 @@
     <string name="snackbar_editor_replace_failed">Replace failed</string>
     <string name="snackbar_no_item_selected_in_explorer">No item selected in explorer</string>
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
+    <string name="snackbar_join_file_failed">A file could not be added</string>
 
 <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Maximize/Minimize Composition Screen</string>
