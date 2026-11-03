@@ -494,6 +494,58 @@ class EditorSearchTest {
     }
 
     @Test
+    fun aReplaceOfTheLastMatchDoesNotSelectItsReplacementWithoutCycleSearch() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/2")
+
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo foo2")
+        waitForCounter("1/2")
+        assertEquals(TextRange(0, 3), app.selection) // the match before, not the one inside 'foo2'
+    }
+
+    @Test
+    fun aReplaceWithOnlyItsReplacementLeftSelectsNothing() = runBlocking {
+        openNote("foo")
+        app.ui { app.search("foo") }
+
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo2")
+        waitForCounter("0/1")
+        assertEquals(TextRange(4), app.selection)
+        app.ui { app.clickReplace() } // nothing is selected: this click shows the match
+        assertEquals("foo2", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun aReplaceWithOnlyItsReplacementLeftSelectsNothingWithoutCycleSearch() = runBlocking {
+        openNote("foo")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo2")
+        waitForCounter("0/1")
+        assertEquals(TextRange(4), app.selection)
+    }
+
+    @Test
     fun aSecondReplaceDoesNotTakeAReplacementHoldingTheQuery() = runBlocking {
         openNote("a a")
         app.ui { app.search("a") }
