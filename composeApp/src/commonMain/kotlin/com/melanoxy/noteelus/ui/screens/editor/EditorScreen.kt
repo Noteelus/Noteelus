@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun EditorScreen(
     editorUiState: EditorUiState,
-    onEditorTextFieldValueChange: (TextFieldValue) -> Unit,
+    onEditorTextFieldValueChange: (Long, TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit
 ) {
 
@@ -59,7 +60,9 @@ fun EditorScreen(
 
     }
 
-    //val editorTextFieldValue by editorUiState.editorTextFieldValueStateFlow.collectAsStateWithLifecycle()
+    // A plain value, not a delegate: a key event must carry the bufferId this field was composed
+    // with, not the latest one
+    val editorState = editorUiState.editorStateFlow.collectAsState().value
     val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
 
@@ -92,8 +95,8 @@ fun EditorScreen(
                 .fillMaxWidth()
                 .padding(vertical = DefaultPadding)
                 .padding(start = MediumPadding, end = DefaultPadding),
-            textFieldValueStateFlow = editorUiState.editorTextFieldValueStateFlow,
-            onValueChange = onEditorTextFieldValueChange,
+            textFieldValue = editorState.textFieldValue,
+            onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed
         )
 

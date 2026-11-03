@@ -17,8 +17,10 @@ import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -71,7 +73,9 @@ val provideUseCaseModule = module {
 }
 
 val repositoryModule = module {
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
+    // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
+    single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
 }
 

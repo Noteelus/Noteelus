@@ -88,6 +88,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
 
@@ -244,7 +245,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.BookmarkCurrentNote -> TODO()
             ActionBarAction.CreateNewNote -> {
 
-                val selectedFolderId = noteRepository.selectedFolderIdStateFlow.value
+                val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
 
                 if (selectedFolderId != null) {
                     viewModelScope.launch {
@@ -266,12 +267,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 when (actionBarAction.explorerElement) {
                     is FolderElement -> {
-                        noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
-                        noteRepository.setSelectedNote(null)
+                        viewModelScope.launch {
+                            noteEditorSession.selectFolder(actionBarAction.explorerElement.folderEntity.id)
+                        }
                     }
                     is NoteElement -> {
-                        noteRepository.setSelectedFolder(actionBarAction.explorerElement.folderEntity.id)
-                        noteRepository.setSelectedNote(actionBarAction.explorerElement.noteEntity.id)
+                        viewModelScope.launch {
+                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id)
+                        }
                     }
 
                     is HookElement -> TODO()
