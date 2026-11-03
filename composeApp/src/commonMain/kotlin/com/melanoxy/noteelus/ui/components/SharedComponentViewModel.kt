@@ -60,13 +60,21 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
+import noteelus.composeapp.generated.resources.action_item_bookmark_note_short
 import noteelus.composeapp.generated.resources.action_item_download_folder
+import noteelus.composeapp.generated.resources.action_item_download_folder_short
 import noteelus.composeapp.generated.resources.action_item_download_note
+import noteelus.composeapp.generated.resources.action_item_download_note_short
 import noteelus.composeapp.generated.resources.action_item_export_note_as_image
+import noteelus.composeapp.generated.resources.action_item_export_note_as_image_short
 import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf
+import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf_short
 import noteelus.composeapp.generated.resources.action_item_import_note
+import noteelus.composeapp.generated.resources.action_item_import_note_short
 import noteelus.composeapp.generated.resources.action_item_new_note
+import noteelus.composeapp.generated.resources.action_item_new_note_short
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.action_item_share_note_short
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -432,33 +440,41 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 fun actionStateItems(onActionClick: (ActionBarAction) -> Unit) = listOf(
     ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
         labelResourceId = Res.string.action_item_bookmark_note,
+        shortLabelResourceId = Res.string.action_item_bookmark_note_short,
         iconTint = SteelBlueColor,
         onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
     ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
         labelResourceId = Res.string.action_item_new_note,
+        shortLabelResourceId = Res.string.action_item_new_note_short,
         onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,
     ),
     ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
         labelResourceId = Res.string.action_item_import_note,
+        shortLabelResourceId = Res.string.action_item_import_note_short,
         onClick = { onActionClick(ActionBarAction.ImportNote) }),
     ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
         labelResourceId = Res.string.action_item_download_note,
+        shortLabelResourceId = Res.string.action_item_download_note_short,
         onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
     ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
         labelResourceId = Res.string.action_item_download_folder,
+        shortLabelResourceId = Res.string.action_item_download_folder_short,
         onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
     ActionStateItem(
         imageVector = ActionbarIconPack.Dots,
     ),
     ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
         labelResourceId = Res.string.action_item_export_note_as_image,
+        shortLabelResourceId = Res.string.action_item_export_note_as_image_short,
         onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
     ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
         labelResourceId = Res.string.action_item_export_note_as_pdf,
+        shortLabelResourceId = Res.string.action_item_export_note_as_pdf_short,
         onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
     ActionStateItem(imageVector = ActionbarIconPack.Share,
         labelResourceId = Res.string.action_item_share_note,
+        shortLabelResourceId = Res.string.action_item_share_note_short,
         onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
 )
