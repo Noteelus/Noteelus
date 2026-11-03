@@ -1,8 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.noteeTagEnd
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.screens.editor.NASTY_VARIABLE_VALUES
 import kotlin.random.Random
 import kotlin.test.Test
@@ -12,12 +12,11 @@ private const val TAG = "@var-edit-str{\"Age\";age=\"42\"}"
 
 class VariableTagTest {
 
-    private val parser = PrettifyParser()
-
+    // The tags the rendered pane finds in the text
     private fun tagsIn(text: String): List<String> {
-        return parser.parse(CodeLang.LogicNotee.langProvider!!, text)
-            .filter { it.styleKeysString == Prettify.NR_LOGIC_KEY_TAG }
-            .map { text.substring(it.offset, it.offset + it.length) }
+        return parseNoteeBlocks(text)
+            .filterIsInstance<NoteeBlock.Tag>()
+            .map { text.substring(it.start, it.end) }
     }
 
     private fun assertRoundTrips(value: String) {
@@ -25,6 +24,7 @@ class VariableTagTest {
 
         assertEquals(Triple("age", "Age", value), getVariableTagParameters(tag), "In $tag")
         assertEquals(listOf(tag), tagsIn("before\n$tag\nafter"), "A value must not end its tag")
+        assertEquals(tag.length, noteeTagEnd(tag, 0), "A field finds the end of its tag again")
         assertEquals(tag, tag.updateVariableValue(value), "Writing must be stable")
     }
 
