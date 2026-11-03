@@ -53,6 +53,10 @@ private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'"
 // A line with nothing but spaces on it, with the line breaks around it
 private val blankLinePattern = """\n[ \t\r]*\n""".toRegex()
 
+// A mark inside this many styles is shown as typed: the reading goes one step deeper for each style
+// it is inside, and the thread of a phone has little room for that
+private const val MAX_DEPTH = 16
+
 private class NoteeInlineParser(private val text: String) {
 
     private val shown = StringBuilder()
@@ -63,15 +67,27 @@ private class NoteeInlineParser(private val text: String) {
     // time that grows with its length squared
     private val noCloserFrom = mutableMapOf<String, Pair<Int, Int>>()
 
+    // Where the mark of bold, italic or strike that opens at an offset is closed
+    private val emphasisClosers = mutableMapOf<Int, Int>()
+
+    // How many styles the text being read is inside
+    private var depth = 0
+
     fun parse(): NoteeInline {
         var start = 0
         blankLinePattern.findAll(text).forEach { blankLine ->
-            read(start, blankLine.range.first, canLink = true)
+            readPart(start, blankLine.range.first)
             shown.append(blankLine.value)
             start = blankLine.range.last + 1
         }
-        read(start, text.length, canLink = true)
+        readPart(start, text.length)
         return NoteeInline(shown.toString(), spans)
+    }
+
+    // Reads the text between two blank lines, once its marks of bold, italic and strike are paired
+    private fun readPart(from: Int, to: Int) {
+        pairEmphasis(from, to)
+        read(from, to, canLink = true)
     }
 
     // Reads from until to into what is shown, its marks into styles. A link holds no other link
@@ -85,8 +101,9 @@ private class NoteeInlineParser(private val text: String) {
         }
     }
 
-    // Reads what starts at index and gives where it ends, or null when nothing special starts there
-    private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = when (text[index]) {
+    // Reads what starts at index and gives where it ends, or null when nothing special starts there,
+    // or when it is inside too many styles already
+    private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = if (depth >= MAX_DEPTH) null else when (text[index]) {
         '-' -> readArrow(index, to)
         '`' -> readCode(index, to)
         '*', '_', '~' -> readEmphasis(index, to, canLink)
@@ -100,7 +117,9 @@ private class NoteeInlineParser(private val text: String) {
     private fun styled(span: (start: Int, end: Int) -> NoteeSpan, read: () -> Unit) {
         val position = spans.size
         val start = shown.length
+        depth++
         read()
+        depth--
         spans.add(position, span(start, shown.length))
     }
 
@@ -166,21 +185,13 @@ private class NoteeInlineParser(private val text: String) {
 
     // ---- BOLD, ITALIC, STRIKE ----
 
-    // **bold**, *italic*, _italic_ and ~~strike~~. A mark opens before a character that is not a
-    // space and not just after a letter or a digit, and closes the other way round: 2*3*4 and
-    // name_of_variable stay as typed
+    // **bold**, *italic*, _italic_ and ~~strike~~, with what they hold, once pairEmphasis has paired
+    // them. A mark it left alone, or whose pair is not in what is being read, is shown as typed
     private fun readEmphasis(index: Int, to: Int, canLink: Boolean): Int {
         val mark = text[index]
         val run = runLength(index, to)
-        val length = when {
-            mark == '*' && run <= 3 -> minOf(run, 2) // *** is ** with a * inside it
-            mark == '_' && run == 1 -> 1
-            mark == '~' && run == 2 -> 2
-            else -> 0
-        }
-        val from = index + length
-        val opens = length > 0 && from < to && !text[from].isWhitespace() && !isWordCharAt(index - 1)
-        val closing = if (opens) emphasisCloser(mark, length, from, to) else null
+        val length = if (run == 3) 2 else run // *** is ** with a * inside it
+        val closing = emphasisClosers[index]?.takeIf { it + length <= to }
         if (closing == null) {
             shown.append(text, index, index + run)
             return index + run
@@ -191,33 +202,67 @@ private class NoteeInlineParser(private val text: String) {
                 length == 2 -> NoteeSpan.Bold(start, end)
                 else -> NoteeSpan.Italic(start, end)
             }
-        }) { read(from, closing, canLink) }
+        }) { read(index + length, closing, canLink) }
         return closing + length
     }
 
-    // Where the mark that closes one of this length is: after a character that is not a space, and
-    // not just before a letter or a digit. A mark inside code closes nothing
-    private fun emphasisCloser(mark: Char, length: Int, from: Int, to: Int): Int? = closerOf("$mark$length", from, to) {
+    // Pairs the marks from from to to as markdown does: a mark that closes takes the nearest mark of
+    // its kind still open before it, and the marks left open between them stay as typed. So in
+    // **a **b** c only b is bold. A mark inside code pairs with none
+    private fun pairEmphasis(from: Int, to: Int) {
+        // Where the marks still open start, by kind
+        val open = mutableMapOf<String, MutableList<Int>>()
         var at = from
-        var found: Int? = null
-        while (found == null && at < to) {
+        while (at < to) {
             when (text[at]) {
                 '`' -> {
                     val run = runLength(at, to)
                     at = codeEnd(at, run, to) ?: (at + run)
                 }
-                mark -> {
+                '*', '_', '~' -> {
                     val run = runLength(at, to)
-                    val fits = if (length == 1) run == 1 else run == 2 || (mark == '*' && run == 3)
-                    val closes = fits && at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
-                    // In ***, the ** that closes is the last two
-                    if (closes) found = at + run - length
+                    pairRun(at, run, from, to, open)
                     at += run
                 }
                 else -> at++
             }
         }
-        found
+    }
+
+    // Pairs the run of marks at at with the ones still open, or leaves it open. A mark opens before a
+    // character that is not a space and not just after a letter or a digit, and closes the other way
+    // round: 2*3*4 and name_of_variable stay as typed
+    private fun pairRun(at: Int, run: Int, from: Int, to: Int, open: MutableMap<String, MutableList<Int>>) {
+        val mark = text[at]
+        val kinds = when {
+            mark == '*' && run == 3 -> listOf("**", "*") // *** opens as ** with a * inside it
+            mark == '*' && run <= 2 || mark == '_' && run == 1 || mark == '~' && run == 2 -> listOf(text.substring(at, at + run))
+            else -> return
+        }
+        val closes = at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
+        val opens = at + run < to && !text[at + run].isWhitespace() && !isWordCharAt(at - 1)
+
+        // In a *** that closes, the kind opened last closes first
+        val closed = if (!closes) emptyList() else {
+            kinds.filter { open[it].orEmpty().isNotEmpty() }.sortedByDescending { open.getValue(it).last() }
+        }
+        var end = at
+        closed.forEach { kind ->
+            val opener = open.getValue(kind).let { it.removeAt(it.lastIndex) }
+            emphasisClosers[opener] = end
+            end += kind.length
+            // The marks left open after it stay as typed
+            open.values.forEach { openers ->
+                while (openers.isNotEmpty() && openers.last() > opener) openers.removeAt(openers.lastIndex)
+            }
+        }
+        if (closed.isEmpty() && opens) {
+            var start = at
+            kinds.forEach { kind ->
+                open.getOrPut(kind) { mutableListOf() } += start
+                start += kind.length
+            }
+        }
     }
 
     // ---- COLOURS ----

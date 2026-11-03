@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.notee
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // How the rendered pane reads the marks inside a paragraph, a title, a quote or an item of a list.
@@ -113,6 +115,49 @@ class NoteeInlineTest {
         assertShows("*a **b** c*", "<i>a <b>b</b> c</i>")
         assertShows("***a***", "<b><i>a</i></b>")
         assertShows("~~**a**~~", "<s><b>a</b></s>")
+    }
+
+    // As in markdown: a mark that closes takes the nearest mark of its kind still open before it
+    @Test
+    fun aMarkClosesTheNearestOneOfItsKindStillOpen() {
+        assertShows("**a **b** c", "**a <b>b</b> c")
+        assertShows("*a *b* c", "*a <i>b</i> c")
+        assertShows("_a _b_ c", "_a <i>b</i> c")
+        assertShows("~~a ~~b~~ c", "~~a <s>b</s> c")
+    }
+
+    @Test
+    fun aMarkTypedBeforeABoldDoesNotTakeItsClosingMark() {
+        assertShows("Une **note avec **important** dedans", "Une **note avec <b>important</b> dedans")
+        assertShows(
+            "**unclosed and `unclosed code\n`code with **no bold** inside`",
+            "**unclosed and <code>unclosed code\n</code>code with <b>no bold</b> inside`"
+        )
+    }
+
+    @Test
+    fun aMarkInsideAMarkOfItsKindIsInsideIt() {
+        assertShows("**a **b** c**", "<b>a <b>b</b> c</b>")
+        assertShows("*a *b* c*", "<i>a <i>b</i> c</i>")
+    }
+
+    // The marks left open between two that close each other stay as typed, as in markdown
+    @Test
+    fun aMarkLeftOpenInsideAPairStaysText() {
+        assertShows("**a *b** c*", "<b>a *b</b> c*")
+        assertShows("*x **a *b** c*", "<i>x <b>a *b</b> c</i>")
+    }
+
+    @Test
+    fun aMarkThatNeverClosesLeavesTheBoldAndItalicAfterIt() {
+        assertShows("*note and ***important***", "*note and <b><i>important</i></b>")
+        assertShows("(*) voir ***important***", "(*) voir <b><i>important</i></b>")
+    }
+
+    @Test
+    fun threeStarsCloseTheNearestMarkFirst() {
+        assertShows("*a **b***", "<i>a <b>b</b></i>")
+        assertShows("**a *b***", "<b>a <i>b</i></b>")
     }
 
     @Test
@@ -266,6 +311,26 @@ class NoteeInlineTest {
     }
 
     @Test
+    fun anyTextGivesStylesInsideWhatIsShownAndNoneOverABlankLine() {
+        val pieces = listOf(
+            "*", "**", "***", "_", "~~", "`", "``", " ", "a", "1", "(", ")", "\n", "\n \n", "<red::", ">", "[", "]",
+            "(https://x.org)", "https://y.org", "-> "
+        )
+        val blankLine = """\n[ \t\r]*\n""".toRegex()
+        val random = Random(1)
+
+        repeat(5_000) {
+            val text = List(random.nextInt(16)) { pieces.random(random) }.joinToString("")
+            val inline = parseNoteeInline(text)
+
+            inline.spans.forEach { span ->
+                assertTrue(span.start in 0..span.end && span.end <= inline.text.length, "$span in '$text'")
+                assertFalse(blankLine.containsMatchIn(inline.text.substring(span.start, span.end)), "$span over a blank line in '$text'")
+            }
+        }
+    }
+
+    @Test
     fun aLongLineOfMarksThatNeverCloseStaysText() {
         // Each mark has a space before the next one, so none of them can close another
         val text = "*a _b **c ~~d [e <red::f ".repeat(4_000)
@@ -301,6 +366,28 @@ class NoteeInlineTest {
 
         assertEquals(text, inline.text)
         assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
+    }
+
+    // Reads the text on a thread of its own with a small stack, as a phone's, so that a reading too
+    // slow or too deep fails the test instead of hanging it or ending it
+    private fun readWithinASecond(text: String): NoteeInline {
+        var result: Result<NoteeInline>? = null
+        val worker = Thread(null, { result = runCatching { parseNoteeInline(text) } }, "inline", 256L * 1024)
+        worker.isDaemon = true
+        worker.start()
+        worker.join(1_000)
+        assertFalse(worker.isAlive, "Still reading ${text.length} characters after a second")
+        return result!!.getOrThrow()
+    }
+
+    @Test
+    fun marksInsideMarksAsDeepAsTheTextGoesAreReadWithoutOverflowing() {
+        val text = "*a ".repeat(16_000) + "b* ".repeat(16_000)
+
+        val inline = readWithinASecond(text)
+
+        assertTrue(inline.spans.isNotEmpty())
+        assertTrue(inline.text.contains("*a *a"), "The deepest marks are shown as typed")
     }
 
 }
