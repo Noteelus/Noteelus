@@ -132,7 +132,8 @@ class ActionPanelTest {
         }
     }
 
-    // The short labels are new: without them in values/ an English phone would show no panel
+    // The short labels are new: without them in values/ the drawer stops on a missing resource
+    // on a phone that is not in French
     @Test
     fun theLabelsAreInEnglishToo() {
         closeThePanel()
