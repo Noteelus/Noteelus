@@ -581,10 +581,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             selectedIndex = resolveFoundItemIndexToSelect(
                 count = findMatches(editorStateFlow.value.textFieldValue.text).size,
                 increment = increment,
-                cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked
-                    ?: true
+                cycleBetweenItem = isCycleSearchOn()
             )
         )
+    }
+
+    private fun isCycleSearchOn(): Boolean {
+        return leadingIconSearchOptionListStateFlow.value
+            .find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked ?: true
     }
 
     private fun resolveFoundItemIndexToSelect(
@@ -693,12 +697,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
             // The query stays for the next click. It goes on from the first match after the
-            // replacement, or back to the first, so a replacement holding the query is not taken
+            // replacement, so a replacement holding the query is not taken. Past the last match it
+            // goes back to the first only with Cycle search, as the arrows do
             val replacementEnd = match.start + replaceOnEditorStringValueStateFlow.value.length
+            val matchesLeft = findMatches(newText)
+            val nextIndex = matchesLeft.indexOfFirst { it.start >= replacementEnd }
             showSearchResult(
-                selectedIndex = findMatches(newText)
-                    .indexOfFirst { it.start >= replacementEnd }
-                    .coerceAtLeast(0)
+                selectedIndex = when {
+                    nextIndex != -1 -> nextIndex
+                    isCycleSearchOn() -> 0
+                    else -> matchesLeft.lastIndex.coerceAtLeast(0)
+                }
             )
 
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
