@@ -188,11 +188,17 @@ class CompositionViewModel(
                     is NoteeBlock.ItemList -> CompositionItem.ItemList(
                         key = key, uiState = NoteeListUiState(
                             items = block.items.map { item ->
+                                val line = text.substring(item.start, item.end)
                                 NoteeListItemUiState(
                                     level = item.level,
                                     number = item.number,
                                     isChecked = item.isChecked.takeIf { item.box != null },
-                                    text = noteeStyledText(item.text)
+                                    text = noteeStyledText(item.text),
+                                    onCheckedChange = { isChecked ->
+                                        item.box?.let { box ->
+                                            replaceTaskBoxInCurrentNote(bufferId, item.start, line, box, isChecked)
+                                        }
+                                    }
                                 )
                             }
                         )
@@ -290,6 +296,28 @@ class CompositionViewModel(
         }
     }
 
+    // A box can outlive the parse it came from, as a field can: it writes only if its line is
+    // still there in the current text, the same apart from what is between its [ ]
+    private fun replaceTaskBoxInCurrentNote(bufferId: Long, lineStart: Int, line: String, box: Int, isChecked: Boolean) {
+
+        noteEditorSession.edit(bufferId) { textFieldValue ->
+
+            val text = textFieldValue.text
+            val lineEnd = lineStart + line.length
+            val isTheSameLine = lineEnd <= text.length &&
+                (lineStart == 0 || text[lineStart - 1] == '\n') &&
+                (lineEnd == text.length || text[lineEnd] == '\n') &&
+                text[box] in " xX" &&
+                text.substring(lineStart, lineEnd).withEmptyBox(box - lineStart) == line.withEmptyBox(box - lineStart)
+
+            if (isTheSameLine) {
+                textFieldValue.replaceKeepingSelection(box, box + 1, if (isChecked) "x" else " ")
+            } else {
+                textFieldValue
+            }
+        }
+    }
+
     private fun parseToTagCode(input: String): TagCode {
         // Remove @ symbol and split by first dash
         val cleanInput = input.removePrefix("@")
@@ -373,6 +401,9 @@ private fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replace
         composition = null // what the keyboard was composing has moved
     )
 }
+
+// The line with a space between the [ ] of its box, so that two lines are compared apart from it
+private fun String.withEmptyBox(box: Int) = replaceRange(box, box + 1, " ")
 
 // @var-edit-str{"label";name="value"}. Reading a tag and writing it back share this one pattern,
 // its groups are: all that is before the value, the label, the name, the value, all that is after
