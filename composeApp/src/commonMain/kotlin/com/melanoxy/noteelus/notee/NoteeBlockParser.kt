@@ -185,12 +185,15 @@ private class NoteeBlockParser(private val text: String) {
 
     // ---- CODE ----
 
-    // How many ` open a code block on this line, 0 when it does not open one
+    // How many ` open a code block on this line, 0 when it does not open one. As in markdown, a ` after
+    // the language makes it text: ```code``` on one line does not turn the rest of the note into code
     private fun fenceLength(line: Int): Int {
         val start = lineStart(line)
+        val end = lineEnd(line)
         var index = start
-        while (index < lineEnd(line) && text[index] == '`') index++
-        return if (index - start >= 3) index - start else 0
+        while (index < end && text[index] == '`') index++
+        val length = index - start
+        return if (length >= 3 && (index until end).none { text[it] == '`' }) length else 0
     }
 
     private fun closesFence(line: Int, fenceLength: Int): Boolean {

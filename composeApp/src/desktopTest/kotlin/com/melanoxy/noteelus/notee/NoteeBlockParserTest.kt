@@ -263,6 +263,13 @@ class NoteeBlockParserTest {
         assertParts("```\nb\n`````\nafter", "code  'b'", "paragraph 'after'")
     }
 
+    // ```code``` on one line is text, as in markdown: it must not turn the rest of the note into code
+    @Test
+    fun backticksWithABacktickAfterThemOpenNoCode() {
+        assertParts("```code```\nafter\n\n# Title", "paragraph '```code```\nafter'", "blank", "title 1 'Title'")
+        assertParts("a\n```x`", "paragraph 'a\n```x`'")
+    }
+
     @Test
     fun aShorterFenceDoesNotCloseALongerOne() {
         assertParts("`````md\n```\nb\n`````\nafter", "code md '```\nb'", "paragraph 'after'")
