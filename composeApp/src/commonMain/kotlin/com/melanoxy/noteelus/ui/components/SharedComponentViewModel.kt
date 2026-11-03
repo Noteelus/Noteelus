@@ -86,6 +86,7 @@ import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folde
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
+import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
@@ -222,9 +223,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
 
             // ---- ACTIONS ITEMS ----
-            ActionBarAction.OpenNoteeSettings -> TODO()
+            ActionBarAction.OpenNoteeSettings -> showComingSoon()
             //---
-            ActionBarAction.BookmarkCurrentNote -> TODO()
+            ActionBarAction.BookmarkCurrentNote -> showComingSoon()
             ActionBarAction.CreateNewNote -> {
 
                 val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
@@ -239,7 +240,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 }
             }
-            ActionBarAction.DownloadCurrentFolder -> TODO()
+            ActionBarAction.DownloadCurrentFolder -> showComingSoon()
+            ActionBarAction.DownloadCurrentNote,
+            ActionBarAction.ImportNote,
+            ActionBarAction.ExportCurrentNoteAsImage,
+            ActionBarAction.ExportCurrentNoteAsPdf,
+            ActionBarAction.ShareCurrentNote -> showComingSoon()
 
             // ---- EXPLORER ----
 
@@ -259,7 +265,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         }
                     }
 
-                    is HookElement -> TODO()
+                    // Nothing writes a hook yet: one is shown only if the database holds it
+                    is HookElement -> showComingSoon()
                 }
             }
 
@@ -309,9 +316,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 emitExplorerEvent(ExplorerEvent.CollapseAllExplorerItems)
             }
 
-            ActionBarAction.CopyExplorerSelectedItem -> TODO()
-            ActionBarAction.CutExplorerSelectedItem -> TODO()
-            ActionBarAction.PasteExplorerSelectedItem -> TODO()
+            ActionBarAction.CopyExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.CutExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.PasteExplorerSelectedItem -> showComingSoon()
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
                 when (val explorerElement = explorerElementSelectedStateFlow.value) {
@@ -329,7 +336,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         delete = { noteRepository.deleteNote(explorerElement.id) }
                     )
 
-                    is HookElement -> TODO()
+                    is HookElement -> showComingSoon()
                     null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
                 }
@@ -368,7 +375,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                                             is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
 
-                                            is HookElement -> TODO()
+                                            is HookElement -> showComingSoon()
 
 
                                         }
@@ -389,13 +396,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     )
                 }
             }
-            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> TODO()
-
-            else -> noteeManager.triggerNoteeSnackBar(
-                NativeText.StringText(actionBarAction.toString())
-            )
+            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> showComingSoon()
         }
 
+    }
+
+    // For an action that is not built yet: a sentence, not a crash or the name of its class
+    private fun showComingSoon() {
+        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
     }
 
     // The element is the one the dialog names, it does not follow the selection after this point
