@@ -8,11 +8,13 @@ import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.roundToInt
 
-// One axis of a graph: where its grid starts and ends, and the values that get a line and a label
+// One axis of a graph: where its grid starts and ends, the values that get a line and a label, and
+// the space between two of them
 internal data class GraphAxis(
     val start: Double,
     val end: Double,
     val ticks: List<Double>,
+    val step: Double,
 )
 
 // The axis is worked out in Double: the range of two numbers can be too big for a Float, and a step
@@ -35,8 +37,10 @@ internal fun graphAxis(values: List<Double>): GraphAxis {
     val step = niceNumber(range / (MAX_TICKS - 1), true)
     val gridStart = floor(min / step) * step
     val gridEnd = ceil(max / step) * step
+    val ticks = graphTicks(gridStart, gridEnd, step)
 
-    return GraphAxis(start = gridStart, end = gridEnd, ticks = graphTicks(gridStart, gridEnd, step))
+    // The step is the one of the ticks: graphTicks makes it wider when there would be too many
+    return GraphAxis(start = gridStart, end = gridEnd, ticks = ticks, step = (gridEnd - gridStart) / (ticks.size - 1))
 }
 
 // The ticks are counted in whole steps rather than added up until the end: a step added to a large
@@ -61,8 +65,23 @@ internal fun graphPoints(xValues: List<Double>, yValues: List<Double>): List<Pai
 // numbers were read as Floats: the range around it could be too big for a Double
 private fun Double.fitsAnAxis() = abs(this) <= Float.MAX_VALUE
 
-// One decimal, as 12.5. Adding 0.0 turns -0.0 into 0.0
-internal fun graphTickLabel(tick: Double): String = "${round(tick * 10) / 10 + 0.0}"
+// A tick written out in full, never as 2.02401015E7, with the decimals of its step: 0.5 apart the
+// ticks read 20240101.5, 0.05 apart 0.15 and 0.20, 1 apart 37
+internal fun graphTickLabel(tick: Double, step: Double): String {
+    // 0.3 - 0.2 is 0.09999999999999998: the margin keeps such a step to one decimal
+    val decimals = ceil(-log10(step) - 1e-6).toInt().coerceAtLeast(0)
+    // The tick counted in its last decimal: 20240101.5 is 202401015 tenths
+    val units = round(tick * 10.0.pow(decimals))
+    if (!units.isFinite()) return ""
+
+    // Past 15 digits a Double holds none worth showing, and a Long cannot hold them all: they are zeros
+    val zeros = if (abs(units) < 1e15) 0 else floor(log10(abs(units))).toInt() - 14
+    val digits = (round(abs(units) / 10.0.pow(zeros)).toLong().toString() + "0".repeat(zeros))
+        .padStart(decimals + 1, '0')
+    // The sign is the one of the rounded tick: -0.04 with one decimal is 0.0
+    val sign = if (units < 0) "-" else ""
+    return sign + digits.dropLast(decimals) + if (decimals > 0) "." + digits.takeLast(decimals) else ""
+}
 
 private fun niceNumber(range: Double, round: Boolean): Double {
     val exponent = floor(log10(range)).toInt()

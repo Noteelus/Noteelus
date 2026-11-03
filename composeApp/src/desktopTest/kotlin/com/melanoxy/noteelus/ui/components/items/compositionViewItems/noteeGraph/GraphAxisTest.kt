@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // The axes are found while the graph is drawn, on the main thread. Whatever the numbers of a note,
-// an axis must come back at once, with a few finite ticks going up
+// an axis must come back at once, with a few finite ticks going up, each with a label of its own
 class GraphAxisTest {
 
     // A loop that never ends must fail the test, not hang it: the work runs on a thread of its own
@@ -20,6 +20,8 @@ class GraphAxisTest {
         assertFalse(worker.isAlive, "Still computing $what after a second")
         return result!!.getOrThrow()
     }
+
+    private fun labelsOf(axis: GraphAxis): List<String> = axis.ticks.map { graphTickLabel(it, axis.step) }
 
     private fun assertSensibleAxis(vararg values: Double): GraphAxis {
         val axis = withinASecond("the axis of ${values.toList()}") { graphAxis(values.toList()) }
@@ -34,6 +36,10 @@ class GraphAxisTest {
         values.filter { abs(it) <= Float.MAX_VALUE }.forEach { value ->
             assertTrue(value >= axis.start - margin && value <= axis.end + margin, "$value is on $axis")
         }
+
+        val labels = labelsOf(axis)
+        assertTrue(labels.none { 'E' in it }, "Labels written out in full: $labels")
+        assertEquals(labels, labels.distinct(), "A label of its own for each tick")
         return axis
     }
 
@@ -42,11 +48,33 @@ class GraphAxisTest {
         val axis = assertSensibleAxis(0.0, 4.0, 10.0)
 
         assertEquals((0..10).map { it.toDouble() }, axis.ticks)
+        assertEquals((0..10).map { "$it" }, labelsOf(axis))
     }
 
     @Test
     fun dayNumbersGetAnAxis() {
         assertSensibleAxis(20240101.0, 20240102.0, 20240103.0)
+    }
+
+    @Test
+    fun theTicksOfDayNumbersReadAsTheDaysAndTheirHalves() {
+        val axis = assertSensibleAxis(20240101.0, 20240102.0, 20240103.0, 20240104.0, 20240105.0)
+
+        assertEquals((2 * 20240101..2 * 20240105).map { "${it / 2}.${it % 2 * 5}" }, labelsOf(axis))
+    }
+
+    @Test
+    fun theTicksOfAStepOfFiveHundredthsHaveTwoDecimals() {
+        val axis = assertSensibleAxis(0.0, 0.1, 0.2, 0.3, 0.4)
+
+        assertEquals((0..40 step 5).map { "0.${it.toString().padStart(2, '0')}" }, labelsOf(axis))
+    }
+
+    @Test
+    fun theTicksOfBillionsAreWrittenInFull() {
+        val axis = assertSensibleAxis(0.0, 1e9, 2e9, 3e9)
+
+        assertEquals(listOf("0", "500000000", "1000000000", "1500000000", "2000000000", "2500000000", "3000000000"), labelsOf(axis))
     }
 
     @Test
@@ -150,12 +178,48 @@ class GraphAxisTest {
     }
 
     @Test
-    fun aLabelShowsOneDecimal() {
-        assertEquals("2.0", graphTickLabel(2.0))
-        assertEquals("0.3", graphTickLabel(0.1 + 0.2))
-        assertEquals("0.0", graphTickLabel(-0.04))
-        assertEquals("-12.5", graphTickLabel(-12.5))
-        assertEquals("2.0240102E7", graphTickLabel(20240102.0))
-        assertEquals("1.0E9", graphTickLabel(1e9))
+    fun aLabelShowsTheDecimalsOfItsStep() {
+        assertEquals("2.0", graphTickLabel(2.0, 0.1))
+        assertEquals("0.3", graphTickLabel(0.1 + 0.2, 0.1))
+        assertEquals("0.0", graphTickLabel(-0.04, 0.1))
+        assertEquals("-12.5", graphTickLabel(-12.5, 0.5))
+        assertEquals("20240102.0", graphTickLabel(20240102.0, 0.1))
+        assertEquals("1000000000.0", graphTickLabel(1e9, 0.1))
+        assertEquals("37", graphTickLabel(37.0, 1.0))
+        assertEquals("30", graphTickLabel(30.0, 10.0))
+        assertEquals("1.2", graphTickLabel(1.2, 0.2))
+        assertEquals("0.15", graphTickLabel(0.15, 0.05))
+        assertEquals("0.20", graphTickLabel(0.2, 0.05))
+        assertEquals("0.00001", graphTickLabel(0.00001, 0.00001))
+        // 0.3 - 0.2 is 0.09999999999999998: a step of a tenth all the same
+        assertEquals("0.1", graphTickLabel(0.1, 0.3 - 0.2))
+    }
+
+    @Test
+    fun aLabelKeepsItsSign() {
+        assertEquals("-0.5", graphTickLabel(-0.5, 0.5))
+        assertEquals("-0.05", graphTickLabel(-0.05, 0.05))
+        assertEquals("-3000000000", graphTickLabel(-3e9, 5e8))
+    }
+
+    @Test
+    fun aLabelIsWrittenInFullHoweverLargeItsNumber() {
+        assertEquals("20240101.5", graphTickLabel(20240101.5, 0.5))
+        assertEquals("3000000000", graphTickLabel(3e9, 5e8))
+        assertEquals("3" + "0".repeat(38), graphTickLabel(3e38, 1e38))
+        assertEquals("-4" + "0".repeat(38), graphTickLabel(-4e38, 1e38))
+    }
+
+    @Test
+    fun aLabelOfNoNumberOrNoStepIsStillWritten() {
+        val ticksAndSteps = listOf(
+            Double.NaN to 1.0, Double.POSITIVE_INFINITY to 1.0, 1.0 to Double.NaN,
+            1.0 to 0.0, 1.0 to -1.0, 1e300 to 1e-300, Double.MAX_VALUE to 1.0,
+        )
+
+        ticksAndSteps.forEach { (tick, step) ->
+            val label = graphTickLabel(tick, step)
+            assertFalse('E' in label, "The label of $tick, $step apart: $label")
+        }
     }
 }
