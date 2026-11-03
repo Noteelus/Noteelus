@@ -6,8 +6,10 @@ import androidx.sqlite.SQLiteException
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -198,11 +200,13 @@ class NoteRepositorySoftDeleteTest {
         val folderId = createFolder()
         val noteId = createNote(folderId)
         createNote(folderId)
+        val listIsOpen = CompletableDeferred<Unit>()
         val listWithoutTheNote = async {
-            repository.getNotesAssociatedWithAFolderFlow(folderId).first { notes ->
-                notes.none { it.noteEntity.id == noteId }
-            }
+            repository.getNotesAssociatedWithAFolderFlow(folderId)
+                .onEach { listIsOpen.complete(Unit) }
+                .first { notes -> notes.none { it.noteEntity.id == noteId } }
         }
+        listIsOpen.await()
 
         repository.deleteNote(noteId)
 
