@@ -101,6 +101,11 @@ kotlin {
     }
 }
 
+// Each test class in a JVM of its own
+tasks.named<Test>("desktopTest") {
+    forkEvery = 1
+}
+
 room3 {
     schemaDirectory("$projectDir/schemas")
 }
