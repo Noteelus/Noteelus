@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.melanoxy.noteelus.data.local.dao.FolderDao
+import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -72,14 +74,24 @@ class RecordingNoteeManager(
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
-class EditorTestApp(autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS) : AutoCloseable {
+class EditorTestApp(
+    autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS,
+    // What the repository goes through to reach Room, for a test to step in between
+    repositoryNoteDao: (NoteDao) -> NoteDao = { it },
+    repositoryFolderDao: (FolderDao) -> FolderDao = { it },
+) : AutoCloseable {
 
     private val database = inMemoryNoteeDatabase()
     private val noteDao = database.noteDao()
     private val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val noteRepository: NoteRepository =
-        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope, autosaveDebounceMillis)
+    val noteRepository: NoteRepository = NoteRepositoryImp(
+        repositoryFolderDao(folderDao),
+        repositoryNoteDao(noteDao),
+        database.hookDao(),
+        applicationScope,
+        autosaveDebounceMillis
+    )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
     val fileStorageManager = InMemoryFileStorageManager()

@@ -53,18 +53,20 @@ class NoteRepositorySoftDeleteTest {
         )
     }
 
-    private data class Row(val deletedAt: Long?, val updatedInstant: Long, val content: String?)
+    private data class Row(val deletedAt: Long?, val updatedInstant: Long, val content: String?, val name: String)
 
     // The DAOs hide deleted rows, so the tests look at the table itself
     private suspend fun readRow(table: String, id: Long): Row {
         val content = if (table == "note") "content" else "NULL"
+        val name = if (table == "note") "title" else "name"
         return database.useReaderConnection { connection ->
-            connection.usePrepared("SELECT deletedAt, updatedInstant, $content FROM $table WHERE id = $id") {
+            connection.usePrepared("SELECT deletedAt, updatedInstant, $content, $name FROM $table WHERE id = $id") {
                 assertTrue(it.step(), "$table $id has no row")
                 Row(
                     deletedAt = if (it.isNull(0)) null else it.getLong(0),
                     updatedInstant = it.getLong(1),
                     content = if (it.isNull(2)) null else it.getText(2),
+                    name = it.getText(3),
                 )
             }
         }
@@ -200,6 +202,30 @@ class NoteRepositorySoftDeleteTest {
         noteDao.updateContentNote(noteId, "Typed too late", updatedInstant = 9_000_000_000_000)
 
         assertEquals(deleted, readRow("note", noteId))
+    }
+
+    // Deleted long ago, so that a rename landing on the row would show in its updatedInstant
+    @Test
+    fun renamingADeletedNoteChangesNothing() = runTest {
+        val folderId = createFolder()
+        val noteId = createNote(folderId)
+        noteDao.softDelete(noteId, deletedInstant = 2000)
+        val deleted = readRow("note", noteId)
+
+        repository.renameNote(noteId, "New title")
+
+        assertEquals(deleted, readRow("note", noteId))
+    }
+
+    @Test
+    fun renamingADeletedFolderChangesNothing() = runTest {
+        val folderId = createFolder()
+        folderDao.softDelete(folderId, deletedInstant = 2000)
+        val deleted = readRow("folder", folderId)
+
+        repository.renameFolder(folderId, "New name")
+
+        assertEquals(deleted, readRow("folder", folderId))
     }
 
     @Test

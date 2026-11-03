@@ -155,7 +155,7 @@ class ExplorerSelectionTest {
         clickName(1, depth = 1)
         waitForHighlight("Old name")
 
-        app.noteRepository.updateNote(notes[0].copy(title = "New name"))
+        app.noteRepository.renameNote(notes[0].id, "New name")
 
         waitForRows("Folder", "New name")
         waitForHighlight("New name")
@@ -167,7 +167,7 @@ class ExplorerSelectionTest {
     fun renamingAFolderKeepsItOpen() = runBlocking {
         val folder = folderWithTwoNotes()
 
-        app.noteRepository.updateFolder(folder.copy(name = "Renamed"))
+        app.noteRepository.renameFolder(folder.id, "Renamed")
 
         waitForRows("Renamed", "First", "Second")
     }

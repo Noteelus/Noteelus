@@ -65,6 +65,16 @@ class FakeNoteDao : NoteDao {
         }
     }
 
+    override suspend fun rename(noteId: Long, title: String, updatedInstant: Long) {
+        replace(noteId) {
+            if (it.deletedAt == null) {
+                it.copy(title = title, updatedInstant = Instant.fromEpochMilliseconds(updatedInstant))
+            } else {
+                it
+            }
+        }
+    }
+
     private fun replace(noteId: Long, change: (NoteEntity) -> NoteEntity) {
         val index = notes.indexOfFirst { it.id == noteId }
         notes[index] = change(notes[index])
@@ -87,6 +97,13 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
 
     override fun getFolderById(id: Long): Flow<FolderEntity?> = flow {
         emit(folders.singleOrNull { it.id == id && it.deletedAt == null })
+    }
+
+    override suspend fun rename(folderId: Long, name: String, updatedInstant: Long) {
+        val index = folders.indexOfFirst { it.id == folderId && it.deletedAt == null }
+        if (index >= 0) {
+            folders[index] = folders[index].copy(name = name, updatedInstant = Instant.fromEpochMilliseconds(updatedInstant))
+        }
     }
 
     override suspend fun softDeleteFolder(folderId: Long, deletedInstant: Long) {

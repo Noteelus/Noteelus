@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 
@@ -36,8 +37,8 @@ class NoteRepositoryImp(
         return folderDao.upsert(folder)
     }
 
-    override suspend fun updateFolder(folder: FolderEntity) {
-        folderDao.upsert(folder)
+    override suspend fun renameFolder(folderId: Long, name: String) {
+        folderDao.rename(folderId, name, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun deleteFolder(folderId: Long) {
@@ -103,8 +104,8 @@ class NoteRepositoryImp(
         return noteEditorSession.createNewNote(selectedFolderId)
     }
 
-    override suspend fun updateNote(note: NoteEntity) {
-        noteDao.upsert(note)
+    override suspend fun renameNote(noteId: Long, title: String) {
+        noteDao.rename(noteId, title, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun deleteNote(noteId: Long) {
