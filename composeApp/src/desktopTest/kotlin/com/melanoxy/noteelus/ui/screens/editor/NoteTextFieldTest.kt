@@ -349,8 +349,8 @@ class NoteTextFieldTest {
         assertTrue(screen.focusedFieldSelection != null, "The search bar lost the focus with its keyboard")
     }
 
-    // A Replace takes the match only while the field has it selected: the field must keep the
-    // selection the search gives it, and a click in the field moves it off
+    // The field must keep the selection the search gives it, for the user to see what Replace
+    // takes. A click in the field moves the cursor but not the text: Replace still takes the match
     @Test
     fun theFieldKeepsTheMatchTheSearchSelects() = runBlocking {
         val (folder, notes) = app.folder("Folder", "One" to "foo foo foo")
@@ -377,8 +377,8 @@ class NoteTextFieldTest {
         waitForTheFieldToHaveTheFocus("QQ QQ foo")
         app.ui { app.clickReplace() }
 
-        assertEquals("QQ QQ foo", app.editorText)
-        assertEquals(1, app.noteeManager.snackbars.size) // the refusal
+        app.waitForEditorText("QQ QQ QQ")
+        assertEquals(0, app.noteeManager.snackbars.size)
     }
 
     // On desktop a click on a button takes the focus, and a field that loses it drops its
@@ -412,6 +412,36 @@ class NoteTextFieldTest {
 
         app.waitForEditorText("foo QQ QQ")
         assertEquals(0, app.noteeManager.snackbars.size)
+    }
+
+    // On a phone a tap on the arrow leaves the focus in the note, so the match is selected there.
+    // Back then takes the focus, and the field drops the selection as it loses it. The text is
+    // the same, so Replace still takes the match the user went to
+    @Test
+    fun aReplaceAfterTheEditorLostTheFocusTakesTheMatchTheUserWentTo() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "foo bar foo baz foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo bar foo baz foo")
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("foo bar foo baz foo")
+
+        app.ui {
+            app.search("foo")
+            app.replaceBy("X")
+            app.clickNextMatch()
+        }
+        waitForTheFieldToSelect(TextRange(8, 11))
+        app.ui { isSoftKeyboardOpen = false } // what Back does
+        app.waitUntil("the field has lost the focus and its selection") {
+            screen.focusedFieldSelection == null && app.selection.collapsed
+        }
+        app.ui { app.clickReplace() }
+
+        app.waitForEditorText("foo bar X baz foo")
+        assertEquals(0, app.noteeManager.snackbars.size)
+        assertEquals("2/2", app.searchCounter)
+        assertEquals(TextRange(14, 17), app.selection)
     }
 
     // The scene's clock stands still: it is moved on once the animations have started

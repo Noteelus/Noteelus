@@ -534,6 +534,30 @@ class EditorSearchTest {
         assertEquals(TextRange(4, 7), app.selection) // the match of this note is shown
     }
 
+    // The same text, but not the note the user went through
+    @Test
+    fun aReplaceAfterSwitchingToANoteWithTheSameTextDoesNotTakeAMatch() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo", "Two" to "foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo")
+        app.waitForTabs(2)
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/2")
+
+        app.ui { app.clickTab(1) }
+        app.waitUntil("the second note is open") { app.openNoteId == notes[1].id }
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        assertEquals("foo foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("foo foo", app.databaseText(notes[1].id))
+    }
+
     @Test
     fun theArrowsWorkAfterAReplaceAll() = runBlocking {
         openNote("foo foo")
