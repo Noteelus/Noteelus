@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlin.time.Clock
 
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
@@ -49,7 +50,7 @@ class NoteRepositoryImp(
     override suspend fun deleteFolder(folderId: Long) {
         setSelectedFolder(null)
         setSelectedNote(null)
-        folderDao.delete(folderId)
+        folderDao.softDelete(folderId, Clock.System.now().toEpochMilliseconds())
     }
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> {
@@ -168,7 +169,7 @@ class NoteRepositoryImp(
 
     override suspend fun deleteNote(noteId: Long) {
         setSelectedNote(null)
-        noteDao.delete(noteId)
+        noteDao.softDelete(noteId, Clock.System.now().toEpochMilliseconds())
         val selectedFolderId = selectedFolderIdStateFlow.value
         if (selectedFolderId != null) {
             setSelectedNote(

@@ -15,17 +15,19 @@ interface NoteDao {
     @Upsert // update or insert
     suspend fun upsert(noteEntity : NoteEntity) : Long
 
-    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id")
+    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getNoteById(id : Long) : Flow<NoteEntity?>
 
-    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id=:noteId")
-    suspend fun delete(noteId: Long)
+    // The row stays so that sync can pass the deletion on to the other devices
+    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :noteId AND deletedAt IS NULL")
+    suspend fun softDelete(noteId: Long, deletedInstant: Long)
 
     @Transaction
-    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
+    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL")
     fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteWithHooksEntity>>
 
-    @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId")
+    // A late autosave must not touch a deleted note, sync would read it as an edit
+    @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long)
 
 
