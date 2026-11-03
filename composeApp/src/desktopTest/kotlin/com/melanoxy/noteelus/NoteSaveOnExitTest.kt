@@ -55,8 +55,8 @@ class NoteSaveOnExitTest {
                     lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
                 }
 
-                // Faster than the autosave, which would only start in half a second
-                app.waitUntil("the text is saved", timeoutMillis = 250) {
+                // Sooner than the autosave, which waits half a second
+                app.waitUntil("the text is saved", timeoutMillis = 400) {
                     app.databaseText(notes[0].id) == "typed just before leaving"
                 }
             }

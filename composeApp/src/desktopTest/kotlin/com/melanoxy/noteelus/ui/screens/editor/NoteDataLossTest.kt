@@ -213,9 +213,8 @@ class NoteDataLossTest {
             delay(round % 4L)
         }
         app.ui { app.clickTab(0) }
-        app.settle()
         app.ui { app.clickTab(1) }
-        app.settle()
+        app.noteRepository.noteEditorSession.flush() // runs after every open still queued
 
         assertEquals(setOf('1'), app.databaseText(notes[0].id)!!.toSet())
         assertEquals(setOf('2'), app.databaseText(notes[1].id)!!.toSet())
