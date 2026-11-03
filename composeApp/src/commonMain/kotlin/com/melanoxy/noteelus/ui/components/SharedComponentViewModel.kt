@@ -69,14 +69,20 @@ import noteelus.composeapp.generated.resources.action_item_import_note
 import noteelus.composeapp.generated.resources.action_item_new_note
 import noteelus.composeapp.generated.resources.action_item_share_note
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
+import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_hint_folder_name
 import noteelus.composeapp.generated.resources.dialog_box_hint_rename_explorer_element
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_folder
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -233,6 +239,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.OnToggleDrawerButtonClicked -> {
 
                 explorerElementSelectedMutableStateFlow.value = null
+                emitExplorerEvent(ExplorerEvent.UnselectNode)
 
                 viewModelScope.launch {
                     _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
@@ -279,6 +286,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                     is HookElement -> TODO()
                 }
+            }
+
+            is ActionBarAction.ExplorerHighlightChanged -> {
+                explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
             }
 
             ActionBarAction.CreateNewFolder -> {
@@ -328,23 +339,24 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.PasteExplorerSelectedItem -> TODO()
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
-                viewModelScope.launch {
+                when (val explorerElement = explorerElementSelectedStateFlow.value) {
+                    is FolderElement -> confirmExplorerElementDeletion(
+                        explorerElement = explorerElement,
+                        dialogTitleResourceId = Res.string.dialog_box_title_delete_folder,
+                        dialogTextResourceId = Res.string.dialog_box_text_delete_folder,
+                        delete = { noteRepository.deleteFolder(explorerElement.id) }
+                    )
 
-                    when (explorerElementSelectedStateFlow.value) {
-                        is FolderElement -> {
-                            noteRepository.deleteFolder((explorerElementSelectedStateFlow.value as FolderElement).id)
-                        }
+                    is NoteElement -> confirmExplorerElementDeletion(
+                        explorerElement = explorerElement,
+                        dialogTitleResourceId = Res.string.dialog_box_title_delete_note,
+                        dialogTextResourceId = Res.string.dialog_box_text_delete_note,
+                        delete = { noteRepository.deleteNote(explorerElement.id) }
+                    )
 
-                        is NoteElement -> {
-                            noteRepository.deleteNote((explorerElementSelectedStateFlow.value as NoteElement).id)
-                        }
+                    is HookElement -> TODO()
+                    null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
-                        is HookElement -> TODO()
-                        null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
-
-                    }
-
-                    explorerElementSelectedMutableStateFlow.value = null
                 }
 
             }
@@ -433,6 +445,29 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             )
         }
 
+    }
+
+    // The element is the one the dialog names, it does not follow the selection after this point
+    private fun confirmExplorerElementDeletion(
+        explorerElement: ExplorerElement,
+        dialogTitleResourceId: StringResource,
+        dialogTextResourceId: StringResource,
+        delete: suspend () -> Unit,
+    ) {
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Trash,
+                dialogTitleResourceId = dialogTitleResourceId,
+                dialogTextResourceId = dialogTextResourceId,
+                dialogTextArgument = explorerElement.name,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                onConfirmation = {
+                    delete()
+                    explorerElementSelectedMutableStateFlow.value = null
+                }
+            )
+        )
     }
 
     private fun togglePane() {

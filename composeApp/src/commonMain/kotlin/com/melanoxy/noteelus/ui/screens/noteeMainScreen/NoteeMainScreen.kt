@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
+import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -203,9 +205,26 @@ fun BonsaiContent(
     tree: Tree<ExplorerElement>,
     actionBarUiState: ActionBarUiState,
 ) {
-    Bonsai(tree = tree, style = ExplorerBonsaiStyle(), modifier = modifier, onClick = {
+
+    // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
+    // A row that goes away, collapsed or deleted, takes the selection with it
+    LaunchedEffect(tree) {
+        snapshotFlow { tree.selectedNodes.singleOrNull()?.content }.collect {
+            actionBarUiState.onActionClick(ActionBarAction.ExplorerHighlightChanged(it))
+        }
+    }
+
+    val selectNode: (Node<ExplorerElement>) -> Unit = {
         actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(it.content))
         tree.clearSelection()
-        tree.toggleSelection(it)
-    })
+        tree.selectNode(it)
+    }
+
+    Bonsai(
+        tree = tree,
+        style = ExplorerBonsaiStyle(),
+        modifier = modifier,
+        onClick = selectNode,
+        onLongClick = selectNode
+    )
 }

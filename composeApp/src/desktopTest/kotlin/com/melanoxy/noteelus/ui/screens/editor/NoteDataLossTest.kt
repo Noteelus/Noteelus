@@ -1,9 +1,16 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_folder
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
+import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -60,7 +67,7 @@ class NoteDataLossTest {
         app.ui { app.clickFolder(folder) }
         app.waitForEditorText("first text")
 
-        app.ui { app.clickTrash() }
+        app.ui { app.clickTrashAndConfirm() }
         app.waitForEditorText("")
         app.settle()
 
@@ -76,7 +83,7 @@ class NoteDataLossTest {
         app.ui { app.clickFolder(folder) }
         app.waitForEditorText("first text")
 
-        app.ui { app.clickTrash() }
+        app.ui { app.clickTrashAndConfirm() }
         app.waitForEditorText("")
         app.settle()
 
@@ -184,6 +191,87 @@ class NoteDataLossTest {
     }
 
     @Test
+    fun loss9_trashAsksFirstAndNamesWhatItDeletes() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Doomed" to "text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("text")
+
+        app.ui { app.clickTrash() }
+        app.settle()
+
+        assertEquals(listOf("Doomed"), app.liveNotes().map { it.title })
+        val dialog = app.noteeManager.dialogs.single()
+        assertEquals(Res.string.dialog_box_text_delete_note, dialog.dialogTextResourceId)
+        assertContains(getString(dialog.dialogTextResourceId!!, dialog.dialogTextArgument!!), "Doomed")
+
+        app.ui { app.confirmDialog() }
+        app.waitUntil("the note is gone") { app.liveNotes().isEmpty() }
+    }
+
+    @Test
+    fun loss9_trashOnAFolderSaysItsNotesGoWithIt() = runBlocking {
+        val (folder, notes) = app.folder("Doomed", "Note" to "text")
+        app.ui { app.clickFolder(folder) }
+        app.waitForEditorText("text")
+
+        app.ui { app.clickTrash() }
+        app.settle()
+
+        assertEquals(listOf(notes[0].id), app.liveNotes().map { it.id })
+        val dialog = app.noteeManager.dialogs.single()
+        assertEquals(Res.string.dialog_box_text_delete_folder, dialog.dialogTextResourceId)
+        assertContains(getString(dialog.dialogTextResourceId!!, dialog.dialogTextArgument!!), "Doomed")
+
+        app.ui { app.confirmDialog() }
+        app.waitUntil("the folder is gone") { app.liveFolders().isEmpty() }
+    }
+
+    @Test
+    fun loss9_cancellingKeepsTheElementAndItsSelection() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Kept" to "text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("text")
+
+        app.ui { app.clickTrash() } // the cancel button only closes the dialog
+        app.settle()
+        app.ui { app.clickTrash() }
+        app.settle()
+
+        assertEquals(listOf("Kept"), app.liveNotes().map { it.title })
+        assertEquals(listOf("Kept", "Kept"), app.noteeManager.dialogs.map { it.dialogTextArgument })
+    }
+
+    @Test
+    fun loss9_theDialogDeletesWhatItNamedEvenIfTheSelectionMoved() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Named" to "one", "Other" to "two")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("one")
+        app.ui { app.clickTrash() }
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitForEditorText("two")
+        app.ui { app.confirmDialog() }
+
+        app.waitUntil("the named note is gone") { app.liveNotes().map { it.title } == listOf("Other") }
+        assertEquals(notes[1].id, app.openNoteId)
+    }
+
+    @Test
+    fun loss9_trashWithNothingSelectedAsksNothing() = runBlocking {
+        app.folder("Folder", "Note" to "text")
+
+        app.ui { app.clickTrash() }
+        app.settle()
+
+        assertEquals(emptyList(), app.noteeManager.dialogs)
+        assertEquals(
+            listOf<NativeText>(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer)),
+            app.noteeManager.snackbars
+        )
+        assertEquals(listOf("Note"), app.liveNotes().map { it.title })
+    }
+
+    @Test
     fun aPendingSaveSurvivesClearingTheViewModels() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "text")
         app.ui { app.clickNote(folder, notes[0]) }
@@ -228,7 +316,7 @@ class NoteDataLossTest {
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText("only text")
 
-        app.ui { app.clickTrash() }
+        app.ui { app.clickTrashAndConfirm() }
 
         app.waitUntil("no note is open") { app.openNoteId == null }
         app.waitForEditorText("")

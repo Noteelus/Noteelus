@@ -66,6 +66,11 @@
     <string name="dialog_box_confirm_add_new_files">Add new files</string>
     <string name="dialog_box_confirm_add_old_files">Add old files</string>
     <string name="dialog_box_hint_legend">Legend for files</string>
+    <string name="dialog_box_confirm_delete">Delete</string>
+    <string name="dialog_box_title_delete_folder">Delete this folder?</string>
+    <string name="dialog_box_text_delete_folder">“%1$s” and all its notes will be deleted.</string>
+    <string name="dialog_box_title_delete_note">Delete this note?</string>
+    <string name="dialog_box_text_delete_note">“%1$s” will be deleted.</string>
 
 
 <!-- ACTION BAR ITEMS -->

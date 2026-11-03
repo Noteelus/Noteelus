@@ -24,4 +24,5 @@ sealed class ActionBarAction {
     object ExpandAllExplorerItems : ActionBarAction()
     object CollapseAllExplorerItems : ActionBarAction()
     data class SelectExplorerItem(val explorerElement: ExplorerElement) : ActionBarAction()
+    data class ExplorerHighlightChanged(val explorerElement: ExplorerElement?) : ActionBarAction()
 }

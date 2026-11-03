@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
@@ -26,6 +27,7 @@ import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
+import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,8 +40,28 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 import kotlin.test.assertTrue
+
+// Keeps what the screen is asked to show, for the tests to look at
+class RecordingNoteeManager(
+    private val noteeManager: NoteeManager = NoteeManagerImpl()
+) : NoteeManager by noteeManager {
+
+    val dialogs = CopyOnWriteArrayList<NoteeDialogBoxStateItem>()
+    val snackbars = CopyOnWriteArrayList<NativeText>()
+
+    override fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem) {
+        dialogs += noteeDialogBoxStateItem
+        noteeManager.triggerNoteeDialogBox(noteeDialogBoxStateItem)
+    }
+
+    override fun triggerNoteeSnackBar(messageNativeText: NativeText) {
+        snackbars += messageNativeText
+        noteeManager.triggerNoteeSnackBar(messageNativeText)
+    }
+}
 
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
@@ -53,12 +75,13 @@ class EditorTestApp : AutoCloseable {
     val noteRepository: NoteRepository =
         NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
+    val noteeManager = RecordingNoteeManager()
 
     init {
         startKoin {
             modules(module {
                 single<NoteRepository> { noteRepository }
-                single<NoteeManager> { NoteeManagerImpl() }
+                single<NoteeManager> { noteeManager }
                 single<Navigator> { NavigatorImpl() }
                 // Only for the whole App, which opens on the Space screen
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
@@ -153,6 +176,17 @@ class EditorTestApp : AutoCloseable {
     fun clickTab(index: Int) = tabs.onTabClick(index)
 
     fun clickTrash() = sharedComponentViewModel.onActionClick(ActionBarAction.DeleteExplorerSelectedItem)
+
+    // As App does when the confirm button of the last dialog is clicked
+    fun confirmDialog() {
+        val dialog = noteeManager.dialogs.last()
+        screens.launch { dialog.onConfirmation() }
+    }
+
+    fun clickTrashAndConfirm() {
+        clickTrash()
+        confirmDialog()
+    }
 
     fun clickNewNote() = sharedComponentViewModel.onActionClick(ActionBarAction.CreateNewNote)
 

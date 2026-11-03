@@ -51,6 +51,7 @@ fun NoteeDialogBox(
     topCenterImageVector: ImageVector?,
     dialogTitleResourceId: StringResource?,
     dialogTextResourceId: StringResource?,
+    dialogTextArgument: String?,
     dismissTextResourceId: StringResource?,
     onDismissRequest: () -> Unit,
     confirmTextResourceId: StringResource,
@@ -114,7 +115,7 @@ fun NoteeDialogBox(
                 // Dialog Text
                 dialogTextResourceId?.let { textResource ->
                     Text(
-                        text = stringResource(textResource),
+                        text = stringResource(textResource, dialogTextArgument ?: ""),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = MediumPadding)
                     )
