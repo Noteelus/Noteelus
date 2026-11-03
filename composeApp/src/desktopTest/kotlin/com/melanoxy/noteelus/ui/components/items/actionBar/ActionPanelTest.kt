@@ -1,0 +1,227 @@
+@file:OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui.components.items.actionBar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.ui.components.actionStateItems
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.Dispatchers
+import java.util.Locale
+import javax.swing.SwingUtilities
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+// A phone drawer is 304 dp wide, a 360 dp screen less the 56 dp the drawer leaves, and its column
+// keeps 8 dp on each side: the panel has 288 dp. Density 3, as on a phone
+private const val PANEL_WIDTH_DP = 288f
+private const val SCENE_HEIGHT_DP = 200f
+private const val DENSITY = 3f
+private const val MIN_TOUCH_TARGET_DP = 48f
+
+// The panel of the phone drawer, composed for real with the real list of actions, in French: the
+// language with the longest labels
+class ActionPanelTest {
+
+    // What a cell shows, what a screen reader says of it and what a click on it sends
+    private class Cell(val label: String, val description: String, val action: ActionBarAction)
+
+    // In the order of the grid, the top row first
+    private val cells = listOf(
+        Cell("Favori", "Favoris", ActionBarAction.BookmarkCurrentNote),
+        Cell("Nouvelle", "Nouvelle note", ActionBarAction.CreateNewNote),
+        Cell("Importer", "Importer une note", ActionBarAction.ImportNote),
+        Cell("Télécharger", "Télécharger note", ActionBarAction.DownloadCurrentNote),
+        Cell("Dossier", "Télécharger dossier", ActionBarAction.DownloadCurrentFolder),
+        Cell("Image", "Exporter en image", ActionBarAction.ExportCurrentNoteAsImage),
+        Cell("PDF", "Exporter en PDF", ActionBarAction.ExportCurrentNoteAsPdf),
+        Cell("Partager", "Partager", ActionBarAction.ShareCurrentNote),
+    )
+
+    private val sent = mutableListOf<ActionBarAction>()
+
+    private lateinit var scene: ImageComposeScene
+    private var frameNanos = 0L
+
+    @BeforeTest
+    fun composeThePanelInFrench() = composeThePanel(Locale.FRANCE)
+
+    private fun composeThePanel(locale: Locale) {
+        Locale.setDefault(locale)
+        SwingUtilities.invokeAndWait {
+            scene = ImageComposeScene(
+                width = (PANEL_WIDTH_DP * DENSITY).roundToInt(),
+                height = (SCENE_HEIGHT_DP * DENSITY).roundToInt(),
+                density = Density(DENSITY),
+                coroutineContext = Dispatchers.Main
+            ) {
+                NoteeTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize().background(Color.White)) {
+                        ActionPanel(actionStateItems = actionStateItems { sent += it })
+                    }
+                }
+            }
+        }
+        render()
+    }
+
+    @AfterTest
+    fun closeThePanel() {
+        SwingUtilities.invokeAndWait { scene.close() }
+    }
+
+    @Test
+    fun eightCellsEachNamedByTheFullLabelOfItsAction() {
+        val cellNodes = cellNodes()
+
+        assertEquals(8, cellNodes.size)
+        assertEquals(
+            cells.map { listOf(it.description) },
+            cellNodes.map { it.config.getOrNull(SemanticsProperties.ContentDescription) }
+        )
+    }
+
+    @Test
+    fun eachCellShowsItsLabelAndIsWideEnoughForIt() {
+        cellNodes().zip(cells).forEach { (node, cell) ->
+            assertEquals(listOf(cell.label), node.config.getOrNull(SemanticsProperties.Text)?.map { it.text })
+
+            val layout = labelLayout(cell.label)
+            val labelWidth = layout.multiParagraph.intrinsics.maxIntrinsicWidth
+            assertTrue(
+                labelWidth <= node.boundsInRoot.width,
+                "'${cell.label}' needs ${labelWidth / DENSITY} dp, its cell has ${node.boundsInRoot.width / DENSITY} dp"
+            )
+            assertFalse(layout.isLineEllipsized(0), "'${cell.label}' is cut")
+        }
+    }
+
+    @Test
+    fun eachCellIsATouchTargetOfAtLeast48dp() {
+        cellNodes().zip(cells).forEach { (node, cell) ->
+            val bounds = node.boundsInRoot
+            assertTrue(
+                bounds.width >= MIN_TOUCH_TARGET_DP * DENSITY && bounds.height >= MIN_TOUCH_TARGET_DP * DENSITY,
+                "'${cell.label}' is ${bounds.width / DENSITY} x ${bounds.height / DENSITY} dp"
+            )
+        }
+    }
+
+    // The short labels are new: without them in values/ an English phone would show no panel
+    @Test
+    fun theLabelsAreInEnglishToo() {
+        closeThePanel()
+        composeThePanel(Locale.US)
+
+        assertEquals(
+            listOf("Bookmark", "New", "Import", "Download", "Folder", "Image", "PDF", "Share"),
+            cellNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text }
+        )
+        assertEquals("Download folder", cellNodes()[4].config[SemanticsProperties.ContentDescription].single())
+    }
+
+    @Test
+    fun aClickOnACellSendsItsAction() {
+        cellNodes().zip(cells).forEach { (node, cell) ->
+            clickAt(node.boundsInRoot.center)
+            render()
+
+            assertEquals(listOf(cell.action), sent, cell.label)
+            sent.clear()
+        }
+    }
+
+    // A grid line would run across the whole grid: no column or row of pixels between the first
+    // and the last cell may be mostly something else than the card
+    @Test
+    fun noGridLineIsDrawnBetweenTheCells() {
+        val pixels = render()
+        val cellBounds = cellNodes().map { it.boundsInRoot }
+        val xs = cellBounds.minOf { it.left }.roundToInt() until cellBounds.maxOf { it.right }.roundToInt()
+        val ys = cellBounds.minOf { it.top }.roundToInt() until cellBounds.maxOf { it.bottom }.roundToInt()
+        val card = xs.flatMap { x -> ys.map { y -> pixels[x, y] } }.groupingBy { it }.eachCount().maxBy { it.value }.key
+        val isInk = { x: Int, y: Int -> !pixels[x, y].isCloseTo(card) }
+
+        xs.forEach { x ->
+            val ink = ys.count { y -> isInk(x, y) }
+            assertTrue(ink < ys.count() * 0.8f, "a line runs down at ${x / DENSITY} dp")
+        }
+        ys.forEach { y ->
+            val ink = xs.count { x -> isInk(x, y) }
+            assertTrue(ink < xs.count() * 0.8f, "a line runs across at ${y / DENSITY} dp")
+        }
+    }
+
+    private fun Color.isCloseTo(other: Color) =
+        abs(red - other.red) < 0.12f && abs(green - other.green) < 0.12f && abs(blue - other.blue) < 0.12f
+
+    // The clickable elements, the top row first and each row from the left
+    private fun cellNodes(): List<SemanticsNode> = onUi {
+        scene.semanticsOwners.flatMap { allNodes(it.rootSemanticsNode) }
+            .filter { SemanticsActions.OnClick in it.config }
+            .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
+    }
+
+    // The text layout of the label as the cell drew it
+    private fun labelLayout(label: String): TextLayoutResult = onUi {
+        val node = scene.semanticsOwners.flatMap { allNodes(it.unmergedRootSemanticsNode) }
+            .single { it.config.getOrNull(SemanticsProperties.Text)?.map { text -> text.text } == listOf(label) }
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        layouts.single()
+    }
+
+    private fun allNodes(node: SemanticsNode): List<SemanticsNode> =
+        listOf(node) + node.children.flatMap { allNodes(it) }
+
+    private fun clickAt(position: Offset) = SwingUtilities.invokeAndWait {
+        scene.sendPointerEvent(PointerEventType.Move, position)
+        scene.sendPointerEvent(
+            PointerEventType.Press,
+            position,
+            buttons = PointerButtons(isPrimaryPressed = true),
+            button = PointerButton.Primary
+        )
+        scene.sendPointerEvent(PointerEventType.Release, position, button = PointerButton.Primary)
+    }
+
+    // A few frames, so what a click changed is composed and drawn
+    private fun render(): PixelMap = onUi {
+        repeat(3) {
+            frameNanos += 16_000_000L
+            scene.render(frameNanos)
+        }
+        scene.render(frameNanos).toComposeImageBitmap().toPixelMap()
+    }
+
+    private fun <T> onUi(block: () -> T): T {
+        var result: Result<T>? = null
+        SwingUtilities.invokeAndWait { result = runCatching(block) }
+        return result!!.getOrThrow()
+    }
+}
