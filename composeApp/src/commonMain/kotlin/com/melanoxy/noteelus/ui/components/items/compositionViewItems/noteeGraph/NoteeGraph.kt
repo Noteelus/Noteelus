@@ -34,11 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 @Composable
 fun NoteeGraph(
@@ -76,33 +71,29 @@ fun NoteeGraph(
                 val yMax = noteeGraphUiState.graphItems.maxOf { item -> item.yValues.maxOrNull() ?: 0f }
 
                 // Calculate nice grid intervals
-                val (yGridStart, yGridEnd, yGridStep) = calculateNiceScale(yMin, yMax)
-                val (xGridStart, xGridEnd, xGridStep) = calculateNiceScale(xMin, xMax)
+                val yAxis = graphAxis(yMin, yMax)
+                val xAxis = graphAxis(xMin, xMax)
 
                 // Calculate maximum label widths
                 val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
                 val yUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.yUnitLabel ?: ""
 
                 var maxYLabelWidth = 0f
-                var y = yGridStart
-                while (y <= yGridEnd) {
+                yAxis.ticks.forEach { y ->
                     val yLabel = textMeasurer.measure(
-                        text = "${(y * 10).roundToInt() / 10f}$yUnitLabel",
+                        text = "${graphTickLabel(y)}$yUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
                     )
                     maxYLabelWidth = maxOf(maxYLabelWidth, yLabel.size.width.toFloat())
-                    y += yGridStep
                 }
 
                 var maxXLabelHeight = 0f
-                var x = xGridStart
-                while (x <= xGridEnd) {
+                xAxis.ticks.forEach { x ->
                     val xLabel = textMeasurer.measure(
-                        text = "${(x * 10).roundToInt() / 10f}$xUnitLabel",
+                        text = "${graphTickLabel(x)}$xUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
                     )
                     maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
-                    x += xGridStep
                 }
 
                 // Calculate dynamic padding with better centering
@@ -112,8 +103,8 @@ fun NoteeGraph(
                 val rightPadding = basePadding  // Keeping some right padding for visual balance
 
                 // Calculate scales with dynamic padding
-                val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xGridEnd - xGridStart)
-                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yGridEnd - yGridStart)
+                val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
+                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
 
                 // Draw grid lines with dynamic padding
                 drawGridLines(
@@ -124,12 +115,8 @@ fun NoteeGraph(
                     rightPadding = rightPadding,
                     topPadding = topPadding,
                     bottomPadding = bottomPadding,
-                    xGridStart = xGridStart,
-                    xGridEnd = xGridEnd,
-                    xGridStep = xGridStep,
-                    yGridStart = yGridStart,
-                    yGridEnd = yGridEnd,
-                    yGridStep = yGridStep,
+                    xAxis = xAxis,
+                    yAxis = yAxis,
                     xScale = xScale,
                     yScale = yScale,
                     textMeasurer = textMeasurer,
@@ -141,8 +128,8 @@ fun NoteeGraph(
                 noteeGraphUiState.graphItems.forEach { item ->
                     val points = item.xValues.zip(item.yValues).map { (x, y) ->
                         Offset(
-                            x = leftPadding + (x - xGridStart) * xScale,
-                            y = canvasHeight - (bottomPadding + (y - yGridStart) * yScale)
+                            x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
+                            y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
                         )
                     }
 
@@ -196,14 +183,10 @@ private fun DrawScope.drawGridLines(
     rightPadding: Float,
     topPadding: Float,
     bottomPadding: Float,
-    xGridStart: Float,
-    xGridEnd: Float,
-    xGridStep: Float,
-    yGridStart: Float,
-    yGridEnd: Float,
-    yGridStep: Float,
-    xScale: Float,
-    yScale: Float,
+    xAxis: GraphAxis,
+    yAxis: GraphAxis,
+    xScale: Double,
+    yScale: Double,
     textMeasurer: TextMeasurer,
     xUnitLabel: String,
     yUnitLabel: String
@@ -211,9 +194,8 @@ private fun DrawScope.drawGridLines(
     val gridColor = Color.LightGray
 
     // Vertical grid lines
-    var x = xGridStart
-    while (x <= xGridEnd) {
-        val xPos = leftPadding + (x - xGridStart) * xScale
+    xAxis.ticks.forEach { x ->
+        val xPos = (leftPadding + (x - xAxis.start) * xScale).toFloat()
 
         drawLine(
             color = gridColor,
@@ -224,7 +206,7 @@ private fun DrawScope.drawGridLines(
 
         // X-axis labels
         val xLabel = textMeasurer.measure(
-            text = "${(x * 10).roundToInt() / 10f}$xUnitLabel",
+            text = "${graphTickLabel(x)}$xUnitLabel",
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         drawText(
@@ -235,14 +217,11 @@ private fun DrawScope.drawGridLines(
                 canvasHeight - bottomPadding + 10
             )
         )
-
-        x += xGridStep
     }
 
     // Horizontal grid lines
-    var y = yGridStart
-    while (y <= yGridEnd) {
-        val yPos = canvasHeight - (bottomPadding + (y - yGridStart) * yScale)
+    yAxis.ticks.forEach { y ->
+        val yPos = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
         drawLine(
             color = gridColor,
             start = Offset(leftPadding, yPos),
@@ -252,7 +231,7 @@ private fun DrawScope.drawGridLines(
 
         // Y-axis labels
         val yLabel = textMeasurer.measure(
-            text = "${(y * 10).roundToInt() / 10f}$yUnitLabel",
+            text = "${graphTickLabel(y)}$yUnitLabel",
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
         )
         drawText(
@@ -263,38 +242,7 @@ private fun DrawScope.drawGridLines(
                 yPos - yLabel.size.height / 2
             )
         )
-
-        y += yGridStep
     }
-}
-
-private fun calculateNiceScale(min: Float, max: Float): Triple<Float, Float, Float> {
-    val range = niceNumber(max - min, false)
-    val step = niceNumber(range / (MAX_TICKS - 1), true)
-    val gridStart = floor(min / step) * step
-    val gridEnd = ceil(max / step) * step
-    return Triple(gridStart, gridEnd, step)
-}
-
-private fun niceNumber(range: Float, round: Boolean): Float {
-    val exponent = floor(log10(range)).toInt()
-    val fraction = range / (10.0f.pow(exponent))
-    val niceFraction = if (round) {
-        when {
-            fraction < 1.5f -> 1f
-            fraction < 3f -> 2f
-            fraction < 7f -> 5f
-            else -> 10f
-        }
-    } else {
-        when {
-            fraction <= 1f -> 1f
-            fraction <= 2f -> 2f
-            fraction <= 5f -> 5f
-            else -> 10f
-        }
-    }
-    return niceFraction * 10.0f.pow(exponent)
 }
 
 private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
@@ -318,5 +266,3 @@ private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
         )
     )
 }
-
-private const val MAX_TICKS = 10
