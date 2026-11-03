@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -22,13 +23,7 @@ fun main() {
         initKoin()
 
         Window(
-            onCloseRequest = {
-                try {
-                    saveOpenNote(KoinPlatform.getKoin().get<NoteRepository>().noteEditorSession)
-                } finally {
-                    exitApplication()
-                }
-            },
+            onCloseRequest = { closeWindow() },
             title = "Notee",
         ) {
             val windowState = rememberWindowState()
@@ -41,6 +36,15 @@ fun main() {
                 )
             )
         }
+    }
+}
+
+// The red button. The window waits for the save, which is bounded, then the app exits
+fun ApplicationScope.closeWindow() {
+    try {
+        saveOpenNote(KoinPlatform.getKoin().get<NoteRepository>().noteEditorSession)
+    } finally {
+        exitApplication()
     }
 }
 
