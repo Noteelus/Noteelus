@@ -90,6 +90,41 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun aVarTagWithoutModeOrTypeIsAnEditableTextField() = runBlocking {
+        openNote("# Title\n@var{\"Age\";age=\"42\"}")
+
+        assertPaneShows(
+            "title BIG_TITLE ' Title'",
+            "variable edit-str 'Age' age=42",
+        )
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText("# Title\n@var{\"Age\";age=\"43\"}")
+    }
+
+    @Test
+    fun aVarTagWithoutTypeIsAText() = runBlocking {
+        openNote("@var-edit{\"A\";a=\"1\"}\n@var-ro{\"B\";b=\"2\"}\n# End")
+
+        assertPaneShows(
+            "variable edit-str 'A' a=1",
+            "variable ro-str 'B' b=2",
+            "title BIG_TITLE ' End'",
+        )
+    }
+
+    @Test
+    fun aGraphTagWithoutTypeIsAnXyGraph() = runBlocking {
+        openNote("# Title\n@graph{\"Temps\"; \"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}\n| end")
+
+        assertPaneShows(
+            "title BIG_TITLE ' Title'",
+            "graph xy 'Temps' [Paris [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
+            "quote ' end'",
+        )
+    }
+
+    @Test
     fun anyFailureOfAPartBecomesAnErrorLine() {
         assertEquals(
             CompositionItem.Error(index = 3, raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
