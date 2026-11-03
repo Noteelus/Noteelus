@@ -1,0 +1,214 @@
+package com.melanoxy.noteelus.notee
+
+// Reads a note line by line into the parts the rendered pane shows. A part starts at the start of
+// a line, so a #, a | or a --- inside a sentence stays in its sentence
+fun parseNoteeBlocks(text: String): List<NoteeBlock> = NoteeBlockParser(text).parse()
+
+// Where the tag that starts at start ends: just after the } that closes it. The braces are counted
+// and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over
+// several lines. null when no tag starts there, or when its braces are never closed
+fun noteeTagEnd(text: String, start: Int): Int? {
+    var index = tagBraceIndex(text, start)
+    if (index < 0) return null
+
+    var depth = 0
+    var isInString = false
+    while (index < text.length) {
+        when (text[index]) {
+            '"' -> isInString = !isInString
+            '{' -> if (!isInString) depth++
+            '}' -> if (!isInString && --depth == 0) return index + 1
+        }
+        index++
+    }
+    return null
+}
+
+// Where the { of the tag that starts at start is, as in @var-edit-str{, or -1 when no tag starts there
+private fun tagBraceIndex(text: String, start: Int): Int {
+    if (text.getOrNull(start) != '@') return -1
+    var index = start + 1
+    while (index < text.length && text[index].isTagNameChar()) index++
+    return if (index > start + 1 && text.getOrNull(index) == '{') index else -1
+}
+
+// Letters, digits, _ and -, as the old pattern @[\w-]+ read them
+private fun Char.isTagNameChar() =
+    this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_' || this == '-'
+
+// | a | b | then |---|:-:| under it makes a table
+private val tableDelimiterRowPattern = """\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?""".toRegex()
+
+private class NoteeBlockParser(private val text: String) {
+
+    // Where each line starts, just after the line break before it
+    private val lineStarts: List<Int> = buildList {
+        add(0)
+        text.forEachIndexed { index, char -> if (char == '\n') add(index + 1) }
+    }
+
+    private val lineCount = lineStarts.size
+
+    private val blocks = mutableListOf<NoteeBlock>()
+
+    fun parse(): List<NoteeBlock> {
+        var line = 0
+        while (line < lineCount) {
+            line = readBlockAt(line)
+        }
+        return blocks
+    }
+
+    private fun lineStart(line: Int) = lineStarts[line]
+
+    // Just after the last character of the line, its line break left out
+    private fun lineEnd(line: Int) = if (line + 1 < lineCount) lineStarts[line + 1] - 1 else text.length
+
+    private fun indexAfterSpaces(from: Int, to: Int): Int {
+        var index = from
+        while (index < to && text[index].isWhitespace()) index++
+        return index
+    }
+
+    private fun indexBeforeSpaces(from: Int, to: Int): Int {
+        var index = to
+        while (index > from && text[index - 1].isWhitespace()) index--
+        return index
+    }
+
+    // ---- ONE PART ----
+
+    // Reads the part that starts on this line, and gives the line after it
+    private fun readBlockAt(line: Int): Int {
+        if (isBlank(line)) return readBlank(line)
+        if (fenceLength(line) > 0) return readCode(line)
+        titleLevel(line).takeIf { it > 0 }?.let { level -> return readTitle(line, level) }
+        if (isDivider(line)) {
+            blocks += NoteeBlock.Divider(lineStart(line), lineEnd(line))
+            return line + 1
+        }
+        if (isTableStart(line)) return readTable(line)
+        if (isQuoteLine(line)) return readQuote(line)
+        tagLineAt(line)?.let { (tag, nextLine) ->
+            blocks += tag
+            return nextLine
+        }
+        return readParagraph(line)
+    }
+
+    // Whether this line starts a part of its own, which ends the paragraph above it
+    private fun startsABlock(line: Int) =
+        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isQuoteLine(line) || tagLineAt(line) != null
+
+    private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
+
+    private fun readBlank(line: Int): Int {
+        var last = line
+        while (last + 1 < lineCount && isBlank(last + 1)) last++
+        blocks += NoteeBlock.Blank(lineStart(line), lineEnd(last))
+        return last + 1
+    }
+
+    private fun readParagraph(line: Int): Int {
+        var last = line
+        while (last + 1 < lineCount && !isBlank(last + 1) && !startsABlock(last + 1)) last++
+        blocks += NoteeBlock.Paragraph(lineStart(line), lineEnd(last))
+        return last + 1
+    }
+
+    // ---- TITLES AND DIVIDERS ----
+
+    // How many # start this line as a title, 0 when it is not one: a space must follow them
+    private fun titleLevel(line: Int): Int {
+        val start = lineStart(line)
+        val end = lineEnd(line)
+        var index = start
+        while (index < end && text[index] == '#') index++
+        val isFollowedByASpace = index < end && (text[index] == ' ' || text[index] == '\t')
+        return if (index > start && isFollowedByASpace) index - start else 0
+    }
+
+    private fun readTitle(line: Int, level: Int): Int {
+        val title = text.substring(lineStart(line) + level, lineEnd(line)).trim()
+        blocks += NoteeBlock.Title(lineStart(line), lineEnd(line), level, title)
+        return line + 1
+    }
+
+    private fun isDivider(line: Int): Boolean {
+        val from = indexAfterSpaces(lineStart(line), lineEnd(line))
+        val to = indexBeforeSpaces(from, lineEnd(line))
+        return to - from >= 3 && (from until to).all { text[it] == '-' }
+    }
+
+    // ---- QUOTES AND TABLES ----
+
+    private fun isQuoteLine(line: Int) = text.getOrNull(lineStart(line)).let { it == '|' || it == '>' }
+
+    private fun isTableStart(line: Int): Boolean {
+        if (text.getOrNull(lineStart(line)) != '|' || line + 1 >= lineCount) return false
+        val row = text.substring(lineStart(line + 1), lineEnd(line + 1)).trim()
+        return '|' in row && tableDelimiterRowPattern.matches(row)
+    }
+
+    private fun readQuote(line: Int): Int {
+        var last = line
+        while (last + 1 < lineCount && isQuoteLine(last + 1) && !isTableStart(last + 1)) last++
+        // Each line without its | or > and the space after it
+        val quote = (line..last).joinToString("\n") { text.substring(lineStart(it) + 1, lineEnd(it)).removePrefix(" ") }
+        blocks += NoteeBlock.Quote(lineStart(line), lineEnd(last), quote)
+        return last + 1
+    }
+
+    // The first line, the |---| line, and the | lines that follow them
+    private fun readTable(line: Int): Int {
+        var last = line + 1
+        while (last + 1 < lineCount && text.getOrNull(lineStart(last + 1)) == '|') last++
+        blocks += NoteeBlock.Table(lineStart(line), lineEnd(last))
+        return last + 1
+    }
+
+    // ---- TAGS ----
+
+    // A tag alone on the lines it takes, or the line that starts a tag never closed, with the line
+    // after it. null for anything else, a tag with text after it included
+    private fun tagLineAt(line: Int): Pair<NoteeBlock, Int>? {
+        val start = indexAfterSpaces(lineStart(line), lineEnd(line))
+        if (tagBraceIndex(text, start) < 0) return null
+        val end = noteeTagEnd(text, start)
+            ?: return NoteeBlock.UnclosedTag(start, lineEnd(line)) to line + 1
+
+        var lastLine = line
+        while (lastLine + 1 < lineCount && lineStart(lastLine + 1) < end) lastLine++
+        val isAloneOnItsLines = indexAfterSpaces(end, lineEnd(lastLine)) == lineEnd(lastLine)
+        return if (isAloneOnItsLines) NoteeBlock.Tag(start, end) to lastLine + 1 else null
+    }
+
+    // ---- CODE ----
+
+    // How many ` open a code block on this line, 0 when it does not open one
+    private fun fenceLength(line: Int): Int {
+        val start = lineStart(line)
+        var index = start
+        while (index < lineEnd(line) && text[index] == '`') index++
+        return if (index - start >= 3) index - start else 0
+    }
+
+    private fun closesFence(line: Int, fenceLength: Int): Boolean {
+        val content = text.substring(lineStart(line), lineEnd(line)).trim()
+        return content.length >= fenceLength && content.all { it == '`' }
+    }
+
+    // Without its closing ``` the block runs to the end of the note
+    private fun readCode(line: Int): Int {
+        val fence = fenceLength(line)
+        val language = text.substring(lineStart(line) + fence, lineEnd(line)).trim().substringBefore(' ')
+
+        var closing = line + 1
+        while (closing < lineCount && !closesFence(closing, fence)) closing++
+
+        val code = if (closing > line + 1) text.substring(lineStart(line + 1), lineEnd(closing - 1)) else ""
+        val end = if (closing < lineCount) lineEnd(closing) else text.length
+        blocks += NoteeBlock.Code(lineStart(line), end, language, code)
+        return closing + 1
+    }
+}
