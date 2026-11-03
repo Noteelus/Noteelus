@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
+private const val LONG_PRESS_MILLIS = 800L
+
 // Real composition and real input events, on the main thread like a window, without a window
 class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
@@ -50,6 +52,17 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     }
 
     fun clickAt(x: Float, y: Float) {
+        pressAt(x, y)
+        releaseAt(x, y)
+    }
+
+    fun longPressAt(x: Float, y: Float) {
+        pressAt(x, y)
+        Thread.sleep(LONG_PRESS_MILLIS)
+        releaseAt(x, y)
+    }
+
+    private fun pressAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {
             val position = Offset(x, y)
             scene.sendPointerEvent(PointerEventType.Move, position)
@@ -59,7 +72,12 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
                 buttons = PointerButtons(isPrimaryPressed = true),
                 button = PointerButton.Primary
             )
-            scene.sendPointerEvent(PointerEventType.Release, position, button = PointerButton.Primary)
+        }
+    }
+
+    private fun releaseAt(x: Float, y: Float) {
+        SwingUtilities.invokeAndWait {
+            scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), button = PointerButton.Primary)
         }
     }
 

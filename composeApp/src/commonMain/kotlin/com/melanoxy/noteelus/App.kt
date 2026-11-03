@@ -120,6 +120,7 @@ fun App(
                         topCenterImageVector = it.topCenterImageVector,
                         dialogTitleResourceId = it.dialogTitleResourceId,
                         dialogTextResourceId = it.dialogTextResourceId,
+                        dialogTextArgument = it.dialogTextArgument,
                         dismissTextResourceId = it.dismissTextResourceId,
                         onDismissRequest = {
                             coroutineScope.launch {

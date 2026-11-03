@@ -47,7 +47,7 @@ fun ExplorerTree(
     folderList: List<FolderElement>,
 ): Tree<ExplorerElement> = Tree {
     folderList.forEach { folder ->
-        key(folder.name) {  // Add a key for stable identity
+        key(folder.id) {  // Add a key for stable identity
             BranchNode(folder)
         }
     }
@@ -59,13 +59,13 @@ private fun TreeScope.BranchNode(
 ) {
     when (explorerElement) {
         is FolderElement, is NoteElement -> if (explorerElement.children?.isNotEmpty() == true) {
-            key(explorerElement.name) {  // Add a key for stable identity
+            key(explorerElement.id) {  // Add a key for stable identity
                 Branch(
                     content = explorerElement,
                     name = explorerElement.name,
                 ) {
                     explorerElement.children!!.forEach { child ->
-                        key(child.name) {  // Add a key for stable identity
+                        key(child.id) {  // Add a key for stable identity
                             BranchNode(child)
                         }
                     }
@@ -82,7 +82,7 @@ private fun TreeScope.BranchNode(
 private fun TreeScope.LeafNode(
     explorerElement: ExplorerElement
 ) {
-    key(explorerElement.name) {  // Add a key for stable identity
+    key(explorerElement.id) {  // Add a key for stable identity
         Leaf(
             content = explorerElement,
             name = explorerElement.name
