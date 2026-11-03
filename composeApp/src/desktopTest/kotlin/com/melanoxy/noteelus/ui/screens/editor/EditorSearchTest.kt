@@ -441,6 +441,22 @@ class EditorSearchTest {
         assertEquals(TextRange(2, 5), app.selection)
     }
 
+    // Not at the start of the note, which would scroll the editor to the top
+    @Test
+    fun aReplaceThatLeavesNoMatchKeepsTheCursorAfterTheReplacement() = runBlocking {
+        openNote("bar foo")
+        app.ui { app.search("foo") }
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("bar QQ")
+        waitForCounter("")
+        assertEquals(TextRange(6), app.selection)
+    }
+
     @Test
     fun aReplaceOfTheLastMatchGoesBackToTheFirst() = runBlocking {
         openNote("foo foo foo")
