@@ -621,6 +621,33 @@ class RenderedPaneTest {
         assertEquals("- [ ] ab\nb", app.editorText)
     }
 
+    @Test
+    fun aBoxWhoseBracketsHoldSomethingElseWritesNothing() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("- [y] a", "list - '[y] a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [y] a", app.editorText)
+    }
+
+    @Test
+    fun aBoxWhoseLineNoLongerStartsALineWritesNothing() = runBlocking {
+        openNote("b\n- [ ] a")
+        assertPaneShows("text 'b'", "list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        // The same characters at the same place, but no longer at the start of a line
+        typeAndWaitFor("bb- [ ] a", "text 'bb- [ ] a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("bb- [ ] a", app.editorText)
+    }
+
     // ---- CODE BLOCKS ----
 
     private val code get() = app.renderedItems.filterIsInstance<CompositionItem.Code>().single().code
