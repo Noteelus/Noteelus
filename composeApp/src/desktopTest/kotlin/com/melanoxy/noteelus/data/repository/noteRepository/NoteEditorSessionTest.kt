@@ -73,14 +73,14 @@ class NoteEditorSessionTest {
         launch { session.openNote(second) }
         advanceTimeBy(500)
         session.type("first, typed during the load")
-        advanceTimeBy(600)
-        runCurrent()
+        letEverythingFinish()
 
         assertEquals(second, session.state.noteId)
         assertEquals("second", session.text)
         assertEquals("second", session.state.savedText)
-        assertEquals("first, typed during the load", noteDao.note(first).content)
         assertEquals("second", noteDao.note(second).content)
+        // Nothing for the second note: it was not edited, its updatedInstant must not move
+        assertEquals(listOf(first to "first, typed during the load"), noteDao.writes)
     }
 
     @Test
