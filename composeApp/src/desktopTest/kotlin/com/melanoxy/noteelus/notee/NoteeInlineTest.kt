@@ -381,6 +381,20 @@ class NoteeInlineTest {
     }
 
     @Test
+    fun aLongRunOfBracketsBeforeOneThatClosesIsReadQuickly() {
+        val text = "[".repeat(100_000) + "]"
+
+        assertEquals(text, readWithinASecond(text).text)
+    }
+
+    @Test
+    fun aLongRunOfBracketsBeforeAnAddressThatNeverClosesIsReadQuickly() {
+        val text = "[".repeat(50_000) + "](https://" + "x".repeat(50_000)
+
+        assertEquals(1, readWithinASecond(text).spans.size, "Only the address on its own is a link")
+    }
+
+    @Test
     fun marksInsideMarksAsDeepAsTheTextGoesAreReadWithoutOverflowing() {
         val text = "*a ".repeat(16_000) + "b* ".repeat(16_000)
 
