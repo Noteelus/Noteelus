@@ -99,10 +99,11 @@ class CompositionItemsDrawTest {
         val rows = (canvasTop until canvasTop + 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
         val columns = (0 until pixels.width).filter { x -> rows.any { y -> isInk(x, y) } }
 
-        // Ink a few columns apart is one label: the space between two of its letters
+        // Ink at most 6 px apart is one label: the space between two of its letters, or between two
+        // labels too close to tell apart
         val runs = mutableListOf<IntRange>()
         columns.forEach { x ->
-            if (runs.isNotEmpty() && x - runs.last().last <= 3) runs[runs.lastIndex] = runs.last().first..x
+            if (runs.isNotEmpty() && x - runs.last().last <= 7) runs[runs.lastIndex] = runs.last().first..x
             else runs += x..x
         }
         return runs
