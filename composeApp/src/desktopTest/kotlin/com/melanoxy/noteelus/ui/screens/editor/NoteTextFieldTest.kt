@@ -6,6 +6,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
+import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
@@ -192,6 +194,29 @@ class NoteTextFieldTest {
 
         assertEquals(emptyList(), sentByTheField)
         assertEquals("beta", app.editorText)
+    }
+
+    // The editor colours a note with rules of its own, which read a string of any length: the long
+    // strings in a code block that once froze the rendered pane are typed and shown here
+    @Test
+    fun aLongStringInACodeBlockIsTypedAndShown() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "start")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("start")
+
+        listOf(
+            "```kotlin\n${kotlinCodeWithAnUnclosedString(4_513)}\n```",
+            "```kotlin\n${kotlinCodeWithAnUnclosedString(60_000)}\n```",
+            "```json\n${jsonCodeWithALongString(6_008)}\n```",
+            "```json\n${jsonCodeWithALongString(60_000)}\n```",
+        ).forEach { text ->
+            // The editor colours it on the main thread: what that throws comes out of type
+            app.type(text)
+            app.waitUntil("the field shows the note of ${text.length} characters", timeoutMillis = 10_000) {
+                screen.textFields.any { it.first == text }
+            }
+            assertEquals(text, app.editorText)
+        }
     }
 
     // The click put the cursor after the text: the state has it at once, the field once composed
