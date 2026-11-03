@@ -6,8 +6,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,6 +28,10 @@ fun NoteeVariable(
     uiState: NoteeVariableUiState,
 ) {
 
+    // What is typed while the field has the focus. The field shows it rather than the value read
+    // from the note, which comes back from a parse that can be behind, so no keystroke is lost
+    var typed by remember { mutableStateOf<String?>(null) }
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -37,12 +46,12 @@ fun NoteeVariable(
         )
 
         TextField(
-            value = uiState.value,
+            value = typed ?: uiState.value,
             textStyle = NoteeStyle().copy(
                 fontSize = MediumTextSize
             ),
             onValueChange = {
-                //text = it
+                typed = it
                 uiState.onValueChange(it)
             },
             label = {
@@ -57,6 +66,8 @@ fun NoteeVariable(
                 )
             },
             modifier = Modifier
+                // Once the focus has gone, the field shows the note again
+                .onFocusChanged { if (!it.isFocused) typed = null }
                 .fillMaxWidth()
                 .padding(BigPadding),
             singleLine = true,
