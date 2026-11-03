@@ -76,6 +76,15 @@
     <string name="action_item_export_note_as_image">Exporter en image</string>
     <string name="action_item_export_note_as_pdf">Exporter en PDF</string>
     <string name="action_item_share_note">Partager</string>
+    <!-- Short forms, under the icons of the phone drawer -->
+    <string name="action_item_new_note_short">Nouvelle</string>
+    <string name="action_item_bookmark_note_short">Favori</string>
+    <string name="action_item_download_folder_short">Dossier</string>
+    <string name="action_item_download_note_short">Télécharger</string>
+    <string name="action_item_import_note_short">Importer</string>
+    <string name="action_item_export_note_as_image_short">Image</string>
+    <string name="action_item_export_note_as_pdf_short">PDF</string>
+    <string name="action_item_share_note_short">Partager</string>
 
     <!-- SNACKBAR -->
     <string name="snackbar_field_empty">Le champ ne peut pas être vide</string>
