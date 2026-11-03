@@ -1,0 +1,279 @@
+package com.melanoxy.noteelus.notee
+
+// A paragraph, a title, a quote or an item of a list once its marks are read: the text it shows,
+// without its marks, and the styles of its parts
+data class NoteeInline(
+    val text: String,
+    val spans: List<NoteeSpan>,
+)
+
+// A style from start until end, offsets in the text shown
+sealed class NoteeSpan {
+
+    abstract val start: Int
+    abstract val end: Int
+
+    // **bold**
+    data class Bold(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // *italic* or _italic_
+    data class Italic(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // ~~strike~~
+    data class Strike(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // `code`
+    data class Code(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // <red::text>
+    data class Colored(override val start: Int, override val end: Int, val color: NoteeColor) : NoteeSpan()
+
+    // [label](https://...) or a bare https://...
+    data class Link(override val start: Int, override val end: Int, val url: String) : NoteeSpan()
+
+}
+
+// The colours of <red::text>, the ones the toolbar offers
+enum class NoteeColor(val code: String) {
+    Red("red"),
+    Green("green"),
+    Blue("blue")
+}
+
+// Reads the marks of a paragraph, a title, a quote or an item of a list. A mark that is not closed
+// is shown as typed, and no mark runs over a blank line
+fun parseNoteeInline(text: String): NoteeInline = NoteeInlineParser(text).parse()
+
+// What a web address cannot hold, as the platforms read it: an address stops before them
+private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}"
+
+// What ends a sentence after a bare address, without being part of it
+private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'"
+
+// A line with nothing but spaces on it, with the line breaks around it
+private val blankLinePattern = """\n[ \t\r]*\n""".toRegex()
+
+private class NoteeInlineParser(private val text: String) {
+
+    private val shown = StringBuilder()
+    private val spans = mutableListOf<NoteeSpan>()
+
+    // Where a search for a closing mark found none, and up to where it looked: from there to that
+    // limit, it would find none again. Without it, a line of marks that never close would take a
+    // time that grows with its length squared
+    private val noCloserFrom = mutableMapOf<String, Pair<Int, Int>>()
+
+    fun parse(): NoteeInline {
+        var start = 0
+        blankLinePattern.findAll(text).forEach { blankLine ->
+            read(start, blankLine.range.first, canLink = true)
+            shown.append(blankLine.value)
+            start = blankLine.range.last + 1
+        }
+        read(start, text.length, canLink = true)
+        return NoteeInline(shown.toString(), spans)
+    }
+
+    // Reads from until to into what is shown, its marks into styles. A link holds no other link
+    private fun read(from: Int, to: Int, canLink: Boolean) {
+        var index = from
+        while (index < to) {
+            index = readMarkAt(index, to, canLink) ?: run {
+                shown.append(text[index])
+                index + 1
+            }
+        }
+    }
+
+    // Reads what starts at index and gives where it ends, or null when nothing special starts there
+    private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = when (text[index]) {
+        '`' -> readCode(index, to)
+        '*', '_', '~' -> readEmphasis(index, to, canLink)
+        '<' -> readColor(index, to, canLink)
+        '[' -> if (canLink) readLink(index, to) else null
+        'h', 'H' -> if (canLink) readAddress(index, to) else null
+        else -> null
+    }
+
+    // Shows what read adds with a style over it. The styles are kept in the order they open
+    private fun styled(span: (start: Int, end: Int) -> NoteeSpan, read: () -> Unit) {
+        val position = spans.size
+        val start = shown.length
+        read()
+        spans.add(position, span(start, shown.length))
+    }
+
+    // How many times the character at index follows itself, up to to
+    private fun runLength(index: Int, to: Int): Int {
+        var end = index
+        while (end < to && text[end] == text[index]) end++
+        return end - index
+    }
+
+    private fun isWordCharAt(index: Int) = text.getOrNull(index)?.isLetterOrDigit() == true
+
+    private fun startsWithAt(prefix: String, index: Int, to: Int) =
+        index + prefix.length <= to && text.startsWith(prefix, index, ignoreCase = true)
+
+    // The closing mark that find looks for, from from to to, with what earlier searches found none
+    private fun closerOf(mark: String, from: Int, to: Int, find: () -> Int?): Int? {
+        noCloserFrom[mark]?.let { (start, limit) -> if (from >= start && to <= limit) return null }
+        return find() ?: run {
+            noCloserFrom[mark] = from to to
+            null
+        }
+    }
+
+    // ---- CODE ----
+
+    // `code`, or ``code`` to hold a `. Nothing inside it is read
+    private fun readCode(index: Int, to: Int): Int {
+        val length = runLength(index, to)
+        val after = codeEnd(index, length, to)
+        if (after == null) {
+            shown.append(text, index, index + length)
+            return index + length
+        }
+        styled(NoteeSpan::Code) { shown.append(text, index + length, after - length) }
+        return after
+    }
+
+    // Just after the backticks that close the code opened at index by length of them, or null when
+    // none open there: a space after them, or no closing ones
+    private fun codeEnd(index: Int, length: Int, to: Int): Int? {
+        val from = index + length
+        if (from >= to || text[from].isWhitespace()) return null
+        val closing = closerOf("`$length", from, to) {
+            var at = from
+            while (at < to && !(text[at] == '`' && runLength(at, to) == length)) {
+                at += if (text[at] == '`') runLength(at, to) else 1
+            }
+            at.takeIf { it < to }
+        }
+        return closing?.let { it + length }
+    }
+
+    // ---- BOLD, ITALIC, STRIKE ----
+
+    // **bold**, *italic*, _italic_ and ~~strike~~. A mark opens before a character that is not a
+    // space and not just after a letter or a digit, and closes the other way round: 2*3*4 and
+    // name_of_variable stay as typed
+    private fun readEmphasis(index: Int, to: Int, canLink: Boolean): Int {
+        val mark = text[index]
+        val run = runLength(index, to)
+        val length = when {
+            mark == '*' && run <= 3 -> minOf(run, 2) // *** is ** with a * inside it
+            mark == '_' && run == 1 -> 1
+            mark == '~' && run == 2 -> 2
+            else -> 0
+        }
+        val from = index + length
+        val opens = length > 0 && from < to && !text[from].isWhitespace() && !isWordCharAt(index - 1)
+        val closing = if (opens) emphasisCloser(mark, length, from, to) else null
+        if (closing == null) {
+            shown.append(text, index, index + run)
+            return index + run
+        }
+        styled({ start, end ->
+            when {
+                mark == '~' -> NoteeSpan.Strike(start, end)
+                length == 2 -> NoteeSpan.Bold(start, end)
+                else -> NoteeSpan.Italic(start, end)
+            }
+        }) { read(from, closing, canLink) }
+        return closing + length
+    }
+
+    // Where the mark that closes one of this length is: after a character that is not a space, and
+    // not just before a letter or a digit. A mark inside code closes nothing
+    private fun emphasisCloser(mark: Char, length: Int, from: Int, to: Int): Int? = closerOf("$mark$length", from, to) {
+        var at = from
+        var found: Int? = null
+        while (found == null && at < to) {
+            val run = runLength(at, to)
+            when (text[at]) {
+                '`' -> at = codeEnd(at, run, to) ?: (at + run)
+                mark -> {
+                    val fits = if (length == 1) run == 1 else run == 2 || (mark == '*' && run == 3)
+                    val closes = fits && at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
+                    // In ***, the ** that closes is the last two
+                    if (closes) found = at + run - length
+                    at += run
+                }
+                else -> at++
+            }
+        }
+        found
+    }
+
+    // ---- COLOURS ----
+
+    // <red::text>, in one of the colours of the toolbar
+    private fun readColor(index: Int, to: Int, canLink: Boolean): Int? {
+        var nameEnd = index + 1
+        while (nameEnd < to && text[nameEnd].isLetter()) nameEnd++
+        val name = text.substring(index + 1, nameEnd)
+        val color = NoteeColor.entries.firstOrNull { it.code.equals(name, ignoreCase = true) } ?: return null
+        if (!startsWithAt("::", nameEnd, to)) return null
+
+        val from = nameEnd + 2
+        val closing = closerOf(">", from, to) { (from until to).firstOrNull { text[it] == '>' } } ?: return null
+        if (closing == from) return null
+        styled({ start, end -> NoteeSpan.Colored(start, end, color) }) { read(from, closing, canLink) }
+        return closing + 1
+    }
+
+    // ---- LINKS ----
+
+    // [label](https://...): the label is read for its marks, the address must be a web one
+    private fun readLink(index: Int, to: Int): Int? {
+        val labelEnd = closerOf("]", index + 1, to) { (index + 1 until to).firstOrNull { text[it] == ']' } } ?: return null
+        if (labelEnd == index + 1 || !startsWithAt("(", labelEnd + 1, to)) return null
+
+        val addressStart = labelEnd + 2
+        val closingBracket = addressEnd(addressStart, to)
+        if (!startsWithAt(")", closingBracket, to)) return null
+        val address = text.substring(addressStart, closingBracket)
+        if (!address.isWebAddress()) return null
+
+        styled({ start, end -> NoteeSpan.Link(start, end, address) }) { read(index + 1, labelEnd, canLink = false) }
+        return closingBracket + 1
+    }
+
+    // An address on its own, as https://example.com, without the dot or the comma after it
+    private fun readAddress(index: Int, to: Int): Int? {
+        val hasAScheme = startsWithAt("http://", index, to) || startsWithAt("https://", index, to)
+        if (!hasAScheme || isWordCharAt(index - 1)) return null
+        var stop = addressEnd(index, to)
+        while (stop > index && text[stop - 1] in PUNCTUATION_AFTER_AN_ADDRESS) stop--
+        val address = text.substring(index, stop)
+        if (!address.isWebAddress()) return null
+
+        styled({ start, end -> NoteeSpan.Link(start, end, address) }) { shown.append(address) }
+        return stop
+    }
+
+    // Where the address that starts at index ends: at a space, at a character an address cannot
+    // hold, or at a ) that closes no ( of the address
+    private fun addressEnd(index: Int, to: Int): Int {
+        var end = index
+        var openBrackets = 0
+        while (end < to) {
+            val char = text[end]
+            if (char.isWhitespace() || char in NOT_IN_AN_ADDRESS) break
+            if (char == '(') openBrackets++
+            if (char == ')') {
+                if (openBrackets == 0) break
+                openBrackets--
+            }
+            end++
+        }
+        return end
+    }
+
+    // http:// or https:// and something after it: no other kind of address opens from a note
+    private fun String.isWebAddress(): Boolean {
+        val scheme = listOf("https://", "http://").firstOrNull { startsWith(it, ignoreCase = true) } ?: return false
+        return length > scheme.length
+    }
+}
