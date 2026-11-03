@@ -11,6 +11,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -26,6 +28,7 @@ import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
@@ -66,6 +69,14 @@ fun App(
         // ---- GLOBAL EVENTS ----
 
         val coroutineScope = rememberCoroutineScope()
+
+        // ON_STOP is the last moment Android and iOS promise before they may end the process.
+        // Started undispatched: on the way out a dispatched launch may never get to run
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                noteRepository.noteEditorSession.flush()
+            }
+        }
 
         ObserveAsEvents(
             flow = noteeManager.eventFlow, snackbarHostState

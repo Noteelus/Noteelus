@@ -9,6 +9,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -21,6 +25,7 @@ import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import javax.swing.SwingUtilities
 import kotlin.test.assertTrue
@@ -54,6 +60,11 @@ class EditorTestApp : AutoCloseable {
                 single<NoteRepository> { noteRepository }
                 single<NoteeManager> { NoteeManagerImpl() }
                 single<Navigator> { NavigatorImpl() }
+                // Only for the whole App, which opens on the Space screen
+                single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
+                single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
+                single<DocumentFileRepository> { DocumentFileRepositoryImp(database.documentFileDao()) }
+                viewModel { SpaceViewModel() }
             })
         }
     }
