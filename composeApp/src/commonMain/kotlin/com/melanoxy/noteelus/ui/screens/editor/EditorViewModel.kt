@@ -711,15 +711,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacementEnd)) }
 
             // The query stays for the next click. It goes on from the first match after the
-            // replacement, so a replacement holding the query is not taken. Past the last match it
-            // goes back to the first only with Cycle search, as the arrows do
+            // replacement. Past the last match it goes back to the first only with Cycle search,
+            // as the arrows do, and otherwise stays on the last one. Never on a match inside the
+            // replacement, which would replace it again: with nothing else left, none is selected
             val matchesLeft = findMatches(newText)
             val nextIndex = matchesLeft.indexOfFirst { it.start >= replacementEnd }
             showSearchResult(
                 selectedIndex = when {
                     nextIndex != -1 -> nextIndex
-                    isCycleSearchOn() -> 0
-                    else -> matchesLeft.lastIndex.coerceAtLeast(0)
+                    isCycleSearchOn() -> matchesLeft.indexOfFirst { it.end <= match.start }
+                    else -> matchesLeft.indexOfLast { it.end <= match.start }
                 }
             )
 
