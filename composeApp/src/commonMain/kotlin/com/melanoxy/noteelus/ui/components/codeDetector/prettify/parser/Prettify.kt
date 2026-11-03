@@ -648,7 +648,8 @@ class Prettify {
                     regexKeys[k] = Any()
                 }
             }
-            allRegexs.add("[\u0000-\\uffff]".toRegex())
+            // Must take every character: a token's offset is the length of all the tokens before it
+            allRegexs.add("[\\s\\S]".toRegex())
             tokenizer = CombinePrefixPattern().combinePrefixPattern(allRegexs) //todo change this function
             nPatterns = fallthroughStylePatterns.size
         }
