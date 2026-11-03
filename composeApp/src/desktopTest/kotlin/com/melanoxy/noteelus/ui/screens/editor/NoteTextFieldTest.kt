@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
@@ -33,10 +35,17 @@ class NoteTextFieldTest {
     // What a phone says of its soft keyboard. Null like on desktop, which has none
     private var isSoftKeyboardOpen by mutableStateOf<Boolean?>(null)
 
+    // The window loses the focus when the user goes to another app
+    private var isWindowFocused by mutableStateOf(true)
+    private val windowInfo = object : WindowInfo {
+        override val isWindowFocused get() = this@NoteTextFieldTest.isWindowFocused
+    }
+
     private val screen = TestScene {
         CompositionLocalProvider(
             LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
-            LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen
+            LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen,
+            LocalWindowInfo provides windowInfo
         ) {
             EditorScreen(
                 editorUiState = app.editorViewModel.editorUiState,
@@ -288,6 +297,27 @@ class NoteTextFieldTest {
         assertEquals("", app.databaseText(newNoteId))
         assertEquals("beta", app.databaseText(notes[1].id))
         assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    // Leaving the app closes the keyboard too, once the window has lost the focus. The field
+    // keeps the focus, so that the keyboard opens again on the way back, where the user left it
+    @Test
+    fun leavingTheAppLeavesTheFocusInTheField() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { isWindowFocused = false }
+        app.settle()
+        app.ui { isSoftKeyboardOpen = false }
+        app.settle()
+        app.ui { isWindowFocused = true }
+        app.settle()
+
+        assertEquals(TextRange("alpha text".length), screen.focusedFieldSelection)
     }
 
     // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
