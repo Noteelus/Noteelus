@@ -280,6 +280,15 @@ class NoteeInlineTest {
         assertPlain("xhttps://x.org", "https://", "see http:// there")
     }
 
+    // A phone keyboard types Https:// at the start of a line, and Android opens a link only by its
+    // scheme in small letters
+    @Test
+    fun aSchemeWithCapitalsOpensInSmallLettersAndIsShownAsTyped() {
+        assertShows("Https://x.org/A", "<link https://x.org/A>Https://x.org/A</link>")
+        assertShows("see HTTP://X.org/B now", "see <link http://X.org/B>HTTP://X.org/B</link> now")
+        assertShows("[a](HTTPS://x.org/A)", "<link https://x.org/A>a</link>")
+    }
+
     @Test
     fun anAddressInsideBoldIsALinkInBold() {
         assertShows("**https://x.org**", "<b><link https://x.org>https://x.org</link></b>")

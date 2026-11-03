@@ -78,6 +78,18 @@ class RenderedPaneTapTest {
         app.waitUntil("the address is opened") { opened.toList() == listOf("https://example.com/doc") }
     }
 
+    // A phone keyboard types Https:// at the start of a line, and Android finds no app for it
+    @Test
+    fun tappingALinkTypedWithACapitalOpensItsSchemeInSmallLetters() = runBlocking {
+        openNote("Https://example.com/Horaires")
+        app.waitUntil("the address is drawn") { scene.texts.any { it.first == "Https://example.com/Horaires" } }
+        val address = scene.texts.first { it.first == "Https://example.com/Horaires" }.second
+
+        scene.clickAt(address.left + address.width / 3, address.center.y)
+
+        app.waitUntil("the address is opened") { opened.toList() == listOf("https://example.com/Horaires") }
+    }
+
     @Test
     fun tappingALinkThePlatformCannotOpenDoesNothing() = runBlocking {
         platformCannotOpen = true

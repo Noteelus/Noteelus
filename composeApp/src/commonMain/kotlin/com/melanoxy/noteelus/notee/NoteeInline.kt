@@ -299,7 +299,7 @@ private class NoteeInlineParser(private val text: String) {
             return null
         }
 
-        val address = text.substring(labelEnd + 2, closingBracket)
+        val address = text.substring(labelEnd + 2, closingBracket).withSchemeInSmallLetters()
         styled({ start, end -> NoteeSpan.Link(start, end, address) }) { read(index + 1, labelEnd, canLink = false) }
         return closingBracket + 1
     }
@@ -322,7 +322,7 @@ private class NoteeInlineParser(private val text: String) {
         val address = text.substring(index, stop)
         if (!address.isWebAddress()) return null
 
-        styled({ start, end -> NoteeSpan.Link(start, end, address) }) { shown.append(address) }
+        styled({ start, end -> NoteeSpan.Link(start, end, address.withSchemeInSmallLetters()) }) { shown.append(address) }
         return stop
     }
 
@@ -349,4 +349,9 @@ private class NoteeInlineParser(private val text: String) {
         val scheme = listOf("https://", "http://").firstOrNull { startsWith(it, ignoreCase = true) } ?: return false
         return length > scheme.length
     }
+
+    // The web address with its scheme in small letters, for the link to open. Android finds what
+    // opens a link by its scheme in small letters only, and a phone keyboard types Https:// at the
+    // start of a line
+    private fun String.withSchemeInSmallLetters() = substringBefore("://").lowercase() + "://" + substringAfter("://")
 }
