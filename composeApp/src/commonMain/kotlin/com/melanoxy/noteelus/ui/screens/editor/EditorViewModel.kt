@@ -581,10 +581,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             selectedIndex = resolveFoundItemIndexToSelect(
                 count = findMatches(editorStateFlow.value.textFieldValue.text).size,
                 increment = increment,
-                cycleBetweenItem = leadingIconSearchOptionListStateFlow.value.find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked
-                    ?: true
+                cycleBetweenItem = isCycleSearchOn()
             )
         )
+    }
+
+    private fun isCycleSearchOn(): Boolean {
+        return leadingIconSearchOptionListStateFlow.value
+            .find { it.optionType == SearchOptionType.CYCLE_SEARCH }?.isChecked ?: true
     }
 
     private fun resolveFoundItemIndexToSelect(
@@ -667,7 +671,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 }
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
-            resetSearchOnEditor()
+            showSearchResult(selectedIndex = 0)
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
         } else {
             onReplaceRefused()
@@ -677,8 +681,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceSelectedItemFoundClicked() {
 
         val editorState = editorStateFlow.value
+        // Only while the field still has the match selected: a key, a click or another note moves
+        // the selection, and the click is refused so that the user sees what the next one takes
         val match = findMatches(editorState.textFieldValue.text)
             .getOrNull(currentFoundItemSelectedIndexStateFlow.value)
+            ?.takeIf { it == editorState.textFieldValue.selection }
 
         if (match != null && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
 
@@ -689,7 +696,19 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
 
-            resetSearchOnEditor()
+            // The query stays for the next click. It goes on from the first match after the
+            // replacement, so a replacement holding the query is not taken. Past the last match it
+            // goes back to the first only with Cycle search, as the arrows do
+            val replacementEnd = match.start + replaceOnEditorStringValueStateFlow.value.length
+            val matchesLeft = findMatches(newText)
+            val nextIndex = matchesLeft.indexOfFirst { it.start >= replacementEnd }
+            showSearchResult(
+                selectedIndex = when {
+                    nextIndex != -1 -> nextIndex
+                    isCycleSearchOn() -> 0
+                    else -> matchesLeft.lastIndex.coerceAtLeast(0)
+                }
+            )
 
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
 
@@ -704,12 +723,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceRefused() {
         showSearchResult(selectedIndex = 0)
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
-    }
-
-    private fun resetSearchOnEditor() {
-        searchOnEditorStringValueMutableStateFlow.value = ""
-        currentFoundItemSelectedIndexMutableStateFlow.value = 0
-        searchOnEditorTextRangeListFoundMutableStateFlow.value = emptyList()
     }
 
     private fun onAdditionalTabAction(additionalTabAction: AdditionalTabAction) {

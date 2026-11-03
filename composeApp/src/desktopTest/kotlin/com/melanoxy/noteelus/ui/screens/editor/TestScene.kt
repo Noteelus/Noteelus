@@ -37,6 +37,11 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     @Volatile
     var isFrozen = false
 
+    // The time of the frames. It stands still unless a test moves it, so an animation stays where
+    // it is
+    @Volatile
+    var clockMillis = 0L
+
     init {
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main, content)
@@ -46,7 +51,7 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     private val frames = thread(isDaemon = true) {
         try {
             while (true) {
-                SwingUtilities.invokeLater { if (!isFrozen) scene.render() }
+                SwingUtilities.invokeLater { if (!isFrozen) scene.render(clockMillis * 1_000_000) }
                 Thread.sleep(16)
             }
         } catch (_: InterruptedException) {
@@ -62,6 +67,23 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     fun clickAt(x: Float, y: Float) {
         pressAt(x, y)
         releaseAt(x, y)
+    }
+
+    // A click in the middle of the first element that matches, where the user aims at it
+    fun clickOn(matches: (SemanticsNode) -> Boolean) {
+        var center: Offset? = null
+        SwingUtilities.invokeAndWait {
+            center = scene.semanticsOwners.firstNotNullOfOrNull {
+                firstMatch(it.rootSemanticsNode, matches)
+            }?.boundsInRoot?.center
+        }
+        val target = checkNotNull(center) { "Nothing on the screen to click" }
+        clickAt(target.x, target.y)
+    }
+
+    private fun firstMatch(node: SemanticsNode, matches: (SemanticsNode) -> Boolean): SemanticsNode? {
+        if (matches(node)) return node
+        return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
     }
 
     fun longPressAt(x: Float, y: Float) {

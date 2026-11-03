@@ -1,22 +1,38 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
 import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
-private const val EDITOR_FIRST_LINE_X = 300f
-private const val EDITOR_FIRST_LINE_Y = 38f
+internal const val EDITOR_FIRST_LINE_X = 300f
+internal const val EDITOR_FIRST_LINE_Y = 38f
 
 // What only exists inside the text field, like the undo history, takes the real editor screen
 // with real key events.
@@ -26,8 +42,22 @@ class NoteTextFieldTest {
 
     // The texts the field sent, to know that a key did reach it
     private val sentByTheField = CopyOnWriteArrayList<String>()
+
+    // What a phone says of its soft keyboard. Null like on desktop, which has none
+    private var isSoftKeyboardOpen by mutableStateOf<Boolean?>(null)
+
+    // The window loses the focus when the user goes to another app
+    private var isWindowFocused by mutableStateOf(true)
+    private val windowInfo = object : WindowInfo {
+        override val isWindowFocused get() = this@NoteTextFieldTest.isWindowFocused
+    }
+
     private val screen = TestScene {
-        CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+        CompositionLocalProvider(
+            LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
+            LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen,
+            LocalWindowInfo provides windowInfo
+        ) {
             EditorScreen(
                 editorUiState = app.editorViewModel.editorUiState,
                 onEditorTextFieldValueChange = { bufferId, textFieldValue ->
@@ -219,11 +249,230 @@ class NoteTextFieldTest {
         }
     }
 
+    // On a phone, an open keyboard stays open over a switch
+    @Test
+    fun keysTypedAfterSwitchingTabsWithTheKeyboardOpenGoToTheNewNote() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        waitForTheNewFieldToHaveTheFocus()
+        screen.typeText("new ")
+
+        app.waitForEditorText("new beta")
+        app.waitForDatabaseText(notes[1].id, "new beta")
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    // A focused field with the keyboard closed, like with a hardware keyboard or before it rises
+    @Test
+    fun aFocusedFieldDoesNotGiveTheFocusOnASwitchWhileTheKeyboardIsClosed() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+        sentByTheField.clear()
+        screen.typeText("new ")
+        app.settle()
+
+        assertEquals(emptyList(), sentByTheField)
+        assertEquals("beta", app.editorText)
+    }
+
+    // Back hides the keyboard of a phone and leaves the field focused: a later switch or new
+    // note would open the keyboard again over a note that is only being read
+    @Test
+    fun closingTheKeyboardTakesTheFocusFromTheField() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { isSoftKeyboardOpen = false }
+        app.waitUntil("the field has lost the focus") { screen.focusedFieldSelection == null }
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+
+        app.ui { app.clickNewNote() }
+        app.waitUntil("a new note is open") {
+            app.openNoteId.let { it != null && it !in notes.map { note -> note.id } }
+        }
+        val newNoteId = app.openNoteId!!
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+        sentByTheField.clear()
+        screen.typeText("new ")
+        app.settle()
+
+        assertEquals(emptyList(), sentByTheField)
+        assertEquals("", app.editorText)
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("", app.databaseText(newNoteId))
+        assertEquals("beta", app.databaseText(notes[1].id))
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    // Leaving the app closes the keyboard too, once the window has lost the focus. The field
+    // keeps the focus, so that the keyboard opens again on the way back, where the user left it
+    @Test
+    fun leavingTheAppLeavesTheFocusInTheField() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { isWindowFocused = false }
+        app.settle()
+        app.ui { isSoftKeyboardOpen = false }
+        app.settle()
+        app.ui { isWindowFocused = true }
+        app.settle()
+
+        assertEquals(TextRange("alpha text".length), screen.focusedFieldSelection)
+    }
+
+    // The editor only gives up its own focus: the search bar keeps its own when its keyboard closes
+    @Test
+    fun closingTheKeyboardOfTheSearchBarLeavesItTheFocus() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+
+        // The search bar takes the focus as it shows
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.waitUntil("the search bar has the focus") { screen.focusedFieldSelection != null }
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
+        app.ui { isSoftKeyboardOpen = false }
+        app.settle()
+
+        assertTrue(screen.focusedFieldSelection != null, "The search bar lost the focus with its keyboard")
+    }
+
+    // A Replace takes the match only while the field has it selected: the field must keep the
+    // selection the search gives it, and a click in the field moves it off
+    @Test
+    fun theFieldKeepsTheMatchTheSearchSelects() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("foo foo foo")
+
+        app.ui {
+            app.search("foo")
+            app.replaceBy("QQ")
+        }
+        waitForTheFieldToSelect(TextRange(0, 3))
+        app.ui { app.clickReplace() }
+        app.waitForEditorText("QQ foo foo")
+        waitForTheFieldToSelect(TextRange(3, 6))
+        app.ui { app.clickReplace() }
+        app.waitForEditorText("QQ QQ foo")
+        assertEquals(0, app.noteeManager.snackbars.size)
+
+        waitForTheFieldToSelect(TextRange(6, 9))
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("QQ QQ foo")
+        app.ui { app.clickReplace() }
+
+        assertEquals("QQ QQ foo", app.editorText)
+        assertEquals(1, app.noteeManager.snackbars.size) // the refusal
+    }
+
+    // On desktop a click on a button takes the focus, and a field that loses it drops its
+    // selection. The arrow takes it from the editor before it selects the match, so the click on
+    // Replace still finds the match selected
+    @Test
+    fun theSearchButtonsLeaveTheMatchSelectedForReplace() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.ui { app.search("foo") }
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox }
+        app.ui { app.replaceBy("QQ") }
+        showTheAnimationsToTheEnd()
+
+        // The user is in the note, then goes to the next match and replaces it twice
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "foo foo foo" }
+        app.waitUntil("the click reached the editor") { app.selection.collapsed }
+        app.settle()
+        screen.clickOn { it.isButton("nextItemFound") }
+        app.waitUntil("the second match is selected") { app.selection == TextRange(4, 7) }
+        app.settle()
+        val replace = getString(Res.string.searchbar_replace_hint)
+        screen.clickOn { it.isButton(replace) }
+        app.waitForEditorText("foo QQ foo")
+        app.settle()
+        screen.clickOn { it.isButton(replace) }
+
+        app.waitForEditorText("foo QQ QQ")
+        assertEquals(0, app.noteeManager.snackbars.size)
+    }
+
+    // The scene's clock stands still: it is moved on once the animations have started
+    private suspend fun showTheAnimationsToTheEnd() {
+        app.settle()
+        screen.clockMillis += 5_000
+        app.settle()
+    }
+
+    private fun SemanticsNode.isButton(label: String): Boolean {
+        return config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+            (config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
+    }
+
+    // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
+    // the field must keep the focus while the keyboard is still closed
+    private suspend fun tapTheFieldAndOpenTheKeyboard(text: String) {
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus(text)
+        app.settle()
+        assertNotNull(screen.focusedFieldSelection, "The field lost the focus before its keyboard opened")
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
+    }
+
     // The click put the cursor after the text: the state has it at once, the field once composed
     private suspend fun waitForTheFieldToHaveTheFocus(text: String) {
         app.waitUntil("the field has the focus, with the cursor after '$text'") {
             screen.focusedFieldSelection == TextRange(text.length)
         }
+    }
+
+    private suspend fun waitForTheFieldToSelect(selection: TextRange) {
+        app.waitUntil("the field shows $selection selected") { screen.focusedFieldSelection == selection }
+        app.settle() // time for the field to change it, if it would
     }
 
     // A note opens with the cursor at its start, where the field it replaces did not have it
