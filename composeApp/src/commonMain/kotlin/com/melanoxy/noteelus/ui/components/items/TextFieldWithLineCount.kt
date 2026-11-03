@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
@@ -106,6 +107,7 @@ fun TextFieldWithLineCount(
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFieldFocused by remember { mutableStateOf(false) }
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
 
     val textMeasurer = rememberTextMeasurer()
     //val scrollState = rememberScrollState()
@@ -238,9 +240,10 @@ fun TextFieldWithLineCount(
                 // The undo history lives in the field: a new one for each note, undo stays in its note
                 key(bufferId) {
                     // The new field takes the focus if the one it replaces had it, so the keyboard
-                    // stays open. Read now: once the old field is gone, its focus is gone with it
+                    // stays open. A keyboard that is closed stays closed. Read now: once the old
+                    // field is gone, its focus is gone with it
                     val focusRequester = remember { FocusRequester() }
-                    val takesTheFocus = remember { isFieldFocused }
+                    val takesTheFocus = remember { isFieldFocused && isSoftKeyboardOpen != false }
                     LaunchedEffect(Unit) {
                         if (takesTheFocus) focusRequester.requestFocus()
                     }
