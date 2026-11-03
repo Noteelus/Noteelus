@@ -7,6 +7,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
@@ -15,6 +19,9 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.searchbar_replace_hint
+import org.jetbrains.compose.resources.getString
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -372,6 +379,52 @@ class NoteTextFieldTest {
 
         assertEquals("QQ QQ foo", app.editorText)
         assertEquals(1, app.noteeManager.snackbars.size) // the refusal
+    }
+
+    // On desktop a click on a button takes the focus, and a field that loses it drops its
+    // selection. The arrow takes it from the editor before it selects the match, so the click on
+    // Replace still finds the match selected
+    @Test
+    fun theSearchButtonsLeaveTheMatchSelectedForReplace() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.ui { app.search("foo") }
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox }
+        app.ui { app.replaceBy("QQ") }
+        showTheAnimationsToTheEnd()
+
+        // The user is in the note, then goes to the next match and replaces it twice
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "foo foo foo" }
+        app.waitUntil("the click reached the editor") { app.selection.collapsed }
+        app.settle()
+        screen.clickOn { it.isButton("nextItemFound") }
+        app.waitUntil("the second match is selected") { app.selection == TextRange(4, 7) }
+        app.settle()
+        val replace = getString(Res.string.searchbar_replace_hint)
+        screen.clickOn { it.isButton(replace) }
+        app.waitForEditorText("foo QQ foo")
+        app.settle()
+        screen.clickOn { it.isButton(replace) }
+
+        app.waitForEditorText("foo QQ QQ")
+        assertEquals(0, app.noteeManager.snackbars.size)
+    }
+
+    // The scene's clock stands still: it is moved on once the animations have started
+    private suspend fun showTheAnimationsToTheEnd() {
+        app.settle()
+        screen.clockMillis += 5_000
+        app.settle()
+    }
+
+    private fun SemanticsNode.isButton(label: String): Boolean {
+        return config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+            (config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true)
     }
 
     // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
