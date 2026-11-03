@@ -5,10 +5,14 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
@@ -55,6 +59,58 @@ class CompositionItemsDrawTest {
     private fun textsOf(node: SemanticsNode): List<String> =
         node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             node.children.flatMap { textsOf(it) }
+
+    private fun assertGraphDraws(what: String, vararg series: Pair<List<Float>, List<Float>>) {
+        val uiState = NoteeGraphUiState(
+            title = what,
+            graphType = "xy",
+            graphItems = series.mapIndexed { index, (xValues, yValues) ->
+                NoteeGraphItem(
+                    label = "Series $index",
+                    color = Color.Blue,
+                    xUnitLabel = "",
+                    yUnitLabel = "",
+                    xValues = xValues,
+                    yValues = yValues
+                )
+            }
+        )
+        assertDraws("a graph of $what") { NoteeGraph(noteeGraphUiState = uiState) }
+    }
+
+    @Test
+    fun aGraphOfDayNumbersIsDrawn() {
+        assertGraphDraws("day numbers", listOf(20240101f, 20240102f, 20240103f) to listOf(1f, 3f, 2f))
+    }
+
+    @Test
+    fun aGraphOfAFlatSeriesIsDrawn() {
+        assertGraphDraws("a flat series", listOf(1f, 2f, 3f) to listOf(5f, 5f, 5f))
+    }
+
+    @Test
+    fun aGraphOfASinglePointIsDrawn() {
+        assertGraphDraws("a single point", listOf(20240101f) to listOf(7f))
+    }
+
+    @Test
+    fun aGraphWithNumbersThatAreNotNumbersIsDrawn() {
+        assertGraphDraws(
+            "NaN and infinity",
+            listOf(1f, Float.NaN, 3f, 4f) to listOf(2f, 4f, Float.POSITIVE_INFINITY, 1f),
+            listOf(Float.NaN) to listOf(Float.NaN)
+        )
+    }
+
+    @Test
+    fun aGraphOfSeriesWithoutNumbersIsDrawn() {
+        assertGraphDraws("empty series", emptyList<Float>() to emptyList(), listOf(1f) to emptyList())
+    }
+
+    @Test
+    fun aGraphOfHugeNumbersIsDrawn() {
+        assertGraphDraws("huge numbers", listOf(-Float.MAX_VALUE, 0f, Float.MAX_VALUE) to listOf(1e9f, -1e9f, 3e9f))
+    }
 
     @Test
     fun anErrorLineIsDrawnAmongTheOtherItems() {

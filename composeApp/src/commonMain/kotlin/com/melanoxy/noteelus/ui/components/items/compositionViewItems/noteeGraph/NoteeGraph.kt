@@ -64,15 +64,9 @@ fun NoteeGraph(
                 val canvasHeight = size.height
                 val basePadding = 40f
 
-                // Find global min/max values
-                val xMin = noteeGraphUiState.graphItems.minOf { item -> item.xValues.minOrNull() ?: 0f }
-                val xMax = noteeGraphUiState.graphItems.maxOf { item -> item.xValues.maxOrNull() ?: 0f }
-                val yMin = noteeGraphUiState.graphItems.minOf { item -> item.yValues.minOrNull() ?: 0f }
-                val yMax = noteeGraphUiState.graphItems.maxOf { item -> item.yValues.maxOrNull() ?: 0f }
-
-                // Calculate nice grid intervals
-                val yAxis = graphAxis(yMin, yMax)
-                val xAxis = graphAxis(xMin, xMax)
+                // Calculate nice grid intervals, from the values of all the series
+                val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues })
+                val xAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
 
                 // Calculate maximum label widths
                 val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
@@ -126,12 +120,15 @@ fun NoteeGraph(
 
                 // Draw data lines with adjusted padding
                 noteeGraphUiState.graphItems.forEach { item ->
-                    val points = item.xValues.zip(item.yValues).map { (x, y) ->
-                        Offset(
-                            x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
-                            y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
-                        )
-                    }
+                    val points = item.xValues.zip(item.yValues)
+                        // A point that is not a number has no place on the axes
+                        .filter { (x, y) -> x.isFinite() && y.isFinite() }
+                        .map { (x, y) ->
+                            Offset(
+                                x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
+                                y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
+                            )
+                        }
 
                     // Draw line
                     drawLines(points, item.color)
