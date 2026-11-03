@@ -16,7 +16,7 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeFolderDao
 import com.melanoxy.noteelus.data.repository.noteRepository.FakeNoteDao
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
-import com.melanoxy.noteelus.data.services.saveOpenNote
+import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.CoroutineScope
@@ -81,15 +81,34 @@ class NoteSaveOnExitTest {
             // On the main thread like onCloseRequest, which blocks it for the whole save
             app.ui {
                 app.composedEditorField()("typed just before closing")
-                application.closeWindow()
+                application.closeWindow(SaveOnExit())
             }
 
             assertEquals("typed just before closing", textWhenExiting)
         }
     }
 
+    // Cmd+Q, the Dock's Quit and a kill skip the window. The JVM runs the hook on a thread of its own
     @Test
-    fun aStuckDiskDoesNotKeepTheWindowOpen() = runBlocking {
+    fun quittingSavesBeforeTheJvmEnds() = runBlocking {
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
+            val (folder, notes) = app.folder("Folder", "Note" to "text")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("text")
+            app.type("typed just before quitting")
+
+            val shutdownHook = SaveOnExit().shutdownHook
+            shutdownHook.start()
+            shutdownHook.join(5_000)
+
+            assertEquals("typed just before quitting", app.databaseText(notes[0].id))
+        }
+    }
+
+    // The red button, then the hook as the JVM ends: each alone waits 2 s for the stuck save, both
+    // together must not wait twice
+    @Test
+    fun aStuckDiskHoldsTheExitBackOnce() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val noteDao = FakeNoteDao()
         val folderDao = FakeFolderDao(noteDao)
@@ -99,10 +118,17 @@ class NoteSaveOnExitTest {
         session.openNote(noteId)
         session.edit(session.editorStateFlow.value.bufferId) { TextFieldValue("edited", TextRange(6)) }
         noteDao.writeMillis += Long.MAX_VALUE
+        val saveOnExit = SaveOnExit { session }
+        val application = object : ApplicationScope {
+            override fun exitApplication() {}
+        }
 
-        val closing = measureTime { saveOpenNote(session) }
+        val exiting = measureTime {
+            application.closeWindow(saveOnExit)
+            saveOnExit.shutdownHook.run()
+        }
 
         scope.cancel()
-        assertTrue(closing < 5.seconds, "Closing took $closing")
+        assertTrue(exiting < 3.seconds, "Exiting took $exiting")
     }
 }

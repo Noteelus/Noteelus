@@ -6,16 +6,18 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
-import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
-import com.melanoxy.noteelus.data.services.saveOpenNote
+import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
-import org.koin.mp.KoinPlatform
 
 fun main() {
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()
+
+    // Cmd+Q, the Dock's Quit and a kill never close the window: the hook saves for them
+    val saveOnExit = SaveOnExit()
+    Runtime.getRuntime().addShutdownHook(saveOnExit.shutdownHook)
 
     // Then start your composable application
     application {
@@ -23,7 +25,7 @@ fun main() {
         initKoin()
 
         Window(
-            onCloseRequest = { closeWindow() },
+            onCloseRequest = { closeWindow(saveOnExit) },
             title = "Notee",
         ) {
             val windowState = rememberWindowState()
@@ -40,9 +42,9 @@ fun main() {
 }
 
 // The red button. The window waits for the save, which is bounded, then the app exits
-fun ApplicationScope.closeWindow() {
+fun ApplicationScope.closeWindow(saveOnExit: SaveOnExit) {
     try {
-        saveOpenNote(KoinPlatform.getKoin().get<NoteRepository>().noteEditorSession)
+        saveOnExit.save()
     } finally {
         exitApplication()
     }
