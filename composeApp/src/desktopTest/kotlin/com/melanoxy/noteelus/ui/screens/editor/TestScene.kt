@@ -7,6 +7,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -121,6 +122,21 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     private fun textFieldsIn(node: SemanticsNode): List<Pair<String, Offset>> {
         val here = node.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text to node.boundsInRoot.center) }
         return here.orEmpty() + node.children.flatMap { textFieldsIn(it) }
+    }
+
+    // The texts on the screen, in the order they are drawn: what each one shows, and where
+    val texts: List<Pair<String, Rect>>
+        get() {
+            var texts = emptyList<Pair<String, Rect>>()
+            SwingUtilities.invokeAndWait {
+                texts = scene.semanticsOwners.flatMap { textsIn(it.unmergedRootSemanticsNode) }
+            }
+            return texts
+        }
+
+    private fun textsIn(node: SemanticsNode): List<Pair<String, Rect>> {
+        val here = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to node.boundsInRoot }
+        return here + node.children.flatMap { textsIn(it) }
     }
 
     // The boxes on the screen that can be ticked, in the order they are drawn: whether each one is,

@@ -1,21 +1,37 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.state.ToggleableState
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
-// A tap on the drawn rendered pane: a box writes itself into the note
+// A tap on the drawn rendered pane: a box writes itself into the note, a link opens through the
+// platform
 class RenderedPaneTapTest {
 
     private val app = EditorTestApp()
 
+    // The addresses the pane asked the platform to open
+    private val opened = CopyOnWriteArrayList<String>()
+    private val platformUriHandler = object : UriHandler {
+        override fun openUri(uri: String) {
+            opened += uri
+        }
+    }
+
     private val scene = TestScene {
-        NoteeTheme(darkTheme = false) {
-            CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+        CompositionLocalProvider(LocalUriHandler provides platformUriHandler) {
+            NoteeTheme(darkTheme = false) {
+                CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+            }
         }
     }
 
@@ -42,5 +58,29 @@ class RenderedPaneTapTest {
         app.waitUntil("the box is drawn ticked") {
             scene.toggles.map { it.first } == listOf(ToggleableState.Off, ToggleableState.On)
         }
+    }
+
+    @Test
+    fun tappingALinkOfThePaneOpensItsAddress() = runBlocking {
+        openNote("Read [the doc](https://example.com/doc) first")
+        app.waitUntil("the paragraph is drawn") { scene.texts.any { it.first == "Read the doc first" } }
+        val paragraph = scene.texts.first { it.first == "Read the doc first" }.second
+
+        // Into "the doc": past "Read ", about a third of the way
+        scene.clickAt(paragraph.left + paragraph.width / 3, paragraph.center.y)
+
+        app.waitUntil("the address is opened") { opened.toList() == listOf("https://example.com/doc") }
+    }
+
+    @Test
+    fun aLinkThePlatformCannotOpenDoesNothing() {
+        val failing = object : UriHandler {
+            override fun openUri(uri: String) = throw IllegalStateException("No browser for $uri")
+        }
+
+        NoteeUriHandler(failing).openUri("https://example.com/doc")
+        NoteeUriHandler(platformUriHandler).openUri("https://example.com/doc")
+
+        assertEquals(listOf("https://example.com/doc"), opened.toList())
     }
 }
