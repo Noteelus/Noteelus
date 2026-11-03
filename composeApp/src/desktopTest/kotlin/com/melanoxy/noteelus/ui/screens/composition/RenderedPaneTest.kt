@@ -235,6 +235,13 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun aQuoteThenDashesIsAQuoteThenADivider() = runBlocking {
+        openNote("| Ne jamais faire les courses le ventre vide.\n---\nafter")
+
+        assertPaneShows("quote 'Ne jamais faire les courses le ventre vide.'", "divider", "text 'after'")
+    }
+
+    @Test
     fun aTableIsShownAsTypedUntilTablesCome() = runBlocking {
         openNote("| a | b |\n|---|---|\n| 1 | 2 |")
 
