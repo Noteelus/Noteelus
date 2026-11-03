@@ -443,19 +443,38 @@ class EditorSearchTest {
 
     @Test
     fun aReplaceOfTheLastMatchGoesBackToTheFirst() = runBlocking {
-        openNote("foo foo")
+        openNote("foo foo foo")
         app.ui { app.search("foo") }
-        app.ui { app.clickNextMatch() }
-        waitForCounter("2/2")
+        app.ui { app.clickPreviousMatch() }
+        waitForCounter("3/3")
 
         app.ui {
             app.replaceBy("QQ")
             app.clickReplace()
         }
 
-        app.waitForEditorText("foo QQ")
-        waitForCounter("1/1")
+        app.waitForEditorText("foo foo QQ")
+        waitForCounter("1/2")
         assertEquals(TextRange(0, 3), app.selection)
+    }
+
+    @Test
+    fun aReplaceOfTheLastMatchStaysAtTheEndWithoutCycleSearch() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("3/3")
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo foo QQ")
+        waitForCounter("2/2")
+        assertEquals(TextRange(4, 7), app.selection)
     }
 
     @Test
