@@ -132,6 +132,48 @@ class NoteTextFieldTest {
         app.waitUntil("the field still has the focus") { app.cursor == "draft".length - 2 }
     }
 
+    // Opening another note rebuilds the field: without the focus, the keyboard would close
+    @Test
+    fun keysTypedAfterSwitchingTabsGoToTheNewNote() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        // Like a tap on a phone, which leaves the focus in the field. A desktop click gives it to the tab
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        waitForTheNewFieldToHaveTheFocus()
+        screen.typeText("new ")
+
+        app.waitForEditorText("new beta")
+        app.waitForDatabaseText(notes[1].id, "new beta")
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    @Test
+    fun keysTypedAfterCreatingANoteGoToTheNewNote() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        app.ui { app.clickNewNote() }
+        app.waitUntil("a new note is open") { app.openNoteId.let { it != null && it != notes[0].id } }
+        val newNoteId = app.openNoteId!!
+        waitForTheNewFieldToHaveTheFocus()
+        screen.typeText("new")
+
+        app.waitForEditorText("new")
+        app.waitForDatabaseText(newNoteId, "new")
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
     // On a phone, that would open the keyboard over a note that is only being read
     @Test
     fun aFieldWithoutTheFocusDoesNotTakeItOnASwitch() = runBlocking {
@@ -156,6 +198,13 @@ class NoteTextFieldTest {
     private suspend fun waitForTheFieldToHaveTheFocus(text: String) {
         app.waitUntil("the field has the focus, with the cursor after '$text'") {
             screen.focusedFieldSelection == TextRange(text.length)
+        }
+    }
+
+    // A note opens with the cursor at its start, where the field it replaces did not have it
+    private suspend fun waitForTheNewFieldToHaveTheFocus() {
+        app.waitUntil("the field of the new note has the focus") {
+            screen.focusedFieldSelection == TextRange(0)
         }
     }
 }
