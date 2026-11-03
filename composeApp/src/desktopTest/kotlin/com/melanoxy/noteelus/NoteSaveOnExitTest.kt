@@ -36,7 +36,8 @@ class NoteSaveOnExitTest {
         override val lifecycle = LifecycleRegistry.createUnsafe(this)
     }
 
-    // The autosave waits a minute here: only the flush can save while the test waits
+    // The autosave waits a minute here: only the flush can save while the test waits. Started,
+    // not resumed: from there ON_STOP comes alone, with no ON_PAUSE before it
     @Test
     fun stoppingTheAppSavesAtOnce() = runBlocking {
         EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
@@ -44,7 +45,7 @@ class NoteSaveOnExitTest {
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("text")
             val lifecycleOwner = TestLifecycleOwner()
-            app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+            app.ui { lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START) }
 
             TestScene {
                 CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
