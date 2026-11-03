@@ -184,7 +184,7 @@ class CompositionViewModel(
                     )
 
                     // A table is shown as typed until tables come with M3
-                    is NoteeBlock.Table, is NoteeBlock.Paragraph, is NoteeBlock.Blank -> CompositionItem.Text(
+                    is NoteeBlock.Table, is NoteeBlock.ItemList, is NoteeBlock.Paragraph, is NoteeBlock.Blank -> CompositionItem.Text(
                         key = key, text = AnnotatedString(raw)
                     )
 
@@ -207,6 +207,7 @@ class CompositionViewModel(
         is NoteeBlock.Table -> "table"
         is NoteeBlock.Tag, is NoteeBlock.UnclosedTag -> "tag"
         is NoteeBlock.Code -> "code"
+        is NoteeBlock.ItemList -> "list"
         is NoteeBlock.Paragraph -> "paragraph"
         is NoteeBlock.Blank -> "blank"
     }

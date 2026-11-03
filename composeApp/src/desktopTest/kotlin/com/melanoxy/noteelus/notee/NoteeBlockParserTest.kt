@@ -23,6 +23,10 @@ class NoteeBlockParserTest {
             is NoteeBlock.Tag -> "tag '$raw'"
             is NoteeBlock.UnclosedTag -> "unclosed tag '$raw'"
             is NoteeBlock.Code -> "code ${block.language} '${block.code}'"
+            is NoteeBlock.ItemList -> "list " + block.items.joinToString(" | ") { item ->
+                val box = if (item.box == null) "" else if (item.isChecked) " [x]" else " [ ]"
+                "  ".repeat(item.level) + (item.number ?: "-") + box + " '${item.text}'"
+            }
             is NoteeBlock.Paragraph -> "paragraph '$raw'"
             is NoteeBlock.Blank -> "blank"
         }
@@ -89,7 +93,8 @@ class NoteeBlockParserTest {
     fun dashesWithTextAreText() {
         assertParts("--- end", "paragraph '--- end'")
         assertParts("--", "paragraph '--'")
-        assertParts("- - -", "paragraph '- - -'")
+        // A - and a space start an item: dashes with spaces between them are an item of dashes
+        assertParts("- - -", "list - '- -'")
     }
 
     @Test
@@ -280,6 +285,94 @@ class NoteeBlockParserTest {
         assertParts("```js\n```", "code js ''")
     }
 
+    // ---- LISTS ----
+
+    @Test
+    fun linesThatStartWithADashAStarOrANumberAreOneList() {
+        assertParts("- a\n* b\n1. c\n12. d", "list - 'a' | - 'b' | 1. 'c' | 12. 'd'")
+    }
+
+    @Test
+    fun anItemLeavesOutItsMarkAndOneSpace() {
+        assertParts("-   a  ", "list - '  a  '")
+        assertParts("- ", "list - ''")
+    }
+
+    @Test
+    fun aMarkWithoutASpaceAfterItIsText() {
+        assertParts("-a", "paragraph '-a'")
+        assertParts("-", "paragraph '-'")
+        assertParts("*a*", "paragraph '*a*'")
+        assertParts("**bold** text", "paragraph '**bold** text'")
+        assertParts("1.a", "paragraph '1.a'")
+        assertParts("1 . a", "paragraph '1 . a'")
+        assertParts("-- a", "paragraph '-- a'")
+        assertParts("-> a", "paragraph '-> a'")
+        assertParts("a. b", "paragraph 'a. b'")
+    }
+
+    @Test
+    fun aNumberOfTenDigitsIsText() {
+        assertParts("1234567890. a", "paragraph '1234567890. a'")
+        assertParts("123456789. a", "list 123456789. 'a'")
+    }
+
+    @Test
+    fun anIndentedItemIsOneLevelDeeper() {
+        assertParts(
+            "- a\n  - b\n\t* c\n        1. d\n- e",
+            "list - 'a' |   - 'b' |   - 'c' |   1. 'd' | - 'e'"
+        )
+    }
+
+    @Test
+    fun anIndentedLineStartsNoList() {
+        assertParts(" - a", "paragraph ' - a'")
+    }
+
+    @Test
+    fun aListEndsAtALineThatIsNoItem() {
+        assertParts("- a\nb", "list - 'a'", "paragraph 'b'")
+        assertParts("- a\n  b", "list - 'a'", "paragraph '  b'")
+        assertParts("- a\n\n- b", "list - 'a'", "blank", "list - 'b'")
+        assertParts("- a\n# T", "list - 'a'", "title 1 'T'")
+    }
+
+    @Test
+    fun anItemInterruptsAParagraph() {
+        assertParts("a\n- b\n1. c", "paragraph 'a'", "list - 'b' | 1. 'c'")
+    }
+
+    @Test
+    fun aBoxAfterTheMarkMakesATask() {
+        assertParts(
+            "- [ ] a\n- [x] b\n- [X] c\n* [ ] d\n1. [x] e\n- [ ]",
+            "list - [ ] 'a' | - [x] 'b' | - [x] 'c' | - [ ] 'd' | 1. [x] 'e' | - [ ] ''"
+        )
+    }
+
+    @Test
+    fun aBoxWithoutASpaceAfterItOrWithAnotherLetterIsText() {
+        assertParts("- [x]done\n- [y] a\n- [] a\n- [ x] a", "list - '[x]done' | - '[y] a' | - '[] a' | - '[ x] a'")
+    }
+
+    @Test
+    fun theBoxOfATaskIsWhereItsSpaceOrItsXIs() {
+        val text = "a\n\n- [ ] b\n  - [x] c"
+        val items = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.ItemList>().single().items
+
+        assertEquals(listOf(' ', 'x'), items.map { text[it.box!!] })
+        assertEquals(listOf("- [ ] b", "  - [x] c"), items.map { text.substring(it.start, it.end) })
+    }
+
+    @Test
+    fun aListCoversItsLines() {
+        val text = "a\n- b\n  - c\nd"
+        val list = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.ItemList>().single()
+
+        assertEquals("- b\n  - c", text.substring(list.start, list.end))
+    }
+
     // ---- PARAGRAPHS AND BLANK LINES ----
 
     @Test
@@ -310,7 +403,8 @@ class NoteeBlockParserTest {
     fun anyNoteIsCutInPartsInOrderAndNothingButSpacesIsLeftOut() {
         val pieces = listOf(
             "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", TAG,
-            "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D"
+            "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D",
+            "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- "
         )
         val random = Random(1)
 
@@ -351,6 +445,7 @@ class NoteeBlockParserTest {
             "```",
             "## Sous-titre",
             "- un point de liste 😀",
+            "  - [ ] une tâche dans la liste",
             "####### profond",
             "",
         )
