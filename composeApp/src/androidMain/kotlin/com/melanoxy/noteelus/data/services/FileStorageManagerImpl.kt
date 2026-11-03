@@ -19,7 +19,7 @@ class FileStorageManagerImpl(
     override suspend fun saveFile(fileName: String, data: ByteArray): String = withContext(
         Dispatchers.IO) {
         try {
-            val file = File(fileDir, fileName)
+            val file = File(fileDir, storageFileName(fileName))
             file.writeBytes(data)
             file.absolutePath
         } catch (e: Exception) {

@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.toIntRange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +89,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
+import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
@@ -524,31 +526,44 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 viewModelScope.launch {
 
                     val ids = mutableListOf<Pair<Long, FileType>>()
+                    var isAFileMissing = false
 
                     files.forEach {
 
-                        // 1. Save file in private app space
-                        fileStorageManager.saveFile(
-                            fileName = it.name,
-                            data = it.readBytes()
-                        )
+                        try {
 
-                        // 2. Register the entry in DB
-                        val id = documentFileRepository.createDocumentFileEntry(
-                            DocumentFileEntity(
-                                filePath = "${fileStorageManager.getStoragePath()}/${it.name}",
+                            // 1. Save file in private app space
+                            val filePath = fileStorageManager.saveFile(
                                 fileName = it.name,
-                                fileExtension = it.extension,
-                                fileSize = it.getSize(),
-                                fileDescription = filesLegendMutableStateFlow.value
+                                data = it.readBytes()
                             )
-                        )
 
-                        // 3. add the file for later mediaTag integration
-                        ids.add(
-                            Pair(id, FileType.fromExtension(it.extension))
-                        )
+                            // 2. Register the entry in DB
+                            val id = documentFileRepository.createDocumentFileEntry(
+                                DocumentFileEntity(
+                                    filePath = filePath,
+                                    fileName = it.name,
+                                    fileExtension = it.extension,
+                                    fileSize = it.getSize(),
+                                    fileDescription = filesLegendMutableStateFlow.value
+                                )
+                            )
 
+                            // 3. add the file for later mediaTag integration
+                            ids.add(
+                                Pair(id, FileType.fromExtension(it.extension))
+                            )
+
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) { // a file too big for memory is one more failed read
+                            isAFileMissing = true
+                        }
+
+                    }
+
+                    if (isAFileMissing) {
+                        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                     }
 
                     // 4. update note with media tags

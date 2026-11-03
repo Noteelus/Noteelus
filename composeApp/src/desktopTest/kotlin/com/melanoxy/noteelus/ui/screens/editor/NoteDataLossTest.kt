@@ -2,13 +2,18 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
+import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import org.jetbrains.compose.resources.getString
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -458,6 +463,79 @@ class NoteDataLossTest {
             val uiState = app.openVariable!!.uiState
             assertEquals(tag.second, Triple(uiState.name, uiState.label, uiState.value), tag.first)
         }
+    }
+
+    private fun fileNamed(name: String, content: String): File {
+        val file = createTempDirectory().toFile().resolve(name)
+        file.writeText(content)
+        file.deleteOnExit()
+        file.parentFile.deleteOnExit()
+        return file
+    }
+
+    private val joinFailed: List<NativeText> =
+        listOf(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
+
+    @Test
+    fun loss12_twoFilesWithOneNameAreBothKept() = runBlocking {
+        app.ui { app.joinFiles(fileNamed("photo.png", "first"), fileNamed("photo.png", "second")) }
+
+        app.waitUntil("both files are joined") { app.joinedFiles().size == 2 }
+        val joinedFiles = app.joinedFiles()
+        assertEquals(listOf("photo.png", "photo.png"), joinedFiles.map { it.fileName })
+        assertEquals(listOf("png", "png"), joinedFiles.map { it.fileExtension })
+        assertEquals(2, joinedFiles.map { it.filePath }.toSet().size)
+        assertEquals(
+            listOf("first", "second"),
+            joinedFiles.map { app.fileStorageManager.files.getValue(it.filePath).decodeToString() }
+        )
+    }
+
+    @Test
+    fun aFileThatCannotBeReadIsReportedAndTheOthersAreJoined() = runBlocking {
+        val gone = fileNamed("gone.txt", "text")
+        gone.delete()
+
+        app.ui { app.joinFiles(gone, fileNamed("kept.txt", "text")) }
+
+        app.waitUntil("the second file is joined") { app.joinedFiles().size == 1 }
+        assertEquals("kept.txt", app.joinedFiles().single().fileName)
+        app.waitUntil("the failure is shown") { app.noteeManager.snackbars == joinFailed }
+    }
+
+    @Test
+    fun aFileThatCannotBeWrittenIsReported() = runBlocking {
+        app.fileStorageManager.writeFailure = Exception("disk full")
+
+        app.ui { app.joinFiles(fileNamed("file.txt", "text")) }
+
+        app.waitUntil("the failure is shown") { app.noteeManager.snackbars == joinFailed }
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun aFileTooBigForMemoryIsReported() = runBlocking {
+        app.fileStorageManager.writeFailure = OutOfMemoryError("too big")
+
+        app.ui { app.joinFiles(fileNamed("file.txt", "text")) }
+
+        app.waitUntil("the failure is shown") { app.noteeManager.snackbars == joinFailed }
+    }
+
+    @Test
+    fun leavingTheScreenDuringAJoinIsNotAFailure() = runBlocking {
+        val joinStarted = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            joinStarted.complete(Unit)
+            awaitCancellation()
+        }
+        app.ui { app.joinFiles(fileNamed("file.txt", "text")) }
+        joinStarted.await()
+
+        app.ui { app.clearViewModels() }
+        app.settle()
+
+        assertEquals(emptyList(), app.noteeManager.snackbars)
     }
 
     @Test

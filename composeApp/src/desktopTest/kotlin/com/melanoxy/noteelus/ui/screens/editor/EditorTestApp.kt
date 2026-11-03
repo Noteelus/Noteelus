@@ -15,11 +15,14 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -41,6 +44,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 import kotlin.test.assertTrue
@@ -77,6 +81,8 @@ class EditorTestApp : AutoCloseable {
         NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
+    val fileStorageManager = InMemoryFileStorageManager()
+    private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
 
     init {
         startKoin {
@@ -87,7 +93,8 @@ class EditorTestApp : AutoCloseable {
                 // Only for the whole App, which opens on the Space screen
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
-                single<DocumentFileRepository> { DocumentFileRepositoryImp(database.documentFileDao()) }
+                single<DocumentFileRepository> { documentFileRepository }
+                single<FileStorageManager> { fileStorageManager }
                 viewModel { SpaceViewModel() }
             })
         }
@@ -149,6 +156,8 @@ class EditorTestApp : AutoCloseable {
 
     suspend fun liveFolders(): List<FolderEntity> = folderDao.getAllFoldersFlow().first()
 
+    suspend fun joinedFiles() = documentFileRepository.getAllDocumentFilesFlow().first()
+
     suspend fun folder(
         name: String,
         vararg notes: Pair<String, String>
@@ -207,6 +216,10 @@ class EditorTestApp : AutoCloseable {
         search.searchBarUiState.leadingIconSearchOptionListStateFlow!!.value
             .first { it.optionType == optionType }
             .onCheckedChange()
+    }
+
+    fun joinFiles(vararg files: File) {
+        editorViewModel.editorUiState.onSelectedNewFilesToJoin(files.map { PlatformFile(it) })
     }
 
     fun clickReplace() = search.onReplaceClicked()

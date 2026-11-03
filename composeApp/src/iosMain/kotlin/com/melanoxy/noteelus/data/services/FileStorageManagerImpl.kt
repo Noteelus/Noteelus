@@ -56,12 +56,14 @@ class FileStorageManagerImpl : FileStorageManager {
     override suspend fun saveFile(fileName: String, data: ByteArray): String = withContext(Dispatchers.Default) {
         try {
             val directory = getAppSupportDirectory()
-            val filePath = directory.URLByAppendingPathComponent(fileName)?.path
+            val filePath = directory.URLByAppendingPathComponent(storageFileName(fileName))?.path
                 ?: throw Exception("Failed to create file path")
 
             //val fileURL = NSURL.fileURLWithPath(filePath)
             val nsData = data.toNSData()
-            fileManager.createFileAtPath(filePath, contents = nsData, attributes = null)
+            if (!fileManager.createFileAtPath(filePath, contents = nsData, attributes = null)) {
+                throw Exception("The file was not written")
+            }
 
             filePath
         } catch (e: Exception) {
