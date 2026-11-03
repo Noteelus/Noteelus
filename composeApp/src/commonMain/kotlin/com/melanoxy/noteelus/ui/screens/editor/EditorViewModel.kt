@@ -248,6 +248,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val searchOnEditorTextRangeListFoundStateFlow =
         searchOnEditorTextRangeListFoundMutableStateFlow.asStateFlow()
 
+    // The note and the text the last search ran on, with the match it selected: a range is only
+    // good for the text it was found in
+    private data class ShownSearchResult(val bufferId: Long, val text: String, val selectedMatch: TextRange?)
+    private val shownSearchResultMutableStateFlow = MutableStateFlow<ShownSearchResult?>(null)
+    private val shownSearchResultStateFlow = shownSearchResultMutableStateFlow.asStateFlow()
+
     // ---- REPLACE ----
     private val replaceOnEditorStringValueMutableStateFlow = MutableStateFlow("")
     private val replaceOnEditorStringValueStateFlow =
@@ -642,6 +648,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
         searchOnEditorTextRangeListFoundMutableStateFlow.value =
             highlightAnnotatedResult.matchPositions
         currentFoundItemSelectedIndexMutableStateFlow.value = selectedIndex
+        shownSearchResultMutableStateFlow.value = ShownSearchResult(
+            bufferId = editorState.bufferId,
+            text = editorState.textFieldValue.text,
+            selectedMatch = highlightAnnotatedResult.matchPositions.getOrNull(selectedIndex)
+        )
 
         noteEditorSession.setSearchHighlight(
             bufferId = editorState.bufferId,
@@ -681,11 +692,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceSelectedItemFoundClicked() {
 
         val editorState = editorStateFlow.value
-        // Only while the field still has the match selected: a key, a click or another note moves
-        // the selection, and the click is refused so that the user sees what the next one takes
-        val match = findMatches(editorState.textFieldValue.text)
-            .getOrNull(currentFoundItemSelectedIndexStateFlow.value)
-            ?.takeIf { it == editorState.textFieldValue.selection }
+        // The match the user went to, while the note has the text it was found in. A field that
+        // loses the focus drops its selection, not the text. A key or another note makes the match
+        // stale, and the click is refused so that the user sees what the next one takes
+        val match = shownSearchResultStateFlow.value
+            ?.takeIf { it.bufferId == editorState.bufferId && it.text == editorState.textFieldValue.text }
+            ?.selectedMatch
 
         if (match != null && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
 
