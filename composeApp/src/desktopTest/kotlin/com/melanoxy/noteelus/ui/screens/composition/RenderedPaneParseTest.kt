@@ -31,6 +31,7 @@ class RenderedPaneParseTest {
     private val app = EditorTestApp(notePaneParser = { text ->
         parses += text to SwingUtilities.isEventDispatchThread()
         if ("slow" in text) slowParseMayEnd.await(5, TimeUnit.SECONDS)
+        if ("unreadable" in text) error("The parser fails on this note")
         parseNoteeBlocks(text)
     })
 
@@ -88,5 +89,19 @@ class RenderedPaneParseTest {
         app.settle()
         assertFalse(listOf("slow") in everyPane, "The pane showed the older text: $everyPane")
         assertEquals(listOf("newest"), everyPane.last())
+    }
+
+    // The pane never goes empty, and it keeps reading the note once the parser works again
+    @Test
+    fun aNoteTheParserFailsOnIsOneErrorLineWithTheWholeNote() = runBlocking {
+        openNote("# Title\nan unreadable note")
+        app.waitUntil("the pane shows the whole note as an error line") {
+            app.renderedItems.map { (it as? CompositionItem.Error)?.raw } == listOf("# Title\nan unreadable note")
+        }
+
+        app.type("# Title\nreadable again")
+        app.waitUntil("the pane shows the note again") {
+            app.renderedItems.filterIsInstance<CompositionItem.Text>().map { it.text } == listOf("readable again")
+        }
     }
 }
