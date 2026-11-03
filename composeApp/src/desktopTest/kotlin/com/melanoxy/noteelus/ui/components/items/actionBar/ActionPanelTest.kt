@@ -34,7 +34,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // A phone drawer is 304 dp wide, a 360 dp screen less the 56 dp the drawer leaves, and its column
@@ -117,7 +116,8 @@ class ActionPanelTest {
                 labelWidth <= node.boundsInRoot.width,
                 "'${cell.label}' needs ${labelWidth / DENSITY} dp, its cell has ${node.boundsInRoot.width / DENSITY} dp"
             )
-            assertFalse(layout.isLineEllipsized(0), "'${cell.label}' is cut")
+            // A label too narrow for its box is cut where its one line breaks, or ends in an ellipsis
+            assertTrue(layout.getLineEnd(0) == cell.label.length && !layout.isLineEllipsized(0), "'${cell.label}' is cut")
         }
     }
 
