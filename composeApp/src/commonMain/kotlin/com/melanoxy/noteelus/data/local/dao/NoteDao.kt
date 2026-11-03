@@ -30,5 +30,9 @@ interface NoteDao {
     @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long)
 
+    // The title alone: a row read earlier and written back whole would undo a save or a delete made since
+    @Query("UPDATE $NOTE_TABLE_NAME SET title = :title, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
+    suspend fun rename(noteId: Long, title: String, updatedInstant: Long)
+
 
 }

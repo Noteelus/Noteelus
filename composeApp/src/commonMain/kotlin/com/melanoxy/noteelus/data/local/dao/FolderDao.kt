@@ -22,6 +22,10 @@ interface FolderDao {
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getFolderById(id : Long) : Flow<FolderEntity?>
 
+    // The name alone, see NoteDao.rename
+    @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, updatedInstant = :updatedInstant WHERE id = :folderId AND deletedAt IS NULL")
+    suspend fun rename(folderId: Long, name: String, updatedInstant: Long)
+
     @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :folderId AND deletedAt IS NULL")
     suspend fun softDeleteFolder(folderId: Long, deletedInstant: Long)
 

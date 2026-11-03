@@ -52,7 +52,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -385,37 +384,13 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                                     viewModelScope.launch {
 
-                                        when(explorerElementSelectedStateFlow.value) {
+                                        when(val explorerElement = explorerElementSelectedStateFlow.value) {
 
                                             null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
-                                            is FolderElement -> {
-                                                noteRepository.getFolderById(explorerElementSelectedStateFlow.value!!.id).first()
-                                                    ?.let {
-                                                        noteRepository.updateFolder(
-                                                            it.copy(
-                                                                name = folderNameMutableStateFlow.value,
-                                                                updatedInstant = Clock.System.now()
+                                            is FolderElement -> noteRepository.renameFolder(explorerElement.id, folderNameMutableStateFlow.value)
 
-                                                            )
-                                                        )
-                                                    }
-                                            }
-
-                                            is NoteElement -> {
-
-                                                noteRepository.getNoteById(explorerElementSelectedStateFlow.value!!.id).first()
-                                                    ?.let {
-                                                        noteRepository.updateNote(
-                                                            it.copy(
-                                                                title = folderNameMutableStateFlow.value,
-                                                                updatedInstant = Clock.System.now()
-
-                                                            )
-                                                        )
-                                                    }
-
-                                            }
+                                            is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
 
                                             is HookElement -> TODO()
 

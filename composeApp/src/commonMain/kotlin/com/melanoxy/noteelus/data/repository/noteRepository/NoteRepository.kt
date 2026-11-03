@@ -13,7 +13,7 @@ interface NoteRepository {
 
     // ---- FOLDER ----
     suspend fun createFolder(folder: FolderEntity): Long
-    suspend fun updateFolder(folder: FolderEntity)
+    suspend fun renameFolder(folderId: Long, name: String)
     suspend fun deleteFolder(folderId: Long)
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
     fun getFolderById(folderId: Long): Flow<FolderEntity?>
@@ -24,7 +24,7 @@ interface NoteRepository {
     fun setParseResultList(parseResultList: List<ParseResult>)
     val parseResultListStateFlow: StateFlow<List<ParseResult>>
     suspend fun createNewNote(folderId: Long):Long
-    suspend fun updateNote(note: NoteEntity)
+    suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
