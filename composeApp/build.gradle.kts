@@ -101,7 +101,8 @@ kotlin {
     }
 }
 
-// Each test class in a JVM of its own
+// Each test class in a JVM of its own: what a class leaves behind, like the uncaught coroutine
+// exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one
 tasks.named<Test>("desktopTest") {
     forkEvery = 1
 }
