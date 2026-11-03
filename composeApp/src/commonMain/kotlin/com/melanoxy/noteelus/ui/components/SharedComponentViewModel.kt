@@ -159,39 +159,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
     val actionBarUiState = ActionBarUiState(
-        actionStateItems = listOf(
-            ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
-                labelResourceId = Res.string.action_item_bookmark_note,
-                iconTint = SteelBlueColor,
-                onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
-            ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
-                labelResourceId = Res.string.action_item_new_note,
-                onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
-            ActionStateItem(
-                imageVector = ActionbarIconPack.Dots,
-            ),
-            ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
-                labelResourceId = Res.string.action_item_import_note,
-                onClick = { onActionClick(ActionBarAction.ImportNote) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
-                labelResourceId = Res.string.action_item_download_note,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
-                labelResourceId = Res.string.action_item_download_folder,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
-            ActionStateItem(
-                imageVector = ActionbarIconPack.Dots,
-            ),
-            ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
-                labelResourceId = Res.string.action_item_export_note_as_image,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
-                labelResourceId = Res.string.action_item_export_note_as_pdf,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
-            ActionStateItem(imageVector = ActionbarIconPack.Share,
-                labelResourceId = Res.string.action_item_share_note,
-                onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
-        ),
+        actionStateItems = actionStateItems(::onActionClick),
         explorerToolItem = listOf(
             ToolbarItem(icon = ActionbarIconPack.FolderPlus,
                 action = { onActionClick(ActionBarAction.CreateNewFolder) }),
@@ -458,3 +426,39 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
 }
+
+// The actions of the phone drawer's panel and of the desktop bar, in their order. Outside the
+// view model so that a test can see what each one sends
+fun actionStateItems(onActionClick: (ActionBarAction) -> Unit) = listOf(
+    ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
+        labelResourceId = Res.string.action_item_bookmark_note,
+        iconTint = SteelBlueColor,
+        onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
+    ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
+        labelResourceId = Res.string.action_item_new_note,
+        onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
+    ActionStateItem(
+        imageVector = ActionbarIconPack.Dots,
+    ),
+    ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
+        labelResourceId = Res.string.action_item_import_note,
+        onClick = { onActionClick(ActionBarAction.ImportNote) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
+        labelResourceId = Res.string.action_item_download_note,
+        onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
+        labelResourceId = Res.string.action_item_download_folder,
+        onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
+    ActionStateItem(
+        imageVector = ActionbarIconPack.Dots,
+    ),
+    ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
+        labelResourceId = Res.string.action_item_export_note_as_image,
+        onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
+        labelResourceId = Res.string.action_item_export_note_as_pdf,
+        onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
+    ActionStateItem(imageVector = ActionbarIconPack.Share,
+        labelResourceId = Res.string.action_item_share_note,
+        onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
+)
