@@ -80,6 +80,31 @@ class NoteTextFieldTest {
         app.waitForDatabaseText(notes[0].id, "alpha text")
     }
 
+    @Test
+    fun aKeyMeetingTheFieldOfThePreviousNoteIsDropped() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the field has the focus") { app.cursor == "alpha text".length }
+
+        app.ui { screen.isFrozen = true }
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        screen.pressKey(Key.DirectionLeft) // sends the text of the first note back, with a new cursor
+        app.settle()
+        app.ui { screen.isFrozen = false }
+        app.settle()
+
+        assertEquals("beta", app.editorText)
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("beta", app.databaseText(notes[1].id))
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
     // Rebuilding the field here would drop the focus and close the keyboard while the user types
     @Test
     fun aDraftKeepsItsFieldWhenItBecomesANote() = runBlocking {

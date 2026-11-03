@@ -23,6 +23,10 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
     private lateinit var scene: ImageComposeScene
 
+    // While true the state moves on but nothing recomposes: what a key meets between two frames
+    @Volatile
+    var isFrozen = false
+
     init {
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main, content)
@@ -32,7 +36,7 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     private val frames = thread(isDaemon = true) {
         try {
             while (true) {
-                SwingUtilities.invokeLater { scene.render() }
+                SwingUtilities.invokeLater { if (!isFrozen) scene.render() }
                 Thread.sleep(16)
             }
         } catch (_: InterruptedException) {
