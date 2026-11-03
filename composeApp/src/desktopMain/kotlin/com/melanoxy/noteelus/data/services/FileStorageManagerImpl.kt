@@ -7,26 +7,7 @@ import java.io.File
 class FileStorageManagerImpl : FileStorageManager {
 
     private val fileDir: File
-        get() {
-            val appDataDir = when {
-                System.getProperty("os.name").lowercase().contains("win") -> {
-                    System.getenv("APPDATA")
-                }
-                System.getProperty("os.name").lowercase().contains("mac") -> {
-                    System.getProperty("user.home") + "/Library/Application Support"
-                }
-                else -> {
-                    System.getProperty("user.home") + "/.local/share"
-                }
-            }
-
-            return File(appDataDir, "Noteelus").apply {
-                mkdirs()
-                if (System.getProperty("os.name").lowercase().contains("win")) {
-                    Runtime.getRuntime().exec("attrib +h \"$absolutePath\"")
-                }
-            }
-        }
+        get() = appDataDirectory()
 
     override fun getStoragePath(): String {
         return fileDir.absolutePath
