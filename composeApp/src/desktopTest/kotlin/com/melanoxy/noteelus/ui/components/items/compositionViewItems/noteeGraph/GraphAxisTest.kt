@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.nextUp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +21,7 @@ class GraphAxisTest {
         return result!!.getOrThrow()
     }
 
-    private fun assertSensibleAxis(vararg values: Float): GraphAxis {
+    private fun assertSensibleAxis(vararg values: Double): GraphAxis {
         val axis = withinASecond("the axis of ${values.toList()}") { graphAxis(values.toList()) }
         val ticks = axis.ticks
         val margin = (axis.end - axis.start) * 1e-9
@@ -29,7 +30,8 @@ class GraphAxisTest {
         assertTrue(ticks.size in 2..20, "A few ticks: $axis")
         assertTrue(ticks.all { it.isFinite() && it >= axis.start - margin && it <= axis.end + margin }, "$axis")
         assertTrue(ticks.zipWithNext().all { (lower, upper) -> lower < upper }, "Ticks go up: $axis")
-        values.filter { it.isFinite() }.forEach { value ->
+        // A number beyond the largest Float is left out, as when the numbers were read as Floats
+        values.filter { abs(it) <= Float.MAX_VALUE }.forEach { value ->
             assertTrue(value >= axis.start - margin && value <= axis.end + margin, "$value is on $axis")
         }
         return axis
@@ -37,62 +39,90 @@ class GraphAxisTest {
 
     @Test
     fun aPlainRangeKeepsItsTicks() {
-        val axis = assertSensibleAxis(0f, 4f, 10f)
+        val axis = assertSensibleAxis(0.0, 4.0, 10.0)
 
         assertEquals((0..10).map { it.toDouble() }, axis.ticks)
     }
 
     @Test
     fun dayNumbersGetAnAxis() {
-        assertSensibleAxis(20240101f, 20240102f, 20240103f)
+        assertSensibleAxis(20240101.0, 20240102.0, 20240103.0)
+    }
+
+    @Test
+    fun aGraphTagKeepsEveryDigitOfItsNumbers() {
+        val tag = "@graph-xy{\"Days\"; \"d\" = \"\"=[20240101, 20240102, 20240103, 20240104, 20240105] & \"\"=[0.05, 3e9, 3000000001, 5, 4]}"
+
+        val item = tag.toNoteeGraphItems().single()
+
+        // As Floats, 20240101 was 20240100 and 20240105 was 20240104
+        assertEquals(listOf(20240101.0, 20240102.0, 20240103.0, 20240104.0, 20240105.0), item.xValues)
+        assertEquals(listOf(0.05, 3e9, 3000000001.0, 5.0, 4.0), item.yValues)
     }
 
     @Test
     fun negativeNumbersGetAnAxis() {
-        assertSensibleAxis(-50f, -10f, -30f)
+        assertSensibleAxis(-50.0, -10.0, -30.0)
     }
 
     @Test
     fun aFlatSeriesGetsARangeAroundItsValue() {
-        assertSensibleAxis(5f, 5f, 5f)
-        assertSensibleAxis(0f, 0f)
-        assertSensibleAxis(-3f, -3f)
+        assertSensibleAxis(5.0, 5.0, 5.0)
+        assertSensibleAxis(0.0, 0.0)
+        assertSensibleAxis(-3.0, -3.0)
     }
 
     @Test
     fun aSinglePointGetsARangeAroundItsValue() {
-        assertSensibleAxis(42f)
-        assertSensibleAxis(20240101f)
-        assertSensibleAxis(Float.MAX_VALUE)
+        assertSensibleAxis(42.0)
+        assertSensibleAxis(20240101.0)
+        assertSensibleAxis(Float.MAX_VALUE.toDouble())
     }
 
     @Test
     fun noNumberAtAllStillGivesAnAxis() {
         assertSensibleAxis()
-        assertSensibleAxis(Float.NaN)
-        assertSensibleAxis(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
+        assertSensibleAxis(Double.NaN)
+        assertSensibleAxis(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
     }
 
     @Test
     fun whatIsNotANumberIsLeftOut() {
-        val axis = assertSensibleAxis(Float.NaN, 1f, 2f)
-        assertSensibleAxis(1f, Float.POSITIVE_INFINITY, 3f)
-        assertSensibleAxis(Float.NEGATIVE_INFINITY, -2f, Float.POSITIVE_INFINITY)
+        val axis = assertSensibleAxis(Double.NaN, 1.0, 2.0)
+        assertSensibleAxis(1.0, Double.POSITIVE_INFINITY, 3.0)
+        assertSensibleAxis(Double.NEGATIVE_INFINITY, -2.0, Double.POSITIVE_INFINITY)
 
         assertTrue(axis.end - axis.start <= 2.0, "The axis is the one of 1 to 2: $axis")
     }
 
     @Test
     fun theWidestRangeOfFloatsGetsAnAxis() {
-        assertSensibleAxis(-Float.MAX_VALUE, Float.MAX_VALUE)
-        assertSensibleAxis(0f, Float.MAX_VALUE)
-        assertSensibleAxis(-1e30f, 1e-30f)
+        assertSensibleAxis(-Float.MAX_VALUE.toDouble(), Float.MAX_VALUE.toDouble())
+        assertSensibleAxis(0.0, Float.MAX_VALUE.toDouble())
+        assertSensibleAxis(-1e30, 1e-30)
+    }
+
+    @Test
+    fun aNumberBeyondTheLargestFloatIsLeftOut() {
+        val axis = assertSensibleAxis(1.0, 2.0, 1e39)
+        assertSensibleAxis(-Double.MAX_VALUE, Double.MAX_VALUE)
+        assertSensibleAxis(-1e300, 3.0, 1e308)
+
+        assertTrue(axis.end - axis.start <= 2.0, "The axis is the one of 1 to 2: $axis")
     }
 
     @Test
     fun theSmallestRangeOfFloatsGetsAnAxis() {
-        assertSensibleAxis(1f, 1f.nextUp())
-        assertSensibleAxis(0f, Float.MIN_VALUE)
+        assertSensibleAxis(1.0, 1f.nextUp().toDouble())
+        assertSensibleAxis(0.0, Float.MIN_VALUE.toDouble())
+    }
+
+    @Test
+    fun numbersTooCloseToStepBetweenGetARangeAroundThem() {
+        assertSensibleAxis(0.0, Double.MIN_VALUE)
+        assertSensibleAxis(1e-300, 2e-300)
+        assertSensibleAxis(1.0, 1.0.nextUp())
+        assertSensibleAxis(20240101.0, 20240101.0.nextUp())
     }
 
     @Test
@@ -114,8 +144,8 @@ class GraphAxisTest {
     @Test
     fun aPointThatIsNotANumberIsLeftOutOfTheLine() {
         assertEquals(
-            listOf(1f to 2f, 4f to 1f),
-            graphPoints(listOf(1f, Float.NaN, 3f, 4f), listOf(2f, 4f, Float.POSITIVE_INFINITY, 1f))
+            listOf(1.0 to 2.0, 4.0 to 1.0),
+            graphPoints(listOf(1.0, Double.NaN, 3.0, 4.0, 1e39), listOf(2.0, 4.0, Double.POSITIVE_INFINITY, 1.0, 5.0))
         )
     }
 
