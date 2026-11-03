@@ -368,6 +368,7 @@ class EditorSearchTest {
     fun aReplaceAllKeepsTheQueryAndTheReplacement() = runBlocking {
         openNote("foo foo")
         app.ui { app.search("foo") }
+        waitForCounter("1/2")
 
         app.ui {
             app.replaceBy("QQ")
@@ -377,6 +378,7 @@ class EditorSearchTest {
         app.waitForEditorText("QQ QQ")
         assertEquals("foo", app.searchQuery)
         assertEquals("QQ", app.replacement)
+        waitForCounter("") // nothing is left to find
     }
 
     @Test
@@ -413,6 +415,22 @@ class EditorSearchTest {
 
         app.waitForEditorText("foo QQ QQ")
         assertEquals(emptyList<NativeText>(), app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun aReplaceGoesOnFromAMatchRightAfterIt() = runBlocking {
+        openNote("foofoofoo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("QQfoofoo")
+        waitForCounter("1/2")
+        assertEquals(TextRange(2, 5), app.selection)
     }
 
     @Test
