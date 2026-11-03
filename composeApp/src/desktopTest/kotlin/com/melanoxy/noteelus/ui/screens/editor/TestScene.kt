@@ -19,8 +19,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.Dispatchers
+import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
+import java.awt.event.KeyEvent as AwtKeyEvent
 
 private const val LONG_PRESS_MILLIS = 800L
 
@@ -113,6 +115,19 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
                 scene.sendKeyEvent(
                     KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
+                )
+            }
+        }
+    }
+
+    // A letter reaches a text field as the key typed event of a window, not as a key down
+    fun typeText(text: String) {
+        SwingUtilities.invokeAndWait {
+            val window = JPanel()
+            text.forEach { char ->
+                val typed = AwtKeyEvent(window, AwtKeyEvent.KEY_TYPED, 0, 0, AwtKeyEvent.VK_UNDEFINED, char)
+                scene.sendKeyEvent(
+                    KeyEvent(Key.Unknown, KeyEventType.Unknown, codePoint = char.code, nativeEvent = typed)
                 )
             }
         }
