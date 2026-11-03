@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 import org.jetbrains.compose.resources.StringResource
@@ -28,6 +29,12 @@ sealed class CompositionItem {
     data class Text(
         override val key: String,
         val text: AnnotatedString
+    ) : CompositionItem ()
+
+    // The lines of a list, with their bullets, numbers or boxes
+    data class ItemList(
+        override val key: String,
+        val uiState: NoteeListUiState
     ) : CompositionItem ()
 
     data class Graph(

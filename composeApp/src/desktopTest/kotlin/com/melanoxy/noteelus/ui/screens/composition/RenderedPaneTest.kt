@@ -45,6 +45,10 @@ class RenderedPaneTest {
                 "variable $editType-$inputType '$label' $name=$value"
             }
             is CompositionItem.Code -> "code ${item.language} '${item.code.text}'"
+            is CompositionItem.ItemList -> "list " + item.uiState.items.joinToString(" | ") {
+                val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
+                "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
+            }
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}"
         }
     }
@@ -520,5 +524,28 @@ class RenderedPaneTest {
 
         assertPaneShows("text '@foo-x{\"*a*\"}'", "text '| **a** |\n|---|'")
         app.renderedItems.filterIsInstance<CompositionItem.Text>().forEach { assertEquals(emptyList(), it.text.styles()) }
+    }
+
+    // ---- LISTS ----
+
+    @Test
+    fun aListIsOneItemWithItsBulletsNumbersAndBoxes() = runBlocking {
+        openNote("# Courses\n- **café**\n  - [ ] noir\n1. pain\n- [x] lait\nafter")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Courses'",
+            "list - 'café' |   - [ ] 'noir' | 1. 'pain' | - [x] 'lait'",
+            "text 'after'",
+        )
+        val list = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().single()
+        assertEquals(listOf("'café' weight 700"), list.uiState.items[0].text.styles())
+    }
+
+    @Test
+    fun twoListsHaveAKeyEach() = runBlocking {
+        openNote("- a\n\n- b")
+
+        assertPaneShows("list - 'a'", "list - 'b'")
+        assertEquals(keys.distinct(), keys)
     }
 }
