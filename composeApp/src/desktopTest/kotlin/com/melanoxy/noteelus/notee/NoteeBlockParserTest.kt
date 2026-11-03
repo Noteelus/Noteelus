@@ -195,6 +195,7 @@ class NoteeBlockParserTest {
         assertParts("@ home", "paragraph '@ home'")
         assertParts("@name", "paragraph '@name'")
         assertParts("mail@x{y}", "paragraph 'mail@x{y}'")
+        assertParts("name{1}", "paragraph 'name{1}'")
     }
 
     @Test
