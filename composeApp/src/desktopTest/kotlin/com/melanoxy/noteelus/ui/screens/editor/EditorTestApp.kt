@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserP
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
+import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -71,14 +72,14 @@ class RecordingNoteeManager(
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
-class EditorTestApp : AutoCloseable {
+class EditorTestApp(autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS) : AutoCloseable {
 
     private val database = inMemoryNoteeDatabase()
     private val noteDao = database.noteDao()
     private val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val noteRepository: NoteRepository =
-        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
+        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope, autosaveDebounceMillis)
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
     val fileStorageManager = InMemoryFileStorageManager()

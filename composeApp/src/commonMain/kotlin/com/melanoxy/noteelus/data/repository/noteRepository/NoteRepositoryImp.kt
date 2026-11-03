@@ -17,13 +17,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-private const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
+internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
     private val hookDao: HookDao,
     applicationScope: CoroutineScope,
+    autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
 ) : NoteRepository {
 
 
@@ -64,7 +65,7 @@ class NoteRepositoryImp(
         noteDao = noteDao,
         folderDao = folderDao,
         scope = applicationScope,
-        debounceMillis = AUTOSAVE_DEBOUNCE_MILLIS,
+        debounceMillis = autosaveDebounceMillis,
         highlight = { noteContent ->
             parseCodeAsAnnotatedString(
                 parser = editorParser,

@@ -35,9 +35,10 @@ class NoteSaveOnExitTest {
         override val lifecycle = LifecycleRegistry.createUnsafe(this)
     }
 
+    // The autosave waits a minute here: only the flush can save while the test waits
     @Test
     fun stoppingTheAppSavesAtOnce() = runBlocking {
-        EditorTestApp().use { app ->
+        EditorTestApp(autosaveDebounceMillis = 60_000).use { app ->
             val (folder, notes) = app.folder("Folder", "Note" to "text")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("text")
@@ -56,10 +57,7 @@ class NoteSaveOnExitTest {
                     lifecycleOwner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
                 }
 
-                // Sooner than the autosave, which waits half a second
-                app.waitUntil("the text is saved", timeoutMillis = 400) {
-                    app.databaseText(notes[0].id) == "typed just before leaving"
-                }
+                app.waitForDatabaseText(notes[0].id, "typed just before leaving")
             }
         }
     }
