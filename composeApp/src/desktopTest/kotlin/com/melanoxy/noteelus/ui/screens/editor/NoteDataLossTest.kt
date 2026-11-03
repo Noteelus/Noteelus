@@ -458,8 +458,9 @@ class NoteDataLossTest {
 
         notes.zip(tags).forEach { (note, tag) ->
             app.ui { app.clickNote(folder, note) }
+            // The field of the note before is still shown until this one is parsed
             app.waitUntil("'${tag.first}' is rendered") {
-                app.editorText == tag.first && app.openVariable != null
+                app.editorText == tag.first && app.openVariable?.key?.startsWith("${app.bufferId}:") == true
             }
             val uiState = app.openVariable!!.uiState
             assertEquals(tag.second, Triple(uiState.name, uiState.label, uiState.value), tag.first)
