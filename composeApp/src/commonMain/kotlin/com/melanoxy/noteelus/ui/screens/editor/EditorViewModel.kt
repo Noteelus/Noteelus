@@ -500,10 +500,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 leadingIcon = NoteeIconPack.ManageSearch,
                 leadingIconSearchOptionListStateFlow = leadingIconSearchOptionListStateFlow,
                 hintResourceId = Res.string.searchbar_search_hint,
-                trailingHintStateFlow = currentFoundItemSelectedIndexStateFlow.combine(
-                    searchOnEditorTextRangeListFoundStateFlow
-                ) { index, fountList ->
-                    if (fountList.isEmpty()) return@combine ""
+                trailingHintStateFlow = combine(
+                    currentFoundItemSelectedIndexStateFlow,
+                    searchOnEditorTextRangeListFoundStateFlow,
+                    shownSearchResultStateFlow,
+                    editorStateFlow
+                ) { index, fountList, shownSearchResult, editorState ->
+                    // Only for the note it was found in: another note has not been searched yet
+                    if (fountList.isEmpty() || shownSearchResult?.bufferId != editorState.bufferId) return@combine ""
                     "${index + 1}/${fountList.size}"
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ""),
                 searchFieldValueStateFlow = searchOnEditorStringValueStateFlow,

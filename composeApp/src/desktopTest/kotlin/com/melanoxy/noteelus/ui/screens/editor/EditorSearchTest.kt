@@ -602,6 +602,29 @@ class EditorSearchTest {
         assertEquals(TextRange(4, 7), app.selection) // the match of this note is shown
     }
 
+    @Test
+    fun theCounterBelongsToTheNoteShown() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo", "Two" to "foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo")
+        app.waitForTabs(2)
+        app.ui { app.search("foo") }
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+        app.waitForEditorText("X foo")
+        waitForCounter("1/1")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("foo foo foo")
+        waitForCounter("") // this note has not been searched yet
+        app.ui { app.clickReplace() } // and nothing is selected in it: this click shows its matches
+
+        waitForCounter("1/3")
+        assertEquals("foo foo foo", app.editorText)
+    }
+
     // The same text, but not the note the user went through
     @Test
     fun aReplaceAfterSwitchingToANoteWithTheSameTextDoesNotTakeAMatch() = runBlocking {
