@@ -228,7 +228,8 @@ class EditorTestApp(autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS) : A
     fun clickReplaceAll() = search.onReplaceAllClicked()
 
     // The text field as it was composed: a key event goes through what the field saw last,
-    // even if the note has changed since
+    // even if the note has changed since. It keeps the bufferId itself, so it cannot see the one
+    // EditorScreen sends: NoteTextFieldTest.aKeyMeetingTheFieldOfThePreviousNoteIsDropped does
     fun composedEditorField(): (String) -> Unit {
         val bufferId = editorState.bufferId
         return { text ->
