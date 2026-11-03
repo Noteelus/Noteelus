@@ -1,0 +1,190 @@
+BLOCKS | `# Titre` -> a level-1 title « Titre »
+BLOCKS | `###### Six` -> a level-6 title, smallest size
+BLOCKS | `####### sept` -> a paragraph « ####### sept »
+BLOCKS | `#` alone on its line -> an empty level-1 title
+BLOCKS | `#tag en début de ligne` and `C# rocks` -> paragraphs as typed
+BLOCKS | `Texte⏎---` -> a paragraph, then a divider (never a setext title)
+BLOCKS | `- - -`, `* * *`, `___`, `—-` -> a divider each
+BLOCKS | `--` -> a paragraph
+BLOCKS | ` ---` (one space first) -> a paragraph: block markers are in column 0
+BLOCKS | ```` ```kotlin⏎fun x() = 1⏎``` ```` -> a kotlin code block
+BLOCKS | ```` ```npm install``` puis relancer⏎# Dimanche ```` -> a paragraph with inline code, then a title (B: d08493b)
+BLOCKS | ```` ```kotlin⏎x⏎# Dimanche ```` with no closer below -> a red card « bloc ``` jamais fermé » on line 1, then the paragraph « x » and the title « Dimanche »
+BLOCKS | ```` ``graph-bar Dépenses⏎x: a⏎y: b⏎```⏎# Dimanche ```` -> a 3-line paragraph, a red card on the ``` line, then the title (N01c)
+BLOCKS | ```` ````markdown⏎```kotlin⏎x⏎```⏎```` ```` -> one markdown block whose body holds the 3-backtick lines
+BLOCKS | ```` ```kotlin⏎x⏎```` ```` -> a kotlin block closed by the longer line
+BLOCKS | ```` ````kotlin⏎x⏎``` ```` -> a card, the paragraph « x », a card: a shorter line closes nothing
+BLOCKS | `~~~⏎x⏎~~~` and `~~~ Fin de la liste ~~~` -> paragraphs as typed (no tilde fences)
+BLOCKS | ```` ```Graph-bar Dépenses⏎x: [1]⏎y: [2]⏎``` ```` -> a bar graph titled « Dépenses » (case ignored; holds from M5; until then, test 189)
+BLOCKS | ```` ```graph-bar Dépenses {2026}⏎x: [1]⏎y: [2]⏎``` ```` -> title « Dépenses {2026} »; ```` ```graph-bar Dépenses {height=200}⏎x: [1]⏎y: [2]⏎``` ```` -> title « Dépenses », setting kept
+BLOCKS | ```` ```data-csv⏎a,b⏎``` ```` -> a code block with the hint « composant Notee inconnu » (from M1)
+BLOCKS | `:::details[Titre]⏎⏎- a⏎⏎:::⏎après` -> a closed section holding a list, then « après »
+BLOCKS | `:::details[Notes]⏎- farine⏎# Étapes` (never closed) -> a red card on line 1, then the item and the title as usual
+BLOCKS | `::::details[Notes]⏎texte⏎:::` -> a red card « jamais fermé », the paragraph « texte », a red card « ::: sans ouverture » (N01e)
+BLOCKS | `:::var[Budget]{budget=80}⏎# Dimanche` (one colon too many) -> a red card, then the title (N01d)
+BLOCKS | `::::details[A]⏎:::details[B]⏎x⏎:::⏎y⏎::::` -> section A holding section B (x) and y
+BLOCKS | `:::details[Code]⏎```kotlin⏎fun main() {}⏎:::⏎# Dimanche` (no closing ```) -> a section holding a red card and « fun main() {} », then the title (B26)
+BLOCKS | `:::details[Doc]⏎```markdown⏎:::⏎```⏎:::` -> a section holding a markdown block whose body is « ::: » (B26b)
+BLOCKS | `texte⏎:::⏎suite` -> a paragraph, a red card « ::: sans ouverture », a paragraph
+BLOCKS | 3000 lines `:::a` -> 3000 red cards, no crash, under a second
+BLOCKS | `::var[Budget]{budget=80}`, `::var[Budget] {budget=80}`, `::var[Budget]{budget = 80}` -> the same number field
+BLOCKS | `::var[Budget]{budget=80} // à revoir` -> a red card « texte après la directive »
+BLOCKS | `::var[Nb]{nb-personnes=3}` -> a red card « - n'est pas permis dans un nom »
+BLOCKS | `::var[Pas fermé{budget=80}` -> a red card « [ jamais fermé »
+BLOCKS | `::Var[Budget]{budget=80}` -> a number field (case ignored)
+BLOCKS | `::red[x]` -> a grey card with the hint « red s'écrit dans une ligne : :red[…] »
+BLOCKS | `::foo[Truc]{a=1}` -> a grey one-line card with the source
+BLOCKS | `  ::var[B]{b=1}` (indented, not under an item) -> a paragraph as typed
+BLOCKS | `::notee{v=2}` on the first line, in a v1 app -> a banner, and ticking a box writes nothing
+BLOCKS | U+FEFF + `# Courses` -> a title; U+FEFF + `::notee{v=2}` -> the marker is seen
+BLOCKS | `a\rb\r\nc\nd` -> four lines a, b, c, d
+TABLES | `| A | B |⏎|---|---|⏎| 1 | 2 |` -> a 2-column table
+TABLES | `A | B⏎--- | ---⏎1 | 2` -> a table (outer pipes optional)
+TABLES | `| A | B |⏎|---|---|---|` -> one paragraph of two lines (cell counts differ), with an editor hint
+TABLES | a table, then `Café | 6.50 |` -> one more row
+TABLES | a table, a blank line, then `| Café | 6.50 |` -> the paragraph « | Café | 6.50 | », with the hint « ligne de tableau séparée du tableau par une ligne vide »
+TABLES | a table, then `| Ne pas oublier les sacs` -> one more row (GFM)
+TABLES | a table, then `> Ne pas oublier` -> the table, then a quote
+TABLES | `| A |⏎|—-|⏎| 1 |` -> a table (an em dash counts as a dash)
+TABLES | `Table: courses` and `Table : courses` and `TABLE: Courses (€)` directly above a header -> a table named courses
+TABLES | `Table: courses⏎⏎| A |⏎|---|` -> a paragraph, an unnamed table, an editor hint
+TABLES | a short row -> empty cells added; a long row -> extra cells dropped
+TABLES | `\|` in a cell -> a pipe; `\=x` at the start of a cell -> the text « =x »
+QUOTES | `> a⏎> b` -> one quote card with two lines; `> a⏎| b` -> the quote « a », then the paragraph « | b »
+QUOTES | `| citation` and `| a | b |` with no delimiter row -> paragraphs as typed
+QUOTES | `> [!tip]⏎> Prendre les sacs.` -> a Tip callout; `> [!TIP]` the same
+QUOTES | `> [!foo]⏎> x` -> drawn as a note callout
+QUOTES | `> [!note]- Plié` -> a callout titled « Plié », not folded
+LISTS | `- a⏎  - b` -> b is a child of a
+LISTS | `+ de 50 personnes : salle B` -> a paragraph
+LISTS | `2026. Une année` and `-5 € de réduc` -> paragraphs
+LISTS | `1) Acheter` and `* Pain` -> list items (pasted Markdown)
+LISTS | `- [ ] pain`, `- [x] fait`, `- [X] fait` -> boxes, the last two ticked
+LISTS | `- [` + U+00A0 + `] pain` and `-` + U+00A0 + `pain` -> an unticked box, an item
+LISTS | 9 levels of nested items -> the 9th shows at level 8
+LISTS | `Texte⏎- a` -> a paragraph, then a list
+LISTS | `- Installer :⏎  ```bash⏎  npm install⏎  ```⏎- Lancer` -> two items; the indented lines continue the first item as text (items hold inline content only, N16)
+MEDIA | `![a](a.jpg)⏎![b](b.jpg)` and `![a](a.jpg) ![b](b.jpg)` -> one gallery each
+MEDIA | `![son](x.M4A)` -> an audio player; `![t](x.pdf)` -> a file chip
+MEDIA | `![a](a.jpg){width=50%}` -> a picture with a warning dot; the {…} is kept
+MEDIA | `![a](absent.jpg)` on a device without the file -> « fichier absent de cet appareil » and « a »
+INLINE | `**gras** *ital* ***les deux*** ~~barré~~` -> strong, em, strong(em), del
+INLINE | `2*3*4`, `a**2 + b**2`, `*args`, `**kwargs` -> as typed
+INLINE | `nom_de_variable`, `__init__`, `_x_` -> as typed
+INLINE | `*a **b*** c` -> em(a strong(b)) c; `****x****` -> as typed
+INLINE | `**gras *ital** fin*` -> strong(gras *ital) fin*
+INLINE | `Fraises (*) et cerises (*) : bio` -> as typed
+INLINE | `:red[avant midi]` -> red text; `:red[**gras** :blue[bleu]]` -> red holding bold and blue
+INLINE | `Note:red[x]`, `10:30`, `:smile:`, `a::b[1]`, `:-)` -> as typed
+INLINE | `<red::urgent>`, `Map<K::V>`, `a < b` -> as typed
+INLINE | `:foo[texte]` -> « texte » with a dotted underline
+INLINE | `:red[a ${b]} c]` -> red label holding a #SYNTAX chip, then « c »
+INLINE | `[le site](https://example.com/h)` -> a link; `[voir](a b)` -> as typed
+INLINE | `[x](https://ex.com/a_(b))` -> a link to https://ex.com/a_(b)
+INLINE | `(voir https://example.com/horaires)` -> a link to https://example.com/horaires
+INLINE | `«https://example.com»`, `“https://example.com”`, `'https://example.com'` -> links to https://example.com
+INLINE | `https://ex.com/a?b=1.` -> a link without the final « . »
+INLINE | `Voir https://ex.com/a_b*c*d_e et https://ex.com/x_(y)` -> two links, no emphasis
+INLINE | `jean_paul@example.com ou prenom.nom@ex.fr` -> as typed
+INLINE | `a -> b` -> shows « a → b »; `a->b`, `-->`, `<-`, `=>` -> as typed
+INLINE | `` `code` `` -> code; `` `a`` `` -> as typed
+INLINE | `\$budget`, `\:red[x]`, `\*x\*` -> « $budget », « :red[x] », « *x* »
+INLINE | `5$, $5, 5 $, US$ 10 et 12,50 €` -> as typed
+INLINE | `il reste $reste.` -> the value, then « . »
+INLINE | `$Budget` with a field budget -> its value (case ignored)
+INLINE | `$inconnu` -> a red chip « inconnu ? »
+INLINE | `{a, b}`, `Un { seul, puis } seul` -> as typed
+INLINE | `Super :-) et ;) et :) et :D et <3 et :smile:` -> as typed
+INLINE | `#courses #samedi et C# et F#`, `Le 03/11/2026 à 10:30, soit 2026-11-03T10:30`, `50% de 3*4 et a/b et x | y` -> as typed
+INLINE | `#tag en début de ligne⏎10:30 rendez-vous⏎1.5 kg de farine⏎2026. Une année⏎-5 € de réduc` -> one paragraph of five lines
+FIELDS | `::var[Lieu]{lieu=l'école}` -> a text field « l'école »
+FIELDS | `::var[Lien]{url=https://ex.com/?id=3}` -> a text field
+FIELDS | `::var[Nom]{nom=”Jean Paul”}`, `{nom=“Jean Paul“}`, `{nom="Jean Paul”}`, `{nom=«Jean Paul»}` -> a text field « Jean Paul »
+FIELDS | `::var[Nom]{nom=Jean Paul}` -> a field « Jean » with the warning « Paul ignoré : écrire "Jean Paul" »
+FIELDS | `::var[Nom]{nom=}` -> an empty text field; `{nom= prenom=Jean}` -> an empty nom and a setting prenom
+FIELDS | `::var[Code postal]{cp=06000}`, `{tel=0612345678}` -> text fields; `{r=0}`, `{p=0,5}` -> number fields
+FIELDS | `::var[Budget (€)]{budget=12,50}` -> a number field showing 12,50
+FIELDS | `::var[Fait]{fait=True}` -> a yes/no field
+FIELDS | `::var[Code]{c="80"}` -> a text field
+FIELDS | `::var[RDV]{rdv=2026-11-03}`, `{h=10:30}`, `{tva=20%}` -> text fields, forever
+FIELDS | `::var[Dossier]{d=D:\}` and `{d=C:\Users\Moi}` -> text fields « D:\ », « C:\Users\Moi »
+FIELDS | `::var[Dossier]{d="D:\"}` -> a red card « guillemet jamais fermé »
+FIELDS | `::var[Taille]{t="1 L" options="0,5 L","1 L","1,5 L"}` -> a choice of three items
+FIELDS | `::var[Magasin]{m=marché options=marché,l'épicerie}` -> a choice of two items
+FIELDS | `::var[Nom]{nom="Jean"Paul}` -> a red card « guillemets au milieu de la valeur de nom »
+FIELDS | `::var[Prix]{p=1 200}` and `{tel=06 12 34 56 78}` -> red cards that name the cause
+FIELDS | `::var-edit[Reste]{reste=${budget - 5}}` -> read-only, with a warning dot
+FIELDS | `::var{options=a,b m=a}` -> a field named options, with a warning
+FIELDS | `::var[Budget]{` + U+00A0 + `budget=80}` -> a number field
+FIELDS | `::var[M]{m=x options=a,b}` -> a choice showing x with the warning « pas dans la liste »
+WRITE | `{budget=80}` + 95 -> `{budget=95}`; the editor's cursor does not move
+WRITE | `{budget=12,50}` + 13.5 -> `{budget=13,5}`; `{budget=12.50}` + 13,5 -> `{budget=13.5}`
+WRITE | `{budget=80}` + an empty box -> nothing written; the box gets a red outline
+WRITE | `::var-edit-int[N]{n=4}` + 4,5 -> nothing written
+WRITE | `{nom=Paul}` + 80 -> `{nom="80"}`; `{cp=06000}` + 63000 -> `{cp="63000"}`
+WRITE | `{nom=“Jean Paul”}` + Marie -> `{nom=“Marie”}`; `{nom=Paul}` + Jean Paul -> `{nom="Jean Paul"}`
+WRITE | `{nom=«Jean»}` + `a»}b` -> `{nom=«a\»}b»}`; `{d=x}` + `D:\` -> `{d="D:\\"}`
+WRITE | `{a="x"}` + « 12 rue X⏎63000 Clermont » -> `{a="12 rue X 63000 Clermont"}`
+WRITE | `{r=${a}}` + 5 -> nothing written
+WRITE | each of NoteDataLossTest.kt:26's 15 inputs, `$abc`, `${x}`, `a } b`, `a”}b`, `a»}b`, `D:\`, `l'école`, `a=b`, `n= m=1` and a backtick, through a text field, from bare, "…", “…”, «…» and -str values -> reads back the same text, as text (25 inputs, 125 cases)
+WRITE | `- [ ] pain` tapped -> `- [x] pain`; `- [X] fait` tapped -> `- [ ] fait`
+WRITE | `# Courses\r\n::var[Budget]{budget=80}\r\n- [ ] pain\r\n` + 95 -> `# Courses\r\n::var[Budget]{budget=95}\r\n- [ ] pain\r\n`
+WRITE | a note holding `::foo[…]{…}` and `:::bar` from a newer version, then a box ticked -> every byte except the box's is identical
+WRITE | a note starting with U+FEFF, then a field written -> the BOM is still there
+FORMULAS | the reference table -> totals 2,40, 6,50, 6,30; `${sum(courses.total)}` -> 15,20; reste -> 64,80; `${reste / 3}` -> 21,60
+FORMULAS | a Prix cell `1,20` -> a number; `=qté * prix` -> 2,40
+FORMULAS | a Prix cell `1.20 €` -> the total cell shows #TYPE « 1.20 € n'est pas un nombre : mettre € dans l'en-tête »
+FORMULAS | an empty Prix cell -> its total is empty, and `sum(courses.total)` skips it
+FORMULAS | headers `Poste | 2025 | 2026 | Écart` -> names poste, _2025, _2026, écart; `=2026 - 2025` -> 1 with the hint « la colonne s'écrit _2025 »
+FORMULAS | headers `Prix (HT) | Prix (TTC)` -> names prix_ht and prix_ttc; two `Prix` headers -> the second gets a warning and no name
+FORMULAS | headers `Or`, `Not`, `%`, `€` -> a warning on each and no name
+FORMULAS | `| **Total** | =sum(t.prix) |` in table t's Prix column -> a footer: it shows the sum and is not in t.prix
+FORMULAS | a Part column `=prix / sum(t.prix)` with prices 2 and 6 and that footer -> 0,25, 0,75; the footer shows 8
+FORMULAS | `${round(total * 1,2)}`, `${max([1,5, 2])}`, a graph line `x: [8,12,16]` -> #SYNTAX « virgule décimale ? » (the graph clause holds from M1, the formula clauses from M4)
+FORMULAS | `${if(nb == 0, 0, total / nb)}` with nb = 0 -> 0; `${nb != 0 and total / nb > 1}` -> false
+FORMULAS | `${$budget * 2}` with budget 80 -> 160; a graph line `y: $courses.total` -> the column
+FORMULAS | `${-2^2}` -> -4; `${2^3^2}` -> 512; `${1/0}` -> #DIV/0
+FORMULAS | fields `a=${b + 1}` and `b=${a + 1}` -> #CYCLE on both
+FORMULAS | 3000 nested parentheses, 3000 `not `, 3000 `[`, 3000 `2^` -> #SYNTAX « trop imbriqué », no crash
+FORMULAS | a chain of 10,000 fields each reading the previous one -> computed, no crash
+FORMULAS | `${if(fait, "}", "")}` and `${if(fait, «}», “x”)}` -> one formula each
+FORMULAS | `${if(fait, ”oui”, ”non”)}` -> oui or non
+FORMULAS | `${SUM(courses.total)}`, `${TRUE}` -> 15,20, yes
+FORMULAS | `${meteo.rain["1h"]}`, `${x["current-weather"]}` -> the values of those keys
+FORMULAS | `repos.stargazers_count` on a list of objects -> the list of that key
+FORMULAS | values 0.055, 11.4, 45.7797, 1/3, 0.1+0.2, 1200, 2.1*3 -> 0,055, 11,40, 45,7797, 0,33, 0,30, 1200, 6,30
+FORMULAS | `${round(2/3, 3)}` -> 0,667
+FORMULAS | a second `::var{budget=…}` -> an error chip on the second one
+FORMULAS | `${unknownfn(1)}` -> #NOM?
+API | `GET https://api.github.com${chemin}` -> an error card « GET https://<site>/… attendu »; no request
+API | `GET https://api.github.com@evil.example/user` -> the same error card
+API | `GET https://api.example.com:8443/v1` -> accepted, host api.example.com
+API | `GET http://example.com/` -> the card « https seulement »
+API | `GET https://api.example.com/v1/items?$top=10&$filter=x` -> sent as typed
+API | `?q=${champ}` with champ = `{{github}}` -> the URL holds %7B%7Bgithub%7D%7D, never the key
+API | a header `X-Ville: ${v}` with v holding a line break -> an error card; no request
+API | `{{github}}` bound to api.github.com, used against api.example.com -> the card « clé github liée à api.github.com »; no request
+API | `{{github}}` with no key on this device -> « clé github à saisir sur cet appareil »
+API | ```` ```api Météo Clermont ```` -> the card « nom attendu »
+API | `?ville=$ville` where ville is a field -> sent as typed; the editor hints « écrire ${ville} »
+API | a JSON answer nested 100 levels -> the card « réponse trop imbriquée »
+API | `$meteo.current.temperature_2m` before any fetch -> « … »
+PERF | a 5000-line note -> parsed in under 50 ms on desktop (M1's test)
+PERF | each block pattern of final.out (never-closed fences and :::, pairs, mismatches, stray closers, nesting) at 4x the lines -> under 4.5x the time
+PERF | each inline pattern of draft_timing.out and break2.out §13 (`[a](`, `${`, `:a[`, `**`, `{“` …) at 2x the length -> under 2.5x the time
+PREV1 | `@var-edit-str{"Budget";budget="80"}`, `@var{"Budget"; budget = 80}` and `@var-ro{"Reste"; reste = budget - 5}`, each alone in a note -> a paragraph as typed: no field, no hint, no card
+PREV1 | `@var-edit-str{"Age";age="42"⏎# Après` (never closed) -> the paragraph « @var-edit-str{"Age";age="42" », then the title « Après »; no card
+PREV1 | `@media-img{"plage.jpg"}`, `@media{"x"}` and `@media-xyz{"a"}`, each alone in a note -> a paragraph as typed: no picture, no hint, no card
+PREV1 | `@graph-xy{"Temps"; "Paris" = "h"=[1, 2] & "°C"=[10, 12]}`, the same over two lines, and `@graph{"Temps"}`, each alone in a note -> one paragraph as typed: no graph, no card
+PREV1 | `à finir <red::avant midi> vite` -> as typed, no colour (with test 79)
+PREV1 | `| Ne jamais faire les courses le ventre vide.` alone, and `texte⏎| suite` -> a paragraph as typed, and one paragraph of two lines (with tests 53 and 54)
+PREV1 | `::var[Nom]{nom="a%22b%7D"}` -> a text field « a%22b%7D »: no percent escape is decoded
+PREV1 | a note holding the inputs of 175 to 181 and `- [ ] pain`, then the box ticked -> every byte except the box's is identical: nothing is converted
+GRAPHS | ```` ```graph-line Températures⏎x: [8, 12, 16]⏎y: [10, 14, 12]⏎``` ```` -> a line graph titled « Températures »: one series, points (8, 10), (12, 14) and (16, 12)
+GRAPHS | ```` ```graph Temps⏎x: [1, 2, 3]⏎y: [10, 12, 11]⏎y: [8, 9, -1.5]⏎``` ```` -> a line graph titled « Temps » with two series in two colours (`graph` alone is graph-line)
+GRAPHS | ```` ```graph-line Semaine⏎x: ["lun", “mar”, «mer»]⏎y: [3, 5, 4]⏎``` ```` -> three points at equal steps, labelled lun, mar and mer
+GRAPHS | (M1 to M3) ```` ```graph-line T⏎x: [1, 2]⏎y: courses.total⏎``` ```` -> the box titled « T » with the chip « liste attendue, comme [8, 12, 16] »; from M4, in a note with the reference table, the column (test 145); alone, the chip #NOM? « courses ? »
+GRAPHS | ```` ```graph-line T⏎x: [1, 2]⏎y: [10, 14⏎``` ````, and the same with `y: [10, "a"]` -> the box titled « T » with the #SYNTAX chip « [ jamais fermé », then with the #TYPE chip « a n'est pas un nombre »; never an empty pane
+GRAPHS | ```` ```graph-line Vide⏎``` ```` -> the box titled « Vide » with the chips « aucune ligne x: » and « aucune ligne y: »
+GRAPHS | (M1 to M4) ```` ```graph-bar Dépenses⏎x: ["Pâtes", "Café"]⏎y: [2.4, 6.5]⏎``` ```` -> drawn by the line renderer: two points labelled Pâtes and Café, joined by a line, under the title « Dépenses »; from M5, bars (test 18)
+GRAPHS | (M1 to M4) ```` ```graph-pie Parts⏎y: [1, 2]⏎``` ```` -> a code block, shown as typed, with the hint « composant Notee inconnu (version plus récente ?) »; from M5, a pie
