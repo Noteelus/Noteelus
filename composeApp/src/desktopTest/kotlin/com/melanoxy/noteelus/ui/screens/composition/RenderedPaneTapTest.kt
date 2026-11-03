@@ -21,9 +21,15 @@ class RenderedPaneTapTest {
 
     // The addresses the pane asked the platform to open
     private val opened = CopyOnWriteArrayList<String>()
+
+    // When true the platform throws, as Desktop.browse does for an address java.net.URI cannot read
+    @Volatile
+    private var platformCannotOpen = false
+
     private val platformUriHandler = object : UriHandler {
         override fun openUri(uri: String) {
             opened += uri
+            if (platformCannotOpen) throw IllegalStateException("Cannot open $uri")
         }
     }
 
@@ -70,6 +76,19 @@ class RenderedPaneTapTest {
         scene.clickAt(paragraph.left + paragraph.width / 3, paragraph.center.y)
 
         app.waitUntil("the address is opened") { opened.toList() == listOf("https://example.com/doc") }
+    }
+
+    @Test
+    fun tappingALinkThePlatformCannotOpenDoesNothing() = runBlocking {
+        platformCannotOpen = true
+        openNote("Read [the doc](https://example.com/doc) first")
+        app.waitUntil("the paragraph is drawn") { scene.texts.any { it.first == "Read the doc first" } }
+        val paragraph = scene.texts.first { it.first == "Read the doc first" }.second
+
+        // A tap that throws would come out of here
+        scene.clickAt(paragraph.left + paragraph.width / 3, paragraph.center.y)
+
+        app.waitUntil("the platform is asked") { opened.toList() == listOf("https://example.com/doc") }
     }
 
     @Test
