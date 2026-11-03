@@ -1,9 +1,14 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -430,5 +435,90 @@ class RenderedPaneTest {
 
         app.ui { app.openVariable!!.uiState.onValueChange("43") }
         app.waitForEditorText("x\n\n@var-edit-str{\"Age\";age=\"43\"}")
+    }
+
+    // ---- STYLES INSIDE A PART ----
+
+    // The styles of a text, in a few words each: what they cover, and what they do
+    private fun AnnotatedString.styles(): List<String> =
+        spanStyles.map { range ->
+            val style = range.item
+            val what = listOfNotNull(
+                style.fontWeight?.let { "weight ${it.weight}" },
+                style.fontStyle?.let { "style $it" },
+                style.textDecoration?.let { "decoration $it" },
+                style.fontFamily?.let { "font $it" },
+                style.color.takeIf { it.isSpecified }?.let { "color $it" },
+            )
+            "'${text.substring(range.start, range.end)}' ${what.joinToString()}"
+        } + getLinkAnnotations(0, length).map { range ->
+            val link = range.item as LinkAnnotation.Url
+            "'${text.substring(range.start, range.end)}' link ${link.url} styled ${link.styles?.style != null}"
+        }
+
+    @Test
+    fun aParagraphShowsItsMarksAsStyles() = runBlocking {
+        openNote("**Bold**, *italic*, ~~gone~~, `code`, <red::hot> and [the doc](https://example.com/doc)")
+
+        assertPaneShows("text 'Bold, italic, gone, code, hot and the doc'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(
+            listOf(
+                "'Bold' weight 700",
+                "'italic' style Italic",
+                "'gone' decoration TextDecoration.LineThrough",
+                "'code' font FontFamily.Monospace",
+                "'hot' color $PhoenixRedColor",
+                "'the doc' link https://example.com/doc styled true",
+            ),
+            text.styles()
+        )
+    }
+
+    @Test
+    fun aTitleAndAQuoteShowTheirMarksAsStyles() = runBlocking {
+        openNote("# Hi *there*\n| a <blue::cold> quote")
+
+        assertPaneShows("title BIG_TITLE 'Hi there'", "quote 'a cold quote'")
+        assertEquals(listOf("'there' style Italic"), app.renderedItems.filterIsInstance<CompositionItem.Title>().single().uiState.title.styles())
+        assertEquals(listOf("'cold' color $ElectricBlueColor"), app.renderedItems.filterIsInstance<CompositionItem.Quote>().single().quote.styles())
+    }
+
+    @Test
+    fun aBareAddressInAParagraphIsALink() = runBlocking {
+        openNote("Voir https://example.com/horaires ; et/ou le 03/11/2026.")
+
+        assertPaneShows("text 'Voir https://example.com/horaires ; et/ou le 03/11/2026.'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(listOf("'https://example.com/horaires' link https://example.com/horaires styled true"), text.styles())
+    }
+
+    @Test
+    fun aMarkInAQuoteDoesNotRunOverAnEmptyLineOfTheQuote() = runBlocking {
+        openNote("| *a\n|\n| b*")
+
+        assertPaneShows("quote '*a\n\nb*'")
+    }
+
+    @Test
+    fun anUnclosedMarkInAParagraphStaysAsTyped() = runBlocking {
+        openNote("**a and `b\n\nnext **one**")
+
+        assertPaneShows("text '**a and `b'", "text 'next one'")
+    }
+
+    @Test
+    fun anArrowAtTheStartOfALineIsShownAsOne() = runBlocking {
+        openNote("-> this is a symbol - > but this is not\na -> b")
+
+        assertPaneShows("text '→ this is a symbol - > but this is not\na -> b'")
+    }
+
+    @Test
+    fun tagsAndTablesStayAsTyped() = runBlocking {
+        openNote("@foo-x{\"*a*\"}\n\n| **a** |\n|---|")
+
+        assertPaneShows("text '@foo-x{\"*a*\"}'", "text '| **a** |\n|---|'")
+        app.renderedItems.filterIsInstance<CompositionItem.Text>().forEach { assertEquals(emptyList(), it.text.styles()) }
     }
 }

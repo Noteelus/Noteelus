@@ -158,7 +158,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Title -> CompositionItem.Title(
                         key = key, uiState = NoteeTitleUiState(
-                            title = AnnotatedString(block.text),
+                            title = noteeStyledText(block.text),
                             // #### and more take the smallest size there is
                             size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
                         )
@@ -166,7 +166,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Divider -> CompositionItem.Divider(key = key)
 
-                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = AnnotatedString(block.text))
+                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
 
                     is NoteeBlock.Tag -> resolveTagToCompositionItem(
                         bufferId = bufferId,
@@ -183,8 +183,10 @@ class CompositionViewModel(
                         key = key, language = block.language, code = AnnotatedString(block.code)
                     )
 
+                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
+
                     // A table is shown as typed until tables come with M3
-                    is NoteeBlock.Table, is NoteeBlock.ItemList, is NoteeBlock.Paragraph, is NoteeBlock.Blank -> CompositionItem.Text(
+                    is NoteeBlock.Table, is NoteeBlock.ItemList, is NoteeBlock.Blank -> CompositionItem.Text(
                         key = key, text = AnnotatedString(raw)
                     )
 
