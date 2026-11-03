@@ -329,7 +329,8 @@ private val variableTagPattern =
     """([^{]*\{\s*("[^"]*"|[^;]*?)\s*;\s*([^=;"]*?)\s*=\s*)("[^"]*"|[^;}]*)([\s\S]*)""".toRegex()
 
 // The tag ends at the first } and the value at the next ", so neither can be in the text as is.
-// Percent escapes need no change to the patterns, and leave older values alone
+// Percent escapes need no change to the patterns. An older value reads as before, unless it holds
+// %22, %7D or %25
 private fun String.escapeVariableValue(): String =
     replace("%", "%25").replace("\"", "%22").replace("}", "%7D")
 
