@@ -110,25 +110,30 @@ class Prettify {
     internal fun sourceDecorator(options: Map<String?, Any?>): CreateSimpleLexer {
         val shortcutStylePatterns: MutableList<StylePattern> = ArrayList()
         val fallthroughStylePatterns: MutableList<StylePattern> = ArrayList()
+        // The loops that read a string, a block comment or a regex literal are possessive (*+, ++):
+        // they never give back what they took, so a token of any length is read without going one
+        // call deeper on the stack for each character. Greedy, they overflowed it from about 1,000
+        // characters on a JVM thread of 1 MB, and from 285 on a Kotlin/Native thread of 512 KB, the
+        // size iOS gives, where a stack overflow cannot be caught
         if (Util.getVariableValueAsBoolean(options["tripleQuotedStrings"])) {
             // '''multi-line-string''', 'single-line-string', and double-quoted
             shortcutStylePatterns.new(
                 tokenStyle = PR_STRING,
-                regExp = Regex("^(?:'''(?:[^'\\\\]|\\\\[\\s\\S]|'{1,2}(?=[^']))*(?:'''|$)|\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"{1,2}(?=[^\"]))*(?:\"\"\"|$)|'(?:[^\\\\']|\\\\[\\s\\S])*(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*(?:\"|$))"),
+                regExp = Regex("^(?:'''(?:[^'\\\\]|\\\\[\\s\\S]|'{1,2}(?=[^']))*+(?:'''|$)|\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"{1,2}(?=[^\"]))*+(?:\"\"\"|$)|'(?:[^\\\\']|\\\\[\\s\\S])*+(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*+(?:\"|$))"),
                 shortcutChars = null
             )
         } else if (Util.getVariableValueAsBoolean(options["multiLineStrings"])) {
             // 'multi-line-string', "multi-line-string"
             shortcutStylePatterns.new(
                 PR_STRING,
-                Regex("^(?:'(?:[^\\\\']|\\\\[\\s\\S])*(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*(?:\"|$)|`(?:[^\\\\`]|\\\\[\\s\\S])*(?:`|$))"),
+                Regex("^(?:'(?:[^\\\\']|\\\\[\\s\\S])*+(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*+(?:\"|$)|`(?:[^\\\\`]|\\\\[\\s\\S])*+(?:`|$))"),
                 null
             )
         } else {
             // 'single-line-string', "single-line-string"
             shortcutStylePatterns.new(
                 PR_STRING,
-                Regex("^(?:'(?:[^\\\\'\r\n]|\\\\.)*(?:'|$)|\"(?:[^\\\\\"\r\n]|\\\\.)*(?:\"|$))"),
+                Regex("^(?:'(?:[^\\\\'\r\n]|\\\\.)*+(?:'|$)|\"(?:[^\\\\\"\r\n]|\\\\.)*+(?:\"|$))"),
                 null
             )
         }
@@ -136,7 +141,7 @@ class Prettify {
             // verbatim-string-literal production from the C# grammar.  See issue 93.
             fallthroughStylePatterns.new(
                 PR_STRING,
-                Regex("^@\"(?:[^\"]|\"\")*(?:\"|$)"),
+                Regex("^@\"(?:[^\"]|\"\")*+(?:\"|$)"),
                 null
             )
         }
@@ -146,7 +151,7 @@ class Prettify {
                 if (hc is Int && hc > 1) {  // multiline hash comments
                     shortcutStylePatterns.new(
                         PR_COMMENT,
-                        Regex("^#(?:##(?:[^#]|#(?!##))*(?:###|$)|.*)"),
+                        Regex("^#(?:##(?:[^#]|#(?!##))*+(?:###|$)|.*)"),
                         null
                     )
                 } else {
@@ -207,7 +212,7 @@ class Prettify {
                         + "(?:[^/\\x5B\\x5C" + regexExcls + "]" // escape sequences (\x5C),
                         + "|\\x5C" + regexAny // or non-nesting character sets (\x5B\x5D);
                         + "|\\x5B(?:[^\\x5C\\x5D" + regexExcls + "]"
-                        + "|\\x5C" + regexAny + ")*(?:\\x5D|$))+" // finally closed by a /.
+                        + "|\\x5C" + regexAny + ")*+(?:\\x5D|$))++" // finally closed by a /.
                         + "/")
             fallthroughStylePatterns.new(
                 "lang-regex",
