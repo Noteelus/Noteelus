@@ -75,7 +75,7 @@ fun NoteeGraph(
                 var maxYLabelWidth = 0f
                 yAxis.ticks.forEach { y ->
                     val yLabel = textMeasurer.measure(
-                        text = "${graphTickLabel(y)}$yUnitLabel",
+                        text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
                     )
                     maxYLabelWidth = maxOf(maxYLabelWidth, yLabel.size.width.toFloat())
@@ -84,7 +84,7 @@ fun NoteeGraph(
                 var maxXLabelHeight = 0f
                 xAxis.ticks.forEach { x ->
                     val xLabel = textMeasurer.measure(
-                        text = "${graphTickLabel(x)}$xUnitLabel",
+                        text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
                     )
                     maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
@@ -200,7 +200,7 @@ private fun DrawScope.drawGridLines(
 
         // X-axis labels
         val xLabel = textMeasurer.measure(
-            text = "${graphTickLabel(x)}$xUnitLabel",
+            text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         drawText(
@@ -225,7 +225,7 @@ private fun DrawScope.drawGridLines(
 
         // Y-axis labels
         val yLabel = textMeasurer.measure(
-            text = "${graphTickLabel(y)}$yUnitLabel",
+            text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
         )
         drawText(
