@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
@@ -157,7 +158,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Title -> CompositionItem.Title(
                         key = key, uiState = NoteeTitleUiState(
-                            title = block.text,
+                            title = AnnotatedString(block.text),
                             // #### and more take the smallest size there is
                             size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
                         )
@@ -165,7 +166,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Divider -> CompositionItem.Divider(key = key)
 
-                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = block.text)
+                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = AnnotatedString(block.text))
 
                     is NoteeBlock.Tag -> resolveTagToCompositionItem(
                         bufferId = bufferId,
@@ -179,12 +180,12 @@ class CompositionViewModel(
                     )
 
                     is NoteeBlock.Code -> CompositionItem.Code(
-                        key = key, language = block.language, code = block.code
+                        key = key, language = block.language, code = AnnotatedString(block.code)
                     )
 
                     // A table is shown as typed until tables come with M3
                     is NoteeBlock.Table, is NoteeBlock.Paragraph, is NoteeBlock.Blank -> CompositionItem.Text(
-                        key = key, text = raw
+                        key = key, text = AnnotatedString(raw)
                     )
 
                 }
@@ -245,7 +246,7 @@ class CompositionViewModel(
             }
 
             else -> CompositionItem.Text(
-                key = key, text = input
+                key = key, text = AnnotatedString(input)
             )
 
         }

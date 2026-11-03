@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
@@ -17,7 +18,7 @@ sealed class CompositionItem {
 
     data class Quote(
         override val key: String,
-        val quote: String // todo to annotatedString later
+        val quote: AnnotatedString
     ) : CompositionItem ()
 
     data class Divider(
@@ -26,7 +27,7 @@ sealed class CompositionItem {
 
     data class Text(
         override val key: String,
-        val text: String // todo to annotatedString later
+        val text: AnnotatedString
     ) : CompositionItem ()
 
     data class Graph(
@@ -43,7 +44,7 @@ sealed class CompositionItem {
     data class Code(
         override val key: String,
         val language: String,
-        val code: String
+        val code: AnnotatedString
     ) : CompositionItem ()
 
     // A part of the note that could not be shown: its text as typed, and why in a few words
