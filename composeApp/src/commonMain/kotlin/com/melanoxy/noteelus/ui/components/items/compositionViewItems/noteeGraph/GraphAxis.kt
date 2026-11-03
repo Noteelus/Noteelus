@@ -83,6 +83,11 @@ internal fun graphTickLabel(tick: Double, step: Double): String {
     return sign + digits.dropLast(decimals) + if (decimals > 0) "." + digits.takeLast(decimals) else ""
 }
 
+// Every how many ticks the x axis writes a label: each tick while the labels fit side by side, every
+// other one or fewer when they would run into each other
+internal fun graphLabelEvery(tickGap: Float, labelWidth: Float): Int =
+    ceil(labelWidth / tickGap).toInt().coerceAtLeast(1)
+
 private fun niceNumber(range: Double, round: Boolean): Double {
     val exponent = floor(log10(range)).toInt()
     val fraction = range / (10.0.pow(exponent))
