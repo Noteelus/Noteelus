@@ -2,11 +2,13 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,11 +21,17 @@ private const val EDITOR_FIRST_LINE_Y = 38f
 class NoteTextFieldTest {
 
     private val app = EditorTestApp()
+
+    // The texts the field sent, to know that a key did reach it
+    private val sentByTheField = CopyOnWriteArrayList<String>()
     private val screen = TestScene {
         CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
             EditorScreen(
                 editorUiState = app.editorViewModel.editorUiState,
-                onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
+                onEditorTextFieldValueChange = { bufferId, textFieldValue ->
+                    sentByTheField += textFieldValue.text
+                    app.editorViewModel.onEditorTextFieldValueChange(bufferId, textFieldValue)
+                },
                 onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
             )
         }
@@ -48,9 +56,7 @@ class NoteTextFieldTest {
         app.settle()
 
         screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
-        app.waitUntil("the click put the cursor in the text, so the field has the focus") {
-            app.cursor == "beta text".length
-        }
+        waitForTheFieldToHaveTheFocus("beta text")
 
         screen.pressKey(Key.Z, withCommandKey = true)
         app.settle()
@@ -69,7 +75,7 @@ class NoteTextFieldTest {
         app.waitForEditorText("alpha text")
         app.settle()
         screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
-        app.waitUntil("the field has the focus") { app.cursor == "alpha text".length }
+        waitForTheFieldToHaveTheFocus("alpha text")
 
         delay(5_600)
         app.type("alpha text, edited")
@@ -88,13 +94,16 @@ class NoteTextFieldTest {
         app.waitForTabs(2)
         app.settle()
         screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
-        app.waitUntil("the field has the focus") { app.cursor == "alpha text".length }
+        // Frozen sooner, the key could meet a field still showing the cursor before the click
+        waitForTheFieldToHaveTheFocus("alpha text")
 
         app.ui { screen.isFrozen = true }
         app.ui { app.clickTab(1) }
         app.waitForEditorText("beta")
         app.settle()
+        sentByTheField.clear()
         screen.pressKey(Key.DirectionLeft) // sends the text of the first note back, with a new cursor
+        assertEquals(listOf("alpha text"), sentByTheField, "The key never reached the old field")
         app.settle()
         app.ui { screen.isFrozen = false }
         app.settle()
@@ -121,5 +130,12 @@ class NoteTextFieldTest {
         app.settle()
         screen.pressKey(Key.DirectionLeft)
         app.waitUntil("the field still has the focus") { app.cursor == "draft".length - 2 }
+    }
+
+    // The click put the cursor after the text: the state has it at once, the field once composed
+    private suspend fun waitForTheFieldToHaveTheFocus(text: String) {
+        app.waitUntil("the field has the focus, with the cursor after '$text'") {
+            screen.focusedFieldSelection == TextRange(text.length)
+        }
     }
 }

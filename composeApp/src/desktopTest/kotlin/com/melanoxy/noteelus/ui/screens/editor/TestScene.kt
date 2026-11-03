@@ -13,6 +13,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.Dispatchers
 import javax.swing.SwingUtilities
@@ -79,6 +83,26 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         SwingUtilities.invokeAndWait {
             scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), button = PointerButton.Primary)
         }
+    }
+
+    // The cursor of the text field that has the focus, as the field was last composed: the state
+    // it shows can already be ahead of it
+    val focusedFieldSelection: TextRange?
+        get() {
+            var selection: TextRange? = null
+            SwingUtilities.invokeAndWait {
+                selection = scene.semanticsOwners.firstNotNullOfOrNull {
+                    focusedFieldSelection(it.unmergedRootSemanticsNode)
+                }
+            }
+            return selection
+        }
+
+    private fun focusedFieldSelection(node: SemanticsNode): TextRange? {
+        if (node.config.getOrNull(SemanticsProperties.Focused) == true) {
+            node.config.getOrNull(SemanticsProperties.TextSelectionRange)?.let { return it }
+        }
+        return node.children.firstNotNullOfOrNull { focusedFieldSelection(it) }
     }
 
     fun pressKey(key: Key, withCommandKey: Boolean = false) {
