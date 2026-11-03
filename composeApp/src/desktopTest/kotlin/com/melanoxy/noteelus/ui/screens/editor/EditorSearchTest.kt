@@ -1,0 +1,399 @@
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// An index error in here would come out of app.ui and fail the test
+class EditorSearchTest {
+
+    private val app = EditorTestApp()
+    private val replaceFailed: List<NativeText> =
+        listOf(NativeText.ResourceText(Res.string.snackbar_editor_replace_failed))
+
+    @AfterTest
+    fun closeApp() {
+        app.close()
+    }
+
+    private suspend fun openNote(text: String) {
+        val (folder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+    }
+
+    private suspend fun waitForCounter(counter: String) {
+        app.waitUntil("the counter shows '$counter', it shows '${app.searchCounter}'") {
+            app.searchCounter == counter
+        }
+    }
+
+    // ---- ARROWS ----
+
+    @Test
+    fun theArrowsDoNothingWithoutAQuery() = runBlocking {
+        openNote("some text")
+
+        app.ui {
+            app.clickNextMatch()
+            app.clickPreviousMatch()
+        }
+
+        assertEquals("some text", app.editorText)
+    }
+
+    @Test
+    fun theArrowsDoNothingWithoutAMatch() = runBlocking {
+        openNote("some text")
+        app.ui { app.search("nothing like it") }
+
+        app.ui {
+            app.clickNextMatch()
+            app.clickPreviousMatch()
+        }
+
+        assertEquals("some text", app.editorText)
+        waitForCounter("")
+    }
+
+    @Test
+    fun anArrowWithoutAMatchLeavesTheSearchUsable() = runBlocking {
+        openNote("some text")
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+
+        app.type("foo")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("QQ")
+    }
+
+    @Test
+    fun theArrowsWalkTheMatchesAndCycle() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+        assertEquals(TextRange(0, 3), app.selection)
+
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/3")
+        assertEquals(TextRange(4, 7), app.selection)
+
+        app.ui { app.clickPreviousMatch() }
+        app.ui { app.clickPreviousMatch() }
+        waitForCounter("3/3")
+        assertEquals(TextRange(8, 11), app.selection)
+    }
+
+    @Test
+    fun theArrowsStopAtTheEndsWithoutCycleSearch() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+
+        app.ui { app.clickPreviousMatch() }
+        waitForCounter("1/2")
+
+        app.ui { app.clickNextMatch() }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/2")
+    }
+
+    @Test
+    fun theArrowsWorkOnTheTextAsItIsNow() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("3/3")
+
+        app.type("foo")
+        app.ui { app.clickNextMatch() }
+
+        waitForCounter("1/1")
+        assertEquals(TextRange(0, 3), app.selection)
+    }
+
+    @Test
+    fun anArrowStaysInsideTheMatchesLeft() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+
+        app.type("foo")
+        app.ui { app.clickNextMatch() }
+
+        waitForCounter("1/1")
+    }
+
+    @Test
+    fun aRefinedQueryStartsFromItsFirstMatch() = runBlocking {
+        openNote("ab ac ab")
+        app.ui { app.search("a") }
+        app.ui { app.clickNextMatch() }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("3/3")
+
+        app.ui { app.search("ac") }
+
+        waitForCounter("1/1")
+        assertEquals(TextRange(3, 5), app.selection)
+    }
+
+    // ---- REPLACE ----
+
+    @Test
+    fun replaceTakesTheSelectedMatch() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo QQ foo")
+    }
+
+    @Test
+    fun replaceAfterARefinedQueryTakesItsMatch() = runBlocking {
+        openNote("ab ac ab")
+        app.ui { app.search("a") }
+        app.ui { app.clickNextMatch() }
+        app.ui { app.clickNextMatch() }
+
+        app.ui {
+            app.search("ac")
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("ab QQ ab")
+    }
+
+    @Test
+    fun replaceOnEditedTextTakesTheMatchWhereItIsNow() = runBlocking {
+        openNote("hello target")
+        app.ui { app.search("target") }
+
+        app.type("more words, hello target")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("more words, hello QQ")
+    }
+
+    @Test
+    fun replaceAfterTheSelectedMatchWentAwayChangesNothing() = runBlocking {
+        openNote("foo bar foo")
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/2")
+
+        app.type("foo")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        assertEquals("foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+        waitForCounter("1/1") // what is left can be seen, and replaced with a second click
+    }
+
+    @Test
+    fun replaceOnTextThatLostTheQueryChangesNothing() = runBlocking {
+        openNote("foo bar")
+        app.ui { app.search("foo") }
+
+        app.type("bar")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        assertEquals("bar", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun replaceOnAnotherNoteUsesItsOwnText() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "padding then foo", "Two" to "foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("padding then foo")
+        app.waitForTabs(2)
+        app.ui { app.search("foo") }
+        waitForCounter("1/1")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("foo")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("QQ")
+        app.waitForDatabaseText(notes[1].id, "QQ")
+        assertEquals("padding then foo", app.databaseText(notes[0].id))
+    }
+
+    @Test
+    fun replaceKeepsToTheSearchOptions() = runBlocking {
+        openNote("concat cat")
+        app.ui { app.toggleSearchOption(SearchOptionType.FULL_WORD) }
+        app.ui { app.search("cat") }
+        waitForCounter("1/1")
+
+        app.type("cat concat cat")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("QQ concat cat")
+    }
+
+    @Test
+    fun replaceWithAnEmptyFieldStaysARefusal() = runBlocking {
+        openNote("foo")
+        app.ui { app.search("foo") }
+
+        app.ui { app.clickReplace() }
+
+        assertEquals("foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun replaceWithAnEmptyQueryStaysARefusal() = runBlocking {
+        openNote("foo")
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        assertEquals("foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    // ---- REPLACE ALL ----
+
+    @Test
+    fun replaceAllOnEditedTextTakesTheMatchesWhereTheyAreNow() = runBlocking {
+        openNote("foo x foo")
+        app.ui { app.search("foo") }
+
+        app.type("a longer line with foo, then foo and foo")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplaceAll()
+        }
+
+        app.waitForEditorText("a longer line with QQ, then QQ and QQ")
+    }
+
+    @Test
+    fun replaceAllOnTextThatLostTheQueryChangesNothing() = runBlocking {
+        openNote("foo x foo")
+        app.ui { app.search("foo") }
+
+        app.type("nothing")
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplaceAll()
+        }
+
+        assertEquals("nothing", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun replaceAllWithAnEmptyFieldStaysARefusal() = runBlocking {
+        openNote("foo")
+        app.ui { app.search("foo") }
+
+        app.ui { app.clickReplaceAll() }
+
+        assertEquals("foo", app.editorText)
+        assertEquals(replaceFailed, app.noteeManager.snackbars)
+    }
+
+    @Test
+    fun aReplacementHoldingTheQueryIsNotReplacedAgain() = runBlocking {
+        openNote("a a")
+        app.ui { app.search("a") }
+
+        app.ui {
+            app.replaceBy("aa")
+            app.clickReplaceAll()
+        }
+
+        app.waitForEditorText("aa aa")
+    }
+
+    // ---- AFTER A REPLACE ----
+
+    @Test
+    fun aReplaceClearsTheSearch() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/2")
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("QQ foo")
+        waitForCounter("")
+    }
+
+    @Test
+    fun theArrowsWorkAfterAReplaceAll() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplaceAll()
+        }
+        app.waitForEditorText("QQ QQ")
+
+        app.ui {
+            app.clickNextMatch()
+            app.clickPreviousMatch()
+        }
+
+        assertEquals("QQ QQ", app.editorText)
+        waitForCounter("")
+    }
+
+    @Test
+    fun aSecondReplaceAfterAReplaceIsARefusal() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplace()
+        }
+        app.waitForEditorText("QQ foo")
+
+        app.ui { app.clickReplace() }
+        app.ui { app.clickReplaceAll() }
+
+        assertEquals("QQ foo", app.editorText)
+        assertEquals(replaceFailed + replaceFailed, app.noteeManager.snackbars)
+    }
+}
