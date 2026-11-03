@@ -36,4 +36,44 @@ class PrettifyParserTest {
 
         assertEquals(listOf("int" to Prettify.PR_KEYWORD), keywords)
     }
+
+    // A string, a block comment or a regex literal is read without going deeper on the stack for each
+    // of its characters: a thread of iOS has 512 KB, and there a stack overflow cannot be caught.
+    // A small stack here makes the answer the same whatever the JIT has compiled yet
+    @Test
+    fun aLongStringCommentOrRegexIsReadOnASmallStack() {
+        val long = "a".repeat(100_000)
+        // A string that never closes, with each quote: over lines in Kotlin, sh and Python, on one
+        // line in JSON
+        val strings = listOf("default-code", "sh", "py", "json").flatMap { language ->
+            listOf("\"", "'", "`", "'''", "\"\"\"").map { quote -> language to "x = $quote$long" }
+        }
+        val failures = (strings + listOf(
+            "default-code" to "\"${"\\n".repeat(50_000)}\"", // a string of escapes
+            "json" to "{\"image\": \"$long\"}", // a string that closes
+            "default-code" to "x = /$long/", // a regex literal
+            "default-code" to "x = /[$long]/", // a regex literal with a set
+            "perl" to "x = /${"a\n".repeat(50_000)}/", // a regex literal over several lines
+            "coffee" to "###$long", // a block comment
+            "cs" to "@\"$long\"", // a verbatim string
+        )).mapNotNull { (language, code) ->
+            failureOnASmallStack { parser.parse(language, code) }?.let { "$language '${code.take(12)}': $it" }
+        }
+
+        assertEquals(emptyList(), failures)
+    }
+
+    private fun failureOnASmallStack(block: () -> Unit): Throwable? {
+        var failure: Throwable? = null
+        val thread = Thread(null, {
+            try {
+                block()
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }, "small stack", 256L * 1024)
+        thread.start()
+        thread.join()
+        return failure
+    }
 }

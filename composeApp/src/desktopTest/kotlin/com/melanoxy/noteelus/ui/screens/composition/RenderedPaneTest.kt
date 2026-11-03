@@ -673,4 +673,47 @@ class RenderedPaneTest {
             assertEquals(emptyList(), code.spanStyles, "In the $language block")
         }
     }
+
+    // A StackOverflowError while colouring is no Exception: nothing on the way catches it, and the
+    // pane would never change again. The sizes the review found, and one no warm JIT can take
+    @Test
+    fun aKotlinBlockWithAStringThatNeverClosesIsShownAndThePaneGoesOn() = runBlocking {
+        openNote("start")
+
+        listOf(4_513, 60_000).forEach { length ->
+            val code = kotlinCodeWithAnUnclosedString(length)
+            typeAndWaitForTheBlockThenTheTitleAfterIt("```kotlin\n$code\n```", code)
+        }
+    }
+
+    @Test
+    fun aJsonBlockWithALongStringOnOneLineIsShownAndThePaneGoesOn() = runBlocking {
+        openNote("start")
+
+        listOf(6_008, 60_000).forEach { length ->
+            val code = jsonCodeWithALongString(length)
+            typeAndWaitForTheBlockThenTheTitleAfterIt("```json\n$code\n```", code)
+        }
+    }
+
+    private suspend fun typeAndWaitForTheBlockThenTheTitleAfterIt(text: String, code: String) {
+        app.type(text)
+        app.waitUntil("the pane shows the block of ${code.length} characters", timeoutMillis = 10_000) {
+            app.renderedItems.filterIsInstance<CompositionItem.Code>().singleOrNull()?.code?.text == code
+        }
+
+        app.type("$text\n# After")
+        app.waitUntil("the pane shows the title after the block of ${code.length} characters", timeoutMillis = 10_000) {
+            app.renderedItems.shown().last() == "title BIG_TITLE 'After'"
+        }
+    }
 }
+
+// Kotlin with a " that never closes, as one typed above lines that hold no other ": about length
+// characters from the " to the end
+internal fun kotlinCodeWithAnUnclosedString(length: Int) =
+    "val a = \"" + "val x = y + 1\n".repeat(length / 14) + "val end = 0"
+
+// JSON with a string of length characters on one line, as a picture pasted in it
+internal fun jsonCodeWithALongString(length: Int) =
+    "{\"image\": \"data:image/png;base64," + "A".repeat(length) + "\"}"
