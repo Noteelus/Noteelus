@@ -24,8 +24,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.components.actionStateItems
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import javax.swing.SwingUtilities
 import kotlin.math.abs
@@ -70,7 +72,10 @@ class ActionPanelTest {
     @BeforeTest
     fun composeThePanelInFrench() = composeThePanel(Locale.FRANCE)
 
-    private fun composeThePanel(locale: Locale) {
+    private fun composeThePanel(
+        locale: Locale,
+        items: List<ActionStateItem> = actionStateItems { sent += it }
+    ) {
         Locale.setDefault(locale)
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(
@@ -81,7 +86,7 @@ class ActionPanelTest {
             ) {
                 NoteeTheme(darkTheme = false) {
                     Box(Modifier.fillMaxSize().background(Color.White)) {
-                        ActionPanel(actionStateItems = actionStateItems { sent += it })
+                        ActionPanel(actionStateItems = items)
                     }
                 }
             }
@@ -154,6 +159,21 @@ class ActionPanelTest {
 
             assertEquals(listOf(cell.action), sent, cell.label)
             sent.clear()
+        }
+    }
+
+    // Behind the panel the real ViewModel: an action not built yet says so, it does not crash
+    @Test
+    fun aClickOnFavoriSaysItIsComingSoon() = runBlocking {
+        EditorTestApp().use { app ->
+            closeThePanel()
+            composeThePanel(Locale.FRANCE, app.sharedComponentViewModel.actionBarUiState.actionStateItems)
+
+            val favori = cellNodes().single { it.config.getOrNull(SemanticsProperties.Text)?.single()?.text == "Favori" }
+            clickAt(favori.boundsInRoot.center)
+            render()
+
+            assertEquals(listOf("Bientôt disponible"), app.noteeManager.snackbars.map { it.toTextString() })
         }
     }
 
