@@ -238,6 +238,19 @@ class NoteeInlineTest {
         assertPlain("a/b et/ou le 03/11/2026, /a/path and C:\\dir\\file")
     }
 
+    // ---- ARROW ----
+
+    @Test
+    fun anArrowAtTheStartOfALineIsShownAsOne() {
+        assertShows("-> this", "→ this")
+        assertShows("a\n-> b", "a\n→ b")
+    }
+
+    @Test
+    fun anArrowElsewhereStaysAsTyped() {
+        assertPlain("a -> b", "->b", "- > b", " -> b")
+    }
+
     // ---- THE REST ----
 
     @Test
