@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -269,6 +270,42 @@ class NoteDataLossTest {
             app.noteeManager.snackbars
         )
         assertEquals(listOf("Note"), app.liveNotes().map { it.title })
+    }
+
+    @Test
+    fun loss10_anEmojiBeforeAVariableSurvivesAKeystroke() = runBlocking {
+        val before = "hello \uD83D\uDE00\n\n"
+        val after = "\nthe end"
+        val (folder, notes) = app.folder("Folder", "Note" to "$before@var-edit-str{\"Age\";age=\"42\"}$after")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+
+        app.waitForDatabaseText(notes[0].id, "$before@var-edit-str{\"Age\";age=\"43\"}$after")
+    }
+
+    @Test
+    fun loss10_anEmojiInsideAndAfterAVariableSurvivesAKeystroke() = runBlocking {
+        val after = " \uD83C\uDDEB\uD83C\uDDF7 the end"
+        val (folder, notes) = app.folder("Folder", "Note" to "@var-edit-str{\"\uD83D\uDE00\";age=\"4\uD83D\uDE002\"}$after")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "4\uD83D\uDE002" }
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+
+        app.waitForDatabaseText(notes[0].id, "@var-edit-str{\"\uD83D\uDE00\";age=\"43\"}$after")
+    }
+
+    @Test
+    fun loss10_aTitleAfterAnEmojiIsRendered() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "\uD83D\uDE00\n# Title")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(notes[0].content)
+
+        app.waitUntil("the title is rendered") {
+            app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title } == listOf(" Title")
+        }
     }
 
     @Test

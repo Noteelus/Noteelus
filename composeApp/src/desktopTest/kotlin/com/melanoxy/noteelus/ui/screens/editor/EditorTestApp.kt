@@ -131,8 +131,8 @@ class EditorTestApp : AutoCloseable {
     val cursor get() = editorState.textFieldValue.selection.start
     val openNoteId get() = editorState.noteId
     val selectedFolderId get() = editorState.folderId
-    val openVariable
-        get() = compositionItems.value.filterIsInstance<CompositionItem.Variable>().firstOrNull()
+    val renderedItems get() = compositionItems.value
+    val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>().firstOrNull()
 
     suspend fun databaseText(noteId: Long): String? = noteDao.getNoteById(noteId).first()?.content
 
