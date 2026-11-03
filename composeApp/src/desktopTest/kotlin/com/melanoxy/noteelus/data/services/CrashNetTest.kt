@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.io.File
@@ -230,5 +231,9 @@ class CrashNetTest {
         assertContains(fileStorageManager.crashLog.last(), "second")
         applicationScope.cancel()
         database.close()
+
+        // kotlinx-coroutines-test keeps an uncaught coroutine exception for the next runTest of
+        // the JVM, which then fails. These two are on purpose, so they are taken here
+        runCatching { runTest { } }
     }
 }
