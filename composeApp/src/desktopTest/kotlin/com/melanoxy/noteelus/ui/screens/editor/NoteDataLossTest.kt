@@ -33,10 +33,13 @@ val NASTY_VARIABLE_VALUES = listOf(
 class NoteDataLossTest {
 
     private val app = EditorTestApp()
+    // The files the tests join
+    private val files = createTempDirectory().toFile()
 
     @AfterTest
     fun closeApp() {
         app.close()
+        files.deleteRecursively()
     }
 
     @Test
@@ -469,11 +472,10 @@ class NoteDataLossTest {
         }
     }
 
+    // A folder of its own, so that two files can have one name
     private fun fileNamed(name: String, content: String): File {
-        val file = createTempDirectory().toFile().resolve(name)
+        val file = createTempDirectory(files.toPath()).toFile().resolve(name)
         file.writeText(content)
-        file.deleteOnExit()
-        file.parentFile.deleteOnExit()
         return file
     }
 

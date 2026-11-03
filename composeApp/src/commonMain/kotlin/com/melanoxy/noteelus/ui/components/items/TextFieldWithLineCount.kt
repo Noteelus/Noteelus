@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,6 +61,7 @@ import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
@@ -106,6 +109,19 @@ fun TextFieldWithLineCount(
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFieldFocused by remember { mutableStateOf(false) }
+    val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
+    val focusManager = LocalFocusManager.current
+    val windowInfo = LocalWindowInfo.current
+
+    // Back closes the keyboard of a phone but leaves the field focused: the focus goes too, or
+    // the keyboard would come back on its own. Only when it closes: a tap focuses the field
+    // a few frames before its keyboard opens. And only with the window focused: leaving the
+    // app closes the keyboard too, and it opens again on the way back
+    LaunchedEffect(isSoftKeyboardOpen) {
+        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused) {
+            focusManager.clearFocus()
+        }
+    }
 
     val textMeasurer = rememberTextMeasurer()
     //val scrollState = rememberScrollState()
@@ -238,9 +254,10 @@ fun TextFieldWithLineCount(
                 // The undo history lives in the field: a new one for each note, undo stays in its note
                 key(bufferId) {
                     // The new field takes the focus if the one it replaces had it, so the keyboard
-                    // stays open. Read now: once the old field is gone, its focus is gone with it
+                    // stays open. A keyboard that is closed stays closed. Read now: once the old
+                    // field is gone, its focus is gone with it
                     val focusRequester = remember { FocusRequester() }
-                    val takesTheFocus = remember { isFieldFocused }
+                    val takesTheFocus = remember { isFieldFocused && isSoftKeyboardOpen != false }
                     LaunchedEffect(Unit) {
                         if (takesTheFocus) focusRequester.requestFocus()
                     }
