@@ -29,17 +29,17 @@ class RenderedPaneTest {
     // What the pane shows, in a few words per item. The blank text between two lines is left out
     private fun List<CompositionItem>.shown(): List<String> = mapNotNull { item ->
         when (item) {
-            is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title}'"
-            is CompositionItem.Quote -> "quote '${item.quote}'"
+            is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title.text}'"
+            is CompositionItem.Quote -> "quote '${item.quote.text}'"
             is CompositionItem.Divider -> "divider"
-            is CompositionItem.Text -> item.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
+            is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
             is CompositionItem.Graph -> with(item.uiState) {
                 "graph $graphType '$title' " + graphItems.map { "${it.label} ${it.xValues} ${it.yValues}" }
             }
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value"
             }
-            is CompositionItem.Code -> "code ${item.language} '${item.code}'"
+            is CompositionItem.Code -> "code ${item.language} '${item.code.text}'"
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}"
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,7 +32,7 @@ import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 @Composable
 fun NoteeQuote(
     modifier: Modifier = Modifier,
-    quote: String, // todo later annotatedString?
+    quote: AnnotatedString,
 ) {
 
     BoxWithConstraints(

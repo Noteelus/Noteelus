@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
@@ -131,9 +132,9 @@ class CompositionItemsDrawTest {
     @Test
     fun anErrorLineIsDrawnAmongTheOtherItems() {
         val items = listOf(
-            CompositionItem.Title(key = "title 0", uiState = NoteeTitleUiState(title = "Before", size = NoteeTitleSize.BIG_TITLE)),
+            CompositionItem.Title(key = "title 0", uiState = NoteeTitleUiState(title = AnnotatedString("Before"), size = NoteeTitleSize.BIG_TITLE)),
             CompositionItem.Error(key = "tag 0", raw = "@media-xyz{\"a\"}", reason = Res.string.composition_error_unknown_file_type),
-            CompositionItem.Quote(key = "quote 0", quote = "after"),
+            CompositionItem.Quote(key = "quote 0", quote = AnnotatedString("after")),
         )
         val uiState = CompositionUiState(
             windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
@@ -151,7 +152,7 @@ class CompositionItemsDrawTest {
     fun aCodeBlockIsDrawnAsTyped() {
         val code = "fun main() {\n    println(\"} # |\")\n}"
 
-        val texts = assertDraws("a code block") { NoteeCode(code = code) }
+        val texts = assertDraws("a code block") { NoteeCode(code = AnnotatedString(code)) }
 
         assertEquals(listOf(code), texts)
     }

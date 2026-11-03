@@ -49,7 +49,7 @@ class RenderedPaneParseTest {
     private fun watchThePane() {
         watcher.launch {
             app.compositionViewModel.compositionUiState.compositionItemListStateFlow.collect { items ->
-                everyPane += items.filterIsInstance<CompositionItem.Text>().map { it.text }
+                everyPane += items.filterIsInstance<CompositionItem.Text>().map { it.text.text }
             }
         }
     }
@@ -66,7 +66,7 @@ class RenderedPaneParseTest {
         app.waitUntil("the pane shows the note") { everyPane.isNotEmpty() || app.renderedItems.isNotEmpty() }
         app.type("second")
         app.waitUntil("the pane shows 'second'") {
-            app.renderedItems.filterIsInstance<CompositionItem.Text>().map { it.text } == listOf("second")
+            app.renderedItems.filterIsInstance<CompositionItem.Text>().map { it.text.text } == listOf("second")
         }
 
         assertTrue(parses.any { it.first == "second" }, "Parsed: $parses")
@@ -101,7 +101,7 @@ class RenderedPaneParseTest {
 
         app.type("# Title\nreadable again")
         app.waitUntil("the pane shows the note again") {
-            app.renderedItems.filterIsInstance<CompositionItem.Text>().map { it.text } == listOf("readable again")
+            app.renderedItems.filterIsInstance<CompositionItem.Text>().map { it.text.text } == listOf("readable again")
         }
     }
 }

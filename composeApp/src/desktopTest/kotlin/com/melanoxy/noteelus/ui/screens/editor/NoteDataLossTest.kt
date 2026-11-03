@@ -317,7 +317,7 @@ class NoteDataLossTest {
         app.waitForEditorText(notes[0].content)
 
         app.waitUntil("the title is rendered") {
-            app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title } == listOf("Title")
+            app.renderedItems.filterIsInstance<CompositionItem.Title>().map { it.uiState.title.text } == listOf("Title")
         }
     }
 
