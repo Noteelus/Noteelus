@@ -22,6 +22,8 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -79,6 +81,8 @@ class EditorTestApp(
     // What the repository goes through to reach Room, for a test to step in between
     repositoryNoteDao: (NoteDao) -> NoteDao = { it },
     repositoryFolderDao: (FolderDao) -> FolderDao = { it },
+    // How the rendered pane reads a note, for a test to slow it down
+    notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
 ) : AutoCloseable {
 
     private val database = inMemoryNoteeDatabase()
@@ -117,7 +121,7 @@ class EditorTestApp(
     private val viewModels = ViewModelProvider.create(viewModelStore, viewModelFactory {
         initializer { EditorViewModel() }
         initializer { SharedComponentViewModel() }
-        initializer { CompositionViewModel() }
+        initializer { CompositionViewModel(notePaneParser) }
     })
     val editorViewModel = viewModels[EditorViewModel::class]
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]
