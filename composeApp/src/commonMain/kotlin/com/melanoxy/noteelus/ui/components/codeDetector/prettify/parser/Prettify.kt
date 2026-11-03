@@ -355,6 +355,10 @@ class Prettify {
         return langHandlerRegistry[extension] ?: getLexerForLanguage(getLangFromExtension(extension))
     }
 
+    // Whether a language is known by this extension: getLexerForExtension throws for one that is not
+    fun hasLexerForExtension(extension: String): Boolean =
+        langHandlerRegistry[extension] != null || extensionMap.containsKey(extension)
+
     fun getLexerForLanguageProvider(langProvider: LangProvider): CreateSimpleLexer {
         val lang = langProvider.provide()
         var lexer: CreateSimpleLexer? = null

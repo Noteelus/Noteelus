@@ -16,6 +16,8 @@ class PrettifyParser(
     override fun parse(provider: Prettify.LangProvider, content: String): List<ParseResult> =
         parse(prettify.getLexerForLanguageProvider(provider), content)
 
+    fun knowsLanguage(fileExtension: String): Boolean = prettify.hasLexerForExtension(fileExtension)
+
     private fun parse(lexer: Prettify.CreateSimpleLexer, content: String): List<ParseResult> {
         val job = Job(0, content)
         lexer.decorate(job)

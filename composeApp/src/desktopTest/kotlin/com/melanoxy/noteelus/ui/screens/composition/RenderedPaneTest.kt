@@ -19,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 // A part of a note that cannot be shown must not take the rest of the rendered pane with it.
 // Each note mixes the part under test with parts that always render.
@@ -618,5 +619,31 @@ class RenderedPaneTest {
         app.settle()
 
         assertEquals("- [ ] ab\nb", app.editorText)
+    }
+
+    // ---- CODE BLOCKS ----
+
+    private val code get() = app.renderedItems.filterIsInstance<CompositionItem.Code>().single().code
+
+    @Test
+    fun aCodeBlockIsColouredByTheLanguageItsFenceNames() = runBlocking {
+        listOf("kotlin", "Kotlin", "kt", "java", "js", "python").forEach { language ->
+            val text = "```$language\nval x = \"s\" // c\n```"
+            openNote(text)
+            assertPaneShows("code $language 'val x = \"s\" // c'")
+
+            val colours = code.spanStyles.map { it.item.color }.distinct()
+            assertTrue(colours.size > 1, "The $language block is coloured with $colours")
+        }
+    }
+
+    @Test
+    fun aCodeBlockOfALanguageNobodyKnowsOrOfNoneIsPlain() = runBlocking {
+        listOf("", "notalanguage").forEach { language ->
+            openNote("```$language\nval x = \"s\" // c\n```")
+            assertPaneShows("code $language 'val x = \"s\" // c'")
+
+            assertEquals(emptyList(), code.spanStyles, "In the $language block")
+        }
     }
 }
