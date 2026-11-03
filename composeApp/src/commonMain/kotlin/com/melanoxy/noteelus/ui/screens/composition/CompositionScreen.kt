@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
@@ -168,6 +169,12 @@ fun CompositionScreen(
                     is CompositionItem.Variable -> NoteeVariable(
                         modifier = Modifier,
                         uiState = item.uiState
+                    )
+
+                    is CompositionItem.Error -> NoteeError(
+                        modifier = Modifier,
+                        raw = item.raw,
+                        reason = item.reason
                     )
 
                 }

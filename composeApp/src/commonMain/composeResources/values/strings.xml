@@ -94,4 +94,8 @@
 <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Maximize/Minimize Composition Screen</string>
     <string name="window_control_button_collapse_composition_screen">Collapse Composition Screen</string>
+
+<!-- COMPOSITION ERRORS -->
+    <string name="composition_error_cannot_show">This part cannot be shown</string>
+    <string name="composition_error_unknown_file_type">Unknown file type</string>
 </resources>

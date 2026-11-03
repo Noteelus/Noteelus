@@ -87,4 +87,8 @@
     <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Agrandir/Réduire l'écran de composition</string>
     <string name="window_control_button_collapse_composition_screen">Replier l'écran de composition</string>
+
+    <!-- COMPOSITION ERRORS -->
+    <string name="composition_error_cannot_show">Cette partie ne peut pas être affichée</string>
+    <string name="composition_error_unknown_file_type">Type de fichier inconnu</string>
 </resources>

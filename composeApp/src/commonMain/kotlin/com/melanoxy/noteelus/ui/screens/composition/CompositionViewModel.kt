@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.koin.core.component.KoinComponent
@@ -116,38 +117,43 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
                     currentNoteParseResult.mapIndexed { index, parseResult ->
 
-                        when (parseResult.styleKeysString) {
+                        // A part that fails is shown as an error line, the rest of the note as usual
+                        compositionItemOrError(index = index, raw = currentNoteParsedContent[index]) {
 
-                            NR_LOGIC_KEY_TITLE -> {
+                            when (parseResult.styleKeysString) {
 
-                                val (title, size) = processTitle(currentNoteParsedContent[index])
+                                NR_LOGIC_KEY_TITLE -> {
 
-                                CompositionItem.Title(
-                                    index = index, uiState = NoteeTitleUiState(
-                                        title = title, size = NoteeTitleSize.entries[size - 1]
+                                    val (title, size) = processTitle(currentNoteParsedContent[index])
+
+                                    CompositionItem.Title(
+                                        index = index, uiState = NoteeTitleUiState(
+                                            title = title, size = NoteeTitleSize.entries[size - 1]
+                                        )
                                     )
+
+
+                                }
+
+                                NR_LOGIC_DIVIDER -> CompositionItem.Divider(index = index)
+
+                                NR_LOGIC_KEY_QUOTE -> CompositionItem.Quote(
+                                    index = index,
+                                    quote = currentNoteParsedContent[index].removePrefix("|")
+                                )
+
+                                NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
+                                    bufferId = editorState.bufferId,
+                                    index = index,
+                                    input = currentNoteParsedContent[index]
                                 )
 
 
+                                else -> CompositionItem.Text(
+                                    index = index, text = currentNoteParsedContent[index]
+                                )
+
                             }
-
-                            NR_LOGIC_DIVIDER -> CompositionItem.Divider(index = index)
-
-                            NR_LOGIC_KEY_QUOTE -> CompositionItem.Quote(
-                                index = index,
-                                quote = currentNoteParsedContent[index].removePrefix("|")
-                            )
-
-                            NR_LOGIC_KEY_TAG -> resolveTagToCompositionItem(
-                                bufferId = editorState.bufferId,
-                                index = index,
-                                input = currentNoteParsedContent[index]
-                            )
-
-
-                            else -> CompositionItem.Text(
-                                index = index, text = currentNoteParsedContent[index]
-                            )
 
                         }
 
@@ -155,7 +161,14 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
 
                 } catch (e: Exception) {
-                    emptyList()  // Return empty list if any error occurs
+                    // Only a note that cannot be parsed at all gets here: it is shown as one error line
+                    listOf(
+                        CompositionItem.Error(
+                            index = 0,
+                            raw = editorState.textFieldValue.text,
+                            reason = Res.string.composition_error_cannot_show
+                        )
+                    )
                 }
 
 
@@ -272,12 +285,13 @@ class CompositionViewModel : ViewModel(), KoinComponent {
     }
 
 
+    // One text per part, at the index of its part: a range that cannot be read gives an empty text
     private fun getCurrentNoteParsedContent(
         currentNoteParsedResult: List<ParseResult>, text: String
-    ) = currentNoteParsedResult.mapNotNull { parseResult ->
+    ) = currentNoteParsedResult.map { parseResult ->
 
         if (text.isEmpty() || parseResult.offset < 0 || parseResult.length < 0 || parseResult.offset + parseResult.length > text.length) {
-            null  // Skip invalid ranges
+            ""  // Nothing to read in an invalid range
         } else {
 
             try {
@@ -285,7 +299,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                     if (parseResult.styleKeysString == PR_PLAIN) it.trimOneNewline() else it.trim()
                 }//.trim()//.removeLineBreaks()
             } catch (e: Exception) {
-                null  // Skip if substring fails
+                ""  // Nothing to read if substring fails
             }
 
         }
@@ -321,6 +335,16 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         )*/
 
 
+}
+
+// A part of the note that fails to become an item is shown as an error line, with its text as typed,
+// so that it does not take the rest of the rendered pane with it
+internal inline fun compositionItemOrError(index: Int, raw: String, build: () -> CompositionItem): CompositionItem {
+    return try {
+        build()
+    } catch (e: Exception) {
+        CompositionItem.Error(index = index, raw = raw, reason = Res.string.composition_error_cannot_show)
+    }
 }
 
 // @var-edit-str{"label";name="value"}. Reading a tag and writing it back share this one pattern,

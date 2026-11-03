@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
+import org.jetbrains.compose.resources.StringResource
 
 sealed class CompositionItem {
 
@@ -35,6 +36,13 @@ sealed class CompositionItem {
     data class Variable(
         override val index: Int,
         val uiState: NoteeVariableUiState
+    ) : CompositionItem ()
+
+    // A part of the note that could not be shown: its text as typed, and why in a few words
+    data class Error(
+        override val index: Int,
+        val raw: String,
+        val reason: StringResource
     ) : CompositionItem ()
 
 }
