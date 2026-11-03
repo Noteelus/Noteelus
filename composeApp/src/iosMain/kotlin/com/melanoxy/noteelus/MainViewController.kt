@@ -5,6 +5,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSApplicationSupportDirectory
@@ -35,10 +36,13 @@ fun MainViewController() = ComposeUIViewController(
     val heightDp = heightPoints.toFloat().dp
 
 
-    App(
-        appConfiguration = AppConfiguration(
-            screenWidthInDp = widthDp,
-            screenHeightInDp = heightDp,
+    // A phone has a soft keyboard: the editor keeps its focus only while it is open
+    ProvideSoftKeyboard {
+        App(
+            appConfiguration = AppConfiguration(
+                screenWidthInDp = widthDp,
+                screenHeightInDp = heightDp,
+            )
         )
-    )
+    }
 }

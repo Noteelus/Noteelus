@@ -1,17 +1,22 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 private const val EDITOR_FIRST_LINE_X = 300f
 private const val EDITOR_FIRST_LINE_Y = 38f
@@ -24,8 +29,15 @@ class NoteTextFieldTest {
 
     // The texts the field sent, to know that a key did reach it
     private val sentByTheField = CopyOnWriteArrayList<String>()
+
+    // What a phone says of its soft keyboard. Null like on desktop, which has none
+    private var isSoftKeyboardOpen by mutableStateOf<Boolean?>(null)
+
     private val screen = TestScene {
-        CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+        CompositionLocalProvider(
+            LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
+            LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen
+        ) {
             EditorScreen(
                 editorUiState = app.editorViewModel.editorUiState,
                 onEditorTextFieldValueChange = { bufferId, textFieldValue ->
@@ -192,6 +204,62 @@ class NoteTextFieldTest {
 
         assertEquals(emptyList(), sentByTheField)
         assertEquals("beta", app.editorText)
+    }
+
+    // On a phone, an open keyboard stays open over a switch
+    @Test
+    fun keysTypedAfterSwitchingTabsWithTheKeyboardOpenGoToTheNewNote() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        waitForTheNewFieldToHaveTheFocus()
+        screen.typeText("new ")
+
+        app.waitForEditorText("new beta")
+        app.waitForDatabaseText(notes[1].id, "new beta")
+        assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    // A focused field with the keyboard closed, like with a hardware keyboard or before it rises
+    @Test
+    fun aFocusedFieldDoesNotGiveTheFocusOnASwitchWhileTheKeyboardIsClosed() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text", "Two" to "beta")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.waitForTabs(2)
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("beta")
+        app.settle()
+        assertEquals(null, screen.focusedFieldSelection)
+        sentByTheField.clear()
+        screen.typeText("new ")
+        app.settle()
+
+        assertEquals(emptyList(), sentByTheField)
+        assertEquals("beta", app.editorText)
+    }
+
+    // A tap gives the focus to the field at once, and the keyboard rises a few frames later:
+    // the field must keep the focus while the keyboard is still closed
+    private suspend fun tapTheFieldAndOpenTheKeyboard(text: String) {
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        waitForTheFieldToHaveTheFocus(text)
+        app.settle()
+        assertNotNull(screen.focusedFieldSelection, "The field lost the focus before its keyboard opened")
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
     }
 
     // The click put the cursor after the text: the state has it at once, the field once composed

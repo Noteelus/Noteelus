@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,12 +21,15 @@ class MainActivity : ComponentActivity() {
 
             val configuration = LocalConfiguration.current
 
-            App(
-                appConfiguration = AppConfiguration(
-                    screenWidthInDp = configuration.screenWidthDp.dp,
-                    screenHeightInDp = configuration.screenHeightDp.dp,
+            // A phone has a soft keyboard: the editor keeps its focus only while it is open
+            ProvideSoftKeyboard {
+                App(
+                    appConfiguration = AppConfiguration(
+                        screenWidthInDp = configuration.screenWidthDp.dp,
+                        screenHeightInDp = configuration.screenHeightDp.dp,
+                    )
                 )
-            )
+            }
 
         }
     }
