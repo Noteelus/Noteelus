@@ -57,6 +57,7 @@ import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -437,10 +438,20 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
     }
 
+    // Importer and Télécharger, from the click to their message, one at a time: the system shows
+    // one dialog at a time, and iOS loses the first one under a second. A click while one is up
+    // does nothing. Read and written on the main thread only
+    private var fileDialogJob: Job? = null
+
+    private fun launchWithFileDialog(block: suspend () -> Unit) {
+        if (fileDialogJob?.isActive == true) return
+        fileDialogJob = viewModelScope.launch { block() }
+    }
+
     // The open note as « <titre>.md », its text as it is. The save on the way writes the last
     // keys, and makes a draft with text a note: only an empty draft is « Sans titre.md »
     private fun downloadCurrentNote() {
-        viewModelScope.launch {
+        launchWithFileDialog {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
             val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
@@ -464,7 +475,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             return
         }
 
-        viewModelScope.launch {
+        launchWithFileDialog {
             noteEditorSession.flush()
             val folder = noteRepository.getFolderById(folderId).first()
             val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
@@ -551,16 +562,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             return
         }
 
-        viewModelScope.launch {
+        launchWithFileDialog {
             val files = try {
                 filePicker.pickFiles(IMPORTED_EXTENSIONS)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_failed))
-                return@launch
+                return@launchWithFileDialog
             }
-            if (files.isEmpty()) return@launch // a dialog closed without a choice says nothing
+            if (files.isEmpty()) return@launchWithFileDialog // a dialog closed without a choice says nothing
 
             // Read here, not in the session's order: a file from the cloud can take a while
             val untitled = getString(Res.string.file_name_untitled)

@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -53,7 +54,9 @@ class ImportTest {
         app.filePicker.answer = { picked.toList() }
     }
 
-    private fun clickImport() = app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ImportNote) }
+    private fun click(action: ActionBarAction) = app.ui { app.sharedComponentViewModel.onActionClick(action) }
+
+    private fun clickImport() = click(ActionBarAction.ImportNote)
 
     private suspend fun snackbars() = app.noteeManager.snackbars.map { it.toTextString() }
 
@@ -233,6 +236,31 @@ class ImportTest {
 
         waitForSnackbar("Les fichiers n'ont pas pu être ouverts")
         assertEquals(emptyList(), uncaught.toList())
+    }
+
+    // The system shows one dialog at a time, and iOS would lose the first under a second: while one
+    // is up, Importer and Télécharger do nothing
+    @Test
+    fun whileADialogIsUpTheNextOneDoesNotOpen() = runBlocking {
+        openEmptyFolder()
+        val plan = file("Plan.md", "plan")
+        val dialogClosed = CompletableDeferred<Unit>()
+        app.filePicker.answer = { dialogClosed.await(); listOf(plan) }
+        clickImport()
+        app.waitUntil("the dialog is opened") { app.filePicker.requests.isNotEmpty() }
+
+        clickImport()
+        click(ActionBarAction.DownloadCurrentNote)
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        app.settle()
+        assertEquals(1, app.filePicker.requests.size)
+        assertEquals(emptyList(), app.fileSaver.files.toList())
+        dialogClosed.complete(Unit)
+        waitForSnackbar("Notes importées : 1")
+        // Once it is closed, a click opens the next one
+        click(ActionBarAction.DownloadCurrentNote)
+        app.waitUntil("the save dialog is opened") { app.fileSaver.files.isNotEmpty() }
     }
 
     // The imported note replaces the open one in the editor: the keys typed there are saved first
