@@ -29,11 +29,11 @@ class ClearFormattingTest {
     }
 
     private fun assertClears(marked: String, expected: String) {
-        assertEquals(expected, written(clearFormatting(selected(marked))), "In '$marked'")
+        assertEquals(expected, written(selected(marked).clearFormatting()), "In '$marked'")
     }
 
     // The text cleared with all of it selected
-    private fun clearedWhole(text: String) = clearFormatting(TextAndSelection(text, TextRange(0, text.length))).text
+    private fun clearedWhole(text: String) = TextAndSelection(text, TextRange(0, text.length)).clearFormatting().text
 
     private fun assertClearsWhole(text: String, expected: String) {
         assertEquals(expected, clearedWhole(text), "In '$text'")
@@ -72,12 +72,13 @@ class ClearFormattingTest {
     }
 
     @Test
-    fun theMarkOfATitleGoesWithTheSpacesAfterIt() {
+    fun theMarkOfATitleGoesWithOneSpaceAndTheOthersStay() {
         assertClearsWhole("# Titre", "Titre")
         assertClearsWhole("## Sous-titre", "Sous-titre")
         assertClearsWhole("### Titre", "Titre")
         assertClearsWhole("###### Six", "Six")
-        assertClearsWhole("#   Loin", "Loin")
+        // The Heading button writes "# " in front of an indent; Clear formatting gives the indent back
+        assertClearsWhole("#   Loin", "  Loin")
         assertClearsWhole("#", "")
         assertClearsWhole("# **Gras** et *italique* ", "Gras et italique ")
     }
@@ -179,7 +180,7 @@ class ClearFormattingTest {
     fun aTextWithNothingToClearComesBackAsItWas() {
         val plain = TextAndSelection("plain * text", TextRange(3))
 
-        assertEquals(plain, clearFormatting(plain))
+        assertEquals(plain, plain.clearFormatting())
         assertClears("**a**\n‸\n**b**", "**a**\n‸\n**b**")
         assertClears("‸", "‸")
     }
@@ -224,7 +225,7 @@ class ClearFormattingTest {
 
     @Test
     fun aSelectionMadeBackwardsStaysBackwards() {
-        val cleared = clearFormatting(TextAndSelection("x **gras** y", TextRange(10, 2)))
+        val cleared = TextAndSelection("x **gras** y", TextRange(10, 2)).clearFormatting()
 
         assertEquals(TextAndSelection("x gras y", TextRange(6, 2)), cleared)
     }
@@ -242,7 +243,7 @@ class ClearFormattingTest {
     fun aCursorInsideALineBreakTouchesTheLineItEnds() {
         assertEquals(
             TextAndSelection("a\r\n**b**", TextRange(2)),
-            clearFormatting(TextAndSelection("**a**\r\n**b**", TextRange(6)))
+            TextAndSelection("**a**\r\n**b**", TextRange(6)).clearFormatting()
         )
     }
 
