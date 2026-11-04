@@ -376,6 +376,15 @@ class NoteeInlineTest {
         assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
     }
 
+    // As after a directive: {attributes} just after a link are kept in the note and not shown, and
+    // braces that are no attributes stay as typed after it
+    @Test
+    fun theAttributesAfterALinkAreNotShown() {
+        assertShows("[site](https://x.org){width=50%} suite", "<link https://x.org>site</link> suite")
+        assertShows("[site](https://x.org){a, b} c", "<link https://x.org>site</link>{a, b} c")
+        assertShows("[site](https://x.org) {a=1}", "<link https://x.org>site</link> {a=1}")
+    }
+
     // A \ before a punctuation mark shows the mark as typed, in the address of a link too: the link
     // opens the mark without the \. A \ before anything else is a \
     @Test
