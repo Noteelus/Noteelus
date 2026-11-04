@@ -34,6 +34,10 @@ actual object FileKit {
         this.registry = registry
     }
 
+    // The activity InitFileKit was given, which Partager opens the share sheet from
+    internal val currentContext: Context?
+        get() = context.get()
+
     actual suspend fun <Out> pickFile(
         type: PickerType,
         mode: PickerMode<Out>,

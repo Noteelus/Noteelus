@@ -107,6 +107,9 @@
     <string name="snackbar_notes_imported">Notes imported: %1$d</string>
     <string name="snackbar_files_not_imported">Files not imported: %1$s</string>
     <string name="snackbar_import_failed">The files could not be opened</string>
+    <string name="snackbar_note_copied">Copied</string>
+    <string name="snackbar_note_empty">This note is empty</string>
+    <string name="snackbar_share_failed">The note could not be shared</string>
 
 <!-- FILE NAMES -->
     <string name="file_name_untitled">Untitled</string>

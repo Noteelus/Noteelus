@@ -106,7 +106,6 @@ class ActionBarActionTest {
             ActionBarAction.BookmarkCurrentNote,
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
-            ActionBarAction.ShareCurrentNote,
             ActionBarAction.CopyExplorerSelectedItem,
             ActionBarAction.CutExplorerSelectedItem,
             ActionBarAction.PasteExplorerSelectedItem,
