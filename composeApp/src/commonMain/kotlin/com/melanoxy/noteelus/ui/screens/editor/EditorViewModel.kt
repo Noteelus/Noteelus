@@ -910,42 +910,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
             else -> {}
         }
     }
-
-
-    //Inserts symbols at specified range in text
-/*    private fun insertSymbolsAtRange(
-        text: String,
-        overrideSelectionMode: OverrideSelectionMode,
-        noteeSyntaxType: NoteeSyntaxType,
-        range: TextRange,
-        parameter: String = ""
-    ): String {
-
-        require(range.min >= 0 && range.max <= text.length) {
-            "Range indices out of bounds: min=${range.min}, max=${range.max}, text length=${text.length}"
-        }
-
-        return when (overrideSelectionMode) {
-            OverrideSelectionMode.AT_SINGLE_POSITION -> {
-                require(range.start == range.end) {
-                    "Single position marking requires start and end to be the same: start=${range.start}, end=${range.end}"
-                }
-                text.substring(0, range.start) +
-                        noteeSyntaxType.getOpenSymbol(parameter) +
-                        text.substring(range.start)
-            }
-
-            OverrideSelectionMode.BETWEEN_RANGE -> {
-                text.substring(0, range.min) +
-                        noteeSyntaxType.getOpenSymbol(parameter) +
-                        text.substring(range.min, range.max) +
-                        noteeSyntaxType.getCloseSymbol(parameter) +
-                        text.substring(range.max)
-            }
-        }
-    }*/
-
-
 }
 
 

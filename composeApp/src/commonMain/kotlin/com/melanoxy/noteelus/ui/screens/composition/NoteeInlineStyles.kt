@@ -1,0 +1,151 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.notee.NoteeSpan
+import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.ForestGreenColor
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
+import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
+import org.jetbrains.compose.resources.stringResource
+
+// A link of the note: underlined, so that it is seen as one
+private val linkStyles = TextLinkStyles(
+    style = SpanStyle(color = SteelBlueColor, textDecoration = TextDecoration.Underline)
+)
+
+// The colour behind the text of :hl[text], as a highlighter leaves it
+internal val NoteeHighlightColor = CanaryYellowColor.copy(alpha = 0.4f)
+
+// The tag over the text of a directive whose name Notee 1 does not know, and its name. The text is
+// shown plain, underlined with dots by NoteeInlineText
+internal const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
+
+// A part of the note as the rendered pane shows it: its marks read into styles. A tap on a link
+// opens it through the LocalUriHandler of the pane
+internal fun noteeStyledText(text: String): AnnotatedString {
+    val inline = parseNoteeInline(text)
+    return buildAnnotatedString {
+        append(inline.text)
+        inline.spans.forEach { span ->
+            when (span) {
+                is NoteeSpan.Bold -> addStyle(SpanStyle(fontWeight = FontWeight.Bold), span.start, span.end)
+                is NoteeSpan.Italic -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), span.start, span.end)
+                is NoteeSpan.Strike -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), span.start, span.end)
+                is NoteeSpan.Code -> addStyle(
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = SteamyGrayColor), span.start, span.end
+                )
+                is NoteeSpan.Colored -> addStyle(SpanStyle(color = span.color.tint()), span.start, span.end)
+                is NoteeSpan.Highlight -> addStyle(SpanStyle(background = NoteeHighlightColor), span.start, span.end)
+                is NoteeSpan.Underline -> addStyle(SpanStyle(textDecoration = TextDecoration.Underline), span.start, span.end)
+                is NoteeSpan.UnknownDirective -> addStringAnnotation(NOTEE_UNKNOWN_DIRECTIVE_TAG, span.name, span.start, span.end)
+                is NoteeSpan.Link -> addLink(LinkAnnotation.Url(span.url, linkStyles), span.start, span.end)
+            }
+        }
+    }
+}
+
+// The tint the toolbar shows for each colour
+private fun NoteeColor.tint() = when (this) {
+    NoteeColor.Red -> PhoenixRedColor
+    NoteeColor.Green -> ForestGreenColor
+    NoteeColor.Blue -> ElectricBlueColor
+}
+
+// A part of the note with its styles, as noteeStyledText gives it. The text of a directive Notee 1
+// does not know is underlined with dots, and a tap on it says so under the text: a newer version of
+// Notee wrote it
+@Composable
+internal fun NoteeInlineText(
+    text: AnnotatedString,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val unknown = remember(text) { text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length) }
+    // The name of the directive whose hint is shown, after a tap on its text. A second tap hides it
+    var tapped by remember(text) { mutableStateOf<String?>(null) }
+    val shown = remember(text) {
+        if (unknown.isEmpty()) text else buildAnnotatedString {
+            append(text)
+            // Styles of its own that change nothing: Material3 draws a link without them in its colours
+            unknown.forEach { directive ->
+                val onTap = LinkAnnotation.Clickable(directive.item, TextLinkStyles()) {
+                    tapped = directive.item.takeIf { it != tapped }
+                }
+                addLink(onTap, directive.start, directive.end)
+            }
+        }
+    }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    Column(modifier = modifier) {
+        Text(
+            modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown) } },
+            text = shown,
+            style = style,
+            onTextLayout = { layout = it },
+        )
+        tapped?.let { name ->
+            Text(
+                text = stringResource(Res.string.composition_hint_unknown_inline_directive, name),
+                style = NoteeStyle().copy(
+                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    fontSize = SmallTextSize,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Normal
+                )
+            )
+        }
+    }
+}
+
+// A line of dots just under each of these parts of the text, on each line it runs over
+private fun DrawScope.drawDotsUnder(layout: TextLayoutResult, parts: List<AnnotatedString.Range<String>>) {
+    val dots = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 2.dp.toPx()))
+    parts.forEach { part ->
+        for (line in layout.getLineForOffset(part.start)..layout.getLineForOffset(part.end - 1)) {
+            val start = maxOf(part.start, layout.getLineStart(line))
+            val end = minOf(part.end, layout.getLineEnd(line, visibleEnd = true))
+            if (start >= end) continue
+            val y = layout.getLineBaseline(line) + 2.dp.toPx()
+            drawLine(
+                color = RavenBlackColor.copy(alpha = 0.6f),
+                start = Offset(layout.getBoundingBox(start).left, y),
+                end = Offset(layout.getBoundingBox(end - 1).right, y),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = dots
+            )
+        }
+    }
+}

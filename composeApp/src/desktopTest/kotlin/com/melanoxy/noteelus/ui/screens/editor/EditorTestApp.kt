@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -149,6 +151,8 @@ class EditorTestApp(
     // What the repository goes through to reach Room, for a test to step in between
     repositoryNoteDao: (NoteDao) -> NoteDao = { it },
     repositoryFolderDao: (FolderDao) -> FolderDao = { it },
+    // How the rendered pane reads a note, for a test to slow it down
+    notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
 ) : AutoCloseable {
 
     private val database = inMemoryNoteeDatabase()
@@ -195,7 +199,7 @@ class EditorTestApp(
     private val viewModels = ViewModelProvider.create(viewModelStore, viewModelFactory {
         initializer { EditorViewModel() }
         initializer { SharedComponentViewModel() }
-        initializer { CompositionViewModel() }
+        initializer { CompositionViewModel(notePaneParser) }
     })
     val editorViewModel = viewModels[EditorViewModel::class]
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]
@@ -229,6 +233,8 @@ class EditorTestApp(
     // ---- WHAT THE TESTS SEE ----
 
     val editorText get() = editorState.textFieldValue.text
+    // The text of the editor with its colours
+    val editorAnnotatedText get() = editorState.textFieldValue.annotatedString
     val cursor get() = editorState.textFieldValue.selection.start
     val selection get() = editorState.textFieldValue.selection
     val searchCounter get() = searchCounterFlow.value
@@ -242,7 +248,7 @@ class EditorTestApp(
     // The rendered pane follows the editor a moment later: until then it still shows the field
     // of the note before, which is not the one open
     val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>()
-        .firstOrNull { it.bufferId == editorState.bufferId }
+        .firstOrNull { it.key.startsWith("${editorState.bufferId}:") }
 
     suspend fun databaseText(noteId: Long): String? = noteDao.getNoteById(noteId).first()?.content
 
@@ -346,9 +352,10 @@ class EditorTestApp(
 
     fun type(text: String) = ui { composedEditorField()(text) }
 
-    // A double-click or a long press on a word: the field sends its text with a new selection
-    fun select(range: TextRange) = ui {
-        editorViewModel.onEditorTextFieldValueChange(editorState.bufferId, TextFieldValue(editorText, range))
+    // A click, a drag, a double-click or a long press in the editor: the field sends the same
+    // text with another cursor or selection
+    fun select(selection: TextRange) = ui {
+        editorViewModel.onEditorTextFieldValueChange(editorState.bufferId, TextFieldValue(editorText, selection))
     }
 
     // ---- WAITING ----
