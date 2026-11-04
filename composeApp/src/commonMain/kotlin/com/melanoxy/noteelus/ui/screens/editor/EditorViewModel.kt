@@ -692,7 +692,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // The cursor stays after the last replacement when no match is left to select
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacements.last().end)) }
 
-            showSearchResult(selectedIndex = 0)
+            showSearchResultAfter(replacements, newText)
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
         } else {
             onReplaceRefused()
@@ -720,19 +720,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             val replacementEnd = match.start + replaceOnEditorStringValueStateFlow.value.length
             noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacementEnd)) }
 
-            // The query stays for the next click. It goes on from the first match after the
-            // replacement. Past the last match it goes back to the first only with Cycle search,
-            // as the arrows do, and otherwise stays on the last one. Never on a match inside the
-            // replacement, which would replace it again: with nothing else left, none is selected
-            val matchesLeft = findMatches(newText)
-            val nextIndex = matchesLeft.indexOfFirst { it.start >= replacementEnd }
-            showSearchResult(
-                selectedIndex = when {
-                    nextIndex != -1 -> nextIndex
-                    isCycleSearchOn() -> matchesLeft.indexOfFirst { it.end <= match.start }
-                    else -> matchesLeft.indexOfLast { it.end <= match.start }
-                }
-            )
+            showSearchResultAfter(listOf(TextRange(match.start, replacementEnd)), newText)
 
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
 
@@ -741,6 +729,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onReplaceRefused()
         }
 
+    }
+
+    // The query stays for the next click. It goes on from the first match after the replacements.
+    // Past the last match it goes back to the first only with Cycle search, as the arrows do, and
+    // otherwise stays on the last one. Never on a match inside a replacement, which would replace
+    // it again: with nothing else left, none is selected
+    private fun showSearchResultAfter(replacements: List<TextRange>, newText: String) {
+
+        val matchesLeft = findMatches(newText)
+        val outside = matchesLeft.indices.filter { index -> replacements.none { it.intersects(matchesLeft[index]) } }
+        val next = outside.firstOrNull { matchesLeft[it].start >= replacements.last().end }
+            ?: if (isCycleSearchOn()) outside.firstOrNull() else outside.lastOrNull()
+
+        showSearchResult(selectedIndex = next ?: -1)
     }
 
     // Shows what the query finds now, so that a second click has something to act on

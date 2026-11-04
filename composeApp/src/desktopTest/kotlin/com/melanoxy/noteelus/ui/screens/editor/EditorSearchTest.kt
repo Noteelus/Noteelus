@@ -442,6 +442,39 @@ class EditorSearchTest {
         assertEquals(TextRange(9), app.selection)
     }
 
+    @Test
+    fun aReplaceAllDoesNotSelectAMatchInsideItsReplacements() = runBlocking {
+        openNote("foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/2")
+
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplaceAll()
+        }
+
+        app.waitForEditorText("foo2 foo2")
+        waitForCounter("0/2")
+        assertEquals(TextRange(9), app.selection)
+    }
+
+    // The replacement puts a space before the second 'foo', which only now starts a word
+    @Test
+    fun aReplaceAllSelectsAMatchItMadeOutsideItsReplacements() = runBlocking {
+        openNote("foofoo")
+        app.ui { app.toggleSearchOption(SearchOptionType.START_WITH) }
+        app.ui { app.search("foo") }
+        waitForCounter("1/1")
+
+        app.ui {
+            app.replaceBy("a ")
+            app.clickReplaceAll()
+        }
+
+        app.waitForEditorText("a foo")
+        assertEquals(TextRange(2, 5), app.selection)
+    }
+
     // ---- AFTER A REPLACE ----
 
     @Test
