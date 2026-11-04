@@ -50,6 +50,7 @@ private val ActionCellHeight = 56.dp
 private val ActionIconSize = 24.dp
 private val ActionLabelTextSize = 11.sp
 private val ActionLabelLineHeight = 14.sp
+private val ActionLabelPadding = 2.dp
 private val ActionLabelMinTextSize = 9.dp
 private val ActionLabelTextSizeStep = 0.25.sp
 
@@ -125,9 +126,10 @@ private fun ActionCell(actionItem: ActionStateItem) {
 
         Text(
             text = shortLabel,
-            // The height of a full size label, the smaller label in its middle: every icon of a
-            // row stays level
+            // A gap between two labels, so they do not read as one word. The height of a full size
+            // label, the smaller label in its middle: every icon of a row stays level
             modifier = Modifier
+                .padding(horizontal = ActionLabelPadding)
                 .height(with(LocalDensity.current) { ActionLabelLineHeight.toDp() })
                 .wrapContentHeight(),
             autoSize = ActionLabelAutoSize,
