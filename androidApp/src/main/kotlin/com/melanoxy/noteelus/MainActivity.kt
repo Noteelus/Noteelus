@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus
 
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,8 +24,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Draw behind the system bars, as Android 15 does anyway: below it, the window keeps
-        // the keyboard's insets to itself and the app never sees the keyboard. App pads its content
-        enableEdgeToEdge()
+        // the keyboard's insets to itself and the app never sees the keyboard. App pads its content.
+        // The app is light only: the bars keep dark icons in system dark mode too, and let its
+        // light background show through them
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
 
         setContent {
 

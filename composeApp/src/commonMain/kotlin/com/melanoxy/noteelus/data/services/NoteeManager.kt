@@ -22,8 +22,6 @@ interface NoteeManager {
     val isCompositionScreenMaximizedStateFlow: StateFlow<Boolean>
     val isSecondScreenToFoldStateFlow: StateFlow<Boolean>
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
-    fun setIsPlatformInDarkMode(isOnDarkMode: Boolean)
-    fun isPlatformInDarkMode(): Boolean
     fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
     suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity)
 
@@ -43,7 +41,6 @@ class NoteeManagerImpl : NoteeManager {
 
     // ---- PRIVATE MEMBERS ----
 
-    private var isPlatformInDarkMode = false
     private val isOnMinimalistVersionMutableStateFlow = MutableStateFlow(false)
     private val isCompositionScreenMaximizedMutableStateFlow = MutableStateFlow(false)
     private val isSecondScreenToFoldMutableStateFlow = MutableStateFlow(false)
@@ -61,14 +58,6 @@ class NoteeManagerImpl : NoteeManager {
 
     override fun setSnackbarHostState(snackBarHostState: SnackbarHostState) {
         snackBarHostStateMutableStateFlow.value = snackBarHostState
-    }
-
-    override fun setIsPlatformInDarkMode(isOnDarkMode: Boolean) {
-        isPlatformInDarkMode = isOnDarkMode
-    }
-
-    override fun isPlatformInDarkMode(): Boolean {
-        return isPlatformInDarkMode
     }
 
     override fun triggerNoteeSnackBar(messageNativeText: NativeText) {

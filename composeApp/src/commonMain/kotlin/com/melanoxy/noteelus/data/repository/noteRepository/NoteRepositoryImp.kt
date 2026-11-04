@@ -58,7 +58,6 @@ class NoteRepositoryImp(
 
     private val editorParser = PrettifyParser()
     private val editorTheme = CodeThemeType.NoteeLight.theme
-        //if (noteeManager.isPlatformInDarkMode()) CodeThemeType.NoteeDark.theme else CodeThemeType.NoteeLight.theme todo fix theme on codeEditor
     private val editorLang = CodeLang.Notee
 
 

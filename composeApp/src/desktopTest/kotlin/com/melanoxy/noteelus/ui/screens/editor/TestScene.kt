@@ -9,6 +9,9 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -233,5 +236,14 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
                 )
             }
         }
+    }
+
+    // The colour of one pixel of the next frame
+    fun colorAt(x: Int, y: Int): Color {
+        var color = Color.Unspecified
+        SwingUtilities.invokeAndWait {
+            color = scene.render(clockMillis * 1_000_000).toComposeImageBitmap().toPixelMap()[x, y]
+        }
+        return color
     }
 }
