@@ -86,6 +86,11 @@ fun noteeVersionOf(directive: NoteeBlock.Directive): Int? {
     return v.text.toIntOrNull() ?: Int.MAX_VALUE
 }
 
+// Whether the braces at open hold attributes that read, closed just before end, as the settings that
+// end the fence line of a graph: ```graph-bar Dépenses {height=200}
+internal fun isNoteeAttributes(text: String, open: Int, end: Int): Boolean =
+    DirectiveReader(text, end).attributesEnd(open) == end
+
 // Whether the note is written for a newer version of Notee than this app: the pane writes nothing
 // into it, so that nothing this app does not know is lost
 fun isNoteeOfANewerVersion(text: String) = (noteeVersionOf(text) ?: NOTEE_VERSION) > NOTEE_VERSION
@@ -105,6 +110,8 @@ private class DirectiveReader(private val text: String, private val end: Int) {
 
     fun read(start: Int): NoteeBlock =
         directive(start) ?: NoteeBlock.DirectiveError(start, end, problem, problemArgs)
+
+    fun attributesEnd(open: Int): Int? = readAttributes(open, mutableListOf())
 
     private fun directive(start: Int): NoteeBlock.Directive? {
         // The name: letters, digits, - and _, with no - or _ at its end
