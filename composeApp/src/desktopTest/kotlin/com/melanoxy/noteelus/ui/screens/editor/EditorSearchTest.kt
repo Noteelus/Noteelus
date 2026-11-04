@@ -237,8 +237,9 @@ class EditorSearchTest {
         waitForCounter("1/1")
     }
 
+    // Nothing at or after the match the user is on: the search goes round to the first match
     @Test
-    fun aRefinedQueryStartsFromItsFirstMatch() = runBlocking {
+    fun aRefinedQueryWithNothingAfterTheCursorGoesBackToItsFirstMatch() = runBlocking {
         openNote("ab ac ab")
         app.ui { app.search("a") }
         app.ui { app.clickNextMatch() }
@@ -249,6 +250,81 @@ class EditorSearchTest {
 
         waitForCounter("1/1")
         assertEquals(TextRange(3, 5), app.selection)
+    }
+
+    // ---- WHERE A QUERY STARTS ----
+
+    // Like a browser: the first match at or after the cursor is the one shown, not the first of
+    // the note
+    @Test
+    fun aQueryStartsFromTheCursor() = runBlocking {
+        openNote("foo bar foo baz foo")
+        app.select(TextRange(5))
+
+        app.ui { app.search("foo") }
+
+        waitForCounter("2/3")
+        assertEquals(TextRange(8, 11), app.selection)
+    }
+
+    @Test
+    fun aQueryStartsOnAMatchRightAtTheCursor() = runBlocking {
+        openNote("foo bar foo baz foo")
+        app.select(TextRange(8))
+
+        app.ui { app.search("foo") }
+
+        waitForCounter("2/3")
+        assertEquals(TextRange(8, 11), app.selection)
+    }
+
+    // A selection that is not a match starts the search at its start, here made backwards from 'f'
+    @Test
+    fun aQueryStartsFromTheStartOfASelection() = runBlocking {
+        openNote("foo bar foo baz foo")
+        app.select(TextRange(9, 6))
+
+        app.ui { app.search("foo") }
+
+        waitForCounter("2/3")
+        assertEquals(TextRange(8, 11), app.selection)
+    }
+
+    // A browser goes round too, Cycle search or not: the arrows alone keep to that option
+    @Test
+    fun aQueryWithNothingAfterTheCursorShowsTheFirstMatch() = runBlocking {
+        openNote("foo bar foo baz")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.select(TextRange(12))
+
+        app.ui { app.search("foo") }
+
+        waitForCounter("1/2")
+        assertEquals(TextRange(0, 3), app.selection)
+    }
+
+    // Each key typed in the bar searches again from the match shown: it stays while it still
+    // matches, and moves on to the next one when it does not
+    @Test
+    fun typingMoreKeepsTheMatchShownWhileItStillMatches() = runBlocking {
+        openNote("fob fox fob foo")
+        app.select(TextRange(4))
+
+        app.ui { app.search("f") }
+        waitForCounter("2/4")
+        assertEquals(TextRange(4, 5), app.selection)
+
+        app.ui { app.search("fo") }
+        waitForCounter("2/4")
+        assertEquals(TextRange(4, 6), app.selection)
+
+        app.ui { app.search("fob") }
+        waitForCounter("2/2")
+        assertEquals(TextRange(8, 11), app.selection)
+
+        app.ui { app.search("foo") }
+        waitForCounter("1/1")
+        assertEquals(TextRange(12, 15), app.selection)
     }
 
     // ---- REPLACE ----

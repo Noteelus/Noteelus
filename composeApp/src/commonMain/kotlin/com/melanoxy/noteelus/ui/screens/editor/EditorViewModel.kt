@@ -849,8 +849,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onSearchBarEditorTextFieldValueChange(valueToSearch: String) {
 
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
-        showSearchResult(selectedIndex = 0)
+        showSearchResult(selectedIndex = firstMatchFromTheCursor())
 
+    }
+
+    // Like a browser, a query shows the first match at or after the cursor, and goes round to the
+    // first one past the end, Cycle search or not. The start of a selection counts: each key typed
+    // in the bar keeps the match shown while it still matches
+    private fun firstMatchFromTheCursor(): Int {
+        val textFieldValue = editorStateFlow.value.textFieldValue
+        val cursor = textFieldValue.selection.min
+        return findMatches(textFieldValue.text).indexOfFirst { it.start >= cursor }.coerceAtLeast(0)
     }
 
     private fun onReplaceBarTextFieldValueChange(valueUsedForReplacement: String) {
