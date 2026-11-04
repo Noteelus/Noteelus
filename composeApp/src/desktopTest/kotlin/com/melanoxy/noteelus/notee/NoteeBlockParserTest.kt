@@ -417,6 +417,28 @@ class NoteeBlockParserTest {
         assertParts("a\n", "paragraph 'a'", "blank")
     }
 
+    // ---- LINE ENDS ----
+
+    // As in markdown: a note written on Windows or on an old Mac reads as one written here
+    @Test
+    fun aCarriageReturnWithOrWithoutALineFeedEndsALine() {
+        assertParts("# a\r# b\r\n# c\n# d", "title 1 'a'", "title 1 'b'", "title 1 'c'", "title 1 'd'")
+        assertParts("a\r\rb", "paragraph 'a'", "blank", "paragraph 'b'")
+        assertParts("- a\r\n> b\r\n---\r\n", "list - 'a'", "quote 'b'", "divider", "blank")
+    }
+
+    // The offsets stay the ones of the stored text, which is never rewritten
+    @Test
+    fun aPartLeavesItsLineBreakOut() {
+        val text = "- [ ] a\r\n- [x] b\rc"
+        val blocks = parseNoteeBlocks(text)
+        val items = (blocks[0] as NoteeBlock.ItemList).items
+
+        assertEquals(listOf("- [ ] a", "- [x] b"), items.map { text.substring(it.start, it.end) })
+        assertEquals(listOf(' ', 'x'), items.map { text[it.box!!] })
+        assertEquals("c", text.substring(blocks[1].start, blocks[1].end))
+    }
+
     // ---- WHAT THE BLOCKS COVER ----
 
     @Test
