@@ -394,8 +394,8 @@ private class NoteeBlockParser(private val text: String) {
         val items = mutableListOf<NoteeListItem>()
         // The text of the last item, with the lines that go on with it
         val lastText = StringBuilder()
-        // The indent of the item each level is under, from level 0
-        val indents = mutableListOf<Int>()
+        // The indent of the item each level is under, from level 0: a list starts at the start of a line
+        val indents = mutableListOf(0)
         var next = line
         while (next < lineCount && !isDivider(next) && !isTableStart(next)) {
             val item = listItemAt(next, isUnderAnItem = items.isNotEmpty())
@@ -403,7 +403,7 @@ private class NoteeBlockParser(private val text: String) {
             if (item != null) {
                 if (items.isNotEmpty()) items[items.lastIndex] = items.last().copy(text = lastText.toString())
                 while (indents.size > 1 && indent < indents.last()) indents.removeAt(indents.lastIndex)
-                if (indents.isEmpty() || (indent >= indents.last() + 2 && indents.size < MAX_LIST_LEVELS)) indents += indent
+                if (indent >= indents.last() + 2 && indents.size < MAX_LIST_LEVELS) indents += indent
                 items += item.copy(level = indents.size - 1)
                 lastText.clear().append(item.text)
             } else if (indent >= 2 && !isBlank(next)) {
