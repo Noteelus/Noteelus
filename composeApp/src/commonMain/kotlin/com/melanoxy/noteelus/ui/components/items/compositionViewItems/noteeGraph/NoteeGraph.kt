@@ -36,7 +36,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.theme.BigTextSize
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NoteeGraph(
@@ -57,6 +62,22 @@ fun NoteeGraph(
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
 
+        // Why a part of the graph is not drawn, one chip each
+        noteeGraphUiState.chips.forEach { chip ->
+            Text(
+                text = stringResource(chip.text, *chip.args.toTypedArray()),
+                style = NoteeStyle().copy(
+                    color = PhoenixRedColor,
+                    fontSize = SmallTextSize,
+                    fontWeight = FontWeight.Normal
+                ),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .padding(top = MediumPadding)
+                    .background(PhoenixRedColor.copy(alpha = 0.08f), RoundedCornerShape(CornerShapeInSize))
+                    .padding(horizontal = MediumPadding, vertical = MediumPadding / 2)
+            )
+        }
+
         if(noteeGraphUiState.graphItems.isNotEmpty())
             Canvas(
                 // A label too wide for its room is cut at the edge of the graph
@@ -69,13 +90,17 @@ fun NoteeGraph(
                 val canvasHeight = size.height
                 val basePadding = 40f
 
-                // Calculate nice grid intervals, from the values of all the series
+                // Calculate nice grid intervals, from the values of all the series. Points that each
+                // have a label get a tick each
                 val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues })
-                val xAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
+                val xAxis = noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
+                    ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
 
                 // Calculate maximum label widths
                 val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
                 val yUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.yUnitLabel ?: ""
+                val xLabels = noteeGraphUiState.xLabels
+                    ?: xAxis.ticks.map { x -> "${graphTickLabel(x, xAxis.step)}$xUnitLabel" }
 
                 var maxYLabelWidth = 0f
                 yAxis.ticks.forEach { y ->
@@ -88,9 +113,9 @@ fun NoteeGraph(
 
                 var maxXLabelHeight = 0f
                 var maxXLabelWidth = 0f
-                xAxis.ticks.forEach { x ->
+                xLabels.forEach { label ->
                     val xLabel = textMeasurer.measure(
-                        text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
+                        text = label,
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
                     )
                     maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
@@ -133,7 +158,7 @@ fun NoteeGraph(
                     yScale = yScale,
                     xLabelEvery = xLabelEvery,
                     textMeasurer = textMeasurer,
-                    xUnitLabel = xUnitLabel,
+                    xLabels = xLabels,
                     yUnitLabel = yUnitLabel
                 )
 
@@ -177,11 +202,14 @@ fun NoteeGraph(
                             shape = RoundedCornerShape(4.dp)
                         )
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = item.label,
-                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
-                    )
+                    // A series of no name shows its colour alone
+                    if (item.label.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = item.label,
+                            style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+                        )
+                    }
                 }
             }
         }
@@ -202,7 +230,7 @@ private fun DrawScope.drawGridLines(
     yScale: Double,
     xLabelEvery: Int,
     textMeasurer: TextMeasurer,
-    xUnitLabel: String,
+    xLabels: List<String>,
     yUnitLabel: String
 ) {
     val gridColor = Color.LightGray
@@ -221,7 +249,7 @@ private fun DrawScope.drawGridLines(
         // X-axis labels, on the ticks they have room for
         if (index % xLabelEvery != 0) return@forEachIndexed
         val xLabel = textMeasurer.measure(
-            text = "${graphTickLabel(x, xAxis.step)}$xUnitLabel",
+            text = xLabels.getOrElse(index) { "" },
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         drawText(

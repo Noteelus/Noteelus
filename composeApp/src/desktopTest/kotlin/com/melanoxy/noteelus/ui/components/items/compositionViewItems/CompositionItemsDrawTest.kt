@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
@@ -33,7 +34,9 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.thread
 import kotlin.math.nextUp
@@ -108,30 +111,38 @@ class CompositionItemsDrawTest {
     }
 
     // Whatever the width, no two labels under the graph of these numbers run into each other: no run
-    // of their ink is wider than the widest of them. None is cut at an edge of the graph either
+    // of their ink is wider than the widest of them. None is cut at an edge of the graph either.
+    // The labels are the ones of the x axis, or xLabels when they are given: no run of ink is under
+    // half the narrowest of them
     private fun assertLabelsStandApart(
         what: String,
         xValues: List<Double>,
         yValues: List<Double>,
         labels: List<String>,
         xUnitLabel: String = "",
+        xLabels: List<String>? = null,
     ) {
         val uiState = NoteeGraphUiState(
             title = what,
             graphType = "line",
-            graphItems = listOf(NoteeGraphItem("", Color.Blue, xUnitLabel, "", xValues, yValues))
+            graphItems = listOf(NoteeGraphItem("", Color.Blue, xUnitLabel, "", xValues, yValues)),
+            xLabels = xLabels
         )
 
         listOf(800, 400).forEach { width ->
             var widestLabel = 0
+            var narrowestLabel = 0
             var runs = emptyList<IntRange>()
             assertDraws("a graph of $what, $width px wide", width, inspect = { scene, pixels -> runs = xLabelRuns(scene, pixels, what) }) {
                 val textMeasurer = rememberTextMeasurer()
-                widestLabel = labels.maxOf { textMeasurer.measure(it, TextStyle(fontSize = 12.sp)).size.width }
+                val labelWidths = labels.map { textMeasurer.measure(it, TextStyle(fontSize = 12.sp)).size.width }
+                widestLabel = labelWidths.max()
+                narrowestLabel = labelWidths.min()
                 NoteeGraph(noteeGraphUiState = uiState)
             }
 
             assertTrue(runs.size >= 2, "Labels under the graph of $what, $width px wide: $runs")
+            assertTrue(runs.all { it.last - it.first + 1 >= narrowestLabel / 2 }, "Other labels than $labels under the graph of $what, $width px wide: $runs")
             assertTrue(
                 runs.all { it.last - it.first < widestLabel },
                 "Two labels run into each other under the graph of $what, $width px wide: $runs, a label is at most $widestLabel px"
@@ -202,6 +213,75 @@ class CompositionItemsDrawTest {
             labels = (0..6).map { (if (it == 0) "0" else "${it * 5}00000000") + " metres" },
             xUnitLabel = " metres"
         )
+    }
+
+    @Test
+    fun theLabelsOfAGraphOfWordsAreWrittenUnderItsPoints() {
+        val uiState = NoteeGraphUiState(
+            title = "days",
+            graphType = "line",
+            graphItems = listOf(NoteeGraphItem("", Color.Blue, "", "", listOf(0.0, 1.0, 2.0), listOf(3.0, 5.0, 4.0))),
+            xLabels = listOf("lun", "mar", "mer")
+        )
+        var runs = emptyList<IntRange>()
+
+        val texts = assertDraws("a graph of days", inspect = { scene, pixels -> runs = xLabelRuns(scene, pixels, "days") }) {
+            NoteeGraph(noteeGraphUiState = uiState)
+        }
+
+        // One run of ink per word: the numbers 0 to 2 of the axis would be 11, 0.2 apart
+        assertEquals(3, runs.size, "The labels under the graph of days: $runs")
+        // Its series has no name: the legend shows its colour alone
+        assertEquals(listOf("days"), texts)
+    }
+
+    @Test
+    fun theLabelsOfAGraphOfLongWordsStandApart() {
+        val words = List(8) { "Pâtes complètes $it" }
+        assertLabelsStandApart(
+            "long words",
+            xValues = List(8) { it.toDouble() },
+            yValues = List(8) { (it % 3).toDouble() },
+            labels = words,
+            xLabels = words
+        )
+    }
+
+    @Test
+    fun aGraphOfOnePointLabelledIsDrawn() {
+        val uiState = NoteeGraphUiState(
+            title = "one day",
+            graphType = "line",
+            graphItems = listOf(NoteeGraphItem("", Color.Blue, "", "", listOf(0.0), listOf(3.0))),
+            xLabels = listOf("lun")
+        )
+        var runs = emptyList<IntRange>()
+
+        assertDraws("a graph of one day", inspect = { scene, pixels -> runs = xLabelRuns(scene, pixels, "one day") }) {
+            NoteeGraph(noteeGraphUiState = uiState)
+        }
+
+        assertEquals(1, runs.size, "The labels under the graph of one day: $runs")
+    }
+
+    @Test
+    fun theChipsOfAGraphAreDrawnUnderItsTitleWithoutSeries() {
+        val uiState = NoteeGraphUiState(
+            title = "Vide",
+            graphType = "line",
+            graphItems = emptyList(),
+            chips = listOf(
+                NoteeGraphChipUiState(Res.string.composition_error_cannot_show),
+                NoteeGraphChipUiState(Res.string.dialog_box_text_delete_note, listOf("x: [1, 2]")),
+            )
+        )
+
+        val texts = assertDraws("a graph of chips alone") { NoteeGraph(noteeGraphUiState = uiState) }
+
+        val chips = runBlocking {
+            listOf(getString(Res.string.composition_error_cannot_show), getString(Res.string.dialog_box_text_delete_note, "x: [1, 2]"))
+        }
+        assertEquals(listOf("Vide") + chips, texts)
     }
 
     @Test
