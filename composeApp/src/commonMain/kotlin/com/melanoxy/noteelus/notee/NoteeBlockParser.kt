@@ -317,8 +317,8 @@ private class NoteeBlockParser(private val text: String) {
 
     // The item this line is, or null when it is none: "- ", "* ", "1. " or "1) " at the start of the
     // line, or after spaces under another item. A number has 1 to 3 digits, so that a year starts no
-    // list, and a + is no mark. A [ ], [x] or [X] after the mark makes it a task. Its level is the one
-    // readList gives it
+    // list, and a + is no mark. A [ ], [x] or [X] after the mark makes it a task. Any number of spaces
+    // go after the mark and after the box. Its level is the one readList gives it
     private fun listItemAt(line: Int, isUnderAnItem: Boolean): NoteeListItem? {
         val start = lineStart(line)
         val end = lineEnd(line)
@@ -335,7 +335,7 @@ private class NoteeBlockParser(private val text: String) {
         }
         if (markEnd >= end || !text[markEnd].isNoteeSpace()) return null
 
-        val textStart = markEnd + 1
+        val textStart = indexAfterSpaces(markEnd, end)
         val hasABox = textStart + 3 <= end && text[textStart] == '[' && text[textStart + 1].isNoteeBoxMark() &&
             text[textStart + 2] == ']' && (textStart + 3 == end || text[textStart + 3].isNoteeSpace())
         return NoteeListItem(
@@ -345,7 +345,7 @@ private class NoteeBlockParser(private val text: String) {
             number = if (digits > 0) text.substring(markStart, markEnd) else null,
             box = if (hasABox) textStart + 1 else null,
             isChecked = hasABox && !text[textStart + 1].isNoteeSpace(),
-            text = text.substring(if (hasABox) minOf(textStart + 4, end) else textStart, end),
+            text = text.substring(if (hasABox) indexAfterSpaces(textStart + 3, end) else textStart, end),
         )
     }
 
