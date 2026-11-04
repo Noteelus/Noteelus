@@ -56,6 +56,26 @@ sealed class CompositionItem {
         val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 
+    // A :::details section: its title, null when it gives none, and the items inside it, shown only
+    // while it is open. Opening or closing it is kept on this device, never written into the note
+    data class Details(
+        override val key: String,
+        val title: AnnotatedString?,
+        val isOpen: Boolean,
+        val onOpenChange: (Boolean) -> Unit,
+        val items: List<CompositionItem>
+    ) : CompositionItem ()
+
+    // A ::: container of a newer version of Notee: the items inside it, in a frame named after it,
+    // with the hint it may have
+    data class Frame(
+        override val key: String,
+        val name: String,
+        val items: List<CompositionItem>,
+        val hint: StringResource? = null,
+        val hintArgs: List<String> = emptyList()
+    ) : CompositionItem ()
+
     // A ``` block: language is the word after the opening ```, empty when there is none. The hint
     // says what it may be when the note is not only code to it
     data class Code(

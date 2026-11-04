@@ -21,6 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_details_title
+import noteelus.composeapp.generated.resources.composition_error_container_never_closed
+import noteelus.composeapp.generated.resources.composition_error_container_nothing_to_close
+import noteelus.composeapp.generated.resources.composition_error_container_too_deep
 import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_value
@@ -40,7 +44,9 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_container_directive
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
+import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import org.jetbrains.compose.resources.StringResource
@@ -89,6 +95,9 @@ class RenderedPaneTest {
             is CompositionItem.Banner -> "banner ${item.text.key}"
             is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
+            is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.let { " '${it.text}'" } ?: "") +
+                " ${item.items.shown()}"
+            is CompositionItem.Frame -> "frame ${item.name}" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "") + " ${item.items.shown()}"
         }
     }
 
@@ -931,6 +940,153 @@ class RenderedPaneTest {
         assertPaneShows("unknown '::foo-x[*a*]'", "text '| **a** |\n|---|'")
 
         app.renderedItems.filterIsInstance<CompositionItem.Text>().forEach { assertEquals(emptyList(), it.text.styles()) }
+    }
+
+    // ---- SECTIONS ----
+
+    private val section get() = app.renderedItems.filterIsInstance<CompositionItem.Details>().single()
+
+    // A tap opens or closes it for this device only: the note stays as it is
+    @Test
+    fun aSectionOpensAndClosesWithoutWritingIntoTheNote() = runBlocking {
+        val text = "# T\n\n:::details[Plus *tard*]\n- [ ] pain\n:::\n"
+        openNote(text)
+        assertPaneShows("title BIG_TITLE 'T'", "details closed 'Plus tard' [list - [ ] 'pain']")
+
+        app.ui { section.onOpenChange(true) }
+        assertPaneShows("title BIG_TITLE 'T'", "details open 'Plus tard' [list - [ ] 'pain']")
+        app.ui { section.onOpenChange(false) }
+        assertPaneShows("title BIG_TITLE 'T'", "details closed 'Plus tard' [list - [ ] 'pain']")
+        app.ui { section.onOpenChange(true) }
+        assertPaneShows("title BIG_TITLE 'T'", "details open 'Plus tard' [list - [ ] 'pain']")
+        app.settle()
+
+        assertEquals(text, app.editorText)
+        // What is typed elsewhere in the note leaves it open
+        typeAndWaitFor("# Tx\n\n:::details[Plus *tard*]\n- [ ] pain\n:::\n", "title BIG_TITLE 'Tx'", "details open 'Plus tard' [list - [ ] 'pain']")
+    }
+
+    // Each note keeps its own sections open or closed, by their rank in it
+    @Test
+    fun aSectionStaysOpenWhenItsNoteIsOpenedAgain() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "A" to ":::details[A]\na\n:::", "B" to ":::details[B]\nb\n:::")
+        app.ui { app.clickNote(folder, notes[0]) }
+        assertPaneShows("details closed 'A' [text 'a']")
+        app.ui { section.onOpenChange(true) }
+        assertPaneShows("details open 'A' [text 'a']")
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        assertPaneShows("details closed 'B' [text 'b']")
+        app.ui { app.clickNote(folder, notes[0]) }
+
+        assertPaneShows("details open 'A' [text 'a']")
+    }
+
+    @Test
+    fun aSectionWrittenOpenIsOpenUntilItIsClosed() = runBlocking {
+        openNote(":::details[A]{OPEN}\na\n:::\n\n:::details\nb\n:::")
+        assertPaneShows("details open 'A' [text 'a']", "details closed [text 'b']")
+
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Details>()[0].onOpenChange(false) }
+
+        assertPaneShows("details closed 'A' [text 'a']", "details closed [text 'b']")
+    }
+
+    // Their lines are found in the note as anywhere else
+    @Test
+    fun aBoxAndAFieldInsideASectionWriteIntoTheirLines() = runBlocking {
+        openNote("::::details[A]\n:::details[B]\n- [ ] pain\n::var[N]{n=1}\n:::\n::::")
+        assertPaneShows("details closed 'A' [details closed 'B' [list - [ ] 'pain', variable edit-num 'N' n=1]]")
+        val inner = (section.items.single() as CompositionItem.Details).items
+
+        app.ui { inner.filterIsInstance<CompositionItem.ItemList>().single().uiState.items.single().onCheckedChange(true) }
+        app.waitForEditorText("::::details[A]\n:::details[B]\n- [x] pain\n::var[N]{n=1}\n:::\n::::")
+        app.ui { inner.filterIsInstance<CompositionItem.Variable>().single().uiState.onValueChange("2") }
+
+        app.waitForEditorText("::::details[A]\n:::details[B]\n- [x] pain\n::var[N]{n=2}\n:::\n::::")
+    }
+
+    // A ::: block of a newer version shows what it holds, framed with its name
+    @Test
+    fun aContainerOfANewerVersionIsAFrameOfWhatItHolds() = runBlocking {
+        openNote(":::foo[x]{a=1}\n# T\n- a\n:::\n:::var[B]{b=1}\nx\n:::\n:::RED[x]\ny\n:::\n::details[z]")
+
+        assertPaneShows(
+            "frame foo [title BIG_TITLE 'T', list - 'a']",
+            "frame var composition_hint_line_directive[var] [text 'x']",
+            "frame red composition_hint_inline_directive[red] [text 'y']",
+            "unknown '::details[z]' composition_hint_container_directive[details]",
+        )
+    }
+
+    @Test
+    fun theCardsAndHintsOfContainersReadInEnglishAndInFrench() = runBlocking {
+        val texts = listOf(
+            Res.string.composition_error_container_never_closed to listOf(":::details"),
+            Res.string.composition_error_container_too_deep to emptyList(),
+            Res.string.composition_error_container_nothing_to_close to listOf(":::"),
+            Res.string.composition_hint_line_directive to listOf("var"),
+            Res.string.composition_hint_container_directive to listOf("details"),
+            Res.string.composition_details_title to emptyList(),
+        )
+
+        assertEquals(
+            listOf(
+                ":::details never closed", "nested too deep", "::: with nothing to close",
+                "var is written alone on its line: ::var[…]", "details goes around lines: :::details[…] then :::", "Details",
+            ),
+            texts.map { (text, args) -> reasonIn(Locale.ENGLISH, text, args) }
+        )
+        assertEquals(
+            listOf(
+                ":::details jamais fermé", "trop imbriqué", "::: sans ouverture",
+                "var s'écrit seul sur sa ligne : ::var[…]", "details entoure des lignes : :::details[…] puis :::", "Détails",
+            ),
+            texts.map { (text, args) -> reasonIn(Locale.FRANCE, text, args) }
+        )
+    }
+
+    // Its line is a card until the closing ::: is typed, then the section it opens
+    @Test
+    fun aSectionBeingTypedKeepsItsKeyOnceClosed() = runBlocking {
+        openNote("# T\n:::details[A]\nx")
+        assertPaneShows("title BIG_TITLE 'T'", "error ':::details[A]' composition_error_container_never_closed[:::details]", "text 'x'")
+        val keyWhileTyped = keys[1]
+
+        typeAndWaitFor("# T\n:::details[A]\nx\n:::", "title BIG_TITLE 'T'", "details closed 'A' [text 'x']")
+
+        assertEquals(keyWhileTyped, keys[1])
+    }
+
+    // Two items with one key would stop the LazyColumn of the pane, or a section that shows them
+    @Test
+    fun eachItemInsideASectionHasAKeyOfItsOwn() = runBlocking {
+        openNote("same\n:::details[A]{open}\nsame\n::::details[B]{open}\nsame\n::::\n:::\nsame")
+        assertPaneShows("text 'same'", "details open 'A' [text 'same', details open 'B' [text 'same']]", "text 'same'")
+
+        val everyKey = mutableListOf<String>()
+        val toSee = ArrayDeque(app.renderedItems)
+        while (toSee.isNotEmpty()) {
+            val item = toSee.removeFirst()
+            everyKey += item.key
+            if (item is CompositionItem.Details) toSee.addAll(item.items)
+        }
+        assertEquals(everyKey.distinct(), everyKey)
+
+        val uiState = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(app.renderedItems),
+            isFullScreenStateFlow = MutableStateFlow(false),
+            onLeaveFullScreen = {}
+        )
+        val scene = ImageComposeScene(width = 800, height = 1_200, density = Density(1f)) {
+            CompositionScreen(compositionUiState = uiState)
+        }
+        try {
+            scene.render()
+        } finally {
+            scene.close()
+        }
     }
 
     // ---- LISTS ----

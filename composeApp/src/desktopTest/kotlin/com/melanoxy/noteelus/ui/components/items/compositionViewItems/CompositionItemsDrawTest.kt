@@ -54,10 +54,12 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_callout_tip
+import noteelus.composeapp.generated.resources.composition_details_title
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_text_after
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
+import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
@@ -652,5 +654,86 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("a list") { NoteeList(uiState = uiState) }
 
         assertEquals(listOf("•", "a", "◦", "b", "2.", "c", "d"), texts)
+    }
+
+    // ---- SECTIONS AND FRAMES ----
+
+    // Closed, only its title is drawn; open, what it holds is drawn under it, as the pane draws it.
+    // A section with no title is called Details
+    @Test
+    fun aSectionIsDrawnWithItsTitleAndWhatItHoldsOnlyWhileOpen() {
+        val pane = paneOf(
+            CompositionItem.Details(
+                key = "section 0", title = AnnotatedString("Plus"), isOpen = false, onOpenChange = {},
+                items = listOf(CompositionItem.Text(key = "paragraph 0", text = AnnotatedString("caché")))
+            ),
+            CompositionItem.Details(
+                key = "section 1", title = null, isOpen = true, onOpenChange = {},
+                items = listOf(
+                    CompositionItem.Details(
+                        key = "section 2", title = AnnotatedString("B"), isOpen = true, onOpenChange = {},
+                        items = listOf(CompositionItem.Quote(key = "quote 0", quote = AnnotatedString("dedans")))
+                    ),
+                    CompositionItem.Text(key = "paragraph 1", text = AnnotatedString("aussi")),
+                )
+            ),
+        )
+
+        val texts = assertDraws("two sections") { CompositionScreen(compositionUiState = pane) }
+
+        assertEquals(listOf("Plus", runBlocking { getString(Res.string.composition_details_title) }, "B", "dedans", "aussi"), texts)
+    }
+
+    @Test
+    fun aTapOnTheTitleOfASectionOpensOrClosesIt() {
+        val asked = mutableListOf<Boolean>()
+        listOf(false, true).forEach { isOpen ->
+            val pane = paneOf(
+                CompositionItem.Details(
+                    key = "section 0", title = AnnotatedString("Plus"), isOpen = isOpen, onOpenChange = { asked += it },
+                    items = listOf(CompositionItem.Text(key = "paragraph 0", text = AnnotatedString("dedans")))
+                )
+            )
+
+            assertDraws("a tap on a section", inspect = { scene, _ ->
+                val title = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                    .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Plus" }
+                val tap = title.boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Move, tap)
+                scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
+                scene.render()
+            }) { CompositionScreen(compositionUiState = pane) }
+        }
+
+        assertEquals(listOf(true, false), asked)
+    }
+
+    // As deep as the parser lets them go
+    @Test
+    fun eightSectionsOneInsideTheOtherAreDrawn() {
+        var item: CompositionItem = CompositionItem.Text(key = "paragraph 0", text = AnnotatedString("au fond"))
+        (1..8).forEach { depth ->
+            item = CompositionItem.Details(key = "section $depth", title = AnnotatedString("$depth"), isOpen = true, onOpenChange = {}, items = listOf(item))
+        }
+
+        val texts = assertDraws("8 sections inside each other") { CompositionScreen(compositionUiState = paneOf(item)) }
+
+        assertEquals((8 downTo 1).map { "$it" } + "au fond", texts)
+    }
+
+    @Test
+    fun aFrameIsDrawnWithItsNameItsHintAndWhatItHolds() {
+        val pane = paneOf(
+            CompositionItem.Frame(
+                key = "section 0", name = "var", hint = Res.string.composition_hint_line_directive, hintArgs = listOf("var"),
+                items = listOf(CompositionItem.Text(key = "paragraph 0", text = AnnotatedString("dedans")))
+            ),
+            CompositionItem.Frame(key = "section 1", name = "foo", items = emptyList()),
+        )
+
+        val texts = assertDraws("two frames") { CompositionScreen(compositionUiState = pane) }
+
+        assertEquals(listOf("var", runBlocking { getString(Res.string.composition_hint_line_directive, "var") }, "dedans", "foo"), texts)
     }
 }

@@ -55,6 +55,29 @@ sealed class NoteeBlock {
         val args: List<String> = emptyList(),
     ) : NoteeBlock()
 
+    // :::name[label]{attributes} on its line, the blocks under it, then the ::: line that closes it,
+    // as :::details[Titre] … :::. The name is in small letters and the label as typed, null when there
+    // is no [ ]. colons is how many : open it: a closer closes the innermost container opened with as
+    // many or fewer
+    data class Container(
+        override val start: Int,
+        override val end: Int,
+        val colons: Int,
+        val name: String,
+        val label: String?,
+        val attributes: List<NoteeAttribute>,
+        val blocks: List<NoteeBlock>,
+    ) : NoteeBlock()
+
+    // A ::: line that opens or closes nothing: that line only. The blocks after an opener never
+    // closed, or one too deep, are read where they are, in the container around it
+    data class ContainerCard(
+        override val start: Int,
+        override val end: Int,
+        val problem: NoteeContainerProblem,
+        val mark: String, // the colons and the name as typed, :::details, or the colons of a closer
+    ) : NoteeBlock()
+
     // ```language to the first line below it of as many ` or more. The language is in small letters,
     // and the title is what follows it on the fence line, as typed: ```graph-bar Dépenses
     data class Code(
@@ -102,3 +125,10 @@ data class NoteeListItem(
     val isChecked: Boolean,
     val text: String, // what follows its mark and its box, then the lines that go on with it
 )
+
+// Why a ::: line is a card
+enum class NoteeContainerProblem {
+    NeverClosed, // an opener that no closer of as many colons or more closes
+    TooDeep, // an opener inside 8 containers
+    NothingToClose, // a closer with no container open of as many colons or fewer
+}
