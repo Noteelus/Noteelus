@@ -47,19 +47,19 @@ class NoteeInlineTest {
     @Test
     fun eachMarkGivesItsStyle() {
         assertShows(
-            "**bold** *italic* _italic_ ~~gone~~ `code`",
-            "<b>bold</b> <i>italic</i> <i>italic</i> <s>gone</s> <code>code</code>"
+            "**bold** *italic* ~~gone~~ `code`",
+            "<b>bold</b> <i>italic</i> <s>gone</s> <code>code</code>"
         )
     }
 
     @Test
     fun aMarkOpensOnlyBeforeACharacterThatIsNotASpace() {
-        assertPlain("** a**", "* a*", "_ a_", "~~ a~~", "` a`", "a * b * c", "2 * 3 * 4")
+        assertPlain("** a**", "* a*", "~~ a~~", "` a`", "a * b * c", "2 * 3 * 4")
     }
 
     @Test
     fun aMarkClosesOnlyAfterACharacterThatIsNotASpace() {
-        assertPlain("**a **", "*a *", "_a _", "~~a ~~")
+        assertPlain("**a **", "*a *", "~~a ~~")
     }
 
     @Test
@@ -69,7 +69,7 @@ class NoteeInlineTest {
 
     @Test
     fun aMarkJustBeforeALetterOrADigitClosesNothing() {
-        assertPlain("*a*b", "_a_b", "**a**2", "~~a~~b")
+        assertPlain("*a*b", "**a**2", "~~a~~b")
         assertShows("*a*.", "<i>a</i>.")
     }
 
@@ -77,7 +77,7 @@ class NoteeInlineTest {
     fun punctuationAroundAMarkDoesNotStopIt() {
         assertShows("(*a*)", "(<i>a</i>)")
         assertShows("**a**, then", "<b>a</b>, then")
-        assertShows("\"_a_\"", "\"<i>a</i>\"")
+        assertShows("\"*a*\"", "\"<i>a</i>\"")
     }
 
     @Test
@@ -88,7 +88,7 @@ class NoteeInlineTest {
 
     @Test
     fun anUnclosedMarkStaysText() {
-        assertPlain("**a b", "*a b", "_a b", "~~a b", "`a b", "**a\nb", "a **")
+        assertPlain("**a b", "*a b", "~~a b", "`a b", "**a\nb", "a **")
     }
 
     @Test
@@ -127,7 +127,6 @@ class NoteeInlineTest {
     fun aMarkClosesTheNearestOneOfItsKindStillOpen() {
         assertShows("**a **b** c", "**a <b>b</b> c")
         assertShows("*a *b* c", "*a <i>b</i> c")
-        assertShows("_a _b_ c", "_a <i>b</i> c")
         assertShows("~~a ~~b~~ c", "~~a <s>b</s> c")
     }
 
@@ -165,9 +164,11 @@ class NoteeInlineTest {
         assertShows("**a *b***", "<b>a <i>b</i></b>")
     }
 
+    // _ is no mark in Notee 1, so that prix_unitaire, temperature_2m and __init__ stay as typed
     @Test
-    fun aStarDoesNotCloseAnUnderscore() {
-        assertPlain("*a_", "_a*")
+    fun anUnderscoreIsNeverAMark() {
+        assertPlain("_italic_", "__bold__", "nom_de_variable", "__init__", "_x_", "*a_", "_a*")
+        assertShows("_a *b* c_", "_a <i>b</i> c_")
     }
 
     @Test

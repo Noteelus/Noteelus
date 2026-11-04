@@ -37,7 +37,7 @@ private val STILL_TO_BUILD = setOf(
     // Quotes and callouts
     55, 56, 57,
     // Inline
-    73, 76, 77, 79, 80, 85, 89, 91,
+    76, 77, 79, 80, 85, 89, 91,
     // Pre-v1 forms, not read
     179,
 )
