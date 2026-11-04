@@ -31,6 +31,10 @@ class FakeNoteDao : NoteDao {
         return id
     }
 
+    override suspend fun nextPosition(folderId: Long): Int {
+        return notes.filter { it.folderId == folderId }.maxOfOrNull { it.position + 1 } ?: 0
+    }
+
     override fun getNoteById(id: Long): Flow<NoteEntity?> = flow {
         loads += id
         delay(loadMillis[id] ?: 0)
@@ -86,6 +90,8 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
         folders += folderEntity.copy(id = id)
         return id
     }
+
+    override suspend fun nextPosition(): Int = folders.maxOfOrNull { it.position + 1 } ?: 0
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> = flow {
         emit(folders.filter { it.deletedAt == null })

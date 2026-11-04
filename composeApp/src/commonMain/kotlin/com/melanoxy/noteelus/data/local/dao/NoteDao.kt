@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.local.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
+import androidx.room3.Transaction
 import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -12,6 +13,16 @@ interface NoteDao {
 
     @Upsert // update or insert
     suspend fun upsert(noteEntity : NoteEntity) : Long
+
+    // Deleted rows count too, which only leaves a gap
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
+    suspend fun nextPosition(folderId: Long): Int
+
+    // A new note goes last in its folder, whatever order the moves left
+    @Transaction
+    suspend fun insertLast(noteEntity: NoteEntity): Long {
+        return upsert(noteEntity.copy(position = nextPosition(noteEntity.folderId)))
+    }
 
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getNoteById(id : Long) : Flow<NoteEntity?>
