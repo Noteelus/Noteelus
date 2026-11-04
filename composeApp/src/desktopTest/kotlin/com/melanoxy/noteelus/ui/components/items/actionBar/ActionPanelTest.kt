@@ -119,7 +119,7 @@ class ActionPanelTest {
                 density = Density(DENSITY, fontScale),
                 coroutineContext = Dispatchers.Main
             ) {
-                NoteeTheme(darkTheme = false) {
+                NoteeTheme {
                     Box(Modifier.fillMaxSize().background(Color.White)) {
                         ActionPanel(actionStateItems = items)
                     }
