@@ -40,6 +40,18 @@ class PrettifyParserTest {
         assertEquals(listOf("*", "*"), marks)
     }
 
+    // A < means nothing in Notee 1, and <red::…> was the colour of before it: the editor colours them
+    // as the text around them
+    @Test
+    fun theColoringLanguageLeavesAngleBracketsAsText() {
+        val text = "à finir <red::avant midi> vite, et Map<K::V>"
+
+        val styled = parser.parse(CodeLang.Notee.langProvider!!, text).textOf(text)
+            .filter { it.second == Prettify.PR_PUNCTUATION }
+
+        assertEquals(emptyList(), styled)
+    }
+
     @Test
     fun anotherLanguageFindsItsKeywordAfterAnEmoji() {
         val text = "$GRIN\nint x = 1;"
