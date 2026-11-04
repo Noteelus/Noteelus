@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
@@ -66,9 +65,7 @@ fun NoteeVariable(
                         style = NoteeStyle().copy(
                             fontWeight = FontWeight.Normal,
                             fontStyle = FontStyle.Italic,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        )
                     )
                 },
                 modifier = Modifier

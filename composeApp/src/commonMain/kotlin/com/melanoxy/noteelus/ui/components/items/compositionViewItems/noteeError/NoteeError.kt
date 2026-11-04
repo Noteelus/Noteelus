@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -39,9 +38,7 @@ fun NoteeError(
             style = NoteeStyle().copy(
                 color = PhoenixRedColor,
                 fontWeight = FontWeight.Normal
-            ),
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            )
         )
 
         Text(
