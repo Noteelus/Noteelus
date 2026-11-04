@@ -162,6 +162,7 @@ class EditorTestApp(
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
+        database.explorerOrderDao(),
         applicationScope,
         autosaveDebounceMillis
     )

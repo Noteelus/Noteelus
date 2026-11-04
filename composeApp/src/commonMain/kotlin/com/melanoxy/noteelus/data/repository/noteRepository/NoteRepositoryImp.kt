@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -21,6 +23,7 @@ internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
+    private val explorerOrderDao: ExplorerOrderDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
 ) : NoteRepository {
@@ -48,6 +51,17 @@ class NoteRepositoryImp(
 
     override fun getFolderById(folderId: Long): Flow<FolderEntity?> {
         return folderDao.getFolderById(folderId)
+    }
+
+
+    // ---- ORDER ----
+
+    override suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean {
+        return explorerOrderDao.moveFolder(folderId, direction)
+    }
+
+    override suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
+        return explorerOrderDao.moveNote(noteId, direction)
     }
 
 

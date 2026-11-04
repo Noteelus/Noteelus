@@ -5,6 +5,7 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
+import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
@@ -29,6 +30,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun userPreferencesDao() : UserPreferencesDao
     abstract fun folderDao() : FolderDao
     abstract fun noteDao() : NoteDao
+    abstract fun explorerOrderDao() : ExplorerOrderDao
     abstract fun documentFileDao() : DocumentFileDao
 
 
