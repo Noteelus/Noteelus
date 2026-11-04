@@ -488,7 +488,7 @@ class NoteTextFieldTest {
 
         app.waitForEditorText("foo bar X baz foo")
         assertEquals(0, app.noteeManager.snackbars.size)
-        assertEquals("2/2", app.searchCounter)
+        app.waitUntil("the counter shows '2/2', it shows '${app.searchCounter}'") { app.searchCounter == "2/2" }
         assertEquals(TextRange(14, 17), app.selection)
     }
 
