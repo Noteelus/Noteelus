@@ -179,6 +179,22 @@ class NotesScreenTest {
         assertEquals(0, backsLeftToTheSystem.get())
     }
 
+    // The explorer opened by its button shows its search bar, which leaves the focus alone: the
+    // user did not ask to search
+    @Test
+    fun openingTheExplorerLeavesTheFocusAlone() = runBlocking {
+        val screen = launch()
+        screen.waitForBothPanes()
+
+        screen.clickOn(withDescription("MENU"))
+        app.waitUntil("the explorer is open") {
+            screen.has { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Notee Explorer" } == true }
+        }
+        showTheAnimationsToTheEnd()
+
+        assertEquals(null, screen.focusedFieldSelection)
+    }
+
     // The user reads far down a long note, its cursor still on the first line, and goes to full
     // screen and back: the note is shown where they left it
     @Test
