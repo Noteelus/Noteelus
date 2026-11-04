@@ -164,8 +164,8 @@ class DrawerFocusTest {
         }
     }
 
-    // The open drawer's search bar takes the focus on a tap, and gives it up as the drawer closes:
-    // closed, it would keep the keyboard up over the note
+    // The open drawer's search bar takes the focus on a tap, and gives it up as soon as the drawer
+    // starts to close: closed, it would keep the keyboard up over the note
     @Test
     fun theSearchBarOfTheDrawerLetsTheFocusGoWhenTheDrawerCloses() = runBlocking {
         app.settle()
@@ -180,12 +180,19 @@ class DrawerFocusTest {
             screen.focusedFieldSelection == TextRange(0)
         }
 
+        // The drawer slides closed in 256 ms from a frame at the time 1 000. The clock held at
+        // 1 100 keeps it on the way
+        val openOffset = drawerState.offset
         app.ui { drawerScope.launch { drawerState.close() } }
         app.settle()
+        screen.clockMillis = 1_100
+        app.waitUntil("the drawer is on its way") { drawerState.offset < openOffset }
+        app.waitUntil("the search bar has lost the focus") { screen.focusedBounds == null }
+        assertTrue(drawerState.isOpen)
+
         screen.clockMillis = 2_000
         app.waitUntil("the drawer is closed") { drawerState.isClosed }
         app.settle()
-
         assertEquals(null, screen.focusedBounds)
     }
 }
