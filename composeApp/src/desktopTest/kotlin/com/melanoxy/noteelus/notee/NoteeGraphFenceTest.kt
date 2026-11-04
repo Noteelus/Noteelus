@@ -11,11 +11,12 @@ import kotlin.test.assertNull
 class NoteeGraphFenceTest {
 
     // What the graph draws, in a few words: each y: line as y1(x,y)(x,y)…, or y1 - when it is not
-    // drawn, then the labels under the points as x«a|b», then each chip as its kind and what it names
+    // drawn, then the labels under the points as x«a|b», then each chip as its kind and what it names.
+    // A y with no x is (?,y)
     private fun graphOf(body: String): String {
         val graph = readNoteeGraph(body)
         val series = graph.series.mapIndexed { index, numbers ->
-            "y${index + 1}" + (numbers?.let { graph.xValues.zip(it).joinToString("") { (x, y) -> "(${x.shown()},${y.shown()})" } } ?: " -")
+            "y${index + 1}" + (numbers?.mapIndexed { rank, y -> "(${graph.xValues.getOrNull(rank)?.shown() ?: "?"},${y.shown()})" }?.joinToString("") ?: " -")
         }
         val labels = listOfNotNull(graph.xLabels?.joinToString("|", "x«", "»"))
         val chips = graph.chips.map { chip -> chip.kind.name + if (chip.args.isEmpty()) "" else chip.args.toString() }
