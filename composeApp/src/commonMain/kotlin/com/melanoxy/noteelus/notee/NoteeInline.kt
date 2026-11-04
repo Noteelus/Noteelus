@@ -315,60 +315,95 @@ private class NoteeLineReader(
     // A mark that pairs: where it ends, its style, and whether it opens or closes it
     private class Mark(val end: Int, val style: Emphasis, val opens: Boolean)
 
-    // Pairs the runs of * and ~ of a scope as markdown does: a mark that closes takes the nearest mark
-    // of its kind still open before it, and the marks left open between them stay as typed. So in
-    // **a **b** c only b is bold
-    private fun pairMarks(runs: List<Int>, to: Int) {
-        // Where the marks still open start, by kind
-        val open = mutableMapOf<String, MutableList<Int>>()
-        runs.forEach { at -> pairRun(at, runLength(at, to), open) }
+    // A run of * or ~ of a scope, and how much of it pairs
+    private class Run(val start: Int, val length: Int, val mark: Char) {
+        // How many of its marks are still open, at its end
+        var open = length
+
+        // How many of its marks close, from its start
+        var closed = 0
     }
 
-    // Pairs the run of marks at at with the ones still open, or leaves it open. A mark opens before a
-    // character that is not a space or a ), ] or }, and not just after a letter or a digit. It closes
-    // the other way round: 2*3*4 and (*) stay as typed. A _ is no mark, so that name_of_variable stays
-    // as typed too
-    private fun pairRun(at: Int, run: Int, open: MutableMap<String, MutableList<Int>>) {
-        val mark = line[at]
-        val kinds = when {
-            mark == '*' && run == 3 -> listOf("**", "*") // *** opens as ** with a * inside it
-            mark == '*' && run <= 2 || mark == '~' && run == 2 -> listOf(line.substring(at, at + run))
-            else -> return
-        }
-        val before = line.getOrNull(at - 1)
-        val after = line.getOrNull(at + run)
-        val closes = before != null && !before.isWhitespace() && before !in "([{" && after?.isLetterOrDigit() != true
-        val opens = after != null && !after.isWhitespace() && after !in ")]}" && before?.isLetterOrDigit() != true
+    // Pairs the runs of * and ~ of a scope as markdown does: a mark that closes takes the nearest mark
+    // of its kind still open before it, and the marks left open between them stay as typed. So in
+    // **a **b** c only b is bold. A * closes a *, a ** a ** and a ~~ a ~~, and *** is a ** and a *
+    //
+    // A mark opens before a character that is not a space or a ), ] or }, and not just after a letter
+    // or a digit. It closes the other way round: 2*3*4 and (*) stay as typed. A _ is no mark, so that
+    // name_of_variable stays as typed too
+    private fun pairMarks(runs: List<Int>, to: Int) {
+        // The runs still open that a * can close, that a ** can close, and that a ~~ can close
+        val ones = ArrayList<Run>()
+        val twos = ArrayList<Run>()
+        val tildes = ArrayList<Run>()
+        runs.forEach { at ->
+            val run = Run(at, runLength(at, to), line[at])
+            // ****, ~ and ~~~ are no marks
+            if (!(run.mark == '*' && run.length <= 3 || run.mark == '~' && run.length == 2)) return@forEach
+            val before = line.getOrNull(at - 1)
+            val after = line.getOrNull(at + run.length)
+            val closes = before != null && !before.isWhitespace() && before !in "([{" && after?.isLetterOrDigit() != true
+            val opens = after != null && !after.isWhitespace() && after !in ")]}" && before?.isLetterOrDigit() != true
 
-        // In a *** that closes, the kind opened last closes first
-        val closed = if (!closes) emptyList() else {
-            kinds.filter { open[it].orEmpty().isNotEmpty() }.sortedByDescending { open.getValue(it).last() }
-        }
-        var end = at
-        closed.forEach { kind ->
-            val opener = open.getValue(kind).let { it.removeAt(it.lastIndex) }
-            val style = Emphasis { start, stop ->
-                when (kind) {
-                    "~~" -> NoteeSpan.Strike(start, stop)
-                    "**" -> NoteeSpan.Bold(start, stop)
-                    else -> NoteeSpan.Italic(start, stop)
+            if (closes) close(run, ones, twos, tildes)
+            if (run.closed == 0 && opens) when {
+                run.mark == '~' -> tildes += run
+                else -> {
+                    if (run.length != 2) ones += run
+                    if (run.length != 1) twos += run
                 }
             }
-            marks[opener] = Mark(opener + kind.length, style, opens = true)
-            marks[end] = Mark(end + kind.length, style, opens = false)
-            end += kind.length
+        }
+    }
+
+    // Closes with the run what it can close, the nearest mark still open first
+    private fun close(run: Run, ones: ArrayList<Run>, twos: ArrayList<Run>, tildes: ArrayList<Run>) {
+        while (run.closed < run.length) {
+            val left = run.length - run.closed
+            val opener = when {
+                run.mark == '~' -> tildes.lastOrNull()
+                left == 1 -> ones.lastOrNull()
+                left == 2 -> twos.lastOrNull()
+                else -> listOfNotNull(ones.lastOrNull(), twos.lastOrNull()).maxByOrNull { it.start }
+            } ?: return
+
             // The marks left open after it stay as typed
-            open.values.forEach { openers ->
-                while (openers.isNotEmpty() && openers.last() > opener) openers.removeAt(openers.lastIndex)
+            listOf(ones, twos, tildes).forEach { openers ->
+                while (openers.isNotEmpty() && openers.last().start > opener.start) openers.removeAt(openers.lastIndex)
+            }
+            val count = when {
+                run.mark == '~' -> 2
+                // ***a*** is bold around italic
+                left == 3 && opener.open == 3 -> 1
+                left == 3 -> opener.open
+                else -> left
+            }
+            pair(opener, run, count)
+
+            // What is left open of the opener is still open to the marks of its kind
+            if (opener.open != 1 && opener.open != 3 && ones.lastOrNull() === opener) ones.removeAt(ones.lastIndex)
+            if (opener.open != 2 && opener.open != 3 && twos.lastOrNull() === opener) twos.removeAt(twos.lastIndex)
+            if (opener.open == 0 && tildes.lastOrNull() === opener) tildes.removeAt(tildes.lastIndex)
+        }
+    }
+
+    // Pairs count marks of the opener, the last of those still open, with as many of the closing run,
+    // the first of those that do not close yet. So an opening *** gives its inner marks to the mark
+    // that closes first: in ***a** b*, the italic is around the bold
+    private fun pair(opener: Run, closing: Run, count: Int) {
+        val style = Emphasis { start, end ->
+            when {
+                opener.mark == '~' -> NoteeSpan.Strike(start, end)
+                count == 2 -> NoteeSpan.Bold(start, end)
+                else -> NoteeSpan.Italic(start, end)
             }
         }
-        if (closed.isEmpty() && opens) {
-            var start = at
-            kinds.forEach { kind ->
-                open.getOrPut(kind) { mutableListOf() } += start
-                start += kind.length
-            }
-        }
+        opener.open -= count
+        val opensAt = opener.start + opener.open
+        marks[opensAt] = Mark(opensAt + count, style, opens = true)
+        val closesAt = closing.start + closing.closed
+        marks[closesAt] = Mark(closesAt + count, style, opens = false)
+        closing.closed += count
     }
 
     // ---- COLOURS ----

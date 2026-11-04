@@ -173,6 +173,16 @@ class NoteeInlineTest {
         assertShows("**a *b***", "<b>a <i>b</i></b>")
     }
 
+    // An opening *** gives its inner marks to the mark that closes first, as in markdown
+    @Test
+    fun threeStarsThatOpenGiveTheirInnerMarksToTheOneThatClosesFirst() {
+        assertShows("***a* b", "**<i>a</i> b")
+        assertShows("***Attention* : lire", "**<i>Attention</i> : lire")
+        assertShows("***a** b*", "<i><b>a</b> b</i>")
+        assertShows("***Attention** : lire*", "<i><b>Attention</b> : lire</i>")
+        assertShows("***a*** b", "<b><i>a</i></b> b")
+    }
+
     // _ is no mark in Notee 1, so that prix_unitaire, temperature_2m and __init__ stay as typed
     @Test
     fun anUnderscoreIsNeverAMark() {
