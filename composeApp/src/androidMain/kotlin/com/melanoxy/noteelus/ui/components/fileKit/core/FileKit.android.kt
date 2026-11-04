@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
+import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -155,48 +156,47 @@ actual object FileKit {
         initialDirectory: String?,
         platformSettings: FileKitPlatformSettings?,
     ): PlatformFile? = withContext(Dispatchers.IO) {
+        // Throw exception if registry is not initialized
+        val registry = registry ?: throw FileKitNotInitializedException()
 
-        suspendCoroutine { continuation ->
-            // Throw exception if registry is not initialized
-            val registry = registry ?: throw FileKitNotInitializedException()
+        // It doesn't really matter what the key is, just that it is unique
+        val key = UUID.randomUUID().toString()
 
-            // It doesn't really matter what the key is, just that it is unique
-            val key = UUID.randomUUID().toString()
+        // Get context
+        val context = FileKit.context.get()
+            ?: throw FileKitNotInitializedException()
 
-            // Get context
-            val context = FileKit.context.get()
-                ?: throw FileKitNotInitializedException()
+        // Get MIME type
+        val mimeType = getMimeType(extension)
 
-            // Get MIME type
-            val mimeType = getMimeType(extension)
-
-            // Create Launcher
+        // The file chosen, null for a screen closed without saving. The callback runs on the main
+        // thread, outside this coroutine: it only hands the file over
+        val uri: Uri = suspendCoroutine<Uri?> { continuation ->
             val contract = ActivityResultContracts.CreateDocument(mimeType)
-            val launcher = registry.register(key, contract) { uri ->
-                val platformFile = uri?.let {
-                    // Write the bytes to the file
-                    bytes?.let { bytes ->
-                        context.contentResolver.openOutputStream(it)?.use { output ->
-                            if(output is FileOutputStream) {
-                                // If we are overriding a file we want to make sure that we remove
-                                // any extra bytes. Eg. if file was originally 250kb and new file
-                                // would only be 200kb we need to truncate the size, if not the file
-                                // will contain 50kb of garbage which uses space unnecessarily and
-                                // can cause other issues.
-                                output.channel.truncate(bytes.size.toLong())
-                            }
-                            output.write(bytes)
-                        }
-                    }
-
-                    PlatformFile(it, context)
-                }
-                continuation.resume(platformFile)
-            }
-
-            // Launch
+            val launcher = registry.register(key, contract) { uri -> continuation.resume(uri) }
             launcher.launch("$baseName.$extension")
+        } ?: return@withContext null
+
+        // Written here, on Dispatchers.IO: a big zip does not hold the screen, and a failure, a
+        // full disk or a provider that refuses the write, reaches the caller instead of crashing
+        // the app. A provider that gives no stream fails too, rather than saving nothing
+        if (bytes != null) {
+            val output = context.contentResolver.openOutputStream(uri)
+                ?: throw IOException("No stream to write $uri")
+            output.use {
+                if (output is FileOutputStream) {
+                    // If we are overriding a file we want to make sure that we remove
+                    // any extra bytes. Eg. if file was originally 250kb and new file
+                    // would only be 200kb we need to truncate the size, if not the file
+                    // will contain 50kb of garbage which uses space unnecessarily and
+                    // can cause other issues.
+                    output.channel.truncate(bytes.size.toLong())
+                }
+                output.write(bytes)
+            }
         }
+
+        PlatformFile(uri, context)
     }
 
     actual suspend fun isSaveFileWithoutBytesSupported(): Boolean = true
