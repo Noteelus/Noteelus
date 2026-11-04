@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
@@ -385,7 +386,7 @@ class CompositionViewModel(
     // value. Only the value changes, as typed: the rest of the line and of the note stays as it is
     private fun replaceVariableValueInCurrentNote(bufferId: Long, lineStart: Int, lineWithoutValue: String, typed: String) {
 
-        noteEditorSession.edit(bufferId) { textFieldValue ->
+        noteEditorSession.edit(bufferId, EditKind.FieldKeys) { textFieldValue ->
 
             val text = textFieldValue.text
             if (isNoteeOfANewerVersion(text)) return@edit textFieldValue

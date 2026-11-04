@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 private const val DRAFT_FOLDER_NAME = "Notes"
 
@@ -35,6 +36,7 @@ data class NoteEditorState(
     val textFieldValue: TextFieldValue,
     val savedText: String, // what the database holds, so that a save with nothing new is skipped
     val bufferId: Long, // new for each note opened, a draft that becomes a note keeps its own
+    val undoHistory: UndoHistory = UndoHistory(), // goes with the text, so an undo stays in its note
 )
 
 // The open note. All its text goes through here and it alone writes that text to the database
@@ -43,6 +45,7 @@ class NoteEditorSession(
     private val folderDao: FolderDao,
     private val scope: CoroutineScope, // must outlive the ViewModels
     debounceMillis: Long,
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic, // tells keys close together
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -81,13 +84,16 @@ class NoteEditorSession(
     // ---- EDIT ----
 
     // Every text change comes here. bufferId is the one the caller read the text from: if another
-    // note has been opened since, the edit was meant for that other note and is dropped
-    fun edit(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+    // note has been opened since, the edit was meant for that other note and is dropped. kind says
+    // what the change is to Annuler: unless it is keys, it is a step of its own
+    fun edit(bufferId: Long, kind: EditKind = EditKind.Step, change: (TextFieldValue) -> TextFieldValue) {
+        val now = timeSource.markNow()
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) {
                 val changed = change(current.textFieldValue)
                 current.copy(
-                    textFieldValue = changed.copy(annotatedString = highlight(changed.text))
+                    textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
+                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now),
                 )
             } else {
                 current
@@ -113,6 +119,46 @@ class NoteEditorSession(
                         annotatedString = annotatedString,
                         selection = selection,
                     )
+                )
+            } else {
+                current
+            }
+        }
+    }
+
+    // ---- UNDO ----
+
+    // Annuler: the note goes back to what it was before its latest step, its cursor with it, and
+    // is saved as after any edit
+    fun undo(bufferId: Long) {
+        goThroughHistory(bufferId, UndoHistory::undo)
+    }
+
+    // Rétablir: the note goes back to what it was before the latest undo
+    fun redo(bufferId: Long) {
+        goThroughHistory(bufferId, UndoHistory::redo)
+    }
+
+    // Leaves nothing to undo or redo. A note opened starts that way already: this is for a text
+    // replaced from outside while it is open, as Drive will bring what another device wrote, which
+    // Annuler must not take back
+    fun clearUndoHistory(bufferId: Long) {
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId == bufferId) current.copy(undoHistory = UndoHistory()) else current
+        }
+    }
+
+    private fun goThroughHistory(
+        bufferId: Long,
+        move: (UndoHistory, TextFieldValue) -> Pair<TextFieldValue, UndoHistory>?,
+    ) {
+        editorStateMutableStateFlow.update { current ->
+            val moved = if (current.bufferId == bufferId) move(current.undoHistory, current.textFieldValue) else null
+            if (moved != null) {
+                val (textFieldValue, undoHistory) = moved
+                current.copy(
+                    textFieldValue = textFieldValue.copy(annotatedString = highlight(textFieldValue.text)),
+                    undoHistory = undoHistory,
                 )
             } else {
                 current
@@ -229,6 +275,7 @@ class NoteEditorSession(
                 textFieldValue = textFieldValue,
                 savedText = text,
                 bufferId = current.bufferId + 1,
+                undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
             )
         }
     }

@@ -3,6 +3,7 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -19,8 +20,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -36,7 +39,7 @@ class NoteEditorSessionTest {
     private fun TestScope.newSession(
         scope: CoroutineScope = backgroundScope
     ): NoteEditorSession {
-        val session = NoteEditorSession(noteDao, folderDao, scope, DEBOUNCE_MILLIS) { AnnotatedString(it) }
+        val session = NoteEditorSession(noteDao, folderDao, scope, DEBOUNCE_MILLIS, testTimeSource) { AnnotatedString(it) }
         runCurrent() // the autosave starts listening
         return session
     }
@@ -902,5 +905,385 @@ class NoteEditorSessionTest {
         runCurrent()
 
         assertEquals("a--b", noteDao.note(note).content)
+    }
+
+    // ---- UNDO ----
+
+    private val NoteEditorSession.canUndo get() = state.undoHistory.canUndo
+    private val NoteEditorSession.canRedo get() = state.undoHistory.canRedo
+
+    // Keys typed one after the other at the cursor, as the field of the editor sends them
+    private fun TestScope.typeKeys(session: NoteEditorSession, keys: String, millisApart: Long = 100) {
+        keys.forEach { key ->
+            session.edit(session.state.bufferId, EditKind.EditorKeys) { it.inserting(key.toString()) }
+            advanceTimeBy(millisApart)
+        }
+    }
+
+    // The same in a field of the rendered pane
+    private fun TestScope.typeFieldKeys(session: NoteEditorSession, keys: String, millisApart: Long = 100) {
+        keys.forEach { key ->
+            session.edit(session.state.bufferId, EditKind.FieldKeys) { it.inserting(key.toString()) }
+            advanceTimeBy(millisApart)
+        }
+    }
+
+    // What a paste sends: the whole text at once
+    private fun NoteEditorSession.paste(text: String) {
+        edit(state.bufferId, EditKind.EditorKeys) { it.inserting(text) }
+    }
+
+    private fun TextFieldValue.inserting(inserted: String): TextFieldValue {
+        val at = selection.start
+        return TextFieldValue(text.substring(0, at) + inserted + text.substring(at), TextRange(at + inserted.length))
+    }
+
+    private fun NoteEditorSession.moveCursorTo(position: Int) {
+        edit(state.bufferId, EditKind.EditorKeys) { it.copy(selection = TextRange(position)) }
+    }
+
+    private fun NoteEditorSession.clickUndo() = undo(state.bufferId)
+    private fun NoteEditorSession.clickRedo() = redo(state.bufferId)
+
+    @Test
+    fun typedKeysAreUndoneAndRedoneWithTheCursor() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "text")
+        session.openNote(note)
+        session.moveCursorTo(4)
+
+        typeKeys(session, " ab")
+        session.clickUndo()
+
+        assertEquals("text", session.text)
+        assertEquals(TextRange(4), session.state.textFieldValue.selection)
+        assertFalse(session.canUndo)
+        assertTrue(session.canRedo)
+
+        session.clickRedo()
+
+        assertEquals("text ab", session.text)
+        assertEquals(TextRange(7), session.state.textFieldValue.selection)
+        assertTrue(session.canUndo)
+        assertFalse(session.canRedo)
+    }
+
+    // The text comes back as typed, its colours made again
+    @Test
+    fun anUndoneTextTakesItsColoursAgain() = runTest {
+        val session = NoteEditorSession(noteDao, folderDao, backgroundScope, DEBOUNCE_MILLIS, testTimeSource) { text ->
+            AnnotatedString(text, listOf(AnnotatedString.Range(SpanStyle(), 0, text.length)))
+        }
+        runCurrent()
+        session.type("text")
+
+        session.clickUndo()
+
+        assertEquals("", session.text)
+        session.clickRedo()
+        assertEquals(1, session.state.textFieldValue.annotatedString.spanStyles.size)
+    }
+
+    @Test
+    fun keysCloseTogetherAreOneStep() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "abc", millisApart = 900)
+        session.clickUndo()
+
+        assertEquals("", session.text)
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun aPauseInTypingStartsAStep() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "ab")
+        advanceTimeBy(1_000)
+        typeKeys(session, "cd")
+        session.clickUndo()
+
+        assertEquals("ab", session.text)
+        session.clickUndo()
+        assertEquals("", session.text)
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun aCursorMoveStartsAStep() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "ab")
+        session.moveCursorTo(0)
+        typeKeys(session, "c")
+        session.clickUndo()
+
+        assertEquals("ab", session.text)
+        assertEquals(TextRange(0), session.state.textFieldValue.selection)
+        session.clickUndo()
+        assertEquals("", session.text)
+    }
+
+    @Test
+    fun aPasteIsAStepOfItsOwn() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "ab")
+        session.paste(" pasted")
+        typeKeys(session, "!")
+
+        session.clickUndo()
+        assertEquals("ab pasted", session.text)
+        session.clickUndo()
+        assertEquals("ab", session.text)
+        session.clickUndo()
+        assertEquals("", session.text)
+        assertFalse(session.canUndo)
+    }
+
+    // A cut, or a selection deleted or typed over: more than one character goes at once
+    @Test
+    fun aCutIsAStepOfItsOwn() = runTest {
+        val session = newSession()
+        typeKeys(session, "abcd")
+
+        session.edit(session.state.bufferId, EditKind.EditorKeys) { TextFieldValue("a", TextRange(1)) }
+        typeKeys(session, "e")
+
+        session.clickUndo()
+        assertEquals("a", session.text)
+        session.clickUndo()
+        assertEquals("abcd", session.text)
+    }
+
+    // A toolbar action, a box ticked in the pane, a replace: even one character is a step
+    @Test
+    fun anActionIsAStepOfItsOwnEvenForOneCharacter() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "ab")
+        session.edit(session.state.bufferId) { it.inserting("c") }
+        typeKeys(session, "d")
+
+        session.clickUndo()
+        assertEquals("abc", session.text)
+        session.clickUndo()
+        assertEquals("ab", session.text)
+        session.clickUndo()
+        assertEquals("", session.text)
+    }
+
+    @Test
+    fun keysOfAFieldOfThePaneAreAStepApartFromTheKeysOfTheEditor() = runTest {
+        val session = newSession()
+
+        typeKeys(session, "ab")
+        typeFieldKeys(session, "12")
+        typeKeys(session, "c")
+
+        session.clickUndo()
+        assertEquals("ab12", session.text)
+        session.clickUndo()
+        assertEquals("ab", session.text)
+        session.clickUndo()
+        assertEquals("", session.text)
+    }
+
+    @Test
+    fun anUndoIsSavedAsAnyEdit() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "text")
+        session.openNote(note)
+        session.moveCursorTo(4)
+        typeKeys(session, " ab")
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        assertEquals("text ab", noteDao.note(note).content)
+
+        session.clickUndo()
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        assertEquals("text", noteDao.note(note).content)
+        assertEquals("text", session.state.savedText)
+
+        session.clickRedo()
+        session.flush()
+        assertEquals("text ab", noteDao.note(note).content)
+        assertEquals(listOf(note to "text ab", note to "text", note to "text ab"), noteDao.writes)
+    }
+
+    @Test
+    fun anotherNoteOpenedStartsWithNothingToUndo() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.moveCursorTo(5)
+        typeKeys(session, " edited")
+
+        session.openNote(second)
+        assertFalse(session.canUndo)
+        session.clickUndo()
+        session.flush()
+
+        assertEquals("second", session.text)
+        assertEquals("second", noteDao.note(second).content)
+        assertEquals("first edited", noteDao.note(first).content)
+
+        // Its history went with it: back in the first note there is nothing to undo either
+        session.openNote(first)
+        assertFalse(session.canUndo)
+        session.clickUndo()
+        assertEquals("first edited", session.text)
+    }
+
+    @Test
+    fun aNewNoteStartsWithNothingToUndo() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val note = createNote(folderId, "text")
+        session.openNote(note)
+        typeKeys(session, "ab")
+
+        session.createNewNote(folderId)
+
+        assertFalse(session.canUndo)
+    }
+
+    @Test
+    fun anUndoMeantForTheNoteOpenBeforeIsDropped() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        val fieldOfFirst = session.state.bufferId
+        session.openNote(second)
+        session.moveCursorTo(6)
+        typeKeys(session, " edited")
+
+        session.undo(fieldOfFirst)
+        assertEquals("second edited", session.text)
+
+        session.clickUndo()
+        session.redo(fieldOfFirst)
+        assertEquals("second", session.text)
+        assertTrue(session.canRedo)
+    }
+
+    // The steps typed while it was a draft stay with it
+    @Test
+    fun aDraftThatBecomesANoteKeepsWhatCanBeUndone() = runTest {
+        val session = newSession()
+        createFolder()
+        typeKeys(session, "draft")
+
+        session.flush()
+        val note = assertNotNull(session.state.noteId)
+        session.clickUndo()
+        session.flush()
+
+        assertEquals("", session.text)
+        assertEquals("", noteDao.note(note).content)
+    }
+
+    @Test
+    fun theHistoryKeepsTheLatest200Steps() = runTest {
+        val session = newSession()
+        repeat(250) { session.edit(session.state.bufferId) { it.inserting("x") } }
+
+        repeat(200) {
+            assertTrue(session.canUndo)
+            session.clickUndo()
+        }
+
+        assertEquals("x".repeat(50), session.text)
+        assertFalse(session.canUndo)
+        session.clickUndo()
+        assertEquals("x".repeat(50), session.text)
+
+        repeat(200) { session.clickRedo() }
+        assertEquals("x".repeat(250), session.text)
+        assertFalse(session.canRedo)
+    }
+
+    @Test
+    fun aNewEditDropsWhatCouldBeRedone() = runTest {
+        val session = newSession()
+        typeKeys(session, "ab")
+        session.clickUndo()
+
+        typeKeys(session, "c")
+
+        assertFalse(session.canRedo)
+        session.clickRedo()
+        assertEquals("c", session.text)
+    }
+
+    // On desktop a click on a button takes the focus, and the field drops its selection first
+    @Test
+    fun aCursorMoveKeepsWhatCanBeRedone() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "text")
+        session.openNote(note)
+        session.moveCursorTo(4)
+        typeKeys(session, " ab")
+        session.clickUndo()
+
+        session.moveCursorTo(0)
+        session.clickRedo()
+
+        assertEquals("text ab", session.text)
+    }
+
+    @Test
+    fun nothingToUndoOrRedoChangesNothing() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "text")
+        session.openNote(note)
+        val before = session.state
+
+        session.clickUndo()
+        session.clickRedo()
+        session.flush()
+
+        assertEquals(before, session.state)
+        assertEquals(emptyList(), noteDao.writes)
+    }
+
+    // For a text replaced from outside, as Drive will bring what another device wrote
+    @Test
+    fun clearingTheHistoryLeavesNothingToUndoOrRedo() = runTest {
+        val session = newSession()
+        typeKeys(session, "ab")
+        advanceTimeBy(1_000)
+        typeKeys(session, "cd")
+        session.clickUndo()
+
+        session.clearUndoHistory(session.state.bufferId)
+        session.clickUndo()
+        session.clickRedo()
+
+        assertEquals("ab", session.text)
+        assertFalse(session.canUndo)
+        assertFalse(session.canRedo)
+    }
+
+    @Test
+    fun clearingTheHistoryOfTheNoteOpenBeforeIsDropped() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        val fieldOfFirst = session.state.bufferId
+        session.openNote(second)
+        typeKeys(session, "ab")
+
+        session.clearUndoHistory(fieldOfFirst)
+
+        assertTrue(session.canUndo)
     }
 }
