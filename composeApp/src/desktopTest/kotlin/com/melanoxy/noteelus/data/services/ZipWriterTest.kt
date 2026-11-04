@@ -7,6 +7,7 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.text.Normalizer
 import java.time.LocalDateTime
+import java.util.TimeZone
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -100,15 +101,30 @@ class ZipWriterTest {
         assertSameFiles(manyEntries, readByDirectory(zip))
     }
 
-    // The format has no time zone and counts seconds two by two
+    // The format has the local time, with no zone, and counts seconds two by two. In Paris, an
+    // hour ahead of UTC in winter and two in summer
     @Test
-    fun eachFileHasItsDateInUtc() {
+    fun eachFileHasItsDateInLocalTime() {
+        val inSummer = Instant.parse("2026-07-01T09:30:47Z")
         val beforeTheFormat = Instant.parse("1979-06-01T12:00:00Z")
-        val zip = write(listOf(ZipEntry("a.md", ByteArray(0), modifiedAt), ZipEntry("b.md", ByteArray(0), beforeTheFormat)))
+        val realTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Paris"))
+        try {
+            val zip = write(listOf(
+                ZipEntry("a.md", ByteArray(0), modifiedAt),
+                ZipEntry("b.md", ByteArray(0), inSummer),
+                ZipEntry("c.md", ByteArray(0), beforeTheFormat),
+            ))
 
-        ZipFile(zip).use { zipFile ->
-            assertEquals(LocalDateTime.of(2026, 11, 4, 9, 30, 46), zipFile.getEntry("a.md").timeLocal)
-            assertEquals(LocalDateTime.of(1980, 1, 1, 0, 0, 0), zipFile.getEntry("b.md").timeLocal)
+            ZipFile(zip).use { zipFile ->
+                assertEquals(LocalDateTime.of(2026, 11, 4, 10, 30, 46), zipFile.getEntry("a.md").timeLocal)
+                assertEquals(LocalDateTime.of(2026, 7, 1, 11, 30, 46), zipFile.getEntry("b.md").timeLocal)
+                assertEquals(LocalDateTime.of(1980, 1, 1, 0, 0, 0), zipFile.getEntry("c.md").timeLocal)
+                // Read in the same zone, it is the instant of the note again
+                assertEquals(Instant.parse("2026-11-04T09:30:46Z").toEpochMilliseconds(), zipFile.getEntry("a.md").time)
+            }
+        } finally {
+            TimeZone.setDefault(realTimeZone)
         }
     }
 

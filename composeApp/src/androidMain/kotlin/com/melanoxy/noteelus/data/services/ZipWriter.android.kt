@@ -1,0 +1,10 @@
+package com.melanoxy.noteelus.data.services
+
+import java.util.TimeZone
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+
+internal actual fun localOffsetAt(instant: Instant): Duration {
+    return TimeZone.getDefault().getOffset(instant.toEpochMilliseconds()).milliseconds
+}
