@@ -445,7 +445,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
             val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
             saveFile(
-                bytes = open.textFieldValue.text.encodeToByteArray(),
+                bytes = { open.textFieldValue.text.encodeToByteArray() },
                 baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
                 extension = "md",
                 savedMessage = Res.string.snackbar_note_downloaded,
@@ -478,13 +478,15 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 val folderName = fileNameFor(folder.name, untitled, "zip")
                 val fileNames = UniqueFileNames(untitled, "md")
                 saveFile(
-                    bytes = zipOf(notes.map { note ->
-                        ZipEntry(
-                            path = "$folderName/${fileNames.next(note.title)}.md",
-                            bytes = note.content.encodeToByteArray(),
-                            modifiedAt = note.updatedInstant,
-                        )
-                    }),
+                    bytes = {
+                        zipOf(notes.map { note ->
+                            ZipEntry(
+                                path = "$folderName/${fileNames.next(note.title)}.md",
+                                bytes = note.content.encodeToByteArray(),
+                                modifiedAt = note.updatedInstant,
+                            )
+                        })
+                    },
                     baseName = folderName,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
@@ -493,18 +495,19 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // Through the system's save dialog. A dialog closed without saving says nothing
+    // Through the system's save dialog. A dialog closed without saving says nothing. The bytes are
+    // made in here, so that a zip that cannot be made says so as a failed save does
     private suspend fun saveFile(
-        bytes: ByteArray,
+        bytes: () -> ByteArray,
         baseName: String,
         extension: String,
         savedMessage: StringResource,
     ) {
         val message = try {
-            if (fileSaver.saveFile(bytes, baseName, extension)) savedMessage else null
+            if (fileSaver.saveFile(bytes(), baseName, extension)) savedMessage else null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Throwable) { // a folder the system will not write to, a full disk
+        } catch (e: Throwable) { // a folder the system will not write to, a full disk, a zip too big
             Res.string.snackbar_download_failed
         }
         message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
