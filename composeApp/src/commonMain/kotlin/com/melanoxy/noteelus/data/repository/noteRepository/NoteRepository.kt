@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
@@ -16,6 +17,10 @@ interface NoteRepository {
     suspend fun deleteFolder(folderId: Long)
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
     fun getFolderById(folderId: Long): Flow<FolderEntity?>
+    // ---- ORDER ----
+    // Monter and Descendre. false at the top, at the bottom, or for a row deleted meanwhile
+    suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean
+    suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
