@@ -89,6 +89,7 @@ actual fun TwoPaneLayout(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     ClearFocusWhenDrawerOpens(drawerState)
+    CloseDrawerOnBack(drawerState)
 
     LaunchedEffect(true) {
         twoPaneLayoutUiState.twoPaneLayoutEventSharedFlow.collectLatest { event ->
