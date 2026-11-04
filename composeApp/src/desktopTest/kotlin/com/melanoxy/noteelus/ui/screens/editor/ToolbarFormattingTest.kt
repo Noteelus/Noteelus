@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -14,6 +15,9 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
@@ -49,7 +53,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// The buttons and menus of the toolbar, clicked on the real editor screen: each one
+// The buttons and menus of the toolbar, clicked on the real editor screen, and their keys: each one
 // changes the open note through the session as one step, and leaves the field with the selection
 // the formatting function gives back
 class ToolbarFormattingTest {
@@ -214,7 +218,7 @@ class ToolbarFormattingTest {
 
     // ---- A NOTE OF A NEWER NOTEE ----
 
-    // What this app does not know would be lost: the buttons leave the note as it
+    // What this app does not know would be lost: the buttons and their keys leave the note as it
     // is and say why. The user can still type in it
     @Test
     fun aNoteOfANewerNoteeIsLeftAsItIsAndCanStillBeTyped() = runBlocking {
@@ -222,13 +226,54 @@ class ToolbarFormattingTest {
         selectInTheField(TextRange(13, 18))
 
         clickOnScreen(Res.string.toolbar_bold)
+        screen.pressKey(Key.I, withCommandKey = true)
         app.settle()
 
         assertEquals("::notee{v=2}\nalpha", app.editorText)
         val message = getString(Res.string.snackbar_toolbar_newer_version)
-        assertEquals(listOf(message), app.noteeManager.snackbars.map { it.toTextString() })
+        assertEquals(listOf(message, message), app.noteeManager.snackbars.map { it.toTextString() })
         screen.typeText("beta")
         app.waitForEditorText("::notee{v=2}\nbeta")
+    }
+
+    // ---- KEYS ----
+
+    // Cmd on the Mac, Ctrl elsewhere, in the field that has the focus. Each is a step Cmd+Z takes back
+    @Test
+    fun theKeysBoldItalicizeAndUnderline() = runBlocking {
+        openNote("alpha beta gamma")
+        selectInTheField(TextRange(6, 10))
+
+        screen.pressKey(Key.B, withCommandKey = true)
+        assertTheNoteBecomes("alpha **beta** gamma", TextAndSelection::toggleBold)
+        screen.pressKey(Key.I, withCommandKey = true)
+        assertTheNoteBecomes("alpha ***beta*** gamma", TextAndSelection::toggleItalic)
+        screen.pressKey(Key.U, withCommandKey = true)
+        assertTheNoteBecomes("alpha ***:u[beta]*** gamma", TextAndSelection::toggleUnderline)
+
+        screen.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText("alpha ***beta*** gamma")
+        screen.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText("alpha **beta** gamma")
+        screen.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText("alpha beta gamma")
+        assertEquals(TextRange(6, 10), app.selection)
+    }
+
+    // ---- TOOLTIPS ----
+
+    // On desktop the tooltip of a button names its keys, with the Mac's symbols there
+    @Test
+    fun theTooltipOfAButtonNamesItsKeys() = runBlocking {
+        openNote("alpha")
+        listOf(Res.string.toolbar_bold to KeyShortcut.BOLD, Res.string.toolbar_undo to KeyShortcut.UNDO).forEach { (label, shortcut) ->
+            val name = getString(label)
+            val button = checkNotNull(screen.boundsOf { it.isLabelled(name) })
+            screen.hoverAt(button.center.x, button.center.y)
+            val tooltip = "$name (${shortcut.keysName(getPlatform().platformOs)})"
+            app.waitUntil("the tooltip says '$tooltip'") { screen.texts.any { it.first == tooltip } }
+            screen.hoverAt(0f, 0f)
+        }
     }
 
     // ---- HELPERS ----
