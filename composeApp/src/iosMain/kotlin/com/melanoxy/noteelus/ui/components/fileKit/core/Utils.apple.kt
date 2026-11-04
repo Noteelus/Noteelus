@@ -10,9 +10,10 @@ import platform.Foundation.writeToURL
 
 @OptIn(ExperimentalForeignApi::class)
 internal fun writeBytesArrayToNsUrl(bytes: ByteArray?, nsUrl: NSURL) {
-    // Get the NSData from the ByteArray
+    // Get the NSData from the ByteArray. An empty one has no first byte for refTo(0) to point
+    // at, which throws: it is written as an empty file
     val nsData = memScoped {
-        if (bytes == null) return@memScoped NSData()
+        if (bytes == null || bytes.isEmpty()) return@memScoped NSData()
 
         NSData.dataWithBytes(
             bytes = bytes.refTo(0).getPointer(this),
