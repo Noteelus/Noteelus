@@ -45,6 +45,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -205,19 +207,24 @@ fun TextFieldWithLineCount(
         }
     }
 
+    val takeShortcut: (KeyEvent) -> Boolean = { keyEvent ->
+        val shortcut = keyEvent.toShortcut()
+        if (shortcut != null) {
+            onKeyShortcutPressed(shortcut)
+            true
+        } else {
+            false
+        }
+    }
+
     // Before the field: Cmd+Z and the others go to the session's history and never reach the
-    // field's own, so that the two cannot both act on one key
+    // field's own, so that the two cannot both act on one key. On Android a key reaches the soft
+    // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
+    // taken before it there. A desktop has no such step and takes it in the preview
     Box(
         modifier = modifier
-            .onPreviewKeyEvent { keyEvent ->
-                val shortcut = keyEvent.toShortcut()
-                if (shortcut != null) {
-                    onKeyShortcutPressed(shortcut)
-                    true
-                } else {
-                    false
-                }
-            }
+            .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
+            .onPreviewKeyEvent(takeShortcut)
     ) {
         Box(
             modifier = Modifier
