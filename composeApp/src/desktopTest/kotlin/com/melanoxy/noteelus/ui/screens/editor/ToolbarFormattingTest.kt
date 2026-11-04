@@ -236,6 +236,21 @@ class ToolbarFormattingTest {
         clickUndoAndWaitForTheNoteAsItWas()
     }
 
+    // Narrower still, the colour menu is itself in that menu
+    @Test
+    fun aMenuInTheMenuOfANarrowToolbarWorksTheSame() = runBlocking {
+        editorWidth = 300.dp
+        openNote("alpha beta gamma")
+        selectInTheField(TextRange(6, 16))
+
+        screen.clickOn { it.isLabelled("More options") }
+        clickMenuEntry(Res.string.toolbar_text_color)
+        clickMenuEntry(Res.string.toolbar_color_red)
+
+        assertTheNoteBecomes("alpha :red[beta gamma]") { it.toggleTextColor(TextColor.Red) }
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
     // ---- CLEAR ----
 
     @Test
@@ -322,7 +337,7 @@ class ToolbarFormattingTest {
 
     // The user is in the note with part of it selected, as a drag leaves it
     private suspend fun selectInTheField(selection: TextRange) {
-        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        screen.clickAt(minOf(EDITOR_FIRST_LINE_X, editorWidth.value / 2), EDITOR_FIRST_LINE_Y) // in a narrow pane too
         app.waitUntil("the field has the focus") { screen.focusedFieldSelection != null }
         app.select(selection)
         waitForTheFieldToSelect(selection)
