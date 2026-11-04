@@ -670,21 +670,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceAllItemFoundClicked() {
 
         val editorState = editorStateFlow.value
-        val matches = findMatches(editorState.textFieldValue.text)
+        val text = editorState.textFieldValue.text
+        val matches = findMatches(text)
+        val replacement = replaceOnEditorStringValueStateFlow.value
 
-        if (matches.isNotEmpty() && replaceOnEditorStringValueStateFlow.value.isNotEmpty()) {
+        if (matches.isNotEmpty() && replacement.isNotEmpty()) {
 
-            var newText = editorState.textFieldValue.text
-
-            // Need to replace from last to first to keep indices valid
-            matches.sortedByDescending { it.start }
-                .forEach { range ->
-                    newText = newText.replaceRange(
-                        range.toIntRange(),
-                        replaceOnEditorStringValueStateFlow.value
-                    )
+            // Built from the first match to the last, to know where each replacement lands
+            val replacements = mutableListOf<TextRange>()
+            val newText = buildString {
+                var copiedUpTo = 0
+                matches.forEach { match ->
+                    appendRange(text, copiedUpTo, match.start)
+                    replacements += TextRange(length, length + replacement.length)
+                    append(replacement)
+                    copiedUpTo = match.end
                 }
-            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText) }
+                appendRange(text, copiedUpTo, text.length)
+            }
+
+            // The cursor stays after the last replacement when no match is left to select
+            noteEditorSession.edit(editorState.bufferId) { TextFieldValue(newText, TextRange(replacements.last().end)) }
 
             showSearchResult(selectedIndex = 0)
             trailingMessageReplaceOnEditorMutableStateFlow.value = "Ok" // todo StringManager ???
