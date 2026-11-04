@@ -64,6 +64,7 @@ import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyl
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
@@ -116,15 +117,21 @@ fun TextFieldWithLineCount(
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFieldFocused by remember { mutableStateOf(false) }
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
+    val keyboardInUse = LocalSoftKeyboardInUse.current
+    var keyboardOpenLast by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val windowInfo = LocalWindowInfo.current
 
     // Back closes the keyboard of a phone but leaves the field focused: the focus goes too, or
     // the keyboard would come back on its own. Only when it closes: a tap focuses the field
     // a few frames before its keyboard opens. And only with the window focused: leaving the
-    // app closes the keyboard too, and it opens again on the way back
+    // app closes the keyboard too, and it opens again on the way back. And only when the
+    // keyboard is still the one that was open: switching to Google Voice Typing closes Gboard
+    // first, and the caret stays in the note for the words it writes
     LaunchedEffect(isSoftKeyboardOpen) {
-        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused) {
+        if (isSoftKeyboardOpen == true) keyboardOpenLast = keyboardInUse()
+        val isASwitch = keyboardInUse() != keyboardOpenLast
+        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused && !isASwitch) {
             focusManager.clearFocus()
         }
     }
