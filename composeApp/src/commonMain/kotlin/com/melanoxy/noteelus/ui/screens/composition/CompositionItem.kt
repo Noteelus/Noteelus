@@ -56,11 +56,13 @@ sealed class CompositionItem {
         val hint: StringResource? = null
     ) : CompositionItem ()
 
-    // A part of the note that could not be shown: its text as typed, and why in a few words
+    // A part of the note that could not be shown: its text as typed, and why in a few words, with
+    // what the reason names, as the - of nb-personnes
     data class Error(
         override val key: String,
         val raw: String,
-        val reason: StringResource
+        val reason: StringResource,
+        val reasonArgs: List<String> = emptyList()
     ) : CompositionItem ()
 
 }

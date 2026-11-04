@@ -592,7 +592,7 @@ class ConformanceTest {
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"
         } + "]"
         is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
-        is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason)}]"
+        is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
         is CompositionItem.Variable -> with(uiState) { "Field[$editType '$label' $name=${value.shown()}]" }
         is CompositionItem.Graph -> with(uiState) {
             val colors = graphItems.map { it.color }.distinct()
