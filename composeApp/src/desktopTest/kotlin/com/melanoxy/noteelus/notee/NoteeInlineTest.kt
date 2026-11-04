@@ -65,6 +65,15 @@ class NoteeInlineTest {
         assertPlain("**a **", "*a *", "~~a ~~")
     }
 
+    // A space is a space, a tab, a no-break space or a narrow one, as everywhere in Notee. Any other
+    // space of Unicode is a character of the text
+    @Test
+    fun onlyTheSpacesOfNoteeStopAMark() {
+        assertShows("* a*", "<i> a</i>")
+        assertShows("*a　*", "<i>a　</i>")
+        assertPlain("* a*", "*a *", "*\ta*")
+    }
+
     @Test
     fun aMarkInsideAWordOrANumberStaysText() {
         assertPlain("2*3*4", "a**b**c", "x**2 + y**2", "name_of_variable", "snake_case_", "un~~do~~ne")
@@ -365,6 +374,16 @@ class NoteeInlineTest {
         // What looks like an address in it is still one on its own
         assertShows("[a]( https://x.org)", "[a]( <link https://x.org>https://x.org</link>)")
         assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
+    }
+
+    // A space of Unicode that is no space to Notee is part of the address. The link writes it %xx, so
+    // that desktop opens it
+    @Test
+    fun onlyTheSpacesOfNoteeEndAnAddress() {
+        assertShows("[a](https://x.org/a b)", "<link https://x.org/a%E2%80%83b>a</link>")
+        assertShows("https://x.org/a　b", "<link https://x.org/a%E3%80%80b>https://x.org/a　b</link>")
+        assertShows("https://x.org/a b", "<link https://x.org/a>https://x.org/a</link> b")
+        assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
     }
 
     // A link opens what java.net.URI takes in no path written %xx, as a browser does, so that desktop
