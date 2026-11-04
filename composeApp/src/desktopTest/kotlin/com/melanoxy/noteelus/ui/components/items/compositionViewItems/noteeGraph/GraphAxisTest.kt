@@ -241,6 +241,22 @@ class GraphAxisTest {
     }
 
     @Test
+    fun anAxisOfLabelsHasATickAtEachPoint() {
+        assertEquals(GraphAxis(start = 0.0, end = 2.0, ticks = listOf(0.0, 1.0, 2.0), step = 1.0), graphLabelAxis(3))
+        assertEquals(GraphAxis(start = 0.0, end = 1.0, ticks = listOf(0.0, 1.0), step = 1.0), graphLabelAxis(2))
+    }
+
+    @Test
+    fun anAxisOfOneLabelHasTheMarginOfOnePoint() {
+        val axis = graphLabelAxis(1)
+
+        assertEquals(listOf(0.0), axis.ticks)
+        assertEquals(graphAxis(listOf(0.0)).start, axis.start)
+        assertEquals(graphAxis(listOf(0.0)).end, axis.end)
+        assertTrue(graphLabelAxis(0).let { it.ticks.isEmpty() && it.start < it.end })
+    }
+
+    @Test
     fun theLabelsGetTheRoomTheyNeedBesideThePlot() {
         assertEquals(300f to 100f, graphLabelRoom(width = 1000f, left = 300f, right = 100f))
         assertEquals(400f to 100f, graphLabelRoom(width = 1000f, left = 400f, right = 100f))

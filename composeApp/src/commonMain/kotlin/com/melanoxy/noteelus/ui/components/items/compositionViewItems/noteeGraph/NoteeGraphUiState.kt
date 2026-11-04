@@ -2,11 +2,16 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGrap
 
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
+import org.jetbrains.compose.resources.StringResource
 
 data class NoteeGraphUiState(
     val title: String,
     val graphType: String, // todo later to enum GraphType
     val graphItems: List<NoteeGraphItem>,
+    // A label under each point, the points at 0, 1, 2…, in place of the numbers of the x axis
+    val xLabels: List<String>? = null,
+    // Why a part of the graph is not drawn, under its title, also when no series is
+    val chips: List<NoteeGraphChipUiState> = emptyList(),
 )
 
 data class NoteeGraphItem(
@@ -16,6 +21,12 @@ data class NoteeGraphItem(
     val yUnitLabel: String,
     val xValues: List<Double>,
     val yValues: List<Double>,
+)
+
+// A chip of a graph, in a few words, with the text of the note it names
+data class NoteeGraphChipUiState(
+    val text: StringResource,
+    val args: List<String> = emptyList(),
 )
 
 fun String.toNoteeGraphItems(): List<NoteeGraphItem> {

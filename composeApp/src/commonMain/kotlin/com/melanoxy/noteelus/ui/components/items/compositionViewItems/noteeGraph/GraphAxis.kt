@@ -43,6 +43,15 @@ internal fun graphAxis(values: List<Double>): GraphAxis {
     return GraphAxis(start = gridStart, end = gridEnd, ticks = ticks, step = (gridEnd - gridStart) / (ticks.size - 1))
 }
 
+// The x axis of points that each have a label: a tick at each of them, at 0, 1, 2… A single point
+// gets the margin graphAxis gives one
+internal fun graphLabelAxis(count: Int): GraphAxis = GraphAxis(
+    start = if (count < 2) -1.0 else 0.0,
+    end = if (count < 2) 1.0 else count - 1.0,
+    ticks = List(count) { it.toDouble() },
+    step = 1.0,
+)
+
 // The ticks are counted in whole steps rather than added up until the end: a step added to a large
 // value can leave it as it is, and the loop would never end. Never more than MAX_TICK_COUNT of them
 internal fun graphTicks(start: Double, end: Double, step: Double): List<Double> {
