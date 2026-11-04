@@ -100,6 +100,44 @@ class EditorSearchTest {
         assertEquals(TextRange(8, 11), app.selection)
     }
 
+    // The counter is empty there, so the user starts from its first match
+    @Test
+    fun theArrowsStartFromTheFirstMatchOfANoteNotSearchedYet() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo", "Two" to "foo foo foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.waitForTabs(2)
+        app.ui { app.search("foo") }
+        app.ui { app.clickPreviousMatch() }
+        waitForCounter("3/3")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("foo foo foo foo foo")
+        app.ui { app.clickNextMatch() }
+
+        waitForCounter("1/5")
+        assertEquals(TextRange(0, 3), app.selection)
+    }
+
+    // Or from its last one, going back
+    @Test
+    fun thePreviousArrowStartsFromTheLastMatchOfANoteNotSearchedYet() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo foo foo", "Two" to "foo foo foo foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo foo foo")
+        app.waitForTabs(2)
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("foo foo foo foo foo")
+        app.ui { app.clickPreviousMatch() }
+
+        waitForCounter("5/5")
+        assertEquals(TextRange(16, 19), app.selection)
+    }
+
     @Test
     fun theArrowsStopAtTheEndsWithoutCycleSearch() = runBlocking {
         openNote("foo foo")
