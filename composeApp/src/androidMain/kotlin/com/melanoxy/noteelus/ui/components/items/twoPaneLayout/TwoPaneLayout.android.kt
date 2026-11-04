@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -105,7 +106,9 @@ actual fun TwoPaneLayout(
 // Screen content
 
     ModalDrawer(
-        modifier = modifier,
+        // Closed, the drawer waits left of the screen, where a phone on its side has its camera
+        // cutout: past the padding it would show there
+        modifier = modifier.clipToBounds(),
         drawerState = drawerState,
         drawerShape = RoundedCornerShape(
         topEnd = CornerShapeMaxSize,
