@@ -33,5 +33,8 @@ interface NoteRepository {
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
+    // ---- FAVORITE ----
+    suspend fun setFavorite(noteId: Long, isFavorite: Boolean)
+    fun getFavoriteNotesFlow(): Flow<List<NoteEntity>>
 
 }
