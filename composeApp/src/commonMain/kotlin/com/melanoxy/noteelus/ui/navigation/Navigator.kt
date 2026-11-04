@@ -36,7 +36,7 @@ class NavigatorImpl : Navigator {
     override fun getCurrentScreen(): NoteeScreen {
         return navController.currentDestination?.route?.let {
             NoteeScreen.fromRoute(it)
-        } ?: NoteeScreen.Space
+        } ?: NoteeScreen.Main
     }
 
 }
