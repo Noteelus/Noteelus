@@ -73,6 +73,15 @@ class NoteeInlineTest {
         assertShows("*a*.", "<i>a</i>.")
     }
 
+    // A mark just inside a bracket is no mark, so that (*) stays as typed. A glob still pairs, as it
+    // does on GitHub
+    @Test
+    fun aMarkJustInsideABracketIsNoMark() {
+        assertPlain("Fraises (*) et cerises (*) : bio", "[*] et [*]", "{*} et {*}", "(**) a (**)", "(~~) a (~~)")
+        assertShows("(*a*) [*b*] {*c*}", "(<i>a</i>) [<i>b</i>] {<i>c</i>}")
+        assertShows("src/*.kt et test/*.kt", "src/<i>.kt et test/</i>.kt")
+    }
+
     @Test
     fun punctuationAroundAMarkDoesNotStopIt() {
         assertShows("(*a*)", "(<i>a</i>)")
