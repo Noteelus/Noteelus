@@ -236,6 +236,22 @@ class RenderedPaneTest {
         )
     }
 
+    // What a field cannot write into the note is outlined in red while it is typed
+    @Test
+    fun aFieldSaysWhichTextsItsTypeCannotTake() = runBlocking {
+        openNote("::var[B]{budget=12,50}\n::var-int[N]{n=4}\n::var[Nom]{nom=Paul}\n::var-ro[R]{r=1}")
+        app.waitUntil("the fields are rendered") { app.renderedItems.size == 4 }
+        val fields = app.renderedItems.filterIsInstance<CompositionItem.Variable>().map { it.uiState }
+
+        assertEquals(
+            listOf(
+                listOf(true, true, false, false), listOf(true, false, false, false),
+                listOf(true, true, true, true), listOf(false, false, false, false),
+            ),
+            fields.map { field -> listOf("5", "13.5", "", "abc").map { field.accepts(it) } }
+        )
+    }
+
     // A space ends a value written without quotes
     @Test
     fun aWordAfterAValueWithoutQuotesIsIgnoredWithAWarning() = runBlocking {

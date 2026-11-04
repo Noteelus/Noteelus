@@ -363,6 +363,7 @@ class CompositionViewModel(
                 onValueChange = { typed ->
                     replaceVariableValueInCurrentNote(bufferId, directive.start, lineWithoutValue, typed)
                 },
+                accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
                 label = field.label,
                 value = field.value.text,

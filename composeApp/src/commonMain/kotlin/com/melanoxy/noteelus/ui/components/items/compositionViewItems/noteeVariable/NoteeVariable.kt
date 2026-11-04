@@ -79,6 +79,8 @@ fun NoteeVariable(
                 singleLine = true,
                 // A read-only field, or a computed value, writes nothing into the note
                 readOnly = uiState.editType != "edit",
+                // Neither does a text its type cannot take: it stays in the field, outlined in red
+                isError = typed?.let { !uiState.accepts(it) } == true,
                 colors = NoteeVariableTextFieldDefaults.colors()
             )
 
