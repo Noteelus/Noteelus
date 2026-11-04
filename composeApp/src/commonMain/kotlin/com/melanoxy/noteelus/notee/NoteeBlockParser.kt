@@ -62,8 +62,8 @@ private fun tagBraceIndex(text: String, start: Int): Int {
 private fun Char.isTagNameChar() =
     this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_' || this == '-'
 
-// | a | b | then |---|:-:| under it makes a table
-private val tableDelimiterRowPattern = """\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?""".toRegex()
+// What a \ escapes, as in markdown: a \| is a | in its cell
+private const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
 private class NoteeBlockParser(private val text: String) {
 
@@ -101,12 +101,23 @@ private class NoteeBlockParser(private val text: String) {
         return index
     }
 
+    private fun indexBeforeSpaces(from: Int, to: Int): Int {
+        var index = to
+        while (index > from && text[index - 1].isNoteeSpace()) index--
+        return index
+    }
+
     // ---- ONE PART ----
 
-    // Reads the part that starts on this line, and gives the line after it
+    // Reads the part that starts on this line, and gives the line after it. A line that could start
+    // two kinds of part starts the first of them in this order
     private fun readBlockAt(line: Int): Int {
         if (isBlank(line)) return readBlank(line)
         if (fenceLength(line) > 0) return readCode(line)
+        tagLineAt(line)?.let { (tag, nextLine) ->
+            blocks += tag
+            return nextLine
+        }
         titleLevel(line).takeIf { it > 0 }?.let { level -> return readTitle(line, level) }
         if (isDivider(line)) {
             blocks += NoteeBlock.Divider(lineStart(line), lineEnd(line))
@@ -114,19 +125,18 @@ private class NoteeBlockParser(private val text: String) {
         }
         if (isTableStart(line)) return readTable(line)
         if (isQuoteLine(line)) return readQuote(line)
-        tagLineAt(line)?.let { (tag, nextLine) ->
-            blocks += tag
-            return nextLine
-        }
         if (listItemAt(line, isUnderAnItem = false) != null) return readList(line)
         return readParagraph(line)
     }
 
     // Whether this line starts a part of its own, which ends the paragraph above it. A | line ends it
     // only when it starts a table
-    private fun startsABlock(line: Int) =
-        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isTableStart(line) ||
-            isQuoteLine(line) || tagLineAt(line) != null || listItemAt(line, isUnderAnItem = false) != null
+    private fun startsABlock(line: Int) = startsABlockButATable(line) || isTableStart(line)
+
+    // Whether this line starts a part of its own other than a table, which ends the table above it
+    private fun startsABlockButATable(line: Int) =
+        fenceLength(line) > 0 || tagLineAt(line) != null || titleLevel(line) > 0 || isDivider(line) ||
+            isQuoteLine(line) || listItemAt(line, isUnderAnItem = false) != null
 
     private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
 
@@ -193,12 +203,6 @@ private class NoteeBlockParser(private val text: String) {
     // > is the only mark of a quote, as in markdown
     private fun isQuoteLine(line: Int) = lineStart(line) < lineEnd(line) && text[lineStart(line)] == '>'
 
-    private fun isTableStart(line: Int): Boolean {
-        if (text.getOrNull(lineStart(line)) != '|' || line + 1 >= lineCount) return false
-        val row = text.substring(lineStart(line + 1), lineEnd(line + 1)).trim()
-        return '|' in row && tableDelimiterRowPattern.matches(row)
-    }
-
     private fun readQuote(line: Int): Int {
         var last = line
         while (last + 1 < lineCount && isQuoteLine(last + 1) && !isTableStart(last + 1)) last++
@@ -208,12 +212,121 @@ private class NoteeBlockParser(private val text: String) {
         return last + 1
     }
 
-    // The first line, the |---| line, and the | lines that follow them
+    // A line with a | in it, with a |---|:-:| line of as many cells under it, as in GFM. Neither needs
+    // a | at its start or at its end: a | b, then --- | ---
+    private fun isTableStart(line: Int): Boolean {
+        if (line + 1 >= lineCount) return false
+        val cells = cellsOf(line)
+        if (cells.isEmpty()) return false
+        val delimiters = cellsOf(line + 1)
+        return delimiters.size == cells.size && delimiters.all { (start, end) -> isDelimiterCell(start, end) }
+    }
+
+    // The first line, the |---| line, and the lines that follow them with a | in them, a row each,
+    // with or without a | at its start. A line that starts another part ends the table
     private fun readTable(line: Int): Int {
         var last = line + 1
-        while (last + 1 < lineCount && text.getOrNull(lineStart(last + 1)) == '|') last++
+        while (last + 1 < lineCount && cellPipesOf(last + 1).isNotEmpty() && !startsABlockButATable(last + 1)) last++
         blocks += NoteeBlock.Table(lineStart(line), lineEnd(last))
         return last + 1
+    }
+
+    // The cells of this line in a table, each from its start until its end, its spaces in. None when
+    // no | cuts the line. A | at its start or at its end only opens or closes the row: | a | b |
+    private fun cellsOf(line: Int): List<Pair<Int, Int>> {
+        val cuts = cellPipesOf(line).toMutableList()
+        if (cuts.isEmpty()) return emptyList()
+        var start = indexAfterSpaces(lineStart(line), lineEnd(line))
+        var end = indexBeforeSpaces(start, lineEnd(line))
+        if (cuts.first() == start) {
+            cuts.removeAt(0)
+            start++
+        }
+        if (cuts.lastOrNull() == end - 1) {
+            cuts.removeAt(cuts.lastIndex)
+            end--
+        }
+        val cells = mutableListOf<Pair<Int, Int>>()
+        var cellStart = start
+        cuts.forEach { cut ->
+            cells += cellStart to cut
+            cellStart = cut + 1
+        }
+        cells += cellStart to end
+        return cells
+    }
+
+    // Where the | that cut this line into cells are: the ones that no \ escapes and that are out of
+    // `code`. A run of ` holds code up to the next run of as many ` on the line, as in markdown. A
+    // plain loop, so that a row of any width takes no room on the stack
+    private fun cellPipesOf(line: Int): List<Int> {
+        val start = lineStart(line)
+        val end = lineEnd(line)
+        // Most lines hold no |: looked for on this line only, not on the rest of the note
+        var index = start
+        while (index < end && text[index] != '|') index++
+        if (index == end) return emptyList()
+
+        val pipes = mutableListOf<Int>()
+        val runs = mutableListOf<Int>() // where each run of ` starts
+        index = start
+        while (index < end) {
+            when (text[index]) {
+                '\\' -> if (index + 1 < end && text[index + 1] in ASCII_PUNCTUATION) index++
+                '|' -> pipes += index
+                '`' -> {
+                    runs += index
+                    while (index + 1 < end && text[index + 1] == '`') index++
+                }
+            }
+            index++
+        }
+        if (runs.isEmpty()) return pipes
+
+        // The run that closes the code each run opens: the next one of its length, found from the
+        // end of the line so that each run is looked at once. -1 when there is none
+        val closing = IntArray(runs.size)
+        val nextOfLength = mutableMapOf<Int, Int>()
+        for (run in runs.indices.reversed()) {
+            val length = runLength(runs[run], end)
+            closing[run] = nextOfLength[length] ?: -1
+            nextOfLength[length] = run
+        }
+
+        // The pipes before the next code, then past it
+        val pipesOutOfCode = mutableListOf<Int>()
+        var pipe = 0
+        var run = 0
+        while (pipe < pipes.size) {
+            while (run < runs.size && closing[run] < 0) run++
+            when {
+                run == runs.size || pipes[pipe] < runs[run] -> pipesOutOfCode += pipes[pipe++]
+                pipes[pipe] < runs[closing[run]] -> pipe++
+                else -> run = closing[run] + 1
+            }
+        }
+        return pipesOutOfCode
+    }
+
+    // How many ` follow each other from index
+    private fun runLength(index: Int, end: Int): Int {
+        var after = index
+        while (after < end && text[after] == '`') after++
+        return after - index
+    }
+
+    // Whether this cell of the line under the first one of a table is a delimiter: dashes, with a :
+    // before or after them or not, and spaces around. An em dash or an en dash is a dash, as a
+    // phone types it
+    private fun isDelimiterCell(start: Int, end: Int): Boolean {
+        var index = indexAfterSpaces(start, end)
+        val last = indexBeforeSpaces(index, end)
+        if (index < last && text[index] == ':') index++
+        val dashes = index
+        while (index < last && text[index] in "-—–") index++
+        if (index == dashes) return false
+        if (index < last && text[index] == ':') index++
+        return index == last
     }
 
     // ---- TAGS ----
