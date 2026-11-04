@@ -115,6 +115,13 @@ class ConformanceTest {
         }
     }
 
+    // The only field of the note outlines value in red, since its type cannot write it
+    private fun outlines(case: Int, note: String, value: String) {
+        checks += Check(case, "'${note.shown()}' + '${value.shown()}' outlined") {
+            if (fieldOf(paneOf(note)).uiState.accepts(value)) fail("not outlined in red")
+        }
+    }
+
     // A value typed into the only field of the note reads back from the note as typed
     private fun readsBack(case: Int, note: String, value: String) {
         checks += Check(case, "'${note.shown()}' + '${value.shown()}'") {
@@ -324,6 +331,7 @@ class ConformanceTest {
         writesField(121, "::var[Budget]{budget=12,50}", "13.5", "::var[Budget]{budget=13,5}")
         writesField(121, "::var[Budget]{budget=12.50}", "13,5", "::var[Budget]{budget=13.5}")
         writesField(122, "::var[Budget]{budget=80}", "", written = null)
+        outlines(122, "::var[Budget]{budget=80}", "")
         writesField(123, "::var-edit-int[N]{n=4}", "4,5", written = null)
         writesField(124, "::var[Nom]{nom=Paul}", "80", "::var[Nom]{nom=\"80\"}")
         writesField(124, "::var[Code postal]{cp=06000}", "63000", "::var[Code postal]{cp=\"63000\"}")
