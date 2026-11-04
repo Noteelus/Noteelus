@@ -134,10 +134,10 @@ class ImportTest {
         clickImport()
 
         waitForSnackbar("Notes importées : 1")
-        assertEquals(
-            listOf("Windows" to "# Titre\n**gras**\tet  espaces  \n\nfin\n\nsuite\n\uFEFFmilieu\n\n"),
-            notesOf(folder)
-        )
+        val imported = "# Titre\n**gras**\tet  espaces  \n\nfin\n\nsuite\n\uFEFFmilieu\n\n"
+        assertEquals(listOf("Windows" to imported), notesOf(folder))
+        // The database drops a leading BOM by itself: the editor shows what the import kept
+        app.waitForEditorText(imported)
     }
 
     @Test
