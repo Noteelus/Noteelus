@@ -21,7 +21,6 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
@@ -108,10 +107,20 @@ class CompositionItemsDrawTest {
         return runs
     }
 
-    // Whatever the width, no two labels under the graph of the tag run into each other: no run of
-    // their ink is wider than the widest of them. None is cut at an edge of the graph either
-    private fun assertLabelsStandApart(what: String, tag: String, labels: List<String>) {
-        val uiState = NoteeGraphUiState(title = what, graphType = "xy", graphItems = tag.toNoteeGraphItems())
+    // Whatever the width, no two labels under the graph of these numbers run into each other: no run
+    // of their ink is wider than the widest of them. None is cut at an edge of the graph either
+    private fun assertLabelsStandApart(
+        what: String,
+        xValues: List<Double>,
+        yValues: List<Double>,
+        labels: List<String>,
+        xUnitLabel: String = "",
+    ) {
+        val uiState = NoteeGraphUiState(
+            title = what,
+            graphType = "line",
+            graphItems = listOf(NoteeGraphItem("", Color.Blue, xUnitLabel, "", xValues, yValues))
+        )
 
         listOf(800, 400).forEach { width ->
             var widestLabel = 0
@@ -158,7 +167,8 @@ class CompositionItemsDrawTest {
     fun theLabelsOfDayNumbersStandApart() {
         assertLabelsStandApart(
             "day numbers",
-            "@graph-xy{\"day numbers\"; \"d\" = \"\"=[20240101, 20240102, 20240103, 20240104, 20240105] & \"\"=[1, 3, 2, 5, 4]}",
+            xValues = listOf(20240101.0, 20240102.0, 20240103.0, 20240104.0, 20240105.0),
+            yValues = listOf(1.0, 3.0, 2.0, 5.0, 4.0),
             labels = (2 * 20240101..2 * 20240105).map { "${it / 2}.${it % 2 * 5}" }
         )
     }
@@ -167,7 +177,8 @@ class CompositionItemsDrawTest {
     fun theLabelsOfAStepOfFiveHundredthsStandApart() {
         assertLabelsStandApart(
             "a 0.05 step",
-            "@graph-xy{\"a 0.05 step\"; \"s\" = \"\"=[0, 0.1, 0.2, 0.3, 0.4] & \"\"=[0.3, 0.1, 0.4, 0.2, 0.25]}",
+            xValues = listOf(0.0, 0.1, 0.2, 0.3, 0.4),
+            yValues = listOf(0.3, 0.1, 0.4, 0.2, 0.25),
             labels = (0..40 step 5).map { "0.${it.toString().padStart(2, '0')}" }
         )
     }
@@ -176,7 +187,8 @@ class CompositionItemsDrawTest {
     fun theLabelsOfBillionsStandApart() {
         assertLabelsStandApart(
             "billions",
-            "@graph-xy{\"billions\"; \"b\" = \"\"=[0, 1000000000, 2000000000, 3e9] & \"\"=[1e9, -1e9, 3e9, 2e9]}",
+            xValues = listOf(0.0, 1e9, 2e9, 3e9),
+            yValues = listOf(1e9, -1e9, 3e9, 2e9),
             labels = (0..6).map { if (it == 0) "0" else "${it * 5}00000000" }
         )
     }
@@ -185,8 +197,10 @@ class CompositionItemsDrawTest {
     fun theLabelsOfNumbersWithAUnitStandApart() {
         assertLabelsStandApart(
             "billions of metres",
-            "@graph-xy{\"billions of metres\"; \"b\" = \" metres\"=[0, 1000000000, 2000000000, 3e9] & \"\"=[1e9, -1e9, 3e9, 2e9]}",
-            labels = (0..6).map { (if (it == 0) "0" else "${it * 5}00000000") + " metres" }
+            xValues = listOf(0.0, 1e9, 2e9, 3e9),
+            yValues = listOf(1e9, -1e9, 3e9, 2e9),
+            labels = (0..6).map { (if (it == 0) "0" else "${it * 5}00000000") + " metres" },
+            xUnitLabel = " metres"
         )
     }
 
