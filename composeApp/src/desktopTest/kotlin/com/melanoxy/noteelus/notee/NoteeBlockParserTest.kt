@@ -438,6 +438,28 @@ class NoteeBlockParserTest {
         assertParts("a\n\u2003\nb", "paragraph 'a\n\u2003\nb'")
     }
 
+    // ---- THE BOM ----
+
+    // A note saved by some editors starts with an invisible U+FEFF: the first line is read without
+    // it, and the offsets still count it, as the text is never rewritten
+    @Test
+    fun theBomAtTheStartOfANoteIsLeftOutOfItsFirstLine() {
+        val text = "\uFEFF# Courses\n- [ ] pain"
+        val blocks = parseNoteeBlocks(text)
+
+        assertParts(text, "title 1 'Courses'", "list - [ ] 'pain'")
+        assertEquals("# Courses", text.substring(blocks[0].start, blocks[0].end))
+        assertParts("\uFEFF- [x] a", "list - [x] 'a'")
+        assertParts("\uFEFF", "blank")
+    }
+
+    // Anywhere else it is a character of the text
+    @Test
+    fun aBomAfterTheStartIsText() {
+        assertParts("a\n\uFEFF# b", "paragraph 'a\n\uFEFF# b'")
+        assertParts("\uFEFF\uFEFF# b", "paragraph '\uFEFF# b'")
+    }
+
     // ---- LINE ENDS ----
 
     // As in markdown: a note written on Windows or on an old Mac reads as one written here
@@ -463,11 +485,11 @@ class NoteeBlockParserTest {
     // ---- WHAT THE BLOCKS COVER ----
 
     @Test
-    fun anyNoteIsCutInPartsInOrderAndNothingButSpacesIsLeftOut() {
+    fun anyNoteIsCutInPartsInOrderAndNothingButSpacesOrItsBomIsLeftOut() {
         val pieces = listOf(
             "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", TAG,
             "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D",
-            "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- ", "- - -", "* * *", "___"
+            "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- ", "- - -", "* * *", "___", "\uFEFF"
         )
         val random = Random(1)
 
@@ -475,7 +497,7 @@ class NoteeBlockParserTest {
             val text = List(random.nextInt(12)) { pieces.random(random) }.joinToString(if (random.nextBoolean()) "\n" else "")
             val blocks = parseNoteeBlocks(text)
 
-            var covered = 0
+            var covered = if (text.startsWith('\uFEFF')) 1 else 0
             blocks.forEach { block ->
                 assertTrue(block.start in covered..block.end && block.end <= text.length, "$block in '$text'")
                 assertTrue(text.substring(covered, block.start).isBlank(), "Left out before $block in '$text'")
