@@ -171,6 +171,75 @@ class EditorSearchTest {
         app.waitForEditorText("foo QQ foo")
     }
 
+    // A double-click or a long press on a match: the user picked it, and the counter follows
+    @Test
+    fun replaceTakesTheMatchTheUserSelects() = runBlocking {
+        openNote("foo bar foo baz foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+
+        app.select(TextRange(8, 11))
+        waitForCounter("2/3")
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo bar X baz foo")
+        waitForCounter("2/2")
+        assertEquals(TextRange(14, 17), app.selection)
+    }
+
+    // Selected from its end back to its start
+    @Test
+    fun replaceTakesTheMatchTheUserSelectsBackwards() = runBlocking {
+        openNote("foo bar foo baz foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+
+        app.select(TextRange(11, 8))
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo bar X baz foo")
+    }
+
+    @Test
+    fun replaceAfterTypingTakesTheMatchTheUserSelects() = runBlocking {
+        openNote("foo bar")
+        app.ui { app.search("foo") }
+        waitForCounter("1/1")
+
+        app.type("foo bar foo")
+        app.select(TextRange(8, 11))
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo bar X")
+        assertEquals(emptyList<NativeText>(), app.noteeManager.snackbars)
+    }
+
+    // What the user selects is not a match: Replace still takes the one they went to
+    @Test
+    fun aSelectionThatIsNotAMatchLeavesTheMatchTheUserWentTo() = runBlocking {
+        openNote("foo bar foo")
+        app.ui { app.search("foo") }
+        app.ui { app.clickNextMatch() }
+        waitForCounter("2/2")
+
+        app.select(TextRange(4, 7))
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("foo bar X")
+    }
+
     @Test
     fun replaceAfterARefinedQueryTakesItsMatch() = runBlocking {
         openNote("ab ac ab")

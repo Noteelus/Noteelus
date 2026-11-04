@@ -82,6 +82,12 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         releaseAt(x, y)
     }
 
+    // Selects the word there in a text field
+    fun doubleClickAt(x: Float, y: Float) {
+        clickAt(x, y)
+        clickAt(x, y)
+    }
+
     // A click in the middle of the first element that matches, where the user aims at it
     fun clickOn(matches: (SemanticsNode) -> Boolean) {
         val target = checkNotNull(boundsOf(matches)?.center) { "Nothing on the screen to click" }

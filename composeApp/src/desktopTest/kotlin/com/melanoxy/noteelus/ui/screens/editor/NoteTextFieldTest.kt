@@ -462,6 +462,36 @@ class NoteTextFieldTest {
         assertEquals(0, app.noteeManager.snackbars.size)
     }
 
+    // A double-click selects the match the user means. The click on Replace then takes the focus,
+    // and the field drops that selection before the click comes
+    @Test
+    fun replaceTakesTheMatchTheUserDoubleClicks() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "foo bar foo baz foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("foo bar foo baz foo")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        app.ui { app.search("foo") }
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox }
+        app.ui { app.replaceBy("X") }
+        showTheAnimationsToTheEnd()
+        assertEquals(TextRange(0, 3), app.selection)
+
+        // Past the end of the line: its last word
+        val note = checkNotNull(screen.boundsOf {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text == "foo bar foo baz foo"
+        })
+        screen.doubleClickAt(note.center.x, note.center.y)
+        app.waitUntil("the last match is selected, ${app.selection} is") { app.selection == TextRange(16, 19) }
+        app.settle()
+        val replace = getString(Res.string.searchbar_replace_hint)
+        screen.clickOn { it.isButton(replace) }
+
+        app.waitForEditorText("foo bar foo baz X")
+        assertEquals(0, app.noteeManager.snackbars.size)
+    }
+
     // On a phone a tap on the arrow leaves the focus in the note, so the match is selected there.
     // Back then takes the focus, and the field drops the selection as it loses it. The text is
     // the same, so Replace still takes the match the user went to
