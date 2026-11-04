@@ -56,6 +56,15 @@ sealed class CompositionItem {
         val hint: StringResource? = null
     ) : CompositionItem ()
 
+    // A part of a newer version of Notee, as a ::name line this app does not know: its text as
+    // typed, in grey, with the hint it may have and what the hint names
+    data class Unknown(
+        override val key: String,
+        val raw: String,
+        val hint: StringResource? = null,
+        val hintArgs: List<String> = emptyList()
+    ) : CompositionItem ()
+
     // A part of the note that could not be shown: its text as typed, and why in a few words, with
     // what the reason names, as the - of nb-personnes
     data class Error(

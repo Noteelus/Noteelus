@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val TAG = "@var-edit-str{\"Age\";age=\"42\"}"
+private const val FIELD = "::var[Age]{age=42}"
 
 // How the rendered pane cuts a note into parts. Each case is something a note holds, and what the
 // pane must make of it
@@ -21,8 +21,8 @@ class NoteeBlockParserTest {
             is NoteeBlock.Divider -> "divider"
             is NoteeBlock.Quote -> "quote '${block.text}'"
             is NoteeBlock.Table -> "table '$raw'"
-            is NoteeBlock.Tag -> "tag '$raw'"
-            is NoteeBlock.UnclosedTag -> "unclosed tag '$raw'"
+            is NoteeBlock.Directive -> "directive '$raw'"
+            is NoteeBlock.DirectiveError -> "card '$raw' ${block.problem}" + (if (block.args.isEmpty()) "" else " ${block.args}")
             is NoteeBlock.Code -> "code ${block.language} " + (if (block.title.isEmpty()) "" else "«${block.title}» ") + "'${block.code}'"
             is NoteeBlock.UnclosedFence -> "unclosed fence '$raw'"
             is NoteeBlock.ItemList -> "list " + block.items.joinToString(" | ") { item ->
@@ -83,8 +83,8 @@ class NoteeBlockParserTest {
     }
 
     @Test
-    fun aTagInATitleIsPartOfItsText() {
-        assertParts("# Hi $TAG", "title 1 'Hi $TAG'")
+    fun aDirectiveInATitleIsPartOfItsText() {
+        assertParts("# Hi $FIELD", "title 1 'Hi $FIELD'")
     }
 
     @Test
@@ -346,94 +346,198 @@ class NoteeBlockParserTest {
         assertTrue(median < 100, "${header.length} characters took $median ms")
     }
 
-    // ---- TAGS ----
+    // ---- LINE DIRECTIVES ----
 
     @Test
-    fun aTagAloneOnItsLineIsATag() {
-        assertParts(TAG, "tag '$TAG'")
-        assertParts("before\n$TAG\nafter", "paragraph 'before'", "tag '$TAG'", "paragraph 'after'")
+    fun aDirectiveAloneOnItsLineIsADirective() {
+        assertParts(FIELD, "directive '$FIELD'")
+        assertParts("before\n$FIELD\nafter", "paragraph 'before'", "directive '$FIELD'", "paragraph 'after'")
     }
 
     @Test
-    fun aTagLeavesOutTheSpacesAroundIt() {
-        val text = "  $TAG \t"
-        val tag = parseNoteeBlocks(text).single() as NoteeBlock.Tag
+    fun aDirectiveHasANameInSmallLettersALabelAsTypedAndAttributes() {
+        val directive = parseNoteeBlocks("::Var-RO-num[Budget *(€)*]{budget=80 options=a,b #x open .y}").single() as NoteeBlock.Directive
 
-        assertEquals(TAG, text.substring(tag.start, tag.end))
+        assertEquals("var-ro-num", directive.name)
+        assertEquals("Budget *(€)*", directive.label)
+        assertEquals(
+            listOf("budget" to "80", "options" to "a,b", "open" to null),
+            directive.attributes.map { it.name to it.value?.text }
+        )
     }
 
     @Test
-    fun aClosingBraceInAStringDoesNotEndTheTag() {
-        assertParts("@var-edit-str{\"a}b\";age=\"1\"}", "tag '@var-edit-str{\"a}b\";age=\"1\"}'")
+    fun theLabelAndTheBracesCanBeLeftOutAndASpaceCanGoBeforeTheBraces() {
+        listOf("::toc", "::var[A]", "::var{a=1}", "::var {a=1}", "::var[A] \t{a=1}", "::var[A]\u00A0{a=1}", "::var[]{}").forEach { line ->
+            assertParts(line, "directive '$line'")
+        }
     }
 
     @Test
-    fun bracesInsideATagAreCounted() {
-        assertParts("@x{a{b}c}\nafter", "tag '@x{a{b}c}'", "paragraph 'after'")
+    fun anIndentedDirectiveIsAParagraphAndTheSpacesAfterADirectiveAreLeftOutOfIt() {
+        assertParts("  $FIELD", "paragraph '  $FIELD'")
+        assertParts("\t$FIELD", "paragraph '\t$FIELD'")
+
+        val text = "$FIELD \t"
+        val directive = parseNoteeBlocks(text).single() as NoteeBlock.Directive
+        assertEquals(FIELD, text.substring(directive.start, directive.end))
+    }
+
+    private fun valuesOf(line: String) = (parseNoteeBlocks(line).single() as NoteeBlock.Directive).attributes.map { it.value }
+
+    @Test
+    fun aValueIsOfTheKindItIsWrittenIn() {
+        val values = valuesOf("::x{a=80 b=\"x y\" c=“x}” d=«  x  » e= f=\"Super U\",marché g=\${a + \"}\"} h=D:\\ i=}")
+
+        assertEquals(
+            listOf(
+                NoteeValueKind.Bare to "80", NoteeValueKind.Quoted to "x y", NoteeValueKind.Quoted to "x}",
+                NoteeValueKind.Quoted to "x", NoteeValueKind.Empty to "", NoteeValueKind.Mixed to "\"Super U\",marché",
+                NoteeValueKind.Computed to "\${a + \"}\"}", NoteeValueKind.Bare to "D:\\", NoteeValueKind.Empty to "",
+            ),
+            values.map { it!!.kind to it.text }
+        )
     }
 
     @Test
-    fun aTagCanRunOverSeveralLines() {
-        val graph = "@graph-xy{\"Temps\";\n\"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}"
-
-        assertParts("$graph\nafter", "tag '$graph'", "paragraph 'after'")
+    fun spacesCanGoAroundTheEqualsAndAnEqualsAloneIsAnEmptyValue() {
+        listOf("::var{budget = 80}", "::var{\u00A0budget\t=\u00A080 }").forEach { line ->
+            assertEquals(listOf("80"), valuesOf(line).map { it?.text }, line)
+        }
+        assertEquals(listOf("", "Jean"), valuesOf("::var{nom= prenom=Jean}").map { it?.text })
+        assertEquals(listOf("", "Jean"), valuesOf("::var{nom= prenom = Jean}").map { it?.text })
+        assertEquals(listOf("Jean"), valuesOf("::var{nom= Jean}").map { it?.text })
     }
 
     @Test
-    fun aLineBreakInAStringStaysInTheTag() {
-        val tag = "@var-edit-str{\"line\n\nbreak\";a=\"1\"}"
+    fun aStringKeepsWhatItEscapesAndAnyOtherBackslash() {
+        assertEquals(
+            listOf("a\"b", "C:\\Users", "a\\b", "a»b", "a”b", "C:\\Users\\Moi"),
+            valuesOf("::x{a=\"a\\\"b\" b=\"C:\\Users\" c=“a\\\\b” d=«a\\»b» e=”a\\”b“ f=C:\\Users\\Moi}").map { it?.text }
+        )
+    }
 
-        assertParts("$tag\n# After", "tag '$tag'", "title 1 'After'")
+    // What a field writes over: its value, quotes in, where the note holds it
+    @Test
+    fun aValueIsWhereItIsTyped() {
+        val text = "\uFEFF# T\r\n::var[A]{a=1 b=\"x y\" c= d=e}"
+        val values = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Directive>().single().attributes.map { it.value!! }
+
+        assertEquals(listOf("1", "\"x y\"", "", "e"), values.map { text.substring(it.start, it.end) })
+        assertEquals(text.indexOf("c=") + 2, values[2].start)
     }
 
     @Test
-    fun twoTagsOnOneLineAreText() {
-        assertParts("@a-x{1}@b-y{2}", "paragraph '@a-x{1}@b-y{2}'")
+    fun aBracketOrABraceInsideALabelOrAStringDoesNotEndIt() {
+        val line = "::var[a [b] \\] c]{a=\"x}y\" b=«]»}"
+        assertParts(line, "directive '$line'")
     }
 
     @Test
-    fun aTagWithTextAfterItIsText() {
-        assertParts("$TAG and more", "paragraph '$TAG and more'")
-    }
-
-    @Test
-    fun anAtWithoutBracesIsText() {
-        assertParts("@ home", "paragraph '@ home'")
-        assertParts("@name", "paragraph '@name'")
-        assertParts("mail@x{y}", "paragraph 'mail@x{y}'")
-        assertParts("name{1}", "paragraph 'name{1}'")
-        assertParts("@{1}", "paragraph '@{1}'")
-    }
-
-    @Test
-    fun anUnclosedTagIsItsFirstLineAndTheNextLinesAreReadAsUsual() {
+    fun aDirectiveThatDoesNotReadIsACardOnItsLineAndTheNextLinesAreReadAsUsual() {
         assertParts(
-            "@var-edit-str{\"Age\";age=\"42\"\n# After\nend",
-            "unclosed tag '@var-edit-str{\"Age\";age=\"42\"'",
+            "::var[Age]{age=42\n# After\nend",
+            "card '::var[Age]{age=42' UnclosedAttributes",
             "title 1 'After'",
             "paragraph 'end'"
         )
     }
 
     @Test
-    fun aTagWithAnUnclosedStringIsUnclosed() {
-        assertParts("@var{\"Age\n# After", "unclosed tag '@var{\"Age'", "title 1 'After'")
+    fun eachCardSaysWhyItsLineIsNoDirective() {
+        listOf(
+            "::var[Pas fermé{budget=80}" to "UnclosedLabel",
+            "::var[a]]" to "TextAfter",
+            "::var[A]{a=1" to "UnclosedAttributes",
+            "::var[A]{a=\${b" to "UnclosedAttributes",
+            "::var[A]{a=\"x}" to "UnclosedQuote",
+            "::var[Dossier]{d=\"D:\\\"}" to "UnclosedQuote",
+            "::var[Budget]{budget=80} // à revoir" to "TextAfter",
+            "::var[A]{a=1}::var[B]{b=2}" to "TextAfter",
+            "::var-[A]{a=1}" to "TextAfter",
+            "::var[Nb]{nb-personnes=3}" to "NotInAName [-]",
+            "::x{a{b}c}" to "NotInAName [{]",
+            "::x{a\"b\"}" to "NotInAName [\"]",
+            "::var[Prix]{p=1 200}" to "NotAName [200]",
+            "::var[Tel]{tel=06 12 34 56 78}" to "NotAName [12]",
+            "::x{-a}" to "NotAName [-a]",
+            "::var[A]{a=b{c}" to "NotInAValue [{]",
+            "::var[A]{a=`b`}" to "NotInAValue [`]",
+            "::var[A]{a=x»}" to "NotInAValue [»]",
+            "::var[A]{a==b}" to "NotInAValue [=]",
+            "::var[A]{a=\${b}c}" to "NotInAValue [c]",
+        ).forEach { (line, problem) -> assertParts(line, "card '$line' $problem") }
+    }
+
+    // A directive holds one line: it never takes the lines after it
+    @Test
+    fun aStringEndsAtTheEndOfItsLine() {
+        assertParts(
+            "::var[A]{a=\"line\nbreak\"}\n# After",
+            "card '::var[A]{a=\"line' UnclosedQuote",
+            "paragraph 'break\"}'",
+            "title 1 'After'"
+        )
     }
 
     @Test
-    fun aTagInterruptsAParagraph() {
-        assertParts("a\n@var{\"A\"\nb", "paragraph 'a'", "unclosed tag '@var{\"A\"'", "paragraph 'b'")
+    fun aDirectiveOrItsCardInterruptsAParagraphAndEndsATable() {
+        assertParts("a\n$FIELD\nb", "paragraph 'a'", "directive '$FIELD'", "paragraph 'b'")
+        assertParts("a\n::var[A\nb", "paragraph 'a'", "card '::var[A' UnclosedLabel", "paragraph 'b'")
+        assertParts("| a |\n|---|\n$FIELD", "table '| a |\n|---|'", "directive '$FIELD'")
     }
 
     @Test
-    fun theEndOfATagIsFoundFromWhereItStarts() {
-        val text = "before\n$TAG\nafter"
-        val start = text.indexOf('@')
+    fun aLineWithoutALetterAfterItsTwoColonsIsText() {
+        listOf("@ home", "@name", "mail@x{y}", "name{1}", "@{1}").forEach { assertParts(it, "paragraph '$it'") }
+        listOf("::", ":: var", "::1[x]", "::-x", "::é[x]", "::_x", ":::details[x]", ":::", "a::b[1]", ":var[x]").forEach { line ->
+            assertParts(line, "paragraph '$line'")
+        }
+    }
 
-        assertEquals(start + TAG.length, noteeTagEnd(text, start))
-        assertNull(noteeTagEnd(text, 0), "No tag starts there")
-        assertNull(noteeTagEnd(text, text.length + 3), "Past the end of the text")
-        assertNull(noteeTagEnd("@var{\"A\";a=\"1\"", 0), "Its braces never close")
+    // Nothing reads them any more: they are typed text, as any other
+    @Test
+    fun aTagOfBeforeNotee1IsAParagraph() {
+        listOf("@var-edit-str{\"Age\";age=\"42\"}", "@var{\"Age\"; age = 42}", "@media-img{\"x.jpg\"}", "@x{a{b}c}").forEach { tag ->
+            assertParts(tag, "paragraph '$tag'")
+        }
+        assertParts(
+            "@var-edit-str{\"Age\";age=\"42\"\n# After\nend",
+            "paragraph '@var-edit-str{\"Age\";age=\"42\"'", "title 1 'After'", "paragraph 'end'"
+        )
+        assertParts("@graph-xy{\"T\";\n\"P\" = [1]}\nafter", "paragraph '@graph-xy{\"T\";\n\"P\" = [1]}\nafter'")
+    }
+
+    @Test
+    fun theDirectiveOfALineIsFoundFromWhereItStarts() {
+        val text = "before\n$FIELD\r\nafter"
+        val start = text.indexOf("::")
+
+        assertEquals(start + FIELD.length, noteeDirectiveAt(text, start)?.end)
+        assertEquals(1, noteeDirectiveAt("\uFEFF$FIELD", 1)?.start, "After a BOM")
+        assertNull(noteeDirectiveAt(text, 0), "No directive starts there")
+        assertNull(noteeDirectiveAt(text, start + 1), "Not at the start of its line")
+        assertNull(noteeDirectiveAt(text, text.length + 3), "Past the end of the text")
+        assertNull(noteeDirectiveAt("::var[A]{a=1", 0), "Its braces never close")
+    }
+
+    // Plain loops: a directive of any length or depth takes no room on the stack
+    @Test
+    fun aVeryLongOrDeepDirectiveIsReadOnASmallStack() {
+        val lines = listOf(
+            "::x[" + "[".repeat(5_000) + "]".repeat(5_001),
+            "::x{" + (1..5_000).joinToString(" ") { "a$it=\"b\"" } + "}",
+            "::x{a=" + "\"b\",".repeat(5_000) + "}",
+            "::x{a=\${" + "{".repeat(5_000) + "}".repeat(5_001) + "}",
+        )
+        val failures = lines.mapNotNull { line ->
+            var parts: List<String>? = null
+            failureOnASmallStack { parts = partsOf(line).map { it.substringBefore(' ') } }
+                ?.let { "'${line.take(12)}': $it" }
+                ?: parts.takeIf { it != listOf("directive") }?.let { "'${line.take(12)}': $it" }
+        }
+
+        assertEquals(emptyList(), failures)
     }
 
     // ---- CODE ----
@@ -787,8 +891,9 @@ class NoteeBlockParserTest {
     @Test
     fun anyNoteIsCutInPartsInOrderAndNothingButSpacesOrItsBomIsLeftOut() {
         val pieces = listOf(
-            "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", TAG,
+            "# t", "#### t", "---", "--- x", "| q", "> q", "|---|", "| a | b |", "```k", "```", FIELD,
             "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D",
+            "::x{", "::var[", "{a=\"", "::", ":::d", "::var[A]{a=\"x y\"} t", "::y", "]", "=",
             "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- ", "- - -", "* * *", "___", "\uFEFF",
             "a | b", "--- | ---", "|—-|", "`a|b`", "—-", "1) c", "123. x", "  x", "\t- y", "\u00A0", "\r\n", "#"
         )
@@ -810,15 +915,18 @@ class NoteeBlockParserTest {
 
     // ---- SPEED ----
 
-    // What a long note of every day holds, with a tag being typed near its top
+    // What a long note of every day holds, with a field being typed near its top
     private fun longNote(lines: Int): String {
         val pattern = listOf(
             "# Courses de la semaine",
             "Voir le magasin ; et/ou le 03/11/2026, la phrase reste entière.",
             "Une deuxième ligne du paragraphe, avec C# et x | y.",
             "",
-            "@var-edit-str{\"Budget (€)\";budget=\"80\"}",
-            "@graph-xy{\"Temps\";\"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}",
+            "::var[Budget (€)]{budget=80}",
+            "```graph-line Temps",
+            "x: [1, 2, 3]",
+            "y: [10, 12, 11]",
+            "```",
             "> Ne jamais faire les courses le ventre vide.",
             "> Une autre ligne de la citation",
             "---",
@@ -836,7 +944,7 @@ class NoteeBlockParserTest {
             "",
         )
         val note = List(lines) { pattern[it % pattern.size] }.toMutableList()
-        note[3] = "@var{\"En cours\";a=\"1\""
+        note[3] = "::var[En cours]{a=\"1"
         return note.joinToString("\n")
     }
 
@@ -863,49 +971,55 @@ class NoteeBlockParserTest {
         assertTrue(median < 50, "5,000 lines took $median ms")
     }
 
+    // A line that started a tag of before Notee 1 was read to the end of the note when its braces
+    // never closed, so that thousands of them took a time that grew as the square of their number. A
+    // directive is read on its own line only
     @Test
-    fun fiveThousandUnclosedTagsAreStillParsedInABoundedTime() {
-        val text = List(5_000) { "@x{" }.joinToString("\n")
-        val (median, first, slowest) = millisToParse(text)
+    fun sixteenThousandLinesOfAnUnclosedTagOrDirectiveAreParsedInLessThanFiftyMilliseconds() {
+        val medians = listOf("@a{", "@var{\"x", "::x{", "::var[x", "::x{a=\"b").associateWith { line ->
+            val text = List(16_000) { line }.joinToString("\n")
+            val (median, first, slowest) = millisToParse(text)
+            println("16,000 lines '$line': median $median ms, first run $first ms, slowest $slowest ms")
+            median
+        }
 
-        println("5,000 unclosed tags: median $median ms, first run $first ms, slowest $slowest ms")
-        assertTrue(median < 2_000, "5,000 unclosed tags took $median ms")
+        assertTrue(medians.values.all { it < 50 }, "16,000 lines took $medians ms")
     }
 
     // ---- OFFSETS AFTER LONG CHARACTERS ----
     // A character that is not in the first Unicode plane takes two UTF-16 units, and every offset of
     // the app counts in units. These were PrettifyParserTest's checks of the old render language
 
-    private fun assertTagIsFound(text: String, tag: String = TAG) {
-        val found = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Tag>().map { text.substring(it.start, it.end) }
-        assertEquals(listOf(tag), found, "In '$text'")
+    private fun assertDirectiveIsFound(text: String, directive: String = FIELD) {
+        val found = parseNoteeBlocks(text).filterIsInstance<NoteeBlock.Directive>().map { text.substring(it.start, it.end) }
+        assertEquals(listOf(directive), found, "In '$text'")
     }
 
     @Test
-    fun aTagIsFoundAfterAnEmoji() {
-        assertTagIsFound("$GRIN\n$TAG")
-        assertTagIsFound("hello $GRIN\n\n$TAG\nend")
-        assertTagIsFound("$GRIN$GRIN$GRIN\n$TAG")
+    fun aDirectiveIsFoundAfterAnEmoji() {
+        assertDirectiveIsFound("$GRIN\n$FIELD")
+        assertDirectiveIsFound("hello $GRIN\n\n$FIELD\nend")
+        assertDirectiveIsFound("$GRIN$GRIN$GRIN\n$FIELD")
     }
 
     @Test
-    fun aTagIsFoundAfterEveryKindOfLongCharacter() {
+    fun aDirectiveIsFoundAfterEveryKindOfLongCharacter() {
         listOf(FLAG, THUMB_WITH_SKIN_TONE, FAMILY, OLD_CHINESE).forEach { character ->
-            assertTagIsFound("$character\n$TAG")
+            assertDirectiveIsFound("$character\n$FIELD")
         }
     }
 
     @Test
-    fun aTagIsFoundBeforeAnEmoji() {
-        assertTagIsFound("$TAG\n$GRIN")
-        assertTagIsFound("$TAG\n${GRIN}end")
+    fun aDirectiveIsFoundBeforeAnEmoji() {
+        assertDirectiveIsFound("$FIELD\n$GRIN")
+        assertDirectiveIsFound("$FIELD\n${GRIN}end")
     }
 
     @Test
-    fun aTagIsWholeWithAnEmojiInside() {
-        val tag = "@var-edit-str{\"Age $GRIN\";age=\"4${GRIN}2\"}"
-        assertTagIsFound(tag, tag)
-        assertTagIsFound("$GRIN\n$tag\n$GRIN", tag)
+    fun aDirectiveIsWholeWithAnEmojiInside() {
+        val directive = "::var[Age $GRIN]{age=\"4${GRIN}2\"}"
+        assertDirectiveIsFound(directive, directive)
+        assertDirectiveIsFound("$GRIN\n$directive\n$GRIN", directive)
     }
 
     @Test
@@ -918,19 +1032,19 @@ class NoteeBlockParserTest {
     }
 
     @Test
-    fun aTagIsFoundAfterHalfAnEmoji() {
-        assertTagIsFound("lone high \uD83D $GRIN\n$TAG")
-        assertTagIsFound("lone low \uDE00 $GRIN\n$TAG")
+    fun aDirectiveIsFoundAfterHalfAnEmoji() {
+        assertDirectiveIsFound("lone high \uD83D $GRIN\n$FIELD")
+        assertDirectiveIsFound("lone low \uDE00 $GRIN\n$FIELD")
     }
 
     @Test
     fun aNoteOfSeveralPartsIsCutAtTheStartOfTheirLines() {
-        val text = "# Title\n$TAG\n> quote\nplain /a/path 12\n--- end\n"
+        val text = "# Title\n$FIELD\n> quote\nplain /a/path 12\n--- end\n"
 
         assertParts(
             text,
             "title 1 'Title'",
-            "tag '$TAG'",
+            "directive '$FIELD'",
             "quote 'quote'",
             "paragraph 'plain /a/path 12\n--- end'",
             "blank",

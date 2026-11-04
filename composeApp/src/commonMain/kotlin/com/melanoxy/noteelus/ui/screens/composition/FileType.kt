@@ -1,15 +1,13 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
-enum class FileType(val code: String){
+// What a joined file is, from its extension
+enum class FileType {
 
-    PICTURE("img"),
-    AUDIO("audio"),
-    RAW("file");
+    PICTURE,
+    AUDIO,
+    RAW;
 
     companion object {
-
-        fun fromCode(code: String): FileType? =
-            entries.find { it.code == code }
 
         fun fromExtension(extension: String): FileType = when (extension) {
             "jpg", "jpeg", "png" -> PICTURE
