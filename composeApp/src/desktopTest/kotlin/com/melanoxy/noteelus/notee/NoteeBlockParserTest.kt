@@ -417,6 +417,27 @@ class NoteeBlockParserTest {
         assertParts("a\n", "paragraph 'a'", "blank")
     }
 
+    // ---- SPACES ----
+
+    // A space, a tab and the no-break spaces that ⌥ types on a Mac are one idea of a space
+    @Test
+    fun aNoBreakSpaceIsASpace() {
+        assertParts("#\u00A0Titre\u202F", "title 1 'Titre'")
+        assertParts("-\u00A0pain", "list - 'pain'")
+        assertParts("- [\u00A0] pain\n-\u202F[x]\u00A0fait", "list - [ ] 'pain' | - [x] 'fait'")
+        assertParts("-\u00A0-\u202F-", "divider")
+        assertParts("a\n\u00A0\t\u202F\nb", "paragraph 'a'", "blank", "paragraph 'b'")
+        assertParts("```kotlin\u00A0x\na\n```\u00A0", "code kotlin 'a'")
+    }
+
+    // Any other space of Unicode is text, as it is in a sentence
+    @Test
+    fun anotherSpaceIsText() {
+        assertParts("#\u2003Titre", "paragraph '#\u2003Titre'")
+        assertParts("-\u2003pain", "paragraph '-\u2003pain'")
+        assertParts("a\n\u2003\nb", "paragraph 'a\n\u2003\nb'")
+    }
+
     // ---- LINE ENDS ----
 
     // As in markdown: a note written on Windows or on an old Mac reads as one written here

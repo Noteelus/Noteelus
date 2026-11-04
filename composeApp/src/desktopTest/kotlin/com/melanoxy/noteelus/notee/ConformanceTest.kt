@@ -41,7 +41,7 @@ private val STILL_TO_BUILD = setOf(
     // Quotes and callouts
     53, 54, 55, 56, 57,
     // Lists
-    60, 61, 63, 64, 66,
+    60, 61, 64, 66,
     // Inline
     73, 76, 77, 79, 80, 85, 89, 91, 99,
     // Fields
