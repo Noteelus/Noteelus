@@ -188,4 +188,12 @@
 
 <!-- EXPLORER SEARCH -->
     <string name="explorer_search_no_result">No result</string>
+
+<!-- ABOUT SECTION -->
+    <string name="about_app_name">Noteelus</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_crash_log">Crash log</string>
+    <string name="about_no_crash">No crash recorded</string>
+    <string name="about_crash_log_copy">Copy</string>
+    <string name="about_crash_log_clear">Clear</string>
 </resources>
