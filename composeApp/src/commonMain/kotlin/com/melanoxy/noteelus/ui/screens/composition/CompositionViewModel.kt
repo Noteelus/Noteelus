@@ -426,36 +426,6 @@ class CompositionViewModel(
             }
         }
     }
-
-    /*    @OptIn(FlowPreview::class)
-        val compositionUiState = CompositionUiState(
-            demoListParseResult = noteRepository.currentNoteContentStateFlow
-                .debounce(150) // Add debounce to be less aggressive
-                .map { noteContentTextField ->
-                    try {
-                        val text = noteContentTextField.text
-                        logicParser.parse(langProvider!!,text).mapNotNull { parseResult ->
-                            if (text.isEmpty() || parseResult.offset < 0 ||
-                                parseResult.length < 0 ||
-                                parseResult.offset + parseResult.length > text.length) {
-                                null  // Skip invalid ranges
-                            } else {
-                                try {
-                                    "${text.substring(parseResult.offset, parseResult.offset + parseResult.length).removeLineBreaks()} : $parseResult"
-                                } catch (e: Exception) {
-                                    null  // Skip if substring fails
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        emptyList()  // Return empty list if any error occurs
-                    }
-                }
-                .distinctUntilChanged() // Only emit if the result actually changed
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
-        )*/
-
-
 }
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,
