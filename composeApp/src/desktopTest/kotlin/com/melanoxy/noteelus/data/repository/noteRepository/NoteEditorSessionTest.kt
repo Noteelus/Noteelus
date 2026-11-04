@@ -1165,10 +1165,12 @@ class NoteEditorSessionTest {
         typeKeys(session, " edited")
 
         session.undo(fieldOfFirst)
-        session.redo(fieldOfFirst)
-
         assertEquals("second edited", session.text)
-        assertTrue(session.canUndo)
+
+        session.clickUndo()
+        session.redo(fieldOfFirst)
+        assertEquals("second", session.text)
+        assertTrue(session.canRedo)
     }
 
     // The steps typed while it was a draft stay with it
@@ -1224,13 +1226,16 @@ class NoteEditorSessionTest {
     @Test
     fun aCursorMoveKeepsWhatCanBeRedone() = runTest {
         val session = newSession()
-        typeKeys(session, "ab")
+        val note = createNote(createFolder(), "text")
+        session.openNote(note)
+        session.moveCursorTo(4)
+        typeKeys(session, " ab")
         session.clickUndo()
 
         session.moveCursorTo(0)
         session.clickRedo()
 
-        assertEquals("ab", session.text)
+        assertEquals("text ab", session.text)
     }
 
     @Test
