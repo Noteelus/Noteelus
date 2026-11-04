@@ -33,12 +33,13 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     val value = directive.attributes[fieldIndex].value!!
     if (value.kind == NoteeValueKind.Mixed) return NoteeFieldCard(NoteeDirectiveProblem.QuotesInsideValue, listOf(name))
     val settings = directive.attributes.drop(fieldIndex + 1)
+    val mode = levels.firstOrNull { it in MODES } ?: "edit"
 
     return NoteeField(
         name = name,
         label = directive.label ?: name,
-        // A computed value is never written
-        mode = if (value.kind == NoteeValueKind.Computed) "ro" else levels.firstOrNull { it in MODES } ?: "edit",
+        // A computed value is never written: it is read-only, or hidden with -hide
+        mode = if (value.kind == NoteeValueKind.Computed && mode == "edit") "ro" else mode,
         type = levels.firstOrNull { it in TYPES } ?: typeOf(value, hasOptions = settings.any { it.isOptions() }),
         value = value,
         ignoredWords = if (value.kind == NoteeValueKind.Bare) settings.takeWhile { it.value == null }.map { it.name } else emptyList(),
