@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingNoteSharer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
@@ -18,7 +20,20 @@ import kotlin.test.assertEquals
 // Partager, from the click to what the share sheet, or the Mac's clipboard, is given
 class ShareTest {
 
-    private val app = EditorTestApp(autosaveDebounceMillis = 60_000) // only a flush writes the text
+    // Called before the repository writes the text of a note, for a test to hold it there
+    @Volatile
+    private var beforeWrite: suspend (String) -> Unit = {}
+    private val app = EditorTestApp(
+        autosaveDebounceMillis = 60_000, // only a flush writes the text
+        repositoryNoteDao = { noteDao ->
+            object : NoteDao by noteDao {
+                override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {
+                    beforeWrite(content)
+                    noteDao.updateContentNote(noteId, content, updatedInstant)
+                }
+            }
+        },
+    )
     private val clipboard = Toolkit.getDefaultToolkit().systemClipboard
     private var clipboardBefore: Transferable? = null
     private val realLocale = Locale.getDefault()
@@ -83,6 +98,28 @@ class ShareTest {
         // The share sheet is on the screen: nothing more to say
         app.settle()
         assertEquals(emptyList(), snackbars())
+    }
+
+    // Keys typed while the save on the way is writing are in the editor, not yet in the database:
+    // what is shared is what the editor holds once the save is done
+    @Test
+    fun keysTypedDuringTheSaveAreShared() = runBlocking {
+        val writing = CompletableDeferred<Unit>()
+        val written = CompletableDeferred<Unit>()
+        beforeWrite = { content ->
+            if (content == "début et") {
+                writing.complete(Unit)
+                written.await()
+            }
+        }
+        openNoteAndType("Note", "début et")
+
+        clickShare()
+        writing.await() // the save holds in its write
+        app.type("début et fin")
+        written.complete(Unit)
+
+        assertEquals("début et fin", sharedText().text)
     }
 
     // The save on the way makes a draft with text a note, so the subject is the note's title
