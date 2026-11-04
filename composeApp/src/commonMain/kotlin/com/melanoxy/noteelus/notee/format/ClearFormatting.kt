@@ -17,7 +17,8 @@ import com.melanoxy.noteelus.notee.readNoteeCallout
 // A mark goes only where the rendered pane shows its style, as the readers of the pane find it: the
 // * of 2*3*4, a \*, a ** in code or one that is not closed stay. Nothing else changes, line breaks
 // included, and the selection still covers the same text
-fun clearFormatting(input: TextAndSelection): TextAndSelection {
+fun TextAndSelection.clearFormatting(): TextAndSelection {
+    val input = this
     val text = input.text
     val marks = MarksToClear(text, input.selection).find()
     if (marks.isEmpty()) return input
@@ -106,10 +107,13 @@ private class MarksToClear(private val text: String, selection: TextRange) {
         }
     }
 
-    // A title loses its # and the spaces after them, the ones the pane leaves out
+    // A title loses its # and the one space after them, as the Heading button writes them. Other
+    // spaces are the user's own, like an indent the line had before it became a title, so they stay
     private fun title(block: NoteeBlock.Title) {
-        val textStart = afterSpaces(block.start + block.level, block.end)
-        lineMark(block.start, textStart)
+        val markEnd = block.start + block.level
+        val oneSpace = if (markEnd < block.end && text[markEnd].isNoteeSpace()) 1 else 0
+        lineMark(block.start, markEnd + oneSpace)
+        val textStart = afterSpaces(markEnd, block.end)
         styles(textStart, textStart + block.text.length)
     }
 
