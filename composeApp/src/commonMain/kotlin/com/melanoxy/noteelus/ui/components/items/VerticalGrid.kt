@@ -52,15 +52,17 @@ fun VerticalGrid(
             val gridLineWidthPx = gridLineThickness.roundToPx()
             val paddingPx = gridPadding.roundToPx()
 
-            // Calculate item width based on arrangement
+            // Calculate item width based on arrangement. With less room than the padding and the
+            // lines need, as in the drawer of a phone on its side with the keyboard up, the items
+            // shrink to nothing: a negative size would crash the app
             val itemWidth = when (horizontalArrangement) {
                 Arrangement.SpaceEvenly, Arrangement.SpaceBetween ->
                     (constraints.maxWidth - paddingPx * 2) / columns
                 else -> maxOf((constraints.maxWidth - paddingPx * 2) / columns, minSize.roundToPx())
-            }
+            }.coerceAtLeast(0)
 
             val itemHeight = if (rows > 0) {
-                (constraints.maxHeight - (rows - 1) * gridLineWidthPx - paddingPx * 2) / rows
+                ((constraints.maxHeight - (rows - 1) * gridLineWidthPx - paddingPx * 2) / rows).coerceAtLeast(0)
             } else 0
 
             val totalWidth = when (horizontalArrangement) {
