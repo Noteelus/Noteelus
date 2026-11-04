@@ -209,6 +209,7 @@ class EditorTestApp(
     private val search = editorViewModel.editorUiState.searchBarEditorUiState
     private val searchCounterFlow = search.searchBarUiState.trailingHintStateFlow!!
     private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow
+    private val toolbarItems = editorViewModel.editorUiState.toolbarItemList
 
     private val screens = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -217,6 +218,7 @@ class EditorTestApp(
             screens.launch { tabs.tabListStateFlow.collect {} }
             screens.launch { compositionItems.collect {} }
             screens.launch { searchCounterFlow.collect {} }
+            screens.launch { toolbarItems.collect {} }
         }
     }
 

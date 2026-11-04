@@ -205,6 +205,8 @@ fun TextFieldWithLineCount(
         }
     }
 
+    // Before the field: Cmd+Z and the others go to the session's history and never reach the
+    // field's own, so that the two cannot both act on one key
     Box(
         modifier = modifier
             .onPreviewKeyEvent { keyEvent ->
@@ -251,7 +253,7 @@ fun TextFieldWithLineCount(
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
 
-                // The undo history lives in the field: a new one for each note, undo stays in its note
+                // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
                     // The new field takes the focus if the one it replaces had it, so the keyboard
                     // stays open. A keyboard that is closed stays closed. Read now: once the old

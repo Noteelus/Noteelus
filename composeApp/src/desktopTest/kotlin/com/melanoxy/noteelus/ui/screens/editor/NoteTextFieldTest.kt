@@ -22,7 +22,6 @@ import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
 import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
@@ -38,7 +37,7 @@ import kotlin.test.assertTrue
 internal const val EDITOR_FIRST_LINE_X = 300f
 internal const val EDITOR_FIRST_LINE_Y = 38f
 
-// What only exists inside the text field, like the undo history, takes the real editor screen
+// What only exists inside the text field, like its focus and its keys, takes the real editor screen
 // with real key events.
 class NoteTextFieldTest {
 
@@ -88,8 +87,8 @@ class NoteTextFieldTest {
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText("alpha text")
         app.waitForTabs(2)
+        app.type("alpha text, edited")
 
-        delay(5_600) // the field records undo steps 5 seconds apart
         app.ui { app.clickTab(1) }
         app.waitForEditorText("beta text")
         app.settle()
@@ -104,7 +103,7 @@ class NoteTextFieldTest {
 
         assertEquals("beta text", app.editorText)
         assertEquals("beta text", app.databaseText(notes[1].id))
-        assertEquals("alpha text", app.databaseText(notes[0].id))
+        assertEquals("alpha text, edited", app.databaseText(notes[0].id))
     }
 
     @Test
@@ -116,7 +115,6 @@ class NoteTextFieldTest {
         screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
         waitForTheFieldToHaveTheFocus("alpha text")
 
-        delay(5_600)
         app.type("alpha text, edited")
         app.settle()
         screen.pressKey(Key.Z, withCommandKey = true)
