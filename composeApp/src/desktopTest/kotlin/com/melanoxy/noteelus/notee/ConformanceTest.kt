@@ -321,8 +321,8 @@ class ConformanceTest {
         shows(115, "::var[Prix]{p=1 200}", "Card[::var[Prix]{p=1 200}|⋯]")
         shows(115, "::var[Prix]{tel=06 12 34 56 78}", "Card[::var[Prix]{tel=06 12 34 56 78}|⋯]")
         later(116, "M4: \${…} formulas")
-        // Its warning is the editor's (4.10)
-        shows(117, "::var{options=a,b m=a}", "Field[edit 'options' options=a,b]")
+        // Section 6 puts the warning in the pane
+        shows(117, "::var{options=a,b m=a}", "Field[edit 'options' options=a,b ⚠options est un réglage : écrire le champ en premier]")
         shows(118, "::var[Budget]{\u00A0budget=80}", "Field[edit 'Budget' budget=80]")
         later(119, "M4: choice fields")
 

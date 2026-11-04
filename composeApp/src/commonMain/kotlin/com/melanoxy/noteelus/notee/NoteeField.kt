@@ -48,6 +48,10 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
 
 private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)
 
+// Whether the field is named as a setting of Notee 1, as in ::var{options=a,b m=a}: the setting was
+// written first, where the field goes
+fun NoteeField.isNamedAsASetting() = name.equals("options", ignoreCase = true)
+
 // The type a value gives a field that has no type level: a choice with options=, text in quotes, and
 // for a value without quotes, yes/no for true or false, a number for a number, text for anything
 // else. These are frozen: 2026-11-03, 10:30 and 20% are text forever, and a new type needs its level

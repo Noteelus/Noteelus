@@ -256,6 +256,18 @@ class RenderedPaneTest {
     }
 
     // A space ends a value written without quotes
+    // The field is the first name=value: a setting written first is the field, with a warning
+    @Test
+    fun aFieldNamedAsASettingSaysToWriteTheFieldFirst() = runBlocking {
+        openNote("::var{options=a,b m=a}\n::var{Options=x}\n::var{m=a options=a,b}")
+
+        assertPaneShows(
+            "variable edit-str 'options' options=a,b ⚠composition_warning_setting_first[options]",
+            "variable edit-str 'Options' Options=x ⚠composition_warning_setting_first[Options]",
+            "variable edit-choice 'm' m=a",
+        )
+    }
+
     @Test
     fun aWordAfterAValueWithoutQuotesIsIgnoredWithAWarning() = runBlocking {
         openNote("::var[Nom]{nom=Jean Paul}\n::var[Nom]{nom=Jean Paul Marie x=1}\n::var[Nom]{nom=\"Jean\" open}")
