@@ -10,7 +10,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
-import com.melanoxy.noteelus.ui.screens.editor.NASTY_VARIABLE_VALUES
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -355,8 +354,8 @@ class ConformanceTest {
         writesField(126, "::var[Dossier]{d=x}", "D:\\", "::var[Dossier]{d=\"D:\\\\\"}")
         writesField(127, "::var[Adresse]{a=\"x\"}", "12 rue X\n63000 Clermont", "::var[Adresse]{a=\"12 rue X 63000 Clermont\"}")
         later(128, "M4: \${…} formulas")
-        // The 15 values of NoteDataLossTest.kt:26, then the 10 of the test
-        val values = NASTY_VARIABLE_VALUES.take(15) +
+        // The 15 values of NoteDataLossTest.kt:26 when the spec was written, then the 10 of the test
+        val values = listOf("\"", "\"\"", ";", "}", "{", "}{", "%", "%%", "%22", "%25", "%2522", "%7D", "%257D", "\\", "\\\"") +
             listOf("\$abc", "\${x}", "a } b", "a”}b", "a»}b", "D:\\", "l'école", "a=b", "n= m=1", "`")
         val starts = listOf("::var[T]{t=x}", "::var[T]{t=\"x\"}", "::var[T]{t=“x”}", "::var[T]{t=«x»}", "::var-str[T]{t=x}")
         starts.forEach { start -> values.forEach { readsBack(129, start, it) } }
