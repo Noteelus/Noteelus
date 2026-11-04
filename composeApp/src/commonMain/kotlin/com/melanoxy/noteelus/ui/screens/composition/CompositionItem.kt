@@ -1,41 +1,92 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
+import org.jetbrains.compose.resources.StringResource
 
 sealed class CompositionItem {
 
-    abstract val index: Int
+    // Kept while the note is typed in, so that the rendered pane keeps the item and what it holds
+    abstract val key: String
 
     data class Title(
-        override val index: Int,
+        override val key: String,
         val uiState: NoteeTitleUiState
     ) : CompositionItem ()
 
     data class Quote(
-        override val index: Int,
-        val quote: String // todo to annotatedString later
+        override val key: String,
+        val quote: AnnotatedString
+    ) : CompositionItem ()
+
+    // A quote whose first line is [!tip]: its title is null when that line gives none
+    data class Callout(
+        override val key: String,
+        val type: NoteeCalloutType,
+        val title: AnnotatedString?,
+        val text: AnnotatedString
     ) : CompositionItem ()
 
     data class Divider(
-        override val index: Int,
+        override val key: String,
     ) : CompositionItem ()
 
     data class Text(
-        override val index: Int,
-        val text: String // todo to annotatedString later
+        override val key: String,
+        val text: AnnotatedString
+    ) : CompositionItem ()
+
+    // The lines of a list, with their bullets, numbers or boxes
+    data class ItemList(
+        override val key: String,
+        val uiState: NoteeListUiState
     ) : CompositionItem ()
 
     data class Graph(
-        override val index: Int,
+        override val key: String,
         val uiState: NoteeGraphUiState
     ) : CompositionItem ()
 
     data class Variable(
-        override val index: Int,
-        val bufferId: Long, // the note it was read from, the only one its field writes to
+        override val key: String,
         val uiState: NoteeVariableUiState
+    ) : CompositionItem ()
+
+    // A ``` block: language is the word after the opening ```, empty when there is none. The hint
+    // says what it may be when the note is not only code to it
+    data class Code(
+        override val key: String,
+        val language: String,
+        val code: AnnotatedString,
+        val hint: StringResource? = null
+    ) : CompositionItem ()
+
+    // A line across the top of the pane, as the one of a note written for a newer version of Notee
+    data class Banner(
+        override val key: String,
+        val text: StringResource
+    ) : CompositionItem ()
+
+    // A part of a newer version of Notee, as a ::name line this app does not know: its text as
+    // typed, in grey, with the hint it may have and what the hint names
+    data class Unknown(
+        override val key: String,
+        val raw: String,
+        val hint: StringResource? = null,
+        val hintArgs: List<String> = emptyList()
+    ) : CompositionItem ()
+
+    // A part of the note that could not be shown: its text as typed, and why in a few words, with
+    // what the reason names, as the - of nb-personnes
+    data class Error(
+        override val key: String,
+        val raw: String,
+        val reason: StringResource,
+        val reasonArgs: List<String> = emptyList()
     ) : CompositionItem ()
 
 }

@@ -25,25 +25,6 @@ fun TextRange.toIntRange(): IntRange {
 internal val randomUUID: String
     get() = Uuid.random().toString()
 
-fun String.trimOneNewline(): String {
-    var result = this
-    // Remove one newline at start if present
-    if (result.startsWith("\n")) {
-        result = result.substring(1)
-    } else if (result.startsWith("\r")) {
-        result = result.substring(1)
-    }
-
-    // Remove one newline at end if present
-    if (result.endsWith("\n")) {
-        result = result.substring(0, result.length - 1)
-    } else if (result.endsWith("\r")) {
-        result = result.substring(0, result.length - 1)
-    }
-
-    return result
-}
-
 /**
  * Generates a list of distinct colors, first using Material Design colors,
  * then falling back to random generation if more colors are needed.

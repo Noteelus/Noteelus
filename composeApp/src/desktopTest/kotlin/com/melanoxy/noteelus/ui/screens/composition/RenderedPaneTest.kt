@@ -1,0 +1,1193 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_banner_newer_version
+import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
+import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
+import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_value
+import noteelus.composeapp.generated.resources.composition_error_directive_text_after
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_attributes
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_label
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_quote
+import noteelus.composeapp.generated.resources.composition_error_field_quotes_inside_value
+import noteelus.composeapp.generated.resources.composition_error_field_without_value
+import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
+import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
+import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
+import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_y_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_number
+import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_inline_directive
+import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_warning_word_ignored
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+// A part of a note that cannot be shown must not take the rest of the rendered pane with it.
+// Each note mixes the part under test with parts that always render.
+class RenderedPaneTest {
+
+    // How the pane reads a note: a test can make it read a part it cannot show
+    private var paneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks
+
+    private val app = EditorTestApp(notePaneParser = { paneParser(it) })
+
+    @AfterTest
+    fun closeApp() {
+        app.close()
+    }
+
+    // What the pane shows, in a few words per item. The blank text between two lines is left out
+    private fun List<CompositionItem>.shown(): List<String> = mapNotNull { item ->
+        when (item) {
+            is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title.text}'"
+            is CompositionItem.Quote -> "quote '${item.quote.text}'"
+            is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
+            is CompositionItem.Divider -> "divider"
+            is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
+            is CompositionItem.Graph -> with(item.uiState) {
+                "graph $graphType '$title' " + graphItems.map { "${it.label} ${it.xValues} ${it.yValues}" } +
+                    (xLabels?.let { " x$it" } ?: "") + chips.joinToString("") { " ${it.text.key}${it.args}" }
+            }
+            is CompositionItem.Variable -> with(item.uiState) {
+                "variable $editType-$inputType '$label' $name=$value" + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" }
+            }
+            is CompositionItem.Code -> "code ${item.language} '${item.code.text}'" + (item.hint?.let { " ${it.key}" } ?: "")
+            is CompositionItem.ItemList -> "list " + item.uiState.items.joinToString(" | ") {
+                val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
+                "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
+            }
+            is CompositionItem.Banner -> "banner ${item.text.key}"
+            is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
+            is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
+        }
+    }
+
+    // Waits for the pane to show these, and says what it shows instead if it never does
+    private suspend fun assertPaneShows(vararg expected: String) {
+        withTimeoutOrNull(3_000) {
+            while (app.renderedItems.shown() != expected.toList()) delay(10)
+        }
+        assertEquals(expected.toList(), app.renderedItems.shown(), "In the rendered pane of '${app.editorText}'")
+    }
+
+    private suspend fun openNote(text: String) {
+        val (folder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+    }
+
+    // Items whose offsets lie past the text: the list fails to become an item
+    @Test
+    fun aPartThatFailsIsAnErrorLineAndTheRestIsShown() = runBlocking {
+        paneParser = { text ->
+            parseNoteeBlocks(text).map { block ->
+                if (block !is NoteeBlock.ItemList) block
+                else block.copy(items = block.items.map { it.copy(start = text.length + 1, end = text.length + 5) })
+            }
+        }
+        openNote("# Before\n- item\n> after")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Before'",
+            "error '- item' composition_error_cannot_show",
+            "quote 'after'",
+        )
+    }
+
+    @Test
+    fun anEmptyOrBlankNoteShowsNoErrorLine() = runBlocking {
+        openNote("# A")
+
+        listOf("", "  \n \n").forEach { blank ->
+            // Back to a title first, so that an empty pane is the answer to this text
+            app.type("# A")
+            assertPaneShows("title BIG_TITLE 'A'")
+
+            app.type(blank)
+            assertPaneShows()
+        }
+    }
+
+    @Test
+    fun fourHashesOrMoreTakeTheSmallestTitleSize() = runBlocking {
+        openNote("# Big\n#### Deep\n###### Deeper\n> quote")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Big'",
+            "title DEFAULT_TITLE 'Deep'",
+            "title DEFAULT_TITLE 'Deeper'",
+            "quote 'quote'",
+        )
+    }
+
+    // Its type comes from its value
+    @Test
+    fun aFieldWithoutLevelsIsAnEditableFieldThatWritesBack() = runBlocking {
+        openNote("# Title\n::var[Age]{age=42}\n::var{nom=Paul}")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Title'",
+            "variable edit-num 'Age' age=42",
+            "variable edit-str 'nom' nom=Paul",
+        )
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText("# Title\n::var[Age]{age=43}\n::var{nom=Paul}")
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Variable>().last().uiState.onValueChange("Marie") }
+        app.waitForEditorText("# Title\n::var[Age]{age=43}\n::var{nom=Marie}")
+    }
+
+    @Test
+    fun theLevelsOfAFieldGoInAnyOrderAndAnyCase() = runBlocking {
+        openNote("::var-edit[A]{a=\"1\"}\n::var-ro[B]{b=2}\n::Var-Int-RO[C]{c=3}\n# End")
+
+        assertPaneShows(
+            "variable edit-str 'A' a=1",
+            "variable ro-num 'B' b=2",
+            "variable ro-int 'C' c=3",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    @Test
+    fun aHiddenFieldShowsNothing() = runBlocking {
+        openNote("::var-hide[A]{a=1}\n# End")
+
+        assertPaneShows("title BIG_TITLE 'End'")
+    }
+
+    // As a field, each would show what is typed in it and write none of it into the note
+    @Test
+    fun aDirectiveThatHoldsNoFieldIsACardThatSaysWhy() = runBlocking {
+        val cards = "::var[Prénom]\n::var[Nb]{nb-personnes=3}\n::var[Nom]{nom=\"Jean\"Paul}\n::var[Budget]{budget=80} // à revoir\n"
+        openNote("$cards::var[Age]{age=42}\n# End")
+
+        assertPaneShows(
+            "error '::var[Prénom]' composition_error_field_without_value",
+            "error '::var[Nb]{nb-personnes=3}' composition_error_directive_not_in_a_name[-]",
+            "error '::var[Nom]{nom=\"Jean\"Paul}' composition_error_field_quotes_inside_value[nom]",
+            "error '::var[Budget]{budget=80} // à revoir' composition_error_directive_text_after",
+            "variable edit-num 'Age' age=42",
+            "title BIG_TITLE 'End'",
+        )
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText("$cards::var[Age]{age=43}\n# End")
+    }
+
+    @Test
+    fun theReasonsOfACardReadInEnglishAndInFrench() = runBlocking {
+        val reasons = listOf(
+            Res.string.composition_error_directive_unclosed_label to emptyList(),
+            Res.string.composition_error_directive_unclosed_attributes to emptyList(),
+            Res.string.composition_error_directive_unclosed_quote to emptyList(),
+            Res.string.composition_error_directive_text_after to emptyList(),
+            Res.string.composition_error_directive_not_in_a_name to listOf("-"),
+            Res.string.composition_error_directive_not_a_name to listOf("200"),
+            Res.string.composition_error_directive_not_in_a_value to listOf("`"),
+            Res.string.composition_error_field_quotes_inside_value to listOf("nom"),
+            Res.string.composition_error_field_without_value to emptyList(),
+        )
+
+        assertEquals(
+            listOf(
+                "[ never closed", "{ never closed", "quote never closed", "text after the directive",
+                "unreadable settings: - is not allowed in a name", "unreadable settings: 200 is not a name",
+                "unreadable settings: ` is not allowed in a value", "quotes in the middle of the value of nom",
+                "this field needs {name=value}",
+            ),
+            reasons.map { (reason, args) -> reasonIn(Locale.ENGLISH, reason, args) }
+        )
+        assertEquals(
+            listOf(
+                "[ jamais fermé", "{ jamais fermé", "guillemet jamais fermé", "texte après la directive",
+                "attributs illisibles : - n'est pas permis dans un nom", "attributs illisibles : 200 n'est pas un nom",
+                "attributs illisibles : ` n'est pas permis dans une valeur", "guillemets au milieu de la valeur de nom",
+                "ce champ attend {nom=valeur}",
+            ),
+            reasons.map { (reason, args) -> reasonIn(Locale.FRANCE, reason, args) }
+        )
+    }
+
+    // What a field cannot write into the note is outlined in red while it is typed
+    @Test
+    fun aFieldSaysWhichTextsItsTypeCannotTake() = runBlocking {
+        openNote("::var[B]{budget=12,50}\n::var-int[N]{n=4}\n::var[Nom]{nom=Paul}\n::var-ro[R]{r=1}")
+        app.waitUntil("the fields are rendered") { app.renderedItems.size == 4 }
+        val fields = app.renderedItems.filterIsInstance<CompositionItem.Variable>().map { it.uiState }
+
+        assertEquals(
+            listOf(
+                listOf(true, true, false, false), listOf(true, false, false, false),
+                listOf(true, true, true, true), listOf(false, false, false, false),
+            ),
+            fields.map { field -> listOf("5", "13.5", "", "abc").map { field.accepts(it) } }
+        )
+    }
+
+    // A space ends a value written without quotes
+    // The field is the first name=value: a setting written first is the field, with a warning
+    @Test
+    fun aFieldNamedAsASettingSaysToWriteTheFieldFirst() = runBlocking {
+        openNote("::var{options=a,b m=a}\n::var{Options=x}\n::var{m=a options=a,b}")
+
+        assertPaneShows(
+            "variable edit-str 'options' options=a,b ⚠composition_warning_setting_first[options]",
+            "variable edit-str 'Options' Options=x ⚠composition_warning_setting_first[Options]",
+            "variable edit-choice 'm' m=a",
+        )
+    }
+
+    @Test
+    fun aWordAfterAValueWithoutQuotesIsIgnoredWithAWarning() = runBlocking {
+        openNote("::var[Nom]{nom=Jean Paul}\n::var[Nom]{nom=Jean Paul Marie x=1}\n::var[Nom]{nom=\"Jean\" open}")
+
+        assertPaneShows(
+            "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul, Jean Paul]",
+            "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul Marie, Jean Paul Marie]",
+            "variable edit-str 'Nom' nom=Jean",
+        )
+    }
+
+    @Test
+    fun theWarningOfAWordIgnoredKeepsItsQuotes() = runBlocking {
+        val warning = Res.string.composition_warning_word_ignored
+
+        assertEquals("Paul ignored: write \"Jean Paul\"", reasonIn(Locale.ENGLISH, warning, listOf("Paul", "Jean Paul")))
+        assertEquals("Paul ignoré : écrire \"Jean Paul\"", reasonIn(Locale.FRANCE, warning, listOf("Paul", "Jean Paul")))
+    }
+
+    // A directive of a newer version of Notee: shown as typed, never as a paragraph
+    @Test
+    fun anUnknownDirectiveIsAGreyLineOfItsSource() = runBlocking {
+        openNote("::foo[Truc]{a=1}\n::foo-x[*a*]\n# End")
+
+        assertPaneShows("unknown '::foo[Truc]{a=1}'", "unknown '::foo-x[*a*]'", "title BIG_TITLE 'End'")
+    }
+
+    // So that a box ticked or a field typed in this app never loses what a newer one wrote
+    @Test
+    fun aNoteOfANewerVersionShowsABannerAndThePaneWritesNothingIntoIt() = runBlocking {
+        val text = "::notee{v=2}\n- [ ] pain\n::var[A]{a=1}"
+        openNote(text)
+        assertPaneShows("banner composition_banner_newer_version", "list - [ ] 'pain'", "variable edit-num 'A' a=1")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.ui { app.openVariable!!.uiState.onValueChange("2") }
+        app.settle()
+
+        assertEquals(text, app.editorText)
+        assertEquals("This note uses a newer version of Noteelus", reasonIn(Locale.ENGLISH, Res.string.composition_banner_newer_version))
+        assertEquals("Cette note utilise une version plus récente de Noteelus", reasonIn(Locale.FRANCE, Res.string.composition_banner_newer_version))
+    }
+
+    // The marker of the version is on the first line only, and this version shows nothing
+    @Test
+    fun aNoteOfThisVersionShowsNoBannerAndAMarkerOnAnotherLineIsGrey() = runBlocking {
+        openNote("::NOTEE{V=1}\n- [ ] pain\n::notee{v=2}\n::notee{v=deux}")
+        assertPaneShows("list - [ ] 'pain'", "unknown '::notee{v=2}'", "unknown '::notee{v=deux}'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+
+        app.waitForEditorText("::NOTEE{V=1}\n- [x] pain\n::notee{v=2}\n::notee{v=deux}")
+    }
+
+    // A colour or a mark of a word is written inside a line, as :red[mot]
+    @Test
+    fun aDirectiveOfALineWrittenOnALineOfItsOwnIsGreyWithAHint() = runBlocking {
+        openNote("::red[x]\n::HL[x]{a=1}\n::u\n::reds[x]\n# End")
+
+        assertPaneShows(
+            "unknown '::red[x]' composition_hint_inline_directive[red]",
+            "unknown '::HL[x]{a=1}' composition_hint_inline_directive[hl]",
+            "unknown '::u' composition_hint_inline_directive[u]",
+            "unknown '::reds[x]'",
+            "title BIG_TITLE 'End'",
+        )
+        assertEquals("red is written inside a line: :red[…]", reasonIn(Locale.ENGLISH, Res.string.composition_hint_inline_directive, listOf("red")))
+        assertEquals("red s'écrit dans une ligne : :red[…]", reasonIn(Locale.FRANCE, Res.string.composition_hint_inline_directive, listOf("red")))
+    }
+
+    @Test
+    fun aGraphFenceIsAGraphOfItsLists() = runBlocking {
+        openNote("# Title\n```graph Temps\nx: [1, 2, 3]\ny: [10, 12, 11]\n```\n> end")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Title'",
+            "graph line 'Temps' [ [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
+            "quote 'end'",
+        )
+    }
+
+    // A graph-bar is drawn as a line until bars come with M5, and a graph-pie is code until pies do
+    @Test
+    fun theFenceWordOfAGraphInAnyCaseSaysItsKind() = runBlocking {
+        openNote(
+            "```Graph-Line A\nx: [1]\ny: [2]\n```\n```GRAPH-BAR B {height=200}\nx: [\"a\"]\ny: [2]\n```\n" +
+                "```graph-pie C\ny: [1, 2]\n```\n# End"
+        )
+
+        assertPaneShows(
+            "graph line 'A' [ [1.0] [2.0]]",
+            "graph bar 'B' [ [0.0] [2.0]] x[a]",
+            "code graph-pie 'y: [1, 2]'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // A fence word under a root Notee keeps for itself names a component of a newer version, unless
+    // it is a graph of Notee 1 that is not drawn yet. An api comes with M7
+    @Test
+    fun aFenceOfAnUnknownComponentIsCodeWithAHint() = runBlocking {
+        openNote(
+            "```data-csv\na,b\n```\n```Form\nx\n```\n```graph-xy T\nx\n```\n```graph-pie P\ny: [1]\n```\n" +
+                "```api\nGET x\n```\n```graphql\n{ a }\n```\n# End"
+        )
+
+        assertPaneShows(
+            "code data-csv 'a,b' composition_hint_unknown_component",
+            "code form 'x' composition_hint_unknown_component",
+            "code graph-xy 'x' composition_hint_unknown_component",
+            "code graph-pie 'y: [1]'",
+            "code api 'GET x' composition_hint_unknown_component",
+            "code graphql '{ a }'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    @Test
+    fun theHintOfAnUnknownComponentReadsInEnglishAndInFrench() = runBlocking {
+        val hint = Res.string.composition_hint_unknown_component
+
+        assertEquals("unknown Notee component (newer version?)", reasonIn(Locale.ENGLISH, hint))
+        assertEquals("composant Notee inconnu (version plus récente ?)", reasonIn(Locale.FRANCE, hint))
+    }
+
+    // Never an error line in place of the graph, nor a graph of its title alone: the box of the graph
+    // says why it draws nothing, and draws every series it can
+    @Test
+    fun aGraphWithLinesItCannotDrawShowsTheirChips() = runBlocking {
+        openNote(
+            "```graph Temps\n```\n```graph-line Temps\nx: [1, 2]\ny: [10, \"a\"]\ny: [3, 4, 5]\nz\n```\n" +
+                "```graph-bar Temps\nx: [8,12]\ny: courses.total\ny: [1\nx: [1]\n```\n# End"
+        )
+
+        assertPaneShows(
+            "graph line 'Temps' [] composition_graph_chip_no_x_line[] composition_graph_chip_no_y_line[]",
+            "graph line 'Temps' [ [1.0, 2.0] [3.0, 4.0]] composition_graph_chip_not_a_number[a] " +
+                "composition_graph_chip_other_line[z] composition_graph_chip_different_lengths[2, 3]",
+            "graph bar 'Temps' [] composition_graph_chip_decimal_comma[8, 12] composition_graph_chip_list_expected[] " +
+                "composition_graph_chip_unclosed_list[] composition_graph_chip_second_x_line[]",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // Graphs are written in fences: a tag of before Notee 1 is text, as typed
+    @Test
+    fun aGraphTagIsShownAsTyped() = runBlocking {
+        openNote("@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n@graph{\"Temps\"}\n# End")
+
+        assertPaneShows(
+            "text '@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n@graph{\"Temps\"}'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // The text of a reason in this language
+    private suspend fun reasonIn(locale: Locale, reason: StringResource, args: List<String> = emptyList()): String {
+        val default = Locale.getDefault()
+        Locale.setDefault(locale)
+        try {
+            return getString(reason, *args.toTypedArray())
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+
+    @Test
+    fun theChipsOfAGraphReadInEnglishAndInFrench() = runBlocking {
+        val chips = listOf(
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_decimal_comma, listOf("8", "12")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_unclosed_list),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_not_a_number, listOf("a")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_list_expected),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_different_lengths, listOf("3", "2")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_second_x_line),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_other_line, listOf("z: \"3\" & <4>")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_no_x_line),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_no_y_line),
+        )
+
+        assertEquals(
+            listOf(
+                "#SYNTAX 8,12: decimal comma? write 8.12, or 8, 12 for two numbers", "#SYNTAX [ never closed",
+                "#TYPE a is not a number", "a list expected, like [8, 12, 16]", "x: 3 items, y: 2", "only one x: line",
+                "x: or y: expected: z: \"3\" & <4>", "no x: line", "no y: line",
+            ),
+            chips.map { chipIn(Locale.ENGLISH, it) }
+        )
+        assertEquals(
+            listOf(
+                "#SYNTAX 8,12 : virgule décimale ? écrire 8.12, ou 8, 12 pour deux nombres", "#SYNTAX [ jamais fermé",
+                "#TYPE a n'est pas un nombre", "liste attendue, comme [8, 12, 16]", "x: 3 éléments, y: 2", "une seule ligne x:",
+                "x: ou y: attendu : z: \"3\" & <4>", "aucune ligne x:", "aucune ligne y:",
+            ),
+            chips.map { chipIn(Locale.FRANCE, it) }
+        )
+    }
+
+    // The text of a chip in this language
+    private suspend fun chipIn(locale: Locale, chip: NoteeGraphChipUiState): String {
+        val default = Locale.getDefault()
+        Locale.setDefault(locale)
+        try {
+            return getString(chip.text, *chip.args.toTypedArray())
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+
+    @Test
+    fun anyFailureOfAPartBecomesAnErrorLine() {
+        assertEquals(
+            CompositionItem.Error(key = "3", raw = "@raw{}", reason = Res.string.composition_error_cannot_show),
+            compositionItemOrError(key = "3", raw = "@raw{}") { error("any failure") }
+        )
+    }
+
+    // ---- A PART STARTS AT THE START OF A LINE ----
+
+    @Test
+    fun cSharpIsOneParagraph() = runBlocking {
+        openNote("C# is fun")
+
+        assertPaneShows("text 'C# is fun'")
+    }
+
+    @Test
+    fun slashesAndADateStayInTheirSentence() = runBlocking {
+        openNote("a/b et/ou le 03/11/2026")
+
+        assertPaneShows("text 'a/b et/ou le 03/11/2026'")
+    }
+
+    @Test
+    fun aPipeInsideASentenceIsText() = runBlocking {
+        openNote("x | y")
+
+        assertPaneShows("text 'x | y'")
+    }
+
+    @Test
+    fun aDirectiveInATitleIsPartOfTheTitle() = runBlocking {
+        openNote("# Hi ::var[Age]{age=42}")
+
+        assertPaneShows("title BIG_TITLE 'Hi ::var[Age]{age=42}'")
+    }
+
+    @Test
+    fun twoDirectivesOnOneLineAreACard() = runBlocking {
+        openNote("@a-x{1}@b-y{2}\n::var[A]{a=1}::var[B]{b=2}\n\n# End")
+
+        assertPaneShows(
+            "text '@a-x{1}@b-y{2}'",
+            "error '::var[A]{a=1}::var[B]{b=2}' composition_error_directive_text_after",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    @Test
+    fun aDividerIsDashesAloneOnTheirLine() = runBlocking {
+        openNote("--- end\n\n---\nafter")
+
+        assertPaneShows("text '--- end'", "divider", "text 'after'")
+    }
+
+    @Test
+    fun sevenHashesAreText() = runBlocking {
+        openNote("####### deep")
+
+        assertPaneShows("text '####### deep'")
+    }
+
+    @Test
+    fun aParagraphOverSeveralLinesIsOneItem() = runBlocking {
+        openNote("one\ntwo /a/path\nthree https://x.org\n\nfour")
+
+        assertPaneShows("text 'one\ntwo /a/path\nthree https://x.org'", "text 'four'")
+    }
+
+    @Test
+    fun blankLinesAreNotItems() = runBlocking {
+        openNote("\none\n\n \n\ntwo\n\n")
+
+        assertPaneShows("text 'one'", "text 'two'")
+        assertEquals(2, app.renderedItems.size, "${app.renderedItems}")
+    }
+
+    @Test
+    fun quoteLinesThatFollowEachOtherAreOneQuote() = runBlocking {
+        openNote("> a\n> b\n>c\nafter")
+
+        assertPaneShows("quote 'a\nb\nc'", "text 'after'")
+    }
+
+    @Test
+    fun aQuoteThenDashesIsAQuoteThenADivider() = runBlocking {
+        openNote("> Ne jamais faire les courses le ventre vide.\n---\nafter")
+
+        assertPaneShows("quote 'Ne jamais faire les courses le ventre vide.'", "divider", "text 'after'")
+    }
+
+    @Test
+    fun aTableIsShownAsTypedUntilTablesCome() = runBlocking {
+        openNote("| a | b |\n|---|---|\n| 1 | 2 |")
+
+        assertPaneShows("text '| a | b |\n|---|---|\n| 1 | 2 |'")
+    }
+
+    @Test
+    fun aCodeBlockIsOneItem() = runBlocking {
+        openNote("```kotlin\nval x = 1 // a } and a # here\n```\n# After")
+
+        assertPaneShows("code kotlin 'val x = 1 // a } and a # here'", "title BIG_TITLE 'After'")
+    }
+
+    @Test
+    fun anUnclosedCodeBlockIsAnErrorLineAndTheRestIsShown() = runBlocking {
+        openNote("# Before\n```\na\n# b")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Before'",
+            "error '```' composition_error_unclosed_fence",
+            "text 'a'",
+            "title BIG_TITLE 'b'",
+        )
+    }
+
+    @Test
+    fun theReasonOfAnUnclosedCodeBlockKeepsItsBackticks() = runBlocking {
+        assertEquals("``` block never closed", reasonIn(Locale.ENGLISH, Res.string.composition_error_unclosed_fence))
+        assertEquals("bloc ``` jamais fermé", reasonIn(Locale.FRANCE, Res.string.composition_error_unclosed_fence))
+    }
+
+    @Test
+    fun anUnclosedDirectiveIsACardAndTheRestIsShown() = runBlocking {
+        openNote("::var[Age]{age=42\n# After\nend")
+
+        assertPaneShows(
+            "error '::var[Age]{age=42' composition_error_directive_unclosed_attributes",
+            "title BIG_TITLE 'After'",
+            "text 'end'",
+        )
+    }
+
+    @Test
+    fun aBraceInsideAStringDoesNotEndTheDirective() = runBlocking {
+        openNote("::var[a}b]{age=\"1}\"}\n# After")
+
+        assertPaneShows("variable edit-str 'a}b' age=1}", "title BIG_TITLE 'After'")
+    }
+
+    @Test
+    fun aGraphFenceWithABlankLineIsOneGraph() = runBlocking {
+        openNote("```graph-line Temps\r\nx: [1, 2]\r\n\r\ny: [10, 12]\r\n```\r\n# After")
+
+        assertPaneShows("graph line 'Temps' [ [1.0, 2.0] [10.0, 12.0]]", "title BIG_TITLE 'After'")
+    }
+
+    // ---- KEYS ----
+
+    private val keys get() = app.renderedItems.map { it.key }
+
+    private suspend fun typeAndWaitFor(text: String, vararg shown: String) {
+        app.type(text)
+        app.waitForEditorText(text)
+        assertPaneShows(*shown)
+    }
+
+    @Test
+    fun eachItemHasAKeyOfItsOwnEvenForPartsThatAreAlike() = runBlocking {
+        openNote("---\n---\nsame\n\nsame\n::var[A]{a=1}\n::var[A]{a=1}\n# T\n# T")
+        assertPaneShows(
+            "divider", "divider", "text 'same'", "text 'same'",
+            "variable edit-num 'A' a=1", "variable edit-num 'A' a=1", "title BIG_TITLE 'T'", "title BIG_TITLE 'T'",
+        )
+
+        // Two items with one key would stop the LazyColumn of the pane
+        val uiState = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(app.renderedItems),
+            isFullScreenStateFlow = MutableStateFlow(false),
+            onLeaveFullScreen = {}
+        )
+        val scene = ImageComposeScene(width = 800, height = 1_200, density = Density(1f)) {
+            CompositionScreen(compositionUiState = uiState)
+        }
+        try {
+            scene.render()
+        } finally {
+            scene.close()
+        }
+
+        assertEquals(keys.distinct(), keys)
+    }
+
+    @Test
+    fun typingInsideAPartKeepsTheKeyOfEveryItem() = runBlocking {
+        openNote("# T\none\n\n::var[A]{a=1}\n\ntwo\n---")
+        assertPaneShows("title BIG_TITLE 'T'", "text 'one'", "variable edit-num 'A' a=1", "text 'two'", "divider")
+        val before = keys
+
+        typeAndWaitFor(
+            "# Tx\noxne\n\n::var[A]{a=1}\n\ntwo\n---",
+            "title BIG_TITLE 'Tx'", "text 'oxne'", "variable edit-num 'A' a=1", "text 'two'", "divider"
+        )
+
+        assertEquals(before, keys)
+    }
+
+    // Its line is an error line until the closing ``` is typed, then the block it opens
+    @Test
+    fun aCodeBlockBeingTypedKeepsItsKeyOnceClosed() = runBlocking {
+        openNote("# T\n```kotlin\nval x = 1")
+        assertPaneShows("title BIG_TITLE 'T'", "error '```kotlin' composition_error_unclosed_fence", "text 'val x = 1'")
+        val keyWhileTyped = keys[1]
+
+        typeAndWaitFor("# T\n```kotlin\nval x = 1\n```", "title BIG_TITLE 'T'", "code kotlin 'val x = 1'")
+
+        assertEquals(keyWhileTyped, keys[1])
+    }
+
+    // Its line is a card until the closing } is typed, then the field it gives
+    @Test
+    fun aFieldBeingTypedKeepsItsKeyOnceItReads() = runBlocking {
+        openNote("# T\n::var[A]{a=1")
+        assertPaneShows("title BIG_TITLE 'T'", "error '::var[A]{a=1' composition_error_directive_unclosed_attributes")
+        val keyWhileTyped = keys[1]
+
+        typeAndWaitFor("# T\n::var[A]{a=1}", "title BIG_TITLE 'T'", "variable edit-num 'A' a=1")
+
+        assertEquals(keyWhileTyped, keys[1])
+    }
+
+    // As 4.10 says, the label is inline content: its marks are styles, and a \ shows the mark after it
+    @Test
+    fun theLabelOfAFieldIsReadForItsMarks() = runBlocking {
+        openNote("::var[**Budget** (€)]{budget=80}\n::var[a\\]b]{x=1}")
+
+        assertPaneShows("variable edit-num 'Budget (€)' budget=80", "variable edit-num 'a]b' x=1")
+        val label = app.renderedItems.filterIsInstance<CompositionItem.Variable>().first().uiState.label
+        assertEquals(listOf(0 to 6), label.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }.map { it.start to it.end })
+    }
+
+    @Test
+    fun aNewPartAboveAFieldKeepsTheKeyOfTheField() = runBlocking {
+        openNote("one\n\n::var[A]{a=1}")
+        assertPaneShows("text 'one'", "variable edit-num 'A' a=1")
+        val keyOfTheField = app.openVariable!!.key
+
+        typeAndWaitFor("# New\nnew\n\none\n\n::var[A]{a=1}", "title BIG_TITLE 'New'", "text 'new'", "text 'one'", "variable edit-num 'A' a=1")
+
+        assertEquals(keyOfTheField, app.openVariable!!.key)
+    }
+
+    @Test
+    fun writingAFieldKeepsTheKeyOfEveryItem() = runBlocking {
+        openNote("# T\n::var[A]{a=1}\nafter")
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-num 'A' a=1", "text 'after'")
+        val before = keys
+
+        app.ui { app.openVariable!!.uiState.onValueChange("123") }
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-num 'A' a=123", "text 'after'")
+
+        assertEquals(before, keys)
+    }
+
+    @Test
+    fun theSameTextInAnotherNoteGivesOtherKeys() = runBlocking {
+        val text = "# T\n::var[A]{a=1}"
+        val (folder, notes) = app.folder("Folder", "One" to text, "Two" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("note One is open") { app.openNoteId == notes[0].id }
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-num 'A' a=1")
+        val keysOfOne = keys
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitUntil("note Two is shown") { app.openNoteId == notes[1].id && keys != keysOfOne }
+
+        assertPaneShows("title BIG_TITLE 'T'", "variable edit-num 'A' a=1")
+        keys.zip(keysOfOne).forEach { (two, one) -> assertNotEquals(one, two) }
+    }
+
+    // ---- A FIELD WRITES ITS VALUE BACK ----
+
+    @Test
+    fun aFieldKeepsTheEditorCursorWhereItWasAfterItsLine() = runBlocking {
+        val text = "before\n::var[Age]{age=4}\nafter"
+        openNote(text)
+        assertPaneShows("text 'before'", "variable edit-num 'Age' age=4", "text 'after'")
+        app.select(TextRange(text.length - 2))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("4321") }
+        app.waitForEditorText("before\n::var[Age]{age=4321}\nafter")
+
+        assertEquals(TextRange(text.length - 2 + 3), app.selection)
+    }
+
+    @Test
+    fun aFieldKeepsTheEditorSelectionWhereItWasBeforeItsLine() = runBlocking {
+        openNote("before\n::var[Age]{age=\"4\"}\nafter")
+        assertPaneShows("text 'before'", "variable edit-str 'Age' age=4", "text 'after'")
+        app.select(TextRange(1, 4))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("") }
+        app.waitForEditorText("before\n::var[Age]{age=\"\"}\nafter")
+
+        assertEquals(TextRange(1, 4), app.selection)
+    }
+
+    @Test
+    fun aFieldKeepsTheEditorCursorInsideItsLineInTheLine() = runBlocking {
+        val line = "::var[Age]{age=4567}"
+        openNote("$line\nafter")
+        assertPaneShows("variable edit-num 'Age' age=4567", "text 'after'")
+        app.select(TextRange(line.length - 1))
+
+        app.ui { app.openVariable!!.uiState.onValueChange("4") }
+        app.waitForEditorText("::var[Age]{age=4}\nafter")
+
+        // It was just before the }, after the value, and it still is
+        assertEquals(TextRange(line.length - 4), app.selection)
+    }
+
+    @Test
+    fun aFieldWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
+        openNote("::var[Age]{age=4}")
+        assertPaneShows("variable edit-num 'Age' age=4")
+        val fieldOfTheOldPane = app.openVariable!!
+
+        typeAndWaitFor("x\n\n::var[Age]{age=4}", "text 'x'", "variable edit-num 'Age' age=4")
+        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
+        app.settle()
+        assertEquals("x\n\n::var[Age]{age=4}", app.editorText)
+
+        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        app.waitForEditorText("x\n\n::var[Age]{age=43}")
+    }
+
+    // An app that writes no other byte causes no conflict copy on another device. Typed: the
+    // database leaves out a BOM at the start of the text it saves
+    @Test
+    fun aFieldChangesOnlyItsValueInTheNote() = runBlocking {
+        val before = "\uFEFF# T\r\n::foo[x]{y=1}\r\n:::bar\r\n@var{\"A\";a=1}\r\n::var[ A ] { a = “x” b=1 }  \r\n"
+        val after = "\r\n- [ ] c\r"
+        openNote("start")
+        app.type("$before$after")
+        app.waitUntil("the field is rendered") { app.openVariable?.uiState?.value == "x" }
+
+        app.ui { app.openVariable!!.uiState.onValueChange("Jean Paul") }
+
+        app.waitForEditorText(before.replace("“x”", "“Jean Paul”") + after)
+    }
+
+    // ---- STYLES INSIDE A PART ----
+
+    // The styles of a text, in a few words each: what they cover, and what they do
+    private fun AnnotatedString.styles(): List<String> =
+        spanStyles.map { range ->
+            val style = range.item
+            val what = listOfNotNull(
+                style.fontWeight?.let { "weight ${it.weight}" },
+                style.fontStyle?.let { "style $it" },
+                style.textDecoration?.let { "decoration $it" },
+                style.fontFamily?.let { "font $it" },
+                style.color.takeIf { it.isSpecified }?.let { "color $it" },
+                style.background.takeIf { it.isSpecified }?.let { "background $it" },
+            )
+            "'${text.substring(range.start, range.end)}' ${what.joinToString()}"
+        } + getLinkAnnotations(0, length).map { range ->
+            val link = range.item as LinkAnnotation.Url
+            "'${text.substring(range.start, range.end)}' link ${link.url} styled ${link.styles?.style != null}"
+        }
+
+    @Test
+    fun aParagraphShowsItsMarksAsStyles() = runBlocking {
+        openNote("**Bold**, *italic*, ~~gone~~, `code`, :red[hot] and [the doc](https://example.com/doc)")
+
+        assertPaneShows("text 'Bold, italic, gone, code, hot and the doc'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(
+            listOf(
+                "'Bold' weight 700",
+                "'italic' style Italic",
+                "'gone' decoration TextDecoration.LineThrough",
+                "'code' font FontFamily.Monospace, background $SteamyGrayColor",
+                "'hot' color $PhoenixRedColor",
+                "'the doc' link https://example.com/doc styled true",
+            ),
+            text.styles()
+        )
+    }
+
+    @Test
+    fun aTitleAndAQuoteShowTheirMarksAsStyles() = runBlocking {
+        openNote("# Hi *there*\n> a :blue[cold] quote")
+
+        assertPaneShows("title BIG_TITLE 'Hi there'", "quote 'a cold quote'")
+        assertEquals(listOf("'there' style Italic"), app.renderedItems.filterIsInstance<CompositionItem.Title>().single().uiState.title.styles())
+        assertEquals(listOf("'cold' color $ElectricBlueColor"), app.renderedItems.filterIsInstance<CompositionItem.Quote>().single().quote.styles())
+    }
+
+    // :hl[…] in the colour of a highlighter, :u[…] underlined, and the label of a directive Notee 1
+    // does not know as typed, tagged with its name
+    @Test
+    fun aHighlightAnUnderlineAndADirectiveOfANewerVersionShowAsStyles() = runBlocking {
+        openNote(":hl[à lire] :u[important] :foo[texte]")
+
+        assertPaneShows("text 'à lire important texte'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(
+            listOf("'à lire' background $NoteeHighlightColor", "'important' decoration TextDecoration.Underline"),
+            text.styles()
+        )
+        val unknown = text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length)
+        assertEquals(listOf("'texte' foo"), unknown.map { "'${text.substring(it.start, it.end)}' ${it.item}" })
+    }
+
+    @Test
+    fun aBareAddressInAParagraphIsALink() = runBlocking {
+        openNote("Voir https://example.com/horaires ; et/ou le 03/11/2026.")
+
+        assertPaneShows("text 'Voir https://example.com/horaires ; et/ou le 03/11/2026.'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(listOf("'https://example.com/horaires' link https://example.com/horaires styled true"), text.styles())
+    }
+
+    // A quote whose first line is [!type] is a callout, as GitHub draws one. Its title and its text
+    // show their marks
+    @Test
+    fun aQuoteWhoseFirstLineIsATypeIsACallout() = runBlocking {
+        openNote("> [!tip] *Sacs*\n> Prendre **les** sacs.\n\n> [!Warning]\n\n> [tip]")
+
+        assertPaneShows("callout Tip 'Sacs' 'Prendre les sacs.'", "callout Warning ''", "quote '[tip]'")
+    }
+
+    @Test
+    fun aMarkInAQuoteDoesNotRunOverAnEmptyLineOfTheQuote() = runBlocking {
+        openNote("> *a\n>\n> b*")
+
+        assertPaneShows("quote '*a\n\nb*'")
+    }
+
+    @Test
+    fun anUnclosedMarkInAParagraphStaysAsTyped() = runBlocking {
+        openNote("**a and `b\n\nnext **one**")
+
+        assertPaneShows("text '**a and `b'", "text 'next one'")
+    }
+
+    @Test
+    fun anArrowBetweenSpacesIsShownAsOne() = runBlocking {
+        openNote("-> this is a symbol - > but this is not\na -> b, a->b")
+
+        assertPaneShows("text '→ this is a symbol - > but this is not\na → b, a->b'")
+    }
+
+    @Test
+    fun anUnknownDirectiveAndATableStayAsTyped() = runBlocking {
+        openNote("::foo-x[*a*]\n\n| **a** |\n|---|")
+
+        assertPaneShows("unknown '::foo-x[*a*]'", "text '| **a** |\n|---|'")
+
+        app.renderedItems.filterIsInstance<CompositionItem.Text>().forEach { assertEquals(emptyList(), it.text.styles()) }
+    }
+
+    // ---- LISTS ----
+
+    @Test
+    fun aListIsOneItemWithItsBulletsNumbersAndBoxes() = runBlocking {
+        openNote("# Courses\n- **café**\n  - [ ] noir\n1. pain\n- [x] lait\nafter")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Courses'",
+            "list - 'café' |   - [ ] 'noir' | 1. 'pain' | - [x] 'lait'",
+            "text 'after'",
+        )
+        val list = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().single()
+        assertEquals(listOf("'café' weight 700"), list.uiState.items[0].text.styles())
+    }
+
+    @Test
+    fun twoListsHaveAKeyEach() = runBlocking {
+        openNote("- a\n\n- b")
+
+        assertPaneShows("list - 'a'", "list - 'b'")
+        assertEquals(keys.distinct(), keys)
+    }
+
+    // ---- A BOX WRITES ITSELF BACK ----
+
+    private val tasks get() = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().flatMap { it.uiState.items }
+
+    @Test
+    fun tickingABoxWritesAnXInItsLine() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "- [ ] a\n- [ ] b")
+        app.ui { app.clickNote(folder, notes[0]) }
+        assertPaneShows("list - [ ] 'a' | - [ ] 'b'")
+
+        app.ui { tasks[1].onCheckedChange(true) }
+
+        app.waitForEditorText("- [ ] a\n- [x] b")
+        assertPaneShows("list - [ ] 'a' | - [x] 'b'")
+        app.waitForDatabaseText(notes[0].id, "- [ ] a\n- [x] b")
+    }
+
+    @Test
+    fun untickingABoxWritesASpaceInItsLine() = runBlocking {
+        openNote("- [x] a\n- [X] b")
+        assertPaneShows("list - [x] 'a' | - [x] 'b'")
+
+        app.ui { tasks[1].onCheckedChange(false) }
+        app.waitForEditorText("- [x] a\n- [ ] b")
+        assertPaneShows("list - [x] 'a' | - [ ] 'b'")
+
+        app.ui { tasks[0].onCheckedChange(false) }
+        app.waitForEditorText("- [ ] a\n- [ ] b")
+    }
+
+    @Test
+    fun theBoxOfAnItemThatGoesOnOverTwoLinesWritesItsX() = runBlocking {
+        openNote("- [ ] pain\n  de campagne\n- [ ] lait")
+        assertPaneShows("list - [ ] 'pain\nde campagne' | - [ ] 'lait'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] pain\n  de campagne\n- [ ] lait")
+    }
+
+    @Test
+    fun aBoxWritesItsXInANoteWrittenOnWindowsOrOnAnOldMac() = runBlocking {
+        openNote("- [ ] a\r\n- [ ] b\r- [ ] c\r\n")
+        assertPaneShows("list - [ ] 'a' | - [ ] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [ ] b\r- [ ] c\r\n")
+        assertPaneShows("list - [x] 'a' | - [ ] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[1].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [x] b\r- [ ] c\r\n")
+        assertPaneShows("list - [x] 'a' | - [x] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[2].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [x] b\r- [x] c\r\n")
+    }
+
+    // Typed: the database leaves out a BOM at the start of the text it saves
+    @Test
+    fun aBoxOnTheFirstLineOfANoteThatStartsWithABomWritesItsX() = runBlocking {
+        openNote("start")
+        typeAndWaitFor("\uFEFF- [ ] pain", "list - [ ] 'pain'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("\uFEFF- [x] pain")
+    }
+
+    @Test
+    fun aBoxWithANoBreakSpaceInItWritesItsX() = runBlocking {
+        openNote("- [\u00A0] pain")
+        assertPaneShows("list - [ ] 'pain'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] pain")
+    }
+
+    @Test
+    fun aBoxAfterTwoSpacesWritesItsX() = runBlocking {
+        openNote("-  [ ] pain")
+        assertPaneShows("list - [ ] 'pain'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("-  [x] pain")
+    }
+
+    @Test
+    fun aBoxKeepsTheEditorSelectionWhereItWas() = runBlocking {
+        openNote("before\n- [ ] a\nafter")
+        assertPaneShows("text 'before'", "list - [ ] 'a'", "text 'after'")
+        // From inside "before" to inside the box
+        app.select(TextRange(2, 11))
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("before\n- [x] a\nafter")
+
+        assertEquals(TextRange(2, 11), app.selection)
+    }
+
+    @Test
+    fun aBoxWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("x\n\n- [ ] a", "text 'x'", "list - [ ] 'a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+        assertEquals("x\n\n- [ ] a", app.editorText)
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("x\n\n- [x] a")
+    }
+
+    @Test
+    fun aBoxWhoseLineHasChangedWritesNothing() = runBlocking {
+        openNote("- [ ] a\nb")
+        assertPaneShows("list - [ ] 'a'", "text 'b'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("- [ ] ab\nb", "list - [ ] 'ab'", "text 'b'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [ ] ab\nb", app.editorText)
+    }
+
+    @Test
+    fun aBoxWhoseLineHasBecomeAnotherOfTheSameLengthWritesNothing() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        // The box and both ends of the line are where they were, only its text has changed
+        typeAndWaitFor("- [ ] b", "list - [ ] 'b'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [ ] b", app.editorText)
+    }
+
+    @Test
+    fun aBoxWhoseBracketsHoldSomethingElseWritesNothing() = runBlocking {
+        openNote("- [ ] a")
+        assertPaneShows("list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        typeAndWaitFor("- [y] a", "list - '[y] a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("- [y] a", app.editorText)
+    }
+
+    @Test
+    fun aBoxWhoseLineNoLongerStartsALineWritesNothing() = runBlocking {
+        openNote("b\n- [ ] a")
+        assertPaneShows("text 'b'", "list - [ ] 'a'")
+        val boxOfTheOldPane = tasks[0]
+
+        // The same characters at the same place, but no longer at the start of a line
+        typeAndWaitFor("bb- [ ] a", "text 'bb- [ ] a'")
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
+        app.settle()
+
+        assertEquals("bb- [ ] a", app.editorText)
+    }
+
+    // ---- CODE BLOCKS ----
+
+    private val code get() = app.renderedItems.filterIsInstance<CompositionItem.Code>().single().code
+
+    @Test
+    fun aCodeBlockIsColouredByTheLanguageItsFenceNames() = runBlocking {
+        listOf("kotlin", "Kotlin", "kt", "java", "js", "python").forEach { language ->
+            val text = "```$language\nval x = \"s\" // c\n```"
+            openNote(text)
+            assertPaneShows("code ${language.lowercase()} 'val x = \"s\" // c'")
+
+            val colours = code.spanStyles.map { it.item.color }.distinct()
+            assertTrue(colours.size > 1, "The $language block is coloured with $colours")
+        }
+    }
+
+    @Test
+    fun aCodeBlockOfALanguageNobodyKnowsOrOfNoneIsPlain() = runBlocking {
+        listOf("", "notalanguage").forEach { language ->
+            openNote("```$language\nval x = \"s\" // c\n```")
+            assertPaneShows("code $language 'val x = \"s\" // c'")
+
+            assertEquals(emptyList(), code.spanStyles, "In the $language block")
+        }
+    }
+
+    // A StackOverflowError while colouring is no Exception: nothing on the way catches it, and the
+    // pane would never change again. The sizes the review found, and one no warm JIT can take
+    @Test
+    fun aKotlinBlockWithAStringThatNeverClosesIsShownAndThePaneGoesOn() = runBlocking {
+        openNote("start")
+
+        listOf(4_513, 60_000).forEach { length ->
+            val code = kotlinCodeWithAnUnclosedString(length)
+            typeAndWaitForTheBlockThenTheTitleAfterIt("```kotlin\n$code\n```", code)
+        }
+    }
+
+    @Test
+    fun aJsonBlockWithALongStringOnOneLineIsShownAndThePaneGoesOn() = runBlocking {
+        openNote("start")
+
+        listOf(6_008, 60_000).forEach { length ->
+            val code = jsonCodeWithALongString(length)
+            typeAndWaitForTheBlockThenTheTitleAfterIt("```json\n$code\n```", code)
+        }
+    }
+
+    private suspend fun typeAndWaitForTheBlockThenTheTitleAfterIt(text: String, code: String) {
+        app.type(text)
+        app.waitUntil("the pane shows the block of ${code.length} characters", timeoutMillis = 10_000) {
+            app.renderedItems.filterIsInstance<CompositionItem.Code>().singleOrNull()?.code?.text == code
+        }
+
+        app.type("$text\n# After")
+        app.waitUntil("the pane shows the title after the block of ${code.length} characters", timeoutMillis = 10_000) {
+            app.renderedItems.shown().last() == "title BIG_TITLE 'After'"
+        }
+    }
+}
+
+// Kotlin with a " that never closes, as one typed above lines that hold no other ": about length
+// characters from the " to the end
+internal fun kotlinCodeWithAnUnclosedString(length: Int) =
+    "val a = \"" + "val x = y + 1\n".repeat(length / 14) + "val end = 0"
+
+// JSON with a string of length characters on one line, as a picture pasted in it
+internal fun jsonCodeWithALongString(length: Int) =
+    "{\"image\": \"data:image/png;base64," + "A".repeat(length) + "\"}"

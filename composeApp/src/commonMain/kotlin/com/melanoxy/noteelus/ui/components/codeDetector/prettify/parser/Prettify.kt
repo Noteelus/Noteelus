@@ -3,7 +3,6 @@ package com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.new
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.Lang
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangCosmeticNotee
-import com.melanoxy.noteelus.ui.components.codeDetector.prettify.lang.LangLogicNotee
 
 open class StylePattern(
     val tokenStyle: String,
@@ -71,7 +70,6 @@ class Prettify {
         hashMapOf<String, LangProvider>().apply {
             // registering extensions for available languages
             registerExtensions(LangCosmeticNotee.fileExtensions){ LangCosmeticNotee() }
-            registerExtensions(LangLogicNotee.fileExtensions){ LangLogicNotee() }
         }
     }
 
@@ -112,25 +110,31 @@ class Prettify {
     internal fun sourceDecorator(options: Map<String?, Any?>): CreateSimpleLexer {
         val shortcutStylePatterns: MutableList<StylePattern> = ArrayList()
         val fallthroughStylePatterns: MutableList<StylePattern> = ArrayList()
+        // The loops that read a string, a block comment, a regex literal, the path of an #include or
+        // a number with _ in it are possessive (*+, ++): they never give back what they took, so a
+        // token of any length is read without going one call deeper on the stack for each character.
+        // Greedy, they overflowed it from about 1,000 characters on a JVM thread of 1 MB, and from
+        // 285 on a Kotlin/Native thread of 512 KB, the size iOS gives, where a stack overflow cannot
+        // be caught
         if (Util.getVariableValueAsBoolean(options["tripleQuotedStrings"])) {
             // '''multi-line-string''', 'single-line-string', and double-quoted
             shortcutStylePatterns.new(
                 tokenStyle = PR_STRING,
-                regExp = Regex("^(?:'''(?:[^'\\\\]|\\\\[\\s\\S]|'{1,2}(?=[^']))*(?:'''|$)|\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"{1,2}(?=[^\"]))*(?:\"\"\"|$)|'(?:[^\\\\']|\\\\[\\s\\S])*(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*(?:\"|$))"),
+                regExp = Regex("^(?:'''(?:[^'\\\\]|\\\\[\\s\\S]|'{1,2}(?=[^']))*+(?:'''|$)|\"\"\"(?:[^\"\\\\]|\\\\[\\s\\S]|\"{1,2}(?=[^\"]))*+(?:\"\"\"|$)|'(?:[^\\\\']|\\\\[\\s\\S])*+(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*+(?:\"|$))"),
                 shortcutChars = null
             )
         } else if (Util.getVariableValueAsBoolean(options["multiLineStrings"])) {
             // 'multi-line-string', "multi-line-string"
             shortcutStylePatterns.new(
                 PR_STRING,
-                Regex("^(?:'(?:[^\\\\']|\\\\[\\s\\S])*(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*(?:\"|$)|`(?:[^\\\\`]|\\\\[\\s\\S])*(?:`|$))"),
+                Regex("^(?:'(?:[^\\\\']|\\\\[\\s\\S])*+(?:'|$)|\"(?:[^\\\\\"]|\\\\[\\s\\S])*+(?:\"|$)|`(?:[^\\\\`]|\\\\[\\s\\S])*+(?:`|$))"),
                 null
             )
         } else {
             // 'single-line-string', "single-line-string"
             shortcutStylePatterns.new(
                 PR_STRING,
-                Regex("^(?:'(?:[^\\\\'\r\n]|\\\\.)*(?:'|$)|\"(?:[^\\\\\"\r\n]|\\\\.)*(?:\"|$))"),
+                Regex("^(?:'(?:[^\\\\'\r\n]|\\\\.)*+(?:'|$)|\"(?:[^\\\\\"\r\n]|\\\\.)*+(?:\"|$))"),
                 null
             )
         }
@@ -138,7 +142,7 @@ class Prettify {
             // verbatim-string-literal production from the C# grammar.  See issue 93.
             fallthroughStylePatterns.new(
                 PR_STRING,
-                Regex("^@\"(?:[^\"]|\"\")*(?:\"|$)"),
+                Regex("^@\"(?:[^\"]|\"\")*+(?:\"|$)"),
                 null
             )
         }
@@ -148,7 +152,7 @@ class Prettify {
                 if (hc is Int && hc > 1) {  // multiline hash comments
                     shortcutStylePatterns.new(
                         PR_COMMENT,
-                        Regex("^#(?:##(?:[^#]|#(?!##))*(?:###|$)|.*)"),
+                        Regex("^#(?:##(?:[^#]|#(?!##))*+(?:###|$)|.*)"),
                         null
                     )
                 } else {
@@ -159,10 +163,10 @@ class Prettify {
                         null
                     )
                 }
-                // #include <stdio.h>
+                // #include <stdio.h> or <sys/types.h>
                 fallthroughStylePatterns.new(
                     PR_STRING,
-                    Regex("^<(?:(?:(?:\\.\\./)*|/?)(?:[\\w-]+(?:/[\\w-]+)+)?[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
+                    Regex("^<(?:(?:(?:\\.\\./)*+|/?)(?:[\\w-]+/)*+[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
                     null
                 )
             } else {
@@ -209,7 +213,7 @@ class Prettify {
                         + "(?:[^/\\x5B\\x5C" + regexExcls + "]" // escape sequences (\x5C),
                         + "|\\x5C" + regexAny // or non-nesting character sets (\x5B\x5D);
                         + "|\\x5B(?:[^\\x5C\\x5D" + regexExcls + "]"
-                        + "|\\x5C" + regexAny + ")*(?:\\x5D|$))+" // finally closed by a /.
+                        + "|\\x5C" + regexAny + ")*+(?:\\x5D|$))++" // finally closed by a /.
                         + "/")
             fallthroughStylePatterns.new(
                 "lang-regex",
@@ -259,7 +263,7 @@ class Prettify {
             Regex(
                 "^(?:" // A hex number
                         + "0x[a-f0-9]+" // or an octal or decimal number,
-                        + "|(?:\\d(?:_\\d+)*\\d*(?:\\.\\d*)?|\\.\\d\\+)" // possibly in scientific notation
+                        + "|(?:\\d(?:_\\d+)*+\\d*(?:\\.\\d*)?|\\.\\d\\+)" // possibly in scientific notation
                         + "(?:e[+\\-]?\\d+)?"
                         + ')' // with an optional modifier like UL for unsigned long
                         + "[a-z]*", RegexOption.IGNORE_CASE
@@ -356,6 +360,10 @@ class Prettify {
     fun getLexerForExtension(extension: String): CreateSimpleLexer {
         return langHandlerRegistry[extension] ?: getLexerForLanguage(getLangFromExtension(extension))
     }
+
+    // Whether a language is known by this extension: getLexerForExtension throws for one that is not
+    fun hasLexerForExtension(extension: String): Boolean =
+        langHandlerRegistry[extension] != null || extensionMap.containsKey(extension)
 
     fun getLexerForLanguageProvider(langProvider: LangProvider): CreateSimpleLexer {
         val lang = langProvider.provide()
@@ -760,15 +768,6 @@ class Prettify {
     }
 
     companion object {
-        //Notee Logic Keywords ( need to set here, then CodeTheme, then SyntaxColors)
-        const val NR_LOGIC_KEY_TITLE = "title"
-        const val NR_LOGIC_KEY_QUOTE = "quote"
-        const val NR_LOGIC_KEY_OPERATOR = "operator"
-        const val NR_LOGIC_KEY_TAG = "tag"
-        const val NR_LOGIC_DIVIDER = "divider"
-        const val NR_LOGIC_KEY_PATH_LINK = "pathLink"
-        const val NR_LOGIC_XML = "xml"
-
         // Keyword lists for various languages.
         private const val FLOW_CONTROL_KEYWORDS = "break,continue,do,else,for,if,return,while"
         private const val C_KEYWORDS = (FLOW_CONTROL_KEYWORDS + "," + "auto,case,char,const,default,"

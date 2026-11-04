@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
@@ -210,6 +211,52 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     private fun focusedNode(node: SemanticsNode): SemanticsNode? {
         if (node.config.getOrNull(SemanticsProperties.Focused) == true) return node
         return node.children.firstNotNullOfOrNull { focusedNode(it) }
+    }
+
+    // The text fields on the screen, in the order they are drawn: what each one shows, and its center
+    val textFields: List<Pair<String, Offset>>
+        get() {
+            var fields = emptyList<Pair<String, Offset>>()
+            SwingUtilities.invokeAndWait {
+                fields = scene.semanticsOwners.flatMap { textFieldsIn(it.unmergedRootSemanticsNode) }
+            }
+            return fields
+        }
+
+    private fun textFieldsIn(node: SemanticsNode): List<Pair<String, Offset>> {
+        val here = node.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text to node.boundsInRoot.center) }
+        return here.orEmpty() + node.children.flatMap { textFieldsIn(it) }
+    }
+
+    // The texts on the screen, in the order they are drawn: what each one shows, and where
+    val texts: List<Pair<String, Rect>>
+        get() {
+            var texts = emptyList<Pair<String, Rect>>()
+            SwingUtilities.invokeAndWait {
+                texts = scene.semanticsOwners.flatMap { textsIn(it.unmergedRootSemanticsNode) }
+            }
+            return texts
+        }
+
+    private fun textsIn(node: SemanticsNode): List<Pair<String, Rect>> {
+        val here = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to node.boundsInRoot }
+        return here + node.children.flatMap { textsIn(it) }
+    }
+
+    // The boxes on the screen that can be ticked, in the order they are drawn: whether each one is,
+    // and its center
+    val toggles: List<Pair<ToggleableState, Offset>>
+        get() {
+            var toggles = emptyList<Pair<ToggleableState, Offset>>()
+            SwingUtilities.invokeAndWait {
+                toggles = scene.semanticsOwners.flatMap { togglesIn(it.unmergedRootSemanticsNode) }
+            }
+            return toggles
+        }
+
+    private fun togglesIn(node: SemanticsNode): List<Pair<ToggleableState, Offset>> {
+        val here = node.config.getOrNull(SemanticsProperties.ToggleableState)?.let { listOf(it to node.boundsInRoot.center) }
+        return here.orEmpty() + node.children.flatMap { togglesIn(it) }
     }
 
     fun pressKey(key: Key, withCommandKey: Boolean = false) {

@@ -11,17 +11,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
+import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
+import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import org.jetbrains.compose.resources.getString
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -225,6 +231,64 @@ class NoteTextFieldTest {
 
         assertEquals(emptyList(), sentByTheField)
         assertEquals("beta", app.editorText)
+    }
+
+    // The editor colours a note with rules of its own, which read a string of any length: the long
+    // strings in a code block that once froze the rendered pane are typed and shown here
+    @Test
+    fun aLongStringInACodeBlockIsTypedAndShown() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "start")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("start")
+
+        listOf(
+            "```kotlin\n${kotlinCodeWithAnUnclosedString(4_513)}\n```",
+            "```kotlin\n${kotlinCodeWithAnUnclosedString(60_000)}\n```",
+            "```json\n${jsonCodeWithALongString(6_008)}\n```",
+            "```json\n${jsonCodeWithALongString(60_000)}\n```",
+        ).forEach { text ->
+            // The editor colours it on the main thread: what that throws comes out of type
+            app.type(text)
+            app.waitUntil("the field shows the note of ${text.length} characters", timeoutMillis = 10_000) {
+                screen.textFields.any { it.first == text }
+            }
+            assertEquals(text, app.editorText)
+        }
+    }
+
+    // The editor shows the reference note of the spec as typed, in the colours of its own rules: its
+    // titles, the head of each directive, its $ values and its string. A code block takes no colour
+    // of these: nothing in its text reads as one
+    @Test
+    fun theReferenceNoteIsTypedAndShownInItsColours() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "start")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("start")
+        val note = File("../docs/notee1/final-reference-note.md").readText()
+
+        app.type(note)
+        app.waitUntil("the field shows the reference note") { screen.textFields.any { it.first == note } }
+
+        val shown = app.editorAnnotatedText
+        assertEquals(listOf("# Courses de la semaine", "## Marché du samedi", "## En plus"), shown.textsColouredAs(Prettify.PR_KEYWORD))
+        assertEquals(
+            listOf(":red[", "::var[", "::var[", "::var[", "::var-hide{", "::note[", "::var[", ":::details["),
+            shown.textsColouredAs(Prettify.PR_TYPE)
+        )
+        assertEquals(
+            listOf(
+                "\${budget - sum(courses.total)}", "\$budget", "\$reste", "\${reste / 3}", "\$magasin", "\$meteo",
+                "\${max(meteo.hourly.temperature_2m)}", "\$gh", "\$annuel", "\${ceil(count(courses.article) / 2)}",
+            ),
+            shown.textsColouredAs(Prettify.PR_DECLARATION)
+        )
+        assertEquals(listOf("\"Pas de sac, merci\""), shown.textsColouredAs(Prettify.PR_STRING))
+    }
+
+    // Each text the editor colours as this style of prettify, in the order of the note
+    private fun AnnotatedString.textsColouredAs(style: String): List<String> {
+        val color = (app.noteRepository.provideEditorThemeForNote() toSpanStyle ParseResult(0, 0, listOf(style))).color
+        return spanStyles.filter { it.item.color == color }.map { text.substring(it.start, it.end) }
     }
 
     // On a phone, an open keyboard stays open over a switch

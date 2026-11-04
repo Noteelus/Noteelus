@@ -27,10 +27,10 @@ class LangCosmeticNotee : Lang() {
 
 
 
-        //symbols
+        //symbols. A + is no mark: it starts no item of a list
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
-            Regex("^([~*|+{}]|->)")
+            Regex("^([~*|{}]|->)")
         )
 
         //variables
@@ -39,10 +39,10 @@ class LangCosmeticNotee : Lang() {
             Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
          )
 
-        // @ type of element
+        // directive: ::var[…]{…}, :red[…], :::details[…], its colons, its name and the bracket after it
         fallthroughStylePatterns.new(
             Prettify.PR_TYPE,
-            Regex("@[\\w-]+")
+            Regex("^:{1,3}[a-zA-Z][\\w-]*[\\[{]")
         )
 
         // divider: --- (or more)
@@ -93,12 +93,6 @@ class LangCosmeticNotee : Lang() {
             Prettify.PR_ATTRIB_VALUE,
             Regex("\\b\\d+(?:\\.\\d+)?\\b")
         )
-
-        // xml style tag
-        fallthroughStylePatterns.new(
-            Prettify.PR_PUNCTUATION,
-            Regex("<[^>]*>")
-         )
 
     }
 }

@@ -122,4 +122,39 @@
 <!-- DRAWER -->
     <string name="drawer_button_close">Close</string>
     <string name="drawer_button_settings">Settings</string>
+
+<!-- COMPOSITION ERRORS -->
+    <string name="composition_error_cannot_show">This part cannot be shown</string>
+    <string name="composition_error_unclosed_fence">``` block never closed</string>
+    <string name="composition_error_directive_unclosed_label">[ never closed</string>
+    <string name="composition_error_directive_unclosed_attributes">{ never closed</string>
+    <string name="composition_error_directive_unclosed_quote">quote never closed</string>
+    <string name="composition_error_directive_text_after">text after the directive</string>
+    <string name="composition_error_directive_not_in_a_name">unreadable settings: %1$s is not allowed in a name</string>
+    <string name="composition_error_directive_not_a_name">unreadable settings: %1$s is not a name</string>
+    <string name="composition_error_directive_not_in_a_value">unreadable settings: %1$s is not allowed in a value</string>
+    <string name="composition_error_field_quotes_inside_value">quotes in the middle of the value of %1$s</string>
+    <string name="composition_error_field_without_value">this field needs {name=value}</string>
+    <string name="composition_hint_unknown_component">unknown Notee component (newer version?)</string>
+    <string name="composition_banner_newer_version">This note uses a newer version of Noteelus</string>
+    <string name="composition_callout_note">Note</string>
+    <string name="composition_callout_tip">Tip</string>
+    <string name="composition_callout_important">Important</string>
+    <string name="composition_callout_warning">Warning</string>
+    <string name="composition_callout_caution">Caution</string>
+    <string name="composition_warning_word_ignored">%1$s ignored: write "%2$s"</string>
+    <string name="composition_warning_setting_first">%1$s is a setting: write the field first</string>
+    <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
+    <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
+
+<!-- GRAPH CHIPS -->
+    <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
+    <string name="composition_graph_chip_unclosed_list">#SYNTAX [ never closed</string>
+    <string name="composition_graph_chip_not_a_number">#TYPE %1$s is not a number</string>
+    <string name="composition_graph_chip_list_expected">a list expected, like [8, 12, 16]</string>
+    <string name="composition_graph_chip_different_lengths">x: %1$s items, y: %2$s</string>
+    <string name="composition_graph_chip_second_x_line">only one x: line</string>
+    <string name="composition_graph_chip_other_line">x: or y: expected: %1$s</string>
+    <string name="composition_graph_chip_no_x_line">no x: line</string>
+    <string name="composition_graph_chip_no_y_line">no y: line</string>
 </resources>

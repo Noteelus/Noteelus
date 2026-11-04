@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,9 +33,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
@@ -129,50 +138,92 @@ fun CompositionScreen(
         ) {*/
 
 
-        LazyColumn(
-            state = scrollState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(MediumPadding),
-            contentPadding = PaddingValues(BigPadding)
-        ) {
+        // A link of the note opens through the platform, and one it cannot open does nothing
+        val platformUriHandler = LocalUriHandler.current
+        val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
 
-            items(items = compositionItems, key = { item -> item.index }) { item ->
+        CompositionLocalProvider(LocalUriHandler provides uriHandler) {
 
-                when (item) {
+            LazyColumn(
+                state = scrollState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(MediumPadding),
+                contentPadding = PaddingValues(BigPadding)
+            ) {
 
-                    is CompositionItem.Title -> NoteeTitle(
-                        modifier = Modifier, uiState = item.uiState
-                    )
+                items(items = compositionItems, key = { item -> item.key }) { item ->
 
-                    is CompositionItem.Quote -> NoteeQuote(
-                        modifier = Modifier, quote = item.quote
-                    )
+                    when (item) {
 
-                    is CompositionItem.Divider -> NoteeDivider(
-                        modifier = Modifier
-                    )
-
-                    is CompositionItem.Text -> {
-                        if (item.text.isNotEmpty()) Text(
-                            modifier = Modifier, style = NoteeStyle().copy(
-                                fontWeight = FontWeight.Normal
-                            ), text = item.text
+                        is CompositionItem.Title -> NoteeTitle(
+                            modifier = Modifier, uiState = item.uiState
                         )
+
+                        is CompositionItem.Quote -> NoteeQuote(
+                            modifier = Modifier, quote = item.quote
+                        )
+
+                        is CompositionItem.Callout -> NoteeCallout(
+                            modifier = Modifier, type = item.type, title = item.title, text = item.text
+                        )
+
+                        is CompositionItem.Divider -> NoteeDivider(
+                            modifier = Modifier
+                        )
+
+                        is CompositionItem.Text -> {
+                            if (item.text.isNotEmpty()) NoteeInlineText(
+                                modifier = Modifier, style = NoteeStyle().copy(
+                                    fontWeight = FontWeight.Normal
+                                ), text = item.text
+                            )
+                        }
+
+                        is CompositionItem.ItemList -> NoteeList(
+                            modifier = Modifier,
+                            uiState = item.uiState
+                        )
+
+                        is CompositionItem.Graph -> NoteeGraph(
+                            modifier = Modifier,
+                            noteeGraphUiState = item.uiState,
+                        )
+
+                        is CompositionItem.Variable -> NoteeVariable(
+                            modifier = Modifier,
+                            uiState = item.uiState
+                        )
+
+                        is CompositionItem.Code -> NoteeCode(
+                            modifier = Modifier,
+                            code = item.code,
+                            hint = item.hint
+                        )
+
+                        is CompositionItem.Banner -> NoteeBanner(
+                            modifier = Modifier,
+                            text = item.text
+                        )
+
+                        is CompositionItem.Unknown -> NoteeUnknown(
+                            modifier = Modifier,
+                            raw = item.raw,
+                            hint = item.hint,
+                            hintArgs = item.hintArgs
+                        )
+
+                        is CompositionItem.Error -> NoteeError(
+                            modifier = Modifier,
+                            raw = item.raw,
+                            reason = item.reason,
+                            reasonArgs = item.reasonArgs
+                        )
+
                     }
 
-                    is CompositionItem.Graph -> NoteeGraph(
-                        modifier = Modifier,
-                        noteeGraphUiState = item.uiState,
-                    )
-
-                    is CompositionItem.Variable -> NoteeVariable(
-                        modifier = Modifier,
-                        uiState = item.uiState
-                    )
-
                 }
-
             }
+
         }
 
 
@@ -181,6 +232,20 @@ fun CompositionScreen(
 
 }
 
+
+// Opens the links of the rendered pane through the platform. Compose catches only some of what the
+// platform throws: an address it cannot read on desktop, or no browser on Android, would end the app
+internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : UriHandler {
+
+    override fun openUri(uri: String) {
+        try {
+            platformUriHandler.openUri(uri)
+        } catch (e: Exception) {
+            // Nothing opens, and the note stays as it is
+        }
+    }
+
+}
 
 /*
     LazyColumn(

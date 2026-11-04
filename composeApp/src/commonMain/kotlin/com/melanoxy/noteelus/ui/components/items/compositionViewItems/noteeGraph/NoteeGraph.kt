@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -30,15 +31,17 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.theme.BigTextSize
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.roundToInt
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NoteeGraph(
@@ -54,66 +57,92 @@ fun NoteeGraph(
         Text(
             text = noteeGraphUiState.title,
             style = NoteeStyle().copy(
-                fontSize = BigTextSize
+                fontSize = BigTextSize,
+                lineHeight = BigTextSize * 1.2
             ),
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
 
+        // Why a part of the graph is not drawn, one chip each
+        noteeGraphUiState.chips.forEach { chip ->
+            Text(
+                text = stringResource(chip.text, *chip.args.toTypedArray()),
+                style = NoteeStyle().copy(
+                    color = PhoenixRedColor,
+                    fontSize = SmallTextSize,
+                    fontWeight = FontWeight.Normal
+                ),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .padding(top = MediumPadding)
+                    .background(PhoenixRedColor.copy(alpha = 0.08f), RoundedCornerShape(CornerShapeInSize))
+                    .padding(horizontal = MediumPadding, vertical = MediumPadding / 2)
+            )
+        }
+
         if(noteeGraphUiState.graphItems.isNotEmpty())
             Canvas(
+                // A label too wide for its room is cut at the edge of the graph
                 modifier = Modifier.fillMaxWidth()
                     .height(300.dp)
                     .align(Alignment.CenterHorizontally)
+                    .clipToBounds()
             ) {
                 val canvasWidth = size.width
                 val canvasHeight = size.height
                 val basePadding = 40f
 
-                // Find global min/max values
-                val xMin = noteeGraphUiState.graphItems.minOf { item -> item.xValues.minOrNull() ?: 0f }
-                val xMax = noteeGraphUiState.graphItems.maxOf { item -> item.xValues.maxOrNull() ?: 0f }
-                val yMin = noteeGraphUiState.graphItems.minOf { item -> item.yValues.minOrNull() ?: 0f }
-                val yMax = noteeGraphUiState.graphItems.maxOf { item -> item.yValues.maxOrNull() ?: 0f }
-
-                // Calculate nice grid intervals
-                val (yGridStart, yGridEnd, yGridStep) = calculateNiceScale(yMin, yMax)
-                val (xGridStart, xGridEnd, xGridStep) = calculateNiceScale(xMin, xMax)
+                // Calculate nice grid intervals, from the values of all the series. Points that each
+                // have a label get a tick each
+                val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues })
+                val xAxis = noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
+                    ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
 
                 // Calculate maximum label widths
                 val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
                 val yUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.yUnitLabel ?: ""
+                val xLabels = noteeGraphUiState.xLabels
+                    ?: xAxis.ticks.map { x -> "${graphTickLabel(x, xAxis.step)}$xUnitLabel" }
 
                 var maxYLabelWidth = 0f
-                var y = yGridStart
-                while (y <= yGridEnd) {
+                yAxis.ticks.forEach { y ->
                     val yLabel = textMeasurer.measure(
-                        text = "${(y * 10).roundToInt() / 10f}$yUnitLabel",
+                        text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
                     )
                     maxYLabelWidth = maxOf(maxYLabelWidth, yLabel.size.width.toFloat())
-                    y += yGridStep
                 }
 
                 var maxXLabelHeight = 0f
-                var x = xGridStart
-                while (x <= xGridEnd) {
+                var maxXLabelWidth = 0f
+                xLabels.forEach { label ->
                     val xLabel = textMeasurer.measure(
-                        text = "${(x * 10).roundToInt() / 10f}$xUnitLabel",
+                        text = label,
                         style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
                     )
                     maxXLabelHeight = maxOf(maxXLabelHeight, xLabel.size.height.toFloat())
-                    x += xGridStep
+                    maxXLabelWidth = maxOf(maxXLabelWidth, xLabel.size.width.toFloat())
                 }
 
                 // Calculate dynamic padding with better centering
-                val leftPadding = maxYLabelWidth + basePadding * 1.5f
+                val (leftPadding, rightPadding) = graphLabelRoom(
+                    width = canvasWidth,
+                    left = maxYLabelWidth + basePadding * 1.5f,
+                    // Keeping some right padding for visual balance, and room for half the last x label
+                    right = maxOf(basePadding, maxXLabelWidth / 2)
+                )
                 val bottomPadding = maxXLabelHeight + basePadding
                 val topPadding = basePadding / 2  // Reduced top padding for better vertical balance
-                val rightPadding = basePadding  // Keeping some right padding for visual balance
 
                 // Calculate scales with dynamic padding
-                val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xGridEnd - xGridStart)
-                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yGridEnd - yGridStart)
+                val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
+                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
+
+                // Labels of the x axis too wide for their ticks are written on fewer of them, with
+                // half a line of space between two
+                val xLabelEvery = graphLabelEvery(
+                    tickGap = (xAxis.step * xScale).toFloat(),
+                    labelWidth = maxXLabelWidth + maxXLabelHeight / 2
+                )
 
                 // Draw grid lines with dynamic padding
                 drawGridLines(
@@ -124,25 +153,22 @@ fun NoteeGraph(
                     rightPadding = rightPadding,
                     topPadding = topPadding,
                     bottomPadding = bottomPadding,
-                    xGridStart = xGridStart,
-                    xGridEnd = xGridEnd,
-                    xGridStep = xGridStep,
-                    yGridStart = yGridStart,
-                    yGridEnd = yGridEnd,
-                    yGridStep = yGridStep,
+                    xAxis = xAxis,
+                    yAxis = yAxis,
                     xScale = xScale,
                     yScale = yScale,
+                    xLabelEvery = xLabelEvery,
                     textMeasurer = textMeasurer,
-                    xUnitLabel = xUnitLabel,
+                    xLabels = xLabels,
                     yUnitLabel = yUnitLabel
                 )
 
                 // Draw data lines with adjusted padding
                 noteeGraphUiState.graphItems.forEach { item ->
-                    val points = item.xValues.zip(item.yValues).map { (x, y) ->
+                    val points = graphPoints(item.xValues, item.yValues).map { (x, y) ->
                         Offset(
-                            x = leftPadding + (x - xGridStart) * xScale,
-                            y = canvasHeight - (bottomPadding + (y - yGridStart) * yScale)
+                            x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
+                            y = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
                         )
                     }
 
@@ -177,11 +203,14 @@ fun NoteeGraph(
                             shape = RoundedCornerShape(4.dp)
                         )
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = item.label,
-                        style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
-                    )
+                    // A series of no name shows its colour alone
+                    if (item.label.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = item.label,
+                            style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+                        )
+                    }
                 }
             }
         }
@@ -196,24 +225,20 @@ private fun DrawScope.drawGridLines(
     rightPadding: Float,
     topPadding: Float,
     bottomPadding: Float,
-    xGridStart: Float,
-    xGridEnd: Float,
-    xGridStep: Float,
-    yGridStart: Float,
-    yGridEnd: Float,
-    yGridStep: Float,
-    xScale: Float,
-    yScale: Float,
+    xAxis: GraphAxis,
+    yAxis: GraphAxis,
+    xScale: Double,
+    yScale: Double,
+    xLabelEvery: Int,
     textMeasurer: TextMeasurer,
-    xUnitLabel: String,
+    xLabels: List<String>,
     yUnitLabel: String
 ) {
     val gridColor = Color.LightGray
 
     // Vertical grid lines
-    var x = xGridStart
-    while (x <= xGridEnd) {
-        val xPos = leftPadding + (x - xGridStart) * xScale
+    xAxis.ticks.forEachIndexed { index, x ->
+        val xPos = (leftPadding + (x - xAxis.start) * xScale).toFloat()
 
         drawLine(
             color = gridColor,
@@ -222,9 +247,10 @@ private fun DrawScope.drawGridLines(
             strokeWidth = 1f
         )
 
-        // X-axis labels
+        // X-axis labels, on the ticks they have room for
+        if (index % xLabelEvery != 0) return@forEachIndexed
         val xLabel = textMeasurer.measure(
-            text = "${(x * 10).roundToInt() / 10f}$xUnitLabel",
+            text = xLabels.getOrElse(index) { "" },
             style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         drawText(
@@ -235,14 +261,11 @@ private fun DrawScope.drawGridLines(
                 canvasHeight - bottomPadding + 10
             )
         )
-
-        x += xGridStep
     }
 
     // Horizontal grid lines
-    var y = yGridStart
-    while (y <= yGridEnd) {
-        val yPos = canvasHeight - (bottomPadding + (y - yGridStart) * yScale)
+    yAxis.ticks.forEach { y ->
+        val yPos = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
         drawLine(
             color = gridColor,
             start = Offset(leftPadding, yPos),
@@ -250,10 +273,14 @@ private fun DrawScope.drawGridLines(
             strokeWidth = 1f
         )
 
-        // Y-axis labels
+        // Y-axis labels. One too wide for the room left of the plot ends with … rather than lose
+        // its first digits at the edge
         val yLabel = textMeasurer.measure(
-            text = "${(y * 10).roundToInt() / 10f}$yUnitLabel",
-            style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
+            text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
+            style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = (leftPadding - basePadding / 2).toInt().coerceAtLeast(0))
         )
         drawText(
             textLayoutResult = yLabel,
@@ -263,38 +290,7 @@ private fun DrawScope.drawGridLines(
                 yPos - yLabel.size.height / 2
             )
         )
-
-        y += yGridStep
     }
-}
-
-private fun calculateNiceScale(min: Float, max: Float): Triple<Float, Float, Float> {
-    val range = niceNumber(max - min, false)
-    val step = niceNumber(range / (MAX_TICKS - 1), true)
-    val gridStart = floor(min / step) * step
-    val gridEnd = ceil(max / step) * step
-    return Triple(gridStart, gridEnd, step)
-}
-
-private fun niceNumber(range: Float, round: Boolean): Float {
-    val exponent = floor(log10(range)).toInt()
-    val fraction = range / (10.0f.pow(exponent))
-    val niceFraction = if (round) {
-        when {
-            fraction < 1.5f -> 1f
-            fraction < 3f -> 2f
-            fraction < 7f -> 5f
-            else -> 10f
-        }
-    } else {
-        when {
-            fraction <= 1f -> 1f
-            fraction <= 2f -> 2f
-            fraction <= 5f -> 5f
-            else -> 10f
-        }
-    }
-    return niceFraction * 10.0f.pow(exponent)
 }
 
 private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
@@ -318,5 +314,3 @@ private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
         )
     )
 }
-
-private const val MAX_TICKS = 10

@@ -1,21 +1,30 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
+import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NoteeVariable(
@@ -23,48 +32,73 @@ fun NoteeVariable(
     uiState: NoteeVariableUiState,
 ) {
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    // What is typed while the field has the focus. The field shows it rather than the value read
+    // from the note, which comes back from a parse that can be behind, so no keystroke is lost
+    var typed by remember { mutableStateOf<String?>(null) }
 
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
 
-        Text(
-            text = "${uiState.name.uppercase()} :",
-            style = NoteeStyle().copy(
-                fontSize = BigTextSize,
-            ),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
 
-        TextField(
-            value = uiState.value,
-            textStyle = NoteeStyle().copy(
-                fontSize = MediumTextSize
-            ),
-            onValueChange = {
-                //text = it
-                uiState.onValueChange(it)
-            },
-            label = {
-                Text(
-                    text = uiState.label,
-                    style = NoteeStyle().copy(
-                        fontWeight = FontWeight.Normal,
-                        fontStyle = FontStyle.Italic,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        ) {
+
+            Text(
+                text = "${uiState.name.uppercase()} :",
+                style = NoteeStyle().copy(
+                    fontSize = BigTextSize,
+                ),
+            )
+
+            TextField(
+                value = typed ?: uiState.value,
+                textStyle = NoteeStyle().copy(
+                    fontSize = MediumTextSize
+                ),
+                onValueChange = {
+                    typed = it
+                    uiState.onValueChange(it)
+                },
+                label = {
+                    NoteeInlineText(
+                        text = uiState.label,
+                        style = NoteeStyle().copy(
+                            fontWeight = FontWeight.Normal,
+                            fontStyle = FontStyle.Italic,
+                        )
+                    )
+                },
+                modifier = Modifier
+                    // Once the focus has gone, the field shows the note again
+                    .onFocusChanged { if (!it.isFocused) typed = null }
+                    .fillMaxWidth()
+                    .padding(BigPadding),
+                singleLine = true,
+                // A read-only field, or a computed value, writes nothing into the note
+                readOnly = uiState.editType != "edit",
+                // Neither does a text its type cannot take: it stays in the field, outlined in red
+                isError = typed?.let { !uiState.accepts(it) } == true,
+                colors = NoteeVariableTextFieldDefaults.colors()
+            )
+
+
+        }
+
+        // What the field says of how it is written, as a word its value leaves out
+        uiState.warnings.forEach { warning ->
+            Text(
+                modifier = Modifier.padding(horizontal = BigPadding),
+                text = stringResource(warning.text, *warning.args.toTypedArray()),
+                style = NoteeStyle().copy(
+                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    fontSize = SmallTextSize,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Normal
                 )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(BigPadding),
-            singleLine = true,
-            colors = NoteeVariableTextFieldDefaults.colors()
-        )
-
+            )
+        }
 
     }
-
 
 }
