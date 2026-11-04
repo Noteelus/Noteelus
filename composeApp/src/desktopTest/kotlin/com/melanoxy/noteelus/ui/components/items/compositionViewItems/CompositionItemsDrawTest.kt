@@ -424,7 +424,7 @@ class CompositionItemsDrawTest {
             ),
             CompositionItem.Variable(
                 key = "directive 4", uiState = NoteeVariableUiState(
-                    editType = "edit", inputType = "str", onValueChange = {}, name = "nom", label = "Nom", value = "Jean",
+                    editType = "edit", inputType = "str", onValueChange = {}, name = "nom", label = AnnotatedString("Nom"), value = "Jean",
                     warnings = listOf(NoteeVariableWarning(Res.string.composition_warning_word_ignored, listOf("Paul", "Jean Paul")))
                 )
             ),

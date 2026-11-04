@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
+import androidx.compose.ui.text.AnnotatedString
 import org.jetbrains.compose.resources.StringResource
 
 data class NoteeVariableUiState (
@@ -7,7 +8,7 @@ data class NoteeVariableUiState (
     val inputType: String, // todo to InputType enum later
     val onValueChange: (String) -> Unit,
     val name: String,
-    val label: String,
+    val label: AnnotatedString, // read for its marks, as a paragraph is
     val value: String, // put initial value here
     val warnings: List<NoteeVariableWarning> = emptyList(),
     // Whether the field writes this text into the note: a number field takes no letter

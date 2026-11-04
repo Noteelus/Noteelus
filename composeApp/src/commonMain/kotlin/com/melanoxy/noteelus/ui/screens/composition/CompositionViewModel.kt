@@ -372,7 +372,7 @@ class CompositionViewModel(
                 },
                 accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
-                label = field.label,
+                label = noteeStyledText(field.label),
                 value = field.value.text,
                 // {nom=Jean Paul} is Jean, then a flag Paul
                 warnings = if (field.ignoredWords.isEmpty()) emptyList() else listOf(

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
@@ -685,6 +686,16 @@ class RenderedPaneTest {
         typeAndWaitFor("# T\n::var[A]{a=1}", "title BIG_TITLE 'T'", "variable edit-num 'A' a=1")
 
         assertEquals(keyWhileTyped, keys[1])
+    }
+
+    // As 4.10 says, the label is inline content: its marks are styles, and a \ shows the mark after it
+    @Test
+    fun theLabelOfAFieldIsReadForItsMarks() = runBlocking {
+        openNote("::var[**Budget** (€)]{budget=80}\n::var[a\\]b]{x=1}")
+
+        assertPaneShows("variable edit-num 'Budget (€)' budget=80", "variable edit-num 'a]b' x=1")
+        val label = app.renderedItems.filterIsInstance<CompositionItem.Variable>().first().uiState.label
+        assertEquals(listOf(0 to 6), label.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }.map { it.start to it.end })
     }
 
     @Test
