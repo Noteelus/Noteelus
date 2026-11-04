@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -23,13 +26,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.ui.theme.BigElevation
@@ -61,6 +72,18 @@ fun NoteeDialogBox(
     additionalContent: (@Composable () -> Unit)?
 ) {
 
+    // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
+    // the dialog keeps to the room left between the bars and the keyboard, which an empty box
+    // padded like the screen behind measures
+    val density = LocalDensity.current
+    var roomLeft by remember { mutableStateOf(Dp.Infinity) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .onSizeChanged { roomLeft = with(density) { it.height.toDp() } }
+    )
+
     Dialog(
         onDismissRequest = { onDismissRequest() },
     ) {
@@ -68,7 +91,7 @@ fun NoteeDialogBox(
         Card(
             modifier = Modifier
                 .wrapContentHeight()
-                .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.9f)
+                .heightIn(max = min(LocalAppConfiguration.current.screenHeightInDp * 0.9f, roomLeft))
                 .width(LocalAppConfiguration.current.screenWidthInDp * 0.8f),
             shape = RoundedCornerShape(CornerShapeInSize),
             elevation = CardDefaults.cardElevation(
@@ -87,48 +110,57 @@ fun NoteeDialogBox(
                 verticalArrangement = Arrangement.Center
             ) {
 
-                // Top Icon (if provided)
-                topCenterImageVector?.let { imageVector ->
-                    Icon(
-                        imageVector = imageVector,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(BigIconSize)
-                            .padding(bottom = MediumPadding),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                // Short of room, what the buttons are about scrolls and the buttons stay in sight
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
 
-                // Dialog Title
-                dialogTitleResourceId?.let { titleResource ->
-                    Text(
-                        text = stringResource(titleResource),
-                        style = NoteeStyle().copy(
-                            fontSize = BigTextSize,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = MediumPadding)
-                    )
-                }
+                    // Top Icon (if provided)
+                    topCenterImageVector?.let { imageVector ->
+                        Icon(
+                            imageVector = imageVector,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(BigIconSize)
+                                .padding(bottom = MediumPadding),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
 
-                // Dialog Text
-                dialogTextResourceId?.let { textResource ->
-                    Text(
-                        text = stringResource(textResource, dialogTextArgument ?: ""),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = MediumPadding)
-                    )
-                }
+                    // Dialog Title
+                    dialogTitleResourceId?.let { titleResource ->
+                        Text(
+                            text = stringResource(titleResource),
+                            style = NoteeStyle().copy(
+                                fontSize = BigTextSize,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = MediumPadding)
+                        )
+                    }
 
-                // Additional Content
-                additionalContent?.let { content ->
-                    Box(
-                        modifier = Modifier
-                            .padding(vertical = DefaultPadding)
-                            .fillMaxWidth()
-                    ) {
-                        content()
+                    // Dialog Text
+                    dialogTextResourceId?.let { textResource ->
+                        Text(
+                            text = stringResource(textResource, dialogTextArgument ?: ""),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = MediumPadding)
+                        )
+                    }
+
+                    // Additional Content
+                    additionalContent?.let { content ->
+                        Box(
+                            modifier = Modifier
+                                .padding(vertical = DefaultPadding)
+                                .fillMaxWidth()
+                        ) {
+                            content()
+                        }
                     }
                 }
 
