@@ -804,7 +804,7 @@ class RenderedPaneTest {
 
     @Test
     fun aParagraphShowsItsMarksAsStyles() = runBlocking {
-        openNote("**Bold**, *italic*, ~~gone~~, `code`, <red::hot> and [the doc](https://example.com/doc)")
+        openNote("**Bold**, *italic*, ~~gone~~, `code`, :red[hot] and [the doc](https://example.com/doc)")
 
         assertPaneShows("text 'Bold, italic, gone, code, hot and the doc'")
         val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
@@ -823,7 +823,7 @@ class RenderedPaneTest {
 
     @Test
     fun aTitleAndAQuoteShowTheirMarksAsStyles() = runBlocking {
-        openNote("# Hi *there*\n> a <blue::cold> quote")
+        openNote("# Hi *there*\n> a :blue[cold] quote")
 
         assertPaneShows("title BIG_TITLE 'Hi there'", "quote 'a cold quote'")
         assertEquals(listOf("'there' style Italic"), app.renderedItems.filterIsInstance<CompositionItem.Title>().single().uiState.title.styles())

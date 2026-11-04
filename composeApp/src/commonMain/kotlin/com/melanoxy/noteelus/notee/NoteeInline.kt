@@ -25,15 +25,24 @@ sealed class NoteeSpan {
     // `code`
     data class Code(override val start: Int, override val end: Int) : NoteeSpan()
 
-    // <red::text>
+    // :red[text], :green[text] or :blue[text]
     data class Colored(override val start: Int, override val end: Int, val color: NoteeColor) : NoteeSpan()
+
+    // :hl[text]
+    data class Highlight(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // :u[text]
+    data class Underline(override val start: Int, override val end: Int) : NoteeSpan()
+
+    // :name[text] of a name Notee 1 does not know, as a newer version of Notee writes one: its text
+    data class UnknownDirective(override val start: Int, override val end: Int, val name: String) : NoteeSpan()
 
     // [label](https://...) or a bare https://...
     data class Link(override val start: Int, override val end: Int, val url: String) : NoteeSpan()
 
 }
 
-// The colours of <red::text>, the ones the toolbar offers
+// The colours of :red[text], :green[text] and :blue[text], the ones the toolbar offers
 enum class NoteeColor(val code: String) {
     Red("red"),
     Green("green"),
@@ -66,14 +75,19 @@ private const val NOT_AT_THE_END_OF_AN_ADDRESS = "?!.,:*_~;»”’'\""
 // What java.net.URI, which opens a link on desktop, takes in no path, query or fragment
 private const val NOT_IN_A_URI_PATH = "\"<>\\^`{|}[]"
 
+// How many labels deep a label is read at most, as the one of :blue[…] in :red[:blue[…]]: deeper,
+// the label and its directive are text. Each label is read one step deeper, and the thread of a phone
+// has little room for that
+private const val MAX_LABEL_DEPTH = 8
+
 // Reads one line, without its line break, into what is shown and its styles.
 //
-// First a pre-pass finds, once for the whole line, its escapes, its code and the brackets that close
-// each other. Then each scope is read on its own: the line, and the text inside each link or colour.
-// A scope finds what starts in it, pairs its marks of bold, italic and strike, and is then written.
-// What a link, a colour, an address or code holds is not part of the scope around it, so a mark in
-// it pairs with none outside it. Plain loops, and a table lookup where a search would be: a line of
-// any length is read in a time that grows with its length
+// First a pre-pass finds, once for the whole line, its escapes, its code and the brackets and braces
+// that close each other. Then each scope is read on its own: the line, and the label of each link or
+// directive. A scope finds what starts in it, pairs its marks of bold, italic and strike, and is then
+// written. What a link, a directive, an address or code holds is not part of the scope around it, so
+// a mark in it pairs with none outside it. Plain loops, and a table lookup where a search would be: a
+// line of any length is read in a time that grows with its length
 private class NoteeLineReader(
     private val line: String,
     private val shown: StringBuilder,
@@ -86,16 +100,13 @@ private class NoteeLineReader(
     // Where the code that opens at an offset ends, just after its closing backticks, or -1
     private val codeEnd = IntArray(line.length) { -1 }
 
-    // Where the [ or the ( at an offset is closed, or -1
+    // Where the [, the ( or the { at an offset is closed, or -1
     private val closer = IntArray(line.length) { -1 }
 
-    // Where the first > at an offset or after it is, or the length of the line
-    private val nextGreaterThan by lazy {
-        IntArray(line.length + 1).also { next ->
-            next[line.length] = line.length
-            for (at in line.length - 1 downTo 0) next[at] = if (line[at] == '>') at else next[at + 1]
-        }
-    }
+    // From where on the line no string of each kind closes, once a search found none: no other search
+    // is needed then
+    private var noQuoteFrom = Int.MAX_VALUE
+    private var noGuillemetFrom = Int.MAX_VALUE
 
     // What starts at an offset, found when the scope it is in is read
     private val constructs = HashMap<Int, Construct>()
@@ -110,8 +121,9 @@ private class NoteeLineReader(
 
     fun read() {
         findEscapesAndCode()
+        pairBraces()
         pairBrackets()
-        readScope(0, line.length, canLink = true)
+        readScope(0, line.length, depth = 0, canLink = true)
         styles.sortedBy { it.first }.forEach { spans += it.second }
     }
 
@@ -172,7 +184,41 @@ private class NoteeLineReader(
         return firstOrNull()
     }
 
-    // Pairs each [ with the ] that closes it, and each ( with its ), outside code and escapes
+    // Pairs each { with the } that closes it, outside code and escapes. While a { is open, a string is
+    // skipped whole, so that a } inside it closes nothing: {t="a}b"}
+    private fun pairBraces() {
+        val braces = ArrayList<Int>()
+        var at = 0
+        while (at < line.length) {
+            at = when {
+                isEscape[at] -> at + 2
+                codeEnd[at] >= 0 -> codeEnd[at]
+                line[at] == '{' -> {
+                    braces += at
+                    at + 1
+                }
+                line[at] == '}' -> {
+                    braces.removeLastOrNull()?.let { closer[it] = at }
+                    at + 1
+                }
+                braces.isNotEmpty() && line[at] in NOTEE_OPENING_QUOTES -> stringEnd(at) ?: (at + 1)
+                else -> at + 1
+            }
+        }
+    }
+
+    // Just after the string that opens at at, or null when the line never closes it
+    private fun stringEnd(at: Int): Int? {
+        val isGuillemet = line[at] == '«'
+        if (at >= if (isGuillemet) noGuillemetFrom else noQuoteFrom) return null
+        return readNoteeString(line, at)?.second ?: run {
+            if (isGuillemet) noGuillemetFrom = at else noQuoteFrom = at
+            null
+        }
+    }
+
+    // Pairs each [ with the ] that closes it, and each ( with its ), outside code and escapes, and
+    // outside the {attributes} just after a ], whose strings may hold any bracket
     private fun pairBrackets() {
         val brackets = ArrayList<Int>()
         val parentheses = ArrayList<Int>()
@@ -181,6 +227,7 @@ private class NoteeLineReader(
             when {
                 isEscape[at] -> at += 2
                 codeEnd[at] >= 0 -> at = codeEnd[at]
+                line[at] == '{' && closer[at] >= 0 && line.getOrNull(at - 1) == ']' -> at = closer[at] + 1
                 else -> {
                     when (line[at]) {
                         '[' -> brackets += at
@@ -202,18 +249,19 @@ private class NoteeLineReader(
         class Escape(end: Int) : Construct(end)
         class Code(end: Int, val from: Int, val to: Int) : Construct(end)
         class Link(end: Int, val labelFrom: Int, val labelTo: Int, val address: String) : Construct(end)
-        class Color(end: Int, val from: Int, val to: Int, val color: NoteeColor) : Construct(end)
+        class Directive(end: Int, val name: String, val labelFrom: Int, val labelTo: Int) : Construct(end)
         // A bare address, shown as typed
         class Address(end: Int, val address: String) : Construct(end)
         class Arrow(end: Int) : Construct(end)
     }
 
-    // Reads from until to: what starts in it, then its marks, then what it shows
-    private fun readScope(from: Int, to: Int, canLink: Boolean) {
+    // Reads from until to, a scope inside depth labels: what starts in it, then its marks, then what it
+    // shows
+    private fun readScope(from: Int, to: Int, depth: Int, canLink: Boolean) {
         val runs = mutableListOf<Int>()
         var at = from
         while (at < to) {
-            val construct = constructAt(at, to, canLink)
+            val construct = constructAt(at, to, depth, canLink)
             when {
                 construct != null -> {
                     constructs[at] = construct
@@ -227,22 +275,22 @@ private class NoteeLineReader(
             }
         }
         pairMarks(runs, to)
-        write(from, to, canLink)
+        write(from, to, depth, canLink)
     }
 
     // What starts at at and ends before to, or null when nothing does. A link holds no other link
-    private fun constructAt(at: Int, to: Int, canLink: Boolean): Construct? = when {
+    private fun constructAt(at: Int, to: Int, depth: Int, canLink: Boolean): Construct? = when {
         isEscape[at] -> Construct.Escape(at + 2)
         codeEnd[at] >= 0 -> Construct.Code(codeEnd[at], at + runLength(at), codeEnd[at] - runLength(at))
-        line[at] == '<' -> colorAt(at, to)
-        line[at] == '[' && canLink -> linkAt(at, to)
+        line[at] == ':' && depth < MAX_LABEL_DEPTH -> directiveAt(at, to)
+        line[at] == '[' && canLink && depth < MAX_LABEL_DEPTH -> linkAt(at, to)
         (line[at] == 'h' || line[at] == 'H') && canLink -> addressAt(at, to)
         line[at] == '-' -> arrowAt(at, to)
         else -> null
     }
 
     // Writes from until to into what is shown, each mark and each construct into its style
-    private fun write(from: Int, to: Int, canLink: Boolean) {
+    private fun write(from: Int, to: Int, depth: Int, canLink: Boolean) {
         var at = from
         while (at < to) {
             val mark = marks[at]
@@ -253,7 +301,7 @@ private class NoteeLineReader(
                     mark.end
                 }
                 construct != null -> {
-                    write(at, construct, canLink)
+                    write(at, construct, depth, canLink)
                     construct.end
                 }
                 else -> {
@@ -264,15 +312,15 @@ private class NoteeLineReader(
         }
     }
 
-    private fun write(at: Int, construct: Construct, canLink: Boolean) {
+    private fun write(at: Int, construct: Construct, depth: Int, canLink: Boolean) {
         when (construct) {
             is Construct.Escape -> shown.append(line[at + 1])
             is Construct.Code -> styled(NoteeSpan::Code) { shown.append(line, construct.from, construct.to) }
             is Construct.Link -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
-                readScope(construct.labelFrom, construct.labelTo, canLink = false)
+                readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink = false)
             }
-            is Construct.Color -> styled({ start, end -> NoteeSpan.Colored(start, end, construct.color) }) {
-                readScope(construct.from, construct.to, canLink)
+            is Construct.Directive -> styled(spanOf(construct.name)) {
+                readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink)
             }
             is Construct.Address -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
                 shown.append(line, at, construct.end)
@@ -406,19 +454,41 @@ private class NoteeLineReader(
         closing.closed += count
     }
 
-    // ---- COLOURS ----
+    // ---- DIRECTIVES ----
 
-    // <red::text>, in one of the colours of the toolbar
-    private fun colorAt(at: Int, to: Int): Construct.Color? {
-        var nameEnd = at + 1
-        while (nameEnd < to && line[nameEnd].isLetter()) nameEnd++
-        val name = line.substring(at + 1, nameEnd)
-        val color = NoteeColor.entries.firstOrNull { it.code.equals(name, ignoreCase = true) } ?: return null
-        if (nameEnd + 2 > to || !line.startsWith("::", nameEnd)) return null
+    // :name[label]{attributes} inside a line, as :red[mot]. The : starts the line or follows a
+    // character that is no letter, digit, : or \, a name follows it at once, and a [ the name, so that
+    // 10:30, Note:red[x], :smile: and a::b[1] stay as typed. The label holds what a line holds
+    private fun directiveAt(at: Int, to: Int): Construct.Directive? {
+        val before = line.getOrNull(at - 1)
+        if (before != null && (before.isLetterOrDigit() || before == ':' || before == '\\')) return null
+        // The name: letters of ASCII, digits, - and _, from a letter to a letter or a digit
+        var open = at + 1
+        while (open < to && (line[open].isAsciiLetter() || line[open] in '0'..'9' || line[open] == '-' || line[open] == '_')) open++
+        val isAName = open > at + 1 && line[at + 1].isAsciiLetter() && line[open - 1] != '-' && line[open - 1] != '_'
+        if (!isAName || open == to || line[open] != '[' || closer[open] !in open + 2 until to) return null
 
-        val from = nameEnd + 2
-        val closing = nextGreaterThan[from].takeIf { it in from + 1 until to } ?: return null
-        return Construct.Color(closing + 1, from, closing, color)
+        val close = closer[open]
+        return Construct.Directive(attributesEnd(close + 1, to) ?: (close + 1), line.substring(at + 1, open).lowercase(), open + 1, close)
+    }
+
+    // Just after the {attributes} that open at at, or null when none read there. Notee 1 defines none
+    // inside a line, so they are kept in the note and not shown
+    private fun attributesEnd(at: Int, to: Int): Int? {
+        if (at >= to || line[at] != '{' || closer[at] !in at + 1 until to) return null
+        return (closer[at] + 1).takeIf { isNoteeAttributes(line, at, it) }
+    }
+
+    // The style of a directive by its name. One Notee 1 does not know shows its label, as one of a newer
+    // version of Notee
+    private fun spanOf(name: String): (start: Int, end: Int) -> NoteeSpan {
+        val color = NoteeColor.entries.firstOrNull { it.code == name }
+        return when {
+            color != null -> { start, end -> NoteeSpan.Colored(start, end, color) }
+            name == "hl" -> NoteeSpan::Highlight
+            name == "u" -> NoteeSpan::Underline
+            else -> { start, end -> NoteeSpan.UnknownDirective(start, end, name) }
+        }
     }
 
     // ---- LINKS ----

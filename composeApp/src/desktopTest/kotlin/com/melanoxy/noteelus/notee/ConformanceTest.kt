@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.notee
 
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -9,6 +10,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
@@ -37,9 +39,7 @@ private val STILL_TO_BUILD = setOf(
     // Quotes and callouts
     55, 56, 57,
     // Inline
-    77, 79, 80, 89,
-    // Pre-v1 forms, not read
-    179,
+    89,
 )
 
 // The texts the spec gives the pane, in French
@@ -610,7 +610,8 @@ class ConformanceTest {
             getLinkAnnotations(0, length).map { range ->
                 val link = range.item
                 Mark(range.start, range.end, if (link is LinkAnnotation.Url) "L(${link.url})" else "L?")
-            }
+            } +
+            getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, length).map { Mark(it.start, it.end, "dotted") }
 
         val shown = StringBuilder()
         val open = ArrayDeque<Mark>()
@@ -637,6 +638,7 @@ class ConformanceTest {
 
     private fun SpanStyle.shown(): String = when {
         fontFamily == FontFamily.Monospace -> "C"
+        background.isSpecified -> "hl"
         fontWeight == FontWeight.Bold -> "B"
         fontStyle == FontStyle.Italic -> "I"
         textDecoration == TextDecoration.LineThrough -> "S"

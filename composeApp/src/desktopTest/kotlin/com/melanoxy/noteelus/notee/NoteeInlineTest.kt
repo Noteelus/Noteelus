@@ -19,6 +19,9 @@ class NoteeInlineTest {
             is NoteeSpan.Strike -> "s"
             is NoteeSpan.Code -> "code"
             is NoteeSpan.Colored -> color.code
+            is NoteeSpan.Highlight -> "hl"
+            is NoteeSpan.Underline -> "u"
+            is NoteeSpan.UnknownDirective -> "dotted"
             is NoteeSpan.Link -> "link"
         }
         fun NoteeSpan.opening() = if (this is NoteeSpan.Link) "<link $url>" else "<${name()}>"
@@ -192,7 +195,7 @@ class NoteeInlineTest {
 
     @Test
     fun nothingInsideCodeIsRead() {
-        assertShows("`**a** <red::b> https://x.org`", "<code>**a** <red::b> https://x.org</code>")
+        assertShows("`**a** :red[b] https://x.org`", "<code>**a** :red[b] https://x.org</code>")
     }
 
     @Test
@@ -222,26 +225,95 @@ class NoteeInlineTest {
         assertPlain("a\\b", "C:\\dir", "a\\", "\\é")
     }
 
-    // ---- COLOURS ----
+    // ---- DIRECTIVES INSIDE A LINE ----
 
     @Test
-    fun aColourTagColoursItsText() {
-        assertShows("<red::hot> <green::ok> <blue::cold>", "<red>hot</red> <green>ok</green> <blue>cold</blue>")
+    fun aColourColoursItsText() {
+        assertShows(":red[hot] :green[ok] :blue[cold]", "<red>hot</red> <green>ok</green> <blue>cold</blue>")
     }
 
     @Test
-    fun aColourNameMayHaveCapitals() {
-        assertShows("<Red::hot>", "<red>hot</red>")
+    fun aHighlightAndAnUnderline() {
+        assertShows(":hl[à lire] et :u[important]", "<hl>à lire</hl> et <u>important</u>")
+    }
+
+    // As every name of Notee 1, the name of a directive ignores case
+    @Test
+    fun theNameOfADirectiveMayHaveCapitals() {
+        assertShows(":Red[hot] :HL[x]", "<red>hot</red> <hl>x</hl>")
     }
 
     @Test
-    fun anUnknownOrEmptyOrUnclosedColourStaysText() {
-        assertPlain("<pink::x>", "<red::>", "<red::a", "<red:a>", "a < b > c", "<red::a\n\nb>")
+    fun theLabelOfADirectiveHoldsMarksLinksAndOtherDirectives() {
+        assertShows(":red[**gras** :blue[bleu]]", "<red><b>gras</b> <blue>bleu</blue></red>")
+        assertShows(
+            ":red[voir [le site](https://x.org) et https://y.org]",
+            "<red>voir <link https://x.org>le site</link> et <link https://y.org>https://y.org</link></red>"
+        )
+        assertShows(":red[a [b] c]", "<red>a [b] c</red>")
+        assertShows("[:red[a]](https://x.org)", "<link https://x.org><red>a</red></link>")
+    }
+
+    // A directive is read on its own: a mark inside its label closes nothing outside it, and the marks
+    // around it still pair
+    @Test
+    fun aMarkInsideADirectiveLeavesTheMarksAroundItAlone() {
+        assertShows("*a :red[*b] c*", "<i>a <red>*b</red> c</i>")
+        assertShows("~~a :blue[~~b] c~~", "<s>a <blue>~~b</blue> c</s>")
+        assertShows("**a :green[**b**] c**", "<b>a <green><b>b</b></green> c</b>")
+        assertShows(":red[*a] b*", "<red>*a</red> b*")
+    }
+
+    // As one a newer version of Notee writes
+    @Test
+    fun aDirectiveOfANameNoteeDoesNotKnowShowsItsLabel() {
+        assertShows(":foo[texte]", "<dotted>texte</dotted>")
+        assertShows(":var[x] :notee[*y*]", "<dotted>x</dotted> <dotted><i>y</i></dotted>")
+    }
+
+    // A : opens a directive at the start of the line or after a character that is no letter, digit, :
+    // or \, a name follows it at once, a [ the name, and the line closes that [
+    @Test
+    fun aColonThatOpensNoDirectiveStaysAsTyped() {
+        assertPlain("Note:red[x]", "10:30", ":smile:", "a::b[1]", ":-)", "::red[x]", "é:red[x]", "1:red[x]")
+        assertPlain(":red [x]", ":red-[x]", ":red_[x]", ":1a[x]", ":été[x]", ":red[x", ":red[]")
+        assertShows("(:red[x]) :red[y]", "(<red>x</red>) <red>y</red>")
+        assertShows("\\:red[x]", ":red[x]")
+    }
+
+    // <red::…> was the colour of before Notee 1. It means nothing now, and neither does a <
+    @Test
+    fun anAngleBracketMeansNothing() {
+        assertPlain("<red::urgent>", "à finir <red::avant midi> vite", "<Red::hot>", "Map<K::V>", "a < b > c")
+    }
+
+    // Notee 1 defines none, so they are kept in the note and not shown. Braces that do not read as
+    // attributes stay as typed after the directive
+    @Test
+    fun theAttributesOfADirectiveAreNotShown() {
+        assertShows(":red[x]{.big} y", "<red>x</red> y")
+        assertShows(":red[x]{a=1 b=\"} ]\"}", "<red>x</red>")
+        assertShows(":red[:blue[x]{t=\"]\"} y]", "<red><blue>x</blue> y</red>")
+        assertShows(":red[x]{a, b} c", "<red>x</red>{a, b} c")
+        assertShows(":red[x] {a=1}", "<red>x</red> {a=1}")
+        assertShows(":red[x]{a=1", "<red>x</red>{a=1")
     }
 
     @Test
-    fun marksInsideAColour() {
-        assertShows("<red::**a** b>", "<red><b>a</b> b</red>")
+    fun labelsInsideLabelsAsDeepAsTheTextGoesAreReadWithoutOverflowing() {
+        val text = ":red[".repeat(3_000) + "x" + "]".repeat(3_000)
+
+        val inline = readWithinASecond(text)
+
+        assertEquals(8, inline.spans.size, "Labels are read 8 deep, and the ones inside them are text")
+        assertEquals(":red[".repeat(2_992) + "x" + "]".repeat(2_992), inline.text)
+    }
+
+    @Test
+    fun manyAttributesWhoseStringNeverClosesAreReadQuickly() {
+        val text = ":a[b]{c=«".repeat(50_000)
+
+        assertEquals(50_000, readWithinASecond(text).spans.size)
     }
 
     // ---- LINKS ----
@@ -408,14 +480,14 @@ class NoteeInlineTest {
     // ---- THE REST ----
 
     @Test
-    fun aTagInsideAParagraphStaysAsTyped() {
-        assertPlain("@var-edit-str{\"a_b\";x=\"*\"} more")
+    fun aFieldInsideAParagraphStaysAsTyped() {
+        assertPlain("::var-edit-str[a_b]{x=\"*\"} more")
     }
 
     @Test
     fun anyTextGivesStylesInsideWhatIsShownAndNoneOverABlankLine() {
         val pieces = listOf(
-            "*", "**", "***", "_", "~~", "`", "``", " ", "a", "1", "(", ")", "\n", "\n \n", "<red::", ">", "[", "]", "\\",
+            "*", "**", "***", "_", "~~", "`", "``", " ", "a", "1", "(", ")", "\n", "\n \n", ":red[", ":foo[", "{", "}", "\"", "«", "[", "]", "\\",
             "(https://x.org)", "https://y.org", "-> "
         )
         val blankLine = """\n[ \t\r]*\n""".toRegex()
@@ -435,7 +507,7 @@ class NoteeInlineTest {
     @Test
     fun aLongLineOfMarksThatNeverCloseStaysText() {
         // Each mark has a space before the next one, so none of them can close another
-        val text = "*a _b **c ~~d [e <red::f ".repeat(4_000)
+        val text = "*a _b **c ~~d [e :red[f {g «h ".repeat(4_000)
 
         val start = System.nanoTime()
         val inline = parseNoteeInline(text)

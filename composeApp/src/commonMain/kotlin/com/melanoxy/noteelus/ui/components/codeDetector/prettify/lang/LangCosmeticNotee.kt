@@ -88,11 +88,5 @@ class LangCosmeticNotee : Lang() {
             Regex("\\b\\d+(?:\\.\\d+)?\\b")
         )
 
-        // xml style tag
-        fallthroughStylePatterns.new(
-            Prettify.PR_PUNCTUATION,
-            Regex("<[^>]*>")
-         )
-
     }
 }

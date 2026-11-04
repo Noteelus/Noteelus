@@ -304,4 +304,4 @@ internal fun readNoteeString(text: String, start: Int, end: Int = text.length): 
     return null
 }
 
-private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+internal fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
