@@ -36,6 +36,12 @@ class FileNameTest {
         assertEquals("a . b", fileName(" a . b ."))
     }
 
+    // « é » typed on a phone is one character, a name from the Mac may have « e » then the accent
+    @Test
+    fun anAccentIsWrittenAsOneCharacterWithItsLetter() {
+        assertEquals("Caf\u00E9 cr\u00E8me", fileName("Cafe\u0301 cre\u0300me"))
+    }
+
     @Test
     fun aTitleWithNothingLeftIsUntitled() {
         assertEquals("Sans titre", fileName(""))
@@ -111,6 +117,17 @@ class FileNameTest {
         assertEquals(
             listOf("Note", "note (2)", "NOTE (3)", "Été", "éTÉ (2)"),
             listOf("Note", "note", "NOTE", "Été", "éTÉ").map { names.next(it) }
+        )
+    }
+
+    // The Mac takes « é » and « e » then the accent for one name, as it does for « É »
+    @Test
+    fun twinsAreFoundWhateverWayTheirAccentsAreWritten() {
+        val names = UniqueFileNames("Sans titre")
+
+        assertEquals(
+            listOf("Caf\u00E9", "Caf\u00E9 (2)", "CAF\u00C9 (3)"),
+            listOf("Caf\u00E9", "Cafe\u0301", "CAFE\u0301").map { names.next(it) }
         )
     }
 
