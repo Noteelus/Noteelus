@@ -28,6 +28,8 @@ class EditorSearchTest {
         app.waitForEditorText(text)
     }
 
+    // The counter follows a note a moment after the editor opens it, and shows '' until then:
+    // a test waits for a count first, for a later '' to come from the note
     private suspend fun waitForCounter(counter: String) {
         app.waitUntil("the counter shows '$counter', it shows '${app.searchCounter}'") {
             app.searchCounter == counter
@@ -51,6 +53,8 @@ class EditorSearchTest {
     @Test
     fun theArrowsDoNothingWithoutAMatch() = runBlocking {
         openNote("some text")
+        app.ui { app.search("some") }
+        waitForCounter("1/1")
         app.ui { app.search("nothing like it") }
 
         app.ui {
@@ -446,6 +450,7 @@ class EditorSearchTest {
     fun aReplaceThatLeavesNoMatchKeepsTheCursorAfterTheReplacement() = runBlocking {
         openNote("bar foo")
         app.ui { app.search("foo") }
+        waitForCounter("1/1")
 
         app.ui {
             app.replaceBy("QQ")
@@ -653,6 +658,7 @@ class EditorSearchTest {
     fun theArrowsWorkAfterAReplaceAll() = runBlocking {
         openNote("foo foo")
         app.ui { app.search("foo") }
+        waitForCounter("1/2")
         app.ui {
             app.replaceBy("QQ")
             app.clickReplaceAll()
