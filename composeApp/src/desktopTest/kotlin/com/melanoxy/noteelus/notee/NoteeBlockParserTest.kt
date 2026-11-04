@@ -158,8 +158,15 @@ class NoteeBlockParserTest {
     // ---- QUOTES ----
 
     @Test
-    fun linesThatStartWithAPipeOrAnArrowAreOneQuote() {
-        assertParts("| a\n> b\n|c", "quote 'a\nb\nc'")
+    fun linesThatStartWithAnArrowAreOneQuote() {
+        assertParts("> a\n> b\n>c", "quote 'a\nb\nc'")
+    }
+
+    // > is the only mark of a quote, as in markdown: a | line is text unless it makes a table
+    @Test
+    fun aPipeLineIsNoQuote() {
+        assertParts("| a", "paragraph '| a'")
+        assertParts("| Ne jamais faire les courses le ventre vide.", "paragraph '| Ne jamais faire les courses le ventre vide.'")
     }
 
     @Test
@@ -169,19 +176,22 @@ class NoteeBlockParserTest {
 
     @Test
     fun aQuoteEndsAtALineWithoutItsMark() {
-        assertParts("| a\nb\n\n> c", "quote 'a'", "paragraph 'b'", "blank", "quote 'c'")
+        assertParts("> a\nb\n\n> c", "quote 'a'", "paragraph 'b'", "blank", "quote 'c'")
+        assertParts("> a\n| b", "quote 'a'", "paragraph '| b'")
     }
 
     @Test
-    fun aQuoteInterruptsAParagraph() {
-        assertParts("a\n| b", "paragraph 'a'", "quote 'b'")
+    fun aQuoteInterruptsAParagraphAndAPipeLineDoesNot() {
+        assertParts("a\n> b", "paragraph 'a'", "quote 'b'")
+        assertParts("a\n| b", "paragraph 'a\n| b'")
     }
 
-    // Dashes without a | are no |---| line: they end the quote with a divider, as in the owner's notes
+    // Dashes without a | are no |---| line: they are a divider
     @Test
     fun dashesUnderAQuoteAreADividerNotATable() {
-        assertParts("| Ne jamais faire les courses le ventre vide.\n---", "quote 'Ne jamais faire les courses le ventre vide.'", "divider")
-        assertParts("> a\n| b\n:---:", "quote 'a\nb'", "paragraph ':---:'")
+        assertParts("> Ne jamais faire les courses le ventre vide.\n---", "quote 'Ne jamais faire les courses le ventre vide.'", "divider")
+        assertParts("| Ne jamais faire les courses le ventre vide.\n---", "paragraph '| Ne jamais faire les courses le ventre vide.'", "divider")
+        assertParts("> a\n| b\n:---:", "quote 'a'", "paragraph '| b\n:---:'")
     }
 
     // ---- TABLES ----
@@ -197,12 +207,17 @@ class NoteeBlockParserTest {
 
     @Test
     fun aQuoteStopsWhereATableStarts() {
-        assertParts("| a\n| b\n|---|", "quote 'a'", "table '| b\n|---|'")
+        assertParts("> a\n| b\n|---|", "quote 'a'", "table '| b\n|---|'")
     }
 
     @Test
-    fun aDelimiterRowWithoutAHeaderIsAQuote() {
-        assertParts("|---|", "quote '---|'")
+    fun aTableInterruptsAParagraph() {
+        assertParts("a\n| b |\n|---|", "paragraph 'a'", "table '| b |\n|---|'")
+    }
+
+    @Test
+    fun aDelimiterRowWithoutAHeaderIsText() {
+        assertParts("|---|", "paragraph '|---|'")
     }
 
     // ---- TAGS ----
@@ -579,7 +594,7 @@ class NoteeBlockParserTest {
             "",
             "@var-edit-str{\"Budget (€)\";budget=\"80\"}",
             "@graph-xy{\"Temps\";\"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}",
-            "| Ne jamais faire les courses le ventre vide.",
+            "> Ne jamais faire les courses le ventre vide.",
             "> Une autre ligne de la citation",
             "---",
             "| Article | Qte |",
@@ -684,8 +699,8 @@ class NoteeBlockParserTest {
     }
 
     @Test
-    fun theSameNoteGivesTheSamePartsAsThePrettifyCheckDid() {
-        val text = "# Title\n$TAG\n| quote\nplain /a/path 12\n--- end\n"
+    fun aNoteOfSeveralPartsIsCutAtTheStartOfTheirLines() {
+        val text = "# Title\n$TAG\n> quote\nplain /a/path 12\n--- end\n"
 
         assertParts(
             text,
