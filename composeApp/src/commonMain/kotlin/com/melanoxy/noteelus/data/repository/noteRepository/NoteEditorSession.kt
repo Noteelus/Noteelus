@@ -154,6 +154,21 @@ class NoteEditorSession(
         }
     }
 
+    // ---- IMPORT ----
+
+    // Each pair, a title and its text, becomes a new note of the folder, and the last one opens.
+    // false for a folder deleted since the import began, which gets nothing: its notes are hidden
+    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean {
+        return inOrder {
+            val folderIsThere = folderDao.getFolderById(folderId).first() != null
+            if (folderIsThere) {
+                val imported = notes.map { (title, text) -> insertNote(folderId, text, title) }
+                imported.lastOrNull()?.let { save(swapTo(folderId, it)) }
+            }
+            folderIsThere
+        }
+    }
+
     // ---- DELETE ----
 
     // Unsaved text of a deleted note goes with it: it is never saved, so no save can bring it back
@@ -252,10 +267,10 @@ class NoteEditorSession(
             ?: folderDao.upsert(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
-    private suspend fun insertNote(folderId: Long, content: String): NoteEntity {
+    private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
         val note = NoteEntity(
             folderId = folderId,
-            title = "Notee ${notesOf(folderId).size + 1}",
+            title = title ?: "Notee ${notesOf(folderId).size + 1}",
             content = content,
         )
         return note.copy(id = noteDao.upsert(note))

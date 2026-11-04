@@ -31,6 +31,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.fileKit.InitFileKit
 import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
@@ -88,6 +89,9 @@ fun NoteeMainScreen(
     LaunchedEffect(isFullScreen) {
         if (isFullScreen) focusManager.clearFocus()
     }
+
+    // The save dialog of Télécharger needs it on Android, whichever pane is shown
+    InitFileKit()
 
     Box(modifier = Modifier.fillMaxSize()) {
 

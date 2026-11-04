@@ -7,7 +7,17 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.data.services.FileSaver
+import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.UniqueFileNames
+import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.data.services.fileNameFor
+import com.melanoxy.noteelus.data.services.noteTextOf
+import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -45,13 +55,16 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -86,14 +99,29 @@ import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folde
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
+import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_coming_soon
+import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
+import noteelus.composeapp.generated.resources.snackbar_files_not_imported
+import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
+import noteelus.composeapp.generated.resources.snackbar_folder_empty
+import noteelus.composeapp.generated.resources.snackbar_import_failed
+import noteelus.composeapp.generated.resources.snackbar_import_folder_deleted
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import noteelus.composeapp.generated.resources.snackbar_note_copied
+import noteelus.composeapp.generated.resources.snackbar_note_downloaded
+import noteelus.composeapp.generated.resources.snackbar_note_empty
+import noteelus.composeapp.generated.resources.snackbar_notes_imported
+import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
+// What Importer turns into notes
+private val IMPORTED_EXTENSIONS = listOf("md", "txt")
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 class SharedComponentViewModel : ViewModel(), KoinComponent {
@@ -102,6 +130,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val fileSaver: FileSaver by inject()
+    private val filePicker: FilePicker by inject()
+    private val noteSharer: NoteSharer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -242,12 +273,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 }
             }
-            ActionBarAction.DownloadCurrentFolder -> showComingSoon()
-            ActionBarAction.DownloadCurrentNote,
-            ActionBarAction.ImportNote,
+            ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
+            ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
+            ActionBarAction.ImportNote -> importNotes()
             ActionBarAction.ExportCurrentNoteAsImage,
-            ActionBarAction.ExportCurrentNoteAsPdf,
-            ActionBarAction.ShareCurrentNote -> showComingSoon()
+            ActionBarAction.ExportCurrentNoteAsPdf -> showComingSoon()
+            ActionBarAction.ShareCurrentNote -> shareCurrentNote()
 
             // ---- EXPLORER ----
 
@@ -406,6 +437,176 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     // For an action that is not built yet: a sentence, not a crash or the name of its class
     private fun showComingSoon() {
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
+    }
+
+    // Importer and Télécharger, from the click to their message, one at a time: the system shows
+    // one dialog at a time, and iOS loses the first one under a second. A click while one is up
+    // does nothing. Read and written on the main thread only
+    private var fileDialogJob: Job? = null
+
+    private fun launchWithFileDialog(block: suspend () -> Unit) {
+        if (fileDialogJob?.isActive == true) return
+        fileDialogJob = viewModelScope.launch { block() }
+    }
+
+    // The open note as « <titre>.md », its text as it is. The save on the way writes the last
+    // keys, and makes a draft with text a note: only an empty draft is « Sans titre.md »
+    private fun downloadCurrentNote() {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+            saveFile(
+                bytes = { open.textFieldValue.text.encodeToByteArray() },
+                baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
+                extension = "md",
+                savedMessage = Res.string.snackbar_note_downloaded,
+            )
+        }
+    }
+
+    // The open folder as « <dossier>.zip », holding a folder « <dossier> » with one « <titre>.md »
+    // per note. The notes are read once the open one is saved, so its last keys are in the zip
+    private fun downloadCurrentFolder() {
+
+        val folderId = noteEditorSession.editorStateFlow.value.folderId
+
+        if (folderId == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+            return
+        }
+
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val folder = noteRepository.getFolderById(folderId).first()
+            val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
+                .map { it.noteEntity }
+                .sortedBy { it.id } // so that the same twin always gets « (2) »
+
+            if (folder == null || notes.isEmpty()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            } else {
+                val untitled = getString(Res.string.file_name_untitled)
+                val folderName = fileNameFor(folder.name, untitled, "zip")
+                val fileNames = UniqueFileNames(untitled, "md")
+                saveFile(
+                    bytes = {
+                        zipOf(notes.map { note ->
+                            ZipEntry(
+                                path = "$folderName/${fileNames.next(note.title)}.md",
+                                bytes = note.content.encodeToByteArray(),
+                                modifiedAt = note.updatedInstant,
+                            )
+                        })
+                    },
+                    baseName = folderName,
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_folder_downloaded,
+                )
+            }
+        }
+    }
+
+    // Through the system's save dialog. A dialog closed without saving says nothing. The bytes are
+    // made in here, so that a zip that cannot be made says so as a failed save does
+    private suspend fun saveFile(
+        bytes: () -> ByteArray,
+        baseName: String,
+        extension: String,
+        savedMessage: StringResource,
+    ) {
+        val message = try {
+            if (fileSaver.saveFile(bytes(), baseName, extension)) savedMessage else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) { // a folder the system will not write to, a full disk, a zip too big
+            Res.string.snackbar_download_failed
+        }
+        message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+    }
+
+    // The open note's text, with its title as the subject: the share sheet on a phone or an iPad,
+    // the clipboard on the Mac. The save on the way writes the last keys and gives a draft with
+    // text its title, as for Télécharger. A note with nothing in it is not shared, so that the
+    // Mac's clipboard keeps what it held
+    private fun shareCurrentNote() {
+        viewModelScope.launch {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            val text = open.textFieldValue.text
+            if (text.isBlank()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                return@launch
+            }
+            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+
+            val message = try {
+                noteSharer.shareText(subject = title, text = text)
+                if (noteSharer.copiesToClipboard) Res.string.snackbar_note_copied else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) { // no window or activity to show it from, a text too big for Android
+                Res.string.snackbar_share_failed
+            }
+            message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+        }
+    }
+
+    // Each .md or .txt file picked becomes a note of the open folder, named after the file, and
+    // the last one opens. A file that cannot be read is left out, and the message names it
+    private fun importNotes() {
+
+        val folderId = noteEditorSession.editorStateFlow.value.folderId
+
+        if (folderId == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+            return
+        }
+
+        launchWithFileDialog {
+            val files = try {
+                filePicker.pickFiles(IMPORTED_EXTENSIONS)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_failed))
+                return@launchWithFileDialog
+            }
+            if (files.isEmpty()) return@launchWithFileDialog // a dialog closed without a choice says nothing
+
+            // Read here, not in the session's order: a file from the cloud can take a while
+            val untitled = getString(Res.string.file_name_untitled)
+            val notes = mutableListOf<Pair<String, String>>()
+            val leftOutNames = mutableListOf<String>()
+            files.forEach { file ->
+                val name = runCatching { file.name }.getOrDefault("?") // Android may not find it
+                val note = importedNote(file, name, untitled)
+                if (note != null) notes += note else leftOutNames += name
+            }
+            if (!noteRepository.importNotes(folderId, notes)) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_folder_deleted))
+                return@launchWithFileDialog
+            }
+
+            val message = listOfNotNull(
+                if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),
+                if (leftOutNames.isEmpty()) null else getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", ")),
+            ).joinToString(". ")
+            noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+        }
+    }
+
+    // Its title to its text, or null for a file that is not a .md or a .txt, or cannot be read.
+    // The extension is checked here because Android's picker shows every file
+    private suspend fun importedNote(file: PlatformFile, name: String, untitled: String): Pair<String, String>? {
+        if (name.substringAfterLast('.', "").lowercase() !in IMPORTED_EXTENSIONS) return null
+        return try {
+            noteTitleFor(name, untitled) to noteTextOf(file.readBytes())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) { // gone since it was picked, not UTF-8, too big for memory
+            null
+        }
     }
 
     // The element is the one the dialog names, it does not follow the selection after this point
