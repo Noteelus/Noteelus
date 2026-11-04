@@ -495,7 +495,7 @@ private class NoteeLineReader(
     }
 
     // Just after the {attributes} that open at at, or null when none read there. Notee 1 defines none
-    // inside a line, so they are kept in the note and not shown
+    // inside a line, after a directive or a link, so they are kept in the note and not shown
     private fun attributesEnd(at: Int, to: Int): Int? {
         if (at >= to || line[at] != '{' || closer[at] !in at + 1 until to) return null
         return (closer[at] + 1).takeIf { isNoteeAttributes(line, at, it) }
@@ -515,9 +515,10 @@ private class NoteeLineReader(
 
     // ---- LINKS ----
 
-    // [label](https://...): the label is read for its marks, the address must be a web one. The
-    // address is looked at where it is, and taken from the line only once it makes a link: one that
-    // runs to the end of the line around many others is read as quickly as a short one
+    // [label](https://...){attributes}: the label is read for its marks, the address must be a web
+    // one, and the attributes are kept in the note and not shown, as after a directive. The address is
+    // looked at where it is, and taken from the line only once it makes a link: one that runs to the
+    // end of the line around many others is read as quickly as a short one
     private fun linkAt(at: Int, to: Int): Construct.Link? {
         val labelEnd = closer[at]
         if (labelEnd <= at + 1 || labelEnd + 1 >= to || line[labelEnd + 1] != '(') return null
@@ -527,7 +528,8 @@ private class NoteeLineReader(
         if (nextSpace[from] < closingBracket || !isWebAddress(from, closingBracket)) return null
         // A \ before a punctuation mark shows the mark as typed: the link opens the mark, without the \
         val address = buildString { for (index in from until closingBracket) if (!isEscape[index]) append(line[index]) }
-        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
+        val end = attributesEnd(closingBracket + 1, to) ?: (closingBracket + 1)
+        return Construct.Link(end, at + 1, labelEnd, address.toLinkAddress())
     }
 
     // An address on its own, as https://example.com, read as GFM reads it. It ends at a space or a <,
