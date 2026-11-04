@@ -173,4 +173,7 @@
 <!-- EXPLORER SORT -->
     <string name="explorer_sort_by_name">Name</string>
     <string name="explorer_sort_by_date">Date</string>
+
+<!-- EXPLORER SEARCH -->
+    <string name="explorer_search_no_result">No result</string>
 </resources>

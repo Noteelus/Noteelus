@@ -473,7 +473,17 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     )
                 }
             }
-            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> showComingSoon()
+            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> {
+                val open = noteEditorSession.editorStateFlow.value
+                if (open.folderId != null) {
+                    emitExplorerEvent(
+                        ExplorerEvent.FocusElement(
+                            folderId = open.folderId,
+                            noteId = open.noteId,
+                        )
+                    )
+                }
+            }
         }
 
     }

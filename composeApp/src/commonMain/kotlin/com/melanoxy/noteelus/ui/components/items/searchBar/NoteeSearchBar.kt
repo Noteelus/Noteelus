@@ -34,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.theme.MaxPadding
@@ -44,6 +49,7 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -52,6 +58,9 @@ fun NoteeSearchBar(
     accentColor: Color = MaterialTheme.colorScheme.secondary,
     noteeSearchBarUiState: NoteeSearchBarUiState,
     takesTheFocus: Boolean = false,
+    // Esc on the desktop empties a field that has the focus. Only for a bar that asks for it: an
+    // Esc the field does not take goes on to Back, which closes the drawer or the full screen
+    escapeClearsTheField: Boolean = false,
 ) {
 
     val searchQuery by noteeSearchBarUiState.searchFieldValueStateFlow.collectAsState()
@@ -148,7 +157,17 @@ fun NoteeSearchBar(
             BasicTextField(
                 value = searchQuery,
                 onValueChange = noteeSearchBarUiState.onSearchBarTextFieldValueChange,
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (escapeClearsTheField && platformIsDesktop() && keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape && searchQuery.isNotEmpty()) {
+                            noteeSearchBarUiState.onSearchBarTextFieldValueChange("")
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 singleLine = true,
                 textStyle = EditorStyle(),
                 interactionSource = interactionSource,
