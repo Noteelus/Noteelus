@@ -384,6 +384,57 @@ class NoteTextFieldTest {
         assertEquals("foo", app.searchQuery)
     }
 
+    // Opened again while it slides out, the search bar is the one still on the screen
+    @Test
+    fun theSearchBarOpenedAgainBeforeItIsGoneTakesTheFocus() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "alpha text" }
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        val isSearchBarVisible = app.editorViewModel.editorUiState.searchBarEditorUiState.isSearchBarEditorVisible
+        screen.pressKey(Key.F, withCommandKey = true)
+        app.settle() // the clock stands still: it does not get to the end of its way out
+        assertEquals(false, isSearchBarVisible.value)
+        screen.pressKey(Key.F, withCommandKey = true)
+        app.settle()
+        assertEquals(true, isSearchBarVisible.value)
+        screen.typeText("bar")
+
+        app.waitUntil("the query is 'bar', it is '${app.searchQuery}'") { app.searchQuery == "bar" }
+        assertEquals("alpha text", app.editorText)
+    }
+
+    // The bar came back with its pane, then the user closes it and opens it again at once
+    @Test
+    fun theSearchBarShownWithItsPaneTakesTheFocusWhenOpenedAgain() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        showTheAnimationsToTheEnd()
+        app.ui { isEditorShown = false }
+        app.settle()
+        app.ui { isEditorShown = true }
+        app.settle()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "alpha text" }
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        screen.pressKey(Key.F, withCommandKey = true)
+        app.settle()
+        screen.pressKey(Key.F, withCommandKey = true)
+        app.settle()
+        screen.typeText("bar")
+
+        app.waitUntil("the query is 'bar', it is '${app.searchQuery}'") { app.searchQuery == "bar" }
+        assertEquals("alpha text", app.editorText)
+    }
+
     // Ticking Replace shows the replace bar for the user to type in
     @Test
     fun theReplaceBarTakesTheFocusWhenTheUserTicksReplace() = runBlocking {

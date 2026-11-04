@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,12 +85,16 @@ fun EditorScreen(
         // ---- SEARCH BAR & REPLACE BAR ----
 
         AnimatedVisibility(isSearchBarForEditorVisible) {
+            // It slides in when the user opens it. A screen that comes back with it open, like the
+            // editor pane of a phone, shows it at once, until the user closes it. Opened again while
+            // it slides out, it is the same bar, and takes the focus again
+            val isOpening = transition.targetState == EnterExitState.Visible
+            var isShownAtOnce by remember { mutableStateOf(transition.currentState == EnterExitState.Visible) }
+            LaunchedEffect(isOpening) { if (!isOpening) isShownAtOnce = false }
             SearchBarEditor(
                 modifier = Modifier.padding(SmallPadding),
                 searchBarEditorUiState = editorUiState.searchBarEditorUiState,
-                // It slides in when the user opens it. A screen that comes back with it open, like
-                // the editor pane of a phone, shows it at once
-                takesTheFocus = remember { transition.currentState != EnterExitState.Visible }
+                takesTheFocus = isOpening && !isShownAtOnce
             )
         }
 
