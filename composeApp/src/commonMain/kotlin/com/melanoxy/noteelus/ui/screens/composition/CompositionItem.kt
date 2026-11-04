@@ -34,6 +34,7 @@ sealed class CompositionItem {
 
     data class Variable(
         override val index: Int,
+        val bufferId: Long, // the note it was read from, the only one its field writes to
         val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 

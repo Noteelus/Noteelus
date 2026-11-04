@@ -203,7 +203,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
                 val varInfo = getVariableTagParameters(input)
 
                 CompositionItem.Variable(
-                    index = index, uiState = NoteeVariableUiState(
+                    index = index, bufferId = bufferId, uiState = NoteeVariableUiState(
                         editType = tagCode.parameterOne,
                         inputType = tagCode.parameterTwo,
                         onValueChange = { newValue ->
