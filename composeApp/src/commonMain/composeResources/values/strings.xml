@@ -97,10 +97,16 @@
 
 <!-- COMPOSITION ERRORS -->
     <string name="composition_error_cannot_show">This part cannot be shown</string>
-    <string name="composition_error_unknown_file_type">Unknown file type</string>
-    <string name="composition_error_unclosed_tag">This tag is missing the } that closes it</string>
     <string name="composition_error_unclosed_fence">``` block never closed</string>
-    <string name="composition_error_unreadable_variable">This field needs "Label"; name = value</string>
+    <string name="composition_error_directive_unclosed_label">[ never closed</string>
+    <string name="composition_error_directive_unclosed_attributes">{ never closed</string>
+    <string name="composition_error_directive_unclosed_quote">quote never closed</string>
+    <string name="composition_error_directive_text_after">text after the directive</string>
+    <string name="composition_error_directive_not_in_a_name">unreadable settings: %1$s is not allowed in a name</string>
+    <string name="composition_error_directive_not_a_name">unreadable settings: %1$s is not a name</string>
+    <string name="composition_error_directive_not_in_a_value">unreadable settings: %1$s is not allowed in a value</string>
+    <string name="composition_error_field_quotes_inside_value">quotes in the middle of the value of %1$s</string>
+    <string name="composition_error_field_without_value">this field needs {name=value}</string>
     <string name="composition_hint_unknown_component">unknown Notee component (newer version?)</string>
 
 <!-- GRAPH CHIPS -->

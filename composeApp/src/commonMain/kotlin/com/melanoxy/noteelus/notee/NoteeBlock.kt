@@ -35,16 +35,24 @@ sealed class NoteeBlock {
         override val end: Int,
     ) : NoteeBlock()
 
-    // @name-level-level{...} alone on its line, from its @ to the } that closes it
-    data class Tag(
+    // ::name[label]{attributes} alone on its line, from its start to its ] or its }, as
+    // ::var[Budget]{budget=80}. The name is in small letters, its levels in it: var-ro-num. The label
+    // is as typed, null when there is no [ ]
+    data class Directive(
         override val start: Int,
         override val end: Int,
+        val name: String,
+        val label: String?,
+        val attributes: List<NoteeAttribute>,
     ) : NoteeBlock()
 
-    // A line that starts a tag whose braces never close: that line only, the next ones are read as usual
-    data class UnclosedTag(
+    // A line that starts with :: and a letter but reads as no directive: that line only, the next
+    // ones are read as usual. The problem says why, with what it names
+    data class DirectiveError(
         override val start: Int,
         override val end: Int,
+        val problem: NoteeDirectiveProblem,
+        val args: List<String> = emptyList(),
     ) : NoteeBlock()
 
     // ```language to the first line below it of as many ` or more. The language is in small letters,

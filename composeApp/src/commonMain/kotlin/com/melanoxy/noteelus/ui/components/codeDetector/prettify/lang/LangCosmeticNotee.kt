@@ -39,12 +39,6 @@ class LangCosmeticNotee : Lang() {
             Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
          )
 
-        // @ type of element
-        fallthroughStylePatterns.new(
-            Prettify.PR_TYPE,
-            Regex("@[\\w-]+")
-        )
-
         // divider: --- (or more)
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,

@@ -35,7 +35,7 @@ import kotlin.time.measureTime
 // fails when a test outside the list fails, and when a test in the list holds
 private val STILL_TO_BUILD = setOf(
     // Blocks
-    30, 31, 32, 33, 34, 35, 36, 38, 39,
+    35, 38, 39,
     // Quotes and callouts
     55, 56, 57,
     // Lists
@@ -43,11 +43,9 @@ private val STILL_TO_BUILD = setOf(
     // Inline
     73, 76, 77, 79, 80, 85, 89, 91,
     // Fields
-    100, 101, 102, 103, 104, 110, 111, 114, 115, 117, 118,
-    // Writing into the note
-    120, 121, 122, 123, 124, 125, 126, 127, 129, 131, 133,
+    103,
     // Pre-v1 forms, not read
-    175, 176, 177, 178, 179, 181,
+    179,
 )
 
 // The texts the spec gives the pane, in French
@@ -69,7 +67,7 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   HR                               a divider
 //   P[…]                             a paragraph
 //   Table[…]                         a table, shown as typed until M3
-//   Text(tag)[…]                     another part shown as typed, here a tag of before Notee 1
+//   Text(kind)[…]                    another part shown as typed, by the kind of its key
 //   Q[…]                             a quote
 //   Callout(tip)[…]                  a callout of that type, Callout(note 'Plié')[…] with its title
 //   List[0:- a | 1:1) b | 0:- [x] c] a list: each item's level from 0, its mark, its box and its text
@@ -84,8 +82,8 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Some of these do not exist yet: grey cards, callouts, banners, field warnings and the cards of
-// Notee 1. The work that adds one teaches shown() to show it so.
+// Some of these do not exist yet: callouts, banners and field warnings. The work that adds one
+// teaches shown() to show it so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -592,6 +590,7 @@ class ConformanceTest {
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"
         } + "]"
         is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
+        is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
         is CompositionItem.Variable -> with(uiState) { "Field[$editType '$label' $name=${value.shown()}]" }
         is CompositionItem.Graph -> with(uiState) {

@@ -7,9 +7,10 @@ fun parseNoteeBlocks(text: String): List<NoteeBlock> = NoteeBlockParser(text).pa
 // Whether a line of the note starts at offset. The first line starts after the BOM some editors
 // save at the start of a text
 fun isNoteeLineStart(text: String, offset: Int): Boolean =
-    offset == firstLineStart(text) || (offset > 0 && endsALine(text, offset - 1))
+    offset == noteeFirstLineStart(text) || (offset > 0 && endsALine(text, offset - 1))
 
-private fun firstLineStart(text: String) = if (text.startsWith(BOM)) 1 else 0
+// Where the first line of a note starts: after the BOM, when there is one
+fun noteeFirstLineStart(text: String) = if (text.startsWith(BOM)) 1 else 0
 
 private const val BOM = '\uFEFF'
 
@@ -41,50 +42,18 @@ private val NOTEE_FENCE_ROOTS = setOf("graph", "api", "data", "form")
 
 private val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
 
-// Where the tag that starts at start ends: just after the } that closes it. The braces are counted
-// and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over
-// several lines. null when no tag starts there, or when its braces are never closed
-fun noteeTagEnd(text: String, start: Int): Int? {
-    var index = tagBraceIndex(text, start)
-    if (index < 0) return null
-
-    var depth = 0
-    var isInString = false
-    while (index < text.length) {
-        when (text[index]) {
-            '"' -> isInString = !isInString
-            '{' -> if (!isInString) depth++
-            '}' -> if (!isInString && --depth == 0) return index + 1
-        }
-        index++
-    }
-    return null
-}
-
-// Where the { of the tag that starts at start is, as in @var-edit-str{, or -1 when no tag starts there
-private fun tagBraceIndex(text: String, start: Int): Int {
-    if (text.getOrNull(start) != '@') return -1
-    var index = start + 1
-    while (index < text.length && text[index].isTagNameChar()) index++
-    return if (index > start + 1 && text.getOrNull(index) == '{') index else -1
-}
-
-// Letters, digits, _ and -, as the old pattern @[\w-]+ read them
-private fun Char.isTagNameChar() =
-    this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_' || this == '-'
-
 // How many levels a list has at most: the reading of what is nested goes no deeper
 private const val MAX_LIST_LEVELS = 8
 
 // What a \ escapes, as in markdown: a \| is a | in its cell
-private const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+internal const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
 private class NoteeBlockParser(private val text: String) {
 
     // Where each line starts, just after the line break before it, or after the BOM for the first
     // one. The text is never rewritten: the offsets count every line break and the BOM
     private val lineStarts: List<Int> = buildList {
-        add(firstLineStart(text))
+        add(noteeFirstLineStart(text))
         text.indices.forEach { index -> if (endsALine(text, index)) add(index + 1) }
     }
 
@@ -128,9 +97,9 @@ private class NoteeBlockParser(private val text: String) {
     private fun readBlockAt(line: Int): Int {
         if (isBlank(line)) return readBlank(line)
         if (fenceLength(line) > 0) return readCode(line)
-        tagLineAt(line)?.let { (tag, nextLine) ->
-            blocks += tag
-            return nextLine
+        readNoteeDirective(text, lineStart(line), lineEnd(line))?.let { directive ->
+            blocks += directive
+            return line + 1
         }
         titleLevel(line).takeIf { it > 0 }?.let { level -> return readTitle(line, level) }
         if (isDivider(line)) {
@@ -149,7 +118,7 @@ private class NoteeBlockParser(private val text: String) {
 
     // Whether this line starts a part of its own other than a table, which ends the table above it
     private fun startsABlockButATable(line: Int) =
-        fenceLength(line) > 0 || tagLineAt(line) != null || titleLevel(line) > 0 || isDivider(line) ||
+        fenceLength(line) > 0 || isNoteeDirectiveLine(text, lineStart(line), lineEnd(line)) || titleLevel(line) > 0 || isDivider(line) ||
             isQuoteLine(line) || listItemAt(line, isUnderAnItem = false) != null
 
     private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
@@ -342,22 +311,6 @@ private class NoteeBlockParser(private val text: String) {
         if (index == dashes) return false
         if (index < last && text[index] == ':') index++
         return index == last
-    }
-
-    // ---- TAGS ----
-
-    // A tag alone on the lines it takes, or the line that starts a tag never closed, with the line
-    // after it. null for anything else, a tag with text after it included
-    private fun tagLineAt(line: Int): Pair<NoteeBlock, Int>? {
-        val start = indexAfterSpaces(lineStart(line), lineEnd(line))
-        if (tagBraceIndex(text, start) < 0) return null
-        val end = noteeTagEnd(text, start)
-            ?: return NoteeBlock.UnclosedTag(start, lineEnd(line)) to line + 1
-
-        var lastLine = line
-        while (lastLine + 1 < lineCount && lineStart(lastLine + 1) < end) lastLine++
-        val isAloneOnItsLines = indexAfterSpaces(end, lineEnd(lastLine)) == lineEnd(lastLine)
-        return if (isAloneOnItsLines) NoteeBlock.Tag(start, end) to lastLine + 1 else null
     }
 
     // ---- LISTS ----

@@ -71,6 +71,8 @@ fun NoteeVariable(
                 .fillMaxWidth()
                 .padding(BigPadding),
             singleLine = true,
+            // A read-only field, or a computed value, writes nothing into the note
+            readOnly = uiState.editType != "edit",
             colors = NoteeVariableTextFieldDefaults.colors()
         )
 

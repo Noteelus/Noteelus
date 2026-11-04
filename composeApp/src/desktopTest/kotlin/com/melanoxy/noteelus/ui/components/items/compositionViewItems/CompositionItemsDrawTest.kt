@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
-import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
@@ -388,7 +387,7 @@ class CompositionItemsDrawTest {
     fun anErrorLineIsDrawnAmongTheOtherItems() {
         val items = listOf(
             CompositionItem.Title(key = "title 0", uiState = NoteeTitleUiState(title = AnnotatedString("Before"), size = NoteeTitleSize.BIG_TITLE)),
-            CompositionItem.Error(key = "tag 0", raw = "@media-xyz{\"a\"}", reason = Res.string.composition_error_unknown_file_type),
+            CompositionItem.Error(key = "directive 0", raw = "::var[Pas fermé{a=1}", reason = Res.string.composition_error_cannot_show),
             CompositionItem.Quote(key = "quote 0", quote = AnnotatedString("after")),
         )
         val uiState = CompositionUiState(
@@ -399,8 +398,8 @@ class CompositionItemsDrawTest {
 
         val texts = assertDraws("the pane with an error line") { CompositionScreen(compositionUiState = uiState) }
 
-        val reason = runBlocking { getString(Res.string.composition_error_unknown_file_type) }
-        assertEquals(listOf("Before", "@media-xyz{\"a\"}", reason, "after"), texts)
+        val reason = runBlocking { getString(Res.string.composition_error_cannot_show) }
+        assertEquals(listOf("Before", "::var[Pas fermé{a=1}", reason, "after"), texts)
     }
 
     @Test

@@ -9,15 +9,20 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
+import com.melanoxy.noteelus.notee.NoteeField
+import com.melanoxy.noteelus.notee.NoteeFieldCard
 import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
+import com.melanoxy.noteelus.notee.noteeDirectiveAt
+import com.melanoxy.noteelus.notee.noteeFieldValueOf
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
-import com.melanoxy.noteelus.notee.noteeTagEnd
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
@@ -54,10 +59,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
+import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
+import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_value
+import noteelus.composeapp.generated.resources.composition_error_directive_text_after
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_attributes
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_label
+import noteelus.composeapp.generated.resources.composition_error_directive_unclosed_quote
+import noteelus.composeapp.generated.resources.composition_error_field_quotes_inside_value
+import noteelus.composeapp.generated.resources.composition_error_field_without_value
 import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
-import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
-import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
-import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
 import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
 import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
@@ -167,8 +178,8 @@ class CompositionViewModel(
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
     )
 
-    // One item per part of the note. A part that fails is shown as an error line, the rest of the
-    // note as usual
+    // One item per part of the note, but for a hidden field. A part that fails is shown as an error
+    // line, the rest of the note as usual
     private fun compositionItemsOf(bufferId: Long, text: String): List<CompositionItem> = try {
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
@@ -176,7 +187,7 @@ class CompositionViewModel(
         val partsOfKind = mutableMapOf<String, Int>()
 
         // Blank lines keep the other parts apart, they are not shown
-        parseNote(text).filter { it !is NoteeBlock.Blank }.map { block ->
+        parseNote(text).filter { it !is NoteeBlock.Blank }.mapNotNull { block ->
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
@@ -199,15 +210,10 @@ class CompositionViewModel(
 
                     is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
 
-                    is NoteeBlock.Tag -> resolveTagToCompositionItem(
-                        bufferId = bufferId,
-                        key = key,
-                        tagStart = block.start,
-                        input = raw
-                    )
+                    is NoteeBlock.Directive -> directiveItemOf(bufferId = bufferId, key = key, directive = block, raw = raw)
 
-                    is NoteeBlock.UnclosedTag -> CompositionItem.Error(
-                        key = key, raw = raw, reason = Res.string.composition_error_unclosed_tag
+                    is NoteeBlock.DirectiveError -> CompositionItem.Error(
+                        key = key, raw = raw, reason = problemTextOf(block.problem), reasonArgs = block.args
                     )
 
                     // A ```graph fence is a graph, any other a code block
@@ -289,76 +295,71 @@ class CompositionViewModel(
         )
     }
 
-    // An unclosed tag or fence is a tag or a code block being typed: it keeps the key it will have
-    // once closed. A graph is a code block too
+    // A directive that does not read yet, or an unclosed fence, is a directive or a code block being
+    // typed: it keeps the key it will have once it reads. A graph is a code block too
     private fun kindOf(block: NoteeBlock): String = when (block) {
         is NoteeBlock.Title -> "title"
         is NoteeBlock.Divider -> "divider"
         is NoteeBlock.Quote -> "quote"
         is NoteeBlock.Table -> "table"
-        is NoteeBlock.Tag, is NoteeBlock.UnclosedTag -> "tag"
+        is NoteeBlock.Directive, is NoteeBlock.DirectiveError -> "directive"
         is NoteeBlock.Code, is NoteeBlock.UnclosedFence -> "code"
         is NoteeBlock.ItemList -> "list"
         is NoteeBlock.Paragraph -> "paragraph"
         is NoteeBlock.Blank -> "blank"
     }
 
-    private fun resolveTagToCompositionItem(bufferId: Long, key: String, tagStart: Int, input: String): CompositionItem {
-
-        val tagRawFormat = extractTagInfo(input)
-
-        return when (
-            val tagCode = parseToTagCode(tagRawFormat)
-        ) {
-
-            is TagCode.Variable -> {
-
-                // The field writes its value back through this same pattern: a tag it cannot read
-                // would take what is typed and write none of it into the note
-                if (!variableTagPattern.matches(input)) {
-                    return CompositionItem.Error(key = key, raw = input, reason = Res.string.composition_error_unreadable_variable)
-                }
-
-                val varInfo = getVariableTagParameters(input)
-
-                CompositionItem.Variable(
-                    key = key, uiState = NoteeVariableUiState(
-                        editType = tagCode.parameterOne,
-                        inputType = tagCode.parameterTwo,
-                        onValueChange = { newValue ->
-                            replaceVariableValueInCurrentNote(bufferId, tagStart, input, newValue)
-                        },
-                        name = varInfo.first,
-                        label = varInfo.second,
-                        value = varInfo.third
-                    )
-                )
-            }
-
-            else -> CompositionItem.Text(
-                key = key, text = AnnotatedString(input)
-            )
-
+    // A directive by its name: ::var is a field, and any other name one of a newer version of Notee,
+    // shown as typed
+    private fun directiveItemOf(bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String): CompositionItem? =
+        when (directive.name.substringBefore('-')) {
+            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw)
+            else -> CompositionItem.Unknown(key = key, raw = raw)
         }
 
+    // A field writes what is typed in it into its ::var line. A line that holds no field is a card
+    // that says why, and a hidden field shows nothing
+    private fun fieldItemOf(bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String): CompositionItem? {
+        val field = when (val reading = readNoteeField(directive)) {
+            is NoteeFieldCard -> return CompositionItem.Error(
+                key = key, raw = raw, reason = problemTextOf(reading.problem), reasonArgs = reading.args
+            )
+            is NoteeField -> reading
+        }
+        if (field.mode == "hide") return null
+
+        // What the field finds again in the note before it writes
+        val lineWithoutValue = raw.withoutValueOf(field, directive.start)
+        return CompositionItem.Variable(
+            key = key, uiState = NoteeVariableUiState(
+                editType = field.mode,
+                inputType = field.type,
+                onValueChange = { typed ->
+                    replaceVariableValueInCurrentNote(bufferId, directive.start, lineWithoutValue, typed)
+                },
+                name = field.name,
+                label = field.label,
+                value = field.value.text
+            )
+        )
     }
 
-    // A field can outlive the parse it came from: it writes only over the tag that starts where its
-    // own did in the current text, and only if that tag is still the same apart from its value
-    private fun replaceVariableValueInCurrentNote(bufferId: Long, tagStart: Int, input: String, newValue: String) {
+    // A field can outlive the parse it came from: it writes only into the ::var line that starts
+    // where its own did in the current text, and only if that line is still the same apart from its
+    // value. Only the value changes, as typed: the rest of the line and of the note stays as it is
+    private fun replaceVariableValueInCurrentNote(bufferId: Long, lineStart: Int, lineWithoutValue: String, typed: String) {
 
         noteEditorSession.edit(bufferId) { textFieldValue ->
 
             val text = textFieldValue.text
-            // The end is read again: an earlier write may have made the value longer or shorter
-            val tagEnd = noteeTagEnd(text, tagStart)
-            val tag = tagEnd?.let { text.substring(tagStart, it) }
+            // Read again: an earlier write may have made the value longer or shorter
+            val directive = noteeDirectiveAt(text, lineStart) ?: return@edit textFieldValue
+            val field = readNoteeField(directive) as? NoteeField ?: return@edit textFieldValue
+            val line = text.substring(directive.start, directive.end)
+            if (line.withoutValueOf(field, lineStart) != lineWithoutValue) return@edit textFieldValue
 
-            if (tagEnd != null && tag?.updateVariableValue("") == input.updateVariableValue("")) {
-                textFieldValue.replaceKeepingSelection(tagStart, tagEnd, tag.updateVariableValue(newValue))
-            } else {
-                textFieldValue
-            }
+            val value = noteeFieldValueOf(line, typed) ?: return@edit textFieldValue
+            textFieldValue.replaceKeepingSelection(field.value.start, field.value.end, value)
         }
     }
 
@@ -382,29 +383,6 @@ class CompositionViewModel(
             }
         }
     }
-
-    private fun parseToTagCode(input: String): TagCode {
-        // Remove @ symbol and split by first dash
-        val cleanInput = input.removePrefix("@")
-        val parts = cleanInput.split("-", limit = 3)
-
-        val root = TagRoot.fromCode(parts[0])
-        val levelTwoCode = parts.getOrNull(1)
-        val levelThreeCode = parts.getOrNull(2)
-
-        return TagCode.create(root, levelTwoCode, levelThreeCode)
-    }
-
-    // Helper function to extract tag from complex string formats
-    private fun extractTagInfo(input: String): String {
-        val tagEndIndex = input.indexOf("{")
-        return if (tagEndIndex != -1) {
-            input.substring(0, tagEndIndex)
-        } else {
-            input
-        }
-    }
-
 
     /*    @OptIn(FlowPreview::class)
         val compositionUiState = CompositionUiState(
@@ -439,16 +417,25 @@ class CompositionViewModel(
 
 // A part of the note that fails to become an item is shown as an error line, with its text as typed,
 // so that it does not take the rest of the rendered pane with it
-internal inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem): CompositionItem {
+internal inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem?): CompositionItem? {
     return try {
         build()
     } catch (e: Exception) {
-        val reason = when (e) {
-            is UnknownFileTypeException -> Res.string.composition_error_unknown_file_type
-            else -> Res.string.composition_error_cannot_show
-        }
-        CompositionItem.Error(key = key, raw = raw, reason = reason)
+        CompositionItem.Error(key = key, raw = raw, reason = Res.string.composition_error_cannot_show)
     }
+}
+
+// The reason a card gives for a ::name line that does not read
+private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when (problem) {
+    NoteeDirectiveProblem.UnclosedLabel -> Res.string.composition_error_directive_unclosed_label
+    NoteeDirectiveProblem.UnclosedAttributes -> Res.string.composition_error_directive_unclosed_attributes
+    NoteeDirectiveProblem.UnclosedQuote -> Res.string.composition_error_directive_unclosed_quote
+    NoteeDirectiveProblem.TextAfter -> Res.string.composition_error_directive_text_after
+    NoteeDirectiveProblem.NotInAName -> Res.string.composition_error_directive_not_in_a_name
+    NoteeDirectiveProblem.NotAName -> Res.string.composition_error_directive_not_a_name
+    NoteeDirectiveProblem.NotInAValue -> Res.string.composition_error_directive_not_in_a_value
+    NoteeDirectiveProblem.QuotesInsideValue -> Res.string.composition_error_field_quotes_inside_value
+    NoteeDirectiveProblem.NoField -> Res.string.composition_error_field_without_value
 }
 
 // The text of each chip of a graph
@@ -486,34 +473,7 @@ private fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replace
 // The line with a space between the [ ] of its box, so that two lines are compared apart from it
 private fun String.withEmptyBox(box: Int) = replaceRange(box, box + 1, " ")
 
-// @var-edit-str{"label";name="value"}. Reading a tag and writing it back share this one pattern,
-// its groups are: all that is before the value, the label, the name, the value, all that is after
-private val variableTagPattern =
-    """([^{]*\{\s*("[^"]*"|[^;]*?)\s*;\s*([^=;"]*?)\s*=\s*)("[^"]*"|[^;}]*)([\s\S]*)""".toRegex()
-
-// The tag ends at the first } and the value at the next ", so neither can be in the text as is.
-// Percent escapes need no change to the patterns. An older value reads as before, unless it holds
-// %22, %7D or %25
-private fun String.escapeVariableValue(): String =
-    replace("%", "%25").replace("\"", "%22").replace("}", "%7D")
-
-private fun String.unescapeVariableValue(): String =
-    replace("%7D", "}").replace("%22", "\"").replace("%25", "%")
-
-// name, label, value
-internal fun getVariableTagParameters(input: String): Triple<String, String, String> {
-    val (_, label, name, value) = variableTagPattern.matchEntire(input)?.destructured
-        ?: return Triple("", "", "")
-
-    return Triple(
-        name,
-        label.removeSurrounding("\""),
-        value.trim().removeSurrounding("\"").unescapeVariableValue()
-    )
-}
-
-internal fun String.updateVariableValue(newValue: String): String {
-    return variableTagPattern.matchEntire(this)?.let { matchResult ->
-        matchResult.groupValues[1] + "\"" + newValue.escapeVariableValue() + "\"" + matchResult.groupValues[5]
-    } ?: this
-}
+// The ::var line of a field without its value, so that two lines are compared apart from it. lineStart
+// is where the line is in the note
+private fun String.withoutValueOf(field: NoteeField, lineStart: Int) =
+    removeRange(field.value.start - lineStart, field.value.end - lineStart)
