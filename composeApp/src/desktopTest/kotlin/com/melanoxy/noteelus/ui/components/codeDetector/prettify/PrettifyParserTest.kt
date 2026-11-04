@@ -52,6 +52,18 @@ class PrettifyParserTest {
         assertEquals(emptyList(), styled)
     }
 
+    // The head of a directive is coloured as the @ of a tag was before Notee 1: its colons, its name
+    // and the bracket after it. A : that opens no directive stays as the text around it
+    @Test
+    fun theColoringLanguageColoursTheHeadOfADirective() {
+        val text = "::var[B]{b=1}\n::var-hide{r=1}\n:::details[T]\n# a :red[b]\nà :red[midi], 10:30, :smile:, https://x.org\n:::"
+
+        val heads = parser.parse(CodeLang.Notee.langProvider!!, text).textOf(text)
+            .filter { it.second == Prettify.PR_TYPE }.map { it.first }
+
+        assertEquals(listOf("::var[", "::var-hide{", ":::details[", ":red["), heads)
+    }
+
     @Test
     fun anotherLanguageFindsItsKeywordAfterAnEmoji() {
         val text = "$GRIN\nint x = 1;"
