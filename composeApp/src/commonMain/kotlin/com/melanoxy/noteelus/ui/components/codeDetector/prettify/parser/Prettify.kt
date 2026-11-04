@@ -166,7 +166,7 @@ class Prettify {
                 // #include <stdio.h> or <sys/types.h>
                 fallthroughStylePatterns.new(
                     PR_STRING,
-                    Regex("^<(?:(?:(?:\\.\\./)*|/?)(?:[\\w-]+/)*+[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
+                    Regex("^<(?:(?:(?:\\.\\./)*+|/?)(?:[\\w-]+/)*+[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
                     null
                 )
             } else {

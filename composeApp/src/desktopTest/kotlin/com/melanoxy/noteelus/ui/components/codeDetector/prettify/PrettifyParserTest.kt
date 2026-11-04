@@ -100,11 +100,12 @@ class PrettifyParserTest {
     }
 
     // A number with _ between its digits, and the path of an #include, are read the same way on a
-    // stack of any size: the review found that they overflowed one
+    // stack of any size: the review found that they overflowed one. The JVM reads the ../ of a path
+    // without going deeper even with a greedy loop, so only Kotlin/Native would fail on those
     @Test
     fun aLongNumberOrIncludePathIsReadOnASmallStack() {
         val number = "1" + "_1".repeat(100_000)
-        val paths = listOf("<" + "a/".repeat(100_000) + "b.h>", "<" + "ab/".repeat(100_000) + "cd.h>")
+        val paths = listOf("<" + "a/".repeat(100_000) + "b.h>", "<" + "ab/".repeat(100_000) + "cd.h>", "<" + "../".repeat(100_000) + "a.h>")
         val failures = (listOf("default-code" to "val x = $number") + listOf("default-code", "c").flatMap { language ->
             paths.map { path -> language to "#include $path" }
         }).mapNotNull { (language, code) ->
