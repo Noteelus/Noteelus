@@ -273,6 +273,30 @@ class NoteeInlineTest {
         assertShows("[*a](https://x.org) b*", "<link https://x.org>*a</link> b*")
     }
 
+    // A link and a bare address are each read on their own: a mark inside one closes nothing outside
+    // it, and the marks around it still pair
+    @Test
+    fun aMarkInsideALinkOrAnAddressLeavesTheMarksAroundItAlone() {
+        assertShows("*x [*a](https://x.org) b*", "<i>x <link https://x.org>*a</link> b</i>")
+        assertShows("**voir [le **site](https://x.org) ici**", "<b>voir <link https://x.org>le **site</link> ici</b>")
+        assertShows("*voir https://x.org/*p ici*", "<i>voir <link https://x.org/*p>https://x.org/*p</link> ici</i>")
+        assertShows("*a [l](https://x.org/a*) b*", "<i>a <link https://x.org/a*>l</link> b</i>")
+    }
+
+    // The Wayback Machine writes a * in its addresses
+    @Test
+    fun aMarkInsideAnAddressOpensTheWholeAddress() {
+        val address = "https://web.archive.org/web/*/example.com"
+        assertShows("(*) $address", "(*) <link $address>$address</link>")
+        assertShows("*Note : $address", "*Note : <link $address>$address</link>")
+        assertShows("(*) [archive]($address)", "(*) <link $address>archive</link>")
+    }
+
+    @Test
+    fun theLabelOfALinkCanHoldBracketsThatCloseEachOther() {
+        assertShows("[a [b] c](https://x.org)", "<link https://x.org>a [b] c</link>")
+    }
+
     @Test
     fun anAddressInsideTheLabelOfALinkIsNoSecondLink() {
         assertShows("[https://a.org](https://b.org)", "<link https://b.org>https://a.org</link>")
@@ -354,7 +378,7 @@ class NoteeInlineTest {
     @Test
     fun anyTextGivesStylesInsideWhatIsShownAndNoneOverABlankLine() {
         val pieces = listOf(
-            "*", "**", "***", "_", "~~", "`", "``", " ", "a", "1", "(", ")", "\n", "\n \n", "<red::", ">", "[", "]",
+            "*", "**", "***", "_", "~~", "`", "``", " ", "a", "1", "(", ")", "\n", "\n \n", "<red::", ">", "[", "]", "\\",
             "(https://x.org)", "https://y.org", "-> "
         )
         val blankLine = """\n[ \t\r]*\n""".toRegex()
@@ -441,8 +465,8 @@ class NoteeInlineTest {
 
         val inline = readWithinASecond(text)
 
-        assertTrue(inline.spans.isNotEmpty())
-        assertTrue(inline.text.contains("*a *a"), "The deepest marks are shown as typed")
+        assertEquals(16_000, inline.spans.size)
+        assertFalse(inline.text.contains('*'), "Every mark is paired")
     }
 
 }

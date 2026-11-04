@@ -42,225 +42,302 @@ enum class NoteeColor(val code: String) {
 
 // Reads the marks of a paragraph, a title, a quote or an item of a list. A mark that is not closed
 // is shown as typed, and each line is read on its own: no mark runs over the end of its line
-fun parseNoteeInline(text: String): NoteeInline = NoteeInlineParser(text).parse()
+fun parseNoteeInline(text: String): NoteeInline {
+    val shown = StringBuilder()
+    val spans = mutableListOf<NoteeSpan>()
+    var start = 0
+    while (true) {
+        var end = start
+        while (!isNoteeLineEnd(text, end)) end++
+        NoteeLineReader(text.substring(start, end), shown, spans).read()
+        if (end == text.length) break
+        // \n, \r\n and \r all end a line, and are shown as typed
+        val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
+        shown.append(text, end, next)
+        start = next
+    }
+    return NoteeInline(shown.toString(), spans)
+}
 
 // What a web address cannot hold, as the platforms read it: an address stops before them
 private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}[]"
 
-// What ends a sentence after a bare address, without being part of it
-private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'"
+// What ends a sentence after a bare address, or closes a mark around it, without being part of it
+private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'*~"
 
-// A mark inside this many styles is shown as typed: the reading goes one step deeper for each style
-// it is inside, and the thread of a phone has little room for that
-private const val MAX_DEPTH = 16
+// Reads one line, without its line break, into what is shown and its styles.
+//
+// First a pre-pass finds, once for the whole line, its escapes, its code and the brackets that close
+// each other. Then each scope is read on its own: the line, and the text inside each link or colour.
+// A scope finds what starts in it, pairs its marks of bold, italic and strike, and is then written.
+// What a link, a colour, an address or code holds is not part of the scope around it, so a mark in
+// it pairs with none outside it. Plain loops, and a table lookup where a search would be: a line of
+// any length is read in a time that grows with its length
+private class NoteeLineReader(
+    private val line: String,
+    private val shown: StringBuilder,
+    private val spans: MutableList<NoteeSpan>,
+) {
 
-private class NoteeInlineParser(private val text: String) {
+    // Whether the character at an offset is a \ that shows the next one as typed
+    private val isEscape = BooleanArray(line.length)
 
-    private val shown = StringBuilder()
-    private val spans = mutableListOf<NoteeSpan>()
+    // Where the code that opens at an offset ends, just after its closing backticks, or -1
+    private val codeEnd = IntArray(line.length) { -1 }
 
-    // Where a search for a closing mark found none, and up to where it looked: from there to that
-    // limit, it would find none again. Without it, a line of marks that never close would take a
-    // time that grows with its length squared
-    private val noCloserFrom = mutableMapOf<String, Pair<Int, Int>>()
+    // Where the [ or the ( at an offset is closed, or -1
+    private val closer = IntArray(line.length) { -1 }
 
-    // The ] of the last label that made no link, and the end of the text it was read in. Without it,
-    // a run of [ before a ] would take a time that grows with its length squared
-    private var noLinkBefore = -1 to -1
-
-    // Where the mark of bold, italic or strike that opens at an offset is closed
-    private val emphasisClosers = mutableMapOf<Int, Int>()
-
-    // How many styles the text being read is inside
-    private var depth = 0
-
-    fun parse(): NoteeInline {
-        var start = 0
-        while (true) {
-            var end = start
-            while (!isNoteeLineEnd(text, end)) end++
-            readLine(start, end)
-            if (end == text.length) break
-            // \n, \r\n and \r all end a line, and are shown as typed
-            val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
-            shown.append(text, end, next)
-            start = next
-        }
-        return NoteeInline(shown.toString(), spans)
-    }
-
-    // Reads a line without its line break, once its marks of bold, italic and strike are paired
-    private fun readLine(from: Int, to: Int) {
-        pairEmphasis(from, to)
-        read(from, to, canLink = true)
-    }
-
-    // Reads from until to into what is shown, its marks into styles. A link holds no other link
-    private fun read(from: Int, to: Int, canLink: Boolean) {
-        var index = from
-        while (index < to) {
-            index = readMarkAt(index, to, canLink) ?: run {
-                shown.append(text[index])
-                index + 1
-            }
+    // Where the first > at an offset or after it is, or the length of the line
+    private val nextGreaterThan by lazy {
+        IntArray(line.length + 1).also { next ->
+            next[line.length] = line.length
+            for (at in line.length - 1 downTo 0) next[at] = if (line[at] == '>') at else next[at + 1]
         }
     }
 
-    // Reads what starts at index and gives where it ends, or null when nothing special starts there,
-    // or when it is inside too many styles already
-    private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = if (depth >= MAX_DEPTH) null else when (text[index]) {
-        '\\' -> readEscape(index, to)
-        '-' -> readArrow(index, to)
-        '`' -> readCode(index, to)
-        '*', '~' -> readEmphasis(index, to, canLink)
-        '<' -> readColor(index, to, canLink)
-        '[' -> if (canLink) readLink(index, to) else null
-        'h', 'H' -> if (canLink) readAddress(index, to) else null
-        else -> null
-    }
+    // What starts at an offset, found when the scope it is in is read
+    private val constructs = HashMap<Int, Construct>()
 
-    // Shows what read adds with a style over it. The styles are kept in the order they open
-    private fun styled(span: (start: Int, end: Int) -> NoteeSpan, read: () -> Unit) {
-        val position = spans.size
-        val start = shown.length
-        depth++
-        read()
-        depth--
-        spans.add(position, span(start, shown.length))
+    // The marks of bold, italic and strike that pair, by the offset they start at
+    private val marks = HashMap<Int, Mark>()
+
+    // The styles of the line, each with the order it opened in: the one that opens first is listed
+    // first, as the one around the others
+    private val styles = mutableListOf<Pair<Int, NoteeSpan>>()
+    private var opened = 0
+
+    fun read() {
+        findEscapesAndCode()
+        pairBrackets()
+        readScope(0, line.length, canLink = true)
+        styles.sortedBy { it.first }.forEach { spans += it.second }
     }
 
     // How many times the character at index follows itself, up to to
-    private fun runLength(index: Int, to: Int): Int {
+    private fun runLength(index: Int, to: Int = line.length): Int {
         var end = index
-        while (end < to && text[end] == text[index]) end++
+        while (end < to && line[end] == line[index]) end++
         return end - index
     }
 
-    private fun isWordCharAt(index: Int) = text.getOrNull(index)?.isLetterOrDigit() == true
+    // ---- THE PRE-PASS ----
 
-    private fun startsWithAt(prefix: String, index: Int, to: Int) =
-        index + prefix.length <= to && text.startsWith(prefix, index, ignoreCase = true)
-
-    // The closing mark that find looks for, from from to to, with what earlier searches found none
-    private fun closerOf(mark: String, from: Int, to: Int, find: () -> Int?): Int? {
-        noCloserFrom[mark]?.let { (start, limit) -> if (from >= start && to <= limit) return null }
-        return find() ?: run {
-            noCloserFrom[mark] = from to to
-            null
-        }
-    }
-
-    // ---- ESCAPE ----
-
-    // A \ before a punctuation mark of ASCII shows the mark as typed, as \* or \$: as in markdown, the
-    // mark then means nothing. Before any other character, a \ is a \
-    private fun readEscape(index: Int, to: Int): Int? {
-        if (!isEscapeAt(index, to)) return null
-        shown.append(text[index + 1])
-        return index + 2
-    }
-
-    private fun isEscapeAt(index: Int, to: Int) = text[index] == '\\' && index + 1 < to && text[index + 1] in ASCII_PUNCTUATION
-
-    // ---- ARROW ----
-
-    // -> and a space at the start of a line is shown as an arrow
-    private fun readArrow(index: Int, to: Int): Int? {
-        val isAtALineStart = index == 0 || text[index - 1] == '\n'
-        if (!isAtALineStart || !startsWithAt("-> ", index, to)) return null
-        shown.append('→')
-        return index + 2
-    }
-
-    // ---- CODE ----
-
-    // `code`, or ``code`` to hold a `. Nothing inside it is read
-    private fun readCode(index: Int, to: Int): Int {
-        val length = runLength(index, to)
-        val after = codeEnd(index, length, to)
-        if (after == null) {
-            shown.append(text, index, index + length)
-            return index + length
-        }
-        styled(NoteeSpan::Code) { shown.append(text, index + length, after - length) }
-        return after
-    }
-
-    // Just after the backticks that close the code opened at index by length of them, or null when
-    // none open there: a space after them, or no closing ones
-    private fun codeEnd(index: Int, length: Int, to: Int): Int? {
-        val from = index + length
-        if (from >= to || text[from].isWhitespace()) return null
-        val closing = closerOf("`$length", from, to) {
-            var at = from
-            while (at < to && !(text[at] == '`' && runLength(at, to) == length)) {
-                at += if (text[at] == '`') runLength(at, to) else 1
-            }
-            at.takeIf { it < to }
-        }
-        return closing?.let { it + length }
-    }
-
-    // ---- BOLD, ITALIC, STRIKE ----
-
-    // **bold**, *italic* and ~~strike~~, with what they hold, once pairEmphasis has paired
-    // them. A mark it left alone, or whose pair is not in what is being read, is shown as typed
-    private fun readEmphasis(index: Int, to: Int, canLink: Boolean): Int {
-        val mark = text[index]
-        val run = runLength(index, to)
-        val length = if (run == 3) 2 else run // *** is ** with a * inside it
-        val closing = emphasisClosers[index]?.takeIf { it + length <= to }
-        if (closing == null) {
-            shown.append(text, index, index + run)
-            return index + run
-        }
-        styled({ start, end ->
+    // The escapes, and the code: a run of backticks opens code before a character that is not a space,
+    // when a run of as many backticks closes it further on the line. Nothing inside code is read, not
+    // even a \
+    private fun findEscapesAndCode() {
+        val runs = backtickRuns()
+        var at = 0
+        while (at < line.length) {
             when {
-                mark == '~' -> NoteeSpan.Strike(start, end)
-                length == 2 -> NoteeSpan.Bold(start, end)
-                else -> NoteeSpan.Italic(start, end)
-            }
-        }) { read(index + length, closing, canLink) }
-        return closing + length
-    }
-
-    // Pairs the marks from from to to as markdown does: a mark that closes takes the nearest mark of
-    // its kind still open before it, and the marks left open between them stay as typed. So in
-    // **a **b** c only b is bold. A mark inside code pairs with none
-    private fun pairEmphasis(from: Int, to: Int) {
-        // Where the marks still open start, by kind
-        val open = mutableMapOf<String, MutableList<Int>>()
-        var at = from
-        while (at < to) {
-            when (text[at]) {
-                '\\' -> at += if (isEscapeAt(at, to)) 2 else 1
-                '`' -> {
-                    val run = runLength(at, to)
-                    at = codeEnd(at, run, to) ?: (at + run)
+                line[at] == '\\' && at + 1 < line.length && line[at + 1] in ASCII_PUNCTUATION -> {
+                    isEscape[at] = true
+                    at += 2
                 }
-                '*', '~' -> {
-                    val run = runLength(at, to)
-                    pairRun(at, run, from, to, open)
-                    at += run
+                line[at] == '`' -> {
+                    val length = runLength(at)
+                    val opens = at + length < line.length && !line[at + length].isWhitespace()
+                    // A run after a \ that escapes its first backtick holds one backtick fewer than
+                    // the run counted, which then has no run of its length
+                    val closing = if (opens) runs[length]?.firstFrom(at + length) else null
+                    if (closing != null) codeEnd[at] = closing + length
+                    at = codeEnd[at].takeIf { it >= 0 } ?: (at + length)
                 }
                 else -> at++
             }
         }
     }
 
+    // Where each run of backticks of the line starts, by how many backticks it holds
+    private fun backtickRuns(): Map<Int, ArrayDeque<Int>> {
+        val runs = mutableMapOf<Int, ArrayDeque<Int>>()
+        var at = 0
+        while (at < line.length) {
+            if (line[at] != '`') {
+                at++
+                continue
+            }
+            runs.getOrPut(runLength(at)) { ArrayDeque() }.addLast(at)
+            at += runLength(at)
+        }
+        return runs
+    }
+
+    // The first of these runs that starts at from or after it. The line is read from its start, so the
+    // ones before from are of use to no later search, and are dropped
+    private fun ArrayDeque<Int>.firstFrom(from: Int): Int? {
+        while (firstOrNull()?.let { it < from } == true) removeFirst()
+        return firstOrNull()
+    }
+
+    // Pairs each [ with the ] that closes it, and each ( with its ), outside code and escapes
+    private fun pairBrackets() {
+        val brackets = ArrayList<Int>()
+        val parentheses = ArrayList<Int>()
+        var at = 0
+        while (at < line.length) {
+            when {
+                isEscape[at] -> at += 2
+                codeEnd[at] >= 0 -> at = codeEnd[at]
+                else -> {
+                    when (line[at]) {
+                        '[' -> brackets += at
+                        '(' -> parentheses += at
+                        ']' -> brackets.removeLastOrNull()?.let { closer[it] = at }
+                        ')' -> parentheses.removeLastOrNull()?.let { closer[it] = at }
+                    }
+                    at++
+                }
+            }
+        }
+    }
+
+    // ---- A SCOPE ----
+
+    // What starts at an offset of a scope and is read as a whole
+    private sealed class Construct(val end: Int) {
+        // A \ and the mark after it
+        class Escape(end: Int) : Construct(end)
+        class Code(end: Int, val from: Int, val to: Int) : Construct(end)
+        class Link(end: Int, val labelFrom: Int, val labelTo: Int, val address: String) : Construct(end)
+        class Color(end: Int, val from: Int, val to: Int, val color: NoteeColor) : Construct(end)
+        // A bare address, shown as typed
+        class Address(end: Int, val address: String) : Construct(end)
+        class Arrow(end: Int) : Construct(end)
+    }
+
+    // Reads from until to: what starts in it, then its marks, then what it shows
+    private fun readScope(from: Int, to: Int, canLink: Boolean) {
+        val runs = mutableListOf<Int>()
+        var at = from
+        while (at < to) {
+            val construct = constructAt(at, to, canLink)
+            when {
+                construct != null -> {
+                    constructs[at] = construct
+                    at = construct.end
+                }
+                line[at] == '*' || line[at] == '~' -> {
+                    runs += at
+                    at += runLength(at, to)
+                }
+                else -> at++
+            }
+        }
+        pairMarks(runs, to)
+        write(from, to, canLink)
+    }
+
+    // What starts at at and ends before to, or null when nothing does. A link holds no other link
+    private fun constructAt(at: Int, to: Int, canLink: Boolean): Construct? = when {
+        isEscape[at] -> Construct.Escape(at + 2)
+        codeEnd[at] >= 0 -> Construct.Code(codeEnd[at], at + runLength(at), codeEnd[at] - runLength(at))
+        line[at] == '<' -> colorAt(at, to)
+        line[at] == '[' && canLink -> linkAt(at, to)
+        (line[at] == 'h' || line[at] == 'H') && canLink -> addressAt(at, to)
+        line[at] == '-' -> arrowAt(at, to)
+        else -> null
+    }
+
+    // Writes from until to into what is shown, each mark and each construct into its style
+    private fun write(from: Int, to: Int, canLink: Boolean) {
+        var at = from
+        while (at < to) {
+            val mark = marks[at]
+            val construct = constructs[at]
+            at = when {
+                mark != null -> {
+                    if (mark.opens) mark.style.open() else mark.style.close()
+                    mark.end
+                }
+                construct != null -> {
+                    write(at, construct, canLink)
+                    construct.end
+                }
+                else -> {
+                    shown.append(line[at])
+                    at + 1
+                }
+            }
+        }
+    }
+
+    private fun write(at: Int, construct: Construct, canLink: Boolean) {
+        when (construct) {
+            is Construct.Escape -> shown.append(line[at + 1])
+            is Construct.Code -> styled(NoteeSpan::Code) { shown.append(line, construct.from, construct.to) }
+            is Construct.Link -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
+                readScope(construct.labelFrom, construct.labelTo, canLink = false)
+            }
+            is Construct.Color -> styled({ start, end -> NoteeSpan.Colored(start, end, construct.color) }) {
+                readScope(construct.from, construct.to, canLink)
+            }
+            is Construct.Address -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
+                shown.append(line, at, construct.end)
+            }
+            is Construct.Arrow -> shown.append('→')
+        }
+    }
+
+    // Shows what write adds with a style over it
+    private fun styled(span: (start: Int, end: Int) -> NoteeSpan, write: () -> Unit) {
+        val order = opened++
+        val start = shown.length
+        write()
+        styles += order to span(start, shown.length)
+    }
+
+    // ---- ARROW ----
+
+    // -> and a space at the start of a line is shown as an arrow
+    private fun arrowAt(at: Int, to: Int): Construct.Arrow? =
+        Construct.Arrow(at + 2).takeIf { at == 0 && at + 3 <= to && line.startsWith("-> ", at) }
+
+    // ---- BOLD, ITALIC, STRIKE ----
+
+    // A style of bold, italic or strike, from the mark that opens it to the one that closes it
+    private inner class Emphasis(private val span: (start: Int, end: Int) -> NoteeSpan) {
+        private var order = 0
+        private var start = 0
+
+        fun open() {
+            order = opened++
+            start = shown.length
+        }
+
+        fun close() {
+            styles += order to span(start, shown.length)
+        }
+    }
+
+    // A mark that pairs: where it ends, its style, and whether it opens or closes it
+    private class Mark(val end: Int, val style: Emphasis, val opens: Boolean)
+
+    // Pairs the runs of * and ~ of a scope as markdown does: a mark that closes takes the nearest mark
+    // of its kind still open before it, and the marks left open between them stay as typed. So in
+    // **a **b** c only b is bold
+    private fun pairMarks(runs: List<Int>, to: Int) {
+        // Where the marks still open start, by kind
+        val open = mutableMapOf<String, MutableList<Int>>()
+        runs.forEach { at -> pairRun(at, runLength(at, to), open) }
+    }
+
     // Pairs the run of marks at at with the ones still open, or leaves it open. A mark opens before a
     // character that is not a space or a ), ] or }, and not just after a letter or a digit. It closes
     // the other way round: 2*3*4 and (*) stay as typed. A _ is no mark, so that name_of_variable stays
     // as typed too
-    private fun pairRun(at: Int, run: Int, from: Int, to: Int, open: MutableMap<String, MutableList<Int>>) {
-        val mark = text[at]
+    private fun pairRun(at: Int, run: Int, open: MutableMap<String, MutableList<Int>>) {
+        val mark = line[at]
         val kinds = when {
             mark == '*' && run == 3 -> listOf("**", "*") // *** opens as ** with a * inside it
-            mark == '*' && run <= 2 || mark == '~' && run == 2 -> listOf(text.substring(at, at + run))
+            mark == '*' && run <= 2 || mark == '~' && run == 2 -> listOf(line.substring(at, at + run))
             else -> return
         }
-        val closes = at > from && !text[at - 1].isWhitespace() && text[at - 1] !in "([{" && !isWordCharAt(at + run)
-        val opens = at + run < to && !text[at + run].isWhitespace() && text[at + run] !in ")]}" && !isWordCharAt(at - 1)
+        val before = line.getOrNull(at - 1)
+        val after = line.getOrNull(at + run)
+        val closes = before != null && !before.isWhitespace() && before !in "([{" && after?.isLetterOrDigit() != true
+        val opens = after != null && !after.isWhitespace() && after !in ")]}" && before?.isLetterOrDigit() != true
 
         // In a *** that closes, the kind opened last closes first
         val closed = if (!closes) emptyList() else {
@@ -269,7 +346,15 @@ private class NoteeInlineParser(private val text: String) {
         var end = at
         closed.forEach { kind ->
             val opener = open.getValue(kind).let { it.removeAt(it.lastIndex) }
-            emphasisClosers[opener] = end
+            val style = Emphasis { start, stop ->
+                when (kind) {
+                    "~~" -> NoteeSpan.Strike(start, stop)
+                    "**" -> NoteeSpan.Bold(start, stop)
+                    else -> NoteeSpan.Italic(start, stop)
+                }
+            }
+            marks[opener] = Mark(opener + kind.length, style, opens = true)
+            marks[end] = Mark(end + kind.length, style, opens = false)
             end += kind.length
             // The marks left open after it stay as typed
             open.values.forEach { openers ->
@@ -288,58 +373,40 @@ private class NoteeInlineParser(private val text: String) {
     // ---- COLOURS ----
 
     // <red::text>, in one of the colours of the toolbar
-    private fun readColor(index: Int, to: Int, canLink: Boolean): Int? {
-        var nameEnd = index + 1
-        while (nameEnd < to && text[nameEnd].isLetter()) nameEnd++
-        val name = text.substring(index + 1, nameEnd)
+    private fun colorAt(at: Int, to: Int): Construct.Color? {
+        var nameEnd = at + 1
+        while (nameEnd < to && line[nameEnd].isLetter()) nameEnd++
+        val name = line.substring(at + 1, nameEnd)
         val color = NoteeColor.entries.firstOrNull { it.code.equals(name, ignoreCase = true) } ?: return null
-        if (!startsWithAt("::", nameEnd, to)) return null
+        if (nameEnd + 2 > to || !line.startsWith("::", nameEnd)) return null
 
         val from = nameEnd + 2
-        val closing = closerOf(">", from, to) { (from until to).firstOrNull { text[it] == '>' } } ?: return null
-        if (closing == from) return null
-        styled({ start, end -> NoteeSpan.Colored(start, end, color) }) { read(from, closing, canLink) }
-        return closing + 1
+        val closing = nextGreaterThan[from].takeIf { it in from + 1 until to } ?: return null
+        return Construct.Color(closing + 1, from, closing, color)
     }
 
     // ---- LINKS ----
 
     // [label](https://...): the label is read for its marks, the address must be a web one
-    private fun readLink(index: Int, to: Int): Int? {
-        // A [ before the ] of a label that made no link makes none either: its label ends at that ]
-        if (index < noLinkBefore.first && to == noLinkBefore.second) return null
-        val labelEnd = closerOf("]", index + 1, to) { (index + 1 until to).firstOrNull { text[it] == ']' } } ?: return null
-        val closingBracket = linkEnd(labelEnd, to)
-        if (labelEnd == index + 1 || closingBracket == null) {
-            noLinkBefore = labelEnd to to
-            return null
-        }
-
-        val address = text.substring(labelEnd + 2, closingBracket).withSchemeInSmallLetters()
-        styled({ start, end -> NoteeSpan.Link(start, end, address) }) { read(index + 1, labelEnd, canLink = false) }
-        return closingBracket + 1
-    }
-
-    // Where the ) is that ends the web address in brackets just after the ] of a label, or null when
-    // no such address follows it
-    private fun linkEnd(labelEnd: Int, to: Int): Int? {
-        if (!startsWithAt("(", labelEnd + 1, to)) return null
-        val closingBracket = addressEnd(labelEnd + 2, to)
-        val isAWebAddress = startsWithAt(")", closingBracket, to) && text.substring(labelEnd + 2, closingBracket).isWebAddress()
-        return closingBracket.takeIf { isAWebAddress }
+    private fun linkAt(at: Int, to: Int): Construct.Link? {
+        val labelEnd = closer[at]
+        if (labelEnd <= at + 1 || labelEnd + 1 >= to || line[labelEnd + 1] != '(') return null
+        val closingBracket = closer[labelEnd + 1]
+        if (closingBracket < 0 || closingBracket >= to) return null
+        val address = line.substring(labelEnd + 2, closingBracket)
+        if (address.any { it.isWhitespace() || it in NOT_IN_AN_ADDRESS } || !address.isWebAddress()) return null
+        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.withSchemeInSmallLetters())
     }
 
     // An address on its own, as https://example.com, without the dot or the comma after it
-    private fun readAddress(index: Int, to: Int): Int? {
-        val hasAScheme = startsWithAt("http://", index, to) || startsWithAt("https://", index, to)
-        if (!hasAScheme || isWordCharAt(index - 1)) return null
-        var stop = addressEnd(index, to)
-        while (stop > index && text[stop - 1] in PUNCTUATION_AFTER_AN_ADDRESS) stop--
-        val address = text.substring(index, stop)
+    private fun addressAt(at: Int, to: Int): Construct.Address? {
+        val hasAScheme = line.startsWith("http://", at, ignoreCase = true) || line.startsWith("https://", at, ignoreCase = true)
+        if (!hasAScheme || line.getOrNull(at - 1)?.isLetterOrDigit() == true) return null
+        var stop = addressEnd(at, to)
+        while (stop > at && line[stop - 1] in PUNCTUATION_AFTER_AN_ADDRESS) stop--
+        val address = line.substring(at, stop)
         if (!address.isWebAddress()) return null
-
-        styled({ start, end -> NoteeSpan.Link(start, end, address.withSchemeInSmallLetters()) }) { shown.append(address) }
-        return stop
+        return Construct.Address(stop, address.withSchemeInSmallLetters())
     }
 
     // Where the address that starts at index ends: at a space, at a character an address cannot
@@ -348,7 +415,7 @@ private class NoteeInlineParser(private val text: String) {
         var end = index
         var openBrackets = 0
         while (end < to) {
-            val char = text[end]
+            val char = line[end]
             if (char.isWhitespace() || char in NOT_IN_AN_ADDRESS) break
             if (char == '(') openBrackets++
             if (char == ')') {
