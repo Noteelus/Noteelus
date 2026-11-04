@@ -28,7 +28,7 @@ fun Char.isNoteeSpace() = this == ' ' || this == '\t' || this == '\u00A0' || thi
 // What a box holds between its [ ]: a space when it is not ticked, x or X when it is
 fun Char.isNoteeBoxMark() = isNoteeSpace() || this == 'x' || this == 'X'
 
-private fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
+internal fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
 
 // Where the tag that starts at start ends: just after the } that closes it. The braces are counted
 // and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over
