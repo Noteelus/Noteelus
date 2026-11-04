@@ -105,7 +105,6 @@ class ActionBarActionTest {
             ActionBarAction.OpenNoteeSettings,
             ActionBarAction.BookmarkCurrentNote,
             ActionBarAction.ImportNote,
-            ActionBarAction.DownloadCurrentFolder,
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
             ActionBarAction.ShareCurrentNote,

@@ -101,6 +101,8 @@
     <string name="snackbar_join_file_failed">A file could not be added</string>
     <string name="snackbar_coming_soon">Coming soon</string>
     <string name="snackbar_note_downloaded">Note saved</string>
+    <string name="snackbar_folder_downloaded">Folder saved</string>
+    <string name="snackbar_folder_empty">This folder is empty</string>
     <string name="snackbar_download_failed">The file could not be saved</string>
 
 <!-- FILE NAMES -->

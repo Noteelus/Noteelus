@@ -9,7 +9,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.UniqueFileNames
+import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.fileNameFor
+import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -94,6 +97,8 @@ import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
+import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
+import noteelus.composeapp.generated.resources.snackbar_folder_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import noteelus.composeapp.generated.resources.snackbar_note_downloaded
@@ -251,7 +256,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 }
             }
-            ActionBarAction.DownloadCurrentFolder -> showComingSoon()
+            ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote,
             ActionBarAction.ExportCurrentNoteAsImage,
@@ -430,6 +435,46 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 extension = "md",
                 savedMessage = Res.string.snackbar_note_downloaded,
             )
+        }
+    }
+
+    // The open folder as « <dossier>.zip », holding a folder « <dossier> » with one « <titre>.md »
+    // per note. The notes are read once the open one is saved, so its last keys are in the zip
+    private fun downloadCurrentFolder() {
+
+        val folderId = noteEditorSession.editorStateFlow.value.folderId
+
+        if (folderId == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+            return
+        }
+
+        viewModelScope.launch {
+            noteEditorSession.flush()
+            val folder = noteRepository.getFolderById(folderId).first()
+            val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
+                .map { it.noteEntity }
+                .sortedBy { it.id } // so that the same twin always gets « (2) »
+
+            if (folder == null || notes.isEmpty()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            } else {
+                val untitled = getString(Res.string.file_name_untitled)
+                val folderName = fileNameFor(folder.name, untitled)
+                val fileNames = UniqueFileNames(untitled)
+                saveFile(
+                    bytes = zipOf(notes.map { note ->
+                        ZipEntry(
+                            path = "$folderName/${fileNames.next(note.title)}.md",
+                            bytes = note.content.encodeToByteArray(),
+                            modifiedAt = note.updatedInstant,
+                        )
+                    }),
+                    baseName = folderName,
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_folder_downloaded,
+                )
+            }
         }
     }
 

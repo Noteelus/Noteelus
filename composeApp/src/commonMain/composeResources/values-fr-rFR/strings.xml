@@ -94,6 +94,8 @@
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
     <string name="snackbar_coming_soon">Bientôt disponible</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
+    <string name="snackbar_folder_downloaded">Dossier enregistré</string>
+    <string name="snackbar_folder_empty">Ce dossier est vide</string>
     <string name="snackbar_download_failed">Le fichier n'a pas pu être enregistré</string>
 
     <!-- FILE NAMES -->

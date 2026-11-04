@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.ZipInputStream
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -116,5 +117,63 @@ class DownloadTest {
 
         waitForSnackbar("Le fichier n'a pas pu être enregistré")
         assertEquals(emptyList(), uncaught.toList())
+    }
+
+    // ---- TÉLÉCHARGER DOSSIER ----
+
+    // Each file of the zip and its text, in their order
+    private fun unzip(bytes: ByteArray): List<Pair<String, String>> {
+        return ZipInputStream(bytes.inputStream()).use { input ->
+            generateSequence { input.nextEntry }.map { it.name to input.readBytes().decodeToString() }.toList()
+        }
+    }
+
+    @Test
+    fun aFolderIsSavedAsAZipWithOneFilePerNote() = runBlocking {
+        val (folder, notes) = app.folder(
+            "Projets: 2026",
+            "Plan" to "premier plan", "Plan" to "second plan", "Idées" to "", "Ancienne" to "effacée"
+        )
+        app.noteRepository.deleteNote(notes.single { it.title == "Ancienne" }.id)
+        val firstPlan = notes.single { it.content == "premier plan" }
+        app.ui { app.clickNote(folder, firstPlan) }
+        app.waitForEditorText("premier plan")
+        app.type("premier plan, à jour")
+
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        val file = savedFile()
+        assertEquals("Projets- 2026", file.baseName)
+        assertEquals("zip", file.extension)
+        assertEquals(
+            listOf(
+                "Projets- 2026/Plan.md" to "premier plan, à jour",
+                "Projets- 2026/Plan (2).md" to "second plan",
+                "Projets- 2026/Idées.md" to "",
+            ),
+            unzip(file.bytes)
+        )
+        waitForSnackbar("Dossier enregistré")
+    }
+
+    @Test
+    fun aFolderWithoutNotesSaysSoInsteadOfSaving() = runBlocking {
+        val (folder, notes) = app.folder("Vide", "Effacée" to "texte")
+        app.noteRepository.deleteNote(notes.single().id)
+        app.ui { app.clickFolder(folder) }
+        app.waitUntil("the folder is open") { app.selectedFolderId == folder.id }
+
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        waitForSnackbar("Ce dossier est vide")
+        assertEquals(emptyList(), app.fileSaver.files.toList())
+    }
+
+    @Test
+    fun withNoFolderOpenItAsksForOne() = runBlocking {
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        waitForSnackbar("Veuillez sélectionner un dossier")
+        assertEquals(emptyList(), app.fileSaver.files.toList())
     }
 }
