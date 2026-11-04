@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
+import com.melanoxy.noteelus.notee.NOTEE_VERSION
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeField
@@ -17,11 +18,14 @@ import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeDirectiveAt
 import com.melanoxy.noteelus.notee.noteeFieldValueOf
+import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
+import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
@@ -59,6 +63,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
@@ -212,7 +217,10 @@ class CompositionViewModel(
 
                     is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
 
-                    is NoteeBlock.Directive -> directiveItemOf(bufferId = bufferId, key = key, directive = block, raw = raw)
+                    is NoteeBlock.Directive -> directiveItemOf(
+                        bufferId = bufferId, key = key, directive = block, raw = raw,
+                        isOnTheFirstLine = block.start == noteeFirstLineStart(text)
+                    )
 
                     is NoteeBlock.DirectiveError -> CompositionItem.Error(
                         key = key, raw = raw, reason = problemTextOf(block.problem), reasonArgs = block.args
@@ -311,16 +319,27 @@ class CompositionViewModel(
         is NoteeBlock.Blank -> "blank"
     }
 
-    // A directive by its name: ::var is a field, and any other name one of a newer version of Notee,
-    // shown as typed. A directive Notee 1 writes inside a line says so
-    private fun directiveItemOf(bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String): CompositionItem? =
+    // A directive by its name: ::var is a field, ::notee on the first line the version of Notee the
+    // note is written for, and any other name one of a newer version, shown as typed. A directive
+    // Notee 1 writes inside a line says so
+    private fun directiveItemOf(
+        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, isOnTheFirstLine: Boolean
+    ): CompositionItem? =
         when (val name = directive.name.substringBefore('-')) {
             "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw)
+            "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
             )
             else -> CompositionItem.Unknown(key = key, raw = raw)
         }
+
+    // The version of Notee the note is written for, on its first line: a banner when it is newer than
+    // this app, nothing for this one. Anywhere else, or without a version, it is a line as typed
+    private fun versionItemOf(key: String, directive: NoteeBlock.Directive, raw: String, isOnTheFirstLine: Boolean): CompositionItem? {
+        val version = noteeVersionOf(directive)?.takeIf { isOnTheFirstLine } ?: return CompositionItem.Unknown(key = key, raw = raw)
+        return if (version > NOTEE_VERSION) CompositionItem.Banner(key = key, text = Res.string.composition_banner_newer_version) else null
+    }
 
     // A field writes what is typed in it into its ::var line. A line that holds no field is a card
     // that says why, and a hidden field shows nothing
@@ -357,6 +376,7 @@ class CompositionViewModel(
         noteEditorSession.edit(bufferId) { textFieldValue ->
 
             val text = textFieldValue.text
+            if (isNoteeOfANewerVersion(text)) return@edit textFieldValue
             // Read again: an earlier write may have made the value longer or shorter
             val directive = noteeDirectiveAt(text, lineStart) ?: return@edit textFieldValue
             val field = readNoteeField(directive) as? NoteeField ?: return@edit textFieldValue
@@ -369,14 +389,15 @@ class CompositionViewModel(
     }
 
     // A box can outlive the parse it came from, as a field can: it writes only if its line is
-    // still there in the current text, the same apart from what is between its [ ]
+    // still there in the current text, the same apart from what is between its [ ]. Neither writes
+    // into a note of a newer version of Notee, so that nothing this app does not know is lost
     private fun replaceTaskBoxInCurrentNote(bufferId: Long, lineStart: Int, line: String, box: Int, isChecked: Boolean) {
 
         noteEditorSession.edit(bufferId) { textFieldValue ->
 
             val text = textFieldValue.text
             val lineEnd = lineStart + line.length
-            val isTheSameLine = lineEnd <= text.length &&
+            val isTheSameLine = !isNoteeOfANewerVersion(text) && lineEnd <= text.length &&
                 isNoteeLineStart(text, lineStart) && isNoteeLineEnd(text, lineEnd) &&
                 text[box].isNoteeBoxMark() &&
                 text.substring(lineStart, lineEnd).withEmptyBox(box - lineStart) == line.withEmptyBox(box - lineStart)

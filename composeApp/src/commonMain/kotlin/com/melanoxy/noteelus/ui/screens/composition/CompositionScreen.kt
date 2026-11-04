@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
@@ -192,6 +193,11 @@ fun CompositionScreen(
                             modifier = Modifier,
                             code = item.code,
                             hint = item.hint
+                        )
+
+                        is CompositionItem.Banner -> NoteeBanner(
+                            modifier = Modifier,
+                            text = item.text
                         )
 
                         is CompositionItem.Unknown -> NoteeUnknown(

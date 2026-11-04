@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
@@ -81,6 +82,7 @@ class RenderedPaneTest {
                 val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
                 "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
             }
+            is CompositionItem.Banner -> "banner ${item.text.key}"
             is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
         }
@@ -239,6 +241,33 @@ class RenderedPaneTest {
         openNote("::foo[Truc]{a=1}\n::foo-x[*a*]\n# End")
 
         assertPaneShows("unknown '::foo[Truc]{a=1}'", "unknown '::foo-x[*a*]'", "title BIG_TITLE 'End'")
+    }
+
+    // So that a box ticked or a field typed in this app never loses what a newer one wrote
+    @Test
+    fun aNoteOfANewerVersionShowsABannerAndThePaneWritesNothingIntoIt() = runBlocking {
+        val text = "::notee{v=2}\n- [ ] pain\n::var[A]{a=1}"
+        openNote(text)
+        assertPaneShows("banner composition_banner_newer_version", "list - [ ] 'pain'", "variable edit-num 'A' a=1")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.ui { app.openVariable!!.uiState.onValueChange("2") }
+        app.settle()
+
+        assertEquals(text, app.editorText)
+        assertEquals("This note uses a newer version of Noteelus", reasonIn(Locale.ENGLISH, Res.string.composition_banner_newer_version))
+        assertEquals("Cette note utilise une version plus récente de Noteelus", reasonIn(Locale.FRANCE, Res.string.composition_banner_newer_version))
+    }
+
+    // The marker of the version is on the first line only, and this version shows nothing
+    @Test
+    fun aNoteOfThisVersionShowsNoBannerAndAMarkerOnAnotherLineIsGrey() = runBlocking {
+        openNote("::NOTEE{V=1}\n- [ ] pain\n::notee{v=2}\n::notee{v=deux}")
+        assertPaneShows("list - [ ] 'pain'", "unknown '::notee{v=2}'", "unknown '::notee{v=deux}'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+
+        app.waitForEditorText("::NOTEE{V=1}\n- [x] pain\n::notee{v=2}\n::notee{v=deux}")
     }
 
     // A colour or a mark of a word is written inside a line, as :red[mot]
