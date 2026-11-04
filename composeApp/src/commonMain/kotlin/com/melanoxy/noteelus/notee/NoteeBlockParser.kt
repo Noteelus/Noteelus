@@ -163,10 +163,28 @@ private class NoteeBlockParser(private val text: String) {
     }
 
     // Three -, * or _ or more alone on their line, all the same, with or without spaces between them,
-    // as in markdown: ---, ***, - - -
+    // as in markdown: ---, ***, - - -. An em dash or an en dash weighs two -, so that the —- a phone
+    // makes of --- is one too. The first mark starts the line
     private fun isDivider(line: Int): Boolean {
-        val marks = text.substring(lineStart(line), lineEnd(line)).filterNot { it.isNoteeSpace() }
-        return marks.length >= 3 && marks[0] in "-*_" && marks.all { it == marks[0] }
+        val start = lineStart(line)
+        val end = lineEnd(line)
+        if (start == end) return false
+        val mark = dividerMarkOf(text[start]) ?: return false
+        var weight = 0
+        for (index in start until end) {
+            val char = text[index]
+            if (char.isNoteeSpace()) continue
+            if (dividerMarkOf(char) != mark) return false
+            weight += if (char == '—' || char == '–') 2 else 1
+        }
+        return weight >= 3
+    }
+
+    // The mark a divider is made of: an em dash and an en dash are dashes
+    private fun dividerMarkOf(char: Char) = when (char) {
+        '-', '—', '–' -> '-'
+        '*', '_' -> char
+        else -> null
     }
 
     // ---- QUOTES AND TABLES ----

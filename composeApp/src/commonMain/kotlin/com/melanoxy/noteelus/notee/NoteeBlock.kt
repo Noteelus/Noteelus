@@ -15,7 +15,7 @@ sealed class NoteeBlock {
         val text: String,
     ) : NoteeBlock()
 
-    // --- or more, alone on its line
+    // --- or more, ***, ___ or - - -, alone on its line from its start
     data class Divider(
         override val start: Int,
         override val end: Int,
