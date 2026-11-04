@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import kotlinx.coroutines.CoroutineScope
@@ -68,5 +70,13 @@ class InitKoinTest {
         initKoin()
 
         assertTrue(KoinPlatform.getKoin().get<FileSaver>() is FileKitSaver)
+    }
+
+    // The same for Importer and the system open dialog
+    @Test
+    fun anImportComesFromTheSystemOpenDialog() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().getOrNull<FilePicker>() is FileKitPicker)
     }
 }
