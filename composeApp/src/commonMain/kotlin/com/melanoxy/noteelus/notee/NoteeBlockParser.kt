@@ -4,6 +4,14 @@ package com.melanoxy.noteelus.notee
 // a line, so a #, a | or a --- inside a sentence stays in its sentence
 fun parseNoteeBlocks(text: String): List<NoteeBlock> = NoteeBlockParser(text).parse()
 
+// Whether a line of the note starts at offset. \n, \r\n and \r all end a line, as in markdown
+fun isNoteeLineStart(text: String, offset: Int): Boolean =
+    offset == 0 || text[offset - 1] == '\n' || (text[offset - 1] == '\r' && text.getOrNull(offset) != '\n')
+
+// Whether a line of the note ends at offset, just before its line break or at the end of the note
+fun isNoteeLineEnd(text: String, offset: Int): Boolean =
+    offset == text.length || text[offset] == '\n' || text[offset] == '\r'
+
 // Where the tag that starts at start ends: just after the } that closes it. The braces are counted
 // and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over
 // several lines. null when no tag starts there, or when its braces are never closed
@@ -41,10 +49,11 @@ private val tableDelimiterRowPattern = """\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?"""
 
 private class NoteeBlockParser(private val text: String) {
 
-    // Where each line starts, just after the line break before it
+    // Where each line starts, just after the line break before it. \n, \r\n and \r all end a line,
+    // and the text is never rewritten
     private val lineStarts: List<Int> = buildList {
         add(0)
-        text.forEachIndexed { index, char -> if (char == '\n') add(index + 1) }
+        text.forEachIndexed { index, char -> if (isNoteeLineStart(text, index + 1)) add(index + 1) }
     }
 
     private val lineCount = lineStarts.size
@@ -62,7 +71,11 @@ private class NoteeBlockParser(private val text: String) {
     private fun lineStart(line: Int) = lineStarts[line]
 
     // Just after the last character of the line, its line break left out
-    private fun lineEnd(line: Int) = if (line + 1 < lineCount) lineStarts[line + 1] - 1 else text.length
+    private fun lineEnd(line: Int): Int {
+        if (line + 1 >= lineCount) return text.length
+        val next = lineStarts[line + 1]
+        return if (text[next - 1] == '\n' && text.getOrNull(next - 2) == '\r') next - 2 else next - 1
+    }
 
     private fun indexAfterSpaces(from: Int, to: Int): Int {
         var index = from

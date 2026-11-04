@@ -653,6 +653,23 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun aBoxWritesItsXInANoteWrittenOnWindowsOrOnAnOldMac() = runBlocking {
+        openNote("- [ ] a\r\n- [ ] b\r- [ ] c\r\n")
+        assertPaneShows("list - [ ] 'a' | - [ ] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [ ] b\r- [ ] c\r\n")
+        assertPaneShows("list - [x] 'a' | - [ ] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[1].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [x] b\r- [ ] c\r\n")
+        assertPaneShows("list - [x] 'a' | - [x] 'b' | - [ ] 'c'")
+
+        app.ui { tasks[2].onCheckedChange(true) }
+        app.waitForEditorText("- [x] a\r\n- [x] b\r- [x] c\r\n")
+    }
+
+    @Test
     fun aBoxKeepsTheEditorSelectionWhereItWas() = runBlocking {
         openNote("before\n- [ ] a\nafter")
         assertPaneShows("text 'before'", "list - [ ] 'a'", "text 'after'")
