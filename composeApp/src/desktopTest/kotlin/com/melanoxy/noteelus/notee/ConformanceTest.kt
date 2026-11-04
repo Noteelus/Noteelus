@@ -41,7 +41,7 @@ private val STILL_TO_BUILD = setOf<Int>()
 
 // The tests that M2 and M3 build; every other test built is one of M1
 private val M2_CASES = 21..29
-private val M3_CASES = IntRange.EMPTY
+private val M3_CASES = 49..52
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -62,7 +62,10 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 //   H1[…] H2[…] H3[…]                a title, by its size: H3 is the smallest, the one of levels 3 to 6
 //   HR                               a divider
 //   P[…]                             a paragraph
-//   Table[…]                         a table, shown as typed until M3
+//   Table[A ¦ :B: ⏎ 1 ¦ 2]           a table: its header, each cell as its |---| line lines it up (:A
+//                                    left, A: right, :A: centre), then each row, ⏎ apart, its cells
+//                                    apart by ¦. Table(courses 'Courses (€)')[…] with the name and the
+//                                    caption of its Table: line, then ⚠text for its warning
 //   Details(closed 'Titre')[… · …]   a :::details section, open or closed, its title, then the items
 //                                    inside it, apart by ·
 //   Frame(foo)[…]                    a ::: container of a newer version, Frame(foo|hint)[…] with its hint
@@ -79,6 +82,7 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 //                                    c2: one per colour, in order) and its points, as c1(8,10)(12,14),
 //                                    then its x labels, as x«lun|mar», then each chip, as chip«…»
 //   Banner[…]                        the banner of a note made for a newer version
+// What the editor says under the text about the lines of its cursor is shown as Hint[…]
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
@@ -153,6 +157,21 @@ class ConformanceTest {
             assertWritten(note, written)
         }
     }
+
+    // The editor says this about the note, in French, while its cursor is at cursor: at the end of the
+    // note when it is null. The note stays as typed
+    private fun hints(case: Int, note: String, hint: String, cursor: Int? = null) {
+        checks += Check(case, "'${note.shown()}' hinted") {
+            paneOf(note)
+            cursor?.let { app.select(TextRange(it)) }
+            withTimeoutOrNull(1_500) { while (!editorHint().isShownAs(hint)) delay(10) }
+            val shown = editorHint()
+            if (!shown.isShownAs(hint)) fail("the editor says $shown, not $hint")
+            assertEquals(note.shown(), app.editorText.shown(), "the note stays as typed")
+        }
+    }
+
+    private suspend fun editorHint() = "Hint[${app.editorHint?.let { getString(it.text, *it.args.toTypedArray()) } ?: ""}]"
 
     private fun times(case: Int, what: String, check: () -> Unit) {
         checks += Check(case, what) { check() }
@@ -232,20 +251,26 @@ class ConformanceTest {
         shows(40, "a\rb\r\nc\nd", "P[a⏎b⏎c⏎d]")
 
         // ---- TABLES ----
-        shows(41, "| A | B |\n|---|---|\n| 1 | 2 |", "Table[| A | B |⏎|---|---|⏎| 1 | 2 |]")
-        shows(42, "A | B\n--- | ---\n1 | 2", "Table[A | B⏎--- | ---⏎1 | 2]")
-        // The editor hints of 43 and 45 come with M3, with the other editor hints of tables (test 50):
-        // the editor has no place to show a hint yet
+        shows(41, "| A | B |\n|---|---|\n| 1 | 2 |", "Table[A ¦ B⏎1 ¦ 2]")
+        shows(42, "A | B\n--- | ---\n1 | 2", "Table[A ¦ B⏎1 ¦ 2]")
+        // The spec gives no words for this hint: the editor names the two numbers of cells
         shows(43, "| A | B |\n|---|---|---|", "P[| A | B |⏎|---|---|---|]")
+        hints(43, "| A | B |\n|---|---|---|", "Hint[2 cellules dans l'en-tête, 3 dessous : ce n'est pas un tableau]")
         val table = "| Article | Prix |\n|---|---|\n| Pain | 1.20 |"
-        val tableShown = table.shown()
-        shows(44, "$table\nCafé | 6.50 |", "Table[$tableShown⏎Café | 6.50 |]")
+        val tableShown = "Article ¦ Prix⏎Pain ¦ 1.20"
+        shows(44, "$table\nCafé | 6.50 |", "Table[$tableShown⏎Café ¦ 6.50]")
         shows(45, "$table\n\n| Café | 6.50 |", "Table[$tableShown]", "P[| Café | 6.50 |]")
-        shows(46, "$table\n| Ne pas oublier les sacs", "Table[$tableShown⏎| Ne pas oublier les sacs]")
+        hints(45, "$table\n\n| Café | 6.50 |", "Hint[ligne de tableau séparée du tableau par une ligne vide]")
+        shows(46, "$table\n| Ne pas oublier les sacs", "Table[$tableShown⏎Ne pas oublier les sacs ¦ ]")
         shows(47, "$table\n> Ne pas oublier", "Table[$tableShown]", "Q[Ne pas oublier]")
-        shows(48, "| A |\n|—-|\n| 1 |", "Table[| A |⏎|—-|⏎| 1 |]")
-        later(49..50, "M3: Table: names")
-        later(51..52, "M3: the cells of a table")
+        shows(48, "| A |\n|—-|\n| 1 |", "Table[A⏎1]")
+        listOf("Table: courses", "Table : courses").forEach { shows(49, "$it\n| A |\n|---|\n| 1 |", "Table(courses 'courses')[A⏎1]") }
+        shows(49, "TABLE: Courses (€)\n| A |\n|---|\n| 1 |", "Table(courses 'Courses (€)')[A⏎1]")
+        shows(50, "Table: courses\n\n| A |\n|---|", "P[Table: courses]", "Table[A]")
+        // On the Table: line, where the spec gives no words either
+        hints(50, "Table: courses\n\n| A |\n|---|", "Hint[ligne Table: séparée du tableau par une ligne vide]", cursor = 0)
+        shows(51, "| A | B |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |", "Table[A ¦ B⏎1 ¦ ⏎1 ¦ 2]")
+        shows(52, "| A |\n|---|\n| a \\| b |\n| \\=x |", "Table[A⏎a | b⏎=x]")
 
         // ---- QUOTES AND CALLOUTS ----
         shows(53, "> a\n> b", "Q[a⏎b]")
@@ -524,9 +549,9 @@ class ConformanceTest {
 
     // ---- THE REFERENCE NOTE ----
 
-    // The note of section 10, as M1 to M3 show it. What a later milestone reads shows as typed: $ and
-    // ${…} (M4), the attachments (M6) and ::note (M9). The api fences are code with the hint until
-    // M7, and the graphs of a column show a chip until M4
+    // The note of section 10, as M1 to M3 show it. What a later milestone reads shows as typed: $,
+    // ${…} and the formulas of the cells (M4), the attachments (M6) and ::note (M9). The api fences
+    // are code with the hint until M7, and the graphs of a column show a chip until M4
     @Test
     fun theReferenceNoteShowsWhatM1ToM3Read() = runBlocking {
         val locale = Locale.getDefault()
@@ -546,10 +571,9 @@ class ConformanceTest {
                     "Field[edit 'Budget (€)' budget=80]",
                     "Field[edit 'Courses faites ?' fait=false]",
                     "Field[edit 'Magasin' magasin=marché]",
-                    "P[Table: courses]",
-                    "Table[| Article | Qté | Prix (€) | Total (€)   |⏎|---------|----:|---------:|------------:|⏎" +
-                        "| Pâtes   | 2   | 1.20     | =qté * prix |⏎| Café    | 1   | 6.50     | =qté * prix |⏎" +
-                        "| Fruits  | 3   | 2.10     | =qté * prix |]",
+                    // Its formulas show as typed until M4 computes them
+                    "Table(courses 'courses')[Article ¦ Qté: ¦ Prix (€): ¦ Total (€):⏎Pâtes ¦ 2 ¦ 1.20 ¦ =qté * prix⏎" +
+                        "Café ¦ 1 ¦ 6.50 ¦ =qté * prix⏎Fruits ¦ 3 ¦ 2.10 ¦ =qté * prix]",
                     // The ::var-hide field shows nothing
                     "P[Sur \$budget €, il reste B[\$reste €], soit \${reste / 3} € par personne.]",
                     "List[0:- [x] Acheter le café | 0:- [ ] Passer au \$magasin]",
@@ -570,9 +594,8 @@ class ConformanceTest {
                     "H2[En plus]",
                     "Callout(tip)[Prendre les sacs : il en faut \${ceil(count(courses.article) / 2)}.]",
                     "Field[edit 'Mot pour le marchand' mot=Pas de sac, merci]",
-                    "P[Table : sorties]",
-                    "Table[| Sortie    | Prix               |⏎|-----------|-------------------:|⏎| Cinéma    | 9,50               |⏎" +
-                        "| Musée     | 12                 |⏎| Concert   |                    |⏎| **Total** | =sum(sorties.prix) |]",
+                    // The Total row is its footer, and shows as any other row
+                    "Table(sorties 'sorties')[Sortie ¦ Prix:⏎Cinéma ¦ 9,50⏎Musée ¦ 12⏎Concert ¦ ⏎B[Total] ¦ =sum(sorties.prix)]",
                     // Closed: a tap opens it
                     "Details(closed 'Liste dictée et ticket')[P[![Liste dictée](5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a)] · " +
                         "P[![Ticket de caisse](a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf)]]",
@@ -693,8 +716,22 @@ class ConformanceTest {
         // The key says which part of the note the text is
         is CompositionItem.Text -> when (val kind = key.split(':').getOrNull(1)) {
             "paragraph" -> "P[${text.shown()}]"
-            "table" -> "Table[${text.shown()}]"
             else -> "Text($kind)[${text.shown()}]"
+        }
+        is CompositionItem.Table -> with(uiState) {
+            val named = listOfNotNull(name ?: "?".takeIf { caption != null }, caption?.let { "'${it.shown()}'" }) +
+                listOfNotNull(warning?.let { "⚠" + getString(it.text, *it.args.toTypedArray()) })
+            val header = columns.map { column ->
+                val text = column.header.shown()
+                when (column.alignment) {
+                    NoteeTableAlignment.None -> text
+                    NoteeTableAlignment.Left -> ":$text"
+                    NoteeTableAlignment.Center -> ":$text:"
+                    NoteeTableAlignment.Right -> "$text:"
+                }
+            }
+            val lines = listOf(header) + rows.map { row -> row.map { it.shown() } }
+            "Table${if (named.isEmpty()) "" else named.joinToString(" ", "(", ")")}[${lines.joinToString("⏎") { it.joinToString(" ¦ ") }}]"
         }
         is CompositionItem.Quote -> "Q[${quote.shown()}]"
         is CompositionItem.Callout -> "Callout(${type.name.lowercase()}${title?.let { " '${it.shown()}'" } ?: ""})[${text.shown()}]"
