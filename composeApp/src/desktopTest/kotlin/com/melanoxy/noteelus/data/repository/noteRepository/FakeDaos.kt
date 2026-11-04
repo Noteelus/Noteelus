@@ -75,6 +75,14 @@ class FakeNoteDao : NoteDao {
         }
     }
 
+    override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
+        replace(noteId) { if (it.deletedAt == null) it.copy(isFavorite = isFavorite) else it }
+    }
+
+    override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.isFavorite && it.deletedAt == null })
+    }
+
     private fun replace(noteId: Long, change: (NoteEntity) -> NoteEntity) {
         val index = notes.indexOfFirst { it.id == noteId }
         notes[index] = change(notes[index])

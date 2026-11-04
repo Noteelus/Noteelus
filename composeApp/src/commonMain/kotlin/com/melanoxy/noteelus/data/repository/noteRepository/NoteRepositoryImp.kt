@@ -135,4 +135,15 @@ class NoteRepositoryImp(
     override fun getNoteById(noteId: Long): Flow<NoteEntity?> {
         return noteDao.getNoteById(noteId)
     }
+
+
+    // ---- FAVORITE ----
+
+    override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
+        noteDao.setFavorite(noteId, isFavorite)
+    }
+
+    override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> {
+        return noteDao.getFavoriteNotesFlow()
+    }
 }
