@@ -219,16 +219,25 @@ class GraphAxisTest {
     }
 
     @Test
-    fun aLabelOfNoNumberOrNoStepIsStillWritten() {
-        val ticksAndSteps = listOf(
-            Double.NaN to 1.0, Double.POSITIVE_INFINITY to 1.0, 1.0 to Double.NaN,
-            1.0 to 0.0, 1.0 to -1.0, 1e300 to 1e-300, Double.MAX_VALUE to 1.0,
-        )
+    fun aTickOfNoNumberHasNoLabel() {
+        assertEquals("", graphTickLabel(Double.NaN, 1.0))
+        assertEquals("", graphTickLabel(Double.POSITIVE_INFINITY, 1.0))
+        assertEquals("", graphTickLabel(Double.NEGATIVE_INFINITY, 0.5))
+    }
 
-        ticksAndSteps.forEach { (tick, step) ->
-            val label = graphTickLabel(tick, step)
-            assertFalse('E' in label, "The label of $tick, $step apart: $label")
-        }
+    @Test
+    fun aLabelOfNoStepIsStillWritten() {
+        assertEquals("1", graphTickLabel(1.0, Double.NaN))
+        assertEquals("1", graphTickLabel(1.0, 0.0))
+        assertEquals("1", graphTickLabel(1.0, -1.0))
+        assertEquals("0", graphTickLabel(0.0, 0.0))
+    }
+
+    @Test
+    fun aLabelOfAStepTooSmallForItsTickIsStillWritten() {
+        // Counted in its 300th decimal, 1e300 would be more than a Double holds
+        assertEquals("1" + "0".repeat(300), graphTickLabel(1e300, 1e-300))
+        assertEquals("179769313486232" + "0".repeat(294), graphTickLabel(Double.MAX_VALUE, 1.0))
     }
 
     @Test
