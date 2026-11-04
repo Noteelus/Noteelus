@@ -316,7 +316,8 @@ class CompositionItemsDrawTest {
 
     // The labels of numbers this large are wider than the graph of a phone, 1080 px at 2.75: the
     // line of the series, which goes up as its numbers do, must still go up from left to right,
-    // over half the width at least. Its canvas is 825 px high there
+    // over half the width at least, and the labels must keep their first digits. Its canvas is
+    // 825 px high there
     @Test
     fun aGraphOfHugeNumbersKeepsItsPlotWideAndTheRightWayRound() {
         listOf(1e20, 1e29, 1e38).forEach { size ->
@@ -327,9 +328,11 @@ class CompositionItemsDrawTest {
                 graphItems = listOf(NoteeGraphItem("", Color.Blue, "", "", xValues = values, yValues = values))
             )
             var line = emptyList<Pair<Int, Int>>()
+            var labelsAtTheLeftEdge = emptyList<Pair<Int, Int>>()
             assertDraws("a graph of numbers of $size on a phone", width = 1080, height = 1200, density = 2.75f, inspect = { scene, pixels ->
                 val canvas = canvasRows(scene, "huge numbers", height = 825)
                 line = inkOf(pixels, canvas) { it.blue > 0.8f && it.red < 0.2f && it.green < 0.2f }
+                labelsAtTheLeftEdge = inkOf(pixels, canvas) { it.red < 0.4f && it.green < 0.4f && it.blue < 0.4f }.filter { it.first < 2 }
             }) {
                 NoteeGraph(noteeGraphUiState = uiState)
             }
@@ -337,6 +340,8 @@ class CompositionItemsDrawTest {
             val (left, right) = line.first() to line.last()
             assertTrue(right.first - left.first >= 1080 / 2, "The line of numbers of $size spans $left to $right")
             assertTrue(left.second > right.second, "The line of numbers of $size goes down from $left to $right")
+            // A label too long for its room ends with …: none loses its first digits at the edge
+            assertEquals(emptyList(), labelsAtTheLeftEdge, "Labels of numbers of $size cut at the left edge")
         }
     }
 
