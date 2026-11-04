@@ -235,6 +235,13 @@ class NoteeBlockParserTest {
         assertParts("A | B\n---", "paragraph 'A | B'", "divider")
     }
 
+    // A line of dashes alone is a divider, never the delimiter row of a table
+    @Test
+    fun aDelimiterRowHoldsAPipe() {
+        assertParts("a |\n---", "paragraph 'a |'", "divider")
+        assertParts("| a |\n:---:", "paragraph '| a |\n:---:'")
+    }
+
     // In each cell, dashes with a colon or not on each side, and spaces around them. An em dash or
     // an en dash is a dash, as a phone types it
     @Test
