@@ -96,6 +96,14 @@ class VariableTagTest {
     @Test
     fun aComputedValueIsReadOnly() {
         assertEquals("ro", fieldOf("::var-edit[Reste]{reste=\${budget - 5}}").mode)
+        assertEquals("ro", fieldOf("::var[Reste]{reste=\${budget - 5}}").mode)
+    }
+
+    // As the reference note writes it: a value that is only there to be used elsewhere
+    @Test
+    fun aHiddenComputedValueStaysHidden() {
+        assertEquals("hide", fieldOf("::var-hide{reste=\${budget - sum(courses.total)}}").mode)
+        assertEquals("hide", fieldOf("::var-num-HIDE{reste=\${budget - 5}}").mode)
     }
 
     @Test
