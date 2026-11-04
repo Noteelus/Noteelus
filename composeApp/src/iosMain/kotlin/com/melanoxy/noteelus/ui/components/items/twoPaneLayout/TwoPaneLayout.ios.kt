@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +24,6 @@ import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,34 +44,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
-import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
-import com.melanoxy.noteelus.ui.components.items.VerticalGrid
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionPanel
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
-import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
-import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drawer_button_close
+import noteelus.composeapp.generated.resources.drawer_button_settings
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 actual fun TwoPaneLayout(
@@ -180,7 +174,7 @@ fun ActionBarDrawerContent(
             ) {
 
                 Icon(imageVector = NoteeIconPack.X,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(Res.string.drawer_button_close),
                     tint = StormGrayColor,
                     modifier = Modifier
 
@@ -212,7 +206,7 @@ fun ActionBarDrawerContent(
 
 
             Icon(imageVector = ActionbarIconPack.Settings,
-                contentDescription = "Close",
+                contentDescription = stringResource(Res.string.drawer_button_settings),
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier
                     .size(IconSize)
@@ -227,53 +221,7 @@ fun ActionBarDrawerContent(
 
         // ---- ACTION ITEMS IN A GRID ----
 
-        Card(
-            modifier = Modifier
-                .padding(horizontal = DefaultPadding)
-                .fillMaxWidth(),
-            shape = CardDefaults.elevatedShape,
-            colors = CardDefaults.cardColors(
-                containerColor = SnowWhiteColor
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = DefaultElevation
-            ),
-        ){
-
-            VerticalGrid(
-                modifier = Modifier
-                    .height(IconSize * 3f),
-                columns = 4,
-            ) {
-                actionBarUiState.actionStateItems.forEach { actionItem ->
-
-                    if (actionItem.imageVector != ActionbarIconPack.Dots) {
-
-                        NoteeTooltip(
-                            labelResourceId = actionItem.labelResourceId,
-                            backgroundColor = RavenBlackColor,
-                            textColor = IslandWhiteColor
-                        ) {
-                            HoverAccentIcon(
-                                modifier = Modifier.size(IconSize),
-                                imageVector = actionItem.imageVector,
-                                tint = actionItem.iconTint
-                                    ?: MaterialTheme.colorScheme.onPrimaryContainer,
-                                accentColor = MaterialTheme.colorScheme.outline,
-                                onClick = actionItem.onClick
-                            )
-
-                        }
-                    }
-
-                }
-
-
-            }
-
-
-        }
+        ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
 
 
         Spacer(modifier = Modifier.height(MediumPadding))

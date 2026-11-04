@@ -60,13 +60,21 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
+import noteelus.composeapp.generated.resources.action_item_bookmark_note_short
 import noteelus.composeapp.generated.resources.action_item_download_folder
+import noteelus.composeapp.generated.resources.action_item_download_folder_short
 import noteelus.composeapp.generated.resources.action_item_download_note
+import noteelus.composeapp.generated.resources.action_item_download_note_short
 import noteelus.composeapp.generated.resources.action_item_export_note_as_image
+import noteelus.composeapp.generated.resources.action_item_export_note_as_image_short
 import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf
+import noteelus.composeapp.generated.resources.action_item_export_note_as_pdf_short
 import noteelus.composeapp.generated.resources.action_item_import_note
+import noteelus.composeapp.generated.resources.action_item_import_note_short
 import noteelus.composeapp.generated.resources.action_item_new_note
+import noteelus.composeapp.generated.resources.action_item_new_note_short
 import noteelus.composeapp.generated.resources.action_item_share_note
+import noteelus.composeapp.generated.resources.action_item_share_note_short
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -78,6 +86,7 @@ import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folde
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
+import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
@@ -159,39 +168,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
     val actionBarUiState = ActionBarUiState(
-        actionStateItems = listOf(
-            ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
-                labelResourceId = Res.string.action_item_bookmark_note,
-                iconTint = SteelBlueColor,
-                onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
-            ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
-                labelResourceId = Res.string.action_item_new_note,
-                onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
-            ActionStateItem(
-                imageVector = ActionbarIconPack.Dots,
-            ),
-            ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
-                labelResourceId = Res.string.action_item_import_note,
-                onClick = { onActionClick(ActionBarAction.ImportNote) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
-                labelResourceId = Res.string.action_item_download_note,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
-                labelResourceId = Res.string.action_item_download_folder,
-                onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
-            ActionStateItem(
-                imageVector = ActionbarIconPack.Dots,
-            ),
-            ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
-                labelResourceId = Res.string.action_item_export_note_as_image,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
-            ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
-                labelResourceId = Res.string.action_item_export_note_as_pdf,
-                onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
-            ActionStateItem(imageVector = ActionbarIconPack.Share,
-                labelResourceId = Res.string.action_item_share_note,
-                onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
-        ),
+        actionStateItems = actionStateItems(::onActionClick),
         explorerToolItem = listOf(
             ToolbarItem(icon = ActionbarIconPack.FolderPlus,
                 action = { onActionClick(ActionBarAction.CreateNewFolder) }),
@@ -208,6 +185,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }),
             ToolbarItem(icon = ActionbarIconPack.Trash,
                 action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }),
+            // Move up and move down should send an action that moves the selected item, which
+            // does not exist yet: they send Copy and Cut, so they say they are coming soon
             ToolbarItem(icon = ActionbarIconPack.ArrowMoveUp,
                 action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
             ToolbarItem(icon = ActionbarIconPack.ArrowMoveDown,
@@ -246,9 +225,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
 
             // ---- ACTIONS ITEMS ----
-            ActionBarAction.OpenNoteeSettings -> TODO()
+            ActionBarAction.OpenNoteeSettings -> showComingSoon()
             //---
-            ActionBarAction.BookmarkCurrentNote -> TODO()
+            ActionBarAction.BookmarkCurrentNote -> showComingSoon()
             ActionBarAction.CreateNewNote -> {
 
                 val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
@@ -263,7 +242,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 }
             }
-            ActionBarAction.DownloadCurrentFolder -> TODO()
+            ActionBarAction.DownloadCurrentFolder -> showComingSoon()
+            ActionBarAction.DownloadCurrentNote,
+            ActionBarAction.ImportNote,
+            ActionBarAction.ExportCurrentNoteAsImage,
+            ActionBarAction.ExportCurrentNoteAsPdf,
+            ActionBarAction.ShareCurrentNote -> showComingSoon()
 
             // ---- EXPLORER ----
 
@@ -283,7 +267,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         }
                     }
 
-                    is HookElement -> TODO()
+                    // Nothing writes a hook yet: one is shown only if the database holds it
+                    is HookElement -> showComingSoon()
                 }
             }
 
@@ -333,9 +318,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 emitExplorerEvent(ExplorerEvent.CollapseAllExplorerItems)
             }
 
-            ActionBarAction.CopyExplorerSelectedItem -> TODO()
-            ActionBarAction.CutExplorerSelectedItem -> TODO()
-            ActionBarAction.PasteExplorerSelectedItem -> TODO()
+            ActionBarAction.CopyExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.CutExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.PasteExplorerSelectedItem -> showComingSoon()
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
                 when (val explorerElement = explorerElementSelectedStateFlow.value) {
@@ -353,7 +338,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         delete = { noteRepository.deleteNote(explorerElement.id) }
                     )
 
-                    is HookElement -> TODO()
+                    is HookElement -> showComingSoon()
                     null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
                 }
@@ -392,7 +377,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                                             is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
 
-                                            is HookElement -> TODO()
+                                            is HookElement -> showComingSoon()
 
 
                                         }
@@ -413,13 +398,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     )
                 }
             }
-            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> TODO()
-
-            else -> noteeManager.triggerNoteeSnackBar(
-                NativeText.StringText(actionBarAction.toString())
-            )
+            ActionBarAction.FocusSelectedExplorerElementOnExplorer -> showComingSoon()
         }
 
+    }
+
+    // For an action that is not built yet: a sentence, not a crash or the name of its class
+    private fun showComingSoon() {
+        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
     }
 
     // The element is the one the dialog names, it does not follow the selection after this point
@@ -458,3 +444,47 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
 }
+
+// The actions of the phone drawer's panel and of the desktop bar, in their order. Outside the
+// view model so that a test can see what each one sends
+fun actionStateItems(onActionClick: (ActionBarAction) -> Unit) = listOf(
+    ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
+        labelResourceId = Res.string.action_item_bookmark_note,
+        shortLabelResourceId = Res.string.action_item_bookmark_note_short,
+        iconTint = SteelBlueColor,
+        onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
+    ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
+        labelResourceId = Res.string.action_item_new_note,
+        shortLabelResourceId = Res.string.action_item_new_note_short,
+        onClick = { onActionClick(ActionBarAction.CreateNewNote) }),
+    ActionStateItem(
+        imageVector = ActionbarIconPack.Dots,
+    ),
+    ActionStateItem(imageVector = ActionbarIconPack.FileSymlink,
+        labelResourceId = Res.string.action_item_import_note,
+        shortLabelResourceId = Res.string.action_item_import_note_short,
+        onClick = { onActionClick(ActionBarAction.ImportNote) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FileDownload,
+        labelResourceId = Res.string.action_item_download_note,
+        shortLabelResourceId = Res.string.action_item_download_note_short,
+        onClick = { onActionClick(ActionBarAction.DownloadCurrentNote) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FolderDown,
+        labelResourceId = Res.string.action_item_download_folder,
+        shortLabelResourceId = Res.string.action_item_download_folder_short,
+        onClick = { onActionClick(ActionBarAction.DownloadCurrentFolder) }),
+    ActionStateItem(
+        imageVector = ActionbarIconPack.Dots,
+    ),
+    ActionStateItem(imageVector = ActionbarIconPack.FileTypeJpg,
+        labelResourceId = Res.string.action_item_export_note_as_image,
+        shortLabelResourceId = Res.string.action_item_export_note_as_image_short,
+        onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }),
+    ActionStateItem(imageVector = ActionbarIconPack.FileTypePdf,
+        labelResourceId = Res.string.action_item_export_note_as_pdf,
+        shortLabelResourceId = Res.string.action_item_export_note_as_pdf_short,
+        onClick = { onActionClick(ActionBarAction.ExportCurrentNoteAsPdf) }),
+    ActionStateItem(imageVector = ActionbarIconPack.Share,
+        labelResourceId = Res.string.action_item_share_note,
+        shortLabelResourceId = Res.string.action_item_share_note_short,
+        onClick = { onActionClick(ActionBarAction.ShareCurrentNote) }),
+)
