@@ -36,8 +36,6 @@ import kotlin.time.measureTime
 private val STILL_TO_BUILD = setOf(
     // Blocks
     19, 20, 30, 31, 32, 33, 34, 35, 36, 38, 39,
-    // Tables
-    42, 43, 44, 48,
     // Quotes and callouts
     55, 56, 57,
     // Lists

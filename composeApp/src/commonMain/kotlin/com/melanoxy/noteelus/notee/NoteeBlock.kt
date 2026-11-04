@@ -28,8 +28,8 @@ sealed class NoteeBlock {
         val text: String,
     ) : NoteeBlock()
 
-    // A | line with a |---| line under it, and the | lines after them. Tables come with M3, until
-    // then it is shown as typed
+    // A line with a | in it and a |---| line of as many cells under it, then the lines with a | after
+    // them, as in GFM. Tables come with M3, until then it is shown as typed
     data class Table(
         override val start: Int,
         override val end: Int,

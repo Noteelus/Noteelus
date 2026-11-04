@@ -220,6 +220,116 @@ class NoteeBlockParserTest {
         assertParts("|---|", "paragraph '|---|'")
     }
 
+    // As in GFM
+    @Test
+    fun theRowsOfATableNeedNoPipeAtTheirStartOrTheirEnd() {
+        assertParts("A | B\n--- | ---\n1 | 2", "table 'A | B\n--- | ---\n1 | 2'")
+        assertParts("| A | B\n---|---|\n1 | 2 |", "table '| A | B\n---|---|\n1 | 2 |'")
+        assertParts("A |\n---|", "table 'A |\n---|'")
+    }
+
+    @Test
+    fun aDelimiterRowOfAnotherNumberOfCellsMakesNoTable() {
+        assertParts("| A | B |\n|---|---|---|", "paragraph '| A | B |\n|---|---|---|'")
+        assertParts("| A |\n|---|---|", "paragraph '| A |\n|---|---|'")
+        assertParts("A | B\n---", "paragraph 'A | B'", "divider")
+    }
+
+    // In each cell, dashes with a colon or not on each side, and spaces around them. An em dash or
+    // an en dash is a dash, as a phone types it
+    @Test
+    fun aDelimiterRowHoldsDashesAndColonsOnly() {
+        assertParts("| a | b | c |\n| :--- | :-: | --: |", "table '| a | b | c |\n| :--- | :-: | --: |'")
+        assertParts("| A |\n|—-|\n| 1 |", "table '| A |\n|—-|\n| 1 |'")
+        assertParts("| a | b |\n| –– | - |", "table '| a | b |\n| –– | - |'")
+        listOf("| -x- |", "|:|", "| : |", "| ::-- |", "|-- -|").forEach { row ->
+            assertParts("| a |\n$row", "paragraph '| a |\n$row'")
+        }
+        // An empty cell is no delimiter
+        listOf("|---||", "| --- | |").forEach { row ->
+            assertParts("| a | b |\n$row", "paragraph '| a | b |\n$row'")
+        }
+    }
+
+    @Test
+    fun aLineWithAPipeAfterATableIsOneMoreRowWithOrWithoutAPipeAtItsStart() {
+        val table = "| Article | Prix |\n|---|---|\n| Pain | 1.20 |"
+        assertParts("$table\nCafé | 6.50 |", "table '$table\nCafé | 6.50 |'")
+        assertParts("$table\n| Ne pas oublier les sacs", "table '$table\n| Ne pas oublier les sacs'")
+        // A delimiter row is a row as any other, as in GFM: it starts no table of its own
+        assertParts("$table\n| A | B |\n|---|---|", "table '$table\n| A | B |\n|---|---|'")
+    }
+
+    @Test
+    fun aTableEndsAtABlankLineALineWithoutAPipeOrALineThatStartsAnotherPart() {
+        val table = "| a | b |\n|---|---|"
+        assertParts("$table\n\n| c | d |", "table '$table'", "blank", "paragraph '| c | d |'")
+        assertParts("$table\nafter", "table '$table'", "paragraph 'after'")
+        assertParts("$table\n> c | d", "table '$table'", "quote 'c | d'")
+        assertParts("$table\n# c | d", "table '$table'", "title 1 'c | d'")
+        assertParts("$table\n- c | d", "table '$table'", "list - 'c | d'")
+        assertParts("$table\n---", "table '$table'", "divider")
+        assertParts("$table\n```c | d", "table '$table'", "unclosed fence '```c | d'")
+    }
+
+    // A \ before it, or `code` around it, makes a | a character of its cell
+    @Test
+    fun aPipeEscapedOrInCodeCutsNoCell() {
+        assertParts("| a \\| b |\n|---|", "table '| a \\| b |\n|---|'")
+        assertParts("| `a|b` | c |\n|---|---|", "table '| `a|b` | c |\n|---|---|'")
+        assertParts("| ``a|`|b`` | c |\n|---|---|", "table '| ``a|`|b`` | c |\n|---|---|'")
+        assertParts("| `a|b` | c |\n|---|---|---|", "paragraph '| `a|b` | c |\n|---|---|---|'")
+        assertParts("a \\| b\n---|---", "paragraph 'a \\| b\n---|---'")
+        assertParts("`a|b`\n---|---", "paragraph '`a|b`\n---|---'")
+        // A ` that never closes, or a \ before a \, leaves the | after it out of code
+        assertParts("| `a | b |\n|---|---|", "table '| `a | b |\n|---|---|'")
+        assertParts("| a \\\\| b |\n|---|---|", "table '| a \\\\| b |\n|---|---|'")
+        assertParts("| a | b |\n|---|---|\n`c|d`", "table '| a | b |\n|---|---|'", "paragraph '`c|d`'")
+    }
+
+    // A thread of iOS has 512 KB, and there a stack overflow cannot be caught: a table of any width
+    // is read without going deeper on the stack for each of its cells. These are the rows that made
+    // the delimiter pattern overflow
+    @Test
+    fun aVeryWideTableIsReadOnASmallStack() {
+        val narrowHeader = listOf("| a\n" + "|-".repeat(5_000), "| a\n" + "| --- ".repeat(5_000) + "|")
+        val wide = "|" + " a |".repeat(5_000) + "\n" + "|---".repeat(5_000) + "|"
+        val failures = (narrowHeader + wide).mapNotNull { text ->
+            var parts: List<String>? = null
+            failureOnASmallStack { parts = partsOf(text).map { it.substringBefore(' ') } }
+                ?.let { "'${text.take(12)}': $it" }
+                ?: parts.takeIf { it != listOf(if (text == wide) "table" else "paragraph") }?.let { "'${text.take(12)}': $it" }
+        }
+
+        assertEquals(emptyList(), failures)
+    }
+
+    private fun failureOnASmallStack(block: () -> Unit): Throwable? {
+        var failure: Throwable? = null
+        val thread = Thread(null, {
+            try {
+                block()
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }, "small stack", 256L * 1024)
+        thread.start()
+        thread.join()
+        return failure
+    }
+
+    // Each run of ` is paired with the next one of its length once: a line of runs of many lengths
+    // takes a time that grows with its length, not with its length times the number of runs
+    @Test
+    fun aLongLineOfCodeAndPipesIsCutInABoundedTime() {
+        val header = "| " + (1..1_500).joinToString(" | ") { "`".repeat(it) } + " |"
+        val text = "$header\n|---|"
+        val (median, first, slowest) = millisToParse(text)
+
+        println("A line of 1,500 runs of ` (${header.length} characters): median $median ms, first run $first ms, slowest $slowest ms")
+        assertTrue(median < 100, "${header.length} characters took $median ms")
+    }
+
     // ---- TAGS ----
 
     @Test
