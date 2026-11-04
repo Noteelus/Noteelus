@@ -103,6 +103,12 @@ private class NoteeLineReader(
     // Where the [, the ( or the { at an offset is closed, or -1
     private val closer = IntArray(line.length) { -1 }
 
+    // Where the first space at an offset or after it is, or the end of the line
+    private val nextSpace = IntArray(line.length + 1).also { next ->
+        next[line.length] = line.length
+        for (index in line.length - 1 downTo 0) next[index] = if (line[index].isNoteeSpace()) index else next[index + 1]
+    }
+
     // From where on the line no string of each kind closes, once a search found none: no other search
     // is needed then
     private var noQuoteFrom = Int.MAX_VALUE
@@ -509,15 +515,17 @@ private class NoteeLineReader(
 
     // ---- LINKS ----
 
-    // [label](https://...): the label is read for its marks, the address must be a web one
+    // [label](https://...): the label is read for its marks, the address must be a web one. The
+    // address is looked at where it is, and taken from the line only once it makes a link: one that
+    // runs to the end of the line around many others is read as quickly as a short one
     private fun linkAt(at: Int, to: Int): Construct.Link? {
         val labelEnd = closer[at]
         if (labelEnd <= at + 1 || labelEnd + 1 >= to || line[labelEnd + 1] != '(') return null
         val closingBracket = closer[labelEnd + 1]
         if (closingBracket < 0 || closingBracket >= to) return null
-        val address = line.substring(labelEnd + 2, closingBracket)
-        if (address.any { it.isNoteeSpace() } || !address.isWebAddress()) return null
-        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
+        val address = labelEnd + 2
+        if (nextSpace[address] < closingBracket || !isWebAddress(address, closingBracket)) return null
+        return Construct.Link(closingBracket + 1, at + 1, labelEnd, line.substring(address, closingBracket).toLinkAddress())
     }
 
     // An address on its own, as https://example.com, read as GFM reads it. It ends at a space or a <,
@@ -538,15 +546,15 @@ private class NoteeLineReader(
             if (last == ')' && closed > opened) closed-- else if (last !in NOT_AT_THE_END_OF_AN_ADDRESS) break
             end--
         }
-        val address = line.substring(at, end)
-        if (!address.isWebAddress()) return null
-        return Construct.Address(end, address.toLinkAddress())
+        if (!isWebAddress(at, end)) return null
+        return Construct.Address(end, line.substring(at, end).toLinkAddress())
     }
 
-    // http:// or https:// and something after it: no other kind of address opens from a note
-    private fun String.isWebAddress(): Boolean {
-        val scheme = listOf("https://", "http://").firstOrNull { startsWith(it, ignoreCase = true) } ?: return false
-        return length > scheme.length
+    // Whether the line from from until to is http:// or https:// and something after it: no other
+    // kind of address opens from a note
+    private fun isWebAddress(from: Int, to: Int): Boolean {
+        val scheme = listOf("https://", "http://").firstOrNull { line.startsWith(it, from, ignoreCase = true) } ?: return false
+        return to - from > scheme.length
     }
 
     // The web address as its link opens it. Its scheme is in small letters: Android finds what opens a

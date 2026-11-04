@@ -584,6 +584,17 @@ class NoteeInlineTest {
         assertTrue(millis < 1_000, "${text.length} characters took $millis ms")
     }
 
+    // Each address runs to the far end of the line, around the ones after it: an address is looked at
+    // without being copied, so that the line is read in a time that grows with its length
+    @Test
+    fun manyLabelsWhoseAddressesHoldEachOtherAreReadQuickly() {
+        listOf("[a](x", "[a](https://x y").forEach { label ->
+            val text = label.repeat(40_000) + ")".repeat(40_000)
+
+            assertEquals(text, readWithinASecond(text).text)
+        }
+    }
+
     @Test
     fun aMarkThatNeverClosesBeforeALongWordIsReadQuickly() {
         val text = "*" + "x".repeat(100_000)
