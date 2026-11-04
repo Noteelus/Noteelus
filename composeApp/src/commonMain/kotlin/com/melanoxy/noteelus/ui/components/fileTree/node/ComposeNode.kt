@@ -109,8 +109,9 @@ internal class TreeApplier<T> : AbstractApplier<Node<T>?>(null) {
             list.removeAt(from)
         }
 
-        // Insert at new position
-        list.addAll(to, itemsToMove)
+        // When moving down, removing items shifts the target position left by count
+        val destination = if (from < to) to - count else to
+        list.addAll(destination, itemsToMove)
     }
 
     override fun onClear() {
