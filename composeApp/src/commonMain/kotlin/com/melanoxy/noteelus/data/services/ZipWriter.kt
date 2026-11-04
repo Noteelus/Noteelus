@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 private const val LOCAL_HEADER_SIZE = 30
@@ -76,17 +77,22 @@ private fun LittleEndianBytes.fileHeader(entry: ZipEntry, name: ByteArray, crc: 
     short(0) // extra field length
 }
 
-// The format has the time, then the date, with no time zone: UTC here. It counts the seconds two
-// by two and starts in 1980. Instant writes itself in UTC, as 2026-11-04T09:30:47Z
+// The format has the local time, then the date, with no time zone: Finder and Windows show them
+// as they are. It counts the seconds two by two and starts in 1980. Instant writes itself in UTC,
+// as 2026-11-04T09:30:47Z, so the instant is moved by the local offset first
 private fun dosDateTime(instant: Instant): Int {
-    val utc = instant.toString()
-    val year = utc.substring(0, 4).toInt()
+    val local = (instant + localOffsetAt(instant)).toString()
+    val year = local.substring(0, 4).toInt()
     if (year < 1980) return (1 shl 5 or 1) shl 16 // 1 January 1980, at midnight
-    val date = (year - 1980) shl 9 or (utc.substring(5, 7).toInt() shl 5) or utc.substring(8, 10).toInt()
-    val time = utc.substring(11, 13).toInt() shl 11 or (utc.substring(14, 16).toInt() shl 5) or
-            (utc.substring(17, 19).toInt() / 2)
+    val date = (year - 1980) shl 9 or (local.substring(5, 7).toInt() shl 5) or local.substring(8, 10).toInt()
+    val time = local.substring(11, 13).toInt() shl 11 or (local.substring(14, 16).toInt() shl 5) or
+            (local.substring(17, 19).toInt() / 2)
     return date shl 16 or time
 }
+
+// How far the local time is ahead of UTC at that instant, summer time included. Common Kotlin
+// has no time zones
+internal expect fun localOffsetAt(instant: Instant): Duration
 
 // CRC-32 as zip computes it, one byte at a time through a table
 private val CRC_TABLE = IntArray(256) { index ->
