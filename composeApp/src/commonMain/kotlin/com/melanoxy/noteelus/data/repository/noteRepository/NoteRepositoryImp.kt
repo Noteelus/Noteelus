@@ -31,7 +31,7 @@ class NoteRepositoryImp(
     // ---- CRUD ----
 
     override suspend fun createFolder(folder: FolderEntity): Long {
-        return folderDao.upsert(folder)
+        return folderDao.insertLast(folder)
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {

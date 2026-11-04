@@ -311,7 +311,7 @@ class NoteEditorSession(
 
     private suspend fun firstFolderId(): Long {
         return folderDao.getAllFoldersFlow().first().firstOrNull()?.id
-            ?: folderDao.upsert(FolderEntity(name = DRAFT_FOLDER_NAME))
+            ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
     private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
@@ -320,7 +320,7 @@ class NoteEditorSession(
             title = title ?: "Notee ${notesOf(folderId).size + 1}",
             content = content,
         )
-        return note.copy(id = noteDao.upsert(note))
+        return note.copy(id = noteDao.insertLast(note))
     }
 
     private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
