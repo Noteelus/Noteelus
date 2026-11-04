@@ -17,6 +17,8 @@ data class NoteeField(
     // The flags just after a value written without quotes, as Paul in {nom=Jean Paul}: a space ends
     // a value
     val ignoredWords: List<String>,
+    // The items of options=, for a choice field: empty when it has none
+    val options: List<String> = emptyList(),
 ) : NoteeFieldOrCard
 
 data class NoteeFieldCard(val problem: NoteeDirectiveProblem, val args: List<String> = emptyList()) : NoteeFieldOrCard
@@ -43,7 +45,32 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
         type = levels.firstOrNull { it in TYPES } ?: typeOf(value, hasOptions = settings.any { it.isOptions() }),
         value = value,
         ignoredWords = if (value.kind == NoteeValueKind.Bare) settings.takeWhile { it.value == null }.map { it.name } else emptyList(),
+        options = settings.firstOrNull { it.isOptions() }?.value?.let { noteeListItems(it.typed) } ?: emptyList(),
     )
+}
+
+// The items of a list setting (4.10): a comma list, each item trimmed, and an item holding a space or
+// a comma quoted on its own, as marché,supérette or "Super U","0,5 L". One pass over the text
+internal fun noteeListItems(raw: String): List<String> {
+    val items = mutableListOf<String>()
+    var index = 0
+    while (index < raw.length) {
+        while (index < raw.length && raw[index].isNoteeSpace()) index++
+        if (index >= raw.length) break
+        val string = if (raw[index] in NOTEE_OPENING_QUOTES) readNoteeString(raw, index, raw.length) else null
+        if (string != null) {
+            items += string.first
+            index = string.second
+            // Anything between the closing quote and the next comma is not part of an item
+            while (index < raw.length && raw[index] != ',') index++
+            index++
+        } else {
+            val comma = raw.indexOf(',', index).let { if (it < 0) raw.length else it }
+            raw.substring(index, comma).trimNoteeSpaces().takeIf { it.isNotEmpty() }?.let { items += it }
+            index = comma + 1
+        }
+    }
+    return items
 }
 
 private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)

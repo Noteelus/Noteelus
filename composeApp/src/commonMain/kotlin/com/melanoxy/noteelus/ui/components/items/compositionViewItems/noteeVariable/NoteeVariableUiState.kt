@@ -13,6 +13,7 @@ data class NoteeVariableUiState (
     val warnings: List<NoteeVariableWarning> = emptyList(),
     // Whether the field writes this text into the note: a number field takes no letter
     val accepts: (String) -> Boolean = { true },
+    val options: List<String> = emptyList(),
 )
 
 // What the field says of how it is written, under it: its text and what the text names
