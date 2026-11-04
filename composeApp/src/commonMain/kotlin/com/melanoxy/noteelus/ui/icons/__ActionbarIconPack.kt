@@ -1,15 +1,12 @@
 package com.melanoxy.noteelus.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowBack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileArrowRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
@@ -22,9 +19,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Hash
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Notes
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectorInverted
@@ -43,10 +38,10 @@ public val ActionbarIconPack.Actionbar: ____KtList<ImageVector>
     if (__Actionbar != null) {
       return __Actionbar!!
     }
-    __Actionbar= listOf(Transfer, Notes, ClipboardPaste, Dots, ArrowMoveDown, FolderPlus,
-        FileDescription, ArrowBack, FileTypeJpg, Files, Menu2, Focus2, ArrowMoveUp, Selector,
-        FileDownload, FolderDown, Settings, FileTypePdf, Hash, FileArrowRight, Trash,
+    __Actionbar= listOf(Transfer, ClipboardPaste, Dots, ArrowMoveDown, FolderPlus,
+        FileDescription, FileTypeJpg, Files, Menu2, Focus2, ArrowMoveUp, Selector,
+        FileDownload, FolderDown, Settings, FileTypePdf, Trash,
         SelectorInverted, Pencil, FileSymlink, Share, FolderOpen, Cut, Bookmark, FolderSearch,
-        Folder, BookmarkFilled)
+        Folder)
     return __Actionbar!!
   }
