@@ -675,7 +675,7 @@ class NoteEditorSessionTest {
 
         val note = noteDao.notes.single()
         assertEquals(selectedFolderId, note.folderId)
-        assertEquals("Notee 1", note.title)
+        assertEquals("Note 1", note.title)
         assertEquals("draft", note.content)
         assertEquals(note.id, session.state.noteId)
         assertEquals("draft", session.state.savedText)
@@ -727,7 +727,7 @@ class NoteEditorSessionTest {
         session.type("draft")
         session.flush()
 
-        assertEquals("Notee 1", noteDao.notes.last().title)
+        assertEquals("Note 1", noteDao.notes.last().title)
     }
 
     @Test
@@ -825,7 +825,7 @@ class NoteEditorSessionTest {
         assertEquals(noteId, session.state.noteId)
         assertEquals("", session.text)
         assertNotEquals(previousBufferId, session.state.bufferId)
-        assertEquals("Notee 2", noteDao.note(noteId).title)
+        assertEquals("Note 2", noteDao.note(noteId).title)
         assertEquals("", noteDao.note(noteId).content)
         assertEquals("text, edited", noteDao.note(previous).content)
     }

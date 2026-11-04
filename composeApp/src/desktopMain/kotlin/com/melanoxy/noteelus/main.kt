@@ -26,7 +26,7 @@ fun main() {
 
         Window(
             onCloseRequest = { closeWindow(saveOnExit) },
-            title = "Notee",
+            title = "Noteelus",
         ) {
             val windowState = rememberWindowState()
 

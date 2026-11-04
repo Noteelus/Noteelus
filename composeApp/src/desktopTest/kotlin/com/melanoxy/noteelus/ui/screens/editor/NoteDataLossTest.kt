@@ -224,7 +224,7 @@ class NoteDataLossTest {
         app.waitUntil("the draft is in a live note") { app.liveNotes().isNotEmpty() }
         val note = app.liveNotes().single()
         assertEquals("draft", note.content)
-        assertEquals("Notee 1", note.title)
+        assertEquals("Note 1", note.title)
         assertEquals(listOf("Notes"), app.liveFolders().map { it.name })
         assertEquals(note.id, app.openNoteId)
         assertEquals(note.folderId, app.selectedFolderId)
@@ -618,7 +618,7 @@ class NoteDataLossTest {
 
         app.waitForTabs(3)
         app.waitForEditorText("")
-        val newNote = app.liveNotes().single { it.title == "Notee 3" }
+        val newNote = app.liveNotes().single { it.title == "Note 3" }
         assertEquals(newNote.id, app.openNoteId)
     }
 }

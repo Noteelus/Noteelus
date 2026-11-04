@@ -197,7 +197,7 @@ fun ActionBarDrawerContent(
                     //.padding(top = DefaultPadding)
                     .offset(y= MediumPadding)
                     .padding(horizontal = DefaultPadding),
-                text = "Notee Action :",
+                text = "Noteelus",
                 style = NoteeStyle().copy(
                     fontSize = MediumTextSize
                 ),
