@@ -178,6 +178,28 @@ class NoteDataLossTest {
         assertEquals(field, app.databaseText(notes[0].id))
     }
 
+    // Here the other note holds the same field line at the same place, so only the note the field
+    // was read from can stop its write
+    @Test
+    fun loss6_aVariableEditFromANoteNoLongerOpenIsDroppedEvenOnTheSameLine() = runBlocking {
+        val field = "::var[Age]{age=42}"
+        val (folder, notes) = app.folder("Folder", "One" to field, "Two" to field)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the variable is rendered") { app.openVariable?.uiState?.value == "42" }
+        val variableOfNoteOne = app.openVariable!!
+        app.waitForTabs(2)
+        app.ui { app.clickTab(1) }
+        app.waitUntil("note Two is open") { app.openNoteId == notes[1].id }
+        app.settle()
+
+        app.ui { variableOfNoteOne.uiState.onValueChange("43") }
+        app.settle()
+
+        assertEquals(field, app.editorText)
+        assertEquals(field, app.databaseText(notes[1].id))
+        assertEquals(field, app.databaseText(notes[0].id))
+    }
+
     @Test
     fun loss7_textTypedWithNothingOpenBecomesANoteInANewFolder() = runBlocking {
         app.type("draft")
