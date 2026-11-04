@@ -13,6 +13,12 @@ const val NOTEE_VERSION = 1
 // and an underline
 val NOTEE_INLINE_DIRECTIVES = setOf("red", "green", "blue", "hl", "u")
 
+// The directives Notee 1 writes alone on their line, as ::var[Budget]{budget=80}
+val NOTEE_LINE_DIRECTIVES = setOf("var", "notee")
+
+// The directives Notee 1 writes around other lines, as :::details[Titre] … :::
+val NOTEE_CONTAINER_DIRECTIVES = setOf("details")
+
 // One attribute between the braces of a directive: a name and its value, or a name alone, a flag
 data class NoteeAttribute(
     val name: String, // as typed: names are compared in any case

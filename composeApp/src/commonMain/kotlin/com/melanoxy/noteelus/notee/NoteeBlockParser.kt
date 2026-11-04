@@ -45,6 +45,10 @@ private val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "grap
 // How many levels a list has at most: the reading of what is nested goes no deeper
 private const val MAX_LIST_LEVELS = 8
 
+// How many ::: containers go one inside the other at most. A deeper opener is a card, so that what
+// shows a note goes no deeper either
+const val MAX_NOTEE_CONTAINER_DEPTH = 8
+
 // What a \ escapes, as in markdown: a \| is a | in its cell
 internal const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
@@ -59,13 +63,33 @@ private class NoteeBlockParser(private val text: String) {
 
     private val lineCount = lineStarts.size
 
-    private val blocks = mutableListOf<NoteeBlock>()
+    // A ::: container whose closer has not come yet, with the blocks read inside it so far
+    private class OpenContainer(
+        val line: Int,
+        val colons: Int,
+        val mark: String, // its colons and its name as typed, for its card
+        val name: String,
+        val label: String?,
+        val attributes: List<NoteeAttribute>,
+    ) {
+        val blocks = mutableListOf<NoteeBlock>()
+    }
+
+    // The containers open at the line being read, the innermost last. The first one is the note
+    // itself. A list, not the stack of the parser: a note of any depth takes no room on it
+    private val open = mutableListOf(OpenContainer(line = -1, colons = 0, mark = "", name = "", label = null, attributes = emptyList()))
+
+    // Where the part being read goes: into the innermost container open
+    private val blocks get() = open.last().blocks
 
     fun parse(): List<NoteeBlock> {
         var line = 0
         while (line < lineCount) {
             line = readBlockAt(line)
         }
+        // A container still open at the end of the note is a card, and its blocks move up into the
+        // container around it
+        while (open.size > 1) leaveOpen(open.removeAt(open.lastIndex))
         return blocks
     }
 
@@ -97,6 +121,8 @@ private class NoteeBlockParser(private val text: String) {
     private fun readBlockAt(line: Int): Int {
         if (isBlank(line)) return readBlank(line)
         if (fenceLength(line) > 0) return readCode(line)
+        if (isContainerCloser(line)) return readContainerCloser(line)
+        if (isContainerOpener(line)) return readContainerOpener(line)
         readNoteeDirective(text, lineStart(line), lineEnd(line))?.let { directive ->
             blocks += directive
             return line + 1
@@ -118,7 +144,7 @@ private class NoteeBlockParser(private val text: String) {
 
     // Whether this line starts a part of its own other than a table, which ends the table above it
     private fun startsABlockButATable(line: Int) =
-        fenceLength(line) > 0 || isNoteeDirectiveLine(text, lineStart(line), lineEnd(line)) || titleLevel(line) > 0 || isDivider(line) ||
+        fenceLength(line) > 0 || isContainerCloser(line) || isContainerOpener(line) || isNoteeDirectiveLine(text, lineStart(line), lineEnd(line)) || titleLevel(line) > 0 || isDivider(line) ||
             isQuoteLine(line) || listItemAt(line, isUnderAnItem = false) != null
 
     private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
@@ -389,6 +415,83 @@ private class NoteeBlockParser(private val text: String) {
         var index = lineStart(line)
         while (index < lineEnd(line) && text[index].isNoteeSpace()) indent += if (text[index++] == '\t') 4 else 1
         return indent
+    }
+
+    // ---- CONTAINERS ----
+
+    // How many : start this line, when they are three or more: a ::: line opens or closes a container
+    private fun containerColonsOf(line: Int): Int {
+        val start = lineStart(line)
+        var index = start
+        while (index < lineEnd(line) && text[index] == ':') index++
+        return if (index - start >= 3) index - start else 0
+    }
+
+    // ::: alone on its line, or more colons, with spaces after them or not
+    private fun isContainerCloser(line: Int): Boolean {
+        val colons = containerColonsOf(line)
+        return colons > 0 && indexAfterSpaces(lineStart(line) + colons, lineEnd(line)) == lineEnd(line)
+    }
+
+    // ::: or more colons, then a letter: the name of the container
+    private fun isContainerOpener(line: Int): Boolean {
+        val colons = containerColonsOf(line)
+        return colons > 0 && text.getOrNull(lineStart(line) + colons)?.isAsciiLetter() == true
+    }
+
+    // A container opens on this line: :::name[label]{attributes}, read as a ::name line is. One that
+    // does not read is the card of a ::name line that says why, and opens nothing. One inside 8
+    // others is a card too
+    private fun readContainerOpener(line: Int): Int {
+        val start = lineStart(line)
+        val colons = containerColonsOf(line)
+        when (val read = readNoteeDirective(text, start + colons - 2, lineEnd(line))) {
+            is NoteeBlock.Directive -> {
+                val mark = text.substring(start, start + colons + read.name.length)
+                if (open.size - 1 >= MAX_NOTEE_CONTAINER_DEPTH) {
+                    blocks += NoteeBlock.ContainerCard(start, lineEnd(line), NoteeContainerProblem.TooDeep, mark)
+                } else {
+                    open += OpenContainer(line, colons, mark, read.name, read.label, read.attributes)
+                }
+            }
+            // Never null: the line holds :: and a letter from there
+            else -> blocks += (read as NoteeBlock.DirectiveError).copy(start = start)
+        }
+        return line + 1
+    }
+
+    // A closer closes the innermost container open whose opener has as many colons or fewer, as in
+    // MyST: to put one inside another, give the outer one more colons. The containers opened inside
+    // it and still open are cards, and their blocks stay where they are. With none to close, the
+    // closer is a card
+    private fun readContainerCloser(line: Int): Int {
+        val colons = containerColonsOf(line)
+        val closed = open.indexOfLast { it.colons in 1..colons }
+        if (closed < 1) {
+            blocks += NoteeBlock.ContainerCard(lineStart(line), lineEnd(line), NoteeContainerProblem.NothingToClose, ":".repeat(colons))
+            return line + 1
+        }
+        while (open.lastIndex > closed) leaveOpen(open.removeAt(open.lastIndex))
+        val container = open.removeAt(open.lastIndex)
+        blocks += NoteeBlock.Container(
+            start = lineStart(container.line),
+            end = lineEnd(line),
+            colons = container.colons,
+            name = container.name,
+            label = container.label,
+            attributes = container.attributes,
+            blocks = container.blocks,
+        )
+        return line + 1
+    }
+
+    // A container that no closer closes: a card on its opener line, then its blocks, in the container
+    // around it, so that a typo never hides the rest of the note
+    private fun leaveOpen(container: OpenContainer) {
+        blocks += NoteeBlock.ContainerCard(
+            lineStart(container.line), lineEnd(container.line), NoteeContainerProblem.NeverClosed, container.mark
+        )
+        blocks += container.blocks
     }
 
     // ---- CODE ----
