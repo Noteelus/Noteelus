@@ -523,9 +523,11 @@ private class NoteeLineReader(
         if (labelEnd <= at + 1 || labelEnd + 1 >= to || line[labelEnd + 1] != '(') return null
         val closingBracket = closer[labelEnd + 1]
         if (closingBracket < 0 || closingBracket >= to) return null
-        val address = labelEnd + 2
-        if (nextSpace[address] < closingBracket || !isWebAddress(address, closingBracket)) return null
-        return Construct.Link(closingBracket + 1, at + 1, labelEnd, line.substring(address, closingBracket).toLinkAddress())
+        val from = labelEnd + 2
+        if (nextSpace[from] < closingBracket || !isWebAddress(from, closingBracket)) return null
+        // A \ before a punctuation mark shows the mark as typed: the link opens the mark, without the \
+        val address = buildString { for (index in from until closingBracket) if (!isEscape[index]) append(line[index]) }
+        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
     }
 
     // An address on its own, as https://example.com, read as GFM reads it. It ends at a space or a <,
