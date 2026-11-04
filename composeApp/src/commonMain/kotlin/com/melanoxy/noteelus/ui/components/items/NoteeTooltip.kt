@@ -26,6 +26,7 @@ fun NoteeTooltip(
     backgroundColor:Color = MaterialTheme.colorScheme.primaryContainer,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     isWithCaret: Boolean = true,
+    shortcut: String? = null, // the keys that do the same, said after the label
     contentAffectedByTooltip: @Composable () -> Unit,
 ) {
 
@@ -54,8 +55,9 @@ fun NoteeTooltip(
                     caretShape = if(isWithCaret) TooltipDefaults.caretShape() else null,
                 ) {
 
+                    val label = stringResource(labelResourceId)
                     Text(
-                        text = stringResource(labelResourceId),
+                        text = if (shortcut == null) label else "$label ($shortcut)",
                         color = textColor,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier

@@ -32,6 +32,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
@@ -202,8 +204,10 @@ private fun ToolbarIcon(
 
     }else {
 
+        // Only a desktop names the keys: a phone has its keyboard on the screen
         NoteeTooltip(
             labelResourceId = item.labelResourceId,
+            shortcut = item.shortcut?.takeIf { platformIsDesktop() }?.keysName(getPlatform().platformOs),
         ) {
 
             BoxedIcon(

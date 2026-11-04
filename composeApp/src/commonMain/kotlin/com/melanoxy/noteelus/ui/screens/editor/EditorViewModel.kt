@@ -359,13 +359,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val undoToolbarItem = ToolbarItem(
         icon = ToolbarIconPack.ArrowBack,
         labelResourceId = Res.string.toolbar_undo,
-        action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) }
+        action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) },
+        shortcut = KeyShortcut.UNDO
     )
 
     private val redoToolbarItem = ToolbarItem(
         icon = ToolbarIconPack.ArrowForward,
         labelResourceId = Res.string.toolbar_redo,
-        action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) }
+        action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) },
+        shortcut = KeyShortcut.REDO
     )
 
     // The rest of the toolbar, after Undo and Redo
@@ -377,17 +379,20 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ToolbarItem(
             icon = ToolbarIconPack.Bold,
             labelResourceId = Res.string.toolbar_bold,
-            action = { onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked) },
+            shortcut = KeyShortcut.BOLD
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Italic,
             labelResourceId = Res.string.toolbar_italic,
-            action = { onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked) },
+            shortcut = KeyShortcut.ITALIC
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Underline,
             labelResourceId = Res.string.toolbar_underline,
-            action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) },
+            shortcut = KeyShortcut.UNDERLINE
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Strikethrough,
@@ -966,7 +971,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
-    // A button of the toolbar: the formatting function takes the text of the open note
+    // A button of the toolbar, or its keys: the formatting function takes the text of the open note
     // and its selection, its result is one step that Annuler takes back, and the field shows the
     // selection it gives. bufferId is the note the click was on: if another one has opened since,
     // the session drops the edit. This runs on the main thread, where every key lands too, so the
@@ -1031,6 +1036,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
             KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
             KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)
+            KeyShortcut.BOLD -> onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked)
+            KeyShortcut.ITALIC -> onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked)
+            KeyShortcut.UNDERLINE -> onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked)
         }
     }
 }
