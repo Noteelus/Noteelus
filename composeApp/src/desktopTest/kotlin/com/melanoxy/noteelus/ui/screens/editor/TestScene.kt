@@ -259,13 +259,16 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return here.orEmpty() + node.children.flatMap { togglesIn(it) }
     }
 
-    fun pressKey(key: Key, withCommandKey: Boolean = false) {
+    // The command key is Cmd on the Mac and Ctrl elsewhere. The control key is Ctrl everywhere
+    fun pressKey(key: Key, withCommandKey: Boolean = false, withControlKey: Boolean = false, withShift: Boolean = false) {
         val isMac = System.getProperty("os.name").contains("Mac")
         val isMetaPressed = withCommandKey && isMac
-        val isCtrlPressed = withCommandKey && !isMac
+        val isCtrlPressed = (withCommandKey && !isMac) || withControlKey
         SwingUtilities.invokeAndWait {
             listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
-                val event = KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
+                val event = KeyEvent(
+                    key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed, isShiftPressed = withShift
+                )
                 val isTaken = scene.sendKeyEvent(event)
                 if (!isTaken && key == Key.Escape && type == KeyEventType.KeyDown) backInput.backCompleted()
             }

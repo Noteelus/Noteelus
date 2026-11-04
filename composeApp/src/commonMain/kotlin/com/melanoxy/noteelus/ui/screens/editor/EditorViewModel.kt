@@ -9,7 +9,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFil
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
@@ -291,18 +293,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
             initialValue = emptyList()
         )
 
+    private val undoToolbarItem = ToolbarItem(
+        icon = ToolbarIconPack.ArrowBack,
+        labelResourceId = Res.string.toolbar_undo,
+        action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) }
+    )
+
+    private val redoToolbarItem = ToolbarItem(
+        icon = ToolbarIconPack.ArrowForward,
+        labelResourceId = Res.string.toolbar_redo,
+        action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) }
+    )
+
+    // The rest of the toolbar, after Undo and Redo
     private val toolbarItems = listOf(
 
-        ToolbarItem(
-            icon = ToolbarIconPack.ArrowBack,
-            labelResourceId = Res.string.toolbar_undo,
-            action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) }
-        ),
-        ToolbarItem(
-            icon = ToolbarIconPack.ArrowForward,
-            labelResourceId = Res.string.toolbar_redo,
-            action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) }
-        ),
         ToolbarItem(
             isSpacer = true
         ),
@@ -487,6 +492,24 @@ class EditorViewModel : ViewModel(), KoinComponent {
     )
 
 
+    // Undo and Redo can only be clicked with a step to go back or forward to in the open note
+    private fun toolbarItemsFor(undoHistory: UndoHistory): List<ToolbarItem> {
+        return listOf(
+            undoToolbarItem.copy(isEnabled = undoHistory.canUndo),
+            redoToolbarItem.copy(isEnabled = undoHistory.canRedo),
+        ) + toolbarItems
+    }
+
+    private val toolbarItemListStateFlow = editorStateFlow
+        .map { it.undoHistory }
+        .distinctUntilChanged { old, new -> old.canUndo == new.canUndo && old.canRedo == new.canRedo }
+        .map(::toolbarItemsFor)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = toolbarItemsFor(editorStateFlow.value.undoHistory)
+        )
+
     // ---- SCREEN USE ----
     val editorUiState = EditorUiState(
         editorEventSharedFlow = editorEventSharedFlow,
@@ -526,7 +549,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
         ),
         editorStateFlow = editorStateFlow,
-        toolbarItemList = MutableStateFlow(toolbarItems),
+        toolbarItemList = toolbarItemListStateFlow,
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
         )
 
@@ -835,7 +858,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorTextFieldValue: TextFieldValue,
     ) {
 
-        noteEditorSession.edit(bufferId) { editorTextFieldValue }
+        noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
 
     }
@@ -869,6 +892,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
         when (toolbarItemAction) {
 
             ToolbarItemAction.OnMediaButtonClicked -> triggerJoinFileDialogBox()
+
+            ToolbarItemAction.OnUndoButtonClicked -> noteEditorSession.undo(editorStateFlow.value.bufferId)
+
+            ToolbarItemAction.OnRedoButtonClicked -> noteEditorSession.redo(editorStateFlow.value.bufferId)
 
             // Not built yet
             else -> {
@@ -907,7 +934,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
-            else -> {}
+            KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
+            KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)
         }
     }
 }

@@ -8,5 +8,6 @@ data class ToolbarItem(
     val icon: ImageVector?= null,
     val labelResourceId: StringResource? = null,
     val action: (() -> Unit)? = null,
-    val dropdownItems: List<DropDownItem>? = null
+    val dropdownItems: List<DropDownItem>? = null,
+    val isEnabled: Boolean = true,
 )

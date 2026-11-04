@@ -1,10 +1,14 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_folder
@@ -33,7 +37,19 @@ val NASTY_VARIABLE_VALUES = listOf(
 // ViewModels. Loss 2 needs a real text field, it is in NoteTextFieldTest.
 class NoteDataLossTest {
 
-    private val app = EditorTestApp()
+    // A note this test loads slowly: a key typed during its load then always comes before it
+    @Volatile
+    private var slowNoteId: Long? = null
+
+    private val app = EditorTestApp(
+        repositoryNoteDao = { noteDao ->
+            object : NoteDao by noteDao {
+                override fun getNoteById(id: Long): Flow<NoteEntity?> {
+                    return noteDao.getNoteById(id).onStart { if (id == slowNoteId) delay(500) }
+                }
+            }
+        }
+    )
     // The files the tests join
     private val files = createTempDirectory().toFile()
 
@@ -50,6 +66,7 @@ class NoteDataLossTest {
         app.waitForEditorText("body of ONE")
         app.waitForTabs(2)
         val fieldOfNoteOne = app.composedEditorField()
+        slowNoteId = notes[1].id
 
         // In one task: the key event is handled before the second note has loaded
         app.ui {
