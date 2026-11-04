@@ -244,6 +244,13 @@ class NoteeInlineTest {
         assertShows("**a `b**` c", "**a <code>b**</code> c")
     }
 
+    // Code that opens inside a label closes inside it, or it is text: what follows the label is shown
+    // once
+    @Test
+    fun codeThatOpensInsideALabelAndClosesAfterItIsText() {
+        assertShows(":blue[:red[x]{a, \"`\"} y] z` w", "<blue><red>x</red>{a, \"`\"} y</blue> z` w")
+    }
+
     @Test
     fun aRunOfMarksThatOpensNothingStaysText() {
         assertPlain("****", "a ~ b", "~a~", "__init__")
@@ -569,6 +576,7 @@ class NoteeInlineTest {
             val text = List(random.nextInt(16)) { pieces.random(random) }.joinToString("")
             val inline = parseNoteeInline(text)
 
+            assertTrue(inline.text.length <= text.length, "'${inline.text}' shows more than '$text'")
             inline.spans.forEach { span ->
                 assertTrue(span.start in 0..span.end && span.end <= inline.text.length, "$span in '$text'")
                 assertFalse(blankLine.containsMatchIn(inline.text.substring(span.start, span.end)), "$span over a blank line in '$text'")

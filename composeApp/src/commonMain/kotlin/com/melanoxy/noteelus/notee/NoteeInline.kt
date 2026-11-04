@@ -282,10 +282,12 @@ private class NoteeLineReader(
         write(from, to, depth, canLink)
     }
 
-    // What starts at at and ends before to, or null when nothing does. A link holds no other link
+    // What starts at at and ends before to, or null when nothing does. A link holds no other link.
+    // Code that opens in a label and closes after it is text: a string in braces can hide its opening
+    // backticks from the brackets, and the ] that closes the label is then inside the code
     private fun constructAt(at: Int, to: Int, depth: Int, canLink: Boolean): Construct? = when {
         isEscape[at] -> Construct.Escape(at + 2)
-        codeEnd[at] >= 0 -> codeAt(at)
+        codeEnd[at] >= 0 -> if (codeEnd[at] <= to) codeAt(at) else null
         line[at] == ':' && depth < MAX_LABEL_DEPTH -> directiveAt(at, to)
         line[at] == '[' && canLink && depth < MAX_LABEL_DEPTH -> linkAt(at, to)
         (line[at] == 'h' || line[at] == 'H') && canLink -> addressAt(at, to)
