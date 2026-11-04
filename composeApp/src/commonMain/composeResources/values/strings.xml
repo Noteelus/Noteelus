@@ -82,6 +82,15 @@
     <string name="action_item_export_note_as_image">Export as Image</string>
     <string name="action_item_export_note_as_pdf">Export as PDF</string>
     <string name="action_item_share_note">Share</string>
+    <!-- Short forms, under the icons of the phone drawer -->
+    <string name="action_item_new_note_short">New</string>
+    <string name="action_item_bookmark_note_short">Bookmark</string>
+    <string name="action_item_download_folder_short">Folder</string>
+    <string name="action_item_download_note_short">Download</string>
+    <string name="action_item_import_note_short">Import</string>
+    <string name="action_item_export_note_as_image_short">Image</string>
+    <string name="action_item_export_note_as_pdf_short">PDF</string>
+    <string name="action_item_share_note_short">Share</string>
 
 
 <!-- SNACKBAR -->
@@ -90,8 +99,13 @@
     <string name="snackbar_no_item_selected_in_explorer">No item selected in explorer</string>
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
     <string name="snackbar_join_file_failed">A file could not be added</string>
+    <string name="snackbar_coming_soon">Coming soon</string>
 
 <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Maximize/Minimize Composition Screen</string>
     <string name="window_control_button_collapse_composition_screen">Collapse Composition Screen</string>
+
+<!-- DRAWER -->
+    <string name="drawer_button_close">Close</string>
+    <string name="drawer_button_settings">Settings</string>
 </resources>

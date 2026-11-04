@@ -88,6 +88,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_ignore_case
 import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
+import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
@@ -869,8 +870,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnMediaButtonClicked -> triggerJoinFileDialogBox()
 
+            // Not built yet
             else -> {
-                noteeManager.triggerNoteeSnackBar(NativeText.StringText(toolbarItemAction.toString()))
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
             }
         }
 
