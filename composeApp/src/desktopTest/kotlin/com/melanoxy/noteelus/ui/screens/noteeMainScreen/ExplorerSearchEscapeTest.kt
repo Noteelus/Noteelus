@@ -31,7 +31,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 // Esc empties the explorer search only while its field has the focus. Any other Esc goes on to Back,
-// which closes the drawer or the full screen, as before the search existed
+// which leaves the full screen, as before the search existed. A search bar does not empty itself on
+// an Esc pressed elsewhere
 class ExplorerSearchEscapeTest {
 
     private val app = EditorTestApp()
@@ -41,7 +42,7 @@ class ExplorerSearchEscapeTest {
     // The find bar of the editor: a search bar that does not ask for Esc to empty it
     private val findQuery = MutableStateFlow("budget")
 
-    // A Back that nothing on the screen took, as the drawer or the full screen would get it
+    // A Back that nothing on the screen took, as the full screen would get it
     private val backsLeftToTheRest = AtomicInteger()
 
     private val screen = TestScene {
@@ -116,6 +117,7 @@ class ExplorerSearchEscapeTest {
 
         assertEquals(listOf("Home", "Shopping"), rows)
         assertEquals("shop", explorerSearchText)
+        assertEquals("budget", findQuery.value)
         assertEquals(1, backsLeftToTheRest.get())
 
         // Back in the field, Esc empties it and goes no further

@@ -58,8 +58,8 @@ fun NoteeSearchBar(
     accentColor: Color = MaterialTheme.colorScheme.secondary,
     noteeSearchBarUiState: NoteeSearchBarUiState,
     takesTheFocus: Boolean = false,
-    // Esc on the desktop empties a field that has the focus. Only for a bar that asks for it: an
-    // Esc the field does not take goes on to Back, which closes the drawer or the full screen
+    // Esc on the desktop empties a field that has the focus. Only for a bar that asks for it. Any
+    // other Esc goes on to Back, as before: on the desktop, it leaves the full screen
     escapeClearsTheField: Boolean = false,
 ) {
 
