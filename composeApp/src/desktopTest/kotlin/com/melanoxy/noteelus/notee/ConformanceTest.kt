@@ -653,7 +653,7 @@ class ConformanceTest {
         is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
         is CompositionItem.Variable -> with(uiState) {
-            "Field[$editType '$label' $name=${value.shown()}" +
+            "Field[$editType '${label.shown()}' $name=${value.shown()}" +
                 warnings.map { " ⚠" + getString(it.text, *it.args.toTypedArray()) }.joinToString("") + "]"
         }
         is CompositionItem.Graph -> with(uiState) {

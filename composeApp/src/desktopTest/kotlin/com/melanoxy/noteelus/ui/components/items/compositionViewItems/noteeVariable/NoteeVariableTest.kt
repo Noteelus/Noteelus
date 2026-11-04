@@ -5,6 +5,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -34,7 +35,7 @@ class NoteeVariableTest {
                     inputType = "str",
                     onValueChange = { sent += it },
                     name = "age",
-                    label = "Age",
+                    label = AnnotatedString("Age"),
                     value = valueOfTheNote,
                 )
             )
