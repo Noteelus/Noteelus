@@ -5,7 +5,6 @@ import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -187,13 +186,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             } else {
                 combine(folderEntities.map { folderEntity ->
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
-                        .map { noteEntitiesWithHooks ->
+                        .map { noteEntities ->
                             FolderElement(
                                 id = folderEntity.id,
                                 name = folderEntity.name,
-                                children = noteEntitiesWithHooks.map {
-                                    it.toExplorerElement(
-                                        folderEntity
+                                children = noteEntities.map {
+                                    NoteElement(
+                                        id = it.id,
+                                        name = it.title,
+                                        folderEntity = folderEntity,
+                                        noteEntity = it,
                                     )
                                 },
                                 folderEntity = folderEntity
@@ -527,7 +529,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             noteEditorSession.flush()
             val folder = noteRepository.getFolderById(folderId).first()
             val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
-                .map { it.noteEntity }
                 .sortedBy { it.id } // so that the same twin always gets « (2) »
 
             if (folder == null || notes.isEmpty()) {
