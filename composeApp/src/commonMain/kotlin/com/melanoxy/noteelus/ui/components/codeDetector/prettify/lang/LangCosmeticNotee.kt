@@ -39,6 +39,12 @@ class LangCosmeticNotee : Lang() {
             Regex("\\$\\{[^}]*\\}|\\$[a-zA-Z0-9_]+")
          )
 
+        // directive: ::var[…]{…}, :red[…], :::details[…], its colons, its name and the bracket after it
+        fallthroughStylePatterns.new(
+            Prettify.PR_TYPE,
+            Regex("^:{1,3}[a-zA-Z][\\w-]*[\\[{]")
+        )
+
         // divider: --- (or more)
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
