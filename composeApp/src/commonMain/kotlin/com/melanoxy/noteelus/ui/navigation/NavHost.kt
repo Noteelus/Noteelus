@@ -13,9 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.melanoxy.noteelus.ui.screens.composition.CompositionRoute
-import com.melanoxy.noteelus.ui.screens.editor.EditorRoute
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.NoteeMainRoute
-import com.melanoxy.noteelus.ui.screens.space.SpaceRoute
 
 import kotlinx.coroutines.flow.collectLatest
 
@@ -43,7 +41,7 @@ fun AppNavigation(
 
     NavHost(
         navController = navController,
-        startDestination = NoteeScreen.Space.route,
+        startDestination = NoteeScreen.Main.route,
         modifier = modifier,
         enterTransition = {
             slideInHorizontally(
@@ -59,14 +57,6 @@ fun AppNavigation(
                     scaleOut(animationSpec = tween(0), targetScale = 0.9f) // Set duration to 0 for immediate transition
         }
     ) {
-
-        composable(NoteeScreen.Space.route) {
-            SpaceRoute()
-        }
-
-        composable(NoteeScreen.Editor.route){
-            EditorRoute()
-        }
 
         composable(NoteeScreen.Composition.route){
             CompositionRoute()

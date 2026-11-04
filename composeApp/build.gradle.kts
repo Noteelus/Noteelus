@@ -64,6 +64,7 @@ kotlin {
             implementation(libs.koin.composeVM)
             // Navgraph
             implementation(libs.navigation.compose)
+            implementation(libs.navigationevent.compose)
             // Compottie (lottie)
             implementation(libs.compottie)
             //Room
@@ -77,6 +78,7 @@ kotlin {
 
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.navigationevent.compose)
             //Koin
             implementation(libs.koin.android) // for context access mostly
         }

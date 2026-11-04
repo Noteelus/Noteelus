@@ -3,6 +3,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -19,6 +20,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import kotlinx.coroutines.Dispatchers
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
@@ -41,9 +44,20 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     @Volatile
     var clockMillis = 0L
 
+    // A window hands an Esc that nothing on the screen took to the back handlers, as Back on a
+    // phone. The scene has no window, so it does the same here
+    private val backInput = DirectNavigationEventInput()
+
     init {
         SwingUtilities.invokeAndWait {
-            scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main, content)
+            scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main) {
+                val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
+                DisposableEffect(dispatcher) {
+                    dispatcher.addInput(backInput)
+                    onDispose { dispatcher.removeInput(backInput) }
+                }
+                content()
+            }
         }
     }
 
@@ -141,9 +155,9 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         val isCtrlPressed = withCommandKey && !isMac
         SwingUtilities.invokeAndWait {
             listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
-                scene.sendKeyEvent(
-                    KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
-                )
+                val event = KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
+                val isTaken = scene.sendKeyEvent(event)
+                if (!isTaken && key == Key.Escape && type == KeyEventType.KeyDown) backInput.backCompleted()
             }
         }
     }

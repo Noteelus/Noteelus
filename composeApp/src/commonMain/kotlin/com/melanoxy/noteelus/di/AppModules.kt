@@ -18,7 +18,6 @@ import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
-import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -64,7 +63,6 @@ val databaseModule = module {
 
 val viewModelModule = module {
     viewModel { SharedComponentViewModel() }
-    viewModel { SpaceViewModel() }
     viewModel { EditorViewModel() }
     viewModel { CompositionViewModel() }
 }

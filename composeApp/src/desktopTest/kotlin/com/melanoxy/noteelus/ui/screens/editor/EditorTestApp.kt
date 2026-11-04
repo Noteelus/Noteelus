@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room3.useReaderConnection
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
@@ -33,7 +34,6 @@ import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
-import com.melanoxy.noteelus.ui.screens.space.SpaceViewModel
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,12 +103,14 @@ class EditorTestApp(
                 single<NoteRepository> { noteRepository }
                 single<NoteeManager> { noteeManager }
                 single<Navigator> { NavigatorImpl() }
-                // Only for the whole App, which opens on the Space screen
-                single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
-                single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
-                viewModel { SpaceViewModel() }
+                // Only for the whole App, whose screens have ViewModels of their own
+                single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
+                single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
+                viewModel { EditorViewModel() }
+                viewModel { SharedComponentViewModel() }
+                viewModel { CompositionViewModel() }
             })
         }
     }
@@ -173,6 +175,16 @@ class EditorTestApp(
     }
 
     suspend fun liveFolders(): List<FolderEntity> = folderDao.getAllFoldersFlow().first()
+
+    // Every row of the table, deleted ones too: the DAOs hide those
+    suspend fun rowCount(table: String): Long {
+        return database.useReaderConnection { connection ->
+            connection.usePrepared("SELECT COUNT(*) FROM $table") {
+                it.step()
+                it.getLong(0)
+            }
+        }
+    }
 
     suspend fun joinedFiles() = documentFileRepository.getAllDocumentFilesFlow().first()
 
