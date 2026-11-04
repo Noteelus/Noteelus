@@ -97,4 +97,8 @@
     <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Agrandir/Réduire l'écran de composition</string>
     <string name="window_control_button_collapse_composition_screen">Replier l'écran de composition</string>
+
+    <!-- DRAWER -->
+    <string name="drawer_button_close">Fermer</string>
+    <string name="drawer_button_settings">Réglages</string>
 </resources>
