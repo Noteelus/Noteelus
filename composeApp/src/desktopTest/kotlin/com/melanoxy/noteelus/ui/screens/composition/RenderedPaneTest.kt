@@ -675,6 +675,18 @@ class RenderedPaneTest {
         assertEquals(keyWhileTyped, keys[1])
     }
 
+    // Its line is a card until the closing } is typed, then the field it gives
+    @Test
+    fun aFieldBeingTypedKeepsItsKeyOnceItReads() = runBlocking {
+        openNote("# T\n::var[A]{a=1")
+        assertPaneShows("title BIG_TITLE 'T'", "error '::var[A]{a=1' composition_error_directive_unclosed_attributes")
+        val keyWhileTyped = keys[1]
+
+        typeAndWaitFor("# T\n::var[A]{a=1}", "title BIG_TITLE 'T'", "variable edit-num 'A' a=1")
+
+        assertEquals(keyWhileTyped, keys[1])
+    }
+
     @Test
     fun aNewPartAboveAFieldKeepsTheKeyOfTheField() = runBlocking {
         openNote("one\n\n::var[A]{a=1}")
