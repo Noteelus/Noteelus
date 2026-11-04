@@ -46,6 +46,8 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
+private const val DISABLED_ICON_ALPHA = 0.38f // what Material gives a disabled icon
+
 @Composable
 fun ResponsiveToolbar(
     modifier: Modifier = Modifier,
@@ -220,13 +222,17 @@ fun BoxedIcon(
     onExpandChange: (Boolean) -> Unit
 ) {
 
+    // A button that cannot be clicked now, like Undo with nothing to undo, is faded and does not
+    // light up under the mouse
+    val isLit = item.isEnabled && (isHovered || isExpanded)
+
     Box(
         modifier = Modifier.size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerHoverIcon(if (item.isEnabled) PointerIcon.Hand else PointerIcon.Default)
             .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
-                color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isHovered || isExpanded) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
+                color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
                 shape = RoundedCornerShape(4.dp)
-            ).clickable {
+            ).clickable(enabled = item.isEnabled) {
                 if (item.dropdownItems != null) {
                     onExpandChange(!isExpanded)
                 } else item.action?.invoke()
@@ -238,7 +244,11 @@ fun BoxedIcon(
                 item.icon!!,
                 modifier = Modifier.size(responsiveToolbarStyle.iconSize),
                 contentDescription = if(item.labelResourceId == null) item.icon.name else stringResource(item.labelResourceId),
-                tint = if (isHovered || isExpanded) responsiveToolbarStyle.iconTintAccent else responsiveToolbarStyle.iconTint,
+                tint = when {
+                    !item.isEnabled -> responsiveToolbarStyle.iconTint.copy(alpha = DISABLED_ICON_ALPHA)
+                    isLit -> responsiveToolbarStyle.iconTintAccent
+                    else -> responsiveToolbarStyle.iconTint
+                },
             )
 
             ToolbarDropDownMenu(

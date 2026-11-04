@@ -101,6 +101,7 @@ fun ToolbarDropDownMenu(
                     MenuItemContent(
                         label = item.labelResourceId!!,
                         icon = item.icon,
+                        isEnabled = item.isEnabled,
                         onClick = {
                             item.action?.invoke()
                             onExpandChange(false)
@@ -117,10 +118,12 @@ private fun MenuItemContent(
     label: StringResource,
     icon: ImageVector? = null,
     iconTint: Color? = null,
+    isEnabled: Boolean = true,
     onClick: () -> Unit,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
     DropdownMenuItem(
+        enabled = isEnabled,
         text = {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
