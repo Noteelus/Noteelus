@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.noteeTagEnd
@@ -341,7 +342,7 @@ class CompositionViewModel(
             val lineEnd = lineStart + line.length
             val isTheSameLine = lineEnd <= text.length &&
                 isNoteeLineStart(text, lineStart) && isNoteeLineEnd(text, lineEnd) &&
-                text[box] in " xX" &&
+                text[box].isNoteeBoxMark() &&
                 text.substring(lineStart, lineEnd).withEmptyBox(box - lineStart) == line.withEmptyBox(box - lineStart)
 
             if (isTheSameLine) {

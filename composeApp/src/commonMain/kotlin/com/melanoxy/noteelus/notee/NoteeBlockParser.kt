@@ -12,6 +12,15 @@ fun isNoteeLineStart(text: String, offset: Int): Boolean =
 fun isNoteeLineEnd(text: String, offset: Int): Boolean =
     offset == text.length || text[offset] == '\n' || text[offset] == '\r'
 
+// A space, the same one everywhere in a note: a space, a tab, or a no-break space as ⌥ types them
+// on a Mac. Any other space of Unicode is a character of the text
+fun Char.isNoteeSpace() = this == ' ' || this == '\t' || this == '\u00A0' || this == '\u202F'
+
+// What a box holds between its [ ]: a space when it is not ticked, x or X when it is
+fun Char.isNoteeBoxMark() = isNoteeSpace() || this == 'x' || this == 'X'
+
+private fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
+
 // Where the tag that starts at start ends: just after the } that closes it. The braces are counted
 // and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over
 // several lines. null when no tag starts there, or when its braces are never closed
@@ -79,7 +88,7 @@ private class NoteeBlockParser(private val text: String) {
 
     private fun indexAfterSpaces(from: Int, to: Int): Int {
         var index = from
-        while (index < to && text[index].isWhitespace()) index++
+        while (index < to && text[index].isNoteeSpace()) index++
         return index
     }
 
@@ -133,12 +142,12 @@ private class NoteeBlockParser(private val text: String) {
         val end = lineEnd(line)
         var index = start
         while (index < end && text[index] == '#') index++
-        val isFollowedByASpace = index < end && (text[index] == ' ' || text[index] == '\t')
+        val isFollowedByASpace = index < end && text[index].isNoteeSpace()
         return if (index > start && isFollowedByASpace) index - start else 0
     }
 
     private fun readTitle(line: Int, level: Int): Int {
-        val title = text.substring(lineStart(line) + level, lineEnd(line)).trim()
+        val title = text.substring(lineStart(line) + level, lineEnd(line)).trimNoteeSpaces()
         blocks += NoteeBlock.Title(lineStart(line), lineEnd(line), level, title)
         return line + 1
     }
@@ -146,7 +155,7 @@ private class NoteeBlockParser(private val text: String) {
     // Three -, * or _ or more alone on their line, all the same, with or without spaces between them,
     // as in markdown: ---, ***, - - -
     private fun isDivider(line: Int): Boolean {
-        val marks = text.substring(lineStart(line), lineEnd(line)).filterNot { it.isWhitespace() }
+        val marks = text.substring(lineStart(line), lineEnd(line)).filterNot { it.isNoteeSpace() }
         return marks.length >= 3 && marks[0] in "-*_" && marks.all { it == marks[0] }
     }
 
@@ -212,18 +221,18 @@ private class NoteeBlockParser(private val text: String) {
             digits in 1..9 && markEnd < end && text[markEnd] == '.' -> markEnd + 1
             else -> return null
         }
-        if (markEnd >= end || (text[markEnd] != ' ' && text[markEnd] != '\t')) return null
+        if (markEnd >= end || !text[markEnd].isNoteeSpace()) return null
 
         val textStart = markEnd + 1
-        val hasABox = textStart + 3 <= end && text[textStart] == '[' && text[textStart + 1] in " xX" &&
-            text[textStart + 2] == ']' && (textStart + 3 == end || text[textStart + 3].isWhitespace())
+        val hasABox = textStart + 3 <= end && text[textStart] == '[' && text[textStart + 1].isNoteeBoxMark() &&
+            text[textStart + 2] == ']' && (textStart + 3 == end || text[textStart + 3].isNoteeSpace())
         return NoteeListItem(
             start = start,
             end = end,
             level = if (markStart > start) 1 else 0,
             number = if (digits > 0) text.substring(markStart, markEnd) else null,
             box = if (hasABox) textStart + 1 else null,
-            isChecked = hasABox && text[textStart + 1] != ' ',
+            isChecked = hasABox && !text[textStart + 1].isNoteeSpace(),
             text = text.substring(if (hasABox) minOf(textStart + 4, end) else textStart, end),
         )
     }
@@ -254,14 +263,15 @@ private class NoteeBlockParser(private val text: String) {
     }
 
     private fun closesFence(line: Int, fenceLength: Int): Boolean {
-        val content = text.substring(lineStart(line), lineEnd(line)).trim()
+        val content = text.substring(lineStart(line), lineEnd(line)).trimNoteeSpaces()
         return content.length >= fenceLength && content.all { it == '`' }
     }
 
     // Without its closing ``` the block runs to the end of the note
     private fun readCode(line: Int): Int {
         val fence = fenceLength(line)
-        val language = text.substring(lineStart(line) + fence, lineEnd(line)).trim().substringBefore(' ')
+        val language = text.substring(lineStart(line) + fence, lineEnd(line)).trimNoteeSpaces()
+            .takeWhile { !it.isNoteeSpace() }
 
         var closing = line + 1
         while (closing < lineCount && !closesFence(closing, fence)) closing++

@@ -670,6 +670,15 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun aBoxWithANoBreakSpaceInItWritesItsX() = runBlocking {
+        openNote("- [\u00A0] pain")
+        assertPaneShows("list - [ ] 'pain'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] pain")
+    }
+
+    @Test
     fun aBoxKeepsTheEditorSelectionWhereItWas() = runBlocking {
         openNote("before\n- [ ] a\nafter")
         assertPaneShows("text 'before'", "list - [ ] 'a'", "text 'after'")
