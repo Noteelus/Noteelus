@@ -82,7 +82,7 @@ class RecordingFileSaver : FileSaver {
     val files = CopyOnWriteArrayList<SavedFile>()
 
     @Volatile
-    var answer: () -> Boolean = { true } // false is a cancelled dialog
+    var answer: suspend () -> Boolean = { true } // false is a cancelled dialog, a wait one still up
 
     override suspend fun saveFile(bytes: ByteArray, baseName: String, extension: String): Boolean {
         files += SavedFile(bytes, baseName, extension)
@@ -97,7 +97,7 @@ class ScriptedFilePicker : FilePicker {
     val requests = CopyOnWriteArrayList<List<String>>()
 
     @Volatile
-    var answer: () -> List<PlatformFile> = { emptyList() }
+    var answer: suspend () -> List<PlatformFile> = { emptyList() } // a wait is a dialog still up
 
     override suspend fun pickFiles(extensions: List<String>): List<PlatformFile> {
         requests += extensions
