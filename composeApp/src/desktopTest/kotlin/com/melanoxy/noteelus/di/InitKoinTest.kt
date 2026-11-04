@@ -2,7 +2,13 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.ClipboardSharer
+import com.melanoxy.noteelus.data.services.FileKitPicker
+import com.melanoxy.noteelus.data.services.FileKitSaver
+import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
+import com.melanoxy.noteelus.data.services.NoteSharer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -58,5 +64,29 @@ class InitKoinTest {
         val crashLog = File(FileStorageManagerImpl().getStoragePath(), CRASH_LOG_FILE_NAME)
         assertTrue(crashLog.isFile, "Nothing was written to $crashLog: initKoin left the crash net out")
         assertContains(crashLog.readText(), "boom on a thread")
+    }
+
+    // The tests bind a fake in its place: without this one, Télécharger would stop the app
+    @Test
+    fun aDownloadGoesToTheSystemSaveDialog() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().get<FileSaver>() is FileKitSaver)
+    }
+
+    // The same for Importer and the system open dialog
+    @Test
+    fun anImportComesFromTheSystemOpenDialog() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().getOrNull<FilePicker>() is FileKitPicker)
+    }
+
+    // The same for Partager, which on the Mac copies to the clipboard
+    @Test
+    fun aShareGoesToTheClipboardOnTheMac() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().getOrNull<NoteSharer>() is ClipboardSharer)
     }
 }

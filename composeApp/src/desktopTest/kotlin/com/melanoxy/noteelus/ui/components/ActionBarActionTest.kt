@@ -104,12 +104,8 @@ class ActionBarActionTest {
         listOf(
             ActionBarAction.OpenNoteeSettings,
             ActionBarAction.BookmarkCurrentNote,
-            ActionBarAction.ImportNote,
-            ActionBarAction.DownloadCurrentNote,
-            ActionBarAction.DownloadCurrentFolder,
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
-            ActionBarAction.ShareCurrentNote,
             ActionBarAction.CopyExplorerSelectedItem,
             ActionBarAction.CutExplorerSelectedItem,
             ActionBarAction.PasteExplorerSelectedItem,

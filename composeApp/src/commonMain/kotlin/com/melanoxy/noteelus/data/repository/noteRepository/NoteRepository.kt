@@ -24,6 +24,7 @@ interface NoteRepository {
     fun setParseResultList(parseResultList: List<ParseResult>)
     val parseResultListStateFlow: StateFlow<List<ParseResult>>
     suspend fun createNewNote(folderId: Long):Long
+    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>>

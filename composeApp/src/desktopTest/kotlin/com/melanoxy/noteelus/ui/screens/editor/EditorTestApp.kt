@@ -19,8 +19,11 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -84,6 +87,60 @@ class RecordingNoteeManager(
     }
 }
 
+// Stands for the save dialog: keeps each file it is given, and saves it unless told otherwise
+class RecordingFileSaver : FileSaver {
+
+    class SavedFile(val bytes: ByteArray, val baseName: String, val extension: String)
+
+    val files = CopyOnWriteArrayList<SavedFile>()
+
+    @Volatile
+    var answer: suspend () -> Boolean = { true } // false is a cancelled dialog, a wait one still up
+
+    override suspend fun saveFile(bytes: ByteArray, baseName: String, extension: String): Boolean {
+        files += SavedFile(bytes, baseName, extension)
+        return answer()
+    }
+}
+
+// Stands for the open dialog: keeps the extensions it is asked for, and is closed without a
+// choice unless a test gives it files
+class ScriptedFilePicker : FilePicker {
+
+    val requests = CopyOnWriteArrayList<List<String>>()
+
+    @Volatile
+    var answer: suspend () -> List<PlatformFile> = { emptyList() } // a wait is a dialog still up
+
+    override suspend fun pickFiles(extensions: List<String>): List<PlatformFile> {
+        requests += extensions
+        return answer()
+    }
+}
+
+// Stands for the share sheet: keeps each text it is given. A test may pass the text on to the
+// Mac's clipboard, the real one, which then says « Copié »
+class RecordingNoteSharer : NoteSharer {
+
+    class SharedText(val subject: String, val text: String)
+
+    val shared = CopyOnWriteArrayList<SharedText>()
+
+    @Volatile
+    var passOnTo: NoteSharer? = null
+
+    @Volatile
+    var answer: () -> Unit = {} // a throw is a share sheet that cannot open
+
+    override val copiesToClipboard get() = passOnTo?.copiesToClipboard ?: false
+
+    override suspend fun shareText(subject: String, text: String) {
+        shared += SharedText(subject, text)
+        answer()
+        passOnTo?.shareText(subject, text)
+    }
+}
+
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
@@ -108,6 +165,9 @@ class EditorTestApp(
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
     val fileStorageManager = InMemoryFileStorageManager()
+    val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
+    val filePicker = ScriptedFilePicker() // the same for the open dialog
+    val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
 
     init {
@@ -118,6 +178,9 @@ class EditorTestApp(
                 single<Navigator> { NavigatorImpl() }
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
+                single<FileSaver> { fileSaver }
+                single<FilePicker> { filePicker }
+                single<NoteSharer> { noteSharer }
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
@@ -173,6 +236,7 @@ class EditorTestApp(
     val replacement get() = search.replaceBarUiState.searchFieldValueStateFlow.value
     val openNoteId get() = editorState.noteId
     val bufferId get() = editorState.bufferId
+    val selectedTab get() = tabs.tabListStateFlow.value.singleOrNull { it.selected }
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
     // The rendered pane follows the editor a moment later: until then it still shows the field

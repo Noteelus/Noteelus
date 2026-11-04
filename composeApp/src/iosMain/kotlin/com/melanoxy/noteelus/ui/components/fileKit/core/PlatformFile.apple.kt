@@ -45,8 +45,9 @@ actual data class PlatformFile(
             // Stop accessing the security scoped resource
             nsUrl.stopAccessingSecurityScopedResource()
 
-            // Copy the data to a ByteArray
-            ByteArray(nsData.length.toInt()).apply {
+            // Copy the data to a ByteArray. An empty file has no first byte for refTo(0) to point
+            // at, which throws
+            if (nsData.length == 0UL) ByteArray(0) else ByteArray(nsData.length.toInt()).apply {
                 memcpy(this.refTo(0), nsData.bytes, nsData.length)
             }
         }

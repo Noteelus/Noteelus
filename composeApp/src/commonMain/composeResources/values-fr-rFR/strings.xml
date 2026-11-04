@@ -93,6 +93,20 @@
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
     <string name="snackbar_coming_soon">Bientôt disponible</string>
+    <string name="snackbar_note_downloaded">Note enregistrée</string>
+    <string name="snackbar_folder_downloaded">Dossier enregistré</string>
+    <string name="snackbar_folder_empty">Ce dossier est vide</string>
+    <string name="snackbar_download_failed">Le fichier n'a pas pu être enregistré</string>
+    <string name="snackbar_notes_imported">Notes importées : %1$d</string>
+    <string name="snackbar_files_not_imported">Fichiers non importés : %1$s</string>
+    <string name="snackbar_import_failed">Les fichiers n'ont pas pu être ouverts</string>
+    <string name="snackbar_import_folder_deleted">Ce dossier a été supprimé, rien n'a été importé</string>
+    <string name="snackbar_note_copied">Copié</string>
+    <string name="snackbar_note_empty">Cette note est vide</string>
+    <string name="snackbar_share_failed">La note n'a pas pu être partagée</string>
+
+    <!-- FILE NAMES -->
+    <string name="file_name_untitled">Sans titre</string>
 
     <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Agrandir/Réduire l'écran de composition</string>
