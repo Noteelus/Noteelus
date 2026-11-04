@@ -44,8 +44,23 @@ class NoteeBlockParserTest {
     }
 
     @Test
-    fun fourHashesOrMoreAreDeeperTitles() {
-        assertParts("#### Four\n###### Six\n####### deep", "title 4 'Four'", "title 6 'Six'", "title 7 'deep'")
+    fun fourToSixHashesAreDeeperTitles() {
+        assertParts("#### Four\n##### Five\n###### Six", "title 4 'Four'", "title 5 'Five'", "title 6 'Six'")
+    }
+
+    // As in markdown
+    @Test
+    fun sevenHashesOrMoreAreText() {
+        assertParts("####### sept", "paragraph '####### sept'")
+        assertParts("##########", "paragraph '##########'")
+    }
+
+    // What the pane shows while a title is being typed
+    @Test
+    fun aHashAloneIsAnEmptyTitle() {
+        assertParts("#", "title 1 ''")
+        assertParts("##\t", "title 2 ''")
+        assertParts("#\nafter", "title 1 ''", "paragraph 'after'")
     }
 
     @Test
@@ -56,7 +71,6 @@ class NoteeBlockParserTest {
     @Test
     fun aHashWithoutASpaceIsText() {
         assertParts("#hashtag", "paragraph '#hashtag'")
-        assertParts("#", "paragraph '#'")
         assertParts(" # indented", "paragraph ' # indented'")
     }
 

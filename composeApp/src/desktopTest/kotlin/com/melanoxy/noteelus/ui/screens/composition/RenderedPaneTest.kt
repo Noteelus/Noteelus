@@ -288,10 +288,10 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun sevenHashesAreTheSmallestTitle() = runBlocking {
+    fun sevenHashesAreText() = runBlocking {
         openNote("####### deep")
 
-        assertPaneShows("title DEFAULT_TITLE 'deep'")
+        assertPaneShows("text '####### deep'")
     }
 
     @Test
