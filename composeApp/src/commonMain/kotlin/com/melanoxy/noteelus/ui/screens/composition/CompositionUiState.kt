@@ -6,5 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 data class CompositionUiState(
     val windowControlButtonsStateFlow: StateFlow<List<WindowControlButtonStateItem>>,
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
-    val isFullScreenStateFlow: StateFlow<Boolean>
+    val isFullScreenStateFlow: StateFlow<Boolean>,
+    val onLeaveFullScreen: () -> Unit
 )

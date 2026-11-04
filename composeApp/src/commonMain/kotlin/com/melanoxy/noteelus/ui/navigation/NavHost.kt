@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.melanoxy.noteelus.ui.screens.composition.CompositionRoute
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.NoteeMainRoute
 
 import kotlinx.coroutines.flow.collectLatest
@@ -57,10 +56,6 @@ fun AppNavigation(
                     scaleOut(animationSpec = tween(0), targetScale = 0.9f) // Set duration to 0 for immediate transition
         }
     ) {
-
-        composable(NoteeScreen.Composition.route){
-            CompositionRoute()
-        }
 
         composable(NoteeScreen.Main.route){
             NoteeMainRoute()

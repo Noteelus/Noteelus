@@ -18,12 +18,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
+import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // The whole app as it opens on the desktop, on a database of its own
 class NotesScreenTest {
@@ -58,10 +60,22 @@ class NotesScreenTest {
         it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true
     }
 
+    private fun TestScene.showsEditorWith(text: String) = has {
+        it.config.getOrNull(SemanticsProperties.EditableText)?.text == text
+    }
+
+    private fun TestScene.showsRendered(text: String) = has {
+        it.config.getOrNull(SemanticsProperties.Text)?.any { shown -> shown.text == text } == true
+    }
+
     // Both panes, the rendered one with its fold button, which full screen does not have
     private suspend fun TestScene.waitForBothPanes() {
         val fold = getString(Res.string.window_control_button_collapse_composition_screen)
         app.waitUntil("both panes are shown") { has(withDescription(fold)) }
+    }
+
+    private suspend fun clickFullScreenButton() {
+        screen!!.clickOn(withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen)))
     }
 
     @Test
@@ -110,5 +124,50 @@ class NotesScreenTest {
         assertEquals(1, backsLeftToTheSystem.get())
         screen.waitForBothPanes()
         assertFalse(isFullScreen)
+    }
+
+    // Full screen is the rendered pane alone. Its button and Esc both leave it, and what is shown
+    // always follows the flag
+    @Test
+    fun fullScreenComesAndGoesByItsButtonAndByEsc() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        val screen = launch()
+        app.ui { app.clickNote(folder, notes[0]) }
+        screen.waitForBothPanes()
+        app.waitUntil("the note is in both panes") {
+            screen.showsEditorWith("alpha text") && screen.showsRendered("alpha text")
+        }
+
+        clickFullScreenButton()
+        app.waitUntil("the rendered pane is alone") {
+            !screen.showsEditorWith("alpha text") && screen.showsRendered("alpha text")
+        }
+        assertTrue(isFullScreen)
+
+        screen.pressKey(Key.Escape)
+        screen.waitForBothPanes()
+        app.waitUntil("the editor is back") { screen.showsEditorWith("alpha text") }
+        assertFalse(isFullScreen)
+        assertEquals(0, backsLeftToTheSystem.get())
+
+        clickFullScreenButton()
+        app.waitUntil("the rendered pane is alone again") { !screen.showsEditorWith("alpha text") }
+        assertTrue(isFullScreen)
+        // The same button, now drawn to leave
+        clickFullScreenButton()
+        screen.waitForBothPanes()
+        app.waitUntil("the editor is back again") { screen.showsEditorWith("alpha text") }
+        assertFalse(isFullScreen)
+
+        // Two Escs before the screen is drawn again both meet full screen: it is left, not entered again
+        clickFullScreenButton()
+        app.waitUntil("full screen once more") { isFullScreen && !screen.showsEditorWith("alpha text") }
+        screen.isFrozen = true
+        screen.pressKey(Key.Escape)
+        screen.pressKey(Key.Escape)
+        screen.isFrozen = false
+        screen.waitForBothPanes()
+        assertFalse(isFullScreen)
+        assertEquals(0, backsLeftToTheSystem.get())
     }
 }
