@@ -9,13 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +43,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.filterExplorerFolders
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
@@ -60,6 +69,7 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
@@ -68,7 +78,9 @@ import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_search_no_result
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
@@ -154,12 +166,40 @@ private fun Modifier.hiddenWhile(isHidden: Boolean): Modifier =
 
 @Composable
 fun ExplorerContent(
-    actionBarUiState: ActionBarUiState
+    actionBarUiState: ActionBarUiState,
+    onTreeComposed: (Tree<ExplorerElement>) -> Unit = {},
 ) {
 
     val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
-    val explorerTree = ExplorerTree(explorerElements)
+    val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
+    val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
+    var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<Long>?>(null) }
+    val displayedFolders = remember(explorerElements, searchQuery) {
+        filterExplorerFolders(explorerElements, searchQuery)
+    }
+    val explorerTree = ExplorerTree(displayedFolders)
+    val listState = rememberLazyListState()
+    onTreeComposed(explorerTree)
 
+    // Found folders open by themselves; clearing the search brings back the open/closed state from before
+    LaunchedEffect(searchQuery, displayedFolders) {
+        if (searchQuery.isNotEmpty()) {
+            explorerTree.expandUntil(0)
+        } else if (expandedFoldersBeforeSearch != null) {
+            val toExpand = expandedFoldersBeforeSearch!!
+            expandedFoldersBeforeSearch = null
+            explorerTree.nodes
+                .filterIsInstance<BranchNode<ExplorerElement>>()
+                .filter { it.content is FolderElement }
+                .forEach { node ->
+                    if (node.content.id in toExpand) {
+                        explorerTree.expandNode(node)
+                    } else {
+                        explorerTree.collapseNode(node)
+                    }
+                }
+        }
+    }
 
     LaunchedEffect(true) {
 
@@ -168,6 +208,27 @@ fun ExplorerContent(
                 ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // we never expand the hook automatically
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
                 ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
+                is ExplorerEvent.FocusElement -> {
+                    val folderNode = explorerTree.nodes.firstOrNull {
+                        it.content is FolderElement && it.content.id == event.folderId
+                    } ?: return@collectLatest
+                    explorerTree.expandNode(folderNode)
+                    val targetNode = if (event.noteId != null &&
+                        (folderNode.content as? FolderElement)?.children?.any { it.id == event.noteId } == true
+                    ) {
+                        snapshotFlow {
+                            explorerTree.nodes.firstOrNull {
+                                it.content is NoteElement && it.content.id == event.noteId
+                            }
+                        }.first { it != null }!!
+                    } else {
+                        folderNode
+                    }
+                    explorerTree.clearSelection()
+                    explorerTree.selectNode(targetNode)
+                    val index = explorerTree.nodes.indexOf(targetNode)
+                    if (index >= 0) listState.scrollToItem(index)
+                }
             }
         }
 
@@ -185,8 +246,17 @@ fun ExplorerContent(
                 leadingIconSearchOptionListStateFlow = null,
                 hintResourceId = Res.string.searchbar_search_hint,
                 trailingHintStateFlow = null,
-                searchFieldValueStateFlow = MutableStateFlow(""),
-                onSearchBarTextFieldValueChange = {}),
+                searchFieldValueStateFlow = searchFieldValueMutableStateFlow,
+                onSearchBarTextFieldValueChange = { newQuery ->
+                    if (expandedFoldersBeforeSearch == null && newQuery.isNotEmpty()) {
+                        expandedFoldersBeforeSearch = explorerTree.nodes
+                            .filterIsInstance<BranchNode<ExplorerElement>>()
+                            .filter { it.isExpanded && it.content is FolderElement }
+                            .map { it.content.id }
+                            .toSet()
+                    }
+                    searchFieldValueMutableStateFlow.value = newQuery
+                }),
         )
 
         LeftRightSelector(modifier = Modifier.padding(SmallPadding),
@@ -239,8 +309,18 @@ fun ExplorerContent(
                             CornerShapeMinSize
                         )
                     ).background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)) else it
-                }, tree = explorerTree, actionBarUiState = actionBarUiState
+                }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState
         )
+
+        if (searchQuery.isNotEmpty() && displayedFolders.isEmpty()) {
+            Text(
+                text = stringResource(Res.string.explorer_search_no_result),
+                modifier = Modifier.padding(top = DefaultPadding).padding(MediumPadding),
+                style = NoteeStyle(),
+                color = StormGrayColor,
+                maxLines = 1,
+            )
+        }
 
     }
 
@@ -251,6 +331,7 @@ fun BonsaiContent(
     modifier: Modifier,
     tree: Tree<ExplorerElement>,
     actionBarUiState: ActionBarUiState,
+    listState: LazyListState = rememberLazyListState(),
 ) {
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
@@ -271,6 +352,7 @@ fun BonsaiContent(
         tree = tree,
         style = ExplorerBonsaiStyle(),
         modifier = modifier,
+        listState = listState,
         onClick = { node ->
             selectNode(node)
             if (node is BranchNode) {

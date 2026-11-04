@@ -109,7 +109,6 @@ class ActionBarActionTest {
             ActionBarAction.CopyExplorerSelectedItem,
             ActionBarAction.CutExplorerSelectedItem,
             ActionBarAction.PasteExplorerSelectedItem,
-            ActionBarAction.FocusSelectedExplorerElementOnExplorer,
         ).forEach { action ->
             app.noteeManager.snackbars.clear()
 
