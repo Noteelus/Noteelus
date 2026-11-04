@@ -64,8 +64,9 @@ fun NoteeSearchBar(
 
 
     // Only a bar the user opens takes the focus, which opens the keyboard of a phone. One that is
-    // just there, in the closed drawer or in a pane that comes back, leaves it alone
-    LaunchedEffect(Unit) {
+    // just there, in the closed drawer or in a pane that comes back, leaves it alone. A bar opened
+    // again before it is gone is still this one, so it takes the focus each time it is asked to
+    LaunchedEffect(takesTheFocus) {
         if (takesTheFocus) focusRequester.requestFocus()
     }
 
