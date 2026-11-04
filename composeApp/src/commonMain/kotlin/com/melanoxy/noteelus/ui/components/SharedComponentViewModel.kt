@@ -107,6 +107,7 @@ import noteelus.composeapp.generated.resources.snackbar_files_not_imported
 import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
 import noteelus.composeapp.generated.resources.snackbar_folder_empty
 import noteelus.composeapp.generated.resources.snackbar_import_failed
+import noteelus.composeapp.generated.resources.snackbar_import_folder_deleted
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import noteelus.composeapp.generated.resources.snackbar_note_copied
@@ -582,7 +583,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 val note = importedNote(file, name, untitled)
                 if (note != null) notes += note else leftOutNames += name
             }
-            noteRepository.importNotes(folderId, notes)
+            if (!noteRepository.importNotes(folderId, notes)) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_folder_deleted))
+                return@launchWithFileDialog
+            }
 
             val message = listOfNotNull(
                 if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),

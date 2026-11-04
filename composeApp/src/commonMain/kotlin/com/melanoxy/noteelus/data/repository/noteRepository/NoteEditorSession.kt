@@ -156,11 +156,16 @@ class NoteEditorSession(
 
     // ---- IMPORT ----
 
-    // Each pair, a title and its text, becomes a new note of the folder, and the last one opens
-    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>) {
-        inOrder {
-            val imported = notes.map { (title, text) -> insertNote(folderId, text, title) }
-            imported.lastOrNull()?.let { save(swapTo(folderId, it)) }
+    // Each pair, a title and its text, becomes a new note of the folder, and the last one opens.
+    // false for a folder deleted since the import began, which gets nothing: its notes are hidden
+    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean {
+        return inOrder {
+            val folderIsThere = folderDao.getFolderById(folderId).first() != null
+            if (folderIsThere) {
+                val imported = notes.map { (title, text) -> insertNote(folderId, text, title) }
+                imported.lastOrNull()?.let { save(swapTo(folderId, it)) }
+            }
+            folderIsThere
         }
     }
 
