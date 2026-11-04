@@ -216,9 +216,10 @@ private class NoteeBlockParser(private val text: String) {
     }
 
     // A line with a | in it, with a |---|:-:| line of as many cells under it, as in GFM. Neither needs
-    // a | at its start or at its end: a | b, then --- | ---
+    // a | at its start or at its end: a | b, then --- | ---. The first one starts its line, as every
+    // part but an item, so that a line indented under an item goes on with its text
     private fun isTableStart(line: Int): Boolean {
-        if (line + 1 >= lineCount) return false
+        if (line + 1 >= lineCount || text.getOrNull(lineStart(line))?.isNoteeSpace() == true) return false
         val cells = cellsOf(line)
         if (cells.isEmpty()) return false
         val delimiters = cellsOf(line + 1)

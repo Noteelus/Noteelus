@@ -235,6 +235,14 @@ class NoteeBlockParserTest {
         assertParts("A | B\n---", "paragraph 'A | B'", "divider")
     }
 
+    // As every block mark but the one of an item: an indented line under an item goes on with its text
+    @Test
+    fun theFirstLineOfATableStartsItsLine() {
+        assertParts(" a | b\n--|--", "paragraph ' a | b\n--|--'")
+        assertParts("\ta | b\n--|--", "paragraph '\ta | b\n--|--'")
+        assertParts("- Prix :\n  a | b\n  --|--", "list - 'Prix :\na | b\n--|--'")
+    }
+
     // A line of dashes alone is a divider, never the delimiter row of a table
     @Test
     fun aDelimiterRowHoldsAPipe() {
