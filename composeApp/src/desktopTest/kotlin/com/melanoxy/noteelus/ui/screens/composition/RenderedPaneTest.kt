@@ -40,6 +40,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_l
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
@@ -75,7 +76,7 @@ class RenderedPaneTest {
                     (xLabels?.let { " x$it" } ?: "") + chips.joinToString("") { " ${it.text.key}${it.args}" }
             }
             is CompositionItem.Variable -> with(item.uiState) {
-                "variable $editType-$inputType '$label' $name=$value"
+                "variable $editType-$inputType '$label' $name=$value" + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" }
             }
             is CompositionItem.Code -> "code ${item.language} '${item.code.text}'" + (item.hint?.let { " ${it.key}" } ?: "")
             is CompositionItem.ItemList -> "list " + item.uiState.items.joinToString(" | ") {
@@ -233,6 +234,26 @@ class RenderedPaneTest {
             ),
             reasons.map { (reason, args) -> reasonIn(Locale.FRANCE, reason, args) }
         )
+    }
+
+    // A space ends a value written without quotes
+    @Test
+    fun aWordAfterAValueWithoutQuotesIsIgnoredWithAWarning() = runBlocking {
+        openNote("::var[Nom]{nom=Jean Paul}\n::var[Nom]{nom=Jean Paul Marie x=1}\n::var[Nom]{nom=\"Jean\" open}")
+
+        assertPaneShows(
+            "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul, Jean Paul]",
+            "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul Marie, Jean Paul Marie]",
+            "variable edit-str 'Nom' nom=Jean",
+        )
+    }
+
+    @Test
+    fun theWarningOfAWordIgnoredKeepsItsQuotes() = runBlocking {
+        val warning = Res.string.composition_warning_word_ignored
+
+        assertEquals("Paul ignored: write \"Jean Paul\"", reasonIn(Locale.ENGLISH, warning, listOf("Paul", "Jean Paul")))
+        assertEquals("Paul ignoré : écrire \"Jean Paul\"", reasonIn(Locale.FRANCE, warning, listOf("Paul", "Jean Paul")))
     }
 
     // A directive of a newer version of Notee: shown as typed, never as a paragraph

@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableWarning
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlAction
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -86,6 +87,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_l
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.StringResource
@@ -363,7 +365,14 @@ class CompositionViewModel(
                 },
                 name = field.name,
                 label = field.label,
-                value = field.value.text
+                value = field.value.text,
+                // {nom=Jean Paul} is Jean, then a flag Paul
+                warnings = if (field.ignoredWords.isEmpty()) emptyList() else listOf(
+                    NoteeVariableWarning(
+                        Res.string.composition_warning_word_ignored,
+                        listOf(field.ignoredWords.joinToString(" "), (listOf(field.value.text) + field.ignoredWords).joinToString(" "))
+                    )
+                )
             )
         )
     }

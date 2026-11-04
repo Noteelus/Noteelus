@@ -102,6 +102,7 @@
     <string name="composition_error_field_without_value">ce champ attend {nom=valeur}</string>
     <string name="composition_hint_unknown_component">composant Notee inconnu (version plus récente ?)</string>
     <string name="composition_banner_newer_version">Cette note utilise une version plus récente de Noteelus</string>
+    <string name="composition_warning_word_ignored">%1$s ignoré : écrire "%2$s"</string>
     <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
 
     <!-- GRAPH CHIPS -->
