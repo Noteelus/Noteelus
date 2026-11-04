@@ -189,7 +189,8 @@ fun CompositionScreen(
 
                         is CompositionItem.Code -> NoteeCode(
                             modifier = Modifier,
-                            code = item.code
+                            code = item.code,
+                            hint = item.hint
                         )
 
                         is CompositionItem.Error -> NoteeError(

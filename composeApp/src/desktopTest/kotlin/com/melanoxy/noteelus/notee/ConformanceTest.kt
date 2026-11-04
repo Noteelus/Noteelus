@@ -35,7 +35,7 @@ import kotlin.time.measureTime
 // fails when a test outside the list fails, and when a test in the list holds
 private val STILL_TO_BUILD = setOf(
     // Blocks
-    20, 30, 31, 32, 33, 34, 35, 36, 38, 39,
+    30, 31, 32, 33, 34, 35, 36, 38, 39,
     // Quotes and callouts
     55, 56, 57,
     // Lists
@@ -84,8 +84,8 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Some of these do not exist yet: grey cards, callouts, banners, code hints, field warnings and the
-// cards of Notee 1. The work that adds one teaches shown() to show it so.
+// Some of these do not exist yet: grey cards, callouts, banners, field warnings and the cards of
+// Notee 1. The work that adds one teaches shown() to show it so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -591,7 +591,7 @@ class ConformanceTest {
             val box = when (item.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"
         } + "]"
-        is CompositionItem.Code -> "Code($language)[${code.text.shown()}]"
+        is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason)}]"
         is CompositionItem.Variable -> with(uiState) { "Field[$editType '$label' $name=${value.shown()}]" }
         is CompositionItem.Graph -> with(uiState) {

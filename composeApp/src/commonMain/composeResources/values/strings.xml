@@ -101,6 +101,7 @@
     <string name="composition_error_unclosed_tag">This tag is missing the } that closes it</string>
     <string name="composition_error_unclosed_fence">``` block never closed</string>
     <string name="composition_error_unreadable_variable">This field needs "Label"; name = value</string>
+    <string name="composition_hint_unknown_component">unknown Notee component (newer version?)</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
