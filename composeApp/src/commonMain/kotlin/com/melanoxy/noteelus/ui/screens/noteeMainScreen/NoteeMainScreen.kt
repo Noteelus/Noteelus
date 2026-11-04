@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
+import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
@@ -68,7 +69,10 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_sort_by_date
+import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun NoteeMainScreen(
@@ -186,8 +190,8 @@ fun ExplorerContent(
         )
 
         LeftRightSelector(modifier = Modifier.padding(SmallPadding),
-            leftLabel = "Name",
-            rightLabel = "Date",
+            leftLabel = stringResource(Res.string.explorer_sort_by_name),
+            rightLabel = stringResource(Res.string.explorer_sort_by_date),
             backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
             onLeftClick = {},
             onRightClick = { })
@@ -267,7 +271,12 @@ fun BonsaiContent(
         tree = tree,
         style = ExplorerBonsaiStyle(),
         modifier = modifier,
-        onClick = selectNode,
+        onClick = { node ->
+            selectNode(node)
+            if (node is BranchNode) {
+                tree.toggleExpansion(node)
+            }
+        },
         onLongClick = selectNode
     )
 }
