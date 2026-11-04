@@ -1,8 +1,12 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.Locale
@@ -17,7 +21,18 @@ import kotlin.test.assertEquals
 // Télécharger note and Télécharger dossier, from the click to the bytes the save dialog is given
 class DownloadTest {
 
-    private val app = EditorTestApp(autosaveDebounceMillis = 60_000) // only a flush writes the text
+    // What the repository reads as the notes of a folder, for a test to change
+    @Volatile
+    private var notesOfAFolder: (List<NoteWithHooksEntity>) -> List<NoteWithHooksEntity> = { it }
+    private val app = EditorTestApp(
+        autosaveDebounceMillis = 60_000, // only a flush writes the text
+        repositoryNoteDao = { noteDao ->
+            object : NoteDao by noteDao {
+                override fun getNotesAssociatedWithAFolderFlow(folderId: Long) =
+                    noteDao.getNotesAssociatedWithAFolderFlow(folderId).map { notesOfAFolder(it) }
+            }
+        },
+    )
     private val realLocale = Locale.getDefault()
     private val realDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
 
@@ -167,6 +182,24 @@ class DownloadTest {
 
         waitForSnackbar("Ce dossier est vide")
         assertEquals(emptyList(), app.fileSaver.files.toList())
+    }
+
+    // A zip that cannot be made says so, as a failed save does. Here it would hold more files than
+    // the format can count
+    @Test
+    fun aZipThatCannotBeMadeSaysSo() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Note" to "texte")
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText("texte")
+        notesOfAFolder = {
+            (1..65_536).map { NoteWithHooksEntity(NoteEntity(folderId = folder.id, title = "Note $it", content = ""), emptyList()) }
+        }
+
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        waitForSnackbar("Le fichier n'a pas pu être enregistré")
+        assertEquals(emptyList(), app.fileSaver.files.toList())
+        assertEquals(emptyList(), uncaught.toList())
     }
 
     @Test
