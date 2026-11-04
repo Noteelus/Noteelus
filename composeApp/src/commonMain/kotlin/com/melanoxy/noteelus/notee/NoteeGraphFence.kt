@@ -16,11 +16,7 @@ fun noteeGraphKindOf(language: String): String? = when (language) {
 // The title of a graph: what follows its fence word, without the {settings} that may end it, read as
 // the attributes of a directive. A {…} that holds no settings, as {2026}, is part of the title. A
 // graph has no setting yet
-fun noteeGraphTitleOf(fenceTitle: String): String {
-    val open = fenceTitle.lastIndexOf('{')
-    val hasSettings = open >= 0 && isNoteeAttributes(fenceTitle, open, fenceTitle.length)
-    return if (hasSettings) fenceTitle.substring(0, open).trimNoteeSpaces() else fenceTitle
-}
+fun noteeGraphTitleOf(fenceTitle: String): String = fenceTitle.withoutNoteeSettings()
 
 // What the x: and y: lines of a graph draw
 data class NoteeGraphLines(

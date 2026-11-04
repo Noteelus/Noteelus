@@ -29,10 +29,14 @@ sealed class NoteeBlock {
     ) : NoteeBlock()
 
     // A line with a | in it and a |---| line of as many cells under it, then the lines with a | after
-    // them, as in GFM. Tables come with M3, until then it is shown as typed
+    // them, as in GFM. The Table: line directly above it names it, and is part of it. Each row has as
+    // many cells as the header: empty ones are added, and the ones past them left out
     data class Table(
         override val start: Int,
         override val end: Int,
+        val caption: NoteeTableCaption?,
+        val columns: List<NoteeTableColumn>,
+        val rows: List<NoteeTableRow>,
     ) : NoteeBlock()
 
     // ::name[label]{attributes} alone on its line, from its start to its ] or its }, as
@@ -53,6 +57,29 @@ sealed class NoteeBlock {
         override val end: Int,
         val problem: NoteeDirectiveProblem,
         val args: List<String> = emptyList(),
+    ) : NoteeBlock()
+
+    // :::name[label]{attributes} on its line, the blocks under it, then the ::: line that closes it,
+    // as :::details[Titre] … :::. The name is in small letters and the label as typed, null when there
+    // is no [ ]. colons is how many : open it: a closer closes the innermost container opened with as
+    // many or fewer
+    data class Container(
+        override val start: Int,
+        override val end: Int,
+        val colons: Int,
+        val name: String,
+        val label: String?,
+        val attributes: List<NoteeAttribute>,
+        val blocks: List<NoteeBlock>,
+    ) : NoteeBlock()
+
+    // A ::: line that opens or closes nothing: that line only. The blocks after an opener never
+    // closed, or one too deep, are read where they are, in the container around it
+    data class ContainerCard(
+        override val start: Int,
+        override val end: Int,
+        val problem: NoteeContainerProblem,
+        val mark: String, // the colons and the name as typed, :::details, or the colons of a closer
     ) : NoteeBlock()
 
     // ```language to the first line below it of as many ` or more. The language is in small letters,
@@ -102,3 +129,49 @@ data class NoteeListItem(
     val isChecked: Boolean,
     val text: String, // what follows its mark and its box, then the lines that go on with it
 )
+
+// Why a ::: line is a card
+enum class NoteeContainerProblem {
+    NeverClosed, // an opener that no closer of as many colons or more closes
+    TooDeep, // an opener inside 8 containers
+    NothingToClose, // a closer with no container open of as many colons or fewer
+}
+
+// The Table: line above a table: its text, without the {settings} that may end it, and the name it
+// gives the table, null when its text holds no letter or digit
+data class NoteeTableCaption(
+    val text: String,
+    val name: String?,
+)
+
+// One column of a table: its header, how its cells line up, and the name a formula reads it by, null
+// when it has none
+data class NoteeTableColumn(
+    val header: NoteeTableCell,
+    val alignment: NoteeTableAlignment,
+    val name: String?,
+)
+
+// One row of a table under its |---| line, from the start of its line to its end. A footer is its
+// total: one of its cells reads its own column of its own table, as =sum(t.prix) in Prix
+data class NoteeTableRow(
+    val start: Int,
+    val end: Int,
+    val cells: List<NoteeTableCell>,
+    val isFooter: Boolean,
+)
+
+// One cell of a table: what it holds as typed, \| and \= in, without the spaces around it. An empty
+// cell added to a short row is at the end of its line
+data class NoteeTableCell(
+    val start: Int,
+    val end: Int,
+    val text: String,
+) {
+    // A cell that starts with = holds a formula, which M4 computes: until then it shows as typed
+    val isFormula get() = text.startsWith('=')
+}
+
+// How the cells of a column line up, as its cell of the |---| line says: :--- left, :-: centre,
+// ---: right, --- as the pane lines up text
+enum class NoteeTableAlignment { None, Left, Center, Right }

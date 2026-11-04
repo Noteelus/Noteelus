@@ -9,9 +9,12 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
+import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_VERSION
 import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeContainerProblem
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
@@ -32,6 +35,7 @@ import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
+import com.melanoxy.noteelus.notee.withoutNoteeSettings
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
@@ -40,6 +44,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
@@ -57,15 +64,21 @@ import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_container_never_closed
+import noteelus.composeapp.generated.resources.composition_error_container_nothing_to_close
+import noteelus.composeapp.generated.resources.composition_error_container_too_deep
 import noteelus.composeapp.generated.resources.composition_error_directive_not_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_value
@@ -85,9 +98,12 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_container_directive
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
+import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_warning_setting_first
+import noteelus.composeapp.generated.resources.composition_warning_table_without_name
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -146,16 +162,27 @@ class CompositionViewModel(
         }
     }
 
+    // The :::details sections opened or closed in the pane, each by the note it is in and its rank
+    // among the sections of that note. Kept on this device only, never written into the note
+    private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
+            .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
-            .mapLatest { editorState ->
+            .mapLatest { (editorState, sections) ->
                 withContext(Dispatchers.Default) {
-                    compositionItemsOf(bufferId = editorState.bufferId, text = editorState.textFieldValue.text)
+                    compositionItemsOf(
+                        bufferId = editorState.bufferId,
+                        // A draft has no id yet: its sections are known by its buffer
+                        note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
+                        text = editorState.textFieldValue.text,
+                        sections = sections
+                    )
                 }
             }
             //.distinctUntilChanged() // Only emit if the result actually changed
@@ -182,15 +209,22 @@ class CompositionViewModel(
     )
 
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
-    // line, the rest of the note as usual
-    private fun compositionItemsOf(bufferId: Long, text: String): List<CompositionItem> = try {
+    // line, the rest of the note as usual. sections holds the :::details sections opened or closed
+    // on this device, by note and rank
+    private fun compositionItemsOf(
+        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>
+    ): List<CompositionItem> = try {
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
-        // adding a part of another kind before it, keeps it
+        // adding a part of another kind before it, keeps it. The parts inside a container count too
         val partsOfKind = mutableMapOf<String, Int>()
+        // The :::details sections read so far
+        var sectionRank = 0
 
-        // Blank lines keep the other parts apart, they are not shown
-        parseNote(text).filter { it !is NoteeBlock.Blank }.mapNotNull { block ->
+        // The items of these parts. Blank lines keep the other parts apart, they are not shown. A
+        // container holds the items of its own parts: the parser puts 8 containers at most one inside
+        // the other, so that this calls itself 8 times deep at most
+        fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.mapNotNull { block ->
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
@@ -240,6 +274,25 @@ class CompositionViewModel(
                         key = key, raw = raw, reason = Res.string.composition_error_unclosed_fence
                     )
 
+                    // A :::details section, open or closed as it was left on this device, or open
+                    // when its opener says {open}. Any other container is of a newer version
+                    is NoteeBlock.Container -> if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
+                        val section = "$note:${sectionRank++}"
+                        CompositionItem.Details(
+                            key = key,
+                            title = block.label?.takeIf { it.isNotBlank() }?.let(::noteeStyledText),
+                            isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
+                            onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
+                            items = itemsOf(block.blocks)
+                        )
+                    } else {
+                        frameItemOf(key = key, container = block, items = itemsOf(block.blocks))
+                    }
+
+                    is NoteeBlock.ContainerCard -> CompositionItem.Error(
+                        key = key, raw = raw, reason = containerProblemTextOf(block.problem), reasonArgs = listOf(block.mark)
+                    )
+
                     is NoteeBlock.ItemList -> CompositionItem.ItemList(
                         key = key, uiState = NoteeListUiState(
                             items = block.items.map { item ->
@@ -261,16 +314,17 @@ class CompositionViewModel(
 
                     is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
 
-                    // A table is shown as typed until tables come with M3
-                    is NoteeBlock.Table, is NoteeBlock.Blank -> CompositionItem.Text(
-                        key = key, text = AnnotatedString(raw)
-                    )
+                    is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block))
+
+                    is NoteeBlock.Blank -> CompositionItem.Text(key = key, text = AnnotatedString(raw))
 
                 }
 
             }
 
         }
+
+        itemsOf(parseNote(text))
 
     } catch (e: Exception) {
         // Only a note that cannot be parsed at all gets here: it is shown as one error line
@@ -307,6 +361,25 @@ class CompositionViewModel(
         )
     }
 
+    // A table: its caption, its header without the {settings} that may end a cell of it, and its
+    // rows, each cell read for its marks. A cell that starts with = holds a formula, shown as typed
+    // until formulas come with M4. A footer, the row of the totals, shows as any other row
+    private fun tableUiStateOf(table: NoteeBlock.Table): NoteeTableUiState {
+        val caption = table.caption
+        return NoteeTableUiState(
+            caption = caption?.let { noteeStyledText(it.text) },
+            name = caption?.name,
+            // Table: € names nothing
+            warning = caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
+            columns = table.columns.map { column ->
+                NoteeTableColumnUiState(header = noteeStyledText(column.header.text.withoutNoteeSettings()), alignment = column.alignment)
+            },
+            rows = table.rows.map { row ->
+                row.cells.map { cell -> if (cell.isFormula) AnnotatedString(cell.text) else noteeStyledText(cell.text) }
+            }
+        )
+    }
+
     // A directive that does not read yet, or an unclosed fence, is a directive or a code block being
     // typed: it keeps the key it will have once it reads. A graph is a code block too
     private fun kindOf(block: NoteeBlock): String = when (block) {
@@ -316,6 +389,7 @@ class CompositionViewModel(
         is NoteeBlock.Table -> "table"
         is NoteeBlock.Directive, is NoteeBlock.DirectiveError -> "directive"
         is NoteeBlock.Code, is NoteeBlock.UnclosedFence -> "code"
+        is NoteeBlock.Container, is NoteeBlock.ContainerCard -> "section"
         is NoteeBlock.ItemList -> "list"
         is NoteeBlock.Paragraph -> "paragraph"
         is NoteeBlock.Blank -> "blank"
@@ -333,8 +407,25 @@ class CompositionViewModel(
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
             )
+            in NOTEE_CONTAINER_DIRECTIVES -> CompositionItem.Unknown(
+                key = key, raw = raw, hint = Res.string.composition_hint_container_directive, hintArgs = listOf(name)
+            )
             else -> CompositionItem.Unknown(key = key, raw = raw)
         }
+
+    // A container whose name Notee 1 does not write around lines: its items in a frame named after
+    // it. A directive Notee 1 writes inside a line or alone on its line says so
+    private fun frameItemOf(key: String, container: NoteeBlock.Container, items: List<CompositionItem>): CompositionItem {
+        val name = container.name.substringBefore('-')
+        val hint = when (name) {
+            in NOTEE_INLINE_DIRECTIVES -> Res.string.composition_hint_inline_directive
+            in NOTEE_LINE_DIRECTIVES -> Res.string.composition_hint_line_directive
+            else -> null
+        }
+        return CompositionItem.Frame(
+            key = key, name = container.name, items = items, hint = hint, hintArgs = listOfNotNull(name.takeIf { hint != null })
+        )
+    }
 
     // The version of Notee the note is written for, on its first line: a banner when it is newer than
     // this app, nothing for this one. Anywhere else, or without a version, it is a line as typed
@@ -445,6 +536,13 @@ private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when
     NoteeDirectiveProblem.NotInAValue -> Res.string.composition_error_directive_not_in_a_value
     NoteeDirectiveProblem.QuotesInsideValue -> Res.string.composition_error_field_quotes_inside_value
     NoteeDirectiveProblem.NoField -> Res.string.composition_error_field_without_value
+}
+
+// The reason a card gives for a ::: line that opens or closes nothing
+private fun containerProblemTextOf(problem: NoteeContainerProblem): StringResource = when (problem) {
+    NoteeContainerProblem.NeverClosed -> Res.string.composition_error_container_never_closed
+    NoteeContainerProblem.TooDeep -> Res.string.composition_error_container_too_deep
+    NoteeContainerProblem.NothingToClose -> Res.string.composition_error_container_nothing_to_close
 }
 
 // The text of each chip of a graph

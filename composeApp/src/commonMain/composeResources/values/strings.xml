@@ -146,6 +146,18 @@
     <string name="composition_warning_setting_first">%1$s is a setting: write the field first</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
+    <string name="composition_error_container_never_closed">%1$s never closed</string>
+    <string name="composition_error_container_too_deep">nested too deep</string>
+    <string name="composition_error_container_nothing_to_close">%1$s with nothing to close</string>
+    <string name="composition_hint_line_directive">%1$s is written alone on its line: ::%1$s[…]</string>
+    <string name="composition_hint_container_directive">%1$s goes around lines: :::%1$s[…] then :::</string>
+    <string name="composition_details_title">Details</string>
+    <string name="composition_details_open">Open the section</string>
+    <string name="composition_details_close">Close the section</string>
+    <string name="composition_warning_table_without_name">%1$s gives the table no name</string>
+    <string name="editor_hint_table_cell_counts">%1$s cells in the header, %2$s under it: not a table</string>
+    <string name="editor_hint_table_row_after_blank_line">table row kept apart from the table by a blank line</string>
+    <string name="editor_hint_table_caption_after_blank_line">Table: line kept apart from the table by a blank line</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>

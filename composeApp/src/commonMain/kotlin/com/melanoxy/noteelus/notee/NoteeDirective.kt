@@ -13,6 +13,12 @@ const val NOTEE_VERSION = 1
 // and an underline
 val NOTEE_INLINE_DIRECTIVES = setOf("red", "green", "blue", "hl", "u")
 
+// The directives Notee 1 writes alone on their line, as ::var[Budget]{budget=80}
+val NOTEE_LINE_DIRECTIVES = setOf("var", "notee")
+
+// The directives Notee 1 writes around other lines, as :::details[Titre] … :::
+val NOTEE_CONTAINER_DIRECTIVES = setOf("details")
+
 // One attribute between the braces of a directive: a name and its value, or a name alone, a flag
 data class NoteeAttribute(
     val name: String, // as typed: names are compared in any case
@@ -90,6 +96,15 @@ fun noteeVersionOf(directive: NoteeBlock.Directive): Int? {
 // end the fence line of a graph: ```graph-bar Dépenses {height=200}
 internal fun isNoteeAttributes(text: String, open: Int, end: Int): Boolean =
     DirectiveReader(text, end).attributesEnd(open) == end
+
+// The text without the {settings} that may end it, read as the attributes of a directive: the
+// title of a graph, the text of a Table: line, a header of a table. A {…} that holds no settings, as
+// {2026}, is part of the text
+internal fun String.withoutNoteeSettings(): String {
+    val open = lastIndexOf('{')
+    val hasSettings = open >= 0 && isNoteeAttributes(this, open, length)
+    return if (hasSettings) substring(0, open).trimNoteeSpaces() else this
+}
 
 // Whether the note is written for a newer version of Notee than this app: the pane writes nothing
 // into it, so that nothing this app does not know is lost

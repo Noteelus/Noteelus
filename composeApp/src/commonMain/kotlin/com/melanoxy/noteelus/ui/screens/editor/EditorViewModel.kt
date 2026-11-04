@@ -14,6 +14,9 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.notee.NoteeEditorHint
+import com.melanoxy.noteelus.notee.NoteeEditorHintKind
+import com.melanoxy.noteelus.notee.noteeEditorHints
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
@@ -62,6 +65,7 @@ import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.utils.toIntRange
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,11 +75,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_new_files
 import noteelus.composeapp.generated.resources.dialog_box_confirm_add_old_files
@@ -83,6 +90,9 @@ import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.dialog_box_text_file_supported
 import noteelus.composeapp.generated.resources.dialog_box_title_add_files
+import noteelus.composeapp.generated.resources.editor_hint_table_caption_after_blank_line
+import noteelus.composeapp.generated.resources.editor_hint_table_cell_counts
+import noteelus.composeapp.generated.resources.editor_hint_table_row_after_blank_line
 import noteelus.composeapp.generated.resources.searchbar_option_contains
 import noteelus.composeapp.generated.resources.searchbar_option_cycle_search
 import noteelus.composeapp.generated.resources.searchbar_option_full_word
@@ -118,6 +128,7 @@ import noteelus.composeapp.generated.resources.toolbar_text_color
 import noteelus.composeapp.generated.resources.toolbar_text_size
 import noteelus.composeapp.generated.resources.toolbar_underline
 import noteelus.composeapp.generated.resources.toolbar_undo
+import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -268,6 +279,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     // ---- EDITOR
     private val editorStateFlow = noteEditorSession.editorStateFlow
+
+    // ---- WHAT THE EDITOR SAYS ABOUT A TABLE TYPED NEARLY RIGHT ----
+
+    // The hints of the text the editor shows, found off the main thread. A newer text cancels the
+    // search of an older one
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val hintsOfTheTextFlow = editorStateFlow
+        .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
+        .mapLatest { editorState ->
+            val text = editorState.textFieldValue.text
+            withContext(Dispatchers.Default) { HintsOfAText(editorState.bufferId, text, noteeEditorHints(text)) }
+        }
+
+    // The hint of the lines the cursor is on, when it has one. None while the hints found are the
+    // ones of an older text: they would point at other lines
+    private val editorHintStateFlow: StateFlow<EditorHintUiState?> =
+        combine(hintsOfTheTextFlow, editorStateFlow) { hints, editorState ->
+            val cursor = editorState.textFieldValue.selection.start
+            if (hints.bufferId != editorState.bufferId || hints.text != editorState.textFieldValue.text) return@combine null
+            hints.hints.firstOrNull { cursor in it.start..it.end }?.let { hint -> EditorHintUiState(hintTextOf(hint.kind), hint.args) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
@@ -549,6 +581,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             onReplaceAllClicked = ::onReplaceAllItemFoundClicked,
         ),
         editorStateFlow = editorStateFlow,
+        editorHintStateFlow = editorHintStateFlow,
         toolbarItemList = toolbarItemListStateFlow,
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
         )
@@ -940,4 +973,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 }
 
+// The hints of one text of the editor, for the buffer it was in
+private class HintsOfAText(val bufferId: Long, val text: String, val hints: List<NoteeEditorHint>)
 
+// What the editor says for each kind of hint
+private fun hintTextOf(kind: NoteeEditorHintKind): StringResource = when (kind) {
+    NoteeEditorHintKind.CellCounts -> Res.string.editor_hint_table_cell_counts
+    NoteeEditorHintKind.RowAfterBlankLine -> Res.string.editor_hint_table_row_after_blank_line
+    NoteeEditorHintKind.CaptionAfterBlankLine -> Res.string.editor_hint_table_caption_after_blank_line
+}

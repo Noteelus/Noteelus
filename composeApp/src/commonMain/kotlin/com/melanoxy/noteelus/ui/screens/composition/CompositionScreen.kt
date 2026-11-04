@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,13 +39,16 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.NoteeDetails
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeFrame.NoteeFrame
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
@@ -152,75 +156,7 @@ fun CompositionScreen(
             ) {
 
                 items(items = compositionItems, key = { item -> item.key }) { item ->
-
-                    when (item) {
-
-                        is CompositionItem.Title -> NoteeTitle(
-                            modifier = Modifier, uiState = item.uiState
-                        )
-
-                        is CompositionItem.Quote -> NoteeQuote(
-                            modifier = Modifier, quote = item.quote
-                        )
-
-                        is CompositionItem.Callout -> NoteeCallout(
-                            modifier = Modifier, type = item.type, title = item.title, text = item.text
-                        )
-
-                        is CompositionItem.Divider -> NoteeDivider(
-                            modifier = Modifier
-                        )
-
-                        is CompositionItem.Text -> {
-                            if (item.text.isNotEmpty()) NoteeInlineText(
-                                modifier = Modifier, style = NoteeStyle().copy(
-                                    fontWeight = FontWeight.Normal
-                                ), text = item.text
-                            )
-                        }
-
-                        is CompositionItem.ItemList -> NoteeList(
-                            modifier = Modifier,
-                            uiState = item.uiState
-                        )
-
-                        is CompositionItem.Graph -> NoteeGraph(
-                            modifier = Modifier,
-                            noteeGraphUiState = item.uiState,
-                        )
-
-                        is CompositionItem.Variable -> NoteeVariable(
-                            modifier = Modifier,
-                            uiState = item.uiState
-                        )
-
-                        is CompositionItem.Code -> NoteeCode(
-                            modifier = Modifier,
-                            code = item.code,
-                            hint = item.hint
-                        )
-
-                        is CompositionItem.Banner -> NoteeBanner(
-                            modifier = Modifier,
-                            text = item.text
-                        )
-
-                        is CompositionItem.Unknown -> NoteeUnknown(
-                            modifier = Modifier,
-                            raw = item.raw,
-                            hint = item.hint,
-                            hintArgs = item.hintArgs
-                        )
-
-                        is CompositionItem.Error -> NoteeError(
-                            modifier = Modifier,
-                            raw = item.raw,
-                            reason = item.reason,
-                            reasonArgs = item.reasonArgs
-                        )
-
-                    }
-
+                    NoteeCompositionItem(item = item)
                 }
             }
 
@@ -232,6 +168,116 @@ fun CompositionScreen(
 
 }
 
+
+// One item of the rendered pane, as the note shows it
+@Composable
+internal fun NoteeCompositionItem(item: CompositionItem) {
+
+    when (item) {
+
+        is CompositionItem.Title -> NoteeTitle(
+            modifier = Modifier, uiState = item.uiState
+        )
+
+        is CompositionItem.Quote -> NoteeQuote(
+            modifier = Modifier, quote = item.quote
+        )
+
+        is CompositionItem.Callout -> NoteeCallout(
+            modifier = Modifier, type = item.type, title = item.title, text = item.text
+        )
+
+        is CompositionItem.Divider -> NoteeDivider(
+            modifier = Modifier
+        )
+
+        is CompositionItem.Text -> {
+            if (item.text.isNotEmpty()) NoteeInlineText(
+                modifier = Modifier, style = NoteeStyle().copy(
+                    fontWeight = FontWeight.Normal
+                ), text = item.text
+            )
+        }
+
+        is CompositionItem.ItemList -> NoteeList(
+            modifier = Modifier,
+            uiState = item.uiState
+        )
+
+        is CompositionItem.Table -> NoteeTable(
+            modifier = Modifier,
+            uiState = item.uiState
+        )
+
+        is CompositionItem.Graph -> NoteeGraph(
+            modifier = Modifier,
+            noteeGraphUiState = item.uiState,
+        )
+
+        is CompositionItem.Variable -> NoteeVariable(
+            modifier = Modifier,
+            uiState = item.uiState
+        )
+
+        // What a section or a frame holds is shown as the pane shows it
+        is CompositionItem.Details -> NoteeDetails(
+            modifier = Modifier,
+            title = item.title,
+            isOpen = item.isOpen,
+            onOpenChange = item.onOpenChange
+        ) {
+            NoteeCompositionItems(items = item.items)
+        }
+
+        is CompositionItem.Frame -> NoteeFrame(
+            modifier = Modifier,
+            name = item.name,
+            hint = item.hint,
+            hintArgs = item.hintArgs
+        ) {
+            NoteeCompositionItems(items = item.items)
+        }
+
+        is CompositionItem.Code -> NoteeCode(
+            modifier = Modifier,
+            code = item.code,
+            hint = item.hint
+        )
+
+        is CompositionItem.Banner -> NoteeBanner(
+            modifier = Modifier,
+            text = item.text
+        )
+
+        is CompositionItem.Unknown -> NoteeUnknown(
+            modifier = Modifier,
+            raw = item.raw,
+            hint = item.hint,
+            hintArgs = item.hintArgs
+        )
+
+        is CompositionItem.Error -> NoteeError(
+            modifier = Modifier,
+            raw = item.raw,
+            reason = item.reason,
+            reasonArgs = item.reasonArgs
+        )
+
+    }
+}
+
+// The items inside a section or a frame, one under the other as in the pane. The parser puts 8
+// containers at most one inside the other, so that this goes 8 times deep at most
+@Composable
+private fun NoteeCompositionItems(items: List<CompositionItem>) {
+    Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
+        items.forEach { item ->
+            key(item.key) {
+                NoteeCompositionItem(item = item)
+            }
+        }
+    }
+}
 
 // Opens the links of the rendered pane through the platform. Compose catches only some of what the
 // platform throws: an address it cannot read on desktop, or no browser on Android, would end the app
