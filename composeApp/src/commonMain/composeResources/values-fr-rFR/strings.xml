@@ -150,4 +150,20 @@
     <string name="composition_graph_chip_other_line">x: ou y: attendu : %1$s</string>
     <string name="composition_graph_chip_no_x_line">aucune ligne x:</string>
     <string name="composition_graph_chip_no_y_line">aucune ligne y:</string>
+<!-- EXPLORER TOOLBAR ITEMS -->
+    <string name="explorer_tool_new_folder">Nouveau dossier</string>
+    <string name="explorer_tool_copy">Copier</string>
+    <string name="explorer_tool_cut">Couper</string>
+    <string name="explorer_tool_paste">Coller</string>
+    <string name="explorer_tool_rename">Renommer</string>
+    <string name="explorer_tool_delete">Supprimer</string>
+    <string name="explorer_tool_move_up">Monter</string>
+    <string name="explorer_tool_move_down">Descendre</string>
+    <string name="explorer_tool_show_open_note">Montrer la note ouverte</string>
+    <string name="explorer_tool_expand_all">Tout déplier</string>
+    <string name="explorer_tool_collapse_all">Tout replier</string>
+
+<!-- EXPLORER SORT -->
+    <string name="explorer_sort_by_name">Nom</string>
+    <string name="explorer_sort_by_date">Date</string>
 </resources>

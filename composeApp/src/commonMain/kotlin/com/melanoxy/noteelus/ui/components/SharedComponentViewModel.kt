@@ -99,6 +99,17 @@ import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folde
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
+import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
+import noteelus.composeapp.generated.resources.explorer_tool_copy
+import noteelus.composeapp.generated.resources.explorer_tool_cut
+import noteelus.composeapp.generated.resources.explorer_tool_delete
+import noteelus.composeapp.generated.resources.explorer_tool_expand_all
+import noteelus.composeapp.generated.resources.explorer_tool_move_down
+import noteelus.composeapp.generated.resources.explorer_tool_move_up
+import noteelus.composeapp.generated.resources.explorer_tool_new_folder
+import noteelus.composeapp.generated.resources.explorer_tool_paste
+import noteelus.composeapp.generated.resources.explorer_tool_rename
+import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_download_failed
@@ -201,36 +212,69 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     val actionBarUiState = ActionBarUiState(
         actionStateItems = actionStateItems(::onActionClick),
         explorerToolItem = listOf(
-            ToolbarItem(icon = ActionbarIconPack.FolderPlus,
-                action = { onActionClick(ActionBarAction.CreateNewFolder) }),
-            ToolbarItem(icon = ActionbarIconPack.Files,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
-            ToolbarItem(icon = ActionbarIconPack.Cut,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }),
-            ToolbarItem(icon = ActionbarIconPack.ClipboardPaste,
-                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }),
+            ToolbarItem(
+                icon = ActionbarIconPack.FolderPlus,
+                labelResourceId = Res.string.explorer_tool_new_folder,
+                action = { onActionClick(ActionBarAction.CreateNewFolder) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.Files,
+                labelResourceId = Res.string.explorer_tool_copy,
+                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.Cut,
+                labelResourceId = Res.string.explorer_tool_cut,
+                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.ClipboardPaste,
+                labelResourceId = Res.string.explorer_tool_paste,
+                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
+            ),
             ToolbarItem(
                 isSpacer = true,
             ),
-            ToolbarItem(icon = ActionbarIconPack.Pencil,
-                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }),
-            ToolbarItem(icon = ActionbarIconPack.Trash,
-                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }),
+            ToolbarItem(
+                icon = ActionbarIconPack.Pencil,
+                labelResourceId = Res.string.explorer_tool_rename,
+                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.Trash,
+                labelResourceId = Res.string.explorer_tool_delete,
+                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
+            ),
             // Move up and move down should send an action that moves the selected item, which
             // does not exist yet: they send Copy and Cut, so they say they are coming soon
-            ToolbarItem(icon = ActionbarIconPack.ArrowMoveUp,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }),
-            ToolbarItem(icon = ActionbarIconPack.ArrowMoveDown,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }),
+            ToolbarItem(
+                icon = ActionbarIconPack.ArrowMoveUp,
+                labelResourceId = Res.string.explorer_tool_move_up,
+                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.ArrowMoveDown,
+                labelResourceId = Res.string.explorer_tool_move_down,
+                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+            ),
             ToolbarItem(
                 isSpacer = true,
             ),
-            ToolbarItem(icon = ActionbarIconPack.Focus2,
-                action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }),
-            ToolbarItem(icon = ActionbarIconPack.Selector,
-                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }),
-            ToolbarItem(icon = ActionbarIconPack.SelectorInverted,
-                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) })
+            ToolbarItem(
+                icon = ActionbarIconPack.Focus2,
+                labelResourceId = Res.string.explorer_tool_show_open_note,
+                action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.Selector,
+                labelResourceId = Res.string.explorer_tool_expand_all,
+                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
+            ),
+            ToolbarItem(
+                icon = ActionbarIconPack.SelectorInverted,
+                labelResourceId = Res.string.explorer_tool_collapse_all,
+                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
+            )
         ),
         onActionClick = ::onActionClick,
         explorerEventSharedFlow = explorerEventSharedFlow,

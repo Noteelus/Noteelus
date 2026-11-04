@@ -236,4 +236,31 @@ class ExplorerSelectionTest {
 
         assertEquals(ExplorerEvent.UnselectNode, withTimeout(3_000) { event.await() })
     }
+
+    @Test
+    fun aTapOnAFolderRowOpensAndClosesIt() = runBlocking {
+        app.folder("Folder", "First" to "one", "Second" to "two")
+        waitForRows("Folder")
+
+        // First tap opens the folder
+        clickName(0)
+        waitForRows("Folder", "First", "Second")
+
+        // Second tap closes the folder
+        clickName(0)
+        waitForRows("Folder")
+    }
+
+    @Test
+    fun aTapOnANoteRowDoesNotChangeTheRows() = runBlocking {
+        folderWithTwoNotes()
+
+        clickName(1, depth = 1)
+        app.settle()
+        waitForRows("Folder", "First", "Second")
+
+        clickName(2, depth = 1)
+        app.settle()
+        waitForRows("Folder", "First", "Second")
+    }
 }
