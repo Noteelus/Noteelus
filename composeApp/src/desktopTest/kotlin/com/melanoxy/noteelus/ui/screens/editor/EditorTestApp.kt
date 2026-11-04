@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
@@ -88,6 +89,21 @@ class RecordingFileSaver : FileSaver {
     }
 }
 
+// Stands for the open dialog: keeps the extensions it is asked for, and is closed without a
+// choice unless a test gives it files
+class ScriptedFilePicker : FilePicker {
+
+    val requests = CopyOnWriteArrayList<List<String>>()
+
+    @Volatile
+    var answer: () -> List<PlatformFile> = { emptyList() }
+
+    override suspend fun pickFiles(extensions: List<String>): List<PlatformFile> {
+        requests += extensions
+        return answer()
+    }
+}
+
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
@@ -113,6 +129,7 @@ class EditorTestApp(
     val noteeManager = RecordingNoteeManager()
     val fileStorageManager = InMemoryFileStorageManager()
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
+    val filePicker = ScriptedFilePicker() // the same for the open dialog
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
 
     init {
@@ -127,6 +144,7 @@ class EditorTestApp(
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
                 single<FileSaver> { fileSaver }
+                single<FilePicker> { filePicker }
                 viewModel { SpaceViewModel() }
             })
         }
@@ -176,6 +194,7 @@ class EditorTestApp(
     val searchQuery get() = search.searchBarUiState.searchFieldValueStateFlow.value
     val replacement get() = search.replaceBarUiState.searchFieldValueStateFlow.value
     val openNoteId get() = editorState.noteId
+    val selectedTab get() = tabs.tabListStateFlow.value.singleOrNull { it.selected }
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
     val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>().firstOrNull()

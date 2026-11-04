@@ -7,12 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.UniqueFileNames
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.fileNameFor
+import com.melanoxy.noteelus.data.services.noteTextOf
+import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -97,16 +101,21 @@ import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
+import noteelus.composeapp.generated.resources.snackbar_files_not_imported
 import noteelus.composeapp.generated.resources.snackbar_folder_downloaded
 import noteelus.composeapp.generated.resources.snackbar_folder_empty
+import noteelus.composeapp.generated.resources.snackbar_import_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
 import noteelus.composeapp.generated.resources.snackbar_note_downloaded
+import noteelus.composeapp.generated.resources.snackbar_notes_imported
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
+// What Importer turns into notes
+private val IMPORTED_EXTENSIONS = listOf("md", "txt")
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
 class SharedComponentViewModel : ViewModel(), KoinComponent {
@@ -116,6 +125,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
     private val fileSaver: FileSaver by inject()
+    private val filePicker: FilePicker by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -258,7 +268,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
-            ActionBarAction.ImportNote,
+            ActionBarAction.ImportNote -> importNotes()
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
             ActionBarAction.ShareCurrentNote -> showComingSoon()
@@ -493,6 +503,60 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             Res.string.snackbar_download_failed
         }
         message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+    }
+
+    // Each .md or .txt file picked becomes a note of the open folder, named after the file, and
+    // the last one opens. A file that cannot be read is left out, and the message names it
+    private fun importNotes() {
+
+        val folderId = noteEditorSession.editorStateFlow.value.folderId
+
+        if (folderId == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
+            return
+        }
+
+        viewModelScope.launch {
+            val files = try {
+                filePicker.pickFiles(IMPORTED_EXTENSIONS)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_failed))
+                return@launch
+            }
+            if (files.isEmpty()) return@launch // a dialog closed without a choice says nothing
+
+            // Read here, not in the session's order: a file from the cloud can take a while
+            val untitled = getString(Res.string.file_name_untitled)
+            val notes = mutableListOf<Pair<String, String>>()
+            val leftOutNames = mutableListOf<String>()
+            files.forEach { file ->
+                val name = runCatching { file.name }.getOrDefault("?") // Android may not find it
+                val note = importedNote(file, name, untitled)
+                if (note != null) notes += note else leftOutNames += name
+            }
+            noteRepository.importNotes(folderId, notes)
+
+            val message = listOfNotNull(
+                if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),
+                if (leftOutNames.isEmpty()) null else getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", ")),
+            ).joinToString(". ")
+            noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+        }
+    }
+
+    // Its title to its text, or null for a file that is not a .md or a .txt, or cannot be read.
+    // The extension is checked here because Android's picker shows every file
+    private suspend fun importedNote(file: PlatformFile, name: String, untitled: String): Pair<String, String>? {
+        if (name.substringAfterLast('.', "").lowercase() !in IMPORTED_EXTENSIONS) return null
+        return try {
+            noteTitleFor(name, untitled) to noteTextOf(file.readBytes())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) { // gone since it was picked, not UTF-8, too big for memory
+            null
+        }
     }
 
     // The element is the one the dialog names, it does not follow the selection after this point
