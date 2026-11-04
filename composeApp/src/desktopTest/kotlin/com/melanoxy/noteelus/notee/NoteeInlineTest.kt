@@ -200,6 +200,18 @@ class NoteeInlineTest {
         assertPlain("****", "a ~ b", "~a~", "__init__")
     }
 
+    // ---- ESCAPES ----
+
+    // As in markdown, a \ before a punctuation mark of ASCII shows the mark as typed. Before any
+    // other character, and inside code, it is a \
+    @Test
+    fun aBackslashShowsThePunctuationAfterItAsTyped() {
+        assertShows("\\*x\\* et \\\$budget et \\:red[x] et \\`a`", "*x* et \$budget et :red[x] et `a`")
+        assertShows("\\\\*a*", "\\<i>a</i>")
+        assertShows("`a\\*b`", "<code>a\\*b</code>")
+        assertPlain("a\\b", "C:\\dir", "a\\", "\\é")
+    }
+
     // ---- COLOURS ----
 
     @Test
