@@ -67,6 +67,11 @@ class FileNameTest {
     }
 
     @Test
+    fun spacesAndDotsBeforeTheTitleDoNotCountInTheHundred() {
+        assertEquals("a".repeat(100), fileName(" . ." + "a".repeat(100)))
+    }
+
+    @Test
     fun theCutLeavesNoSpaceOrDotAtTheEnd() {
         assertEquals("a".repeat(98), fileName("a".repeat(98) + " .b"))
     }
