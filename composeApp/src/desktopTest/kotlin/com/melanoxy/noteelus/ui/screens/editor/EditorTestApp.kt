@@ -307,7 +307,7 @@ class EditorTestApp(
 
     fun clickNote(folder: FolderEntity, note: NoteEntity) {
         sharedComponentViewModel.onActionClick(
-            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, emptyList(), folder, note))
+            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, folder, note))
         )
     }
 

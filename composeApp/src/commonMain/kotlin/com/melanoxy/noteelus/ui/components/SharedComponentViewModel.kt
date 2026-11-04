@@ -21,7 +21,6 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.HookElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -341,9 +340,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                             noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id)
                         }
                     }
-
-                    // Nothing writes a hook yet: one is shown only if the database holds it
-                    is HookElement -> showComingSoon()
                 }
             }
 
@@ -413,7 +409,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         delete = { noteRepository.deleteNote(explorerElement.id) }
                     )
 
-                    is HookElement -> showComingSoon()
                     null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
                 }
@@ -451,8 +446,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                                             is FolderElement -> noteRepository.renameFolder(explorerElement.id, folderNameMutableStateFlow.value)
 
                                             is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
-
-                                            is HookElement -> showComingSoon()
 
 
                                         }

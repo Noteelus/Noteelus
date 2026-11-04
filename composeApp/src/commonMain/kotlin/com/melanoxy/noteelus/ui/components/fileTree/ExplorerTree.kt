@@ -10,11 +10,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.Leaf
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Anchor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 
@@ -28,12 +26,7 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
     nodeIconSize = SmallIconSize,
     nodeCollapsedIcon = { node ->
         rememberVectorPainter(
-            when (node.content) {
-                is FolderElement -> ActionbarIconPack.Folder
-                is NoteElement -> ActionbarIconPack.FileDescription
-                else -> ToolbarIconPack.Anchor
-            }
-
+            if (node.content is FolderElement) ActionbarIconPack.Folder else ActionbarIconPack.FileDescription
         )
     },
     nodeExpandedIcon = { node ->
@@ -57,24 +50,22 @@ fun ExplorerTree(
 private fun TreeScope.BranchNode(
     explorerElement: ExplorerElement
 ) {
-    when (explorerElement) {
-        is FolderElement, is NoteElement -> if (explorerElement.children?.isNotEmpty() == true) {
-            key(explorerElement.id) {  // Add a key for stable identity
-                Branch(
-                    content = explorerElement,
-                    name = explorerElement.name,
-                ) {
-                    explorerElement.children!!.forEach { child ->
-                        key(child.id) {  // Add a key for stable identity
-                            BranchNode(child)
-                        }
+    val children = explorerElement.children
+    if (children?.isNotEmpty() == true) {
+        key(explorerElement.id) {  // Add a key for stable identity
+            Branch(
+                content = explorerElement,
+                name = explorerElement.name,
+            ) {
+                children.forEach { child ->
+                    key(child.id) {  // Add a key for stable identity
+                        BranchNode(child)
                     }
                 }
             }
-        } else {
-            LeafNode(explorerElement)
         }
-        is HookElement -> LeafNode(explorerElement)
+    } else {
+        LeafNode(explorerElement)
     }
 }
 

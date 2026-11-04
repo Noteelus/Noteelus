@@ -205,7 +205,7 @@ fun ExplorerContent(
 
         actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
             when (event) {
-                ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // we never expand the hook automatically
+                ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // the folders, the only rows with something under them
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
                 ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
                 is ExplorerEvent.FocusElement -> {
