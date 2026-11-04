@@ -105,8 +105,8 @@ class DownloadTest {
 
         val file = savedFile()
         val note = app.liveNotes().single()
-        assertEquals("Notee 1", note.title)
-        assertEquals("Notee 1", file.baseName)
+        assertEquals("Note 1", note.title)
+        assertEquals("Note 1", file.baseName)
         assertContentEquals("écrit sans note ouverte".encodeToByteArray(), file.bytes)
     }
 

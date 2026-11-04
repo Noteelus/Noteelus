@@ -189,7 +189,7 @@ class NoteRepositorySoftDeleteTest {
         repository.deleteNote(deletedNoteId)
         val newNoteId = repository.createNewNote(folderId)
 
-        assertEquals("Notee 2", repository.getNoteById(newNoteId).first()?.title)
+        assertEquals("Note 2", repository.getNoteById(newNoteId).first()?.title)
     }
 
     @Test

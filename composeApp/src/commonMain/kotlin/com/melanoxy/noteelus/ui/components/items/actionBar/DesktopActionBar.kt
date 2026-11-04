@@ -146,7 +146,7 @@ fun DesktopActionBar(
 
                 if (isToggled) Text(
                     modifier = Modifier,
-                    text = "Notee Explorer",
+                    text = "Noteelus",
                     style = NoteeStyle(),
                     fontWeight = FontWeight.SemiBold
                 )

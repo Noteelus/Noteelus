@@ -317,7 +317,8 @@ class NoteEditorSession(
     private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
         val note = NoteEntity(
             folderId = folderId,
-            title = title ?: "Notee ${notesOf(folderId).size + 1}",
+            // "Note", never "Notee": Notee is the name of the language the notes are written in
+            title = title ?: "Note ${notesOf(folderId).size + 1}",
             content = content,
         )
         return note.copy(id = noteDao.upsert(note))

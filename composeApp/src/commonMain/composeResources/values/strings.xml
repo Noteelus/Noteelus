@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Notee</string>
+    <string name="app_name" translatable="false">Noteelus</string>
 
 <!-- SEARCHBAR -->
     <string name="searchbar_search_hint">Search</string>

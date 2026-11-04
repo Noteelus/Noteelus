@@ -130,8 +130,8 @@ class ShareTest {
         clickShare()
 
         val shared = sharedText()
-        assertEquals("Notee 1", app.liveNotes().single().title)
-        assertEquals("Notee 1", shared.subject)
+        assertEquals("Note 1", app.liveNotes().single().title)
+        assertEquals("Note 1", shared.subject)
         assertEquals("écrit sans note ouverte", shared.text)
     }
 
