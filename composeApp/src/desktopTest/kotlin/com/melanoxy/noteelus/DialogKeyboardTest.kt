@@ -3,6 +3,7 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.ModifierNodeElement
@@ -74,11 +75,13 @@ class DialogKeyboardTest {
                     dialog.height <= 600 - STATUS_BAR_HEIGHT - KEYBOARD_HEIGHT,
                     "The dialog is taller than the room the keyboard leaves: $dialog"
                 )
+                // Each button whole, as tall as a finger needs it
                 listOf(ok, cancel).forEach { label ->
                     val bounds = screen.fullBoundsOf(button(label))!!
                     assertTrue(
-                        bounds.top >= dialog.top && bounds.bottom <= dialog.bottom,
-                        "$label is cut off: $bounds, in the dialog $dialog"
+                        bounds.top >= dialog.top && bounds.bottom <= dialog.bottom &&
+                            bounds.height >= ButtonDefaults.MinHeight.value,
+                        "$label is cut off or squeezed: $bounds, in the dialog $dialog"
                     )
                 }
             }
