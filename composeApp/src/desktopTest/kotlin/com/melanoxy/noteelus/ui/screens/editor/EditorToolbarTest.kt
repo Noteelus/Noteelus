@@ -24,20 +24,18 @@ class EditorToolbarTest {
         Locale.setDefault(realLocale)
     }
 
-    // Media, Undo and Redo are built: Media opens a dialog, Undo and Redo with nothing to undo or
-    // redo do nothing. The others say they are coming soon, they do not show the name of their action
+    // Fichier joint alone is not built yet. Media opens a dialog, Undo and Redo with nothing to
+    // undo or redo do nothing, and the others write in the note
     @Test
-    fun aButtonNotBuiltYetSaysItIsComingSoon() = runBlocking {
+    fun onlyTheJoinedFileSaysItIsComingSoon() = runBlocking {
         val toolbarItems = app.editorViewModel.editorUiState.toolbarItemList.value
         val actions = toolbarItems.mapNotNull { it.action } +
                 toolbarItems.flatMap { it.dropdownItems.orEmpty() }.map { it.action }
 
         actions.forEach { app.ui(it) }
+        app.settle()
 
         assertEquals(1, app.noteeManager.dialogs.size)
-        assertEquals(
-            List(actions.size - 3) { "Coming soon" },
-            app.noteeManager.snackbars.map { it.toTextString() }
-        )
+        assertEquals(listOf("Coming soon"), app.noteeManager.snackbars.map { it.toTextString() })
     }
 }

@@ -12,13 +12,16 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
 import kotlin.collections.List as ____KtList
 
 public object ToolbarIconPack
@@ -32,6 +35,6 @@ public val ToolbarIconPack.Toolbar: ____KtList<ImageVector>
     }
     __Toolbar= listOf(Underline, Eraser, ArrowBack, ChartDots, Prompt, Bold, Blockquote,
         Paperclip, ColorFilter, Checkbox, TableRow, Polaroid, SourceCode, Italic,
-        ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch)
+        ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch, Strikethrough, Variable, Link)
     return __Toolbar!!
   }

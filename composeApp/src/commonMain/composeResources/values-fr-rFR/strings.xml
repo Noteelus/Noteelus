@@ -30,7 +30,7 @@
     <string name="toolbar_color_red">Rouge</string>
     <string name="toolbar_color_green">Vert</string>
     <string name="toolbar_color_blue">Bleu</string>
-    <string name="toolbar_highlight_color">Surligner</string>
+    <string name="toolbar_highlight">Surligner</string>
 
     <!-- Structure & Hierarchy -->
     <string name="toolbar_text_size">Taille du texte</string>
@@ -47,9 +47,18 @@
     <string name="toolbar_code">Code</string>
     <string name="toolbar_graph">Graphique</string>
     <string name="toolbar_table">Tableau</string>
+    <string name="toolbar_field">Champ</string>
+    <string name="toolbar_link">Lien</string>
 
     <!-- Special Operations -->
     <string name="toolbar_join_file">Fichier joint</string>
+
+    <!-- The words a button writes into the note, for the user to type over -->
+    <string name="toolbar_word_title">Titre</string>
+    <string name="toolbar_word_label">Libellé</string>
+    <string name="toolbar_word_field_name">champ</string>
+    <string name="toolbar_word_column_1">Colonne 1</string>
+    <string name="toolbar_word_column_2">Colonne 2</string>
 
 <!-- DIALOG BOX -->
     <string name="dialog_box_hint_folder_name">Nom du dossier</string>
@@ -93,6 +102,7 @@
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
     <string name="snackbar_coming_soon">Bientôt disponible</string>
+    <string name="snackbar_toolbar_newer_version">Cette note utilise une version plus récente de Noteelus : la barre d'outils la laisse telle quelle</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>
     <string name="snackbar_folder_empty">Ce dossier est vide</string>

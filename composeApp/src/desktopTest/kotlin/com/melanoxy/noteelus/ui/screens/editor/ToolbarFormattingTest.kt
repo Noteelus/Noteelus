@@ -1,0 +1,299 @@
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.insertField
+import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertLink
+import com.melanoxy.noteelus.notee.format.insertTableOrRow
+import com.melanoxy.noteelus.notee.format.setHeading
+import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.notee.format.toggleItalic
+import com.melanoxy.noteelus.notee.format.toggleStrikethrough
+import com.melanoxy.noteelus.notee.format.toggleTextColor
+import com.melanoxy.noteelus.notee.format.toggleUnderline
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.snackbar_toolbar_newer_version
+import noteelus.composeapp.generated.resources.toolbar_bold
+import noteelus.composeapp.generated.resources.toolbar_color_red
+import noteelus.composeapp.generated.resources.toolbar_field
+import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_heading_1
+import noteelus.composeapp.generated.resources.toolbar_link
+import noteelus.composeapp.generated.resources.toolbar_remove_syntax
+import noteelus.composeapp.generated.resources.toolbar_strikethrough
+import noteelus.composeapp.generated.resources.toolbar_table
+import noteelus.composeapp.generated.resources.toolbar_text_color
+import noteelus.composeapp.generated.resources.toolbar_text_size
+import noteelus.composeapp.generated.resources.toolbar_undo
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// The buttons and menus of the toolbar, clicked on the real editor screen: each one
+// changes the open note through the session as one step, and leaves the field with the selection
+// the formatting function gives back
+class ToolbarFormattingTest {
+
+    private val app = EditorTestApp()
+    private val realLocale = Locale.getDefault()
+
+    // The editor pane of a narrow window puts the last buttons in a menu
+    private var editorWidth by mutableStateOf(800.dp)
+
+    private val screen = TestScene {
+        CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+            Box(Modifier.width(editorWidth)) {
+                EditorScreen(
+                    editorUiState = app.editorViewModel.editorUiState,
+                    onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
+                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
+                )
+            }
+        }
+    }
+
+    @AfterTest
+    fun closeApp() {
+        screen.close()
+        app.close()
+        Locale.setDefault(realLocale)
+    }
+
+    // ---- INLINE ----
+
+    // Two words selected are one mark: on desktop the click must not take the focus from the note
+    // first, or the field would drop the selection to its end and only the last word would be bold
+    @Test
+    fun boldMarksTheSelectionAndOneUndoTakesItBack() = runBlocking {
+        openNote("alpha beta gamma")
+        selectInTheField(TextRange(0, 10))
+
+        clickOnScreen(Res.string.toolbar_bold)
+
+        assertTheNoteBecomes("**alpha beta** gamma", TextAndSelection::toggleBold)
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // A menu takes the click, and the note keeps the focus and the selection the colour goes around
+    @Test
+    fun aColourOfTheMenuGoesAroundTheSelection() = runBlocking {
+        openNote("alpha beta gamma")
+        selectInTheField(TextRange(6, 16))
+
+        clickOnScreen(Res.string.toolbar_text_color)
+        clickMenuEntry(Res.string.toolbar_color_red)
+
+        assertTheNoteBecomes("alpha :red[beta gamma]") { it.toggleTextColor(TextColor.Red) }
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    @Test
+    fun strikethroughIsAButtonOfItsOwn() = runBlocking {
+        openNote("alpha beta")
+        selectInTheField(TextRange(0, 5))
+
+        clickOnScreen(Res.string.toolbar_strikethrough)
+
+        assertTheNoteBecomes("~~alpha~~ beta", TextAndSelection::toggleStrikethrough)
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // ---- LINE ----
+
+    // Each line the selection touches becomes a title, and the field still selects the same words
+    @Test
+    fun theSizeMenuMakesEachLineSelectedATitle() = runBlocking {
+        openNote("alpha\nbeta\ngamma")
+        selectInTheField(TextRange(2, 8))
+
+        clickOnScreen(Res.string.toolbar_text_size)
+        clickMenuEntry(Res.string.toolbar_heading_1)
+
+        assertTheNoteBecomes("# alpha\n# beta\ngamma") { it.setHeading(1) }
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // ---- INSERT ----
+
+    // The words the button writes are in the language of the app, here French, the user's own
+    @Test
+    fun aGraphComesUnderTheLineWithItsTitleSelected() = runBlocking {
+        Locale.setDefault(Locale.FRANCE)
+        openNote("alpha")
+        selectInTheField(TextRange(5))
+
+        clickOnScreen(Res.string.toolbar_graph)
+
+        assertTheNoteBecomes("alpha\n```graph-line Titre\nx: [1, 2, 3]\ny: [8, 12, 16]\n```") { it.insertGraph("Titre") }
+        assertEquals("Titre", app.editorText.substring(app.selection.min, app.selection.max))
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    @Test
+    fun aTableComesWithItsFirstColumnSelectedInEnglishToo() = runBlocking {
+        Locale.setDefault(Locale.US)
+        openNote("alpha")
+        selectInTheField(TextRange(5))
+
+        clickOnScreen(Res.string.toolbar_table)
+
+        assertTheNoteBecomes("alpha\n| Column 1 | Column 2 |\n|---|---|\n|  |  |") { it.insertTableOrRow("Column 1", "Column 2") }
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    @Test
+    fun aFieldGoesOnALineOfItsOwnWithTheCaretOnItsValue() = runBlocking {
+        Locale.setDefault(Locale.FRANCE)
+        openNote("alpha")
+        selectInTheField(TextRange(5))
+
+        clickOnScreen(Res.string.toolbar_field)
+
+        assertTheNoteBecomes("alpha\n::var[Libellé]{champ=}") { it.insertField("Libellé", "champ") }
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    @Test
+    fun aLinkGoesAroundTheSelection() = runBlocking {
+        openNote("see the site")
+        selectInTheField(TextRange(8, 12))
+
+        clickOnScreen(Res.string.toolbar_link)
+
+        assertTheNoteBecomes("see the [site](https://)", TextAndSelection::insertLink)
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // In a narrow window the button is in the menu at the end of the toolbar, which does not take
+    // the focus from the note either
+    @Test
+    fun aButtonInTheMenuOfANarrowToolbarWorksTheSame() = runBlocking {
+        editorWidth = 400.dp
+        openNote("see the site")
+        selectInTheField(TextRange(8, 12))
+
+        screen.clickOn { it.isLabelled("More options") }
+        clickMenuEntry(Res.string.toolbar_link)
+
+        assertTheNoteBecomes("see the [site](https://)", TextAndSelection::insertLink)
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // ---- CLEAR ----
+
+    @Test
+    fun clearFormattingTakesTheMarksOutOfTheLinesSelected() = runBlocking {
+        openNote("**alpha** :red[beta]\n# gamma")
+        selectInTheField(TextRange(2, 15))
+
+        clickOnScreen(Res.string.toolbar_remove_syntax)
+
+        assertTheNoteBecomes("alpha beta\n# gamma", TextAndSelection::clearFormatting)
+        clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // ---- A NOTE OF A NEWER NOTEE ----
+
+    // What this app does not know would be lost: the buttons leave the note as it
+    // is and say why. The user can still type in it
+    @Test
+    fun aNoteOfANewerNoteeIsLeftAsItIsAndCanStillBeTyped() = runBlocking {
+        openNote("::notee{v=2}\nalpha")
+        selectInTheField(TextRange(13, 18))
+
+        clickOnScreen(Res.string.toolbar_bold)
+        app.settle()
+
+        assertEquals("::notee{v=2}\nalpha", app.editorText)
+        val message = getString(Res.string.snackbar_toolbar_newer_version)
+        assertEquals(listOf(message), app.noteeManager.snackbars.map { it.toTextString() })
+        screen.typeText("beta")
+        app.waitForEditorText("::notee{v=2}\nbeta")
+    }
+
+    // ---- HELPERS ----
+
+    private lateinit var before: TextAndSelection
+
+    private suspend fun openNote(text: String) {
+        val (folder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        app.settle()
+    }
+
+    // The user is in the note with part of it selected, as a drag leaves it
+    private suspend fun selectInTheField(selection: TextRange) {
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the field has the focus") { screen.focusedFieldSelection != null }
+        app.select(selection)
+        waitForTheFieldToSelect(selection)
+        app.settle()
+        before = TextAndSelection(app.editorText, app.selection)
+    }
+
+    // The note holds the text, with the selection the function gives back, and the field still has
+    // the focus and shows it, for the user to go on typing. The next step starts from there
+    private suspend fun assertTheNoteBecomes(text: String, function: (TextAndSelection) -> TextAndSelection) {
+        val expected = function(before)
+        assertEquals(text, expected.text, "The function itself gives another text")
+        app.waitForEditorText(text)
+        assertEquals(expected.selection, app.selection)
+        waitForTheFieldToSelect(expected.selection)
+        first = first ?: before
+        before = expected
+    }
+
+    private var first: TextAndSelection? = null
+
+    // One Undo gives the note back as it was before the first step, its selection with it
+    private suspend fun clickUndoAndWaitForTheNoteAsItWas() {
+        val asItWas = checkNotNull(first)
+        clickOnScreen(Res.string.toolbar_undo)
+        app.waitForEditorText(asItWas.text)
+        assertEquals(asItWas.selection, app.selection)
+    }
+
+    private suspend fun waitForTheFieldToSelect(selection: TextRange) {
+        app.waitUntil("the field shows $selection selected, it shows ${screen.focusedFieldSelection}") {
+            screen.focusedFieldSelection == selection
+        }
+    }
+
+    private fun SemanticsNode.isLabelled(label: String) =
+        config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+
+    private suspend fun clickOnScreen(label: StringResource) {
+        val text = getString(label)
+        screen.clickOn { it.isLabelled(text) }
+    }
+
+    private suspend fun clickMenuEntry(label: StringResource) {
+        val text = getString(label)
+        val isTheEntry: (SemanticsNode) -> Boolean = { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+        }
+        app.waitUntil("the menu shows '$text'") { screen.boundsOf(isTheEntry) != null }
+        screen.clickOn(isTheEntry)
+    }
+}
