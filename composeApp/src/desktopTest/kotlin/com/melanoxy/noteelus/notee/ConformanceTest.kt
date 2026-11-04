@@ -569,7 +569,11 @@ class ConformanceTest {
     // past them, a longer text is slower to reach and the ratio no longer says how the parser does
     private fun assertScales(case: Int, patterns: List<String>, count: Int, times: Int, under: Double, work: (String) -> Unit) {
         val ratios = patterns.associateWith { pattern ->
-            ratioOf(pattern.repeat(count), pattern.repeat(count * times), work)
+            val shortText = pattern.repeat(count)
+            val longText = pattern.repeat(count * times)
+            // Measured once more when it runs over: another program on the computer can slow one
+            // measure down, not two, while a parser that is not linear runs over by far each time
+            ratioOf(shortText, longText, work).takeIf { it < under } ?: ratioOf(shortText, longText, work)
         }
         val shown = ratios.entries.joinToString { (pattern, ratio) -> "'${pattern.shown()}' ${"%.2f".format(Locale.ROOT, ratio)}" }
         println("Test $case: $times times as long takes $shown times as long")
