@@ -109,6 +109,7 @@ private class NoteeInlineParser(private val text: String) {
     // Reads what starts at index and gives where it ends, or null when nothing special starts there,
     // or when it is inside too many styles already
     private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = if (depth >= MAX_DEPTH) null else when (text[index]) {
+        '\\' -> readEscape(index, to)
         '-' -> readArrow(index, to)
         '`' -> readCode(index, to)
         '*', '~' -> readEmphasis(index, to, canLink)
@@ -148,6 +149,18 @@ private class NoteeInlineParser(private val text: String) {
             null
         }
     }
+
+    // ---- ESCAPE ----
+
+    // A \ before a punctuation mark of ASCII shows the mark as typed, as \* or \$: as in markdown, the
+    // mark then means nothing. Before any other character, a \ is a \
+    private fun readEscape(index: Int, to: Int): Int? {
+        if (!isEscapeAt(index, to)) return null
+        shown.append(text[index + 1])
+        return index + 2
+    }
+
+    private fun isEscapeAt(index: Int, to: Int) = text[index] == '\\' && index + 1 < to && text[index + 1] in ASCII_PUNCTUATION
 
     // ---- ARROW ----
 
@@ -220,6 +233,7 @@ private class NoteeInlineParser(private val text: String) {
         var at = from
         while (at < to) {
             when (text[at]) {
+                '\\' -> at += if (isEscapeAt(at, to)) 2 else 1
                 '`' -> {
                     val run = runLength(at, to)
                     at = codeEnd(at, run, to) ?: (at + run)
