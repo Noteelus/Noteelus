@@ -9,13 +9,6 @@ sealed class TagCode {
     val rootCode: String get() = rootTag.code
 
     // Data classes for specific types
-    data class Graph(
-        override val parameterOne: String,
-        override val parameterTwo: String? = null
-    ) : TagCode() {
-        override val rootTag = TagRoot.GRAPH
-    }
-
     data class Media(
         override val parameterOne: FileType,
         override val parameterTwo: String? = null
@@ -39,12 +32,9 @@ sealed class TagCode {
 
     companion object {
 
-        // A level left out takes its default: @graph is @graph-xy, @var is @var-edit-str
+        // A level left out takes its default: @var is @var-edit-str
         fun create(root: TagRoot?, levelTwoCode: Any? = null, levelThreeCode: Any? = null): TagCode {
             return when (root) {
-                TagRoot.GRAPH -> {
-                    Graph(parameterOne = levelTwoCode as? String ?: "xy", parameterTwo =  levelThreeCode as? String)
-                }
                 TagRoot.MEDIA -> {
                     // The level is the code of the file type, as in @media-img
                     val fileType = (levelTwoCode as? String)?.let { FileType.fromCode(it) }
@@ -67,7 +57,6 @@ class UnknownFileTypeException(code: String?) : IllegalArgumentException("Unknow
 
 enum class TagRoot(val code: String) {
 
-    GRAPH("graph"),
     MEDIA("media"),
     VARIABLE("var"),
     UNKNOWN("unknown");

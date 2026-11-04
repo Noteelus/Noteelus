@@ -94,5 +94,15 @@
     <string name="composition_error_unclosed_tag">Il manque la } qui ferme ce tag</string>
     <string name="composition_error_unclosed_fence">bloc ``` jamais fermé</string>
     <string name="composition_error_unreadable_variable">Ce champ attend "Libellé"; nom = valeur</string>
-    <string name="composition_error_unreadable_graph">Ce graphique attend "Titre"; "Série" = "x"=[1, 2] &amp; "y"=[3, 4]</string>
+
+    <!-- GRAPH CHIPS -->
+    <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>
+    <string name="composition_graph_chip_unclosed_list">#SYNTAX [ jamais fermé</string>
+    <string name="composition_graph_chip_not_a_number">#TYPE %1$s n'est pas un nombre</string>
+    <string name="composition_graph_chip_list_expected">liste attendue, comme [8, 12, 16]</string>
+    <string name="composition_graph_chip_different_lengths">x: %1$s éléments, y: %2$s</string>
+    <string name="composition_graph_chip_second_x_line">une seule ligne x:</string>
+    <string name="composition_graph_chip_other_line">x: ou y: attendu : %1$s</string>
+    <string name="composition_graph_chip_no_x_line">aucune ligne x:</string>
+    <string name="composition_graph_chip_no_y_line">aucune ligne y:</string>
 </resources>

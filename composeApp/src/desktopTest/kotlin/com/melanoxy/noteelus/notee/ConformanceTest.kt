@@ -35,7 +35,7 @@ import kotlin.time.measureTime
 // fails when a test outside the list fails, and when a test in the list holds
 private val STILL_TO_BUILD = setOf(
     // Blocks
-    19, 20, 30, 31, 32, 33, 34, 35, 36, 38, 39,
+    20, 30, 31, 32, 33, 34, 35, 36, 38, 39,
     // Quotes and callouts
     55, 56, 57,
     // Lists
@@ -46,12 +46,8 @@ private val STILL_TO_BUILD = setOf(
     100, 101, 102, 103, 104, 110, 111, 114, 115, 117, 118,
     // Writing into the note
     120, 121, 122, 123, 124, 125, 126, 127, 129, 131, 133,
-    // Tables, formulas and display
-    143,
     // Pre-v1 forms, not read
     175, 176, 177, 178, 179, 181,
-    // Graphs in M1
-    183, 184, 185, 186, 187, 188, 189,
 )
 
 // The texts the spec gives the pane, in French
@@ -88,8 +84,8 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Some of these do not exist yet: grey cards, callouts, banners, code hints, field warnings, graph
-// labels and chips, and the cards of Notee 1. The work that adds one teaches shown() to show it so.
+// Some of these do not exist yet: grey cards, callouts, banners, code hints, field warnings and the
+// cards of Notee 1. The work that adds one teaches shown() to show it so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -605,7 +601,9 @@ class ConformanceTest {
                 "c${colors.indexOf(series.color) + 1}$label" +
                     series.xValues.zip(series.yValues).joinToString("") { (x, y) -> "(${x.shown()},${y.shown()})" }
             }
-            "Graph($graphType '$title')[${series.joinToString(" ")}]"
+            val labels = listOfNotNull(xLabels?.joinToString("|", "x«", "»"))
+            val chipTexts = chips.map { chip -> "chip«${getString(chip.text, *chip.args.toTypedArray())}»" }
+            "Graph($graphType '$title')[${(series + labels + chipTexts).joinToString(" ")}]"
         }
     }
 
