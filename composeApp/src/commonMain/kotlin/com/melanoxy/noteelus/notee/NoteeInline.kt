@@ -41,7 +41,7 @@ enum class NoteeColor(val code: String) {
 }
 
 // Reads the marks of a paragraph, a title, a quote or an item of a list. A mark that is not closed
-// is shown as typed, and no mark runs over a blank line
+// is shown as typed, and each line is read on its own: no mark runs over the end of its line
 fun parseNoteeInline(text: String): NoteeInline = NoteeInlineParser(text).parse()
 
 // What a web address cannot hold, as the platforms read it: an address stops before them
@@ -49,9 +49,6 @@ private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}[]"
 
 // What ends a sentence after a bare address, without being part of it
 private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'"
-
-// A line with nothing but spaces on it, with the line breaks around it
-private val blankLinePattern = """\n[ \t\r]*\n""".toRegex()
 
 // A mark inside this many styles is shown as typed: the reading goes one step deeper for each style
 // it is inside, and the thread of a phone has little room for that
@@ -79,17 +76,21 @@ private class NoteeInlineParser(private val text: String) {
 
     fun parse(): NoteeInline {
         var start = 0
-        blankLinePattern.findAll(text).forEach { blankLine ->
-            readPart(start, blankLine.range.first)
-            shown.append(blankLine.value)
-            start = blankLine.range.last + 1
+        while (true) {
+            var end = start
+            while (!isNoteeLineEnd(text, end)) end++
+            readLine(start, end)
+            if (end == text.length) break
+            // \n, \r\n and \r all end a line, and are shown as typed
+            val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
+            shown.append(text, end, next)
+            start = next
         }
-        readPart(start, text.length)
         return NoteeInline(shown.toString(), spans)
     }
 
-    // Reads the text between two blank lines, once its marks of bold, italic and strike are paired
-    private fun readPart(from: Int, to: Int) {
+    // Reads a line without its line break, once its marks of bold, italic and strike are paired
+    private fun readLine(from: Int, to: Int) {
         pairEmphasis(from, to)
         read(from, to, canLink = true)
     }
