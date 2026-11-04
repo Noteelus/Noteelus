@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
 import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
 import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
@@ -196,6 +197,10 @@ class CompositionViewModel(
                         key = key, language = block.language, code = coloredCode(block.language, block.code)
                     )
 
+                    is NoteeBlock.UnclosedFence -> CompositionItem.Error(
+                        key = key, raw = raw, reason = Res.string.composition_error_unclosed_fence
+                    )
+
                     is NoteeBlock.ItemList -> CompositionItem.ItemList(
                         key = key, uiState = NoteeListUiState(
                             items = block.items.map { item ->
@@ -243,14 +248,15 @@ class CompositionViewModel(
         )
     }
 
-    // An unclosed tag is a tag being typed: it keeps the key it will have once closed
+    // An unclosed tag or fence is a tag or a code block being typed: it keeps the key it will have
+    // once closed
     private fun kindOf(block: NoteeBlock): String = when (block) {
         is NoteeBlock.Title -> "title"
         is NoteeBlock.Divider -> "divider"
         is NoteeBlock.Quote -> "quote"
         is NoteeBlock.Table -> "table"
         is NoteeBlock.Tag, is NoteeBlock.UnclosedTag -> "tag"
-        is NoteeBlock.Code -> "code"
+        is NoteeBlock.Code, is NoteeBlock.UnclosedFence -> "code"
         is NoteeBlock.ItemList -> "list"
         is NoteeBlock.Paragraph -> "paragraph"
         is NoteeBlock.Blank -> "blank"

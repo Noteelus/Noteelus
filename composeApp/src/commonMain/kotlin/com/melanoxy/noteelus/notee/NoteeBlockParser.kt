@@ -290,23 +290,42 @@ private class NoteeBlockParser(private val text: String) {
         return if (length >= 3 && (index until end).none { text[it] == '`' }) length else 0
     }
 
-    private fun closesFence(line: Int, fenceLength: Int): Boolean {
-        val content = text.substring(lineStart(line), lineEnd(line)).trimNoteeSpaces()
-        return content.length >= fenceLength && content.all { it == '`' }
+    // How many ` close a code block on this line: the ones it holds alone, with spaces around them
+    // or not. 0 when it holds anything else
+    private fun closerLength(line: Int): Int {
+        val end = lineEnd(line)
+        val start = indexAfterSpaces(lineStart(line), end)
+        var index = start
+        while (index < end && text[index] == '`') index++
+        return if (indexAfterSpaces(index, end) == end) index - start else 0
     }
 
-    // Without its closing ``` the block runs to the end of the note
+    // For each line, the longest run of ` that closes a code block on a line below it. Built once
+    // from the end of the note, so that a fence never closed is found without reading the rest of
+    // the note for each one
+    private val longestCloserBelow: IntArray by lazy {
+        val longest = IntArray(lineCount)
+        for (line in lineCount - 2 downTo 0) longest[line] = maxOf(longest[line + 1], closerLength(line + 1))
+        longest
+    }
+
+    // A fence, then the lines up to the first one below it of as many ` or more, which closes it.
+    // Without such a line, the fence is a card on its own line and the next lines are read as usual:
+    // a typo does not turn the rest of the note into code
     private fun readCode(line: Int): Int {
         val fence = fenceLength(line)
+        if (longestCloserBelow[line] < fence) {
+            blocks += NoteeBlock.UnclosedFence(lineStart(line), lineEnd(line))
+            return line + 1
+        }
         val language = text.substring(lineStart(line) + fence, lineEnd(line)).trimNoteeSpaces()
-            .takeWhile { !it.isNoteeSpace() }
+            .takeWhile { !it.isNoteeSpace() }.lowercase()
 
         var closing = line + 1
-        while (closing < lineCount && !closesFence(closing, fence)) closing++
+        while (closerLength(closing) < fence) closing++
 
         val code = if (closing > line + 1) text.substring(lineStart(line + 1), lineEnd(closing - 1)) else ""
-        val end = if (closing < lineCount) lineEnd(closing) else text.length
-        blocks += NoteeBlock.Code(lineStart(line), end, language, code)
+        blocks += NoteeBlock.Code(lineStart(line), lineEnd(closing), language, code)
         return closing + 1
     }
 }
