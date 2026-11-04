@@ -218,7 +218,7 @@ class RenderedPaneTest {
     }
 
     // A fence word under a root Notee keeps for itself names a component of a newer version, unless
-    // it is one of Notee 1 that is not drawn yet
+    // it is a graph of Notee 1 that is not drawn yet. An api comes with M7
     @Test
     fun aFenceOfAnUnknownComponentIsCodeWithAHint() = runBlocking {
         openNote(
@@ -231,7 +231,7 @@ class RenderedPaneTest {
             "code form 'x' composition_hint_unknown_component",
             "code graph-xy 'x' composition_hint_unknown_component",
             "code graph-pie 'y: [1]'",
-            "code api 'GET x'",
+            "code api 'GET x' composition_hint_unknown_component",
             "code graphql '{ a }'",
             "title BIG_TITLE 'End'",
         )
