@@ -446,7 +446,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
             saveFile(
                 bytes = open.textFieldValue.text.encodeToByteArray(),
-                baseName = fileNameFor(title, getString(Res.string.file_name_untitled)),
+                baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
                 extension = "md",
                 savedMessage = Res.string.snackbar_note_downloaded,
             )
@@ -475,8 +475,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
             } else {
                 val untitled = getString(Res.string.file_name_untitled)
-                val folderName = fileNameFor(folder.name, untitled)
-                val fileNames = UniqueFileNames(untitled)
+                val folderName = fileNameFor(folder.name, untitled, "zip")
+                val fileNames = UniqueFileNames(untitled, "md")
                 saveFile(
                     bytes = zipOf(notes.map { note ->
                         ZipEntry(

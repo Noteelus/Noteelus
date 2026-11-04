@@ -3,11 +3,12 @@ package com.melanoxy.noteelus.data.services
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // The name a note or a folder gets as a file, on every system the file may reach
 class FileNameTest {
 
-    private fun fileName(title: String) = fileNameFor(title, "Sans titre")
+    private fun fileName(title: String) = fileNameFor(title, "Sans titre", "md")
 
     @Test
     fun aPlainTitleStaysAsItIs() {
@@ -48,7 +49,7 @@ class FileNameTest {
         assertEquals("Sans titre", fileName("   "))
         assertEquals("Sans titre", fileName("..."))
         assertEquals("Sans titre", fileName(" . . "))
-        assertEquals("Untitled", fileNameFor("", "Untitled"))
+        assertEquals("Untitled", fileNameFor("", "Untitled", "md"))
     }
 
     @Test
@@ -82,6 +83,31 @@ class FileNameTest {
         assertEquals("a".repeat(98), fileName("a".repeat(98) + " .b"))
     }
 
+    // ext4 and f2fs, on Android and Linux, take 255 bytes of UTF-8 for a name with its extension.
+    // A Chinese character takes 3 of them, an emoji 4
+    @Test
+    fun aNameHoldsInTwoHundredAndFiftyFiveBytesWithItsExtension() {
+        val kanji = "漢".repeat(100)
+
+        assertEquals("漢".repeat(84), fileName(kanji)) // and « .md »
+        assertEquals("漢".repeat(83), fileNameFor(kanji, "Sans titre", "zip"))
+        // The rocket does not hold whole, it goes whole
+        assertEquals("漢".repeat(83), fileName("漢".repeat(83) + "🚀"))
+        // The cut leaves no space or dot at the end
+        assertEquals("漢".repeat(83), fileName("漢".repeat(83) + " .漢"))
+    }
+
+    @Test
+    fun aTwinHoldsInTwoHundredAndFiftyFiveBytesWithItsNumber() {
+        val names = UniqueFileNames("Sans titre", "md")
+        val kanji = "漢".repeat(100)
+
+        val twins = listOf(names.next(kanji), names.next(kanji))
+
+        assertEquals(listOf("漢".repeat(84), "漢".repeat(82) + " (2)"), twins)
+        twins.forEach { assertTrue("$it.md".encodeToByteArray().size <= 255, it) }
+    }
+
     @Test
     fun aNameWindowsKeepsForADeviceGetsADash() {
         assertEquals("CON-", fileName("CON"))
@@ -104,7 +130,7 @@ class FileNameTest {
 
     @Test
     fun aTwinGetsANumber() {
-        val names = UniqueFileNames("Sans titre")
+        val names = UniqueFileNames("Sans titre", "md")
 
         assertEquals(
             listOf("Note", "Note (2)", "Note (3)", "Idées", "Idées (2)"),
@@ -115,7 +141,7 @@ class FileNameTest {
     // The Mac and Windows would write « Note.md » and « note.md » to one file
     @Test
     fun twinsAreFoundWhateverTheirCase() {
-        val names = UniqueFileNames("Sans titre")
+        val names = UniqueFileNames("Sans titre", "md")
 
         assertEquals(
             listOf("Note", "note (2)", "NOTE (3)", "Été", "éTÉ (2)"),
@@ -126,7 +152,7 @@ class FileNameTest {
     // The Mac takes « é » and « e » then the accent for one name, as it does for « É »
     @Test
     fun twinsAreFoundWhateverWayTheirAccentsAreWritten() {
-        val names = UniqueFileNames("Sans titre")
+        val names = UniqueFileNames("Sans titre", "md")
 
         assertEquals(
             listOf("Caf\u00E9", "Caf\u00E9 (2)", "CAF\u00C9 (3)"),
@@ -137,7 +163,7 @@ class FileNameTest {
     // A title that reads like a twin's name does not take it from the twin
     @Test
     fun aNumberAlreadyTakenIsSkipped() {
-        val names = UniqueFileNames("Sans titre")
+        val names = UniqueFileNames("Sans titre", "md")
 
         assertEquals(
             listOf("Note (2)", "Note", "Note (3)", "Note (2) (2)"),
@@ -147,7 +173,7 @@ class FileNameTest {
 
     @Test
     fun twinsAreComparedAfterTheRule() {
-        val names = UniqueFileNames("Sans titre")
+        val names = UniqueFileNames("Sans titre", "md")
         val long = "a".repeat(300)
 
         assertEquals(
