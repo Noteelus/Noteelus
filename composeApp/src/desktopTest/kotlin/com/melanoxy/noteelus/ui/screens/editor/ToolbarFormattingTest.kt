@@ -13,6 +13,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
@@ -49,6 +52,7 @@ import noteelus.composeapp.generated.resources.toolbar_undo
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,7 +68,14 @@ class ToolbarFormattingTest {
     // The editor pane of a narrow window puts the last buttons in a menu
     private var editorWidth by mutableStateOf(800.dp)
 
+    // A Back that nothing on the screen took, as the system would get it: on a phone the app goes
+    private val backsLeftToTheSystem = AtomicInteger()
+
     private val screen = TestScene {
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = { backsLeftToTheSystem.incrementAndGet() }
+        )
         CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
             Box(Modifier.width(editorWidth)) {
                 EditorScreen(
@@ -120,6 +131,28 @@ class ToolbarFormattingTest {
 
         assertTheNoteBecomes("~~alpha~~ beta", TextAndSelection::toggleStrikethrough)
         clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // The menu leaves the focus in the note, so Back does not reach it: the toolbar closes it,
+    // or Back would take the app away with the menu still open
+    @Test
+    fun backClosesAMenuAndLeavesTheAppAlone() = runBlocking {
+        openNote("alpha")
+        selectInTheField(TextRange(5))
+        clickOnScreen(Res.string.toolbar_text_color)
+        val red = getString(Res.string.toolbar_color_red)
+        val isRed: (SemanticsNode) -> Boolean = { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == red } == true
+        }
+        app.waitUntil("the menu shows '$red'") { screen.boundsOf(isRed) != null }
+
+        screen.pressKey(Key.Escape)
+
+        app.waitUntil("the menu is closed") { screen.boundsOf(isRed) == null }
+        assertEquals(0, backsLeftToTheSystem.get())
+        assertEquals("alpha", app.editorText)
+        screen.pressKey(Key.Escape)
+        app.waitUntil("a Back with no menu is the system's") { backsLeftToTheSystem.get() == 1 }
     }
 
     // ---- LINE ----
