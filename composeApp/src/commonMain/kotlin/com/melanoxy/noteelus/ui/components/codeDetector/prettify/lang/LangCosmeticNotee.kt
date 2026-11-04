@@ -27,10 +27,10 @@ class LangCosmeticNotee : Lang() {
 
 
 
-        //symbols
+        //symbols. A + is no mark: it starts no item of a list
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
-            Regex("^([~*|+{}]|->)")
+            Regex("^([~*|{}]|->)")
         )
 
         //variables
