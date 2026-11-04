@@ -9,6 +9,10 @@ package com.melanoxy.noteelus.notee
 // ::notee{v=2}
 const val NOTEE_VERSION = 1
 
+// The directives Notee 1 writes inside a line, as :red[mot]: the colours of a text, a highlight
+// and an underline
+val NOTEE_INLINE_DIRECTIVES = setOf("red", "green", "blue", "hl", "u")
+
 // One attribute between the braces of a directive: a name and its value, or a name alone, a flag
 data class NoteeAttribute(
     val name: String, // as typed: names are compared in any case

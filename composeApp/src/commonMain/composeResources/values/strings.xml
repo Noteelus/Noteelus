@@ -108,6 +108,7 @@
     <string name="composition_error_field_quotes_inside_value">quotes in the middle of the value of %1$s</string>
     <string name="composition_error_field_without_value">this field needs {name=value}</string>
     <string name="composition_hint_unknown_component">unknown Notee component (newer version?)</string>
+    <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>

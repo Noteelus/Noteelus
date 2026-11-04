@@ -101,6 +101,7 @@
     <string name="composition_error_field_quotes_inside_value">guillemets au milieu de la valeur de %1$s</string>
     <string name="composition_error_field_without_value">ce champ attend {nom=valeur}</string>
     <string name="composition_hint_unknown_component">composant Notee inconnu (version plus récente ?)</string>
+    <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
 
     <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>

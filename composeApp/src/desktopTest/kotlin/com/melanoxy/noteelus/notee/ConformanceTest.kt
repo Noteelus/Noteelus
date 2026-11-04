@@ -35,7 +35,7 @@ import kotlin.time.measureTime
 // fails when a test outside the list fails, and when a test in the list holds
 private val STILL_TO_BUILD = setOf(
     // Blocks
-    35, 38, 39,
+    38, 39,
     // Quotes and callouts
     55, 56, 57,
     // Lists

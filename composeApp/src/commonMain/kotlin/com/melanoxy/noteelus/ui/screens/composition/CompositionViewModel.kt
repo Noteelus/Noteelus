@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeField
@@ -78,6 +79,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -310,10 +312,13 @@ class CompositionViewModel(
     }
 
     // A directive by its name: ::var is a field, and any other name one of a newer version of Notee,
-    // shown as typed
+    // shown as typed. A directive Notee 1 writes inside a line says so
     private fun directiveItemOf(bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String): CompositionItem? =
-        when (directive.name.substringBefore('-')) {
+        when (val name = directive.name.substringBefore('-')) {
             "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw)
+            in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
+                key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
+            )
             else -> CompositionItem.Unknown(key = key, raw = raw)
         }
 
