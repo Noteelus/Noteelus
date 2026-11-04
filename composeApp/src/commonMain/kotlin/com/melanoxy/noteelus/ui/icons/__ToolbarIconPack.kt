@@ -11,10 +11,6 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Checkbox
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorFilter
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Flag
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.H1
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.H2
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.H3
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
@@ -35,8 +31,8 @@ public val ToolbarIconPack.Toolbar: ____KtList<ImageVector>
     if (__Toolbar != null) {
       return __Toolbar!!
     }
-    __Toolbar= listOf(Underline, Eraser, ArrowBack, ChartDots, Prompt, Flag, Bold, Blockquote,
-        Paperclip, ColorFilter, Anchor, Checkbox, TableRow, Polaroid, H1, SourceCode, H2, Italic,
-        H3, ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch)
+    __Toolbar= listOf(Underline, Eraser, ArrowBack, ChartDots, Prompt, Bold, Blockquote,
+        Paperclip, ColorFilter, Anchor, Checkbox, TableRow, Polaroid, SourceCode, Italic,
+        ArrowForward, TextSize, InnerShadowBottomLeft, ColorSwatch)
     return __Toolbar!!
   }
