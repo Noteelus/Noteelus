@@ -99,8 +99,26 @@ class NoteeBlockParserTest {
     fun threeDashesOrMoreAloneOnTheirLineAreADivider() {
         assertParts("---", "divider")
         assertParts("-----", "divider")
-        assertParts("  ---  ", "divider")
+        assertParts("---  ", "divider")
         assertParts("---\r\nafter", "divider", "paragraph 'after'")
+    }
+
+    // As every block mark but the one of an item
+    @Test
+    fun aDividerStartsItsLine() {
+        assertParts(" ---", "paragraph ' ---'")
+        assertParts("  ***  ", "paragraph '  ***  '")
+        assertParts("a\n ---", "paragraph 'a\n ---'")
+    }
+
+    // A phone turns -- into an em dash: —- is the --- it was typed as
+    @Test
+    fun anEmDashOrAnEnDashWeighsTwoDashes() {
+        listOf("—-", "-—", "–-", "——", "— -", "-–-").forEach { assertParts(it, "divider") }
+        assertParts("—", "paragraph '—'")
+        assertParts("–", "paragraph '–'")
+        assertParts("—*", "paragraph '—*'")
+        assertParts("— fin", "paragraph '— fin'")
     }
 
     // As in markdown
@@ -110,7 +128,7 @@ class NoteeBlockParserTest {
         assertParts("___", "divider")
         assertParts("- - -", "divider")
         assertParts("* * *", "divider")
-        assertParts(" _ _ _ ", "divider")
+        assertParts("_ _ _ ", "divider")
         assertParts("text\n***", "paragraph 'text'", "divider")
     }
 
