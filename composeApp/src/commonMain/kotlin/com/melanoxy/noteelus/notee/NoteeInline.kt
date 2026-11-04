@@ -406,8 +406,8 @@ private class NoteeLineReader(
             if (!(run.mark == '*' && run.length <= 3 || run.mark == '~' && run.length == 2)) return@forEach
             val before = line.getOrNull(at - 1)
             val after = line.getOrNull(at + run.length)
-            val closes = before != null && !before.isWhitespace() && before !in "([{" && after?.isLetterOrDigit() != true
-            val opens = after != null && !after.isWhitespace() && after !in ")]}" && before?.isLetterOrDigit() != true
+            val closes = before != null && !before.isNoteeSpace() && before !in "([{" && after?.isLetterOrDigit() != true
+            val opens = after != null && !after.isNoteeSpace() && after !in ")]}" && before?.isLetterOrDigit() != true
 
             if (closes) close(run, ones, twos, tildes)
             if (run.closed == 0 && opens) when {
@@ -516,7 +516,7 @@ private class NoteeLineReader(
         val closingBracket = closer[labelEnd + 1]
         if (closingBracket < 0 || closingBracket >= to) return null
         val address = line.substring(labelEnd + 2, closingBracket)
-        if (address.any { it.isWhitespace() } || !address.isWebAddress()) return null
+        if (address.any { it.isNoteeSpace() } || !address.isWebAddress()) return null
         return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
     }
 
@@ -528,7 +528,7 @@ private class NoteeLineReader(
         var end = at
         var opened = 0
         var closed = 0
-        while (end < to && !line[end].isWhitespace() && line[end] != '<' && line[end] != '>') {
+        while (end < to && !line[end].isNoteeSpace() && line[end] != '<' && line[end] != '>') {
             if (line[end] == '(') opened++
             if (line[end] == ')') closed++
             end++
@@ -552,15 +552,19 @@ private class NoteeLineReader(
     // The web address as its link opens it. Its scheme is in small letters: Android finds what opens a
     // link by its scheme in small letters only, and a phone keyboard types Https:// at the start of a
     // line. After its host, what java.net.URI takes in no path is written %xx, as a browser does, so
-    // that desktop opens it too
+    // that desktop opens it too. So is a space of Unicode that is no space to Notee, in UTF-8
     private fun String.toLinkAddress(): String {
         val hostStart = indexOf("://") + 3
         val pathStart = indexOfAny(charArrayOf('/', '?', '#'), hostStart).takeIf { it >= 0 } ?: length
         return buildString {
             append(this@toLinkAddress.substring(0, hostStart).lowercase())
             append(this@toLinkAddress, hostStart, pathStart)
-            for (char in this@toLinkAddress.substring(pathStart)) {
-                if (char in NOT_IN_A_URI_PATH) append('%').append(char.code.toString(16).uppercase()) else append(char)
+            for (char in this@toLinkAddress.substring(pathStart)) when {
+                char in NOT_IN_A_URI_PATH -> append('%').append(char.code.toString(16).uppercase())
+                char.isWhitespace() -> char.toString().encodeToByteArray().forEach { byte ->
+                    append('%').append((byte.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0'))
+                }
+                else -> append(char)
             }
         }
     }
