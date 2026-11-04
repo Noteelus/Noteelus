@@ -86,6 +86,26 @@ class EditorToolbarTest {
         assertEquals(listOf("Coming soon"), app.noteeManager.snackbars.map { it.toTextString() })
     }
 
+    // Titre moyen on a Grand titre adds a single #, as a key would. Right after keys, it is still a
+    // step of its own: one Undo takes back the choice and keeps what was typed
+    @Test
+    fun aChoiceThatAddsOneLetterIsAStepOfItsOwn() = runBlocking {
+        val toolbarItems = app.editorViewModel.editorUiState.toolbarItemList.value
+        val mediumTitle = toolbarItems.flatMap { it.dropdownItems.orEmpty() }
+            .single { it.labelResourceId == Res.string.toolbar_heading_2 }.action
+        val undo = toolbarItems.single { it.labelResourceId == Res.string.toolbar_undo }.action!!
+        app.type("# alpha")
+
+        app.ui {
+            app.composedEditorField()("# alphax")
+            mediumTitle()
+        }
+        app.waitForEditorText("## alphax")
+        app.ui(undo)
+
+        app.waitForEditorText("# alphax")
+    }
+
     // A note, the selection in it, and the function the button must run on them
     private class Case(val text: String, val selection: TextRange, val function: (TextAndSelection) -> TextAndSelection)
 

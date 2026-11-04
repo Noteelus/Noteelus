@@ -109,6 +109,13 @@ class KeyShortcutTest {
         assertEquals(null, keyDown(Key.H, ctrl = true).toShortcut(PlatformOs.MAC))
     }
 
+    // Whatever the order the rules are tried in
+    @Test
+    fun replaceOnTheMacNeedsOption() {
+        assertEquals(false, KeyShortcut.REPLACE.shortcutRule(keyDown(Key.F, cmd = true), PlatformOs.MAC))
+        assertEquals(false, KeyShortcut.FIND.shortcutRule(keyDown(Key.F, cmd = true, alt = true), PlatformOs.MAC))
+    }
+
     @Test
     fun ctrlHReplacesElsewhere() {
         listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID, PlatformOs.IOS).forEach { os ->
