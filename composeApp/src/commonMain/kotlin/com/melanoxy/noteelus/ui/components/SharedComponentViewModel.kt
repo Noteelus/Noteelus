@@ -339,7 +339,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     }
                     is NoteElement -> {
                         viewModelScope.launch {
-                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id)
+                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id, actionBarAction.withItsCaret)
                         }
                     }
                 }

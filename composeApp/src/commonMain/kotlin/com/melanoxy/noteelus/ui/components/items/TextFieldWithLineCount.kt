@@ -78,7 +78,11 @@ fun TextFieldWithLineCount(
     bufferId: Long,
     textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
-    onKeyShortcutPressed: (KeyShortcut) -> Unit
+    onKeyShortcutPressed: (KeyShortcut) -> Unit,
+    // The field of whichever note is open, for the screen to give it the focus. The field it
+    // focuses is still that of the note before when a note is on its way: the new one then
+    // takes the focus over, as below
+    focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
 
     val scrollState = rememberScrollState()
@@ -265,13 +269,14 @@ fun TextFieldWithLineCount(
                     // The new field takes the focus if the one it replaces had it, so the keyboard
                     // stays open. A keyboard that is closed stays closed. Read now: once the old
                     // field is gone, its focus is gone with it
-                    val focusRequester = remember { FocusRequester() }
+                    val fieldFocusRequester = remember { FocusRequester() }
                     val takesTheFocus = remember { isFieldFocused && isSoftKeyboardOpen != false }
                     LaunchedEffect(Unit) {
-                        if (takesTheFocus) focusRequester.requestFocus()
+                        if (takesTheFocus) fieldFocusRequester.requestFocus()
                     }
                     BasicTextField(
                         modifier = Modifier
+                            .focusRequester(fieldFocusRequester)
                             .focusRequester(focusRequester)
                             .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {

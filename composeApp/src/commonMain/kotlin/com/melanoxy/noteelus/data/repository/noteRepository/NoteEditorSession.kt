@@ -65,6 +65,10 @@ class NoteEditorSession(
     // to the end, one at a time, so a save can never pass a newer one
     private val databaseMutex = Mutex()
 
+    // Where the cursor was in each note left in this run, kept when another note takes its place.
+    // Only read and written under the lock
+    private val caretOfNotes = mutableMapOf<Long, TextRange>()
+
     init {
         autosave(debounceMillis)
     }
@@ -169,11 +173,15 @@ class NoteEditorSession(
 
     // ---- OPEN ----
 
-    suspend fun openNote(noteId: Long) {
+    // A note opens with the cursor at its start, where it shows from its top. withItsCaret puts it
+    // back where the user left it in this run, or at the end of a note not opened yet: the Mac's
+    // explorer takes the user into the note, where the cursor shows
+    suspend fun openNote(noteId: Long, withItsCaret: Boolean = false) {
         inOrder {
             if (noteId != editorStateFlow.value.noteId) {
                 noteDao.getNoteById(noteId).first()?.let { note ->
-                    save(swapTo(note.folderId, note))
+                    val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
+                    save(swapTo(note.folderId, note, caret))
                 }
             }
         }
@@ -278,10 +286,10 @@ class NoteEditorSession(
 
     // Keys typed during the load are in the state until here, so the swap hands them over. It
     // returns the state it replaced, which is saved under its own id
-    private fun swapTo(folderId: Long?, note: NoteEntity?): NoteEditorState {
+    private fun swapTo(folderId: Long?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
         val text = note?.content ?: ""
-        val textFieldValue = TextFieldValue(highlight(text))
-        return editorStateMutableStateFlow.getAndUpdate { current ->
+        val textFieldValue = TextFieldValue(highlight(text), caret)
+        val replaced = editorStateMutableStateFlow.getAndUpdate { current ->
             NoteEditorState(
                 folderId = folderId,
                 noteId = note?.id,
@@ -291,6 +299,8 @@ class NoteEditorSession(
                 undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
             )
         }
+        replaced.noteId?.let { caretOfNotes[it] = replaced.textFieldValue.selection }
+        return replaced
     }
 
     private suspend fun save(state: NoteEditorState) {

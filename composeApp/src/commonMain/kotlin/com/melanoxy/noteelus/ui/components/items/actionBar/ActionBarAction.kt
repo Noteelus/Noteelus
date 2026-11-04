@@ -23,6 +23,7 @@ sealed class ActionBarAction {
     object FocusSelectedExplorerElementOnExplorer : ActionBarAction()
     object ExpandAllExplorerItems : ActionBarAction()
     object CollapseAllExplorerItems : ActionBarAction()
-    data class SelectExplorerItem(val explorerElement: ExplorerElement) : ActionBarAction()
+    // withItsCaret: a note opens with the cursor where the user left it, see NoteEditorSession.openNote
+    data class SelectExplorerItem(val explorerElement: ExplorerElement, val withItsCaret: Boolean = false) : ActionBarAction()
     data class ExplorerHighlightChanged(val explorerElement: ExplorerElement?) : ActionBarAction()
 }
