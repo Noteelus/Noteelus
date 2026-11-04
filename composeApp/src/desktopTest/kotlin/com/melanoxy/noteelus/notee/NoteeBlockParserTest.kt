@@ -22,7 +22,7 @@ class NoteeBlockParserTest {
             is NoteeBlock.Table -> "table '$raw'"
             is NoteeBlock.Tag -> "tag '$raw'"
             is NoteeBlock.UnclosedTag -> "unclosed tag '$raw'"
-            is NoteeBlock.Code -> "code ${block.language} '${block.code}'"
+            is NoteeBlock.Code -> "code ${block.language} " + (if (block.title.isEmpty()) "" else "«${block.title}» ") + "'${block.code}'"
             is NoteeBlock.UnclosedFence -> "unclosed fence '$raw'"
             is NoteeBlock.ItemList -> "list " + block.items.joinToString(" | ") { item ->
                 val box = if (item.box == null) "" else if (item.isChecked) " [x]" else " [ ]"
@@ -479,6 +479,14 @@ class NoteeBlockParserTest {
         assertParts("```Kotlin\nx\n```", "code kotlin 'x'")
     }
 
+    // What follows the language on the fence line is kept as typed: the title of a graph
+    @Test
+    fun theRestOfAFenceLineIsKeptAfterItsLanguage() {
+        assertParts("```Graph-Bar Dépenses du Mois {2026}\nx: [1]\n```", "code graph-bar «Dépenses du Mois {2026}» 'x: [1]'")
+        assertParts("```kotlin \u00A0 a  b \t\nx\n```", "code kotlin «a  b» 'x'")
+        assertParts("```graph T\r\nx\r\n```\r\n", "code graph «T» 'x'", "blank")
+    }
+
     @Test
     fun aFenceInterruptsAParagraph() {
         assertParts("a\n```\nb\n```", "paragraph 'a'", "code  'b'")
@@ -701,7 +709,7 @@ class NoteeBlockParserTest {
         assertParts("- [\u00A0] pain\n-\u202F[x]\u00A0fait", "list - [ ] 'pain' | - [x] 'fait'")
         assertParts("-\u00A0-\u202F-", "divider")
         assertParts("a\n\u00A0\t\u202F\nb", "paragraph 'a'", "blank", "paragraph 'b'")
-        assertParts("```kotlin\u00A0x\na\n```\u00A0", "code kotlin 'a'")
+        assertParts("```kotlin\u00A0x\na\n```\u00A0", "code kotlin «x» 'a'")
     }
 
     // Any other space of Unicode is text, as it is in a sentence

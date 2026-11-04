@@ -468,14 +468,15 @@ private class NoteeBlockParser(private val text: String) {
             blocks += NoteeBlock.UnclosedFence(lineStart(line), lineEnd(line))
             return line + 1
         }
-        val language = text.substring(lineStart(line) + fence, lineEnd(line)).trimNoteeSpaces()
-            .takeWhile { !it.isNoteeSpace() }.lowercase()
+        val info = text.substring(lineStart(line) + fence, lineEnd(line)).trimNoteeSpaces()
+        val language = info.takeWhile { !it.isNoteeSpace() }
+        val title = info.substring(language.length).trimNoteeSpaces()
 
         var closing = line + 1
         while (closerLength(closing) < fence) closing++
 
         val code = if (closing > line + 1) text.substring(lineStart(line + 1), lineEnd(closing - 1)) else ""
-        blocks += NoteeBlock.Code(lineStart(line), lineEnd(closing), language, code)
+        blocks += NoteeBlock.Code(lineStart(line), lineEnd(closing), language.lowercase(), title, code)
         return closing + 1
     }
 }
