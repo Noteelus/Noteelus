@@ -84,6 +84,14 @@ fun NoteeDialogBox(
             .onSizeChanged { roomLeft = with(density) { it.height.toDp() } }
     )
 
+    // Short of room, what the buttons are about scrolls above them and the buttons stay in sight.
+    // Without room for the buttons and a whole field above them, as on a phone on its side with the
+    // keyboard up, all of it scrolls: the field stays in sight as it is typed in, the buttons under it
+    val maxHeight = min(LocalAppConfiguration.current.screenHeightInDp * 0.9f, roomLeft)
+    var buttonsHeight by remember { mutableStateOf(0.dp) }
+    var additionalContentHeight by remember { mutableStateOf(0.dp) }
+    val isShortOfRoom = maxHeight < BigPadding * 2 + buttonsHeight + additionalContentHeight
+
     Dialog(
         onDismissRequest = { onDismissRequest() },
     ) {
@@ -91,7 +99,7 @@ fun NoteeDialogBox(
         Card(
             modifier = Modifier
                 .wrapContentHeight()
-                .heightIn(max = min(LocalAppConfiguration.current.screenHeightInDp * 0.9f, roomLeft))
+                .heightIn(max = maxHeight)
                 .width(LocalAppConfiguration.current.screenWidthInDp * 0.8f),
             shape = RoundedCornerShape(CornerShapeInSize),
             elevation = CardDefaults.cardElevation(
@@ -105,16 +113,17 @@ fun NoteeDialogBox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
+                    .verticalScroll(rememberScrollState())
                     .padding(BigPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
 
-                // Short of room, what the buttons are about scrolls and the buttons stay in sight
+                val contentScrollState = rememberScrollState()
                 Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
+                    modifier = if (isShortOfRoom) Modifier else Modifier
+                        .heightIn(max = maxHeight - BigPadding * 2 - buttonsHeight)
+                        .verticalScroll(contentScrollState),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
@@ -157,6 +166,7 @@ fun NoteeDialogBox(
                         Box(
                             modifier = Modifier
                                 .padding(vertical = DefaultPadding)
+                                .onSizeChanged { additionalContentHeight = with(density) { it.height.toDp() } }
                                 .fillMaxWidth()
                         ) {
                             content()
@@ -167,6 +177,7 @@ fun NoteeDialogBox(
                 // Buttons
                 Column(
                     modifier = Modifier
+                        .onSizeChanged { buttonsHeight = with(density) { it.height.toDp() } }
                         .fillMaxWidth()
                         .padding(top = BigPadding),
                     verticalArrangement = Arrangement.spacedBy(MediumPadding)

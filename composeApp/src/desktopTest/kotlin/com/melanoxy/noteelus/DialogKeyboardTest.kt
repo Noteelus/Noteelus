@@ -22,29 +22,61 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_button
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.dialog_box_hint_folder_name
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// A small phone upright with its keyboard up, as Android and iOS report it. The scene is 800 by
-// 600: the room left between the two is less than the dialog needs
-private const val STATUS_BAR_HEIGHT = 50
-private const val KEYBOARD_HEIGHT = 330
-
-private data object PhoneWithKeyboard : ModifierNodeElement<PhoneWithKeyboardNode>() {
-    override fun create() = PhoneWithKeyboardNode()
+// A phone with its keyboard up, as Android and iOS report it. The scene is 800 by 600: the room
+// left between the two is what the dialog has
+private data class PhoneWithKeyboard(
+    val statusBarHeight: Int,
+    val keyboardHeight: Int
+) : ModifierNodeElement<PhoneWithKeyboardNode>() {
+    override fun create() = PhoneWithKeyboardNode(statusBarHeight, keyboardHeight)
     override fun update(node: PhoneWithKeyboardNode) {}
 }
 
-private class PhoneWithKeyboardNode : PlatformWindowInsetsProviderNode() {
+private class PhoneWithKeyboardNode(
+    private val statusBarHeight: Int,
+    private val keyboardHeight: Int
+) : PlatformWindowInsetsProviderNode() {
     override fun calculatePlatformInsets(windowInsets: PlatformWindowInsets) = object : PlatformWindowInsets {
-        override val statusBars = PlatformInsets(top = STATUS_BAR_HEIGHT)
+        override val statusBars = PlatformInsets(top = statusBarHeight)
         override val systemBars = statusBars
-        override val ime = PlatformInsets(bottom = KEYBOARD_HEIGHT)
+        override val ime = PlatformInsets(bottom = keyboardHeight)
     }
 }
 
+// A small phone upright: the room left is less than the dialog needs, not less than its buttons do
+private val PhoneUpright = PhoneWithKeyboard(statusBarHeight = 50, keyboardHeight = 330)
+
+// The same on its side: the room left is less than its buttons need
+private val PhoneOnItsSide = PhoneWithKeyboard(statusBarHeight = 24, keyboardHeight = 456)
+
 class DialogKeyboardTest {
+
+    private fun button(label: String): (SemanticsNode) -> Boolean = {
+        it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
+    }
+
+    // The new folder dialog, shown to the end of the animation it comes in with
+    private suspend fun EditorTestApp.showNewFolderDialog(screen: TestScene) {
+        waitUntil("App listens to the events") { noteeManager.isListenedTo }
+        ui { sharedComponentViewModel.actionBarUiState.onActionClick(ActionBarAction.CreateNewFolder) }
+        val cancel = getString(Res.string.dialog_box_dismiss_button)
+        waitUntil("the dialog is shown") { screen.boundsOf(button(cancel)) != null }
+        showTheAnimationsToTheEnd(screen)
+    }
+
+    // An animation starts at the first frame it meets: one frame at the time it was asked, then a
+    // jump of the clock to its end
+    private suspend fun EditorTestApp.showTheAnimationsToTheEnd(screen: TestScene) {
+        settle()
+        screen.clockMillis += 5_000
+        settle()
+    }
 
     // The name of a new folder is typed with the keyboard up. Under it, Cancel and Ok would be out
     // of reach. Where the dialog goes is up to the platform, as Android sets its window above the
@@ -53,26 +85,17 @@ class DialogKeyboardTest {
     fun theButtonsOfTheNewFolderDialogStayAboveTheKeyboard() = runBlocking {
         EditorTestApp().use { app ->
             TestScene {
-                Box(Modifier.then(PhoneWithKeyboard)) {
+                Box(Modifier.then(PhoneUpright)) {
                     App(AppConfiguration(800.dp, 600.dp))
                 }
             }.use { screen ->
                 val ok = getString(Res.string.dialog_box_confirm_button)
                 val cancel = getString(Res.string.dialog_box_dismiss_button)
-                fun button(label: String): (SemanticsNode) -> Boolean = {
-                    it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
-                }
-                app.waitUntil("App listens to the events") { app.noteeManager.isListenedTo }
-
-                app.ui { app.sharedComponentViewModel.actionBarUiState.onActionClick(ActionBarAction.CreateNewFolder) }
-                app.waitUntil("the dialog is shown") { screen.boundsOf(button(cancel)) != null }
-                // To the end of the animation it comes in with
-                screen.clockMillis += 5_000
-                app.settle()
+                app.showNewFolderDialog(screen)
 
                 val dialog = screen.fullBoundsOf { node -> node.children.any(button(ok)) }!!
                 assertTrue(
-                    dialog.height <= 600 - STATUS_BAR_HEIGHT - KEYBOARD_HEIGHT,
+                    dialog.height <= 600 - PhoneUpright.statusBarHeight - PhoneUpright.keyboardHeight,
                     "The dialog is taller than the room the keyboard leaves: $dialog"
                 )
                 // Each button whole, as tall as a finger needs it
@@ -83,6 +106,51 @@ class DialogKeyboardTest {
                             bounds.height >= ButtonDefaults.MinHeight.value,
                         "$label is cut off or squeezed: $bounds, in the dialog $dialog"
                     )
+                }
+            }
+        }
+    }
+
+    // With less room than the buttons need, all of the dialog scrolls: the field the name is typed
+    // in stays in sight, and the buttons are under it, whole, for the user to scroll to
+    @Test
+    fun theNewFolderDialogScrollsToItsButtonsOnAPhoneOnItsSide() = runBlocking {
+        EditorTestApp().use { app ->
+            TestScene {
+                Box(Modifier.then(PhoneOnItsSide)) {
+                    App(AppConfiguration(800.dp, 600.dp))
+                }
+            }.use { screen ->
+                val ok = getString(Res.string.dialog_box_confirm_button)
+                val cancel = getString(Res.string.dialog_box_dismiss_button)
+                val folderName = getString(Res.string.dialog_box_hint_folder_name)
+                val field: (SemanticsNode) -> Boolean = {
+                    it.config.getOrNull(SemanticsProperties.EditableText) != null &&
+                        it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == folderName } == true
+                }
+                app.showNewFolderDialog(screen)
+
+                val dialog = screen.fullBoundsOf { node -> node.children.any(button(ok)) }!!
+                assertTrue(
+                    dialog.height <= 600 - PhoneOnItsSide.statusBarHeight - PhoneOnItsSide.keyboardHeight,
+                    "The dialog is taller than the room the keyboard leaves: $dialog"
+                )
+
+                // The user types the name: the field has the focus
+                screen.requestFocus(field)
+                app.showTheAnimationsToTheEnd(screen)
+                val fieldShown = screen.boundsOf(field)!!
+                assertTrue(
+                    fieldShown.height > 0 && fieldShown == screen.fullBoundsOf(field),
+                    "The field is out of sight or cut off: $fieldShown of ${screen.fullBoundsOf(field)}"
+                )
+
+                screen.scrollBy(button(cancel), 1_000f)
+                app.showTheAnimationsToTheEnd(screen)
+                listOf(ok, cancel).forEach { label ->
+                    val bounds = screen.fullBoundsOf(button(label))!!
+                    assertEquals(bounds, screen.boundsOf(button(label)), "$label is cut off, in the dialog $dialog")
+                    assertTrue(bounds.height >= ButtonDefaults.MinHeight.value, "$label is squeezed: $bounds")
                 }
             }
         }
