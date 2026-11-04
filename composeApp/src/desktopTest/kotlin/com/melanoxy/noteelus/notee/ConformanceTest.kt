@@ -40,8 +40,6 @@ private val STILL_TO_BUILD = setOf(
     66,
     // Inline
     73, 76, 77, 79, 80, 85, 89, 91,
-    // Fields
-    103,
     // Pre-v1 forms, not read
     179,
 )
@@ -80,8 +78,7 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Some of these do not exist yet: callouts and field warnings. The work that adds one
-// teaches shown() to show it so.
+// Callouts do not exist yet: the work that adds them teaches shown() to show them so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -591,7 +588,10 @@ class ConformanceTest {
         is CompositionItem.Banner -> "Banner[${getString(text)}]"
         is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
-        is CompositionItem.Variable -> with(uiState) { "Field[$editType '$label' $name=${value.shown()}]" }
+        is CompositionItem.Variable -> with(uiState) {
+            "Field[$editType '$label' $name=${value.shown()}" +
+                warnings.map { " ⚠" + getString(it.text, *it.args.toTypedArray()) }.joinToString("") + "]"
+        }
         is CompositionItem.Graph -> with(uiState) {
             val colors = graphItems.map { it.color }.distinct()
             val series = graphItems.map { series ->

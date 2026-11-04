@@ -109,6 +109,7 @@
     <string name="composition_error_field_without_value">this field needs {name=value}</string>
     <string name="composition_hint_unknown_component">unknown Notee component (newer version?)</string>
     <string name="composition_banner_newer_version">This note uses a newer version of Noteelus</string>
+    <string name="composition_warning_word_ignored">%1$s ignored: write "%2$s"</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
 
 <!-- GRAPH CHIPS -->
