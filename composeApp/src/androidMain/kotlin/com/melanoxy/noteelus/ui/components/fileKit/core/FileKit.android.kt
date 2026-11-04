@@ -88,6 +88,9 @@ actual object FileKit {
                     launcher.launch(request)
                 }
 
+                // Every type, whatever the extensions: a document provider may give a .md file any
+                // MIME type, and an older Android may not know md at all. The caller keeps the
+                // extensions it wants
                 is PickerType.File -> {
                     when (mode) {
                         is PickerMode.Single -> {
@@ -96,7 +99,7 @@ actual object FileKit {
                                 val result = uri?.let { listOf(PlatformFile(it, context)) }
                                 continuation.resume(result)
                             }
-                            launcher.launch(getMimeTypes(type.extensions))
+                            launcher.launch(arrayOf("*/*"))
                         }
 
                         is PickerMode.Multiple -> {
@@ -107,7 +110,7 @@ actual object FileKit {
                                 val result = uris.map { PlatformFile(it, context) }
                                 continuation.resume(result)
                             }
-                            launcher.launch(getMimeTypes(type.extensions))
+                            launcher.launch(arrayOf("*/*"))
                         }
                     }
                 }
@@ -193,16 +196,6 @@ actual object FileKit {
     }
 
     actual suspend fun isSaveFileWithoutBytesSupported(): Boolean = true
-
-    private fun getMimeTypes(fileExtensions: List<String>?): Array<String> {
-        val mimeTypeMap = MimeTypeMap.getSingleton()
-        return fileExtensions
-            ?.takeIf { it.isNotEmpty() }
-            ?.mapNotNull { mimeTypeMap.getMimeTypeFromExtension(it) }
-            ?.toTypedArray()
-            ?.ifEmpty { arrayOf("*/*") }
-            ?: arrayOf("*/*")
-    }
 
     private fun getMimeType(fileExtension: String): String {
         val mimeTypeMap = MimeTypeMap.getSingleton()
