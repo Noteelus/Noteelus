@@ -28,8 +28,11 @@ class InMemoryFileStorageManager : FileStorageManager {
 
     override suspend fun fileExists(filePath: String): Boolean = files.containsKey(filePath)
 
+    // Kept as entries for the tests that count them, and as a file where the real ones write it
     override fun appendToCrashLog(entry: String) {
         crashLogFailure?.let { throw it }
         crashLog += entry
+        val path = "${getStoragePath()}/$CRASH_LOG_FILE_NAME"
+        files[path] = (files[path] ?: ByteArray(0)) + entry.encodeToByteArray()
     }
 }
