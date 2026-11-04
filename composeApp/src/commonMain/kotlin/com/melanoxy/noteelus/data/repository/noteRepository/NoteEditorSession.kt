@@ -325,7 +325,7 @@ class NoteEditorSession(
 
     private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
         if (folderId == null) return emptyList()
-        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

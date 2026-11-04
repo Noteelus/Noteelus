@@ -31,7 +31,7 @@ class NoteRepositorySoftDeleteTest {
     private val noteDao = database.noteDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val repository =
-        NoteRepositoryImp(folderDao, noteDao, database.hookDao(), applicationScope)
+        NoteRepositoryImp(folderDao, noteDao, applicationScope)
 
     @AfterTest
     fun closeDatabase() {
@@ -73,7 +73,7 @@ class NoteRepositorySoftDeleteTest {
     }
 
     private suspend fun noteIdsOf(folderId: Long): List<Long> {
-        return repository.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity.id }
+        return repository.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.id }
     }
 
     @Test
@@ -237,7 +237,7 @@ class NoteRepositorySoftDeleteTest {
         val listWithoutTheNote = async {
             repository.getNotesAssociatedWithAFolderFlow(folderId)
                 .onEach { listIsOpen.complete(Unit) }
-                .first { notes -> notes.none { it.noteEntity.id == noteId } }
+                .first { notes -> notes.none { it.id == noteId } }
         }
         listIsOpen.await()
 

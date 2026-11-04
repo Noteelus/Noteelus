@@ -41,4 +41,10 @@ data class NoteEntity(
     val updatedInstant: Instant = Clock.System.now(),
     val uuid: String = Uuid.random().toString(), // identifies the note across devices, ids stay local
     val deletedAt: Instant? = null,
+    // On this device only, like the whole database: neither goes to Drive, and neither changes
+    // updatedInstant, which sync reads as an edit. The defaults are those of the migration to v3
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0, // the manual order in its folder
+    @ColumnInfo(defaultValue = "0")
+    val isFavorite: Boolean = false,
 )

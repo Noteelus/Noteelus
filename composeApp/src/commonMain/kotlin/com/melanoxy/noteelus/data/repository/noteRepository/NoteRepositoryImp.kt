@@ -1,11 +1,9 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.HookDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -23,7 +21,6 @@ internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
-    private val hookDao: HookDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
 ) : NoteRepository {
@@ -117,16 +114,11 @@ class NoteRepositoryImp(
         noteEditorSession.deleteNote(noteId)
     }
 
-    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> {
+    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> {
         return noteDao.getNotesAssociatedWithAFolderFlow(folderId)
     }
 
     override fun getNoteById(noteId: Long): Flow<NoteEntity?> {
         return noteDao.getNoteById(noteId)
     }
-
-
-    // ---- HOOK ----
-
-
 }

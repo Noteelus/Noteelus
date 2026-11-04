@@ -5,8 +5,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -159,7 +159,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val editorTheme = noteRepository.provideEditorThemeForNote()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> =
+    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
         noteEditorSession.editorStateFlow
             .map { it.folderId }
             .distinctUntilChanged()
@@ -171,9 +171,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
                             old.zip(new).all { (oldNote, newNote) ->
                                 // noteEntity.content for example will not trigger the StateFlow
-                                oldNote.noteEntity.id == newNote.noteEntity.id &&
-                                oldNote.noteEntity.title == newNote.noteEntity.title &&
-                                oldNote.noteEntity.folderId == newNote.noteEntity.folderId
+                                oldNote.id == newNote.id &&
+                                oldNote.title == newNote.title &&
+                                oldNote.folderId == newNote.folderId
                             }
                         }
                 } else {
@@ -310,10 +310,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
             notesInCurrentFolder.mapIndexed { index, note ->
                 NoteTabStateItem(
                     index = index,
-                    noteId = note.noteEntity.id,
-                    title = note.noteEntity.title,
+                    noteId = note.id,
+                    title = note.title,
                     selected = if (selectedNoteId != null) {
-                        selectedNoteId == note.noteEntity.id
+                        selectedNoteId == note.id
                     } else {
                         index == (notesInCurrentFolder.size - 1)
                     }

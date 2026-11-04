@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
@@ -23,7 +22,7 @@ class DownloadTest {
 
     // What the repository reads as the notes of a folder, for a test to change
     @Volatile
-    private var notesOfAFolder: (List<NoteWithHooksEntity>) -> List<NoteWithHooksEntity> = { it }
+    private var notesOfAFolder: (List<NoteEntity>) -> List<NoteEntity> = { it }
     private val app = EditorTestApp(
         autosaveDebounceMillis = 60_000, // only a flush writes the text
         repositoryNoteDao = { noteDao ->
@@ -192,7 +191,7 @@ class DownloadTest {
         app.ui { app.clickNote(folder, notes.single()) }
         app.waitForEditorText("texte")
         notesOfAFolder = {
-            (1..65_536).map { NoteWithHooksEntity(NoteEntity(folderId = folder.id, title = "Note $it", content = ""), emptyList()) }
+            (1..65_536).map { NoteEntity(folderId = folder.id, title = "Note $it", content = "") }
         }
 
         click(ActionBarAction.DownloadCurrentFolder)

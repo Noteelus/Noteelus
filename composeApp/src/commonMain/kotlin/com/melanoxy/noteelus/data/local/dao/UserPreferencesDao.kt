@@ -13,7 +13,8 @@ interface UserPreferencesDao {
     @Upsert // update or insert
     suspend fun upsert(userPreferencesEntity : UserPreferencesEntity) : Long
 
-    @Query("SELECT * FROM $USER_PREFERENCES_TABLE_NAME LIMIT 1")
+    // The first row: a second one, inserted by a race at the first launch, is never read
+    @Query("SELECT * FROM $USER_PREFERENCES_TABLE_NAME ORDER BY id LIMIT 1")
     fun getUserPreferences() : Flow<UserPreferencesEntity?>
 
 }

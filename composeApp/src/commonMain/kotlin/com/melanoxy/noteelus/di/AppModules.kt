@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.di
 
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.melanoxy.noteelus.data.local.database.MIGRATION_2_3
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
@@ -53,6 +54,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
             dropAllTables = true,
             1
         )
+        .addMigrations(MIGRATION_2_3)
         .build()
 }
 
@@ -63,7 +65,6 @@ val databaseModule = module {
     single { get<NoteeDatabase>().userPreferencesDao() }
     single { get<NoteeDatabase>().folderDao() }
     single { get<NoteeDatabase>().noteDao() }
-    single { get<NoteeDatabase>().hookDao() }
     single { get<NoteeDatabase>().documentFileDao() }
 }
 
@@ -82,7 +83,7 @@ val repositoryModule = module {
     single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get()) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
 }
 

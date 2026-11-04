@@ -2,11 +2,9 @@ package com.melanoxy.noteelus.data.local.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
-import androidx.room3.Transaction
 import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,9 +20,9 @@ interface NoteDao {
     @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun softDelete(noteId: Long, deletedInstant: Long)
 
-    @Transaction
-    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL")
-    fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteWithHooksEntity>>
+    // In their manual order. The id parts rows that share a position, as rows written by hand can
+    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL ORDER BY position, id")
+    fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteEntity>>
 
     // A late autosave must not touch a deleted note, sync would read it as an edit
     @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")

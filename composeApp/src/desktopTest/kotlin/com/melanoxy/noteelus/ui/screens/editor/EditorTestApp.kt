@@ -162,7 +162,6 @@ class EditorTestApp(
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
-        database.hookDao(),
         applicationScope,
         autosaveDebounceMillis
     )
@@ -260,7 +259,7 @@ class EditorTestApp(
 
     suspend fun liveNotes(): List<NoteEntity> {
         return folderDao.getAllFoldersFlow().first().flatMap { folder ->
-            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().map { it.noteEntity }
+            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
         }
     }
 
@@ -287,7 +286,7 @@ class EditorTestApp(
             noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
         }
         val folder = folderDao.getFolderById(folderId).first()!!
-        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     suspend fun addNoteToFolder(folderId: Long, title: String, content: String) {

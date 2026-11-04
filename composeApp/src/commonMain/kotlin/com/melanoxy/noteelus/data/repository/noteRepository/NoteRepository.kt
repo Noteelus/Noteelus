@@ -2,7 +2,6 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
@@ -27,8 +26,7 @@ interface NoteRepository {
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
-    fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>>
+    fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
-    // ---- HOOK ----
 
 }

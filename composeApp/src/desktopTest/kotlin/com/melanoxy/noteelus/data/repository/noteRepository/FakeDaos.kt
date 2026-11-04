@@ -4,7 +4,6 @@ import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -42,11 +41,8 @@ class FakeNoteDao : NoteDao {
         replace(noteId) { it.copy(deletedAt = Instant.fromEpochMilliseconds(deletedInstant)) }
     }
 
-    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> = flow {
-        emit(
-            notes.filter { it.folderId == folderId && it.deletedAt == null }
-                .map { NoteWithHooksEntity(it, emptyList()) }
-        )
+    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.folderId == folderId && it.deletedAt == null })
     }
 
     override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {

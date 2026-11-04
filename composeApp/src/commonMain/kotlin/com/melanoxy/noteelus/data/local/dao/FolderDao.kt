@@ -16,7 +16,8 @@ interface FolderDao {
     @Upsert // update or insert
     suspend fun upsert(folderEntity : FolderEntity) : Long
 
-    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL")
+    // In their manual order, see NoteDao.getNotesAssociatedWithAFolderFlow
+    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL ORDER BY position, id")
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
 
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
