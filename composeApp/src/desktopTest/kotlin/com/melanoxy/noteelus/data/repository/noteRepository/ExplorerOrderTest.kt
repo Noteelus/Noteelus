@@ -157,17 +157,23 @@ class ExplorerOrderTest {
     }
 
     @Test
-    fun aDeletedNoteIsNoNeighbour() = runTest {
+    fun aDeletedRowIsNoNeighbour() = runTest {
         val folderId = folder("Folder")
         note(folderId, "a")
         val b = note(folderId, "b")
         val c = note(folderId, "c")
+        val deletedFolder = folder("Deleted")
+        val last = folder("Last")
         repository.deleteNote(b)
+        repository.deleteFolder(deletedFolder)
 
         assertTrue(repository.moveNote(c, MoveDirection.Up))
+        assertTrue(repository.moveFolder(last, MoveDirection.Up))
 
         assertEquals(listOf("c", "a"), noteTitles(folderId))
+        assertEquals(listOf("Last", "Folder"), folderNames())
         assertFalse(repository.moveNote(b, MoveDirection.Up), "a deleted note does not move")
+        assertFalse(repository.moveFolder(deletedFolder, MoveDirection.Up), "a deleted folder does not move")
     }
 
     // Order and favourites are this device's own: sync reads a new updatedInstant as an edit
