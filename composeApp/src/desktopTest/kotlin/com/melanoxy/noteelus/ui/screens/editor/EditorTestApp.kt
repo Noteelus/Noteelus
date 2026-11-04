@@ -175,6 +175,7 @@ class EditorTestApp(
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
+    val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
 
     init {
         startKoin {
@@ -190,7 +191,7 @@ class EditorTestApp(
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
-                single<UserPreferencesRepository> { UserPreferencesRepositoryImp(database.userPreferencesDao()) }
+                single<UserPreferencesRepository> { userPreferencesRepository }
                 viewModel { EditorViewModel() }
                 viewModel { SharedComponentViewModel() }
                 viewModel { CompositionViewModel() }

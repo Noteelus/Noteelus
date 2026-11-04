@@ -239,6 +239,77 @@ class NoteEditorSessionTest {
         assertEquals("first, edited", noteDao.note(first).content)
     }
 
+    // ---- REOPEN AT LAUNCH ----
+
+    @Test
+    fun aLaunchReopensTheNote() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        createNote(folderId, "first")
+        val last = createNote(folderId, "last")
+
+        session.reopenAtLaunch(last)
+
+        assertEquals(last, session.state.noteId)
+        assertEquals(folderId, session.state.folderId)
+        assertEquals("last", session.text)
+    }
+
+    @Test
+    fun aDeletedNoteIsNotReopened() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val last = createNote(folderId, "last")
+        noteDao.softDelete(last, 1)
+
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertNull(session.state.folderId)
+        assertEquals("", session.text)
+    }
+
+    // The user was quicker than the database: what he opened stays
+    @Test
+    fun aNoteOpenedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val clicked = createNote(folderId, "clicked")
+        val last = createNote(folderId, "last")
+
+        session.openNote(clicked)
+        session.reopenAtLaunch(last)
+
+        assertEquals(clicked, session.state.noteId)
+        assertEquals("clicked", session.text)
+    }
+
+    // An empty folder opens on a draft, which stays too
+    @Test
+    fun aFolderSelectedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val emptyFolderId = createFolder("Empty")
+        val last = createNote(createFolder(), "last")
+
+        session.selectFolder(emptyFolderId)
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertEquals(emptyFolderId, session.state.folderId)
+    }
+
+    @Test
+    fun aDraftTypedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val last = createNote(createFolder(), "last")
+
+        session.type("typed at once")
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertEquals("typed at once", session.text)
+    }
+
     // ---- FOLDER ----
 
     @Test
