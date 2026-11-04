@@ -16,7 +16,7 @@ sealed class NoteeSpan {
     // **bold**
     data class Bold(override val start: Int, override val end: Int) : NoteeSpan()
 
-    // *italic* or _italic_
+    // *italic*
     data class Italic(override val start: Int, override val end: Int) : NoteeSpan()
 
     // ~~strike~~
@@ -111,7 +111,7 @@ private class NoteeInlineParser(private val text: String) {
     private fun readMarkAt(index: Int, to: Int, canLink: Boolean): Int? = if (depth >= MAX_DEPTH) null else when (text[index]) {
         '-' -> readArrow(index, to)
         '`' -> readCode(index, to)
-        '*', '_', '~' -> readEmphasis(index, to, canLink)
+        '*', '~' -> readEmphasis(index, to, canLink)
         '<' -> readColor(index, to, canLink)
         '[' -> if (canLink) readLink(index, to) else null
         'h', 'H' -> if (canLink) readAddress(index, to) else null
@@ -190,7 +190,7 @@ private class NoteeInlineParser(private val text: String) {
 
     // ---- BOLD, ITALIC, STRIKE ----
 
-    // **bold**, *italic*, _italic_ and ~~strike~~, with what they hold, once pairEmphasis has paired
+    // **bold**, *italic* and ~~strike~~, with what they hold, once pairEmphasis has paired
     // them. A mark it left alone, or whose pair is not in what is being read, is shown as typed
     private fun readEmphasis(index: Int, to: Int, canLink: Boolean): Int {
         val mark = text[index]
@@ -224,7 +224,7 @@ private class NoteeInlineParser(private val text: String) {
                     val run = runLength(at, to)
                     at = codeEnd(at, run, to) ?: (at + run)
                 }
-                '*', '_', '~' -> {
+                '*', '~' -> {
                     val run = runLength(at, to)
                     pairRun(at, run, from, to, open)
                     at += run
@@ -236,12 +236,12 @@ private class NoteeInlineParser(private val text: String) {
 
     // Pairs the run of marks at at with the ones still open, or leaves it open. A mark opens before a
     // character that is not a space and not just after a letter or a digit, and closes the other way
-    // round: 2*3*4 and name_of_variable stay as typed
+    // round: 2*3*4 stays as typed. A _ is no mark, so that name_of_variable stays as typed too
     private fun pairRun(at: Int, run: Int, from: Int, to: Int, open: MutableMap<String, MutableList<Int>>) {
         val mark = text[at]
         val kinds = when {
             mark == '*' && run == 3 -> listOf("**", "*") // *** opens as ** with a * inside it
-            mark == '*' && run <= 2 || mark == '_' && run == 1 || mark == '~' && run == 2 -> listOf(text.substring(at, at + run))
+            mark == '*' && run <= 2 || mark == '~' && run == 2 -> listOf(text.substring(at, at + run))
             else -> return
         }
         val closes = at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
