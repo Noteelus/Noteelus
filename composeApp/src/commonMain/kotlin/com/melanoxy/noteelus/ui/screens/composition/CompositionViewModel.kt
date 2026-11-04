@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
 import com.melanoxy.noteelus.notee.noteeTagEnd
@@ -66,6 +67,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.StringResource
@@ -212,7 +214,8 @@ class CompositionViewModel(
                     is NoteeBlock.Code -> noteeGraphKindOf(block.language)?.let { kind ->
                         CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block))
                     } ?: CompositionItem.Code(
-                        key = key, language = block.language, code = coloredCode(block.language, block.code)
+                        key = key, language = block.language, code = coloredCode(block.language, block.code),
+                        hint = Res.string.composition_hint_unknown_component.takeIf { isUnknownNoteeComponent(block.language) }
                     )
 
                     is NoteeBlock.UnclosedFence -> CompositionItem.Error(

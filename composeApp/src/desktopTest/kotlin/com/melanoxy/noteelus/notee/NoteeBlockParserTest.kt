@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.notee
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -485,6 +486,23 @@ class NoteeBlockParserTest {
         assertParts("```Graph-Bar Dépenses du Mois {2026}\nx: [1]\n```", "code graph-bar «Dépenses du Mois {2026}» 'x: [1]'")
         assertParts("```kotlin \u00A0 a  b \t\nx\n```", "code kotlin «a  b» 'x'")
         assertParts("```graph T\r\nx\r\n```\r\n", "code graph «T» 'x'", "blank")
+    }
+
+    // graph-, api-, data- and form- are kept for the components of Notee, so that a code block never
+    // becomes one later
+    @Test
+    fun aFenceWordUnderARootOfNoteeIsAnUnknownComponent() {
+        listOf("data-csv", "data", "form", "form-x", "api-x", "graph-xy", "graph-").forEach {
+            assertTrue(isUnknownNoteeComponent(it), it)
+        }
+    }
+
+    // The ones of Notee 1 are known, drawn or not yet
+    @Test
+    fun aFenceWordOfNoteeOrOfCodeIsNoUnknownComponent() {
+        listOf("graph", "graph-line", "graph-bar", "graph-pie", "api", "graphql", "database", "forms", "kotlin", "").forEach {
+            assertFalse(isUnknownNoteeComponent(it), it)
+        }
     }
 
     @Test

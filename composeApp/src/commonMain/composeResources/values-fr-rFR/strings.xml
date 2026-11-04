@@ -94,6 +94,7 @@
     <string name="composition_error_unclosed_tag">Il manque la } qui ferme ce tag</string>
     <string name="composition_error_unclosed_fence">bloc ``` jamais fermé</string>
     <string name="composition_error_unreadable_variable">Ce champ attend "Libellé"; nom = valeur</string>
+    <string name="composition_hint_unknown_component">composant Notee inconnu (version plus récente ?)</string>
 
     <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>

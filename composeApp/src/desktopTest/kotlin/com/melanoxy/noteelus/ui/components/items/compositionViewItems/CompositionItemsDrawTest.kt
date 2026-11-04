@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
+import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.thread
@@ -404,6 +405,15 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("a code block") { NoteeCode(code = AnnotatedString(code)) }
 
         assertEquals(listOf(code), texts)
+    }
+
+    @Test
+    fun aCodeBlockIsDrawnWithItsHint() {
+        val texts = assertDraws("a code block with a hint") {
+            NoteeCode(code = AnnotatedString("a,b"), hint = Res.string.composition_hint_unknown_component)
+        }
+
+        assertEquals(listOf("a,b", runBlocking { getString(Res.string.composition_hint_unknown_component) }), texts)
     }
 
     @Test

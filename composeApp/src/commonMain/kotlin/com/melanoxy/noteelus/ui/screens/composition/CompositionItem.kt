@@ -47,11 +47,13 @@ sealed class CompositionItem {
         val uiState: NoteeVariableUiState
     ) : CompositionItem ()
 
-    // A ``` block: language is the word after the opening ```, empty when there is none
+    // A ``` block: language is the word after the opening ```, empty when there is none. The hint
+    // says what it may be when the note is not only code to it
     data class Code(
         override val key: String,
         val language: String,
-        val code: AnnotatedString
+        val code: AnnotatedString,
+        val hint: StringResource? = null
     ) : CompositionItem ()
 
     // A part of the note that could not be shown: its text as typed, and why in a few words

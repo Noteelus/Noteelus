@@ -26,6 +26,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -61,7 +62,7 @@ class RenderedPaneTest {
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value"
             }
-            is CompositionItem.Code -> "code ${item.language} '${item.code.text}'"
+            is CompositionItem.Code -> "code ${item.language} '${item.code.text}'" + (item.hint?.let { " ${it.key}" } ?: "")
             is CompositionItem.ItemList -> "list " + item.uiState.items.joinToString(" | ") {
                 val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
                 "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
@@ -214,6 +215,34 @@ class RenderedPaneTest {
             "code graph-pie 'y: [1, 2]'",
             "title BIG_TITLE 'End'",
         )
+    }
+
+    // A fence word under a root Notee keeps for itself names a component of a newer version, unless
+    // it is one of Notee 1 that is not drawn yet
+    @Test
+    fun aFenceOfAnUnknownComponentIsCodeWithAHint() = runBlocking {
+        openNote(
+            "```data-csv\na,b\n```\n```Form\nx\n```\n```graph-xy T\nx\n```\n```graph-pie P\ny: [1]\n```\n" +
+                "```api\nGET x\n```\n```graphql\n{ a }\n```\n# End"
+        )
+
+        assertPaneShows(
+            "code data-csv 'a,b' composition_hint_unknown_component",
+            "code form 'x' composition_hint_unknown_component",
+            "code graph-xy 'x' composition_hint_unknown_component",
+            "code graph-pie 'y: [1]'",
+            "code api 'GET x'",
+            "code graphql '{ a }'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    @Test
+    fun theHintOfAnUnknownComponentReadsInEnglishAndInFrench() = runBlocking {
+        val hint = Res.string.composition_hint_unknown_component
+
+        assertEquals("unknown Notee component (newer version?)", reasonIn(Locale.ENGLISH, hint))
+        assertEquals("composant Notee inconnu (version plus récente ?)", reasonIn(Locale.FRANCE, hint))
     }
 
     // Never an error line in place of the graph, nor a graph of its title alone: the box of the graph
