@@ -56,6 +56,12 @@ sealed class CompositionItem {
         val hint: StringResource? = null
     ) : CompositionItem ()
 
+    // A line across the top of the pane, as the one of a note written for a newer version of Notee
+    data class Banner(
+        override val key: String,
+        val text: StringResource
+    ) : CompositionItem ()
+
     // A part of a newer version of Notee, as a ::name line this app does not know: its text as
     // typed, in grey, with the hint it may have and what the hint names
     data class Unknown(

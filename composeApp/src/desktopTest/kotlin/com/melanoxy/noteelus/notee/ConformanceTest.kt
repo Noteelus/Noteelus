@@ -34,8 +34,6 @@ import kotlin.time.measureTime
 // The M1 tests that do not hold yet. Whoever makes one hold takes it out of this list: the test
 // fails when a test outside the list fails, and when a test in the list holds
 private val STILL_TO_BUILD = setOf(
-    // Blocks
-    38, 39,
     // Quotes and callouts
     55, 56, 57,
     // Lists
@@ -82,7 +80,7 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Some of these do not exist yet: callouts, banners and field warnings. The work that adds one
+// Some of these do not exist yet: callouts and field warnings. The work that adds one
 // teaches shown() to show it so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
@@ -590,6 +588,7 @@ class ConformanceTest {
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"
         } + "]"
         is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
+        is CompositionItem.Banner -> "Banner[${getString(text)}]"
         is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
         is CompositionItem.Variable -> with(uiState) { "Field[$editType '$label' $name=${value.shown()}]" }
