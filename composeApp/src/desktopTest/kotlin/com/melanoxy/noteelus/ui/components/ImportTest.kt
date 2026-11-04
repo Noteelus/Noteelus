@@ -1,13 +1,18 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.createTempDirectory
@@ -19,7 +24,20 @@ import kotlin.test.assertEquals
 // Importer, from the click to the notes in the database and the tab that opens
 class ImportTest {
 
-    private val app = EditorTestApp(autosaveDebounceMillis = 60_000) // only a save the import makes writes the text
+    // Called before each note the repository inserts, for a test to hold one there
+    @Volatile
+    private var beforeInsert: suspend (NoteEntity) -> Unit = {}
+    private val app = EditorTestApp(
+        autosaveDebounceMillis = 60_000, // only a save the import makes writes the text
+        repositoryNoteDao = { noteDao ->
+            object : NoteDao by noteDao {
+                override suspend fun upsert(noteEntity: NoteEntity): Long {
+                    beforeInsert(noteEntity)
+                    return noteDao.upsert(noteEntity)
+                }
+            }
+        },
+    )
     private val files = createTempDirectory().toFile() // the files the dialog gives
     private val realLocale = Locale.getDefault()
     private val realDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -294,6 +312,34 @@ class ImportTest {
         waitForSnackbar("Notes importées : 1")
         assertEquals("déjà là, et plus", app.databaseText(note.id))
         app.waitForEditorText("plan")
+    }
+
+    // A save of the draft is being written when the import comes: in the session's order, the
+    // import waits for it and finds a note, which it does not save a second time
+    @Test
+    fun anImportWaitsForTheSaveBeingWritten() = runBlocking {
+        val folder = openEmptyFolder()
+        val draftInserts = Channel<Unit>(Channel.UNLIMITED)
+        val draftWritten = CompletableDeferred<Unit>()
+        beforeInsert = { note ->
+            if (note.content == "brouillon") {
+                draftInserts.send(Unit)
+                draftWritten.await()
+            }
+        }
+        app.type("brouillon")
+        val save = launch(Dispatchers.Default) { app.noteRepository.noteEditorSession.flush() }
+        draftInserts.receive() // the save holds in the draft's insert
+        pick(file("Plan.md", "plan"))
+
+        clickImport()
+
+        // Out of the order, the import would save the draft too, and get held there as well
+        withTimeoutOrNull(1_000) { draftInserts.receive() }
+        draftWritten.complete(Unit)
+        save.join()
+        waitForSnackbar("Notes importées : 1")
+        assertEquals(listOf("Notee 1" to "brouillon", "Plan" to "plan"), notesOf(folder))
     }
 
     @Test
