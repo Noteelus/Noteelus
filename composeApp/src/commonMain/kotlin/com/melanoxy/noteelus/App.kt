@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -88,13 +87,7 @@ fun App(
             observeEvent(noteeEvent, coroutineScope)
         }
 
-        // ---- SYSTEM DARK MODE OR LIGHT MODE ? ----
-        val isSystemOnDarkMode = isSystemInDarkTheme()
-        noteeManager.setIsPlatformInDarkMode(isSystemOnDarkMode)
-
-        NoteeTheme(
-            darkTheme = isSystemOnDarkMode
-        ) {
+        NoteeTheme {
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 

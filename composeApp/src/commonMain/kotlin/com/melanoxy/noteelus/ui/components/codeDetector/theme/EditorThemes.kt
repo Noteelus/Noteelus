@@ -37,23 +37,6 @@ class NoteeLightTheme : CodeTheme(
         nocode = RavenBlackColor,
     )
 )
-class NoteeDarkTheme : CodeTheme(
-    colors = SyntaxColors(
-        type = CoralOrangeColor,
-        keyword = SteelBlueColor,
-        literal = OceanTealColor,
-        comment = StormGrayColor,
-        string = ForestGreenColor,
-        punctuation = AquaGreenColor,
-        plain = SteelGrayColor,
-        tag = AmberGoldColor,
-        declaration = BlossomPinkColor,
-        source = TwilightPurpleColor,
-        attrName = RoyalPurpleColor,
-        attrValue = ElectricBlueColor,
-        nocode = SteelGrayColor,
-    )
-)
 class MonokaiTheme : CodeTheme(
     colors = SyntaxColors(
         type = Color(0xFFA7E22E),
