@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,10 @@ fun ResponsiveToolbar(
     modifier: Modifier = Modifier,
     items: List<ToolbarItem>,
     contentAlignment: Alignment = Alignment.Center,
-    responsiveToolbarStyle: ResponsiveToolbarStyle
+    responsiveToolbarStyle: ResponsiveToolbarStyle,
+    // False leaves the focus where it is on a click, the menus included: a text field that loses it
+    // drops its selection, and the keyboard of a phone would close
+    isFocusable: Boolean = true,
 ) {
 
     // State for dropdown menus
@@ -90,6 +94,7 @@ fun ResponsiveToolbar(
                     ToolbarIcon(
                         item = item,
                         responsiveToolbarStyle = responsiveToolbarStyle,
+                        isFocusable = isFocusable,
                         isExpanded = toolbarExpandedMenuIndex == index,
                         onExpandChange = { expanded ->
                             toolbarExpandedMenuIndex = if (expanded) index else null
@@ -103,7 +108,10 @@ fun ResponsiveToolbar(
                         modifier = Modifier.size(IconSize)
                     ) {
 
-                        IconButton(onClick = { showOverflowMenu = true }) {
+                        IconButton(
+                            modifier = Modifier.focusProperties { canFocus = isFocusable },
+                            onClick = { showOverflowMenu = true }
+                        ) {
                             Icon(
                                 Icons.Default.MoreVert,
                                 "More options",
@@ -114,6 +122,7 @@ fun ResponsiveToolbar(
                         ToolbarDropDownMenu(
                             isExpanded = showOverflowMenu,
                             onExpandChange = { showOverflowMenu = it },
+                            isFocusable = isFocusable,
                             toolbarItems = items.drop((maxItems - 1).coerceAtLeast(1)), // overflow items from the toolbar
                         )
 
@@ -139,6 +148,7 @@ fun ResponsiveToolbar(
                     items.forEachIndexed { index, item ->
                         ToolbarIcon(item = item,
                             responsiveToolbarStyle = responsiveToolbarStyle,
+                            isFocusable = isFocusable,
                             isExpanded = toolbarExpandedMenuIndex == index,
                             onExpandChange = { expanded ->
                                 toolbarExpandedMenuIndex = if (expanded) index else null
@@ -170,6 +180,7 @@ fun ResponsiveToolbar(
 private fun ToolbarIcon(
     item: ToolbarItem,
     responsiveToolbarStyle: ResponsiveToolbarStyle,
+    isFocusable: Boolean,
     isExpanded: Boolean,
     onExpandChange: (Boolean) -> Unit,
 ) {
@@ -184,6 +195,7 @@ private fun ToolbarIcon(
             responsiveToolbarStyle,
             interactionSource,
             isHovered,
+            isFocusable,
             isExpanded,
             onExpandChange
         )
@@ -199,6 +211,7 @@ private fun ToolbarIcon(
                 responsiveToolbarStyle,
                 interactionSource,
                 isHovered,
+                isFocusable,
                 isExpanded,
                 onExpandChange
             )
@@ -218,6 +231,7 @@ fun BoxedIcon(
     responsiveToolbarStyle: ResponsiveToolbarStyle,
     interactionSource: MutableInteractionSource,
     isHovered: Boolean,
+    isFocusable: Boolean,
     isExpanded: Boolean,
     onExpandChange: (Boolean) -> Unit
 ) {
@@ -232,7 +246,7 @@ fun BoxedIcon(
             .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
                 color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
                 shape = RoundedCornerShape(4.dp)
-            ).clickable(enabled = item.isEnabled) {
+            ).focusProperties { canFocus = isFocusable }.clickable(enabled = item.isEnabled) {
                 if (item.dropdownItems != null) {
                     onExpandChange(!isExpanded)
                 } else item.action?.invoke()
@@ -255,6 +269,7 @@ fun BoxedIcon(
                 isExpanded = isExpanded,
                 onExpandChange = onExpandChange,
                 directAccessToSubMenu = true,
+                isFocusable = isFocusable,
                 toolbarItems = listOf(item),
             )
 

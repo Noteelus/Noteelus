@@ -16,6 +16,25 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeEditorHint
 import com.melanoxy.noteelus.notee.NoteeEditorHintKind
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.insertField
+import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertLink
+import com.melanoxy.noteelus.notee.format.insertTableOrRow
+import com.melanoxy.noteelus.notee.format.setHeading
+import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.notee.format.toggleCheckbox
+import com.melanoxy.noteelus.notee.format.toggleCode
+import com.melanoxy.noteelus.notee.format.toggleDetailsSection
+import com.melanoxy.noteelus.notee.format.toggleHighlight
+import com.melanoxy.noteelus.notee.format.toggleItalic
+import com.melanoxy.noteelus.notee.format.toggleQuote
+import com.melanoxy.noteelus.notee.format.toggleStrikethrough
+import com.melanoxy.noteelus.notee.format.toggleTextColor
+import com.melanoxy.noteelus.notee.format.toggleUnderline
+import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeEditorHints
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
@@ -32,7 +51,6 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiStat
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -51,13 +69,16 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
@@ -104,11 +125,13 @@ import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
+import noteelus.composeapp.generated.resources.snackbar_toolbar_newer_version
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_checkbox
 import noteelus.composeapp.generated.resources.toolbar_code
 import noteelus.composeapp.generated.resources.toolbar_collapsed_section
+import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_color_blue
 import noteelus.composeapp.generated.resources.toolbar_color_green
 import noteelus.composeapp.generated.resources.toolbar_color_red
@@ -117,18 +140,26 @@ import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
 import noteelus.composeapp.generated.resources.toolbar_heading_normal
-import noteelus.composeapp.generated.resources.toolbar_highlight_color
+import noteelus.composeapp.generated.resources.toolbar_highlight
 import noteelus.composeapp.generated.resources.toolbar_italic
 import noteelus.composeapp.generated.resources.toolbar_join_file
+import noteelus.composeapp.generated.resources.toolbar_link
 import noteelus.composeapp.generated.resources.toolbar_media
 import noteelus.composeapp.generated.resources.toolbar_redo
 import noteelus.composeapp.generated.resources.toolbar_remove_syntax
+import noteelus.composeapp.generated.resources.toolbar_strikethrough
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_text_color
 import noteelus.composeapp.generated.resources.toolbar_text_size
 import noteelus.composeapp.generated.resources.toolbar_underline
 import noteelus.composeapp.generated.resources.toolbar_undo
+import noteelus.composeapp.generated.resources.toolbar_word_column_1
+import noteelus.composeapp.generated.resources.toolbar_word_column_2
+import noteelus.composeapp.generated.resources.toolbar_word_field_name
+import noteelus.composeapp.generated.resources.toolbar_word_label
+import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -359,6 +390,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) }
         ),
         ToolbarItem(
+            icon = ToolbarIconPack.Strikethrough,
+            labelResourceId = Res.string.toolbar_strikethrough,
+            action = { onToolbarItemAction(ToolbarItemAction.OnStrikethroughButtonClicked) }
+        ),
+        ToolbarItem(
             icon = ToolbarIconPack.Eraser,
             labelResourceId = Res.string.toolbar_remove_syntax,
             action = { onToolbarItemAction(ToolbarItemAction.OnRemoveSyntaxClicked) }
@@ -374,81 +410,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = PhoenixRedColor,
                     labelResourceId = Res.string.toolbar_color_red,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Red
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Red)) }
                 ),
                 DropDownItem(
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ForestGreenColor,
                     labelResourceId = Res.string.toolbar_color_green,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Green
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Green)) }
                 ),
                 DropDownItem(
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ElectricBlueColor,
                     labelResourceId = Res.string.toolbar_color_blue,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Blue
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Blue)) }
                 )
             )
         ),
+        // One colour, as Notee 1 writes it: :hl[…]
         ToolbarItem(
             icon = ToolbarIconPack.ColorSwatch,
-            labelResourceId = Res.string.toolbar_highlight_color,
-            dropdownItems = listOf(
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = PhoenixRedColor,
-                    labelResourceId = Res.string.toolbar_color_red,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Red
-                            )
-                        )
-                    }
-                ),
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = ForestGreenColor,
-                    labelResourceId = Res.string.toolbar_color_green,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Green
-                            )
-                        )
-                    }
-                ),
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = ElectricBlueColor,
-                    labelResourceId = Res.string.toolbar_color_blue,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Blue
-                            )
-                        )
-                    }
-                )
-            )
+            labelResourceId = Res.string.toolbar_highlight,
+            action = { onToolbarItemAction(ToolbarItemAction.OnHighlightTextButtonClicked) }
         ),
         ToolbarItem(
             isSpacer = true
@@ -512,6 +494,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
             icon = ToolbarIconPack.TableRow,
             labelResourceId = Res.string.toolbar_table,
             action = { onToolbarItemAction(ToolbarItemAction.OnTableButtonClicked) }
+        ),
+        ToolbarItem(
+            icon = ToolbarIconPack.Variable,
+            labelResourceId = Res.string.toolbar_field,
+            action = { onToolbarItemAction(ToolbarItemAction.OnFieldButtonClicked) }
+        ),
+        ToolbarItem(
+            icon = ToolbarIconPack.Link,
+            labelResourceId = Res.string.toolbar_link,
+            action = { onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked) }
         ),
         ToolbarItem(
             isSpacer = true
@@ -939,12 +931,73 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnRedoButtonClicked -> noteEditorSession.redo(editorStateFlow.value.bufferId)
 
+            ToolbarItemAction.OnBoldButtonClicked -> format { it.toggleBold() }
+            ToolbarItemAction.OnItalicButtonClicked -> format { it.toggleItalic() }
+            ToolbarItemAction.OnUnderlineButtonClicked -> format { it.toggleUnderline() }
+            ToolbarItemAction.OnStrikethroughButtonClicked -> format { it.toggleStrikethrough() }
+            is ToolbarItemAction.OnColorTextButtonClicked -> format { it.toggleTextColor(toolbarItemAction.color) }
+            ToolbarItemAction.OnHighlightTextButtonClicked -> format { it.toggleHighlight() }
+            ToolbarItemAction.OnRemoveSyntaxClicked -> format { it.clearFormatting() }
+
+            is ToolbarItemAction.OnHeadingButtonClicked -> format { it.setHeading(toolbarItemAction.level) }
+            ToolbarItemAction.OnBlockquoteButtonClicked -> format { it.toggleQuote() }
+            ToolbarItemAction.OnCheckBoxButtonClicked -> format { it.toggleCheckbox() }
+
+            ToolbarItemAction.OnCodeButtonClicked -> format { it.toggleCode() }
+            ToolbarItemAction.OnLinkButtonClicked -> format { it.insertLink() }
+            ToolbarItemAction.OnGraphButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
+            ToolbarItemAction.OnCollapsedSectionButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_title) { (title) -> toggleDetailsSection(title) }
+            ToolbarItemAction.OnTableButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2) { (column1, column2) ->
+                    insertTableOrRow(column1, column2)
+                }
+            ToolbarItemAction.OnFieldButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name) { (label, name) ->
+                    insertField(label, name)
+                }
+
             // Not built yet
-            else -> {
+            ToolbarItemAction.OnJoinFileButtonClicked -> {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
             }
         }
 
+    }
+
+    // A button of the toolbar: the formatting function takes the text of the open note
+    // and its selection, its result is one step that Annuler takes back, and the field shows the
+    // selection it gives. bufferId is the note the click was on: if another one has opened since,
+    // the session drops the edit. This runs on the main thread, where every key lands too, so the
+    // function sees the text that was checked
+    private fun format(
+        bufferId: Long = editorStateFlow.value.bufferId,
+        function: (TextAndSelection) -> TextAndSelection,
+    ) {
+        // What this app does not know of a newer Notee would be lost: the note is left as it is,
+        // and typing in it still works
+        if (isNoteeOfANewerVersion(editorStateFlow.value.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        noteEditorSession.edit(bufferId) { textFieldValue ->
+            val formatted = function(TextAndSelection(textFieldValue.text, textFieldValue.selection))
+            TextFieldValue(formatted.text, formatted.selection)
+        }
+    }
+
+    // The same for a button that writes words for the user to type over, as the Titre of a graph,
+    // in the language of the app. They are read first, for the note the click was on
+    private fun formatWithWords(
+        vararg words: StringResource,
+        function: TextAndSelection.(List<String>) -> TextAndSelection,
+    ) {
+        val bufferId = editorStateFlow.value.bufferId
+        viewModelScope.launch {
+            val texts = words.map { getString(it) }
+            format(bufferId) { it.function(texts) }
+        }
     }
 
     private fun triggerJoinFileDialogBox() {

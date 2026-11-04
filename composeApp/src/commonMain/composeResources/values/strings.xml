@@ -32,7 +32,7 @@
     <string name="toolbar_color_red">Red</string>
     <string name="toolbar_color_green">Green</string>
     <string name="toolbar_color_blue">Blue</string>
-    <string name="toolbar_highlight_color">Highlight Color</string>
+    <string name="toolbar_highlight">Highlight</string>
 
     <!-- Structure & Hierarchy -->
     <string name="toolbar_text_size">Text Size</string>
@@ -49,9 +49,18 @@
     <string name="toolbar_code">Code</string>
     <string name="toolbar_graph">Graph</string>
     <string name="toolbar_table">Table</string>
+    <string name="toolbar_field">Field</string>
+    <string name="toolbar_link">Link</string>
 
     <!-- Special Operations -->
     <string name="toolbar_join_file">File</string>
+
+    <!-- The words a button writes into the note, for the user to type over -->
+    <string name="toolbar_word_title">Title</string>
+    <string name="toolbar_word_label">Label</string>
+    <string name="toolbar_word_field_name">field</string>
+    <string name="toolbar_word_column_1">Column 1</string>
+    <string name="toolbar_word_column_2">Column 2</string>
 
 
 <!-- DIALOG BOX -->
@@ -100,6 +109,7 @@
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
     <string name="snackbar_join_file_failed">A file could not be added</string>
     <string name="snackbar_coming_soon">Coming soon</string>
+    <string name="snackbar_toolbar_newer_version">This note uses a newer version of Noteelus: the toolbar leaves it as it is</string>
     <string name="snackbar_note_downloaded">Note saved</string>
     <string name="snackbar_folder_downloaded">Folder saved</string>
     <string name="snackbar_folder_empty">This folder is empty</string>

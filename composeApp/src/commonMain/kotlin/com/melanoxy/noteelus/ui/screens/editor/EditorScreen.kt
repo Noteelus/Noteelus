@@ -130,10 +130,13 @@ fun EditorScreen(
         }
 
         // ---- TOOLBAR FOR EDITOR ----
+        // The buttons work on the note's selection and the user goes on typing after them: the
+        // note keeps the focus, and a phone keeps its keyboard as it was
         ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,
+            isFocusable = false,
         )
 
     }
