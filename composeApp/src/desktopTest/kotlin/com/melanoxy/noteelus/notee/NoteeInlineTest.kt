@@ -376,6 +376,15 @@ class NoteeInlineTest {
         assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
     }
 
+    // A \ before a punctuation mark shows the mark as typed, in the address of a link too: the link
+    // opens the mark without the \. A \ before anything else is a \
+    @Test
+    fun aBackslashInTheAddressOfALinkEscapesAsAnywhereElse() {
+        assertShows("[a](https://x.org/a\\_b)", "<link https://x.org/a_b>a</link>")
+        assertShows("[a](https://x.org/a\\)b)", "<link https://x.org/a)b>a</link>")
+        assertShows("[a](https://x.org/C:\\Users)", "<link https://x.org/C:%5CUsers>a</link>")
+    }
+
     // A space of Unicode that is no space to Notee is part of the address. The link writes it %xx, so
     // that desktop opens it
     @Test
