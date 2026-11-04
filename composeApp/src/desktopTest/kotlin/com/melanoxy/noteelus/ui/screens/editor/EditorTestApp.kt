@@ -41,6 +41,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.startKoin
@@ -59,6 +61,17 @@ class RecordingNoteeManager(
 
     val dialogs = CopyOnWriteArrayList<NoteeDialogBoxStateItem>()
     val snackbars = CopyOnWriteArrayList<NativeText>()
+
+    // App listens to the events once it is composed and started. The channel keeps none for it, so
+    // one sent before is lost: a test that shows one waits for this first. It is set on the main
+    // thread right before App waits for an event, so what a test does on it next comes after
+    @Volatile
+    var isListenedTo = false
+        private set
+
+    override val eventFlow = noteeManager.eventFlow
+        .onStart { isListenedTo = true }
+        .onCompletion { isListenedTo = false }
 
     override fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem) {
         dialogs += noteeDialogBoxStateItem

@@ -62,7 +62,7 @@ class DialogKeyboardTest {
                 fun button(label: String): (SemanticsNode) -> Boolean = {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
                 }
-                app.settle()
+                app.waitUntil("App listens to the events") { app.noteeManager.isListenedTo }
 
                 app.ui { app.sharedComponentViewModel.actionBarUiState.onActionClick(ActionBarAction.CreateNewFolder) }
                 app.waitUntil("the dialog is shown") { screen.boundsOf(button(cancel)) != null }
