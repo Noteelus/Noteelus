@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -23,9 +25,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.items.VerticalGrid
@@ -42,6 +47,8 @@ import org.jetbrains.compose.resources.stringResource
 private val ActionCellHeight = 56.dp
 private val ActionIconSize = 24.dp
 private val ActionLabelTextSize = 11.sp
+private val ActionLabelMinTextSize = 9.dp
+private val ActionLabelTextSizeStep = 0.25.sp
 
 // The action items of the phone drawer in a grid, one place for Android and iOS
 @Composable
@@ -115,6 +122,7 @@ private fun ActionCell(actionItem: ActionStateItem) {
 
         Text(
             text = shortLabel,
+            autoSize = ActionLabelAutoSize,
             color = DustyGrayColor,
             style = NoteeStyle().copy(
                 fontSize = ActionLabelTextSize,
@@ -126,6 +134,26 @@ private fun ActionCell(actionItem: ActionStateItem) {
             overflow = TextOverflow.Ellipsis
         )
 
+    }
+
+}
+
+// The label's size: 11 sp, or less when the label is too wide for its cell, down to 9 dp whatever
+// the system font size. A label too wide at 9 dp ends in an ellipsis. TextAutoSize.StepBased does
+// not do here: with an ellipsis it waits for isLineEllipsized, which Skia (iOS) never sets, it
+// breaks the word in lines instead
+private data object ActionLabelAutoSize : TextAutoSize {
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        val maxFontSize = ActionLabelTextSize.toPx()
+        val minFontSize = ActionLabelMinTextSize.toPx().coerceAtMost(maxFontSize)
+        var fontSize = maxFontSize
+        while (fontSize > minFontSize) {
+            val layout = performLayout(constraints, text, fontSize.toSp())
+            if (!layout.hasVisualOverflow && !layout.isLineEllipsized(layout.lineCount - 1)) break
+            fontSize -= ActionLabelTextSizeStep.toPx()
+        }
+        return fontSize.coerceAtLeast(minFontSize).toSp()
     }
 
 }
