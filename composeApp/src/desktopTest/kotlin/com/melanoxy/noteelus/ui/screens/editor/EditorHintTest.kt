@@ -1,7 +1,11 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
@@ -55,6 +59,31 @@ class EditorHintTest {
         assertHint(null)
 
         assertEquals(text, app.editorText)
+    }
+
+    // A key typed on the lines of a hint keeps it: it does not go while the hints of the new text
+    // are found and come back after, which would make the editor jump by a line at each key
+    @Test
+    fun aKeyTypedOnTheLinesOfAHintKeepsIt() = runBlocking {
+        openNote("| A | B |\n|---|---|---|\n\nfin")
+        app.select(TextRange(3))
+        assertHint("editor_hint_table_cell_counts[2, 3]")
+
+        // Every value the hint takes, collected as it is set, so that none is missed
+        val shownWhileTyping = mutableListOf<String?>()
+        val watching = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            app.editorViewModel.editorUiState.editorHintStateFlow.collect { hint -> shownWhileTyping += hint?.let { "${it.text.key}${it.args}" } }
+        }
+        repeat(3) { key ->
+            val typed = "| A" + "x".repeat(key + 1) + " | B |\n|---|---|---|\n\nfin"
+            val bufferId = app.noteRepository.noteEditorSession.editorStateFlow.value.bufferId
+            app.ui { app.editorViewModel.onEditorTextFieldValueChange(bufferId, TextFieldValue(typed, TextRange(4 + key))) }
+            app.waitForEditorText(typed)
+            app.settle()
+        }
+        watching.cancel()
+
+        assertEquals(listOf<String?>("editor_hint_table_cell_counts[2, 3]"), shownWhileTyping)
     }
 
     @Test

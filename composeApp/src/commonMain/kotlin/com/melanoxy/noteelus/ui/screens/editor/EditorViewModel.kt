@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -292,14 +293,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
             withContext(Dispatchers.Default) { HintsOfAText(editorState.bufferId, text, noteeEditorHints(text)) }
         }
 
-    // The hint of the lines the cursor is on, when it has one. None while the hints found are the
-    // ones of an older text: they would point at other lines
+    // The hint of the lines the cursor is on, when it has one. The hints found for an older text
+    // would point at other lines: until the ones of the text typed are found, the hint shown stays
+    // as it is, so that a key never takes it away to put it back a moment later and the editor does
+    // not jump by a line. None in another note
     private val editorHintStateFlow: StateFlow<EditorHintUiState?> =
-        combine(hintsOfTheTextFlow, editorStateFlow) { hints, editorState ->
-            val cursor = editorState.textFieldValue.selection.start
-            if (hints.bufferId != editorState.bufferId || hints.text != editorState.textFieldValue.text) return@combine null
-            hints.hints.firstOrNull { cursor in it.start..it.end }?.let { hint -> EditorHintUiState(hintTextOf(hint.kind), hint.args) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+        combine(hintsOfTheTextFlow, editorStateFlow) { hints, editorState -> hints to editorState }
+            .scan(null as EditorHintUiState?) { shown, (hints, editorState) ->
+                val cursor = editorState.textFieldValue.selection.start
+                when {
+                    hints.bufferId != editorState.bufferId -> null
+                    hints.text != editorState.textFieldValue.text -> shown
+                    else -> hints.hints.firstOrNull { cursor in it.start..it.end }?.let { hint -> EditorHintUiState(hintTextOf(hint.kind), hint.args) }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
