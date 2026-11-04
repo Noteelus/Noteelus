@@ -53,7 +53,7 @@ class SnackbarInsetsTest {
                 fun snackbar() = screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Replace failed" } == true
                 }
-                app.settle()
+                app.waitUntil("App listens to the events") { app.noteeManager.isListenedTo }
 
                 app.ui { app.noteeManager.triggerNoteeSnackBar(NativeText.StringText("Replace failed")) }
                 app.waitUntil("the snackbar is shown") { snackbar() != null }
