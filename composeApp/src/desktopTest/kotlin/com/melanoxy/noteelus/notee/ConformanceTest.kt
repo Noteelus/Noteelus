@@ -31,31 +31,41 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
-// The M1 tests that do not hold yet. Whoever makes one hold takes it out of this list: the test
-// fails when a test outside the list fails, and when a test in the list holds
+// The tests of the milestones built, M1 to M3, that do not hold yet. Whoever makes one hold takes
+// it out of this list: the test fails when a test outside the list fails, and when a test in the
+// list holds
 private val STILL_TO_BUILD = setOf<Int>()
+
+// The tests that M2 and M3 build; every other test built is one of M1
+private val M2_CASES = 21..29
+private val M3_CASES = IntRange.EMPTY
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
 private const val UNKNOWN_COMPONENT = "composant Notee inconnu (version plus récente ?)"
 private const val NEWER_VERSION = "Cette note utilise une version plus récente de Noteelus"
+private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 
 // The conformance tests of Notee 1: docs/notee1/conformance-v1.txt, one test per line, as section
 // 13 of docs/notee1/notee-syntax-v1.md lists them. A copy of the file is in the resources of the
 // tests, and line N of it is test N.
 //
-// Each test of M1 is written below as what the rendered pane shows for a note, in the few words of
-// shown(), or as what a field or a box writes into the note. The real ViewModels read each note
-// with the real block and inline parsers, as the app does. A test of a later milestone is listed
-// with that milestone, and is not run.
+// Each test of M1 to M3 is written below as what the rendered pane shows for a note, in the few
+// words of shown(), or as what a field or a box writes into the note. The real ViewModels read each
+// note with the real block and inline parsers, as the app does. A test of a later milestone is
+// listed with that milestone, and is not run.
 //
 // What the pane shows, one string per item:
 //   H1[…] H2[…] H3[…]                a title, by its size: H3 is the smallest, the one of levels 3 to 6
 //   HR                               a divider
 //   P[…]                             a paragraph
 //   Table[…]                         a table, shown as typed until M3
+//   Details(closed 'Titre')[… · …]   a :::details section, open or closed, its title, then the items
+//                                    inside it, apart by ·
+//   Frame(foo)[…]                    a ::: container of a newer version, Frame(foo|hint)[…] with its hint
 //   Text(kind)[…]                    another part shown as typed, by the kind of its key
 //   Q[…]                             a quote
 //   Callout(tip)[…]                  a callout of that type, Callout(note 'Plié')[…] with its title
@@ -88,7 +98,7 @@ class ConformanceTest {
 
     // ---- THE LIST ----
 
-    // A part of a test of M1, run on its own
+    // A part of a test of a milestone built, run on its own
     private class Check(val case: Int, val what: String, val run: suspend () -> Unit)
 
     private val checks = mutableListOf<Check>()
@@ -96,7 +106,7 @@ class ConformanceTest {
     // The tests of later milestones, with the milestone and the reason
     private val laterCases = mutableMapOf<Int, String>()
 
-    private val m1Cases get() = checks.map { it.case }.toSortedSet()
+    private val builtCases get() = checks.map { it.case }.toSortedSet()
 
     // The pane shows these items for this note
     private fun shows(case: Int, note: String, vararg expected: String) {
@@ -137,7 +147,7 @@ class ConformanceTest {
     // written is null
     private fun ticksBox(case: Int, note: String, written: String?) {
         checks += Check(case, "'${note.shown()}', its box ticked") {
-            val items = paneOf(note).filterIsInstance<CompositionItem.ItemList>().flatMap { it.uiState.items }
+            val items = paneOf(note).withTheItemsInside().filterIsInstance<CompositionItem.ItemList>().flatMap { it.uiState.items }
             val box = items.singleOrNull { it.isChecked != null } ?: fail("no box in ${paneOf(note).shownAll()}")
             app.ui { box.onCheckedChange(box.isChecked != true) }
             assertWritten(note, written)
@@ -182,7 +192,25 @@ class ConformanceTest {
         shows(19, "```graph-bar Dépenses {2026}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses {2026}')[c1(1,2)]")
         shows(19, "```graph-bar Dépenses {height=200}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses')[c1(1,2)]")
         shows(20, "```data-csv\na,b\n```", "Code(data-csv|$UNKNOWN_COMPONENT)[a,b]")
-        later(21..29, "M2: ::: containers")
+        shows(21, ":::details[Titre]\n\n- a\n\n:::\naprès", "Details(closed 'Titre')[List[0:- a]]", "P[après]")
+        shows(22, ":::details[Notes]\n- farine\n# Étapes", "Card[:::details[Notes]|:::details jamais fermé]", "List[0:- farine]", "H1[Étapes]")
+        shows(23, "::::details[Notes]\ntexte\n:::", "Card[::::details[Notes]|⋯jamais fermé]", "P[texte]", "Card[:::|$NOTHING_TO_CLOSE]")
+        shows(24, ":::var[Budget]{budget=80}\n# Dimanche", "Card[:::var[Budget]{budget=80}|⋯]", "H1[Dimanche]")
+        shows(25, "::::details[A]\n:::details[B]\nx\n:::\ny\n::::", "Details(closed 'A')[Details(closed 'B')[P[x]] · P[y]]")
+        shows(
+            26, ":::details[Code]\n```kotlin\nfun main() {}\n:::\n# Dimanche",
+            "Details(closed 'Code')[Card[```kotlin|$UNCLOSED_FENCE] · P[fun main() {}]]", "H1[Dimanche]"
+        )
+        shows(27, ":::details[Doc]\n```markdown\n:::\n```\n:::", "Details(closed 'Doc')[Code(markdown)[:::]]")
+        shows(28, "texte\n:::\nsuite", "P[texte]", "Card[:::|$NOTHING_TO_CLOSE]", "P[suite]")
+        // The 8 first open the ones after them, which are too deep, and none is closed
+        val openers = List(3_000) { ":::a" }.joinToString("\n")
+        shows(29, openers, *(List(8) { "Card[:::a|:::a jamais fermé]" } + List(2_992) { "Card[:::a|trop imbriqué]" }).toTypedArray())
+        times(29, "3000 lines ':::a' are read in under a second") {
+            val time = bestTimeOf { readAsThePaneDoes(openers) }
+            println("Test 29: 3000 lines ':::a' read in $time")
+            assertTrue(time < 1.seconds, "read in $time")
+        }
         // The type of the field, a number, comes with M4
         listOf("::var[Budget]{budget=80}", "::var[Budget] {budget=80}", "::var[Budget]{budget = 80}").forEach {
             shows(30, it, "Field[edit 'Budget' budget=80]")
@@ -379,9 +407,11 @@ class ConformanceTest {
             assertTrue(time < 50.milliseconds, "read in $time")
         }
         // The patterns of final.out and draft_timing.out, which are no longer kept, as 4.5 names
-        // them. The ones of ::: come with M2, and the one of ${ with M4
+        // them: never-closed fences and :::, pairs, mismatches, stray closers, nesting. The one of ${
+        // comes with M4
         times(173, "4 times as many lines take less than 4.5 times as long") {
-            val patterns = listOf("```kotlin\nx\n", "```\nx\n```\n", "````\nx\n```\n", "````\n```kotlin\nx\n```\n````\n")
+            val patterns = listOf("```kotlin\nx\n", "```\nx\n```\n", "````\nx\n```\n", "````\n```kotlin\nx\n```\n````\n") +
+                listOf(":::a\nx\n", ":::a\nx\n:::\n", "::::a\nx\n:::\n", ":::\n", ":::a\n", "::::a\n:::b\nx\n:::\n::::\n")
             assertScales(173, patterns, count = 2_000, times = 4, under = 4.5) { parseNoteeBlocks(it) }
         }
         times(174, "a line twice as long takes less than 2.5 times as long") {
@@ -444,16 +474,17 @@ class ConformanceTest {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
         assertEquals(190, listLines.size)
 
-        // Each test is either one of M1, written here, or one of a later milestone
-        assertEquals(emptySet(), m1Cases intersect laterCases.keys)
-        assertEquals((1..190).toList(), (m1Cases + laterCases.keys).sorted())
-        assertEquals(emptySet(), STILL_TO_BUILD - m1Cases, "tests of STILL_TO_BUILD that are not of M1")
+        // Each test is either one of M1 to M3, written here, or one of a later milestone
+        assertEquals(emptySet(), builtCases intersect laterCases.keys)
+        assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
+        assertTrue(builtCases.containsAll((M2_CASES + M3_CASES).toList()), "M2 and M3 are built")
     }
 
-    // ---- THE TESTS OF M1 ----
+    // ---- THE TESTS OF M1 TO M3 ----
 
     @Test
-    fun theTestsOfM1HoldButTheOnesStillToBuild() = runBlocking {
+    fun theTestsOfM1ToM3HoldButTheOnesStillToBuild() = runBlocking {
         // The reasons and the hints are the spec's, in French
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
@@ -472,7 +503,11 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            println("Notee 1 conformance at M1: ${m1Cases.size} tests, ${m1Cases.size - failing.size} hold, ${failing.size} still to build")
+            val m1Cases = builtCases - M2_CASES.toSet() - M3_CASES.toSet()
+            listOf("M1" to m1Cases, "M2" to M2_CASES.toSet(), "M3" to M3_CASES.toSet()).forEach { (milestone, cases) ->
+                val held = cases.count { it !in failing }
+                println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
+            }
             failures.toSortedMap().forEach { (case, failure) -> println("Test $case: ${listLines[case - 1]}\n  $failure") }
 
             val newFailures = failing - STILL_TO_BUILD
@@ -489,11 +524,11 @@ class ConformanceTest {
 
     // ---- THE REFERENCE NOTE ----
 
-    // The note of section 10, as M1 shows it. What a later milestone reads shows as typed: $ and ${…}
-    // (M4), :::details (M2), the attachments (M6) and ::note (M9). The api fences are code with the
-    // hint until M7, and the graphs of a column show a chip until M4
+    // The note of section 10, as M1 to M3 show it. What a later milestone reads shows as typed: $ and
+    // ${…} (M4), the attachments (M6) and ::note (M9). The api fences are code with the hint until
+    // M7, and the graphs of a column show a chip until M4
     @Test
-    fun theReferenceNoteShowsWhatM1Reads() = runBlocking {
+    fun theReferenceNoteShowsWhatM1ToM3Read() = runBlocking {
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
         try {
@@ -538,10 +573,9 @@ class ConformanceTest {
                     "P[Table : sorties]",
                     "Table[| Sortie    | Prix               |⏎|-----------|-------------------:|⏎| Cinéma    | 9,50               |⏎" +
                         "| Musée     | 12                 |⏎| Concert   |                    |⏎| **Total** | =sum(sorties.prix) |]",
-                    "P[:::details[Liste dictée et ticket]]",
-                    "P[![Liste dictée](5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a)]",
-                    "P[![Ticket de caisse](a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf)]",
-                    "P[:::]",
+                    // Closed: a tap opens it
+                    "Details(closed 'Liste dictée et ticket')[P[![Liste dictée](5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a)] · " +
+                        "P[![Ticket de caisse](a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf)]]",
                 ).joinToString("\n"),
                 paneOf(note).shownAll().joinToString("\n")
             )
@@ -636,6 +670,23 @@ class ConformanceTest {
 
     private suspend fun List<CompositionItem>.shownAll(): List<String> = map { it.shown() }
 
+    // The items, and the ones inside each section or frame, in the order of the note
+    private fun List<CompositionItem>.withTheItemsInside(): List<CompositionItem> {
+        val all = mutableListOf<CompositionItem>()
+        val toSee = ArrayDeque(this)
+        while (toSee.isNotEmpty()) {
+            val item = toSee.removeFirst()
+            all += item
+            val inside = when (item) {
+                is CompositionItem.Details -> item.items
+                is CompositionItem.Frame -> item.items
+                else -> emptyList()
+            }
+            inside.asReversed().forEach { toSee.addFirst(it) }
+        }
+        return all
+    }
+
     private suspend fun CompositionItem.shown(): String = when (this) {
         is CompositionItem.Title -> "H${uiState.size.ordinal + 1}[${uiState.title.shown()}]"
         is CompositionItem.Divider -> "HR"
@@ -659,6 +710,10 @@ class ConformanceTest {
             "Field[$editType '${label.shown()}' $name=${value.shown()}" +
                 warnings.map { " ⚠" + getString(it.text, *it.args.toTypedArray()) }.joinToString("") + "]"
         }
+        is CompositionItem.Details -> "Details(${if (isOpen) "open" else "closed"}${title?.let { " '${it.shown()}'" } ?: ""})" +
+            "[${items.shownAll().joinToString(" · ")}]"
+        is CompositionItem.Frame -> "Frame($name${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""})" +
+            "[${items.shownAll().joinToString(" · ")}]"
         is CompositionItem.Graph -> with(uiState) {
             val colors = graphItems.map { it.color }.distinct()
             val series = graphItems.map { series ->
