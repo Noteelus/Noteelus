@@ -136,9 +136,8 @@ private class NoteeLineReader(
 
     // ---- THE PRE-PASS ----
 
-    // The escapes, and the code: a run of backticks opens code before a character that is not a space,
-    // when a run of as many backticks closes it further on the line. Nothing inside code is read, not
-    // even a \
+    // The escapes, and the code: a run of backticks opens code when a run of as many backticks closes
+    // it further on the line. Nothing inside code is read, not even a \
     private fun findEscapesAndCode() {
         val runs = backtickRuns()
         var at = 0
@@ -150,10 +149,9 @@ private class NoteeLineReader(
                 }
                 line[at] == '`' -> {
                     val length = runLength(at)
-                    val opens = at + length < line.length && !line[at + length].isWhitespace()
                     // A run after a \ that escapes its first backtick holds one backtick fewer than
                     // the run counted, which then has no run of its length
-                    val closing = if (opens) runs[length]?.firstFrom(at + length) else null
+                    val closing = runs[length]?.firstFrom(at + length)
                     if (closing != null) codeEnd[at] = closing + length
                     at = codeEnd[at].takeIf { it >= 0 } ?: (at + length)
                 }
@@ -281,7 +279,7 @@ private class NoteeLineReader(
     // What starts at at and ends before to, or null when nothing does. A link holds no other link
     private fun constructAt(at: Int, to: Int, depth: Int, canLink: Boolean): Construct? = when {
         isEscape[at] -> Construct.Escape(at + 2)
-        codeEnd[at] >= 0 -> Construct.Code(codeEnd[at], at + runLength(at), codeEnd[at] - runLength(at))
+        codeEnd[at] >= 0 -> codeAt(at)
         line[at] == ':' && depth < MAX_LABEL_DEPTH -> directiveAt(at, to)
         line[at] == '[' && canLink && depth < MAX_LABEL_DEPTH -> linkAt(at, to)
         (line[at] == 'h' || line[at] == 'H') && canLink -> addressAt(at, to)
@@ -335,6 +333,20 @@ private class NoteeLineReader(
         val start = shown.length
         write()
         styles += order to span(start, shown.length)
+    }
+
+    // ---- CODE ----
+
+    // The code that opens at at. As in markdown, one space at each of its ends is left out when both
+    // have one, so that `` ` `` shows a backtick
+    private fun codeAt(at: Int): Construct.Code {
+        var from = at + runLength(at)
+        var to = codeEnd[at] - runLength(at)
+        if (to - from >= 2 && line[from] == ' ' && line[to - 1] == ' ' && (from until to).any { line[it] != ' ' }) {
+            from++
+            to--
+        }
+        return Construct.Code(codeEnd[at], from, to)
     }
 
     // ---- ARROW ----

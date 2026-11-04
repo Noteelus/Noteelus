@@ -57,7 +57,7 @@ class NoteeInlineTest {
 
     @Test
     fun aMarkOpensOnlyBeforeACharacterThatIsNotASpace() {
-        assertPlain("** a**", "* a*", "~~ a~~", "` a`", "a * b * c", "2 * 3 * 4")
+        assertPlain("** a**", "* a*", "~~ a~~", "a * b * c", "2 * 3 * 4")
     }
 
     @Test
@@ -196,6 +196,16 @@ class NoteeInlineTest {
     @Test
     fun nothingInsideCodeIsRead() {
         assertShows("`**a** :red[b] https://x.org`", "<code>**a** :red[b] https://x.org</code>")
+    }
+
+    // As in markdown, code opens before a space too, and one space at each of its ends is left out
+    // when both have one, so that `` ` `` shows a backtick
+    @Test
+    fun codeOpensBeforeASpaceAndLeavesOutOneSpaceAtEachEnd() {
+        assertShows("` a`", "<code> a</code>")
+        assertShows("`` ` ``", "<code>`</code>")
+        assertShows("``  a  ``", "<code> a </code>")
+        assertShows("` ` et `  `", "<code> </code> et <code>  </code>")
     }
 
     @Test
