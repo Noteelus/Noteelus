@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.LocalAppConfiguration
@@ -26,8 +29,11 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolba
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.flow.collectLatest
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun EditorScreen(
@@ -66,6 +72,7 @@ fun EditorScreen(
     val editorState = editorUiState.editorStateFlow.collectAsState().value
     val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
+    val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier.padding(top = SmallPadding).fillMaxSize()
@@ -102,6 +109,21 @@ fun EditorScreen(
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed
         )
+
+        // ---- HINT ABOUT THE LINES OF THE CURSOR ----
+
+        editorHint?.let { hint ->
+            Text(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = MediumPadding, vertical = SmallPadding),
+                text = stringResource(hint.text, *hint.args.toTypedArray()),
+                style = NoteeStyle().copy(
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    fontSize = SmallTextSize,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Normal
+                )
+            )
+        }
 
         // ---- TOOLBAR FOR EDITOR ----
         ResponsiveToolbar(

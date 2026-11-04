@@ -210,6 +210,7 @@ class EditorTestApp(
     private val searchCounterFlow = search.searchBarUiState.trailingHintStateFlow!!
     private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow
     private val toolbarItems = editorViewModel.editorUiState.toolbarItemList
+    private val editorHintFlow = editorViewModel.editorUiState.editorHintStateFlow
 
     private val screens = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -219,6 +220,7 @@ class EditorTestApp(
             screens.launch { compositionItems.collect {} }
             screens.launch { searchCounterFlow.collect {} }
             screens.launch { toolbarItems.collect {} }
+            screens.launch { editorHintFlow.collect {} }
         }
     }
 
@@ -247,6 +249,8 @@ class EditorTestApp(
     val selectedTab get() = tabs.tabListStateFlow.value.singleOrNull { it.selected }
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
+    // What the editor says under the text about the lines of its cursor
+    val editorHint get() = editorHintFlow.value
     // The rendered pane follows the editor a moment later: until then it still shows the field
     // of the note before, which is not the one open
     val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>()
