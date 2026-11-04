@@ -2,6 +2,7 @@
 
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -34,6 +35,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVaria
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionUiState
+import com.melanoxy.noteelus.ui.screens.composition.noteeStyledText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
@@ -465,6 +467,18 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("the pane with two callouts") { CompositionScreen(compositionUiState = uiState) }
 
         assertEquals(listOf(runBlocking { getString(Res.string.composition_callout_tip) }, "Prendre les sacs.", "Plié"), texts)
+    }
+
+    // The reading of a line puts no limit on how deep its marks go, since it no longer goes one step
+    // deeper for each: the pane still draws them, each inside the one before it. Its time grows faster
+    // than their number, as for as many styles side by side: 8,000 take about a second on a Mac
+    @Test
+    fun aLineOfMarksInsideMarksAsDeepAsTheyGoIsDrawn() {
+        val text = noteeStyledText("*a ".repeat(8_000) + "b* ".repeat(8_000))
+
+        val texts = assertDraws("8,000 italics inside each other") { Text(text) }
+
+        assertEquals(listOf(text.text), texts)
     }
 
     @Test
