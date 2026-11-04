@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
+import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -795,6 +796,7 @@ class RenderedPaneTest {
                 style.textDecoration?.let { "decoration $it" },
                 style.fontFamily?.let { "font $it" },
                 style.color.takeIf { it.isSpecified }?.let { "color $it" },
+                style.background.takeIf { it.isSpecified }?.let { "background $it" },
             )
             "'${text.substring(range.start, range.end)}' ${what.joinToString()}"
         } + getLinkAnnotations(0, length).map { range ->
@@ -813,7 +815,7 @@ class RenderedPaneTest {
                 "'Bold' weight 700",
                 "'italic' style Italic",
                 "'gone' decoration TextDecoration.LineThrough",
-                "'code' font FontFamily.Monospace",
+                "'code' font FontFamily.Monospace, background $SteamyGrayColor",
                 "'hot' color $PhoenixRedColor",
                 "'the doc' link https://example.com/doc styled true",
             ),
@@ -828,6 +830,22 @@ class RenderedPaneTest {
         assertPaneShows("title BIG_TITLE 'Hi there'", "quote 'a cold quote'")
         assertEquals(listOf("'there' style Italic"), app.renderedItems.filterIsInstance<CompositionItem.Title>().single().uiState.title.styles())
         assertEquals(listOf("'cold' color $ElectricBlueColor"), app.renderedItems.filterIsInstance<CompositionItem.Quote>().single().quote.styles())
+    }
+
+    // :hl[…] in the colour of a highlighter, :u[…] underlined, and the label of a directive Notee 1
+    // does not know as typed, tagged with its name
+    @Test
+    fun aHighlightAnUnderlineAndADirectiveOfANewerVersionShowAsStyles() = runBlocking {
+        openNote(":hl[à lire] :u[important] :foo[texte]")
+
+        assertPaneShows("text 'à lire important texte'")
+        val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
+        assertEquals(
+            listOf("'à lire' background $NoteeHighlightColor", "'important' decoration TextDecoration.Underline"),
+            text.styles()
+        )
+        val unknown = text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length)
+        assertEquals(listOf("'texte' foo"), unknown.map { "'${text.substring(it.start, it.end)}' ${it.item}" })
     }
 
     @Test
