@@ -88,6 +88,14 @@ internal fun graphTickLabel(tick: Double, step: Double): String {
 internal fun graphLabelEvery(tickGap: Float, labelWidth: Float): Int =
     ceil(labelWidth / tickGap).toInt().coerceAtLeast(1)
 
+// The room left and right of the plot, for the labels: the room they need, but never more than half
+// the width of the graph in all. The labels of huge numbers would leave the plot no width, or one
+// below zero that draws it backwards
+internal fun graphLabelRoom(width: Float, left: Float, right: Float): Pair<Float, Float> {
+    val share = minOf(1f, width / 2 / (left + right))
+    return left * share to right * share
+}
+
 private fun niceNumber(range: Double, round: Boolean): Double {
     val exponent = floor(log10(range)).toInt()
     val fraction = range / (10.0.pow(exponent))

@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -30,6 +31,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.theme.BigTextSize
@@ -56,9 +59,11 @@ fun NoteeGraph(
 
         if(noteeGraphUiState.graphItems.isNotEmpty())
             Canvas(
+                // A label too wide for its room is cut at the edge of the graph
                 modifier = Modifier.fillMaxWidth()
                     .height(300.dp)
                     .align(Alignment.CenterHorizontally)
+                    .clipToBounds()
             ) {
                 val canvasWidth = size.width
                 val canvasHeight = size.height
@@ -93,11 +98,14 @@ fun NoteeGraph(
                 }
 
                 // Calculate dynamic padding with better centering
-                val leftPadding = maxYLabelWidth + basePadding * 1.5f
+                val (leftPadding, rightPadding) = graphLabelRoom(
+                    width = canvasWidth,
+                    left = maxYLabelWidth + basePadding * 1.5f,
+                    // Keeping some right padding for visual balance, and room for half the last x label
+                    right = maxOf(basePadding, maxXLabelWidth / 2)
+                )
                 val bottomPadding = maxXLabelHeight + basePadding
                 val topPadding = basePadding / 2  // Reduced top padding for better vertical balance
-                // Keeping some right padding for visual balance, and room for half the last x label
-                val rightPadding = maxOf(basePadding, maxXLabelWidth / 2)
 
                 // Calculate scales with dynamic padding
                 val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
@@ -236,10 +244,14 @@ private fun DrawScope.drawGridLines(
             strokeWidth = 1f
         )
 
-        // Y-axis labels
+        // Y-axis labels. One too wide for the room left of the plot ends with … rather than lose
+        // its first digits at the edge
         val yLabel = textMeasurer.measure(
             text = "${graphTickLabel(y, yAxis.step)}$yUnitLabel",
-            style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right)
+            style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Right),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = (leftPadding - basePadding / 2).toInt().coerceAtLeast(0))
         )
         drawText(
             textLayoutResult = yLabel,
