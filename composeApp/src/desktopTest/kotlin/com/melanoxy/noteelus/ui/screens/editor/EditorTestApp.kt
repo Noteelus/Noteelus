@@ -284,6 +284,10 @@ class EditorTestApp(
         return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
     }
 
+    suspend fun addNoteToFolder(folderId: Long, title: String, content: String) {
+        noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
+    }
+
     // ---- WHAT THE USER DOES ----
 
     // A click or a key: one plain task on the main thread, like an event handler

@@ -34,7 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -44,6 +52,7 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -68,6 +77,13 @@ fun NoteeSearchBar(
     // again before it is gone is still this one, so it takes the focus each time it is asked to
     LaunchedEffect(takesTheFocus) {
         if (takesTheFocus) focusRequester.requestFocus()
+    }
+
+    if (platformIsDesktop() && searchQuery.isNotEmpty()) {
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = { noteeSearchBarUiState.onSearchBarTextFieldValueChange("") }
+        )
     }
 
 
@@ -148,7 +164,17 @@ fun NoteeSearchBar(
             BasicTextField(
                 value = searchQuery,
                 onValueChange = noteeSearchBarUiState.onSearchBarTextFieldValueChange,
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (platformIsDesktop() && keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape && searchQuery.isNotEmpty()) {
+                            noteeSearchBarUiState.onSearchBarTextFieldValueChange("")
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 singleLine = true,
                 textStyle = EditorStyle(),
                 interactionSource = interactionSource,
