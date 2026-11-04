@@ -608,6 +608,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
     ): Int {
         if (count == 0) return 0
 
+        // A note the search has not run on yet, with no counter, starts from its first match, or
+        // its last one going back
+        if (shownSearchResultStateFlow.value?.bufferId != editorStateFlow.value.bufferId) {
+            return if (increment > 0) 0 else count - 1
+        }
+
         val currentIndex = currentFoundItemSelectedIndexStateFlow.value
         return if (cycleBetweenItem) {
             (currentIndex + increment + count) % count
