@@ -66,6 +66,9 @@ class ActionBarActionTest {
         val hook = HookElement(1, "Hook", folder, HookEntity(id = 1, noteId = note.id, name = "Hook", position = "0"))
         val failures = mutableListOf<String>()
 
+        // ActionBarAction has 22 actions: a list that misses some would let them through
+        assertEquals(22, everyAction(hook).size, "the actions found")
+
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
         listOf(null, hook, NoteElement(note.id, note.title, emptyList(), folder, note),
