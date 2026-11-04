@@ -476,6 +476,69 @@ class ConformanceTest {
         }
     }
 
+    // ---- THE REFERENCE NOTE ----
+
+    // The note of section 10, as M1 shows it. What a later milestone reads shows as typed: $ and ${…}
+    // (M4), :::details (M2), the attachments (M6) and ::note (M9). The api fences are code with the
+    // hint until M7, and the graphs of a column show a chip until M4
+    @Test
+    fun theReferenceNoteShowsWhatM1Reads() = runBlocking {
+        val locale = Locale.getDefault()
+        Locale.setDefault(Locale.FRANCE)
+        try {
+            val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText("# Conformance")
+            val note = File("../docs/notee1/final-reference-note.md").readText()
+            val aListExpected = "chip«liste attendue, comme [8, 12, 16]»"
+
+            assertEquals(
+                listOf(
+                    "H1[Courses de la semaine]",
+                    "H2[Marché du samedi]",
+                    "P[Liste pour B[samedi matin], à finir red[avant midi] ; horaires sur L(https://example.com/horaires)[le site du marché].]",
+                    "Field[edit 'Budget (€)' budget=80]",
+                    "Field[edit 'Courses faites ?' fait=false]",
+                    "Field[edit 'Magasin' magasin=marché]",
+                    "P[Table: courses]",
+                    "Table[| Article | Qté | Prix (€) | Total (€)   |⏎|---------|----:|---------:|------------:|⏎" +
+                        "| Pâtes   | 2   | 1.20     | =qté * prix |⏎| Café    | 1   | 6.50     | =qté * prix |⏎" +
+                        "| Fruits  | 3   | 2.10     | =qté * prix |]",
+                    // The ::var-hide field shows nothing
+                    "P[Sur \$budget €, il reste B[\$reste €], soit \${reste / 3} € par personne.]",
+                    "List[0:- [x] Acheter le café | 0:- [ ] Passer au \$magasin]",
+                    "Q[Ne jamais faire les courses le ventre vide.]",
+                    "HR",
+                    "Graph(bar 'Dépenses (€)')[$aListExpected $aListExpected]",
+                    "Graph(line 'Températures (°C)')[c1(8,10)(12,14)(16,12)]",
+                    "P[![La plage](3f2a9c1e-5b7d-4c1a-9e0f-2a6b8c4d1e93.jpg) ![Le phare](9b1c07d4-2e6f-4a8b-b1c3-5d7e9f0a2b4c.jpg)]",
+                    "Code(api|$UNKNOWN_COMPONENT)[GET https://api.open-meteo.com/v1/forecast?latitude=45.78&longitude=3.08" +
+                        "&current=temperature_2m&hourly=temperature_2m]",
+                    "P[Il fait \$meteo.current.temperature_2m °C à Clermont, au plus \${max(meteo.hourly.temperature_2m)} °C.]",
+                    "Graph(line 'Prévisions (°C)')[$aListExpected $aListExpected]",
+                    "Code(api|$UNKNOWN_COMPONENT)[GET https://api.github.com/user⏎Authorization: Bearer {{github}}]",
+                    "P[J'ai \$gh.public_repos dépôts publics sur GitHub.]",
+                    "Code(kotlin)[fun total(qte: Int, prix: Double) = qte * prix]",
+                    "Grey[::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}]",
+                    "P[Épargne prévue cette année : \$annuel.epargne €.]",
+                    "H2[En plus]",
+                    "Callout(tip)[Prendre les sacs : il en faut \${ceil(count(courses.article) / 2)}.]",
+                    "Field[edit 'Mot pour le marchand' mot=Pas de sac, merci]",
+                    "P[Table : sorties]",
+                    "Table[| Sortie    | Prix               |⏎|-----------|-------------------:|⏎| Cinéma    | 9,50               |⏎" +
+                        "| Musée     | 12                 |⏎| Concert   |                    |⏎| **Total** | =sum(sorties.prix) |]",
+                    "P[:::details[Liste dictée et ticket]]",
+                    "P[![Liste dictée](5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a)]",
+                    "P[![Ticket de caisse](a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf)]",
+                    "P[:::]",
+                ).joinToString("\n"),
+                paneOf(note).shownAll().joinToString("\n")
+            )
+        } finally {
+            Locale.setDefault(locale)
+        }
+    }
+
     // ---- RUNNING A TEST ----
 
     // The items the pane shows for this note. An empty note first: the first items the pane shows
