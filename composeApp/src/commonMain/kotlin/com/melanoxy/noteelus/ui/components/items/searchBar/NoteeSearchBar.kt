@@ -40,9 +40,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -61,6 +58,9 @@ fun NoteeSearchBar(
     accentColor: Color = MaterialTheme.colorScheme.secondary,
     noteeSearchBarUiState: NoteeSearchBarUiState,
     takesTheFocus: Boolean = false,
+    // Esc on the desktop empties a field that has the focus. Only for a bar that asks for it: an
+    // Esc the field does not take goes on to Back, which closes the drawer or the full screen
+    escapeClearsTheField: Boolean = false,
 ) {
 
     val searchQuery by noteeSearchBarUiState.searchFieldValueStateFlow.collectAsState()
@@ -77,13 +77,6 @@ fun NoteeSearchBar(
     // again before it is gone is still this one, so it takes the focus each time it is asked to
     LaunchedEffect(takesTheFocus) {
         if (takesTheFocus) focusRequester.requestFocus()
-    }
-
-    if (platformIsDesktop() && searchQuery.isNotEmpty()) {
-        NavigationBackHandler(
-            rememberNavigationEventState(NavigationEventInfo.None),
-            onBackCompleted = { noteeSearchBarUiState.onSearchBarTextFieldValueChange("") }
-        )
     }
 
 
@@ -168,7 +161,7 @@ fun NoteeSearchBar(
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .onPreviewKeyEvent { keyEvent ->
-                        if (platformIsDesktop() && keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape && searchQuery.isNotEmpty()) {
+                        if (escapeClearsTheField && platformIsDesktop() && keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.Escape && searchQuery.isNotEmpty()) {
                             noteeSearchBarUiState.onSearchBarTextFieldValueChange("")
                             true
                         } else {
