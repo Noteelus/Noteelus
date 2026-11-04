@@ -10,6 +10,8 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.CrashNet
+import com.melanoxy.noteelus.data.services.FileKitSaver
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
@@ -35,6 +37,7 @@ expect fun platformModule(): Module
 val appModules = module {
     single<Navigator> { NavigatorImpl() }
     single<NoteeManager> { NoteeManagerImpl() }
+    single<FileSaver> { FileKitSaver() }
 }
 
 // Also called by the tests, so they open the database exactly like the app does

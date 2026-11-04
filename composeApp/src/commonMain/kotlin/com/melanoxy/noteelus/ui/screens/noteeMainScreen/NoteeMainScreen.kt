@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.fileKit.InitFileKit
 import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
@@ -71,6 +72,9 @@ fun NoteeMainScreen(
 
 
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
+
+    // The save dialog of Télécharger needs it on Android, whichever pane is shown
+    InitFileKit()
 
     TwoPaneLayout(modifier = Modifier.fillMaxSize(),
         twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,

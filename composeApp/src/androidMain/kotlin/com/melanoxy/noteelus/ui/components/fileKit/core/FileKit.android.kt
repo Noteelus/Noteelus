@@ -206,6 +206,8 @@ actual object FileKit {
 
     private fun getMimeType(fileExtension: String): String {
         val mimeTypeMap = MimeTypeMap.getSingleton()
-        return mimeTypeMap.getMimeTypeFromExtension(fileExtension) ?: "*/*"
+        // An older Android may not know md, the extension of a downloaded note
+        return mimeTypeMap.getMimeTypeFromExtension(fileExtension)
+            ?: if (fileExtension == "md") "text/markdown" else "*/*"
     }
 }

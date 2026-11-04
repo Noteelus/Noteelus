@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -45,6 +47,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -86,11 +90,15 @@ import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folde
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
+import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.snackbar_coming_soon
+import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import noteelus.composeapp.generated.resources.snackbar_note_downloaded
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -102,6 +110,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val fileSaver: FileSaver by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -243,7 +252,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 }
             }
             ActionBarAction.DownloadCurrentFolder -> showComingSoon()
-            ActionBarAction.DownloadCurrentNote,
+            ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote,
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
@@ -406,6 +415,39 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     // For an action that is not built yet: a sentence, not a crash or the name of its class
     private fun showComingSoon() {
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
+    }
+
+    // The open note as « <titre>.md », its text as it is. The save on the way writes the last
+    // keys, and makes a draft with text a note: only an empty draft is « Sans titre.md »
+    private fun downloadCurrentNote() {
+        viewModelScope.launch {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+            saveFile(
+                bytes = open.textFieldValue.text.encodeToByteArray(),
+                baseName = fileNameFor(title, getString(Res.string.file_name_untitled)),
+                extension = "md",
+                savedMessage = Res.string.snackbar_note_downloaded,
+            )
+        }
+    }
+
+    // Through the system's save dialog. A dialog closed without saving says nothing
+    private suspend fun saveFile(
+        bytes: ByteArray,
+        baseName: String,
+        extension: String,
+        savedMessage: StringResource,
+    ) {
+        val message = try {
+            if (fileSaver.saveFile(bytes, baseName, extension)) savedMessage else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) { // a folder the system will not write to, a full disk
+            Res.string.snackbar_download_failed
+        }
+        message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
     }
 
     // The element is the one the dialog names, it does not follow the selection after this point
