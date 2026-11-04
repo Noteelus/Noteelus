@@ -181,4 +181,12 @@
 
 <!-- EXPLORER SEARCH -->
     <string name="explorer_search_no_result">Aucun résultat</string>
+
+<!-- ABOUT SECTION -->
+    <string name="about_app_name">Noteelus</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_crash_log">Journal de plantage</string>
+    <string name="about_no_crash">Aucun plantage enregistré</string>
+    <string name="about_crash_log_copy">Copier</string>
+    <string name="about_crash_log_clear">Effacer</string>
 </resources>
