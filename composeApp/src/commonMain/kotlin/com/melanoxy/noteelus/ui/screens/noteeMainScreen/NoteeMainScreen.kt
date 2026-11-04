@@ -242,6 +242,7 @@ fun ExplorerContent(
         NoteeSearchBar(
             modifier = Modifier.weight(1f),
             accentColor = SteelBlueColor.copy(alpha = 0.8f),
+            escapeClearsTheField = true,
             noteeSearchBarUiState = NoteeSearchBarUiState(leadingIcon = ActionbarIconPack.FolderSearch,
                 leadingIconSearchOptionListStateFlow = null,
                 hintResourceId = Res.string.searchbar_search_hint,
