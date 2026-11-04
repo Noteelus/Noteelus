@@ -64,6 +64,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drawer_button_close
+import noteelus.composeapp.generated.resources.drawer_button_settings
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 actual fun TwoPaneLayout(
@@ -165,7 +169,7 @@ fun ActionBarDrawerContent(
             ) {
 
                 Icon(imageVector = NoteeIconPack.X,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(Res.string.drawer_button_close),
                     tint = StormGrayColor,
                     modifier = Modifier
 
@@ -197,7 +201,7 @@ fun ActionBarDrawerContent(
 
 
             Icon(imageVector = ActionbarIconPack.Settings,
-                contentDescription = "Close",
+                contentDescription = stringResource(Res.string.drawer_button_settings),
                 tint = MaterialTheme.colorScheme.outline,
                 modifier = Modifier
                     .size(IconSize)

@@ -104,4 +104,8 @@
 <!-- WINDOW CONTROL BUTTONS -->
     <string name="window_control_button_maximize_minimize_composition_screen">Maximize/Minimize Composition Screen</string>
     <string name="window_control_button_collapse_composition_screen">Collapse Composition Screen</string>
+
+<!-- DRAWER -->
+    <string name="drawer_button_close">Close</string>
+    <string name="drawer_button_settings">Settings</string>
 </resources>
