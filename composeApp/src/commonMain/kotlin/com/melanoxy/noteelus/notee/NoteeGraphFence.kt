@@ -13,11 +13,12 @@ fun noteeGraphKindOf(language: String): String? = when (language) {
     else -> null
 }
 
-// The title of a graph: what follows its fence word, without the {settings} that may end it. A {…}
-// that holds no settings, as {2026}, is part of the title. A graph has no setting yet
+// The title of a graph: what follows its fence word, without the {settings} that may end it, read as
+// the attributes of a directive. A {…} that holds no settings, as {2026}, is part of the title. A
+// graph has no setting yet
 fun noteeGraphTitleOf(fenceTitle: String): String {
     val open = fenceTitle.lastIndexOf('{')
-    val hasSettings = open >= 0 && fenceTitle.endsWith('}') && isNoteeSettings(fenceTitle.substring(open + 1, fenceTitle.length - 1))
+    val hasSettings = open >= 0 && isNoteeAttributes(fenceTitle, open, fenceTitle.length)
     return if (hasSettings) fenceTitle.substring(0, open).trimNoteeSpaces() else fenceTitle
 }
 
@@ -127,8 +128,8 @@ private fun readList(list: String, chips: MutableList<NoteeGraphChip>): List<Lis
     while (closing < 0) {
         if (index == list.length) return chip(NoteeGraphChipKind.UnclosedList)
         val end: Int
-        if (list[index] in OPENING_QUOTES) {
-            val (string, stringEnd) = readString(list, index) ?: return chip(NoteeGraphChipKind.UnclosedList)
+        if (list[index] in NOTEE_OPENING_QUOTES) {
+            val (string, stringEnd) = readNoteeString(list, index) ?: return chip(NoteeGraphChipKind.UnclosedList)
             items += ListItem(string, null)
             end = stringEnd
         } else {
@@ -171,65 +172,6 @@ private fun numberEnd(list: String, start: Int): Int? {
 }
 
 private fun String.isDigitAt(index: Int) = getOrNull(index)?.let { it in '0'..'9' } == true
-
-// ", “ and ” open and close one kind of string, in any order, « and » another
-private const val OPENING_QUOTES = "\"“”«"
-
-// What the string that starts at start holds, and where it ends, just after its closing quote. A \
-// before a closing quote of its kind or before a \ is an escape, any other \ is a \. The spaces just
-// inside « » are left out. null when its line never closes it
-private fun readString(text: String, start: Int): Pair<String, Int>? {
-    val closing = if (text[start] == '«') "»" else "\"“”"
-    val string = StringBuilder()
-    var index = start + 1
-    while (index < text.length) {
-        val char = text[index]
-        when {
-            char in closing -> {
-                val held = if (text[start] == '«') string.toString().trimNoteeSpaces() else string.toString()
-                return held to index + 1
-            }
-            char == '\\' && index + 1 < text.length && (text[index + 1] in closing || text[index + 1] == '\\') -> {
-                string.append(text[index + 1])
-                index++
-            }
-            else -> string.append(char)
-        }
-        index++
-    }
-    return null
-}
-
-// Whether text is settings, as the braces of {height=200 hidden} hold them: names apart, each alone
-// or with = and a value. A name is letters, digits and _, and starts with no digit. A value is strings
-// and characters that are no space, no quote, no brace and no `, and starts with no =. #word and
-// .word are kept for later
-private fun isNoteeSettings(text: String): Boolean {
-    var index = text.indexAfterNoteeSpaces(0)
-    while (index < text.length) {
-        if (text[index] == '#' || text[index] == '.') {
-            while (index < text.length && !text[index].isNoteeSpace()) index++
-        } else {
-            if (!text[index].isLetter() && text[index] != '_') return false
-            while (index < text.length && (text[index].isLetter() || text[index] in '0'..'9' || text[index] == '_')) index++
-            val equals = text.indexAfterNoteeSpaces(index)
-            if (text.getOrNull(equals) == '=') {
-                index = text.indexAfterNoteeSpaces(equals + 1)
-                if (text.getOrNull(index) == '=') return false
-                while (index < text.length && !text[index].isNoteeSpace()) {
-                    index = when (text[index]) {
-                        in OPENING_QUOTES -> readString(text, index)?.second ?: return false
-                        '»', '{', '}', '`' -> return false
-                        else -> index + 1
-                    }
-                }
-            }
-            if (index < text.length && !text[index].isNoteeSpace()) return false
-        }
-        index = text.indexAfterNoteeSpaces(index)
-    }
-    return true
-}
 
 private fun String.indexAfterNoteeSpaces(from: Int): Int {
     var index = from
