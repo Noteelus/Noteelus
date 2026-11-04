@@ -106,6 +106,17 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return bounds
     }
 
+    // The same, all of it, with what its parents cut off or hide
+    fun fullBoundsOf(matches: (SemanticsNode) -> Boolean): Rect? {
+        var bounds: Rect? = null
+        SwingUtilities.invokeAndWait {
+            bounds = scene.semanticsOwners.firstNotNullOfOrNull {
+                firstMatch(it.rootSemanticsNode, matches)
+            }?.let { Rect(it.positionInRoot, it.size.toSize()) }
+        }
+        return bounds
+    }
+
     private fun firstMatch(node: SemanticsNode, matches: (SemanticsNode) -> Boolean): SemanticsNode? {
         if (matches(node)) return node
         return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
