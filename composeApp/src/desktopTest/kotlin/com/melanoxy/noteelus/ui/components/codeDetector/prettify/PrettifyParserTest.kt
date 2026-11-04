@@ -87,6 +87,52 @@ class PrettifyParserTest {
         assertEquals(emptyList(), failures)
     }
 
+    // A number with _ between its digits, and the path of an #include, are read the same way on a
+    // stack of any size: the review found that they overflowed one
+    @Test
+    fun aLongNumberOrIncludePathIsReadOnASmallStack() {
+        val number = "1" + "_1".repeat(100_000)
+        val paths = listOf("<" + "a/".repeat(100_000) + "b.h>", "<" + "ab/".repeat(100_000) + "cd.h>")
+        val failures = (listOf("default-code" to "val x = $number") + listOf("default-code", "c").flatMap { language ->
+            paths.map { path -> language to "#include $path" }
+        }).mapNotNull { (language, code) ->
+            var tokens: List<Pair<String, String>> = emptyList()
+            failureOnASmallStack { tokens = parser.parse(language, code).textOf(code) }
+                ?.let { "$language '${code.take(12)}': $it" }
+                ?: tokens.takeIf { (number to Prettify.PR_LITERAL) !in it && paths.none { path -> (path to Prettify.PR_STRING) in it } }
+                    ?.let { "$language '${code.take(12)}' is not one token" }
+        }
+
+        assertEquals(emptyList(), failures)
+    }
+
+    @Test
+    fun aNumberIsOneToken() {
+        listOf("1_000", "3_000_000L", "0x1F", "1.5e3", "12UL", "1_2_3.4e-5f").forEach { number ->
+            assertEquals(listOf(number), literalsOf("val x = $number"), number)
+        }
+        // A _ that no digit follows ends the number
+        assertEquals(listOf("1"), literalsOf("val x = 1__2"))
+        assertEquals(listOf("1"), literalsOf("val x = 1_"))
+    }
+
+    // A one-letter file in a folder too: the rule of before gave back from the name of the last
+    // folder, and found none in <a/b.h>
+    @Test
+    fun theFileOfAnIncludeIsOneString() {
+        listOf(
+            "<stdio.h>", "<vector>", "<sys/types.h>", "<a/b/cd.h>", "<../x/ab.h>", "<../../a.h>", "</usr/ab.hpp>",
+            "<a-b/c-d/ef.h++>", "<a/b.h>",
+        ).forEach { path ->
+            val code = "#include $path"
+            val strings = parser.parse("c", code).textOf(code).filter { it.second == Prettify.PR_STRING }.map { it.first }
+            assertEquals(listOf(path), strings, path)
+        }
+    }
+
+    private fun literalsOf(code: String) =
+        parser.parse("default-code", code).textOf(code).filter { it.second == Prettify.PR_LITERAL }.map { it.first }
+
     private fun failureOnASmallStack(block: () -> Unit): Throwable? {
         var failure: Throwable? = null
         val thread = Thread(null, {

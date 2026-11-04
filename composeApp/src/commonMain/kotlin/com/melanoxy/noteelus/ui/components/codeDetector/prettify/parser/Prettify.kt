@@ -110,11 +110,12 @@ class Prettify {
     internal fun sourceDecorator(options: Map<String?, Any?>): CreateSimpleLexer {
         val shortcutStylePatterns: MutableList<StylePattern> = ArrayList()
         val fallthroughStylePatterns: MutableList<StylePattern> = ArrayList()
-        // The loops that read a string, a block comment or a regex literal are possessive (*+, ++):
-        // they never give back what they took, so a token of any length is read without going one
-        // call deeper on the stack for each character. Greedy, they overflowed it from about 1,000
-        // characters on a JVM thread of 1 MB, and from 285 on a Kotlin/Native thread of 512 KB, the
-        // size iOS gives, where a stack overflow cannot be caught
+        // The loops that read a string, a block comment, a regex literal, the path of an #include or
+        // a number with _ in it are possessive (*+, ++): they never give back what they took, so a
+        // token of any length is read without going one call deeper on the stack for each character.
+        // Greedy, they overflowed it from about 1,000 characters on a JVM thread of 1 MB, and from
+        // 285 on a Kotlin/Native thread of 512 KB, the size iOS gives, where a stack overflow cannot
+        // be caught
         if (Util.getVariableValueAsBoolean(options["tripleQuotedStrings"])) {
             // '''multi-line-string''', 'single-line-string', and double-quoted
             shortcutStylePatterns.new(
@@ -162,10 +163,10 @@ class Prettify {
                         null
                     )
                 }
-                // #include <stdio.h>
+                // #include <stdio.h> or <sys/types.h>
                 fallthroughStylePatterns.new(
                     PR_STRING,
-                    Regex("^<(?:(?:(?:\\.\\./)*|/?)(?:[\\w-]+(?:/[\\w-]+)+)?[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
+                    Regex("^<(?:(?:(?:\\.\\./)*|/?)(?:[\\w-]+/)*+[\\w-]+\\.h(?:h|pp|\\+\\+)?|[a-z]\\w*)>"),
                     null
                 )
             } else {
@@ -262,7 +263,7 @@ class Prettify {
             Regex(
                 "^(?:" // A hex number
                         + "0x[a-f0-9]+" // or an octal or decimal number,
-                        + "|(?:\\d(?:_\\d+)*\\d*(?:\\.\\d*)?|\\.\\d\\+)" // possibly in scientific notation
+                        + "|(?:\\d(?:_\\d+)*+\\d*(?:\\.\\d*)?|\\.\\d\\+)" // possibly in scientific notation
                         + "(?:e[+\\-]?\\d+)?"
                         + ')' // with an optional modifier like UL for unsigned long
                         + "[a-z]*", RegexOption.IGNORE_CASE
