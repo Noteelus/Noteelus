@@ -76,7 +76,7 @@ class RenderedPaneTest {
 
     @Test
     fun aPartThatFailsIsAnErrorLineAndTheRestIsShown() = runBlocking {
-        openNote("# Before\n@media-xyz{\"a\"}\n| after")
+        openNote("# Before\n@media-xyz{\"a\"}\n> after")
 
         assertPaneShows(
             "title BIG_TITLE 'Before'",
@@ -121,7 +121,7 @@ class RenderedPaneTest {
 
     @Test
     fun fourHashesOrMoreTakeTheSmallestTitleSize() = runBlocking {
-        openNote("# Big\n#### Deep\n###### Deeper\n| quote")
+        openNote("# Big\n#### Deep\n###### Deeper\n> quote")
 
         assertPaneShows(
             "title BIG_TITLE 'Big'",
@@ -157,7 +157,7 @@ class RenderedPaneTest {
 
     @Test
     fun aGraphTagWithoutTypeIsAnXyGraph() = runBlocking {
-        openNote("# Title\n@graph{\"Temps\"; \"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}\n| end")
+        openNote("# Title\n@graph{\"Temps\"; \"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}\n> end")
 
         assertPaneShows(
             "title BIG_TITLE 'Title'",
@@ -312,14 +312,14 @@ class RenderedPaneTest {
 
     @Test
     fun quoteLinesThatFollowEachOtherAreOneQuote() = runBlocking {
-        openNote("| a\n> b\n|c\nafter")
+        openNote("> a\n> b\n>c\nafter")
 
         assertPaneShows("quote 'a\nb\nc'", "text 'after'")
     }
 
     @Test
     fun aQuoteThenDashesIsAQuoteThenADivider() = runBlocking {
-        openNote("| Ne jamais faire les courses le ventre vide.\n---\nafter")
+        openNote("> Ne jamais faire les courses le ventre vide.\n---\nafter")
 
         assertPaneShows("quote 'Ne jamais faire les courses le ventre vide.'", "divider", "text 'after'")
     }
@@ -578,7 +578,7 @@ class RenderedPaneTest {
 
     @Test
     fun aTitleAndAQuoteShowTheirMarksAsStyles() = runBlocking {
-        openNote("# Hi *there*\n| a <blue::cold> quote")
+        openNote("# Hi *there*\n> a <blue::cold> quote")
 
         assertPaneShows("title BIG_TITLE 'Hi there'", "quote 'a cold quote'")
         assertEquals(listOf("'there' style Italic"), app.renderedItems.filterIsInstance<CompositionItem.Title>().single().uiState.title.styles())
@@ -596,7 +596,7 @@ class RenderedPaneTest {
 
     @Test
     fun aMarkInAQuoteDoesNotRunOverAnEmptyLineOfTheQuote() = runBlocking {
-        openNote("| *a\n|\n| b*")
+        openNote("> *a\n>\n> b*")
 
         assertPaneShows("quote '*a\n\nb*'")
     }

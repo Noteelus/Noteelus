@@ -122,10 +122,11 @@ private class NoteeBlockParser(private val text: String) {
         return readParagraph(line)
     }
 
-    // Whether this line starts a part of its own, which ends the paragraph above it
+    // Whether this line starts a part of its own, which ends the paragraph above it. A | line ends it
+    // only when it starts a table
     private fun startsABlock(line: Int) =
-        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isQuoteLine(line) ||
-            tagLineAt(line) != null || listItemAt(line, isUnderAnItem = false) != null
+        fenceLength(line) > 0 || titleLevel(line) > 0 || isDivider(line) || isTableStart(line) ||
+            isQuoteLine(line) || tagLineAt(line) != null || listItemAt(line, isUnderAnItem = false) != null
 
     private fun isBlank(line: Int) = indexAfterSpaces(lineStart(line), lineEnd(line)) == lineEnd(line)
 
@@ -189,7 +190,8 @@ private class NoteeBlockParser(private val text: String) {
 
     // ---- QUOTES AND TABLES ----
 
-    private fun isQuoteLine(line: Int) = text.getOrNull(lineStart(line)).let { it == '|' || it == '>' }
+    // > is the only mark of a quote, as in markdown
+    private fun isQuoteLine(line: Int) = lineStart(line) < lineEnd(line) && text[lineStart(line)] == '>'
 
     private fun isTableStart(line: Int): Boolean {
         if (text.getOrNull(lineStart(line)) != '|' || line + 1 >= lineCount) return false
@@ -200,7 +202,7 @@ private class NoteeBlockParser(private val text: String) {
     private fun readQuote(line: Int): Int {
         var last = line
         while (last + 1 < lineCount && isQuoteLine(last + 1) && !isTableStart(last + 1)) last++
-        // Each line without its | or > and the space after it
+        // Each line without its > and the space after it
         val quote = (line..last).joinToString("\n") { text.substring(lineStart(it) + 1, lineEnd(it)).removePrefix(" ") }
         blocks += NoteeBlock.Quote(lineStart(line), lineEnd(last), quote)
         return last + 1

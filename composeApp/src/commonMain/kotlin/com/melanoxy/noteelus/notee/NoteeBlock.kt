@@ -21,7 +21,7 @@ sealed class NoteeBlock {
         override val end: Int,
     ) : NoteeBlock()
 
-    // Lines that follow each other and start with | or >, each one without its mark and the space after it
+    // Lines that follow each other and start with >, each one without its > and the space after it
     data class Quote(
         override val start: Int,
         override val end: Int,
