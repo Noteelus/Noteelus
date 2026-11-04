@@ -31,15 +31,15 @@ fun Char.isNoteeBoxMark() = isNoteeSpace() || this == 'x' || this == 'X'
 internal fun String.trimNoteeSpaces() = trim { it.isNoteeSpace() }
 
 // Whether the language of a fence names a component of a newer version of Notee: a word under one of
-// the roots Notee keeps for its own fences, as data-csv, that names none of the components of Notee
-// 1. The ones of Notee 1 that are not drawn yet, as graph-pie, are code blocks until they are
+// the roots Notee keeps for its own fences, as data-csv, that names none of the graphs of Notee 1.
+// graph-pie, which M5 draws, is a code block until then. An api comes with M7
 fun isUnknownNoteeComponent(language: String): Boolean =
-    language.substringBefore('-') in NOTEE_FENCE_ROOTS && language !in NOTEE_FENCES
+    language.substringBefore('-') in NOTEE_FENCE_ROOTS && language !in NOTEE_GRAPH_FENCES
 
 // So that a code block never becomes a component of Notee later
 private val NOTEE_FENCE_ROOTS = setOf("graph", "api", "data", "form")
 
-private val NOTEE_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie", "api")
+private val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
 
 // Where the tag that starts at start ends: just after the } that closes it. The braces are counted
 // and the "strings" skipped, so that a } in a string does not end the tag, and a tag can run over

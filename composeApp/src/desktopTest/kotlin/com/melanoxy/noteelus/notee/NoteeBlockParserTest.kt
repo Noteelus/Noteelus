@@ -492,15 +492,15 @@ class NoteeBlockParserTest {
     // becomes one later
     @Test
     fun aFenceWordUnderARootOfNoteeIsAnUnknownComponent() {
-        listOf("data-csv", "data", "form", "form-x", "api-x", "graph-xy", "graph-").forEach {
+        listOf("data-csv", "data", "form", "form-x", "api", "api-x", "graph-xy", "graph-").forEach {
             assertTrue(isUnknownNoteeComponent(it), it)
         }
     }
 
-    // The ones of Notee 1 are known, drawn or not yet
+    // The graphs of Notee 1 are known, drawn or not yet. An api comes with M7: until then it is unknown
     @Test
-    fun aFenceWordOfNoteeOrOfCodeIsNoUnknownComponent() {
-        listOf("graph", "graph-line", "graph-bar", "graph-pie", "api", "graphql", "database", "forms", "kotlin", "").forEach {
+    fun aFenceWordOfAGraphOrOfCodeIsNoUnknownComponent() {
+        listOf("graph", "graph-line", "graph-bar", "graph-pie", "graphql", "database", "forms", "kotlin", "").forEach {
             assertFalse(isUnknownNoteeComponent(it), it)
         }
     }
