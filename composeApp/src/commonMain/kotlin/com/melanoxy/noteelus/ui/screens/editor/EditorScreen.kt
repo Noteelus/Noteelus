@@ -1,7 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +19,7 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.fileKit.core.PickerMode
 import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
+import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
@@ -85,16 +82,10 @@ fun EditorScreen(
         // ---- SEARCH BAR & REPLACE BAR ----
 
         AnimatedVisibility(isSearchBarForEditorVisible) {
-            // It slides in when the user opens it. A screen that comes back with it open, like the
-            // editor pane of a phone, shows it at once, until the user closes it. Opened again while
-            // it slides out, it is the same bar, and takes the focus again
-            val isOpening = transition.targetState == EnterExitState.Visible
-            var isShownAtOnce by remember { mutableStateOf(transition.currentState == EnterExitState.Visible) }
-            LaunchedEffect(isOpening) { if (!isOpening) isShownAtOnce = false }
             SearchBarEditor(
                 modifier = Modifier.padding(SmallPadding),
                 searchBarEditorUiState = editorUiState.searchBarEditorUiState,
-                takesTheFocus = isOpening && !isShownAtOnce
+                takesTheFocus = isOpenedByTheUser()
             )
         }
 
