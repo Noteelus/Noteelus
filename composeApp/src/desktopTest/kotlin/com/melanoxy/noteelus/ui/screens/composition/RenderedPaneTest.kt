@@ -37,6 +37,7 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_numb
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
+import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -238,6 +239,22 @@ class RenderedPaneTest {
         openNote("::foo[Truc]{a=1}\n::foo-x[*a*]\n# End")
 
         assertPaneShows("unknown '::foo[Truc]{a=1}'", "unknown '::foo-x[*a*]'", "title BIG_TITLE 'End'")
+    }
+
+    // A colour or a mark of a word is written inside a line, as :red[mot]
+    @Test
+    fun aDirectiveOfALineWrittenOnALineOfItsOwnIsGreyWithAHint() = runBlocking {
+        openNote("::red[x]\n::HL[x]{a=1}\n::u\n::reds[x]\n# End")
+
+        assertPaneShows(
+            "unknown '::red[x]' composition_hint_inline_directive[red]",
+            "unknown '::HL[x]{a=1}' composition_hint_inline_directive[hl]",
+            "unknown '::u' composition_hint_inline_directive[u]",
+            "unknown '::reds[x]'",
+            "title BIG_TITLE 'End'",
+        )
+        assertEquals("red is written inside a line: :red[…]", reasonIn(Locale.ENGLISH, Res.string.composition_hint_inline_directive, listOf("red")))
+        assertEquals("red s'écrit dans une ligne : :red[…]", reasonIn(Locale.FRANCE, Res.string.composition_hint_inline_directive, listOf("red")))
     }
 
     @Test
