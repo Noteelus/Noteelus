@@ -520,15 +520,15 @@ private class NoteeLineReader(
         return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
     }
 
-    // An address on its own, as https://example.com, read as GFM reads it. It ends at a space, a < or a
-    // >, then drops the punctuation and the quotes at its end, and a ) while it holds more ) than (
+    // An address on its own, as https://example.com, read as GFM reads it. It ends at a space or a <,
+    // then drops the punctuation and the quotes at its end, and a ) while it holds more ) than (
     private fun addressAt(at: Int, to: Int): Construct.Address? {
         val hasAScheme = line.startsWith("http://", at, ignoreCase = true) || line.startsWith("https://", at, ignoreCase = true)
         if (!hasAScheme || line.getOrNull(at - 1)?.isLetterOrDigit() == true) return null
         var end = at
         var opened = 0
         var closed = 0
-        while (end < to && !line[end].isNoteeSpace() && line[end] != '<' && line[end] != '>') {
+        while (end < to && !line[end].isNoteeSpace() && line[end] != '<') {
             if (line[end] == '(') opened++
             if (line[end] == ')') closed++
             end++
