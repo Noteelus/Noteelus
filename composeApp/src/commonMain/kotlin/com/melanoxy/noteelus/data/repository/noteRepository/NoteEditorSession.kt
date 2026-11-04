@@ -28,6 +28,7 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 private const val DRAFT_FOLDER_NAME = "Notes"
+private const val LAUNCH_BUFFER_ID = 0L // the draft the editor starts on
 
 // What the editor shows, as one value: a note's id can never meet another note's text
 data class NoteEditorState(
@@ -55,7 +56,7 @@ class NoteEditorSession(
             noteId = null,
             textFieldValue = TextFieldValue(highlight("")),
             savedText = "",
-            bufferId = 0,
+            bufferId = LAUNCH_BUFFER_ID,
         )
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
@@ -174,6 +175,18 @@ class NoteEditorSession(
                 noteDao.getNoteById(noteId).first()?.let { note ->
                     save(swapTo(note.folderId, note))
                 }
+            }
+        }
+    }
+
+    // The note this device had open last, at launch. Only over the empty draft the editor starts
+    // on: a note or a folder the user opened, or text he typed, while the database answered stays
+    suspend fun reopenAtLaunch(noteId: Long) {
+        inOrder {
+            val note = noteDao.getNoteById(noteId).first()
+            val open = editorStateFlow.value
+            if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
+                save(swapTo(note.folderId, note))
             }
         }
     }

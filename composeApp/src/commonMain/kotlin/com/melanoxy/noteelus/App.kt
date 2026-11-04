@@ -16,7 +16,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserP
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
@@ -28,7 +30,9 @@ import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
 
@@ -51,6 +55,7 @@ fun App(
         val upsertUserPreferencesUseCase =
             currentKoinScope().get<UpsertUserPreferencesUseCase>()
         val noteRepository = currentKoinScope().get<NoteRepository>()
+        val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
 
 
         LaunchedEffect(Unit) {
@@ -60,6 +65,8 @@ fun App(
                 upsertUserPreferencesUseCase,
                 noteRepository
             )
+            // After the row above is there, so that its id is the one a setting writes to
+            reopenTheLastNoteThenKeepTrackOfIt(userPreferencesRepository, noteRepository.noteEditorSession)
         }
 
         snackbarHostState = remember { SnackbarHostState() }
@@ -175,6 +182,25 @@ private suspend fun initUserPreferences(
             )
         )
     }
+}
+
+// The note this device had open last opens again, when the setting says so. Each note opened
+// afterwards is kept for the next launch, a draft as none. Only once the kept one is read: the
+// draft the app starts on would take its place
+private suspend fun reopenTheLastNoteThenKeepTrackOfIt(
+    userPreferencesRepository: UserPreferencesRepository,
+    noteEditorSession: NoteEditorSession
+) {
+    val userPreferences = userPreferencesRepository.userPreferencesFlow.first()
+    val lastOpenNoteId = userPreferences.lastOpenNoteId
+    if (userPreferences.reopenLastNoteAtLaunch && lastOpenNoteId != null) {
+        noteEditorSession.reopenAtLaunch(lastOpenNoteId)
+    }
+
+    noteEditorSession.editorStateFlow
+        .map { it.noteId }
+        .distinctUntilChanged()
+        .collect { userPreferencesRepository.setLastOpenNoteId(it) }
 }
 
 
