@@ -467,7 +467,8 @@ class CompositionViewModel(
                     // ::var{options=a,b m=a} is a field named options
                     NoteeVariableWarning(Res.string.composition_warning_setting_first, listOf(field.name))
                         .takeIf { field.isNamedAsASetting() },
-                )
+                ),
+                options = field.options,
             )
         )
     }
