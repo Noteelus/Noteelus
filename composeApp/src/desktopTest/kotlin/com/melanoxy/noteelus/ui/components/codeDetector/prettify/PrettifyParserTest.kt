@@ -28,6 +28,18 @@ class PrettifyParserTest {
         assertEquals(listOf("\"a string\"" to Prettify.PR_STRING), strings)
     }
 
+    // A + starts no item of a list in Notee 1: « + de 50 personnes » is a sentence, and the editor
+    // colours its + as the text around it. The marks of a list and of a style stay coloured
+    @Test
+    fun theColoringLanguageLeavesAPlusAsText() {
+        val text = "+ de 50 personnes\n- [ ] *pain*"
+
+        val marks = parser.parse(CodeLang.Notee.langProvider!!, text).textOf(text)
+            .filter { it.second == Prettify.PR_TAG }.map { it.first }
+
+        assertEquals(listOf("*", "*"), marks)
+    }
+
     @Test
     fun anotherLanguageFindsItsKeywordAfterAnEmoji() {
         val text = "$GRIN\nint x = 1;"
