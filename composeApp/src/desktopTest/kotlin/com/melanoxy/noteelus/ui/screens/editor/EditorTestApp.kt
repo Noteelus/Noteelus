@@ -155,6 +155,8 @@ class EditorTestApp(
     // ---- WHAT THE TESTS SEE ----
 
     val editorText get() = editorState.textFieldValue.text
+    // The text of the editor with its colours
+    val editorAnnotatedText get() = editorState.textFieldValue.annotatedString
     val cursor get() = editorState.textFieldValue.selection.start
     val selection get() = editorState.textFieldValue.selection
     val searchCounter get() = searchCounterFlow.value
