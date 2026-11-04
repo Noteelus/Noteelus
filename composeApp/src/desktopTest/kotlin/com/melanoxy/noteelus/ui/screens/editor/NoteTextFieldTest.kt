@@ -448,6 +448,31 @@ class NoteTextFieldTest {
         app.waitUntil("the replacement is 'QQ', it is '${app.replacement}'") { app.replacement == "QQ" }
     }
 
+    // Unticked and ticked again while it slides out, the replace bar is the one still on the screen
+    @Test
+    fun theReplaceBarTickedAgainBeforeItIsGoneTakesTheFocus() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        app.ui { app.editorViewModel.onKeyShortcutPressed(KeyShortcut.FIND) }
+        showTheAnimationsToTheEnd()
+        val replace: (SemanticsNode) -> Boolean = { it.config.getOrNull(SemanticsProperties.Role) == Role.Checkbox }
+        screen.clickOn(replace)
+        showTheAnimationsToTheEnd()
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "alpha text" }
+        waitForTheFieldToHaveTheFocus("alpha text")
+
+        screen.clickOn(replace)
+        app.settle() // the clock stands still: it does not get to the end of its way out
+        screen.clickOn(replace)
+        app.settle()
+        screen.typeText("QQ")
+
+        app.waitUntil("the replacement is 'QQ', it is '${app.replacement}'") { app.replacement == "QQ" }
+        assertEquals("alpha text", app.editorText)
+    }
+
     // The field must keep the selection the search gives it, for the user to see what Replace
     // takes. A click in the field moves the cursor but not the text: Replace still takes the match
     @Test

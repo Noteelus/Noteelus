@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.searchBar
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,7 +130,7 @@ fun SearchBarEditor(
                     ).weight(1f),
                     noteeSearchBarUiState = searchBarEditorUiState.replaceBarUiState,
                     // Shown by a tick on Replace: the user is about to type the replacement
-                    takesTheFocus = true
+                    takesTheFocus = isOpenedByTheUser()
                 )
 
 
@@ -137,4 +140,15 @@ fun SearchBarEditor(
         }
 
     }
+}
+
+// A bar slides in when the user opens it. A screen that comes back with it open, like the editor
+// pane of a phone, shows it at once, until the user closes it. Opened again while it slides out,
+// it is the same bar, opened again
+@Composable
+fun AnimatedVisibilityScope.isOpenedByTheUser(): Boolean {
+    val isOpening = transition.targetState == EnterExitState.Visible
+    var isShownAtOnce by remember { mutableStateOf(transition.currentState == EnterExitState.Visible) }
+    LaunchedEffect(isOpening) { if (!isOpening) isShownAtOnce = false }
+    return isOpening && !isShownAtOnce
 }
