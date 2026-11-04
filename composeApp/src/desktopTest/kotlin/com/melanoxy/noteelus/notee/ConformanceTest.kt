@@ -39,9 +39,9 @@ private val STILL_TO_BUILD = setOf(
     // Quotes and callouts
     55, 56, 57,
     // Lists
-    60, 61, 64, 66,
+    66,
     // Inline
-    73, 76, 77, 79, 80, 85, 89, 91, 99,
+    73, 76, 77, 79, 80, 85, 89, 91,
     // Fields
     100, 101, 102, 103, 104, 110, 111, 114, 115, 117, 118,
     // Writing into the note

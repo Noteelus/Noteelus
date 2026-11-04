@@ -502,7 +502,14 @@ class NoteeBlockParserTest {
 
     @Test
     fun linesThatStartWithADashAStarOrANumberAreOneList() {
-        assertParts("- a\n* b\n1. c\n12. d", "list - 'a' | - 'b' | 1. 'c' | 12. 'd'")
+        assertParts("- a\n* b\n1. c\n12. d\n1) e\n123) f", "list - 'a' | - 'b' | 1. 'c' | 12. 'd' | 1) 'e' | 123) 'f'")
+    }
+
+    // As in markdown, where a + is a mark too: « + de 50 personnes » is a sentence
+    @Test
+    fun aPlusIsNoMark() {
+        assertParts("+ de 50 personnes", "paragraph '+ de 50 personnes'")
+        assertParts("- a\n+ b", "list - 'a'", "paragraph '+ b'")
     }
 
     @Test
@@ -524,18 +531,56 @@ class NoteeBlockParserTest {
         assertParts("a. b", "paragraph 'a. b'")
     }
 
+    // A year starts a sentence, not a list
     @Test
-    fun aNumberOfTenDigitsIsText() {
-        assertParts("1234567890. a", "paragraph '1234567890. a'")
-        assertParts("123456789. a", "list 123456789. 'a'")
+    fun aNumberOfFourDigitsIsText() {
+        assertParts("2026. Une année", "paragraph '2026. Une année'")
+        assertParts("1234) a", "paragraph '1234) a'")
+        assertParts("123. a", "list 123. 'a'")
     }
 
     @Test
-    fun anIndentedItemIsOneLevelDeeper() {
+    fun aNumberOfOtherDigitsThanZeroToNineIsText() {
+        assertParts("\u0661. a", "paragraph '\u0661. a'")
+        assertParts("\uFF11. a", "paragraph '\uFF11. a'")
+        assertParts("1 ) a\na) b", "paragraph '1 ) a\na) b'")
+    }
+
+    // Two spaces or more past the item above it, a tab counting as four
+    @Test
+    fun anItemIndentedPastTheOneAboveItIsItsChild() {
         assertParts(
             "- a\n  - b\n\t* c\n        1. d\n- e",
-            "list - 'a' |   - 'b' |   - 'c' |   1. 'd' | - 'e'"
+            "list - 'a' |   - 'b' |     - 'c' |       1. 'd' | - 'e'"
         )
+    }
+
+    @Test
+    fun anItemIndentedByLessThanTwoSpacesMoreIsOfTheSameLevel() {
+        assertParts("- a\n - b", "list - 'a' | - 'b'")
+        assertParts("- a\n  - b\n   - c", "list - 'a' |   - 'b' |   - 'c'")
+    }
+
+    // Its level is the one of the item above it that is indented as much or less
+    @Test
+    fun anItemIndentedLessGoesBackUp() {
+        assertParts("- a\n  - b\n    - c\n  - d\n- e", "list - 'a' |   - 'b' |     - 'c' |   - 'd' | - 'e'")
+        assertParts("- a\n    - b\n  - c", "list - 'a' |   - 'b' |   - 'c'")
+        assertParts("- a\n    - b\n   - c", "list - 'a' |   - 'b' |   - 'c'")
+    }
+
+    // A deeper item shows at the 8th level
+    @Test
+    fun aListIsEightLevelsDeepAtMost() {
+        val text = (0..9).joinToString("\n") { "  ".repeat(it) + "- ${it + 1}" } + "\n" + "  ".repeat(7) + "- back"
+        val levels = (parseNoteeBlocks(text).single() as NoteeBlock.ItemList).items.map { it.level }
+
+        assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7), levels)
+    }
+
+    @Test
+    fun aTableEndsAList() {
+        assertParts("- a\n- b | c\n--|--", "list - 'a'", "table '- b | c\n--|--'")
     }
 
     @Test
