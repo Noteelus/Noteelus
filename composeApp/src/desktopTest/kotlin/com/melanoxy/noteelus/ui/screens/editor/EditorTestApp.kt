@@ -268,6 +268,11 @@ class EditorTestApp(
 
     fun type(text: String) = ui { composedEditorField()(text) }
 
+    // A double-click or a long press on a word: the field sends its text with a new selection
+    fun select(range: TextRange) = ui {
+        editorViewModel.onEditorTextFieldValueChange(editorState.bufferId, TextFieldValue(editorText, range))
+    }
+
     // ---- WAITING ----
 
     suspend fun waitUntil(

@@ -696,9 +696,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onReplaceSelectedItemFoundClicked() {
 
         val editorState = editorStateFlow.value
-        // The match the user went to, while the note has the text it was found in. A field that
-        // loses the focus drops its selection, not the text. A key or another note makes the match
-        // stale, and the click is refused so that the user sees what the next one takes
+        // The match the user went to or selected, while the note has the text it was found in. A
+        // field that loses the focus drops its selection, not the text. A key or another note makes
+        // the match stale, and the click is refused so that the user sees what the next one takes
         val match = shownSearchResultStateFlow.value
             ?.takeIf { it.bufferId == editorState.bufferId && it.text == editorState.textFieldValue.text }
             ?.selectedMatch
@@ -821,7 +821,32 @@ class EditorViewModel : ViewModel(), KoinComponent {
     ) {
 
         noteEditorSession.edit(bufferId) { editorTextFieldValue }
+        followAMatchTheUserSelects(bufferId)
 
+    }
+
+    // A match the user selects, with a double-click or a long press, is the one Replace takes and
+    // the counter shows. It is kept as he selects it: on desktop the click on Replace takes the
+    // focus, and the field drops the selection before the click comes
+    private fun followAMatchTheUserSelects(bufferId: Long) {
+
+        val editorState = editorStateFlow.value
+        val selection = editorState.textFieldValue.selection
+        if (editorState.bufferId != bufferId) return // the edit was dropped, another note is open
+        // A key leaves no selection, so typing does not search the note each time
+        if (selection.length != searchOnEditorStringValueStateFlow.value.length) return
+
+        val matches = findMatches(editorState.textFieldValue.text)
+        val index = matches.indexOf(TextRange(selection.min, selection.max)) // also selected backwards
+        if (index != -1) {
+            searchOnEditorTextRangeListFoundMutableStateFlow.value = matches
+            currentFoundItemSelectedIndexMutableStateFlow.value = index
+            shownSearchResultMutableStateFlow.value = ShownSearchResult(
+                bufferId = bufferId,
+                text = editorState.textFieldValue.text,
+                selectedMatch = matches[index]
+            )
+        }
     }
 
     private fun onToolbarItemAction(toolbarItemAction: ToolbarItemAction) {
