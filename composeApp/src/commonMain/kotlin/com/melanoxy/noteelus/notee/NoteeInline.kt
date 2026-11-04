@@ -59,11 +59,12 @@ fun parseNoteeInline(text: String): NoteeInline {
     return NoteeInline(shown.toString(), spans)
 }
 
-// What a web address cannot hold, as the platforms read it: an address stops before them
-private const val NOT_IN_AN_ADDRESS = "\"<>\\^`{|}[]"
+// What a bare address drops at its end, as GFM does: the punctuation of the sentence and the marks
+// around it, and the quotes that close around it
+private const val NOT_AT_THE_END_OF_AN_ADDRESS = "?!.,:*_~;»”’'\""
 
-// What ends a sentence after a bare address, or closes a mark around it, without being part of it
-private const val PUNCTUATION_AFTER_AN_ADDRESS = ".,;:!?'*~"
+// What java.net.URI, which opens a link on desktop, takes in no path, query or fragment
+private const val NOT_IN_A_URI_PATH = "\"<>\\^`{|}[]"
 
 // Reads one line, without its line break, into what is shown and its styles.
 //
@@ -394,37 +395,31 @@ private class NoteeLineReader(
         val closingBracket = closer[labelEnd + 1]
         if (closingBracket < 0 || closingBracket >= to) return null
         val address = line.substring(labelEnd + 2, closingBracket)
-        if (address.any { it.isWhitespace() || it in NOT_IN_AN_ADDRESS } || !address.isWebAddress()) return null
-        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.withSchemeInSmallLetters())
+        if (address.any { it.isWhitespace() } || !address.isWebAddress()) return null
+        return Construct.Link(closingBracket + 1, at + 1, labelEnd, address.toLinkAddress())
     }
 
-    // An address on its own, as https://example.com, without the dot or the comma after it
+    // An address on its own, as https://example.com, read as GFM reads it. It ends at a space, a < or a
+    // >, then drops the punctuation and the quotes at its end, and a ) while it holds more ) than (
     private fun addressAt(at: Int, to: Int): Construct.Address? {
         val hasAScheme = line.startsWith("http://", at, ignoreCase = true) || line.startsWith("https://", at, ignoreCase = true)
         if (!hasAScheme || line.getOrNull(at - 1)?.isLetterOrDigit() == true) return null
-        var stop = addressEnd(at, to)
-        while (stop > at && line[stop - 1] in PUNCTUATION_AFTER_AN_ADDRESS) stop--
-        val address = line.substring(at, stop)
-        if (!address.isWebAddress()) return null
-        return Construct.Address(stop, address.withSchemeInSmallLetters())
-    }
-
-    // Where the address that starts at index ends: at a space, at a character an address cannot
-    // hold, or at a ) that closes no ( of the address
-    private fun addressEnd(index: Int, to: Int): Int {
-        var end = index
-        var openBrackets = 0
-        while (end < to) {
-            val char = line[end]
-            if (char.isWhitespace() || char in NOT_IN_AN_ADDRESS) break
-            if (char == '(') openBrackets++
-            if (char == ')') {
-                if (openBrackets == 0) break
-                openBrackets--
-            }
+        var end = at
+        var opened = 0
+        var closed = 0
+        while (end < to && !line[end].isWhitespace() && line[end] != '<' && line[end] != '>') {
+            if (line[end] == '(') opened++
+            if (line[end] == ')') closed++
             end++
         }
-        return end
+        while (end > at) {
+            val last = line[end - 1]
+            if (last == ')' && closed > opened) closed-- else if (last !in NOT_AT_THE_END_OF_AN_ADDRESS) break
+            end--
+        }
+        val address = line.substring(at, end)
+        if (!address.isWebAddress()) return null
+        return Construct.Address(end, address.toLinkAddress())
     }
 
     // http:// or https:// and something after it: no other kind of address opens from a note
@@ -433,8 +428,19 @@ private class NoteeLineReader(
         return length > scheme.length
     }
 
-    // The web address with its scheme in small letters, for the link to open. Android finds what
-    // opens a link by its scheme in small letters only, and a phone keyboard types Https:// at the
-    // start of a line
-    private fun String.withSchemeInSmallLetters() = substringBefore("://").lowercase() + "://" + substringAfter("://")
+    // The web address as its link opens it. Its scheme is in small letters: Android finds what opens a
+    // link by its scheme in small letters only, and a phone keyboard types Https:// at the start of a
+    // line. After its host, what java.net.URI takes in no path is written %xx, as a browser does, so
+    // that desktop opens it too
+    private fun String.toLinkAddress(): String {
+        val hostStart = indexOf("://") + 3
+        val pathStart = indexOfAny(charArrayOf('/', '?', '#'), hostStart).takeIf { it >= 0 } ?: length
+        return buildString {
+            append(this@toLinkAddress.substring(0, hostStart).lowercase())
+            append(this@toLinkAddress, hostStart, pathStart)
+            for (char in this@toLinkAddress.substring(pathStart)) {
+                if (char in NOT_IN_A_URI_PATH) append('%').append(char.code.toString(16).uppercase()) else append(char)
+            }
+        }
+    }
 }

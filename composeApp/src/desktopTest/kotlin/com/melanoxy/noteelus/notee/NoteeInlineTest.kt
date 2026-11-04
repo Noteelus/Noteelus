@@ -252,12 +252,21 @@ class NoteeInlineTest {
     }
 
     @Test
-    fun anAddressWithASpaceOrACharacterItCannotHoldMakesNoLinkOfTheLabel() {
+    fun anAddressWithASpaceMakesNoLinkOfTheLabel() {
         // What looks like an address in it is still one on its own
         assertShows("[a]( https://x.org)", "[a]( <link https://x.org>https://x.org</link>)")
         assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
-        assertShows("[a](https://x.org/{b})", "[a](<link https://x.org/>https://x.org/</link>{b})")
-        assertShows("[a](https://x.org/a|b)", "[a](<link https://x.org/a>https://x.org/a</link>|b)")
+    }
+
+    // A link opens what java.net.URI takes in no path written %xx, as a browser does, so that desktop
+    // opens it too
+    @Test
+    fun anAddressCanHoldAnyCharacterButASpace() {
+        assertShows("[a](https://x.org/{b})", "<link https://x.org/%7Bb%7D>a</link>")
+        assertShows("[a](https://x.org/a|b)", "<link https://x.org/a%7Cb>a</link>")
+        assertShows("https://x.org/a|b", "<link https://x.org/a%7Cb>https://x.org/a|b</link>")
+        assertShows("https://x.org/a[1]^`\\\"", "<link https://x.org/a%5B1%5D%5E%60%5C>https://x.org/a[1]^`\\</link>\"")
+        assertShows("http://[::1]:8080/a", "<link http://[::1]:8080/a>http://[::1]:8080/a</link>")
     }
 
     @Test
@@ -324,11 +333,29 @@ class NoteeInlineTest {
     }
 
     @Test
-    fun aBareAddressStopsAtACharacterItCannotHold() {
-        assertShows("https://x.org/a|b", "<link https://x.org/a>https://x.org/a</link>|b")
-        assertShows("\"https://x.org/a\"", "\"<link https://x.org/a>https://x.org/a</link>\"")
+    fun aBareAddressEndsAtASpaceOrAnAngleBracket() {
         assertShows("<https://x.org/a>", "<<link https://x.org/a>https://x.org/a</link>>")
-        assertShows("https://x.org/a[1]", "<link https://x.org/a>https://x.org/a</link>[1]")
+        assertShows("https://x.org/a<b", "<link https://x.org/a>https://x.org/a</link><b")
+        assertShows("https://x.org/a\tb", "<link https://x.org/a>https://x.org/a</link>\tb")
+    }
+
+    // As GFM does, and so do the quotes that close around it
+    @Test
+    fun aBareAddressDropsThePunctuationAtItsEnd() {
+        listOf("?", "!", ".", ",", ":", "*", "_", "~", ";", "?!.", "...").forEach {
+            assertShows("https://x.org/a$it", "<link https://x.org/a>https://x.org/a</link>$it")
+        }
+        listOf("«" to "»", "“" to "”", "‘" to "’", "'" to "'", "\"" to "\"").forEach { (open, close) ->
+            assertShows("${open}https://example.com$close", "$open<link https://example.com>https://example.com</link>$close")
+        }
+        assertShows("https://x.org/a?b=1.", "<link https://x.org/a?b=1>https://x.org/a?b=1</link>.")
+    }
+
+    @Test
+    fun aBareAddressDropsABracketThatClosesNoneOfIt() {
+        assertShows("(https://x.org/a)", "(<link https://x.org/a>https://x.org/a</link>)")
+        assertShows("(https://x.org/(a)))", "(<link https://x.org/(a)>https://x.org/(a)</link>))")
+        assertShows("https://x.org/a)b", "<link https://x.org/a)b>https://x.org/a)b</link>")
     }
 
     @Test
