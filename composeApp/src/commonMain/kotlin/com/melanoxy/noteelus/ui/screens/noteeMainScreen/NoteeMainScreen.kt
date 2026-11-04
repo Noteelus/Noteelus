@@ -20,6 +20,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -78,51 +81,68 @@ fun NoteeMainScreen(
     val compositionUiState = compositionViewModel.compositionUiState
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
 
-    // Full screen is the rendered pane alone, until its button or Esc on the desktop
-    if (isFullScreen) {
-
-        NavigationBackHandler(
-            rememberNavigationEventState(NavigationEventInfo.None),
-            onBackCompleted = compositionUiState.onLeaveFullScreen
-        )
-
-        CompositionScreen(compositionUiState = compositionUiState)
-
-        return
+    // Full screen is the rendered pane alone, until its button or Esc on the desktop. The notes stay
+    // under it as they are, out of sight: the editor comes back scrolled where the user left it. A
+    // note out of sight takes no key, so the focus leaves it
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(isFullScreen) {
+        if (isFullScreen) focusManager.clearFocus()
     }
 
-    TwoPaneLayout(modifier = Modifier.fillMaxSize(),
-        twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
-        actionBarUiState = actionBarUiState.copy(explorerContent = {
-            ExplorerContent(actionBarUiState)
-        }),
-        firstContent = {
+    Box(modifier = Modifier.fillMaxSize()) {
 
-            EditorScreen(
-                editorUiState = editorViewModel.editorUiState,
-                onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
-                onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
+        TwoPaneLayout(modifier = Modifier.fillMaxSize().hiddenWhile(isFullScreen),
+            twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
+            actionBarUiState = actionBarUiState.copy(explorerContent = {
+                ExplorerContent(actionBarUiState)
+            }),
+            firstContent = {
+
+                EditorScreen(
+                    editorUiState = editorViewModel.editorUiState,
+                    onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
+                    onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
+                )
+
+            },
+            secondContent = {
+
+                CompositionScreen(
+                    compositionUiState = compositionUiState
+                )
+
+            },
+
+            actionBar = { actionBarUiState ->
+
+                ActionBar(
+                    modifier = Modifier, actionBarUiState = actionBarUiState
+                )
+
+            })
+
+        if (isFullScreen) {
+
+            NavigationBackHandler(
+                rememberNavigationEventState(NavigationEventInfo.None),
+                onBackCompleted = compositionUiState.onLeaveFullScreen
             )
 
-        },
-        secondContent = {
+            CompositionScreen(compositionUiState = compositionUiState)
+        }
 
-            CompositionScreen(
-                compositionUiState = compositionUiState
-            )
-
-        },
-
-        actionBar = { actionBarUiState ->
-
-            ActionBar(
-                modifier = Modifier, actionBarUiState = actionBarUiState
-            )
-
-        })
-
+    }
 
 }
+
+// Measured as when it is shown, so that nothing in it changes, but neither placed, so neither drawn
+// nor clicked, nor read out
+private fun Modifier.hiddenWhile(isHidden: Boolean): Modifier =
+    then(if (isHidden) Modifier.clearAndSetSemantics {} else Modifier)
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { if (!isHidden) placeable.place(0, 0) }
+        }
 
 @Composable
 fun ExplorerContent(

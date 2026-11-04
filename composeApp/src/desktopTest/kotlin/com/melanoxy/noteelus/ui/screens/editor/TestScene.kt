@@ -15,6 +15,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -126,6 +127,18 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         pressAt(x, y)
         Thread.sleep(LONG_PRESS_MILLIS)
         releaseAt(x, y)
+    }
+
+    // Scrolls down by so many pixels what holds the first element that matches, as a screen reader
+    // asks it to. It goes there as an animation does: the clock has to move for it to get there.
+    // The mouse wheel goes by the time of the events, which the clock of the frames does not keep
+    fun scrollBy(matches: (SemanticsNode) -> Boolean, y: Float) {
+        SwingUtilities.invokeAndWait {
+            var node = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.unmergedRootSemanticsNode, matches) }
+            while (node != null && SemanticsActions.ScrollBy !in node.config) node = node.parent
+            val scroll = checkNotNull(node?.config?.get(SemanticsActions.ScrollBy)?.action) { "Nothing there scrolls" }
+            scroll(0f, y)
+        }
     }
 
     private fun pressAt(x: Float, y: Float) {
