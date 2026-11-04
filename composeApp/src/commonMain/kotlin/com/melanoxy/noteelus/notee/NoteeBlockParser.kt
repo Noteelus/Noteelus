@@ -145,14 +145,15 @@ private class NoteeBlockParser(private val text: String) {
 
     // ---- TITLES AND DIVIDERS ----
 
-    // How many # start this line as a title, 0 when it is not one: a space must follow them
+    // How many # start this line as a title, 0 when it is not one: 1 to 6 of them, as in markdown,
+    // then a space or the end of the line. # alone is a title being typed
     private fun titleLevel(line: Int): Int {
         val start = lineStart(line)
         val end = lineEnd(line)
         var index = start
         while (index < end && text[index] == '#') index++
-        val isFollowedByASpace = index < end && text[index].isNoteeSpace()
-        return if (index > start && isFollowedByASpace) index - start else 0
+        val isFollowedByASpace = index == end || text[index].isNoteeSpace()
+        return if (index - start in 1..6 && isFollowedByASpace) index - start else 0
     }
 
     private fun readTitle(line: Int, level: Int): Int {

@@ -7,7 +7,7 @@ sealed class NoteeBlock {
     abstract val start: Int
     abstract val end: Int
 
-    // # Title at the very start of a line, with a space after the #. #### and more are level 4 and up
+    // # Title at the very start of a line: 1 to 6 #, then a space or the end of the line
     data class Title(
         override val start: Int,
         override val end: Int,
