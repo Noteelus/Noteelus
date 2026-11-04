@@ -69,9 +69,9 @@ class NoteeInlineTest {
     // space of Unicode is a character of the text
     @Test
     fun onlyTheSpacesOfNoteeStopAMark() {
-        assertShows("* a*", "<i> a</i>")
-        assertShows("*a　*", "<i>a　</i>")
-        assertPlain("* a*", "*a *", "*\ta*")
+        assertShows("*\u2003a*", "<i>\u2003a</i>")
+        assertShows("*a\u3000*", "<i>a\u3000</i>")
+        assertPlain("*\u00A0a*", "*a\u202F*", "*\ta*")
     }
 
     @Test
@@ -405,10 +405,10 @@ class NoteeInlineTest {
     // that desktop opens it
     @Test
     fun onlyTheSpacesOfNoteeEndAnAddress() {
-        assertShows("[a](https://x.org/a b)", "<link https://x.org/a%E2%80%83b>a</link>")
-        assertShows("https://x.org/a　b", "<link https://x.org/a%E3%80%80b>https://x.org/a　b</link>")
-        assertShows("https://x.org/a b", "<link https://x.org/a>https://x.org/a</link> b")
-        assertShows("[a](https://x.org/a b)", "[a](<link https://x.org/a>https://x.org/a</link> b)")
+        assertShows("[a](https://x.org/a\u2003b)", "<link https://x.org/a%E2%80%83b>a</link>")
+        assertShows("https://x.org/a\u3000b", "<link https://x.org/a%E3%80%80b>https://x.org/a\u3000b</link>")
+        assertShows("https://x.org/a\u00A0b", "<link https://x.org/a>https://x.org/a</link>\u00A0b")
+        assertShows("[a](https://x.org/a\u202Fb)", "[a](<link https://x.org/a>https://x.org/a</link>\u202Fb)")
     }
 
     // A link opens what java.net.URI takes in no path written %xx, as a browser does, so that desktop
