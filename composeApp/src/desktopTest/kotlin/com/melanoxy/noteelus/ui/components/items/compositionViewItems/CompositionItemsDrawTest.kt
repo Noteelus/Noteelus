@@ -7,10 +7,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -22,6 +26,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
@@ -32,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -53,6 +59,7 @@ import noteelus.composeapp.generated.resources.composition_error_directive_not_i
 import noteelus.composeapp.generated.resources.composition_error_directive_text_after
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
@@ -495,6 +502,88 @@ class CompositionItemsDrawTest {
 
         assertEquals(emptyList(), cut, "Cut")
         assertEquals(emptyList(), crammed, "Lines closer than the size of their text")
+    }
+
+    // The pane of a note of one paragraph
+    private fun paneOf(vararg items: CompositionItem) = CompositionUiState(
+        windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+        compositionItemListStateFlow = MutableStateFlow(items.toList()),
+        isFullScreenStateFlow = MutableStateFlow(true)
+    )
+
+    // The pixels where a composable draws :foo[texte] otherwise than plain « texte »: their rows, and
+    // the runs of them along the first row. A row where plain « texte » has dark ink is said too
+    private fun dotsOf(what: String, content: @Composable (AnnotatedString) -> Unit): Triple<List<Int>, List<IntRange>, Boolean> {
+        fun isDark(color: Color) = color.alpha > 0.5f && color.red < 0.4f && color.green < 0.4f && color.blue < 0.4f
+        var plain: PixelMap? = null
+        assertDraws("$what of plain text", inspect = { _, pixels -> plain = pixels }) { content(noteeStyledText("texte")) }
+        var dots = Triple(emptyList<Int>(), emptyList<IntRange>(), false)
+        assertDraws("$what of :foo[texte]", inspect = { _, pixels ->
+            fun differs(x: Int, y: Int) = pixels[x, y] != plain!![x, y]
+            val rows = (0 until pixels.height).filter { y -> (0 until pixels.width).any { x -> differs(x, y) } }
+            val row = rows.firstOrNull() ?: return@assertDraws
+            val runs = mutableListOf<IntRange>()
+            (0 until pixels.width).filter { x -> differs(x, row) }.forEach { x ->
+                if (runs.isNotEmpty() && x - runs.last().last <= 1) runs[runs.lastIndex] = runs.last().first..x else runs += x..x
+            }
+            val throughTheLetters = (runs.first().first..runs.last().last).any { x -> isDark(plain!![x, row]) }
+            dots = Triple(rows, runs, throughTheLetters)
+        }) { content(noteeStyledText(":foo[texte]")) }
+        return dots
+    }
+
+    // Section 6: an unknown inline :foo[texte] shows « texte » plain with a dotted underline, wherever
+    // the pane shows the text of the note
+    @Test
+    fun theTextOfADirectiveNoteeDoesNotKnowIsUnderlinedWithDots() {
+        val composables = listOf<Pair<String, @Composable (AnnotatedString) -> Unit>>(
+            "a paragraph" to { text -> CompositionScreen(compositionUiState = paneOf(CompositionItem.Text(key = "paragraph 0", text = text))) },
+            "a title" to { text -> NoteeTitle(uiState = NoteeTitleUiState(title = text, size = NoteeTitleSize.DEFAULT_TITLE)) },
+            "an item" to { text -> NoteeList(uiState = NoteeListUiState(listOf(NoteeListItemUiState(level = 0, number = null, isChecked = null, text = text)))) },
+            "a quote" to { text -> NoteeQuote(quote = text) },
+            "a callout" to { text -> NoteeCallout(type = NoteeCalloutType.Tip, title = null, text = text) },
+            "a field's label" to { text ->
+                NoteeVariable(uiState = NoteeVariableUiState(editType = "edit", inputType = "str", onValueChange = {}, name = "x", label = text, value = "1"))
+            },
+        )
+
+        val wrong = composables.mapNotNull { (what, content) ->
+            val (rows, runs, throughTheLetters) = dotsOf(what, content)
+            when {
+                rows.isEmpty() -> "$what draws no line under the text"
+                rows.last() - rows.first() > 3 -> "$what draws more than a line, on rows $rows"
+                runs.size < 5 -> "$what draws a line of ${runs.size} dashes: $runs"
+                throughTheLetters -> "$what draws the line through the letters, on row ${rows.first()}"
+                else -> null
+            }
+        }
+
+        assertEquals(emptyList(), wrong)
+    }
+
+    // A tap on it says « :foo inconnu (version plus récente ?) » under the text, a second one hides it
+    @Test
+    fun aTapOnTheTextOfADirectiveNoteeDoesNotKnowSaysSo() {
+        val pane = paneOf(CompositionItem.Text(key = "paragraph 0", text = noteeStyledText("Voir :foo[texte] ici")))
+        val shown = mutableListOf<List<String>>()
+
+        assertDraws("a tap on :foo[texte]", inspect = { scene, _ ->
+            fun texts() = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
+            val paragraph = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Voir texte ici" }
+            // « texte » is the middle word of the line
+            val tap = paragraph.boundsInRoot.let { Offset(it.left + it.width * 0.45f, it.center.y) }
+            repeat(2) {
+                scene.sendPointerEvent(PointerEventType.Move, tap)
+                scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
+                scene.render()
+                shown += texts()
+            }
+        }) { CompositionScreen(compositionUiState = pane) }
+
+        val hint = runBlocking { getString(Res.string.composition_hint_unknown_inline_directive, "foo") }
+        assertEquals(listOf(listOf("Voir texte ici", hint), listOf("Voir texte ici")), shown)
     }
 
     // With the name of its type when its first line gives no title

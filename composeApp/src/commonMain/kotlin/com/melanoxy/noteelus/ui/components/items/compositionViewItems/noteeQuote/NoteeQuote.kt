@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -57,7 +57,7 @@ fun NoteeQuote(
                 modifier = Modifier.width(MediumPadding)
             )
 
-            Text(
+            NoteeInlineText(
                 modifier = Modifier
                     .wrapContentHeight()
                     .weight(1f),
@@ -66,10 +66,10 @@ fun NoteeQuote(
                     color = RavenBlackColor,
                     fontSize = MediumTitleTextSize,
                     textAlign = TextAlign.Start,
-                    lineHeight = MediumTitleTextSize * 1.2
-                ),
-                fontWeight = FontWeight.SemiBold,
-                fontStyle = FontStyle.Italic
+                    lineHeight = MediumTitleTextSize * 1.2,
+                    fontWeight = FontWeight.SemiBold,
+                    fontStyle = FontStyle.Italic
+                )
             )
 
         }

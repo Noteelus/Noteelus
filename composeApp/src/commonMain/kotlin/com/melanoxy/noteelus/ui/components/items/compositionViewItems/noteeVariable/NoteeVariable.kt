@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
@@ -60,7 +61,7 @@ fun NoteeVariable(
                     uiState.onValueChange(it)
                 },
                 label = {
-                    Text(
+                    NoteeInlineText(
                         text = uiState.label,
                         style = NoteeStyle().copy(
                             fontWeight = FontWeight.Normal,

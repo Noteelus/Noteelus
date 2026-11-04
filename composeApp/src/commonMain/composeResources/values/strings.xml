@@ -116,6 +116,7 @@
     <string name="composition_callout_caution">Caution</string>
     <string name="composition_warning_word_ignored">%1$s ignored: write "%2$s"</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
+    <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
