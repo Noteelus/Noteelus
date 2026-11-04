@@ -76,6 +76,12 @@ class NoteeInlineTest {
         assertShows("*a*.", "<i>a</i>.")
     }
 
+    // Even where a mark further on could close it
+    @Test
+    fun aMarkJustAfterALetterOrADigitOpensNothing() {
+        assertPlain("a*b c*", "x**y z**", "a~~b c~~", "2*b c*")
+    }
+
     // A mark just inside a bracket is no mark, so that (*) stays as typed. A glob still pairs, as it
     // does on GitHub
     @Test
@@ -83,6 +89,17 @@ class NoteeInlineTest {
         assertPlain("Fraises (*) et cerises (*) : bio", "[*] et [*]", "{*} et {*}", "(**) a (**)", "(~~) a (~~)")
         assertShows("(*a*) [*b*] {*c*}", "(<i>a</i>) [<i>b</i>] {<i>c</i>}")
         assertShows("src/*.kt et test/*.kt", "src/<i>.kt et test/</i>.kt")
+    }
+
+    // Each half of that rule on its own, with a mark on the other side that could pair
+    @Test
+    fun aMarkJustBeforeAClosingBracketOpensNothing() {
+        assertPlain("*) a*", "**] a**", "~~} a~~")
+    }
+
+    @Test
+    fun aMarkJustAfterAnOpeningBracketClosesNothing() {
+        assertPlain("*a (*", "**a [**", "~~a {~~")
     }
 
     @Test
