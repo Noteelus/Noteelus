@@ -460,11 +460,13 @@ class NoteeInlineTest {
         )
     }
 
+    // A < ends it and a > does not: neither means anything in Notee, so <https://x.org/a> holds the >
     @Test
-    fun aBareAddressEndsAtASpaceOrAnAngleBracket() {
-        assertShows("<https://x.org/a>", "<<link https://x.org/a>https://x.org/a</link>>")
+    fun aBareAddressEndsAtASpaceOrALessThan() {
         assertShows("https://x.org/a<b", "<link https://x.org/a>https://x.org/a</link><b")
         assertShows("https://x.org/a\tb", "<link https://x.org/a>https://x.org/a</link>\tb")
+        assertShows("https://x.org/a>b", "<link https://x.org/a%3Eb>https://x.org/a>b</link>")
+        assertShows("<https://x.org/a>", "<<link https://x.org/a%3E>https://x.org/a></link>")
     }
 
     // As GFM does, and so do the quotes that close around it
