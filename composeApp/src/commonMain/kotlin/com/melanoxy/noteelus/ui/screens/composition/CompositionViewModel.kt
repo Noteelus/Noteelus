@@ -9,16 +9,21 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.noteeGraphKindOf
+import com.melanoxy.noteelus.notee.noteeGraphTitleOf
 import com.melanoxy.noteelus.notee.noteeTagEnd
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.readNoteeGraph
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.toNoteeGraphItems
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
@@ -35,6 +40,7 @@ import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
+import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -50,10 +56,19 @@ import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
 import noteelus.composeapp.generated.resources.composition_error_unclosed_tag
 import noteelus.composeapp.generated.resources.composition_error_unknown_file_type
-import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
+import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
+import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
+import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_y_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_number
+import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import org.jetbrains.compose.resources.StringResource
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -193,7 +208,10 @@ class CompositionViewModel(
                         key = key, raw = raw, reason = Res.string.composition_error_unclosed_tag
                     )
 
-                    is NoteeBlock.Code -> CompositionItem.Code(
+                    // A ```graph fence is a graph, any other a code block
+                    is NoteeBlock.Code -> noteeGraphKindOf(block.language)?.let { kind ->
+                        CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block))
+                    } ?: CompositionItem.Code(
                         key = key, language = block.language, code = coloredCode(block.language, block.code)
                     )
 
@@ -248,8 +266,28 @@ class CompositionViewModel(
         )
     }
 
+    // A graph, its series in colours of their own, the labels under its points, and a chip for each
+    // line it cannot draw. A graph that draws nothing still shows its title and its chips
+    private fun graphUiStateOf(kind: String, block: NoteeBlock.Code): NoteeGraphUiState {
+        val graph = readNoteeGraph(block.code)
+        val colors = generateDistinctNoteeColors(graph.series.size)
+        return NoteeGraphUiState(
+            title = noteeGraphTitleOf(block.title),
+            graphType = kind,
+            // A list has no name: the legend shows its colour alone
+            graphItems = graph.series.mapIndexedNotNull { index, yValues ->
+                if (yValues == null) null else NoteeGraphItem(
+                    label = "", color = colors[index], xUnitLabel = "", yUnitLabel = "",
+                    xValues = graph.xValues.take(yValues.size), yValues = yValues
+                )
+            },
+            xLabels = graph.xLabels,
+            chips = graph.chips.map { chip -> NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args) }
+        )
+    }
+
     // An unclosed tag or fence is a tag or a code block being typed: it keeps the key it will have
-    // once closed
+    // once closed. A graph is a code block too
     private fun kindOf(block: NoteeBlock): String = when (block) {
         is NoteeBlock.Title -> "title"
         is NoteeBlock.Divider -> "divider"
@@ -269,23 +307,6 @@ class CompositionViewModel(
         return when (
             val tagCode = parseToTagCode(tagRawFormat)
         ) {
-
-            is TagCode.Graph -> {
-
-                // A graph with no series it can read would show its title alone, and not why
-                val graphItems = input.toNoteeGraphItems()
-                if (graphItems.isEmpty()) {
-                    return CompositionItem.Error(key = key, raw = input, reason = Res.string.composition_error_unreadable_graph)
-                }
-
-                CompositionItem.Graph(
-                    key = key, uiState = NoteeGraphUiState(
-                        title = input.substringAfter('{').substringBefore(';').replace("\"", ""),
-                        graphType = tagCode.parameterOne,
-                        graphItems = graphItems
-                    )
-                )
-            }
 
             is TagCode.Variable -> {
 
@@ -425,6 +446,19 @@ internal inline fun compositionItemOrError(key: String, raw: String, build: () -
         }
         CompositionItem.Error(key = key, raw = raw, reason = reason)
     }
+}
+
+// The text of each chip of a graph
+private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
+    NoteeGraphChipKind.DecimalComma -> Res.string.composition_graph_chip_decimal_comma
+    NoteeGraphChipKind.UnclosedList -> Res.string.composition_graph_chip_unclosed_list
+    NoteeGraphChipKind.NotANumber -> Res.string.composition_graph_chip_not_a_number
+    NoteeGraphChipKind.ListExpected -> Res.string.composition_graph_chip_list_expected
+    NoteeGraphChipKind.DifferentLengths -> Res.string.composition_graph_chip_different_lengths
+    NoteeGraphChipKind.SecondXLine -> Res.string.composition_graph_chip_second_x_line
+    NoteeGraphChipKind.OtherLine -> Res.string.composition_graph_chip_other_line
+    NoteeGraphChipKind.NoXLine -> Res.string.composition_graph_chip_no_x_line
+    NoteeGraphChipKind.NoYLine -> Res.string.composition_graph_chip_no_y_line
 }
 
 // Kotlin is no language of its own in prettify: its words are in the one it uses by default

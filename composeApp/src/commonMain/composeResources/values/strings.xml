@@ -101,5 +101,15 @@
     <string name="composition_error_unclosed_tag">This tag is missing the } that closes it</string>
     <string name="composition_error_unclosed_fence">``` block never closed</string>
     <string name="composition_error_unreadable_variable">This field needs "Label"; name = value</string>
-    <string name="composition_error_unreadable_graph">This graph needs "Title"; "Series" = "x"=[1, 2] &amp; "y"=[3, 4]</string>
+
+<!-- GRAPH CHIPS -->
+    <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
+    <string name="composition_graph_chip_unclosed_list">#SYNTAX [ never closed</string>
+    <string name="composition_graph_chip_not_a_number">#TYPE %1$s is not a number</string>
+    <string name="composition_graph_chip_list_expected">a list expected, like [8, 12, 16]</string>
+    <string name="composition_graph_chip_different_lengths">x: %1$s items, y: %2$s</string>
+    <string name="composition_graph_chip_second_x_line">only one x: line</string>
+    <string name="composition_graph_chip_other_line">x: or y: expected: %1$s</string>
+    <string name="composition_graph_chip_no_x_line">no x: line</string>
+    <string name="composition_graph_chip_no_y_line">no y: line</string>
 </resources>

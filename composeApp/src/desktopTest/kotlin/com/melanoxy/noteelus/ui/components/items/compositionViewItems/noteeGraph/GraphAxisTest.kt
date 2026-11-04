@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
+import com.melanoxy.noteelus.notee.readNoteeGraph
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.nextUp
@@ -86,14 +87,12 @@ class GraphAxisTest {
     }
 
     @Test
-    fun aGraphTagKeepsEveryDigitOfItsNumbers() {
-        val tag = "@graph-xy{\"Days\"; \"d\" = \"\"=[20240101, 20240102, 20240103, 20240104, 20240105] & \"\"=[0.05, 3e9, 3000000001, 5, 4]}"
-
-        val item = tag.toNoteeGraphItems().single()
+    fun aGraphFenceKeepsEveryDigitOfItsNumbers() {
+        val graph = readNoteeGraph("x: [20240101, 20240102, 20240103, 20240104, 20240105]\ny: [0.05, 3000000000, 3000000001, 5, 4]")
 
         // As Floats, 20240101 was 20240100 and 20240105 was 20240104
-        assertEquals(listOf(20240101.0, 20240102.0, 20240103.0, 20240104.0, 20240105.0), item.xValues)
-        assertEquals(listOf(0.05, 3e9, 3000000001.0, 5.0, 4.0), item.yValues)
+        assertEquals(listOf(20240101.0, 20240102.0, 20240103.0, 20240104.0, 20240105.0), graph.xValues)
+        assertEquals(listOf(0.05, 3e9, 3000000001.0, 5.0, 4.0), graph.series.single())
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -16,7 +17,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
-import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
+import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
+import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
+import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_y_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_number
+import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_second_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_unclosed_list
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -46,7 +55,8 @@ class RenderedPaneTest {
             is CompositionItem.Divider -> "divider"
             is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
             is CompositionItem.Graph -> with(item.uiState) {
-                "graph $graphType '$title' " + graphItems.map { "${it.label} ${it.xValues} ${it.yValues}" }
+                "graph $graphType '$title' " + graphItems.map { "${it.label} ${it.xValues} ${it.yValues}" } +
+                    (xLabels?.let { " x$it" } ?: "") + chips.joinToString("") { " ${it.text.key}${it.args}" }
             }
             is CompositionItem.Variable -> with(item.uiState) {
                 "variable $editType-$inputType '$label' $name=$value"
@@ -156,17 +166,6 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun aGraphTagWithoutTypeIsAnXyGraph() = runBlocking {
-        openNote("# Title\n@graph{\"Temps\"; \"Paris\" = \"h\"=[1, 2, 3] & \"°C\"=[10, 12, 11]}\n> end")
-
-        assertPaneShows(
-            "title BIG_TITLE 'Title'",
-            "graph xy 'Temps' [Paris [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
-            "quote 'end'",
-        )
-    }
-
-    @Test
     fun aVarTagTheFieldCannotReadIsAnErrorLine() = runBlocking {
         openNote(
             "@var{\"Prénom\"}\n@var-edit-str{\"Prénom\"; prenom}\n@var-edit-str{prenom = \"Jean\"}\n" +
@@ -191,17 +190,59 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun aGraphTagWithNoSeriesItCanReadIsAnErrorLine() = runBlocking {
+    fun aGraphFenceIsAGraphOfItsLists() = runBlocking {
+        openNote("# Title\n```graph Temps\nx: [1, 2, 3]\ny: [10, 12, 11]\n```\n> end")
+
+        assertPaneShows(
+            "title BIG_TITLE 'Title'",
+            "graph line 'Temps' [ [1.0, 2.0, 3.0] [10.0, 12.0, 11.0]]",
+            "quote 'end'",
+        )
+    }
+
+    // A graph-bar is drawn as a line until bars come with M5, and a graph-pie is code until pies do
+    @Test
+    fun theFenceWordOfAGraphInAnyCaseSaysItsKind() = runBlocking {
         openNote(
-            "@graph{\"Temps\"}\n@graph-xy{\"Temps\"; \"Paris\"=\"h\"=[1, 2]&\"°C\"=[10, 12]}\n" +
-                "@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n# End"
+            "```Graph-Line A\nx: [1]\ny: [2]\n```\n```GRAPH-BAR B {height=200}\nx: [\"a\"]\ny: [2]\n```\n" +
+                "```graph-pie C\ny: [1, 2]\n```\n# End"
         )
 
-        // As a graph, each would show its title alone
         assertPaneShows(
-            "error '@graph{\"Temps\"}' composition_error_unreadable_graph",
-            "error '@graph-xy{\"Temps\"; \"Paris\"=\"h\"=[1, 2]&\"°C\"=[10, 12]}' composition_error_unreadable_graph",
-            "graph xy 'Temps' [Paris [1.0, 2.0] [10.0, 12.0]]",
+            "graph line 'A' [ [1.0] [2.0]]",
+            "graph bar 'B' [ [0.0] [2.0]] x[a]",
+            "code graph-pie 'y: [1, 2]'",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // Never an error line in place of the graph, nor a graph of its title alone: the box of the graph
+    // says why it draws nothing, and draws every series it can
+    @Test
+    fun aGraphWithLinesItCannotDrawShowsTheirChips() = runBlocking {
+        openNote(
+            "```graph Temps\n```\n```graph-line Temps\nx: [1, 2]\ny: [10, \"a\"]\ny: [3, 4, 5]\nz\n```\n" +
+                "```graph-bar Temps\nx: [8,12]\ny: courses.total\ny: [1\nx: [1]\n```\n# End"
+        )
+
+        assertPaneShows(
+            "graph line 'Temps' [] composition_graph_chip_no_x_line[] composition_graph_chip_no_y_line[]",
+            "graph line 'Temps' [ [1.0, 2.0] [3.0, 4.0]] composition_graph_chip_not_a_number[a] " +
+                "composition_graph_chip_other_line[z] composition_graph_chip_different_lengths[2, 3]",
+            "graph bar 'Temps' [] composition_graph_chip_decimal_comma[8, 12] composition_graph_chip_list_expected[] " +
+                "composition_graph_chip_unclosed_list[] composition_graph_chip_second_x_line[]",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // Graphs are written in fences: a tag of before Notee 1 is shown as typed
+    @Test
+    fun aGraphTagIsShownAsTyped() = runBlocking {
+        openNote("@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n@graph{\"Temps\"}\n# End")
+
+        assertPaneShows(
+            "text '@graph-xy{\"Temps\"; \"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}'",
+            "text '@graph{\"Temps\"}'",
             "title BIG_TITLE 'End'",
         )
     }
@@ -226,11 +267,46 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun theReasonOfAGraphKeepsItsQuotes() = runBlocking {
-        val reason = Res.string.composition_error_unreadable_graph
+    fun theChipsOfAGraphReadInEnglishAndInFrench() = runBlocking {
+        val chips = listOf(
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_decimal_comma, listOf("8", "12")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_unclosed_list),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_not_a_number, listOf("a")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_list_expected),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_different_lengths, listOf("3", "2")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_second_x_line),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_other_line, listOf("z: \"3\" & <4>")),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_no_x_line),
+            NoteeGraphChipUiState(Res.string.composition_graph_chip_no_y_line),
+        )
 
-        assertEquals("This graph needs \"Title\"; \"Series\" = \"x\"=[1, 2] & \"y\"=[3, 4]", reasonIn(Locale.ENGLISH, reason))
-        assertEquals("Ce graphique attend \"Titre\"; \"Série\" = \"x\"=[1, 2] & \"y\"=[3, 4]", reasonIn(Locale.FRANCE, reason))
+        assertEquals(
+            listOf(
+                "#SYNTAX 8,12: decimal comma? write 8.12, or 8, 12 for two numbers", "#SYNTAX [ never closed",
+                "#TYPE a is not a number", "a list expected, like [8, 12, 16]", "x: 3 items, y: 2", "only one x: line",
+                "x: or y: expected: z: \"3\" & <4>", "no x: line", "no y: line",
+            ),
+            chips.map { chipIn(Locale.ENGLISH, it) }
+        )
+        assertEquals(
+            listOf(
+                "#SYNTAX 8,12 : virgule décimale ? écrire 8.12, ou 8, 12 pour deux nombres", "#SYNTAX [ jamais fermé",
+                "#TYPE a n'est pas un nombre", "liste attendue, comme [8, 12, 16]", "x: 3 éléments, y: 2", "une seule ligne x:",
+                "x: ou y: attendu : z: \"3\" & <4>", "aucune ligne x:", "aucune ligne y:",
+            ),
+            chips.map { chipIn(Locale.FRANCE, it) }
+        )
+    }
+
+    // The text of a chip in this language
+    private suspend fun chipIn(locale: Locale, chip: NoteeGraphChipUiState): String {
+        val default = Locale.getDefault()
+        Locale.setDefault(locale)
+        try {
+            return getString(chip.text, *chip.args.toTypedArray())
+        } finally {
+            Locale.setDefault(default)
+        }
     }
 
     @Test
@@ -375,10 +451,10 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun aTagOverTwoLinesIsOneGraph() = runBlocking {
-        openNote("@graph-xy{\"Temps\";\n\"Paris\" = \"h\"=[1, 2] & \"°C\"=[10, 12]}\n# After")
+    fun aGraphFenceWithABlankLineIsOneGraph() = runBlocking {
+        openNote("```graph-line Temps\r\nx: [1, 2]\r\n\r\ny: [10, 12]\r\n```\r\n# After")
 
-        assertPaneShows("graph xy 'Temps' [Paris [1.0, 2.0] [10.0, 12.0]]", "title BIG_TITLE 'After'")
+        assertPaneShows("graph line 'Temps' [ [1.0, 2.0] [10.0, 12.0]]", "title BIG_TITLE 'After'")
     }
 
     // ---- KEYS ----
