@@ -466,15 +466,21 @@ class NoteeInlineTest {
 
     // ---- ARROW ----
 
+    // Wherever it is, between spaces or the edges of its line (C10)
     @Test
-    fun anArrowAtTheStartOfALineIsShownAsOne() {
+    fun anArrowBetweenSpacesIsShownAsOne() {
         assertShows("-> this", "→ this")
         assertShows("a\n-> b", "a\n→ b")
+        assertShows("a -> b -> c", "a → b → c")
+        assertShows(" -> b", " → b")
+        assertShows("a ->", "a →")
+        assertShows("->", "→")
+        assertShows("a\u00A0->\tb", "a\u00A0→\tb")
     }
 
     @Test
-    fun anArrowElsewhereStaysAsTyped() {
-        assertPlain("a -> b", "->b", "- > b", " -> b")
+    fun anArrowNextToAnotherCharacterStaysAsTyped() {
+        assertPlain("a->b", "->b", "a->", "-->", "<-", "=>", "- > b", "a --> b", "a ->> b")
     }
 
     // ---- THE REST ----

@@ -339,9 +339,13 @@ private class NoteeLineReader(
 
     // ---- ARROW ----
 
-    // -> and a space at the start of a line is shown as an arrow
-    private fun arrowAt(at: Int, to: Int): Construct.Arrow? =
-        Construct.Arrow(at + 2).takeIf { at == 0 && at + 3 <= to && line.startsWith("-> ", at) }
+    // -> with a space or the edge of the line on each side is shown as an arrow, wherever it is: a -> b.
+    // a->b and --> stay as typed
+    private fun arrowAt(at: Int, to: Int): Construct.Arrow? {
+        val isAnArrow = at + 2 <= to && line.startsWith("->", at) &&
+            (at == 0 || line[at - 1].isNoteeSpace()) && (at + 2 == line.length || line[at + 2].isNoteeSpace())
+        return if (isAnArrow) Construct.Arrow(at + 2) else null
+    }
 
     // ---- BOLD, ITALIC, STRIKE ----
 

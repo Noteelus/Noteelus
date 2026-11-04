@@ -38,8 +38,6 @@ import kotlin.time.measureTime
 private val STILL_TO_BUILD = setOf(
     // Quotes and callouts
     55, 56, 57,
-    // Inline
-    89,
 )
 
 // The texts the spec gives the pane, in French
