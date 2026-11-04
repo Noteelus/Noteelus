@@ -54,6 +54,8 @@ class CompositionItemsDrawTest {
     private fun assertDraws(
         what: String,
         width: Int = 800,
+        height: Int = 600,
+        density: Float = 1f,
         inspect: (ImageComposeScene, PixelMap) -> Unit = { _, _ -> },
         content: @Composable () -> Unit,
     ): List<String> {
@@ -61,7 +63,7 @@ class CompositionItemsDrawTest {
         var failure: Throwable? = null
         val worker = thread(isDaemon = true) {
             try {
-                val scene = ImageComposeScene(width = width, height = 600, density = Density(1f), content = content)
+                val scene = ImageComposeScene(width = width, height = height, density = Density(density), content = content)
                 try {
                     inspect(scene, scene.render().toComposeImageBitmap().toPixelMap())
                     texts = scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) }
@@ -88,15 +90,12 @@ class CompositionItemsDrawTest {
     // one for two labels that run into each other. They are the lowest text of the graph's canvas,
     // 300 px high under its title
     private fun xLabelRuns(scene: ImageComposeScene, pixels: PixelMap, title: String): List<IntRange> {
-        val canvasTop = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
-            .first { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == title } }
-            .boundsInRoot.bottom.roundToInt()
         // The scene has no background: ink is a dark pixel that is not transparent
         fun isInk(x: Int, y: Int) = pixels[x, y].let { it.alpha > 0.5f && it.red < 0.4f && it.green < 0.4f && it.blue < 0.4f }
         fun hasInk(y: Int) = (0 until pixels.width).any { x -> isInk(x, y) }
 
         // From the bottom of the canvas up, the first rows with ink are the labels, up to a blank row
-        val rows = (canvasTop until canvasTop + 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
+        val rows = canvasRows(scene, title, height = 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
         val columns = (0 until pixels.width).filter { x -> rows.any { y -> isInk(x, y) } }
 
         // Ink at most 6 px apart is one label: the space between two of its letters, or between two
@@ -219,6 +218,48 @@ class CompositionItemsDrawTest {
     fun aGraphOfHugeNumbersIsDrawn() {
         assertGraphDraws("huge numbers", listOf(-Float.MAX_VALUE.toDouble(), 0.0, Float.MAX_VALUE.toDouble()) to listOf(1e9, -1e9, 3e9))
     }
+
+    // The labels of numbers this large are wider than the graph of a phone, 1080 px at 2.75: the
+    // line of the series, which goes up as its numbers do, must still go up from left to right,
+    // over half the width at least. Its canvas is 825 px high there
+    @Test
+    fun aGraphOfHugeNumbersKeepsItsPlotWideAndTheRightWayRound() {
+        listOf(1e20, 1e29, 1e38).forEach { size ->
+            val values = listOf(0.0, size, 2 * size, 3 * size)
+            val uiState = NoteeGraphUiState(
+                title = "huge numbers",
+                graphType = "line",
+                graphItems = listOf(NoteeGraphItem("", Color.Blue, "", "", xValues = values, yValues = values))
+            )
+            var line = emptyList<Pair<Int, Int>>()
+            assertDraws("a graph of numbers of $size on a phone", width = 1080, height = 1200, density = 2.75f, inspect = { scene, pixels ->
+                val canvas = canvasRows(scene, "huge numbers", height = 825)
+                line = inkOf(pixels, canvas) { it.blue > 0.8f && it.red < 0.2f && it.green < 0.2f }
+            }) {
+                NoteeGraph(noteeGraphUiState = uiState)
+            }
+
+            val (left, right) = line.first() to line.last()
+            assertTrue(right.first - left.first >= 1080 / 2, "The line of numbers of $size spans $left to $right")
+            assertTrue(left.second > right.second, "The line of numbers of $size goes down from $left to $right")
+        }
+    }
+
+    // The rows of the canvas of a graph, under its title: the legend under it is left out
+    private fun canvasRows(scene: ImageComposeScene, title: String, height: Int): IntRange {
+        val top = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+            .first { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == title } }
+            .boundsInRoot.bottom.roundToInt()
+        return top until top + height
+    }
+
+    // The ink of this colour in these rows, column by column from the left: the middle of the ink
+    // of each column
+    private fun inkOf(pixels: PixelMap, rows: IntRange, isOfTheColour: (Color) -> Boolean): List<Pair<Int, Int>> =
+        (0 until pixels.width).mapNotNull { x ->
+            val ink = rows.filter { y -> pixels[x, y].let { it.alpha > 0.5f && isOfTheColour(it) } }
+            if (ink.isEmpty()) null else x to (ink.first() + ink.last()) / 2
+        }
 
     @Test
     fun aGraphOfNumbersBeyondTheLargestFloatIsDrawn() {

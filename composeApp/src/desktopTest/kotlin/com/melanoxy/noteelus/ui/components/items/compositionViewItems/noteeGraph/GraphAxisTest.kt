@@ -232,6 +232,21 @@ class GraphAxisTest {
     }
 
     @Test
+    fun theLabelsGetTheRoomTheyNeedBesideThePlot() {
+        assertEquals(300f to 100f, graphLabelRoom(width = 1000f, left = 300f, right = 100f))
+        assertEquals(400f to 100f, graphLabelRoom(width = 1000f, left = 400f, right = 100f))
+    }
+
+    @Test
+    fun theLabelsOfHugeNumbersLeaveThePlotHalfTheWidth() {
+        assertEquals(150f to 50f, graphLabelRoom(width = 400f, left = 600f, right = 200f))
+        // Wider than the whole graph, they would leave the plot a width below zero
+        val (left, right) = graphLabelRoom(width = 1080f, left = 2000f, right = 1000f)
+        assertEquals(540f, left + right, 0.01f)
+        assertEquals(2f, left / right, 0.01f)
+    }
+
+    @Test
     fun labelsTooWideForTheirTicksAreWrittenEveryOtherTickOrLess() {
         assertEquals(1, graphLabelEvery(tickGap = 90f, labelWidth = 80f))
         assertEquals(1, graphLabelEvery(tickGap = 80f, labelWidth = 80f))
