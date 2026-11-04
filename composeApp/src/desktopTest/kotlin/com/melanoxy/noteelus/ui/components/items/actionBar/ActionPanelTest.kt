@@ -12,8 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -24,7 +27,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.actionStateItems
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +60,8 @@ private val FONT_SCALES = listOf(1f, 1.15f, 1.3f, 2f)
 // The label's size, and the smallest it is made to fit its cell
 private const val LABEL_TEXT_SIZE_SP = 11f
 private const val LABEL_MIN_TEXT_SIZE_DP = 9f
+// How far apart the icons of a row may be drawn
+private const val MAX_ICON_OFFSET_DP = 0.5f
 
 // The panel of the phone drawer, composed for real with the real list of actions, in French: the
 // language with the longest labels
@@ -73,6 +81,20 @@ class ActionPanelTest {
         Cell("PDF", "Exporter en PDF", ActionBarAction.ExportCurrentNoteAsPdf),
         Cell("Partager", "Partager", ActionBarAction.ShareCurrentNote),
     )
+
+    // An icon that fills its whole box
+    private val square = ImageVector.Builder(
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).path(fill = SolidColor(Color.Black)) {
+        moveTo(0f, 0f)
+        horizontalLineTo(24f)
+        verticalLineTo(24f)
+        horizontalLineTo(0f)
+        close()
+    }.build()
 
     private val sent = mutableListOf<ActionBarAction>()
 
@@ -143,33 +165,68 @@ class ActionPanelTest {
     fun everyLabelIsWholeInItsCellAtEveryDrawerWidthAndFontSize() {
         val cut = mutableListOf<String>()
 
-        listOf(Locale.FRANCE, Locale.US).forEach { locale ->
-            DRAWER_WIDTHS_DP.forEach { drawerWidth ->
-                FONT_SCALES.forEach { fontScale ->
-                    closeThePanel()
-                    composeThePanel(locale, panelWidthDp = drawerWidth - DRAWER_COLUMN_PADDING_DP, fontScale = fontScale)
-
-                    cellNodes().forEach { cell ->
-                        val label = cell.config[SemanticsProperties.Text].single().text
-                        val layout = labelLayout(label)
-                        val labelBounds = labelNode(label).boundsInRoot
-                        val cellBounds = cell.boundsInRoot
-                        val labelWidth = layout.multiParagraph.intrinsics.maxIntrinsicWidth
-                        val whole = layout.lineCount == 1 && layout.getLineEnd(0) == label.length &&
-                            !layout.isLineEllipsized(0) && !layout.multiParagraph.didExceedMaxLines
-                        val inside = labelWidth <= cellBounds.width &&
-                            labelBounds.left >= cellBounds.left && labelBounds.right <= cellBounds.right &&
-                            labelBounds.top >= cellBounds.top && labelBounds.bottom <= cellBounds.bottom
-                        if (!whole || !inside) {
-                            cut += "${locale.language}, drawer ${drawerWidth.roundToInt()} dp, font x$fontScale: " +
-                                "'$label' needs ${labelWidth / DENSITY} dp, its cell has ${cellBounds.width / DENSITY} dp"
-                        }
-                    }
+        atEveryDrawerWidthAndFontSize { panel ->
+            cellNodes().forEach { cell ->
+                val label = cell.config[SemanticsProperties.Text].single().text
+                val layout = labelLayout(label)
+                val labelBounds = labelNode(label).boundsInRoot
+                val cellBounds = cell.boundsInRoot
+                val labelWidth = layout.multiParagraph.intrinsics.maxIntrinsicWidth
+                val whole = layout.lineCount == 1 && layout.getLineEnd(0) == label.length &&
+                    !layout.isLineEllipsized(0) && !layout.multiParagraph.didExceedMaxLines
+                val inside = labelWidth <= cellBounds.width &&
+                    labelBounds.left >= cellBounds.left && labelBounds.right <= cellBounds.right &&
+                    labelBounds.top >= cellBounds.top && labelBounds.bottom <= cellBounds.bottom
+                if (!whole || !inside) {
+                    cut += "$panel: '$label' needs ${labelWidth / DENSITY} dp, its cell has ${cellBounds.width / DENSITY} dp"
                 }
             }
         }
 
         assertTrue(cut.isEmpty(), cut.joinToString("\n"))
+    }
+
+    // A smaller label does not move its icon down: the icons of a row are level. Every cell has
+    // the same red square here, so the first red row of pixels in a cell is the top of its icon
+    @Test
+    fun theIconsOfARowAreLevelAtEveryDrawerWidthAndFontSize() {
+        val squares = actionStateItems { }.map {
+            if (it.imageVector == ActionbarIconPack.Dots) it else it.copy(imageVector = square, iconTint = Color.Red)
+        }
+        val notLevel = mutableListOf<String>()
+
+        atEveryDrawerWidthAndFontSize(squares) { panel ->
+            val pixels = render()
+            cellNodes().groupBy { it.boundsInRoot.top }.values.forEach { row ->
+                val tops = row.map { cell ->
+                    val bounds = cell.boundsInRoot
+                    val x = bounds.center.x.roundToInt()
+                    val top = bounds.top.roundToInt()
+                    (top until bounds.bottom.roundToInt()).first { y -> pixels[x, y].isRed() } - top
+                }
+                if (tops.max() - tops.min() > MAX_ICON_OFFSET_DP * DENSITY) {
+                    notLevel += "$panel: the icons are ${tops.map { it / DENSITY }} dp under the top of their cell"
+                }
+            }
+        }
+
+        assertTrue(notLevel.isEmpty(), notLevel.joinToString("\n"))
+    }
+
+    // The panel at every drawer width and font size, in French and in English
+    private fun atEveryDrawerWidthAndFontSize(
+        items: List<ActionStateItem> = actionStateItems { sent += it },
+        check: (panel: String) -> Unit
+    ) {
+        listOf(Locale.FRANCE, Locale.US).forEach { locale ->
+            DRAWER_WIDTHS_DP.forEach { drawerWidth ->
+                FONT_SCALES.forEach { fontScale ->
+                    closeThePanel()
+                    composeThePanel(locale, items, panelWidthDp = drawerWidth - DRAWER_COLUMN_PADDING_DP, fontScale = fontScale)
+                    check("${locale.language}, drawer ${drawerWidth.roundToInt()} dp, font x$fontScale")
+                }
+            }
+        }
     }
 
     // Under 9 dp a label is not made smaller: it ends in an ellipsis. Skia draws the ellipsis but
@@ -265,6 +322,9 @@ class ActionPanelTest {
 
     private fun Color.isCloseTo(other: Color) =
         abs(red - other.red) < 0.12f && abs(green - other.green) < 0.12f && abs(blue - other.blue) < 0.12f
+
+    // Not the white card, not the grey label
+    private fun Color.isRed() = red - green > 0.3f && red - blue > 0.3f
 
     // The clickable elements, the top row first and each row from the left
     private fun cellNodes(): List<SemanticsNode> = onUi {

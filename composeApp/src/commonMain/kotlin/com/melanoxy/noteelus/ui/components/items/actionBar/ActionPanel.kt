@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 private val ActionCellHeight = 56.dp
 private val ActionIconSize = 24.dp
 private val ActionLabelTextSize = 11.sp
+private val ActionLabelLineHeight = 14.sp
 private val ActionLabelMinTextSize = 9.dp
 private val ActionLabelTextSizeStep = 0.25.sp
 
@@ -122,11 +125,16 @@ private fun ActionCell(actionItem: ActionStateItem) {
 
         Text(
             text = shortLabel,
+            // The height of a full size label, the smaller label in its middle: every icon of a
+            // row stays level
+            modifier = Modifier
+                .height(with(LocalDensity.current) { ActionLabelLineHeight.toDp() })
+                .wrapContentHeight(),
             autoSize = ActionLabelAutoSize,
             color = DustyGrayColor,
             style = NoteeStyle().copy(
                 fontSize = ActionLabelTextSize,
-                lineHeight = 14.sp,
+                lineHeight = ActionLabelLineHeight,
                 fontWeight = FontWeight.Medium
             ),
             textAlign = TextAlign.Center,
