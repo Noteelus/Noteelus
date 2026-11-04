@@ -239,6 +239,51 @@ class NoteEditorSessionTest {
         assertEquals("first, edited", noteDao.note(first).content)
     }
 
+    // ---- CARET OF A NOTE ----
+
+    // The Mac's explorer opens a note with its caret where the user left it in this run
+    @Test
+    fun aNoteOpenedWithItsCaretHasItWhereItWasLeft() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first note")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.edit(session.state.bufferId, EditKind.EditorKeys) { it.copy(selection = TextRange(2, 5)) }
+        session.openNote(second)
+
+        session.openNote(first, withItsCaret = true)
+
+        assertEquals(TextRange(2, 5), session.state.textFieldValue.selection)
+        assertFalse(session.state.undoHistory.canUndo) // a note opened, not an edit
+    }
+
+    @Test
+    fun aNoteNotOpenedYetHasItsCaretAtItsEnd() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "first note")
+
+        session.openNote(note, withItsCaret = true)
+
+        assertEquals(TextRange("first note".length), session.state.textFieldValue.selection)
+    }
+
+    // Tabs, the phone and the rest open a note at its start, where it shows from its top
+    @Test
+    fun aNoteOpenedPlainlyHasItsCaretAtItsStart() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first note")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.edit(session.state.bufferId, EditKind.EditorKeys) { it.copy(selection = TextRange(4)) }
+        session.openNote(second)
+
+        session.openNote(first)
+
+        assertEquals(TextRange(0), session.state.textFieldValue.selection)
+    }
+
     // ---- REOPEN AT LAUNCH ----
 
     @Test

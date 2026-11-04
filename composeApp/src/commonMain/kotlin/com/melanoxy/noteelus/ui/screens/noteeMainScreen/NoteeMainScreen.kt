@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -109,19 +110,29 @@ fun NoteeMainScreen(
     // The save dialog of Télécharger needs it on Android, whichever pane is shown
     InitFileKit()
 
+    // On the Mac a click on a note of the explorer takes the user into it, as in an editor of
+    // files. The explorer of a phone never does: the keyboard would open over a note only read
+    val editorFocusRequester = remember { FocusRequester() }
+    val focusTheEditor: (() -> Unit)? = if (platformIsDesktop()) {
+        { editorFocusRequester.requestFocus() }
+    } else {
+        null
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
 
         TwoPaneLayout(modifier = Modifier.fillMaxSize().hiddenWhile(isFullScreen),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
             actionBarUiState = actionBarUiState.copy(explorerContent = {
-                ExplorerContent(actionBarUiState)
+                ExplorerContent(actionBarUiState, focusTheEditor = focusTheEditor)
             }),
             firstContent = {
 
                 EditorScreen(
                     editorUiState = editorViewModel.editorUiState,
                     onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
-                    onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed
+                    onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
+                    focusRequester = editorFocusRequester
                 )
 
             },
@@ -167,6 +178,7 @@ private fun Modifier.hiddenWhile(isHidden: Boolean): Modifier =
 @Composable
 fun ExplorerContent(
     actionBarUiState: ActionBarUiState,
+    focusTheEditor: (() -> Unit)? = null, // only where a click on a note takes the user into it
     onTreeComposed: (Tree<ExplorerElement>) -> Unit = {},
 ) {
 
@@ -310,7 +322,8 @@ fun ExplorerContent(
                             CornerShapeMinSize
                         )
                     ).background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)) else it
-                }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState
+                }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState,
+            focusTheEditor = focusTheEditor
         )
 
         if (searchQuery.isNotEmpty() && displayedFolders.isEmpty()) {
@@ -333,6 +346,7 @@ fun BonsaiContent(
     tree: Tree<ExplorerElement>,
     actionBarUiState: ActionBarUiState,
     listState: LazyListState = rememberLazyListState(),
+    focusTheEditor: (() -> Unit)? = null,
 ) {
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
@@ -343,10 +357,10 @@ fun BonsaiContent(
         }
     }
 
-    val selectNode: (Node<ExplorerElement>) -> Unit = {
-        actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(it.content))
+    val selectNode: (Node<ExplorerElement>, Boolean) -> Unit = { node, withItsCaret ->
+        actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(node.content, withItsCaret))
         tree.clearSelection()
-        tree.selectNode(it)
+        tree.selectNode(node)
     }
 
     Bonsai(
@@ -355,11 +369,15 @@ fun BonsaiContent(
         modifier = modifier,
         listState = listState,
         onClick = { node ->
-            selectNode(node)
+            // The note opens with the cursor where the user left it, and the editor takes the
+            // focus at once: the field of the note opened takes it over, see TextFieldWithLineCount
+            val takesTheUserIn = focusTheEditor != null && node.content is NoteElement
+            selectNode(node, takesTheUserIn)
+            if (takesTheUserIn) focusTheEditor?.invoke()
             if (node is BranchNode) {
                 tree.toggleExpansion(node)
             }
         },
-        onLongClick = selectNode
+        onLongClick = { selectNode(it, false) }
     )
 }
