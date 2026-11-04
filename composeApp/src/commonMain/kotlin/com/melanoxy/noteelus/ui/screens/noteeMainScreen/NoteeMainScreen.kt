@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -71,6 +75,21 @@ fun NoteeMainScreen(
 
 
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
+    val compositionUiState = compositionViewModel.compositionUiState
+    val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+
+    // Full screen is the rendered pane alone, until its button or Esc on the desktop
+    if (isFullScreen) {
+
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            onBackCompleted = compositionUiState.onLeaveFullScreen
+        )
+
+        CompositionScreen(compositionUiState = compositionUiState)
+
+        return
+    }
 
     TwoPaneLayout(modifier = Modifier.fillMaxSize(),
         twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
@@ -89,7 +108,7 @@ fun NoteeMainScreen(
         secondContent = {
 
             CompositionScreen(
-                compositionUiState = compositionViewModel.compositionUiState
+                compositionUiState = compositionUiState
             )
 
         },

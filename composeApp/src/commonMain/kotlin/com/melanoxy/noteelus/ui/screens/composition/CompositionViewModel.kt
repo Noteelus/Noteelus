@@ -25,8 +25,6 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.ExpandTraffic
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
-import com.melanoxy.noteelus.ui.navigation.Navigator
-import com.melanoxy.noteelus.ui.navigation.NoteeScreen
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
@@ -36,7 +34,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -48,7 +45,6 @@ class CompositionViewModel : ViewModel(), KoinComponent {
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
     private val noteeManager: NoteeManager by inject()
-    private val navigator: Navigator by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     private val logicParser = PrettifyParser()
@@ -75,21 +71,7 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
         when (windowCtrlActionClick) {
             WindowControlAction.OnToggleCompositionScreenExpansionClick -> {
-
-                viewModelScope.launch {
-
-                    noteeManager.toggleIsCompositionScreenMaximized().also {
-                        if (!noteeManager.isCompositionScreenMaximizedStateFlow.value) {
-                            navigator.navigateBack()
-                        } else {
-                            navigator.navigateTo(NoteeScreen.Composition.route)
-
-                        }
-                    }
-
-                }
-
-
+                noteeManager.toggleIsCompositionScreenMaximized()
             }
 
             WindowControlAction.OnFoldCompositionScreenClick -> {
@@ -98,6 +80,13 @@ class CompositionViewModel : ViewModel(), KoinComponent {
 
         }
 
+    }
+
+    // Esc on the desktop. It only leaves: a second Esc before the screen follows must not come back
+    private fun onLeaveFullScreen() {
+        if (noteeManager.isCompositionScreenMaximizedStateFlow.value) {
+            noteeManager.toggleIsCompositionScreenMaximized()
+        }
     }
 
     @OptIn(FlowPreview::class)
@@ -179,7 +168,8 @@ class CompositionViewModel : ViewModel(), KoinComponent {
         }.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
-        isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow
+        isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
+        onLeaveFullScreen = ::onLeaveFullScreen
     )
 
     private fun resolveTagToCompositionItem(bufferId: Long, index: Int, input: String): CompositionItem {
