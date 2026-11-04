@@ -653,8 +653,8 @@ class NoteeBlockParserTest {
     }
 
     @Test
-    fun anItemLeavesOutItsMarkAndOneSpace() {
-        assertParts("-   a  ", "list - '  a  '")
+    fun anItemLeavesOutItsMarkAndTheSpacesAfterIt() {
+        assertParts("-   a  ", "list - 'a  '")
         assertParts("- ", "list - ''")
     }
 
@@ -780,6 +780,14 @@ class NoteeBlockParserTest {
     @Test
     fun aBoxWithoutASpaceAfterItOrWithAnotherLetterIsText() {
         assertParts("- [x]done\n- [y] a\n- [] a\n- [ x] a", "list - '[x]done' | - '[y] a' | - '[] a' | - '[ x] a'")
+    }
+
+    // As ws+ in the grammar: any number of spaces go after the mark, and after the box
+    @Test
+    fun anyNumberOfSpacesGoAfterTheMarkAndAfterTheBox() {
+        assertParts("-  [ ] pain\n- \t[x] fait\n-   b\n1.  [ ]   c", "list - [ ] 'pain' | - [x] 'fait' | - 'b' | 1. [ ] 'c'")
+        val item = (parseNoteeBlocks("-  [ ] pain").single() as NoteeBlock.ItemList).items.single()
+        assertEquals(4, item.box)
     }
 
     @Test
