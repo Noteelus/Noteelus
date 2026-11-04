@@ -92,6 +92,9 @@ class FileNameTest {
         assertEquals("lpt9-", fileName("lpt9"))
         // Windows reads « NUL.txt.md » as NUL too
         assertEquals("NUL-.txt", fileName("NUL.txt"))
+        // and drops the spaces before that dot: « CON .txt » is CON
+        assertEquals("CON- .txt", fileName("CON .txt"))
+        assertEquals("nul-  .md", fileName("nul  .md"))
         // Only the whole name before the first dot
         assertEquals("Console", fileName("Console"))
         assertEquals("CONTACT", fileName("CONTACT"))

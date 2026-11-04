@@ -3,7 +3,8 @@ package com.melanoxy.noteelus.data.services
 private const val FILE_NAME_MAX_LENGTH = 100
 private const val FORBIDDEN_IN_FILE_NAME = "/\\:*?\"<>|"
 
-// Windows keeps these names for its devices, whatever comes after a dot: « NUL.txt.md » is NUL
+// Windows keeps these names for its devices, whatever comes after a dot and with the spaces
+// before it dropped: « NUL.txt.md » and « NUL .txt » are NUL
 private val WINDOWS_DEVICE_NAMES = setOf("CON", "PRN", "AUX", "NUL") +
         "0123456789¹²³".flatMap { listOf("COM$it", "LPT$it") }
 
@@ -18,8 +19,8 @@ fun fileNameFor(title: String, untitled: String): String {
     // About 100 characters, without cutting an emoji in two
     val cut = safe.take(FILE_NAME_MAX_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
     val name = cut.trimDotsAndSpaces().ifEmpty { untitled }
-    val beforeDot = name.substringBefore('.')
-    return if (beforeDot.uppercase() in WINDOWS_DEVICE_NAMES) "$beforeDot-" + name.removePrefix(beforeDot) else name
+    val device = name.substringBefore('.').trimEnd(' ')
+    return if (device.uppercase() in WINDOWS_DEVICE_NAMES) "$device-" + name.removePrefix(device) else name
 }
 
 // The title of a note made from a file: its name without the extension. Only the trim of the
