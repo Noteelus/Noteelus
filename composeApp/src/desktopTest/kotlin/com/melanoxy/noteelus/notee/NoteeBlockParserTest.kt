@@ -749,6 +749,18 @@ class NoteeBlockParserTest {
         assertTrue(ratios.values.all { it < 6 }, "4 times as many lines take $ratios times as long")
     }
 
+    // Each line of a table is cut into its cells once: 4 times as many columns take about 4 times as
+    // long, never 16
+    @Test
+    fun aTableIsReadInATimeThatGrowsWithItsWidth() {
+        fun table(columns: Int) = "Table: t\n" + "| a ".repeat(columns) + "|\n" + "|:--".repeat(columns) + "|\n" +
+            List(3) { "| =sum(t.a) ".repeat(columns) + "|" }.joinToString("\n")
+        val ratio = ratioOfTimesToParse(table(2_000), table(8_000)).takeIf { it < 6 } ?: ratioOfTimesToParse(table(2_000), table(8_000))
+
+        println("A table 4 times as wide takes $ratio times as long")
+        assertTrue(ratio < 6, "A table 4 times as wide takes $ratio times as long")
+    }
+
     // How many times as long the long text takes as the short one: the best of a few runs of each,
     // taken in turns once the JIT has made the parser fast for both
     private fun ratioOfTimesToParse(shortText: String, longText: String): Double {

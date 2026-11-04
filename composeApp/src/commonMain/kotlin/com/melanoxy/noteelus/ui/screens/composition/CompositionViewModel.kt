@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
+import com.melanoxy.noteelus.notee.withoutNoteeSettings
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
@@ -42,6 +43,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
@@ -98,6 +102,7 @@ import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_warning_setting_first
+import noteelus.composeapp.generated.resources.composition_warning_table_without_name
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
@@ -308,10 +313,9 @@ class CompositionViewModel(
 
                     is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
 
-                    // A table is shown as typed until tables come with M3
-                    is NoteeBlock.Table, is NoteeBlock.Blank -> CompositionItem.Text(
-                        key = key, text = AnnotatedString(raw)
-                    )
+                    is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block))
+
+                    is NoteeBlock.Blank -> CompositionItem.Text(key = key, text = AnnotatedString(raw))
 
                 }
 
@@ -353,6 +357,25 @@ class CompositionViewModel(
             },
             xLabels = graph.xLabels,
             chips = graph.chips.map { chip -> NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args) }
+        )
+    }
+
+    // A table: its caption, its header without the {settings} that may end a cell of it, and its
+    // rows, each cell read for its marks. A cell that starts with = holds a formula, shown as typed
+    // until formulas come with M4. A footer, the row of the totals, shows as any other row
+    private fun tableUiStateOf(table: NoteeBlock.Table): NoteeTableUiState {
+        val caption = table.caption
+        return NoteeTableUiState(
+            caption = caption?.let { noteeStyledText(it.text) },
+            name = caption?.name,
+            // Table: € names nothing
+            warning = caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
+            columns = table.columns.map { column ->
+                NoteeTableColumnUiState(header = noteeStyledText(column.header.text.withoutNoteeSettings()), alignment = column.alignment)
+            },
+            rows = table.rows.map { row ->
+                row.cells.map { cell -> if (cell.isFormula) AnnotatedString(cell.text) else noteeStyledText(cell.text) }
+            }
         )
     }
 

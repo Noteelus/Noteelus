@@ -154,6 +154,10 @@
     <string name="composition_details_title">Details</string>
     <string name="composition_details_open">Open the section</string>
     <string name="composition_details_close">Close the section</string>
+    <string name="composition_warning_table_without_name">%1$s gives the table no name</string>
+    <string name="editor_hint_table_cell_counts">%1$s cells in the header, %2$s under it: not a table</string>
+    <string name="editor_hint_table_row_after_blank_line">table row kept apart from the table by a blank line</string>
+    <string name="editor_hint_table_caption_after_blank_line">Table: line kept apart from the table by a blank line</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>

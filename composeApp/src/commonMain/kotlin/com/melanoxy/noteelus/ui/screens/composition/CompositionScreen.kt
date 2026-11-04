@@ -48,6 +48,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
@@ -199,6 +200,11 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
         }
 
         is CompositionItem.ItemList -> NoteeList(
+            modifier = Modifier,
+            uiState = item.uiState
+        )
+
+        is CompositionItem.Table -> NoteeTable(
             modifier = Modifier,
             uiState = item.uiState
         )
