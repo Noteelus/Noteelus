@@ -517,6 +517,8 @@ class NoteeBlockParserTest {
         assertEquals(1, noteeDirectiveAt("\uFEFF$FIELD", 1)?.start, "After a BOM")
         assertNull(noteeDirectiveAt(text, 0), "No directive starts there")
         assertNull(noteeDirectiveAt(text, start + 1), "Not at the start of its line")
+        assertNull(noteeDirectiveAt("a $FIELD", 2), "In the middle of a line")
+        assertNull(noteeDirectiveAt("\uFEFF$FIELD", 0), "Before the BOM")
         assertNull(noteeDirectiveAt(text, text.length + 3), "Past the end of the text")
         assertNull(noteeDirectiveAt("::var[A]{a=1", 0), "Its braces never close")
     }
