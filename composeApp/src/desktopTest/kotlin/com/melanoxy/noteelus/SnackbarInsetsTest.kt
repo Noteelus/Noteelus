@@ -32,7 +32,8 @@ private data object PhoneInsets : ModifierNodeElement<PhoneInsetsNode>() {
 
 private class PhoneInsetsNode : PlatformWindowInsetsProviderNode() {
     override fun calculatePlatformInsets(windowInsets: PlatformWindowInsets) = object : PlatformWindowInsets {
-        override val systemBars = PlatformInsets(top = STATUS_BAR_HEIGHT)
+        override val statusBars = PlatformInsets(top = STATUS_BAR_HEIGHT)
+        override val systemBars = statusBars
         override val displayCutout = PlatformInsets(right = CUTOUT_WIDTH)
     }
 }
