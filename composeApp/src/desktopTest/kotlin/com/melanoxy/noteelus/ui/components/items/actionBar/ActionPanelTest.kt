@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.components.actionStateItems
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -44,6 +45,15 @@ private const val PANEL_WIDTH_DP = 288f
 private const val SCENE_HEIGHT_DP = 200f
 private const val DENSITY = 3f
 private const val MIN_TOUCH_TARGET_DP = 48f
+// A drawer is its screen less 56 dp: 264 dp on the 320 dp of the smallest phones, 280 on 336
+// and 304 on 360
+private val DRAWER_WIDTHS_DP = listOf(264f, 280f, 304f)
+private const val DRAWER_COLUMN_PADDING_DP = 16f
+// The system font size: the default, two larger steps and the largest of Android
+private val FONT_SCALES = listOf(1f, 1.15f, 1.3f, 2f)
+// The label's size, and the smallest it is made to fit its cell
+private const val LABEL_TEXT_SIZE_SP = 11f
+private const val LABEL_MIN_TEXT_SIZE_DP = 9f
 
 // The panel of the phone drawer, composed for real with the real list of actions, in French: the
 // language with the longest labels
@@ -74,14 +84,16 @@ class ActionPanelTest {
 
     private fun composeThePanel(
         locale: Locale,
-        items: List<ActionStateItem> = actionStateItems { sent += it }
+        items: List<ActionStateItem> = actionStateItems { sent += it },
+        panelWidthDp: Float = PANEL_WIDTH_DP,
+        fontScale: Float = 1f
     ) {
         Locale.setDefault(locale)
         SwingUtilities.invokeAndWait {
             scene = ImageComposeScene(
-                width = (PANEL_WIDTH_DP * DENSITY).roundToInt(),
+                width = (panelWidthDp * DENSITY).roundToInt(),
                 height = (SCENE_HEIGHT_DP * DENSITY).roundToInt(),
-                density = Density(DENSITY),
+                density = Density(DENSITY, fontScale),
                 coroutineContext = Dispatchers.Main
             ) {
                 NoteeTheme(darkTheme = false) {
@@ -124,6 +136,59 @@ class ActionPanelTest {
             // A label too narrow for its box is cut where its one line breaks, or ends in an ellipsis
             assertTrue(layout.getLineEnd(0) == cell.label.length && !layout.isLineEllipsized(0), "'${cell.label}' is cut")
         }
+    }
+
+    // A label too wide for its cell is made smaller: whole, on one line and inside its cell
+    @Test
+    fun everyLabelIsWholeInItsCellAtEveryDrawerWidthAndFontSize() {
+        val cut = mutableListOf<String>()
+
+        listOf(Locale.FRANCE, Locale.US).forEach { locale ->
+            DRAWER_WIDTHS_DP.forEach { drawerWidth ->
+                FONT_SCALES.forEach { fontScale ->
+                    closeThePanel()
+                    composeThePanel(locale, panelWidthDp = drawerWidth - DRAWER_COLUMN_PADDING_DP, fontScale = fontScale)
+
+                    cellNodes().forEach { cell ->
+                        val label = cell.config[SemanticsProperties.Text].single().text
+                        val layout = labelLayout(label)
+                        val labelBounds = labelNode(label).boundsInRoot
+                        val cellBounds = cell.boundsInRoot
+                        val labelWidth = layout.multiParagraph.intrinsics.maxIntrinsicWidth
+                        val whole = layout.lineCount == 1 && layout.getLineEnd(0) == label.length &&
+                            !layout.isLineEllipsized(0) && !layout.multiParagraph.didExceedMaxLines
+                        val inside = labelWidth <= cellBounds.width &&
+                            labelBounds.left >= cellBounds.left && labelBounds.right <= cellBounds.right &&
+                            labelBounds.top >= cellBounds.top && labelBounds.bottom <= cellBounds.bottom
+                        if (!whole || !inside) {
+                            cut += "${locale.language}, drawer ${drawerWidth.roundToInt()} dp, font x$fontScale: " +
+                                "'$label' needs ${labelWidth / DENSITY} dp, its cell has ${cellBounds.width / DENSITY} dp"
+                        }
+                    }
+                }
+            }
+        }
+
+        assertTrue(cut.isEmpty(), cut.joinToString("\n"))
+    }
+
+    // Under 9 dp a label is not made smaller: it ends in an ellipsis. Skia draws the ellipsis but
+    // does not report it, and the layout keeps the size of the style, so the test looks at the
+    // label's width, which follows its size, and at what it is laid out with
+    @Test
+    fun aLabelTooWideAtTheSmallestSizeEndsInAnEllipsis() {
+        val widthAtFullSize = labelLayout("Télécharger").multiParagraph.intrinsics.maxIntrinsicWidth
+        closeThePanel()
+        composeThePanel(Locale.FRANCE, panelWidthDp = 160f, fontScale = 2f)
+
+        val layout = labelLayout("Télécharger")
+        assertEquals(
+            LABEL_MIN_TEXT_SIZE_DP / LABEL_TEXT_SIZE_SP,
+            layout.multiParagraph.intrinsics.maxIntrinsicWidth / widthAtFullSize,
+            0.01f
+        )
+        assertEquals(1, layout.layoutInput.maxLines)
+        assertEquals(TextOverflow.Ellipsis, layout.layoutInput.overflow)
     }
 
     @Test
@@ -208,13 +273,20 @@ class ActionPanelTest {
             .sortedWith(compareBy({ it.boundsInRoot.top }, { it.boundsInRoot.left }))
     }
 
-    // The text layout of the label as the cell drew it
-    private fun labelLayout(label: String): TextLayoutResult = onUi {
-        val node = scene.semanticsOwners.flatMap { allNodes(it.unmergedRootSemanticsNode) }
+    // The text of the label, under its cell
+    private fun labelNode(label: String): SemanticsNode = onUi {
+        scene.semanticsOwners.flatMap { allNodes(it.unmergedRootSemanticsNode) }
             .single { it.config.getOrNull(SemanticsProperties.Text)?.map { text -> text.text } == listOf(label) }
-        val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-        layouts.single()
+    }
+
+    // The text layout of the label as the cell drew it
+    private fun labelLayout(label: String): TextLayoutResult {
+        val node = labelNode(label)
+        return onUi {
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            layouts.single()
+        }
     }
 
     private fun allNodes(node: SemanticsNode): List<SemanticsNode> =
