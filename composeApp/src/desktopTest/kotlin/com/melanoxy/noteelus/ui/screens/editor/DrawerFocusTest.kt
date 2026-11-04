@@ -159,10 +159,8 @@ class DrawerFocusTest {
                 reached.none { it != null && it.right <= 0 },
                 "$direction took the focus into the closed drawer: $reached"
             )
-            // Tab and Shift+Tab still go around the screen itself
-            if (direction == FocusDirection.Next || direction == FocusDirection.Previous) {
-                assertTrue(reached.any { it != null }, "$direction never moved the focus")
-            }
+            // It goes around the screen itself instead
+            assertTrue(reached.any { it != null }, "$direction never moved the focus")
         }
     }
 
