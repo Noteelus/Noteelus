@@ -159,7 +159,10 @@ class EditorTestApp(
     val openNoteId get() = editorState.noteId
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
-    val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>().firstOrNull()
+    // The rendered pane follows the editor a moment later: until then it still shows the field
+    // of the note before, which is not the one open
+    val openVariable get() = renderedItems.filterIsInstance<CompositionItem.Variable>()
+        .firstOrNull { it.bufferId == editorState.bufferId }
 
     suspend fun databaseText(noteId: Long): String? = noteDao.getNoteById(noteId).first()?.content
 
