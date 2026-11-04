@@ -28,14 +28,20 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableWarning
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
+import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
 import kotlin.concurrent.thread
@@ -400,6 +406,45 @@ class CompositionItemsDrawTest {
 
         val reason = runBlocking { getString(Res.string.composition_error_cannot_show) }
         assertEquals(listOf("Before", "::var[Pas fermé{a=1}", reason, "after"), texts)
+    }
+
+    @Test
+    fun theBannerAndTheCardsOfDirectivesAreDrawnWithWhatTheySay() {
+        val items = listOf(
+            CompositionItem.Banner(key = "directive 0", text = Res.string.composition_banner_newer_version),
+            CompositionItem.Unknown(key = "directive 1", raw = "::red[x]", hint = Res.string.composition_hint_inline_directive, hintArgs = listOf("red")),
+            CompositionItem.Unknown(key = "directive 2", raw = "::foo"),
+            CompositionItem.Error(
+                key = "directive 3", raw = "::var[Nb]{nb-personnes=3}",
+                reason = Res.string.composition_error_directive_not_in_a_name, reasonArgs = listOf("-")
+            ),
+            CompositionItem.Variable(
+                key = "directive 4", uiState = NoteeVariableUiState(
+                    editType = "edit", inputType = "str", onValueChange = {}, name = "nom", label = "Nom", value = "Jean",
+                    warnings = listOf(NoteeVariableWarning(Res.string.composition_warning_word_ignored, listOf("Paul", "Jean Paul")))
+                )
+            ),
+        )
+        val uiState = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(items),
+            isFullScreenStateFlow = MutableStateFlow(false)
+        )
+
+        val texts = assertDraws("the pane with a banner and cards") { CompositionScreen(compositionUiState = uiState) }
+
+        val said = runBlocking {
+            listOf(
+                getString(Res.string.composition_banner_newer_version),
+                getString(Res.string.composition_hint_inline_directive, "red"),
+                getString(Res.string.composition_error_directive_not_in_a_name, "-"),
+                getString(Res.string.composition_warning_word_ignored, "Paul", "Jean Paul"),
+            )
+        }
+        assertEquals(
+            listOf(said[0], "::red[x]", said[1], "::foo", "::var[Nb]{nb-personnes=3}", said[2], "NOM :", "Nom", said[3]),
+            texts
+        )
     }
 
     @Test
