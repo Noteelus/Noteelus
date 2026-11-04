@@ -10,6 +10,8 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepositoryImp
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.CrashNet
 import com.melanoxy.noteelus.data.services.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
@@ -86,6 +88,7 @@ val repositoryModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
+    single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }
 }
 
 val serviceModule = module {
