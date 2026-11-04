@@ -854,10 +854,10 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun anArrowAtTheStartOfALineIsShownAsOne() = runBlocking {
-        openNote("-> this is a symbol - > but this is not\na -> b")
+    fun anArrowBetweenSpacesIsShownAsOne() = runBlocking {
+        openNote("-> this is a symbol - > but this is not\na -> b, a->b")
 
-        assertPaneShows("text '→ this is a symbol - > but this is not\na -> b'")
+        assertPaneShows("text '→ this is a symbol - > but this is not\na → b, a->b'")
     }
 
     @Test
