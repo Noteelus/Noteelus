@@ -139,6 +139,63 @@ class EditorSearchTest {
         assertEquals(TextRange(16, 19), app.selection)
     }
 
+    // A replace all can leave no match outside its replacements, and nothing selected: the arrows
+    // start from an end, as in a note not searched yet
+    @Test
+    fun thePreviousArrowGoesToTheLastMatchWhenNoneIsSelected() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplaceAll()
+        }
+        app.waitForEditorText("foo2 foo2 foo2")
+        waitForCounter("0/3")
+
+        app.ui { app.clickPreviousMatch() }
+
+        waitForCounter("3/3")
+        assertEquals(TextRange(10, 13), app.selection)
+    }
+
+    @Test
+    fun thePreviousArrowGoesToTheLastMatchWhenNoneIsSelectedWithoutCycleSearch() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.toggleSearchOption(SearchOptionType.CYCLE_SEARCH) }
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplaceAll()
+        }
+        app.waitForEditorText("foo2 foo2 foo2")
+        waitForCounter("0/3")
+
+        app.ui { app.clickPreviousMatch() }
+
+        waitForCounter("3/3")
+        assertEquals(TextRange(10, 13), app.selection)
+    }
+
+    @Test
+    fun theNextArrowGoesToTheFirstMatchWhenNoneIsSelected() = runBlocking {
+        openNote("foo foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/3")
+        app.ui {
+            app.replaceBy("foo2")
+            app.clickReplaceAll()
+        }
+        app.waitForEditorText("foo2 foo2 foo2")
+        waitForCounter("0/3")
+
+        app.ui { app.clickNextMatch() }
+
+        waitForCounter("1/3")
+        assertEquals(TextRange(0, 3), app.selection)
+    }
+
     @Test
     fun theArrowsStopAtTheEndsWithoutCycleSearch() = runBlocking {
         openNote("foo foo")
