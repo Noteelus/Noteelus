@@ -43,9 +43,17 @@ class ExplorerSelectionTest {
         BonsaiContent(Modifier, tree, actionBarUiState)
     }
 
-    private val highlight get() = tree.selectedNodes.map { it.name }
-    private val rows get() = tree.nodes.map { it.name }
+    private val highlight get() = onMainThread { tree.selectedNodes.map { it.name } }
+    private val rows get() = onMainThread { tree.nodes.map { it.name } }
     private val dialogNames get() = app.noteeManager.dialogs.map { it.dialogTextArgument }
+
+    // The tree changes on the main thread, so it is read there: going through its list on the
+    // test thread while it changes throws a ConcurrentModificationException
+    private fun onMainThread(read: () -> List<String>): List<String> {
+        var names = emptyList<String>()
+        app.ui { names = read() }
+        return names
+    }
 
     @AfterTest
     fun closeApp() {
