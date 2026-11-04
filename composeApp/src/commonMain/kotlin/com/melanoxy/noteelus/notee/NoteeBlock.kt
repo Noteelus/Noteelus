@@ -47,11 +47,13 @@ sealed class NoteeBlock {
         override val end: Int,
     ) : NoteeBlock()
 
-    // ```language to the first line below it of as many ` or more. The language is in small letters
+    // ```language to the first line below it of as many ` or more. The language is in small letters,
+    // and the title is what follows it on the fence line, as typed: ```graph-bar Dépenses
     data class Code(
         override val start: Int,
         override val end: Int,
         val language: String,
+        val title: String,
         val code: String,
     ) : NoteeBlock()
 
