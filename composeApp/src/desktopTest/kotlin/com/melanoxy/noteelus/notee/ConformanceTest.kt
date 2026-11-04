@@ -35,10 +35,7 @@ import kotlin.time.measureTime
 
 // The M1 tests that do not hold yet. Whoever makes one hold takes it out of this list: the test
 // fails when a test outside the list fails, and when a test in the list holds
-private val STILL_TO_BUILD = setOf(
-    // Quotes and callouts
-    55, 56, 57,
-)
+private val STILL_TO_BUILD = setOf<Int>()
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -74,7 +71,6 @@ private const val NEWER_VERSION = "Cette note utilise une version plus récente 
 //   Banner[…]                        the banner of a note made for a newer version
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
 // hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
-// Callouts do not exist yet: the work that adds them teaches shown() to show them so.
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -576,6 +572,7 @@ class ConformanceTest {
             else -> "Text($kind)[${text.shown()}]"
         }
         is CompositionItem.Quote -> "Q[${quote.shown()}]"
+        is CompositionItem.Callout -> "Callout(${type.name.lowercase()}${title?.let { " '${it.shown()}'" } ?: ""})[${text.shown()}]"
         is CompositionItem.ItemList -> "List[" + uiState.items.joinToString(" | ") { item ->
             val box = when (item.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"

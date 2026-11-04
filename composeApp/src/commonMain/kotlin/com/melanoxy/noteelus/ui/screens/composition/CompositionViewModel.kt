@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
 import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -217,7 +218,13 @@ class CompositionViewModel(
 
                     is NoteeBlock.Divider -> CompositionItem.Divider(key = key)
 
-                    is NoteeBlock.Quote -> CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
+                    // A quote whose first line is [!tip] is a callout
+                    is NoteeBlock.Quote -> readNoteeCallout(block.text)?.let { callout ->
+                        CompositionItem.Callout(
+                            key = key, type = callout.type, title = callout.title?.let(::noteeStyledText),
+                            text = noteeStyledText(callout.text)
+                        )
+                    } ?: CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
 
                     is NoteeBlock.Directive -> directiveItemOf(
                         bufferId = bufferId, key = key, directive = block, raw = raw,
