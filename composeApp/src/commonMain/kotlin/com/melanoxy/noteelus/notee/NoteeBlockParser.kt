@@ -62,6 +62,9 @@ private fun tagBraceIndex(text: String, start: Int): Int {
 private fun Char.isTagNameChar() =
     this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9' || this == '_' || this == '-'
 
+// How many levels a list has at most: the reading of what is nested goes no deeper
+private const val MAX_LIST_LEVELS = 8
+
 // What a \ escapes, as in markdown: a \| is a | in its cell
 private const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
@@ -347,9 +350,10 @@ private class NoteeBlockParser(private val text: String) {
 
     // ---- LISTS ----
 
-    // The item this line is, or null when it is none: "- ", "* " or "1. " at the start of the line,
-    // or after spaces under another item, which makes it one level deeper. A [ ], [x] or [X] after
-    // the mark makes it a task
+    // The item this line is, or null when it is none: "- ", "* ", "1. " or "1) " at the start of the
+    // line, or after spaces under another item. A number has 1 to 3 digits, so that a year starts no
+    // list, and a + is no mark. A [ ], [x] or [X] after the mark makes it a task. Its level is the one
+    // readList gives it
     private fun listItemAt(line: Int, isUnderAnItem: Boolean): NoteeListItem? {
         val start = lineStart(line)
         val end = lineEnd(line)
@@ -357,11 +361,11 @@ private class NoteeBlockParser(private val text: String) {
         if (markStart > start && !isUnderAnItem) return null
 
         var markEnd = markStart
-        while (markEnd < end && text[markEnd].isDigit()) markEnd++
+        while (markEnd < end && text[markEnd] in '0'..'9') markEnd++
         val digits = markEnd - markStart
         markEnd = when {
             digits == 0 && markEnd < end && (text[markEnd] == '-' || text[markEnd] == '*') -> markEnd + 1
-            digits in 1..9 && markEnd < end && text[markEnd] == '.' -> markEnd + 1
+            digits in 1..3 && markEnd < end && (text[markEnd] == '.' || text[markEnd] == ')') -> markEnd + 1
             else -> return null
         }
         if (markEnd >= end || !text[markEnd].isNoteeSpace()) return null
@@ -372,7 +376,7 @@ private class NoteeBlockParser(private val text: String) {
         return NoteeListItem(
             start = start,
             end = end,
-            level = if (markStart > start) 1 else 0,
+            level = 0,
             number = if (digits > 0) text.substring(markStart, markEnd) else null,
             box = if (hasABox) textStart + 1 else null,
             isChecked = hasABox && !text[textStart + 1].isNoteeSpace(),
@@ -380,16 +384,33 @@ private class NoteeBlockParser(private val text: String) {
         )
     }
 
-    // The items that follow each other, from this line on. A divider is no item: - - - ends the list
+    // The items that follow each other, from this line on. An item indented two spaces or more past
+    // the one above it is its child, up to 8 levels: a deeper one shows at the 8th. An item indented
+    // less is at the level of the item above it indented as much or less. A divider or the first
+    // line of a table is no item: - - - ends the list
     private fun readList(line: Int): Int {
         val items = mutableListOf<NoteeListItem>()
+        // The indent of the item each level is under, from level 0
+        val indents = mutableListOf<Int>()
         var next = line
-        while (next < lineCount && !isDivider(next)) {
-            items += listItemAt(next, isUnderAnItem = items.isNotEmpty()) ?: break
+        while (next < lineCount && !isDivider(next) && !isTableStart(next)) {
+            val item = listItemAt(next, isUnderAnItem = items.isNotEmpty()) ?: break
+            val indent = indentOf(next)
+            while (indents.size > 1 && indent < indents.last()) indents.removeAt(indents.lastIndex)
+            if (indents.isEmpty() || (indent >= indents.last() + 2 && indents.size < MAX_LIST_LEVELS)) indents += indent
+            items += item.copy(level = indents.size - 1)
             next++
         }
         blocks += NoteeBlock.ItemList(lineStart(line), lineEnd(next - 1), items)
         return next
+    }
+
+    // How far this line is indented, a tab counting as four spaces
+    private fun indentOf(line: Int): Int {
+        var indent = 0
+        var index = lineStart(line)
+        while (index < lineEnd(line) && text[index].isNoteeSpace()) indent += if (text[index++] == '\t') 4 else 1
+        return indent
     }
 
     // ---- CODE ----
