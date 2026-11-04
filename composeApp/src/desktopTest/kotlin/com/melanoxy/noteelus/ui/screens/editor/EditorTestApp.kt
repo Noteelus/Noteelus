@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -71,6 +72,22 @@ class RecordingNoteeManager(
     }
 }
 
+// Stands for the save dialog: keeps each file it is given, and saves it unless told otherwise
+class RecordingFileSaver : FileSaver {
+
+    class SavedFile(val bytes: ByteArray, val baseName: String, val extension: String)
+
+    val files = CopyOnWriteArrayList<SavedFile>()
+
+    @Volatile
+    var answer: () -> Boolean = { true } // false is a cancelled dialog
+
+    override suspend fun saveFile(bytes: ByteArray, baseName: String, extension: String): Boolean {
+        files += SavedFile(bytes, baseName, extension)
+        return answer()
+    }
+}
+
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
@@ -95,6 +112,7 @@ class EditorTestApp(
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
     val fileStorageManager = InMemoryFileStorageManager()
+    val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
 
     init {
@@ -108,6 +126,7 @@ class EditorTestApp(
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<DocumentFileRepository> { documentFileRepository }
                 single<FileStorageManager> { fileStorageManager }
+                single<FileSaver> { fileSaver }
                 viewModel { SpaceViewModel() }
             })
         }
