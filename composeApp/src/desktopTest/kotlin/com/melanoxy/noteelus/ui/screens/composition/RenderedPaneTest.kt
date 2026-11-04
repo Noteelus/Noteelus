@@ -677,6 +677,15 @@ class RenderedPaneTest {
     }
 
     @Test
+    fun theBoxOfAnItemThatGoesOnOverTwoLinesWritesItsX() = runBlocking {
+        openNote("- [ ] pain\n  de campagne\n- [ ] lait")
+        assertPaneShows("list - [ ] 'pain\nde campagne' | - [ ] 'lait'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("- [x] pain\n  de campagne\n- [ ] lait")
+    }
+
+    @Test
     fun aBoxWritesItsXInANoteWrittenOnWindowsOrOnAnOldMac() = runBlocking {
         openNote("- [ ] a\r\n- [ ] b\r- [ ] c\r\n")
         assertPaneShows("list - [ ] 'a' | - [ ] 'b' | - [ ] 'c'")

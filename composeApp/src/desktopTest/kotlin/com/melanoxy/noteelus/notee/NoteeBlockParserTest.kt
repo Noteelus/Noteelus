@@ -591,9 +591,37 @@ class NoteeBlockParserTest {
     @Test
     fun aListEndsAtALineThatIsNoItem() {
         assertParts("- a\nb", "list - 'a'", "paragraph 'b'")
-        assertParts("- a\n  b", "list - 'a'", "paragraph '  b'")
+        assertParts("- a\n b", "list - 'a'", "paragraph ' b'")
+        assertParts("- a\n\n  b", "list - 'a'", "blank", "paragraph '  b'")
+        assertParts("- a\n    \n  b", "list - 'a'", "blank", "paragraph '  b'")
         assertParts("- a\n\n- b", "list - 'a'", "blank", "list - 'b'")
         assertParts("- a\n# T", "list - 'a'", "title 1 'T'")
+    }
+
+    // An item holds text only: a line indented two spaces or more under it goes on with its text, on
+    // a line of its own, whatever the line holds
+    @Test
+    fun anIndentedLineUnderAnItemGoesOnWithItsText() {
+        assertParts("- a\n  b\n\tc", "list - 'a\nb\nc'")
+        assertParts(
+            "- Installer :\n  ```bash\n  npm install\n  ```\n- Lancer",
+            "list - 'Installer :\n```bash\nnpm install\n```' | - 'Lancer'"
+        )
+        assertParts("- a\n  - b\n    c\n  d\n- e", "list - 'a' |   - 'b\nc\nd' | - 'e'")
+        assertParts("1. a\n   # b\n2. c", "list 1. 'a\n# b' | 2. 'c'")
+    }
+
+    // The box stays on the line of the mark
+    @Test
+    fun anItemGoesOnWithoutItsLineMoving() {
+        val text = "- [ ] a\n  b\nc"
+        val list = parseNoteeBlocks(text).first() as NoteeBlock.ItemList
+        val item = list.items.single()
+
+        assertEquals("- [ ] a\n  b", text.substring(list.start, list.end))
+        assertEquals("- [ ] a", text.substring(item.start, item.end))
+        assertEquals(' ', text[item.box!!])
+        assertEquals("a\nb", item.text)
     }
 
     @Test

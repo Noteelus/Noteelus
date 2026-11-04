@@ -82,7 +82,7 @@ sealed class NoteeBlock {
 
 }
 
-// One line of a list, from the start of its line to its end
+// One item of a list, from the start of the line of its mark to its end
 data class NoteeListItem(
     val start: Int,
     val end: Int,
@@ -90,5 +90,5 @@ data class NoteeListItem(
     val number: String?, // "1." or "1)" as typed for a numbered item, null for a - or * one
     val box: Int?, // where the space or the x between its [ ] is, null when it has no box
     val isChecked: Boolean,
-    val text: String, // what follows its mark and its box
+    val text: String, // what follows its mark and its box, then the lines that go on with it
 )

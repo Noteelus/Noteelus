@@ -387,20 +387,33 @@ private class NoteeBlockParser(private val text: String) {
     // The items that follow each other, from this line on. An item indented two spaces or more past
     // the one above it is its child, up to 8 levels: a deeper one shows at the 8th. An item indented
     // less is at the level of the item above it indented as much or less. A divider or the first
-    // line of a table is no item: - - - ends the list
+    // line of a table is no item: - - - ends the list.
+    // An item holds text only: a line under it indented two spaces or more, that is no item, goes on
+    // with its text on a line of its own
     private fun readList(line: Int): Int {
         val items = mutableListOf<NoteeListItem>()
+        // The text of the last item, with the lines that go on with it
+        val lastText = StringBuilder()
         // The indent of the item each level is under, from level 0
         val indents = mutableListOf<Int>()
         var next = line
         while (next < lineCount && !isDivider(next) && !isTableStart(next)) {
-            val item = listItemAt(next, isUnderAnItem = items.isNotEmpty()) ?: break
+            val item = listItemAt(next, isUnderAnItem = items.isNotEmpty())
             val indent = indentOf(next)
-            while (indents.size > 1 && indent < indents.last()) indents.removeAt(indents.lastIndex)
-            if (indents.isEmpty() || (indent >= indents.last() + 2 && indents.size < MAX_LIST_LEVELS)) indents += indent
-            items += item.copy(level = indents.size - 1)
+            if (item != null) {
+                if (items.isNotEmpty()) items[items.lastIndex] = items.last().copy(text = lastText.toString())
+                while (indents.size > 1 && indent < indents.last()) indents.removeAt(indents.lastIndex)
+                if (indents.isEmpty() || (indent >= indents.last() + 2 && indents.size < MAX_LIST_LEVELS)) indents += indent
+                items += item.copy(level = indents.size - 1)
+                lastText.clear().append(item.text)
+            } else if (indent >= 2 && !isBlank(next)) {
+                lastText.append('\n').append(text, indexAfterSpaces(lineStart(next), lineEnd(next)), lineEnd(next))
+            } else {
+                break
+            }
             next++
         }
+        items[items.lastIndex] = items.last().copy(text = lastText.toString())
         blocks += NoteeBlock.ItemList(lineStart(line), lineEnd(next - 1), items)
         return next
     }
