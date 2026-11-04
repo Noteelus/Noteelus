@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
@@ -236,6 +237,24 @@ class ImportTest {
 
         waitForSnackbar("Les fichiers n'ont pas pu être ouverts")
         assertEquals(emptyList(), uncaught.toList())
+    }
+
+    // Deleted while the dialog is up, or while the files are read: the notes would be hidden in it
+    @Test
+    fun aFolderDeletedDuringTheImportGetsNothing() = runBlocking {
+        val folder = openEmptyFolder()
+        val plan = file("Plan.md", "plan")
+        app.filePicker.answer = {
+            app.noteRepository.deleteFolder(folder.id)
+            listOf(plan)
+        }
+
+        clickImport()
+
+        waitForSnackbar("Ce dossier a été supprimé, rien n'a été importé")
+        assertEquals(emptyList(), app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first())
+        assertEquals(null, app.openNoteId)
+        assertEquals("", app.editorText)
     }
 
     // The system shows one dialog at a time, and iOS would lose the first under a second: while one
