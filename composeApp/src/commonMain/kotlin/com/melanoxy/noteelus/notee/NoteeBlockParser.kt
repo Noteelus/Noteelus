@@ -4,9 +4,18 @@ package com.melanoxy.noteelus.notee
 // a line, so a #, a | or a --- inside a sentence stays in its sentence
 fun parseNoteeBlocks(text: String): List<NoteeBlock> = NoteeBlockParser(text).parse()
 
-// Whether a line of the note starts at offset. \n, \r\n and \r all end a line, as in markdown
+// Whether a line of the note starts at offset. The first line starts after the BOM some editors
+// save at the start of a text
 fun isNoteeLineStart(text: String, offset: Int): Boolean =
-    offset == 0 || text[offset - 1] == '\n' || (text[offset - 1] == '\r' && text.getOrNull(offset) != '\n')
+    offset == firstLineStart(text) || (offset > 0 && endsALine(text, offset - 1))
+
+private fun firstLineStart(text: String) = if (text.startsWith(BOM)) 1 else 0
+
+private const val BOM = '\uFEFF'
+
+// Whether the character at index ends a line: \n, \r\n and \r all end one, as in markdown
+private fun endsALine(text: String, index: Int) =
+    text[index] == '\n' || (text[index] == '\r' && text.getOrNull(index + 1) != '\n')
 
 // Whether a line of the note ends at offset, just before its line break or at the end of the note
 fun isNoteeLineEnd(text: String, offset: Int): Boolean =
@@ -58,11 +67,11 @@ private val tableDelimiterRowPattern = """\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?"""
 
 private class NoteeBlockParser(private val text: String) {
 
-    // Where each line starts, just after the line break before it. \n, \r\n and \r all end a line,
-    // and the text is never rewritten
+    // Where each line starts, just after the line break before it, or after the BOM for the first
+    // one. The text is never rewritten: the offsets count every line break and the BOM
     private val lineStarts: List<Int> = buildList {
-        add(0)
-        text.forEachIndexed { index, char -> if (isNoteeLineStart(text, index + 1)) add(index + 1) }
+        add(firstLineStart(text))
+        text.indices.forEach { index -> if (endsALine(text, index)) add(index + 1) }
     }
 
     private val lineCount = lineStarts.size

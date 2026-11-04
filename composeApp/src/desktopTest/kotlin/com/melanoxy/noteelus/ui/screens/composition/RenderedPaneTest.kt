@@ -669,6 +669,16 @@ class RenderedPaneTest {
         app.waitForEditorText("- [x] a\r\n- [x] b\r- [x] c\r\n")
     }
 
+    // Typed: the database leaves out a BOM at the start of the text it saves
+    @Test
+    fun aBoxOnTheFirstLineOfANoteThatStartsWithABomWritesItsX() = runBlocking {
+        openNote("start")
+        typeAndWaitFor("\uFEFF- [ ] pain", "list - [ ] 'pain'")
+
+        app.ui { tasks[0].onCheckedChange(true) }
+        app.waitForEditorText("\uFEFF- [x] pain")
+    }
+
     @Test
     fun aBoxWithANoBreakSpaceInItWritesItsX() = runBlocking {
         openNote("- [\u00A0] pain")
