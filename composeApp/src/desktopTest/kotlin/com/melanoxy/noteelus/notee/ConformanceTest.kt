@@ -206,6 +206,8 @@ class ConformanceTest {
         // ---- TABLES ----
         shows(41, "| A | B |\n|---|---|\n| 1 | 2 |", "Table[| A | B |⏎|---|---|⏎| 1 | 2 |]")
         shows(42, "A | B\n--- | ---\n1 | 2", "Table[A | B⏎--- | ---⏎1 | 2]")
+        // The editor hints of 43 and 45 come with M3, with the other editor hints of tables (test 50):
+        // the editor has no place to show a hint yet
         shows(43, "| A | B |\n|---|---|---|", "P[| A | B |⏎|---|---|---|]")
         val table = "| Article | Prix |\n|---|---|\n| Pain | 1.20 |"
         val tableShown = table.shown()
@@ -264,6 +266,7 @@ class ConformanceTest {
         shows(77, ":red[**gras** :blue[bleu]]", "P[red[B[gras] blue[bleu]]]")
         listOf("Note:red[x]", "10:30", ":smile:", "a::b[1]", ":-)").forEach { shows(78, it, "P[$it]") }
         listOf("<red::urgent>", "Map<K::V>", "a < b").forEach { shows(79, it, "P[$it]") }
+        // The dots and the hint a tap shows are drawn by NoteeInlineText: CompositionItemsDrawTest
         shows(80, ":foo[texte]", "P[dotted[texte]]")
         later(81, "M4: \${…} formulas")
         shows(82, "[le site](https://example.com/h)", "P[L(https://example.com/h)[le site]]")
