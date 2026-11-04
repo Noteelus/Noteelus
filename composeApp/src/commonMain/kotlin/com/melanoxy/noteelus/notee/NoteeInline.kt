@@ -49,16 +49,35 @@ enum class NoteeColor(val code: String) {
     Blue("blue")
 }
 
+// A mark of bold, italic, strike, underline, colour or highlight, from start until end in the text
+// as typed: the two ** of **bold**, or the :red[ and the ] of :red[text]
+data class NoteeMark(val start: Int, val end: Int)
+
 // Reads the marks of a paragraph, a title, a quote or an item of a list. A mark that is not closed
 // is shown as typed, and each line is read on its own: no mark runs over the end of its line
-fun parseNoteeInline(text: String): NoteeInline {
+fun parseNoteeInline(text: String): NoteeInline = readNoteeInline(text) { _, _ -> }
+
+// Where the marks of bold, italic, strike, underline, colours and highlight are in a text, in the
+// order of the text: two for each of these styles parseNoteeInline gives, and no other. So the * of
+// 2*3*4, a \*, a ** in code or one that is not closed are not in it, and neither are a link or a
+// :name[ Notee 1 does not know, though the marks inside them are. The ] of a directive comes with
+// the {attributes} after it, which are hidden with it
+fun findNoteeStyleMarks(text: String): List<NoteeMark> {
+    val marks = mutableListOf<NoteeMark>()
+    readNoteeInline(text) { start, end -> marks += NoteeMark(start, end) }
+    return marks
+}
+
+// Reads the text line by line, and tells onMark where each mark of a style is
+private fun readNoteeInline(text: String, onMark: (start: Int, end: Int) -> Unit): NoteeInline {
     val shown = StringBuilder()
     val spans = mutableListOf<NoteeSpan>()
     var start = 0
     while (true) {
         var end = start
         while (!isNoteeLineEnd(text, end)) end++
-        NoteeLineReader(text.substring(start, end), shown, spans).read()
+        val lineStart = start
+        NoteeLineReader(text.substring(start, end), shown, spans) { from, to -> onMark(lineStart + from, lineStart + to) }.read()
         if (end == text.length) break
         // \n, \r\n and \r all end a line, and are shown as typed
         val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
@@ -80,7 +99,8 @@ private const val NOT_IN_A_URI_PATH = "\"<>\\^`{|}[]"
 // has little room for that
 private const val MAX_LABEL_DEPTH = 8
 
-// Reads one line, without its line break, into what is shown and its styles.
+// Reads one line, without its line break, into what is shown and its styles, and tells onMark where
+// each mark of bold, italic, strike, underline, colour or highlight is in the line.
 //
 // First a pre-pass finds, once for the whole line, its escapes, its code and the brackets and braces
 // that close each other. Then each scope is read on its own: the line, and the label of each link or
@@ -92,6 +112,7 @@ private class NoteeLineReader(
     private val line: String,
     private val shown: StringBuilder,
     private val spans: MutableList<NoteeSpan>,
+    private val onMark: (start: Int, end: Int) -> Unit,
 ) {
 
     // Whether the character at an offset is a \ that shows the next one as typed
@@ -304,6 +325,7 @@ private class NoteeLineReader(
             at = when {
                 mark != null -> {
                     if (mark.opens) mark.style.open() else mark.style.close()
+                    onMark(at, mark.end)
                     mark.end
                 }
                 construct != null -> {
@@ -325,8 +347,14 @@ private class NoteeLineReader(
             is Construct.Link -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
                 readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink = false)
             }
-            is Construct.Directive -> styled(spanOf(construct.name)) {
-                readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink)
+            is Construct.Directive -> {
+                // One Notee 1 does not know shows its label, as one of a newer version of Notee
+                val style = styleOf(construct.name)
+                if (style != null) onMark(at, construct.labelFrom)
+                styled(style ?: { start, end -> NoteeSpan.UnknownDirective(start, end, construct.name) }) {
+                    readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink)
+                }
+                if (style != null) onMark(construct.labelTo, construct.end)
             }
             is Construct.Address -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
                 shown.append(line, at, construct.end)
@@ -503,15 +531,14 @@ private class NoteeLineReader(
         return (closer[at] + 1).takeIf { isNoteeAttributes(line, at, it) }
     }
 
-    // The style of a directive by its name. One Notee 1 does not know shows its label, as one of a newer
-    // version of Notee
-    private fun spanOf(name: String): (start: Int, end: Int) -> NoteeSpan {
+    // The style of a directive by its name, or null for a name Notee 1 does not know
+    private fun styleOf(name: String): ((start: Int, end: Int) -> NoteeSpan)? {
         val color = NoteeColor.entries.firstOrNull { it.code == name }
         return when {
             color != null -> { start, end -> NoteeSpan.Colored(start, end, color) }
             name == "hl" -> NoteeSpan::Highlight
             name == "u" -> NoteeSpan::Underline
-            else -> { start, end -> NoteeSpan.UnknownDirective(start, end, name) }
+            else -> null
         }
     }
 
