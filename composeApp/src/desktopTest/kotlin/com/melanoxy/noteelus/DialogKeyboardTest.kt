@@ -55,6 +55,9 @@ private val PhoneUpright = PhoneWithKeyboard(statusBarHeight = 50, keyboardHeigh
 // The same on its side: the room left is less than its buttons need
 private val PhoneOnItsSide = PhoneWithKeyboard(statusBarHeight = 24, keyboardHeight = 456)
 
+// A bigger one on its side: the room left holds the buttons, not a whole field above them
+private val BiggerPhoneOnItsSide = PhoneWithKeyboard(statusBarHeight = 24, keyboardHeight = 396)
+
 class DialogKeyboardTest {
 
     private fun button(label: String): (SemanticsNode) -> Boolean = {
@@ -114,10 +117,17 @@ class DialogKeyboardTest {
     // With less room than the buttons need, all of the dialog scrolls: the field the name is typed
     // in stays in sight, and the buttons are under it, whole, for the user to scroll to
     @Test
-    fun theNewFolderDialogScrollsToItsButtonsOnAPhoneOnItsSide() = runBlocking {
+    fun theNewFolderDialogScrollsToItsButtonsOnAPhoneOnItsSide() = theNewFolderDialogScrollsToItsButtons(PhoneOnItsSide)
+
+    // The same with room for the buttons alone: kept in sight, they would leave the field cut off
+    @Test
+    fun theNewFolderDialogScrollsToItsButtonsOnABiggerPhoneOnItsSide() =
+        theNewFolderDialogScrollsToItsButtons(BiggerPhoneOnItsSide)
+
+    private fun theNewFolderDialogScrollsToItsButtons(phone: PhoneWithKeyboard) = runBlocking {
         EditorTestApp().use { app ->
             TestScene {
-                Box(Modifier.then(PhoneOnItsSide)) {
+                Box(Modifier.then(phone)) {
                     App(AppConfiguration(800.dp, 600.dp))
                 }
             }.use { screen ->
@@ -132,7 +142,7 @@ class DialogKeyboardTest {
 
                 val dialog = screen.fullBoundsOf { node -> node.children.any(button(ok)) }!!
                 assertTrue(
-                    dialog.height <= 600 - PhoneOnItsSide.statusBarHeight - PhoneOnItsSide.keyboardHeight,
+                    dialog.height <= 600 - phone.statusBarHeight - phone.keyboardHeight,
                     "The dialog is taller than the room the keyboard leaves: $dialog"
                 )
 
