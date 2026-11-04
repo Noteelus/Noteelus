@@ -104,6 +104,11 @@ class NoteRepositoryImp(
         return noteEditorSession.createNewNote(selectedFolderId)
     }
 
+    // Title to text. Through the session, so the inserts wait for the open note's save
+    override suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>) {
+        noteEditorSession.importNotes(folderId, notes)
+    }
+
     override suspend fun renameNote(noteId: Long, title: String) {
         noteDao.rename(noteId, title, Clock.System.now().toEpochMilliseconds())
     }

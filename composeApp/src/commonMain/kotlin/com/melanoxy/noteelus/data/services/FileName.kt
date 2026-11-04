@@ -14,13 +14,22 @@ fun fileNameFor(title: String, untitled: String): String {
     val safe = title
         .map { if (it in FORBIDDEN_IN_FILE_NAME || it.isISOControl()) '-' else it }
         .joinToString("")
-        .trim('.', ' ') // a leading dot hides the file, Windows drops a trailing one
+        .trimDotsAndSpaces()
     // About 100 characters, without cutting an emoji in two
     val cut = safe.take(FILE_NAME_MAX_LENGTH).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
-    val name = cut.trim('.', ' ').ifEmpty { untitled }
+    val name = cut.trimDotsAndSpaces().ifEmpty { untitled }
     val beforeDot = name.substringBefore('.')
     return if (beforeDot.uppercase() in WINDOWS_DEVICE_NAMES) "$beforeDot-" + name.removePrefix(beforeDot) else name
 }
+
+// The title of a note made from a file: its name without the extension. Only the trim of the
+// rule above applies, the title keeps every character of the name
+fun noteTitleFor(fileName: String, untitled: String): String {
+    return fileName.substringBeforeLast('.').trimDotsAndSpaces().ifEmpty { untitled }
+}
+
+// A leading dot hides the file, Windows drops a trailing one
+private fun String.trimDotsAndSpaces() = trim('.', ' ')
 
 // The names of files side by side in one folder: a twin gets « (2) », « (3) »… Compared without
 // case, since the Mac and Windows would write « Note.md » and « note.md » to one file

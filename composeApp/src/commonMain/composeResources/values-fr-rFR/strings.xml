@@ -97,6 +97,9 @@
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>
     <string name="snackbar_folder_empty">Ce dossier est vide</string>
     <string name="snackbar_download_failed">Le fichier n'a pas pu être enregistré</string>
+    <string name="snackbar_notes_imported">Notes importées : %1$d</string>
+    <string name="snackbar_files_not_imported">Fichiers non importés : %1$s</string>
+    <string name="snackbar_import_failed">Les fichiers n'ont pas pu être ouverts</string>
 
     <!-- FILE NAMES -->
     <string name="file_name_untitled">Sans titre</string>
