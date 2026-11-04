@@ -13,10 +13,17 @@ private const val FIELD = "::var[Age]{age=42}"
 // pane must make of it
 class NoteeBlockParserTest {
 
-    // The parts of the text, in a few words each, with the text they cover when it says more
-    private fun partsOf(text: String): List<String> = parseNoteeBlocks(text).map { block ->
+    // The parts of the text, in a few words each, with the text they cover when it says more. The
+    // parts inside a container are between its { }, apart by " ; "
+    private fun partsOf(text: String): List<String> = partsOf(text, parseNoteeBlocks(text))
+
+    private fun partsOf(text: String, blocks: List<NoteeBlock>): List<String> = blocks.map { block ->
         val raw = text.substring(block.start, block.end)
         when (block) {
+            is NoteeBlock.Container -> "container ${block.colons} ${block.name}" + (block.label?.let { " '$it'" } ?: "") +
+                (if (block.attributes.isEmpty()) "" else " " + block.attributes.joinToString(" ", "{", "}") { it.name }) +
+                " {" + partsOf(text, block.blocks).joinToString(" ; ") + "}"
+            is NoteeBlock.ContainerCard -> "container card '$raw' ${block.problem}"
             is NoteeBlock.Title -> "title ${block.level} '${block.text}'"
             is NoteeBlock.Divider -> "divider"
             is NoteeBlock.Quote -> "quote '${block.text}'"
@@ -490,7 +497,7 @@ class NoteeBlockParserTest {
     @Test
     fun aLineWithoutALetterAfterItsTwoColonsIsText() {
         listOf("@ home", "@name", "mail@x{y}", "name{1}", "@{1}").forEach { assertParts(it, "paragraph '$it'") }
-        listOf("::", ":: var", "::1[x]", "::-x", "::é[x]", "::_x", ":::details[x]", ":::", "a::b[1]", ":var[x]").forEach { line ->
+        listOf("::", ":: var", "::1[x]", "::-x", "::é[x]", "::_x", "a::b[1]", ":var[x]").forEach { line ->
             assertParts(line, "paragraph '$line'")
         }
     }
@@ -540,6 +547,234 @@ class NoteeBlockParserTest {
         }
 
         assertEquals(emptyList(), failures)
+    }
+
+    // ---- CONTAINERS ----
+
+    // Conformance 21
+    @Test
+    fun aContainerHoldsTheBlocksBetweenItsOpenerAndItsCloser() {
+        assertParts(
+            ":::details[Titre]\n\n- a\n\n:::\naprès",
+            "container 3 details 'Titre' {blank ; list - 'a' ; blank}",
+            "paragraph 'après'"
+        )
+        assertParts(":::details[A]\n:::", "container 3 details 'A' {}")
+    }
+
+    @Test
+    fun aContainerHasANameInSmallLettersALabelAsTypedAndAttributes() {
+        assertParts(":::Details[Mon *titre*]{open}\nx\n:::", "container 3 details 'Mon *titre*' {open} {paragraph 'x'}")
+        assertParts(":::details{open}\nx\n:::", "container 3 details {open} {paragraph 'x'}")
+        assertParts(":::foo\nx\n:::", "container 3 foo {paragraph 'x'}")
+        assertParts(":::details[A] {open}  \nx\n:::  ", "container 3 details 'A' {open} {paragraph 'x'}")
+    }
+
+    // Conformance 22: a typo never takes the rest of the note into a section
+    @Test
+    fun aContainerNeverClosedIsACardAndItsBlocksAreReadWhereTheyAre() {
+        assertParts(
+            ":::details[Notes]\n- farine\n# Étapes",
+            "container card ':::details[Notes]' NeverClosed",
+            "list - 'farine'",
+            "title 1 'Étapes'"
+        )
+        // Conformance 24: one colon too many on a field
+        assertParts(
+            ":::var[Budget]{budget=80}\n# Dimanche",
+            "container card ':::var[Budget]{budget=80}' NeverClosed",
+            "title 1 'Dimanche'"
+        )
+    }
+
+    // Conformance 28
+    @Test
+    fun aCloserWithNothingToCloseIsACard() {
+        assertParts("texte\n:::\nsuite", "paragraph 'texte'", "container card ':::' NothingToClose", "paragraph 'suite'")
+        assertParts(":::", "container card ':::' NothingToClose")
+        assertParts("::::  ", "container card '::::  ' NothingToClose")
+    }
+
+    // Conformance 23 and 25: to nest, the outer one takes more colons
+    @Test
+    fun aCloserClosesTheInnermostContainerOpenedWithNoMoreColons() {
+        assertParts(
+            "::::details[Notes]\ntexte\n:::",
+            "container card '::::details[Notes]' NeverClosed",
+            "paragraph 'texte'",
+            "container card ':::' NothingToClose"
+        )
+        assertParts(
+            "::::details[A]\n:::details[B]\nx\n:::\ny\n::::",
+            "container 4 details 'A' {container 3 details 'B' {paragraph 'x'} ; paragraph 'y'}"
+        )
+        // A longer closer closes a shorter opener
+        assertParts(":::details[A]\nx\n:::::", "container 3 details 'A' {paragraph 'x'}")
+        assertParts(
+            ":::details[A]\n:::details[B]\nx\n:::\n:::",
+            "container 3 details 'A' {container 3 details 'B' {paragraph 'x'}}"
+        )
+    }
+
+    // The containers opened inside the one that closes, and still open, are cards: their blocks
+    // stay where they are
+    @Test
+    fun theContainersStillOpenInsideOneThatClosesAreCards() {
+        assertParts(
+            ":::details[A]\n::::details[B]\nx\n:::\ny",
+            "container 3 details 'A' {container card '::::details[B]' NeverClosed ; paragraph 'x'}",
+            "paragraph 'y'"
+        )
+        assertParts(
+            ":::a\n::::b\n:::::c\nx\n:::",
+            "container 3 a {container card '::::b' NeverClosed ; container card ':::::c' NeverClosed ; paragraph 'x'}"
+        )
+    }
+
+    // Conformance 26 and 27: a fence is read first, and a ::: line inside its body is code
+    @Test
+    fun aFenceInsideAContainerIsReadFirst() {
+        assertParts(
+            ":::details[Code]\n```kotlin\nfun main() {}\n:::\n# Dimanche",
+            "container 3 details 'Code' {unclosed fence '```kotlin' ; paragraph 'fun main() {}'}",
+            "title 1 'Dimanche'"
+        )
+        assertParts(
+            ":::details[Doc]\n```markdown\n:::\n```\n:::",
+            "container 3 details 'Doc' {code markdown ':::'}"
+        )
+        // A fence closed below the closer of its container runs to its own closer
+        assertParts(
+            ":::details[A]\n```\n:::\n```",
+            "container card ':::details[A]' NeverClosed",
+            "code  ':::'"
+        )
+    }
+
+    // A ::: line is a part of its own: it ends the part above it
+    @Test
+    fun aContainerLineEndsTheParagraphTheListTheQuoteAndTheTableAboveIt() {
+        assertParts("a\n:::details[A]\nb\n:::", "paragraph 'a'", "container 3 details 'A' {paragraph 'b'}")
+        assertParts(":::details[A]\nb\n:::\nc", "container 3 details 'A' {paragraph 'b'}", "paragraph 'c'")
+        assertParts(":::details[A]\n- b\n:::", "container 3 details 'A' {list - 'b'}")
+        assertParts(":::details[A]\n> b\n:::", "container 3 details 'A' {quote 'b'}")
+        assertParts(":::d[a|b]\n| a |\n|---|\n:::d|e", "container card ':::d[a|b]' NeverClosed", "table '| a |\n|---|'", "card ':::d|e' TextAfter")
+        assertParts(":::details[A]\n| a |\n|---|\n:::", "container 3 details 'A' {table '| a |\n|---|'}")
+    }
+
+    // Lines of an item hold text only
+    @Test
+    fun anIndentedContainerLineIsText() {
+        assertParts(" :::\n :::details[A]", "paragraph ' :::\n :::details[A]'")
+        assertParts("- a\n  :::details[A]\n  :::", "list - 'a\n:::details[A]\n:::'")
+    }
+
+    @Test
+    fun aLineOfColonsWithoutANameOrWithTextAfterItIsNoContainerLine() {
+        listOf("::: x", ":::1", ":::-)", ":::é[x]", ":: :", "::").forEach { line -> assertParts(line, "paragraph '$line'") }
+    }
+
+    // As a ::name line, a :::name line that does not read is a card that says why, and opens nothing
+    @Test
+    fun anOpenerThatDoesNotReadIsACardThatSaysWhy() {
+        assertParts(
+            ":::details[Titre\nx\n:::",
+            "card ':::details[Titre' UnclosedLabel",
+            "paragraph 'x'",
+            "container card ':::' NothingToClose"
+        )
+        assertParts(":::details[A] suite", "card ':::details[A] suite' TextAfter")
+        assertParts(":::details{a-b}", "card ':::details{a-b}' NotInAName [-]")
+    }
+
+    // A ninth container inside eight is a card, and opens nothing: the closer after it closes the
+    // eighth
+    @Test
+    fun containersAreEightDeepAtMost() {
+        val openers = (9 downTo 1).map { ":".repeat(it + 2) + "a$it" }
+        val text = (openers + "x" + (1..9).map { ":".repeat(it + 2) }).joinToString("\n")
+        var parts = partsOf(text).single()
+        repeat(8) { level ->
+            assertTrue(parts.startsWith("container ${11 - level} a${9 - level} {"), "Level $level of '$parts'")
+            parts = parts.substringAfter('{').removeSuffix("}")
+        }
+        assertEquals("container card ':::a1' TooDeep ; paragraph 'x' ; container card ':::' NothingToClose", parts)
+    }
+
+    // Conformance 29
+    @Test
+    fun threeThousandOpenersAreThreeThousandCardsOnASmallStack() {
+        val text = List(3_000) { ":::a" }.joinToString("\n")
+        var parts: List<String>? = null
+        val failure = failureOnASmallStack { parts = partsOf(text) }
+
+        assertNull(failure)
+        assertEquals(List(8) { "container card ':::a' NeverClosed" } + List(2_992) { "container card ':::a' TooDeep" }, parts)
+    }
+
+    // The containers open sit on a list, never on the stack of the parser
+    @Test
+    fun threeThousandNestedContainersAreReadOnASmallStack() {
+        val texts = listOf(
+            (3_000 downTo 1).joinToString("\n") { ":".repeat(it + 2) + "a" } + "\nx\n" + (1..3_000).joinToString("\n") { ":".repeat(it + 2) },
+            List(3_000) { ":::a\n" }.joinToString("") + "x\n" + List(3_000) { ":::\n" }.joinToString(""),
+            List(3_000) { "::::a\n:::\n" }.joinToString(""),
+        )
+        val failures = texts.mapNotNull { text ->
+            var depth = 0
+            failureOnASmallStack {
+                var blocks = parseNoteeBlocks(text)
+                while (true) {
+                    blocks = blocks.filterIsInstance<NoteeBlock.Container>().singleOrNull()?.blocks ?: break
+                    depth++
+                }
+            }?.let { "'${text.take(12)}': $it" } ?: "'${text.take(12)}' is $depth deep".takeIf { depth > 8 }
+        }
+
+        assertEquals(emptyList(), failures)
+    }
+
+    // One forward pass: 4 times as many lines take about 4 times as long, never 16. The patterns of
+    // section 4.5: never closed, pairs, mismatched colons, stray closers, nesting
+    @Test
+    fun aNoteOfContainersIsReadInATimeThatGrowsWithItsLength() {
+        val patterns = listOf(":::a\nx\n", ":::a\nx\n:::\n", "::::a\nx\n:::\n", ":::\n", ":::a\n", "::::a\n:::b\n::::\n")
+        val ratios = patterns.associateWith { pattern ->
+            val ratio = ratioOfTimesToParse(pattern.repeat(5_000), pattern.repeat(20_000))
+            // Measured once more when it runs over: another program can slow one measure down, not two
+            ratio.takeIf { it < 6 } ?: ratioOfTimesToParse(pattern.repeat(5_000), pattern.repeat(20_000))
+        }
+
+        println("4 times as many lines of containers take ${ratios.values} times as long")
+        assertTrue(ratios.values.all { it < 6 }, "4 times as many lines take $ratios times as long")
+    }
+
+    // Each line of a table is cut into its cells once: 4 times as many columns take about 4 times as
+    // long, never 16
+    @Test
+    fun aTableIsReadInATimeThatGrowsWithItsWidth() {
+        fun table(columns: Int) = "Table: t\n" + "| a ".repeat(columns) + "|\n" + "|:--".repeat(columns) + "|\n" +
+            List(3) { "| =sum(t.a) ".repeat(columns) + "|" }.joinToString("\n")
+        val ratio = ratioOfTimesToParse(table(2_000), table(8_000)).takeIf { it < 6 } ?: ratioOfTimesToParse(table(2_000), table(8_000))
+
+        println("A table 4 times as wide takes $ratio times as long")
+        assertTrue(ratio < 6, "A table 4 times as wide takes $ratio times as long")
+    }
+
+    // How many times as long the long text takes as the short one: the best of a few runs of each,
+    // taken in turns once the JIT has made the parser fast for both
+    private fun ratioOfTimesToParse(shortText: String, longText: String): Double {
+        repeat(3) {
+            parseNoteeBlocks(shortText)
+            parseNoteeBlocks(longText)
+        }
+        var short = Double.MAX_VALUE
+        var long = Double.MAX_VALUE
+        repeat(11) {
+            short = minOf(short, measure { parseNoteeBlocks(shortText) })
+            long = minOf(long, measure { parseNoteeBlocks(longText) })
+        }
+        return long / short
     }
 
     // ---- CODE ----
@@ -905,22 +1140,32 @@ class NoteeBlockParserTest {
             "@x{", "}", "\"", "{", "text", "C# x", "@a{1}@b{2}", "", "  ", "😀", "\r", "\uD83D",
             "::x{", "::var[", "{a=\"", "::", ":::d", "::var[A]{a=\"x y\"} t", "::y", "]", "=",
             "- a", "  - b", "1. c", "- [ ] d", "* [x]", "- ", "- - -", "* * *", "___", "\uFEFF",
-            "a | b", "--- | ---", "|—-|", "`a|b`", "—-", "1) c", "123. x", "  x", "\t- y", "\u00A0", "\r\n", "#"
+            "a | b", "--- | ---", "|—-|", "`a|b`", "—-", "1) c", "123. x", "  x", "\t- y", "\u00A0", "\r\n", "#",
+            ":::", "::::", ":::details[a]{open}", "::::d[x]", ":::a\n:::", ":::d[", "Table: t",
         )
         val random = Random(1)
 
         repeat(3_000) {
             val text = List(random.nextInt(12)) { pieces.random(random) }.joinToString(if (random.nextBoolean()) "\n" else "")
-            val blocks = parseNoteeBlocks(text)
-
-            var covered = if (text.startsWith('\uFEFF')) 1 else 0
-            blocks.forEach { block ->
-                assertTrue(block.start in covered..block.end && block.end <= text.length, "$block in '$text'")
-                assertTrue(text.substring(covered, block.start).isBlank(), "Left out before $block in '$text'")
-                covered = block.end
-            }
-            assertTrue(text.substring(covered).isBlank(), "Left out at the end of '$text'")
+            assertCutInOrder(text, parseNoteeBlocks(text), from = if (text.startsWith('\uFEFF')) 1 else 0, to = text.length)
         }
+    }
+
+    // The blocks cover the text from from to to in order, and leave out only spaces. Inside a
+    // container, its blocks cover the lines between its opener and its closer
+    private fun assertCutInOrder(text: String, blocks: List<NoteeBlock>, from: Int, to: Int) {
+        var covered = from
+        blocks.forEach { block ->
+            assertTrue(block.start in covered..block.end && block.end <= to, "$block in '$text'")
+            assertTrue(text.substring(covered, block.start).isBlank(), "Left out before $block in '$text'")
+            if (block is NoteeBlock.Container) {
+                val openerEnd = text.indexOfAny(charArrayOf('\n', '\r'), block.start)
+                val closerStart = maxOf(text.lastIndexOf('\n', block.end - 1), text.lastIndexOf('\r', block.end - 1)) + 1
+                assertCutInOrder(text, block.blocks, openerEnd, closerStart)
+            }
+            covered = block.end
+        }
+        assertTrue(text.substring(covered, to).isBlank(), "Left out at the end of '$text'")
     }
 
     // ---- SPEED ----
