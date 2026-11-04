@@ -141,6 +141,17 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         }
     }
 
+    // Gives the focus to the first element that matches, as a tap gives it to a field, where it is
+    fun requestFocus(matches: (SemanticsNode) -> Boolean) {
+        SwingUtilities.invokeAndWait {
+            val node = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.rootSemanticsNode, matches) }
+            val requestFocus = checkNotNull(node?.config?.getOrNull(SemanticsActions.RequestFocus)?.action) {
+                "Nothing there takes the focus"
+            }
+            requestFocus()
+        }
+    }
+
     private fun pressAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {
             val position = Offset(x, y)
