@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.FileKitSaver
+import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -58,5 +60,13 @@ class InitKoinTest {
         val crashLog = File(FileStorageManagerImpl().getStoragePath(), CRASH_LOG_FILE_NAME)
         assertTrue(crashLog.isFile, "Nothing was written to $crashLog: initKoin left the crash net out")
         assertContains(crashLog.readText(), "boom on a thread")
+    }
+
+    // The tests bind a fake in its place: without this one, Télécharger would stop the app
+    @Test
+    fun aDownloadGoesToTheSystemSaveDialog() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().get<FileSaver>() is FileKitSaver)
     }
 }
