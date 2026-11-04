@@ -196,7 +196,8 @@ fun CompositionScreen(
                         is CompositionItem.Error -> NoteeError(
                             modifier = Modifier,
                             raw = item.raw,
-                            reason = item.reason
+                            reason = item.reason,
+                            reasonArgs = item.reasonArgs
                         )
 
                     }

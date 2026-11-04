@@ -25,6 +25,7 @@ fun NoteeError(
     modifier: Modifier = Modifier,
     raw: String,
     reason: StringResource,
+    reasonArgs: List<String> = emptyList(),
 ) {
 
     Column(
@@ -44,7 +45,7 @@ fun NoteeError(
         )
 
         Text(
-            text = stringResource(reason),
+            text = stringResource(reason, *reasonArgs.toTypedArray()),
             style = NoteeStyle().copy(
                 color = PhoenixRedColor.copy(alpha = 0.8f),
                 fontSize = SmallTextSize,

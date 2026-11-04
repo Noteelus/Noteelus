@@ -67,7 +67,7 @@ class RenderedPaneTest {
                 val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
                 "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
             }
-            is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}"
+            is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
         }
     }
 
