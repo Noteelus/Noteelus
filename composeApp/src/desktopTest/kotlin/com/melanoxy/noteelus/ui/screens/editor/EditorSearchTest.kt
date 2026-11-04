@@ -425,6 +425,23 @@ class EditorSearchTest {
         app.waitForEditorText("aa aa")
     }
 
+    // Not at the start of the note, which would scroll the editor to the top
+    @Test
+    fun aReplaceAllKeepsTheCursorAfterTheLastReplacement() = runBlocking {
+        openNote("foo bar foo baz")
+        app.ui { app.search("foo") }
+        waitForCounter("1/2")
+
+        app.ui {
+            app.replaceBy("QQ")
+            app.clickReplaceAll()
+        }
+
+        app.waitForEditorText("QQ bar QQ baz")
+        waitForCounter("")
+        assertEquals(TextRange(9), app.selection)
+    }
+
     // ---- AFTER A REPLACE ----
 
     @Test
