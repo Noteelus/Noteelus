@@ -1,0 +1,133 @@
+package com.melanoxy.noteelus.data.services
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+// The name a note or a folder gets as a file, on every system the file may reach
+class FileNameTest {
+
+    private fun fileName(title: String) = fileNameFor(title, "Sans titre")
+
+    @Test
+    fun aPlainTitleStaysAsItIs() {
+        assertEquals("Courses", fileName("Courses"))
+        assertEquals("Idées d'été à Noël", fileName("Idées d'été à Noël"))
+        assertEquals("Plan 🚀 2026 👩‍💻", fileName("Plan 🚀 2026 👩‍💻"))
+        assertEquals("v1.2 (brouillon)", fileName("v1.2 (brouillon)"))
+    }
+
+    @Test
+    fun eachForbiddenCharacterBecomesADash() {
+        assertEquals("a-b-c-d-e-f-g-h-i-j", fileName("a/b\\c:d*e?f\"g<h>i|j"))
+        assertEquals("-etc-passwd", fileName("/etc/passwd"))
+        assertEquals("-", fileName("../.."))
+    }
+
+    @Test
+    fun eachControlCharacterBecomesADash() {
+        assertEquals("a-b-c-d-e-f", fileName("a\tb\nc\rd\u0000e\u007Ff"))
+    }
+
+    @Test
+    fun dotsAndSpacesAtEitherEndAreTrimmed() {
+        assertEquals("Note", fileName("  ..Note.. "))
+        assertEquals("caché", fileName(".caché"))
+        assertEquals("a . b", fileName(" a . b ."))
+    }
+
+    @Test
+    fun aTitleWithNothingLeftIsUntitled() {
+        assertEquals("Sans titre", fileName(""))
+        assertEquals("Sans titre", fileName("   "))
+        assertEquals("Sans titre", fileName("..."))
+        assertEquals("Sans titre", fileName(" . . "))
+        assertEquals("Untitled", fileNameFor("", "Untitled"))
+    }
+
+    @Test
+    fun aLongTitleIsCutAtAHundredCharacters() {
+        val title = "Une très longue note ".repeat(15) // 315 characters
+        assertEquals(title.take(100).trimEnd(), fileName(title))
+        assertEquals("a".repeat(100), fileName("a".repeat(300)))
+    }
+
+    @Test
+    fun theCutNeverSplitsAnEmoji() {
+        val rocket = "🚀"
+
+        // The rocket takes the 100th and 101st characters: it goes whole
+        assertEquals("a".repeat(99), fileName("a".repeat(99) + rocket + "b"))
+        // The rocket ends on the 100th character: it stays whole
+        assertEquals("a".repeat(98) + rocket, fileName("a".repeat(98) + rocket + "b"))
+
+        val emojis = fileName(rocket.repeat(150))
+        assertEquals(rocket.repeat(50), emojis)
+        assertFalse(emojis.last().isHighSurrogate())
+    }
+
+    @Test
+    fun theCutLeavesNoSpaceOrDotAtTheEnd() {
+        assertEquals("a".repeat(98), fileName("a".repeat(98) + " .b"))
+    }
+
+    @Test
+    fun aNameWindowsKeepsForADeviceGetsADash() {
+        assertEquals("CON-", fileName("CON"))
+        assertEquals("nul-", fileName("nul"))
+        assertEquals("Aux-", fileName("Aux"))
+        assertEquals("PRN-", fileName("PRN"))
+        assertEquals("COM1-", fileName("COM1"))
+        assertEquals("lpt9-", fileName("lpt9"))
+        // Windows reads « NUL.txt.md » as NUL too
+        assertEquals("NUL-.txt", fileName("NUL.txt"))
+        // Only the whole name before the first dot
+        assertEquals("Console", fileName("Console"))
+        assertEquals("CONTACT", fileName("CONTACT"))
+        assertEquals("COM10", fileName("COM10"))
+        assertEquals("Mon CON", fileName("Mon CON"))
+    }
+
+    @Test
+    fun aTwinGetsANumber() {
+        val names = UniqueFileNames("Sans titre")
+
+        assertEquals(
+            listOf("Note", "Note (2)", "Note (3)", "Idées", "Idées (2)"),
+            listOf("Note", "Note", "Note", "Idées", "Idées").map { names.next(it) }
+        )
+    }
+
+    // The Mac and Windows would write « Note.md » and « note.md » to one file
+    @Test
+    fun twinsAreFoundWhateverTheirCase() {
+        val names = UniqueFileNames("Sans titre")
+
+        assertEquals(
+            listOf("Note", "note (2)", "NOTE (3)", "Été", "éTÉ (2)"),
+            listOf("Note", "note", "NOTE", "Été", "éTÉ").map { names.next(it) }
+        )
+    }
+
+    // A title that reads like a twin's name does not take it from the twin
+    @Test
+    fun aNumberAlreadyTakenIsSkipped() {
+        val names = UniqueFileNames("Sans titre")
+
+        assertEquals(
+            listOf("Note (2)", "Note", "Note (3)", "Note (2) (2)"),
+            listOf("Note (2)", "Note", "Note", "Note (2)").map { names.next(it) }
+        )
+    }
+
+    @Test
+    fun twinsAreComparedAfterTheRule() {
+        val names = UniqueFileNames("Sans titre")
+        val long = "a".repeat(300)
+
+        assertEquals(
+            listOf("a-b", "a-b (2)", "Sans titre", "Sans titre (2)", "a".repeat(100), "a".repeat(100) + " (2)"),
+            listOf("a/b", "a:b", "", "...", long, long + "b").map { names.next(it) }
+        )
+    }
+}
