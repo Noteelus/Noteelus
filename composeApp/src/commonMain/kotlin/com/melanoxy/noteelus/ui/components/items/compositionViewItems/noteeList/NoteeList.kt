@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -54,7 +55,7 @@ fun NoteeList(
                     )
                 }
 
-                Text(
+                NoteeInlineText(
                     modifier = Modifier.padding(start = MediumPadding),
                     text = item.text,
                     style = NoteeStyle().copy(

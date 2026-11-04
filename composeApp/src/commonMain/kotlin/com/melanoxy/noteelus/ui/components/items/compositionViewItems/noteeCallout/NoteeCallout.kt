@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
@@ -72,16 +72,14 @@ fun NoteeCallout(
             modifier = Modifier.weight(1f)
         ) {
 
-            Text(
+            NoteeInlineText(
                 text = title ?: AnnotatedString(stringResource(type.nameResource())),
-                style = NoteeStyle().copy(color = type.color(), textAlign = TextAlign.Start),
-                fontWeight = FontWeight.Bold
+                style = NoteeStyle().copy(color = type.color(), textAlign = TextAlign.Start, fontWeight = FontWeight.Bold)
             )
 
-            if (text.isNotEmpty()) Text(
+            if (text.isNotEmpty()) NoteeInlineText(
                 text = text,
-                style = NoteeStyle().copy(color = RavenBlackColor, textAlign = TextAlign.Start),
-                fontWeight = FontWeight.Normal
+                style = NoteeStyle().copy(color = RavenBlackColor, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
             )
 
         }

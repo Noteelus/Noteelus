@@ -172,7 +172,7 @@ fun CompositionScreen(
                         )
 
                         is CompositionItem.Text -> {
-                            if (item.text.isNotEmpty()) Text(
+                            if (item.text.isNotEmpty()) NoteeInlineText(
                                 modifier = Modifier, style = NoteeStyle().copy(
                                     fontWeight = FontWeight.Normal
                                 ), text = item.text
