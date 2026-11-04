@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import org.junit.Assume.assumeTrue
 import java.io.File
 import java.nio.charset.Charset
 import java.nio.file.Files
@@ -112,10 +113,10 @@ class ZipWriterTest {
     }
 
     // What the Mac does with it: Finder's Archive Utility extracts as ditto does, and unzip is
-    // the Terminal's. Elsewhere the tools are missing and there is nothing to check
+    // the Terminal's. Elsewhere the tools are missing: the test is skipped, and the report says so
     @Test
     fun theMacUnzipsIt() {
-        if (!File("/usr/bin/ditto").canExecute() || !File("/usr/bin/unzip").canExecute()) return
+        assumeTrue("ditto and unzip are the Mac's", File("/usr/bin/ditto").canExecute() && File("/usr/bin/unzip").canExecute())
         val zip = write(entries)
 
         val listing = run("/usr/bin/unzip", "-l", zip.path)
