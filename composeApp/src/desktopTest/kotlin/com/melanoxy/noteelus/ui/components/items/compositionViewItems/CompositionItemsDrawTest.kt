@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
+import noteelus.composeapp.generated.resources.composition_callout_tip
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
@@ -445,6 +447,24 @@ class CompositionItemsDrawTest {
             listOf(said[0], "::red[x]", said[1], "::foo", "::var[Nb]{nb-personnes=3}", said[2], "NOM :", "Nom", said[3]),
             texts
         )
+    }
+
+    // With the name of its type when its first line gives no title
+    @Test
+    fun aCalloutIsDrawnWithItsTitleAndItsText() {
+        val items = listOf(
+            CompositionItem.Callout(key = "quote 0", type = NoteeCalloutType.Tip, title = null, text = AnnotatedString("Prendre les sacs.")),
+            CompositionItem.Callout(key = "quote 1", type = NoteeCalloutType.Note, title = AnnotatedString("Plié"), text = AnnotatedString("")),
+        )
+        val uiState = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(items),
+            isFullScreenStateFlow = MutableStateFlow(false)
+        )
+
+        val texts = assertDraws("the pane with two callouts") { CompositionScreen(compositionUiState = uiState) }
+
+        assertEquals(listOf(runBlocking { getString(Res.string.composition_callout_tip) }, "Prendre les sacs.", "Plié"), texts)
     }
 
     @Test

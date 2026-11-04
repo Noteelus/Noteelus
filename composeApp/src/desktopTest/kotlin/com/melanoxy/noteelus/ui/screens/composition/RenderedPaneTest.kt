@@ -70,6 +70,7 @@ class RenderedPaneTest {
         when (item) {
             is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title.text}'"
             is CompositionItem.Quote -> "quote '${item.quote.text}'"
+            is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
             is CompositionItem.Divider -> "divider"
             is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
             is CompositionItem.Graph -> with(item.uiState) {
@@ -855,6 +856,15 @@ class RenderedPaneTest {
         assertPaneShows("text 'Voir https://example.com/horaires ; et/ou le 03/11/2026.'")
         val text = app.renderedItems.filterIsInstance<CompositionItem.Text>().single().text
         assertEquals(listOf("'https://example.com/horaires' link https://example.com/horaires styled true"), text.styles())
+    }
+
+    // A quote whose first line is [!type] is a callout, as GitHub draws one. Its title and its text
+    // show their marks
+    @Test
+    fun aQuoteWhoseFirstLineIsATypeIsACallout() = runBlocking {
+        openNote("> [!tip] *Sacs*\n> Prendre **les** sacs.\n\n> [!Warning]\n\n> [tip]")
+
+        assertPaneShows("callout Tip 'Sacs' 'Prendre les sacs.'", "callout Warning ''", "quote '[tip]'")
     }
 
     @Test

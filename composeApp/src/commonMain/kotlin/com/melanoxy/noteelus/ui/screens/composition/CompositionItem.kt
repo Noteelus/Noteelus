@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -20,6 +21,14 @@ sealed class CompositionItem {
     data class Quote(
         override val key: String,
         val quote: AnnotatedString
+    ) : CompositionItem ()
+
+    // A quote whose first line is [!tip]: its title is null when that line gives none
+    data class Callout(
+        override val key: String,
+        val type: NoteeCalloutType,
+        val title: AnnotatedString?,
+        val text: AnnotatedString
     ) : CompositionItem ()
 
     data class Divider(

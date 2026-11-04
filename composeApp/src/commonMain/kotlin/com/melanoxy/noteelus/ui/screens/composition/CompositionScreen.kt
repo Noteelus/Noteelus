@@ -43,6 +43,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnkno
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
@@ -160,6 +161,10 @@ fun CompositionScreen(
 
                         is CompositionItem.Quote -> NoteeQuote(
                             modifier = Modifier, quote = item.quote
+                        )
+
+                        is CompositionItem.Callout -> NoteeCallout(
+                            modifier = Modifier, type = item.type, title = item.title, text = item.text
                         )
 
                         is CompositionItem.Divider -> NoteeDivider(
