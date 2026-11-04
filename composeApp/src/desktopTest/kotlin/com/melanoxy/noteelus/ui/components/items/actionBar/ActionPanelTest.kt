@@ -60,8 +60,9 @@ private val FONT_SCALES = listOf(1f, 1.15f, 1.3f, 2f)
 // The label's size, and the smallest it is made to fit its cell
 private const val LABEL_TEXT_SIZE_SP = 11f
 private const val LABEL_MIN_TEXT_SIZE_DP = 9f
-// How far apart the icons of a row may be drawn
+// How far apart the icons of a row may be drawn, and the least gap between two labels
 private const val MAX_ICON_OFFSET_DP = 0.5f
+private const val MIN_LABEL_GAP_DP = 2f
 
 // The panel of the phone drawer, composed for real with the real list of actions, in French: the
 // language with the longest labels
@@ -213,6 +214,27 @@ class ActionPanelTest {
         assertTrue(notLevel.isEmpty(), notLevel.joinToString("\n"))
     }
 
+    // Two labels that touch read as one word: « NouvelleImporter »
+    @Test
+    fun neighbouringLabelsKeepAGapAtEveryDrawerWidthAndFontSize() {
+        val touching = mutableListOf<String>()
+
+        atEveryDrawerWidthAndFontSize { panel ->
+            cellNodes().groupBy { it.boundsInRoot.top }.values.forEach { row ->
+                row.map { labelNode(it.label()) }
+                    .sortedBy { it.boundsInRoot.left }
+                    .zipWithNext { left, right ->
+                        val gap = right.boundsInRoot.left - left.boundsInRoot.right
+                        if (gap < MIN_LABEL_GAP_DP * DENSITY) {
+                            touching += "$panel: '${left.label()}' and '${right.label()}' are ${gap / DENSITY} dp apart"
+                        }
+                    }
+            }
+        }
+
+        assertTrue(touching.isEmpty(), touching.joinToString("\n"))
+    }
+
     // The panel at every drawer width and font size, in French and in English
     private fun atEveryDrawerWidthAndFontSize(
         items: List<ActionStateItem> = actionStateItems { sent += it },
@@ -325,6 +347,8 @@ class ActionPanelTest {
 
     // Not the white card, not the grey label
     private fun Color.isRed() = red - green > 0.3f && red - blue > 0.3f
+
+    private fun SemanticsNode.label() = config[SemanticsProperties.Text].single().text
 
     // The clickable elements, the top row first and each row from the left
     private fun cellNodes(): List<SemanticsNode> = onUi {
