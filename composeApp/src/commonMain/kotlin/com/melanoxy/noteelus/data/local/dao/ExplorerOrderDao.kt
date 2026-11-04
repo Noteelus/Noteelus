@@ -31,8 +31,8 @@ interface ExplorerOrderDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL")
     suspend fun notesOf(folderId: Long): List<NoteEntity>
 
-    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NULL")
-    suspend fun note(noteId: Long): NoteEntity?
+    @Query("SELECT folderId FROM $NOTE_TABLE_NAME WHERE id = :noteId")
+    suspend fun folderIdOf(noteId: Long): Long?
 
     // The position alone. Order stays on this device, so updatedInstant, which sync reads as an
     // edit, does not change
@@ -54,9 +54,10 @@ interface ExplorerOrderDao {
 
     @Transaction
     suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
-        val note = note(noteId) ?: return false
+        val folderId = folderIdOf(noteId) ?: return false
         val sortMode = sortMode() ?: SortMode.Manual
-        val shown = notesOf(note.folderId).inExplorerOrder(sortMode)
+        // A deleted note is not among the notes shown, so it does not move
+        val shown = notesOf(folderId).inExplorerOrder(sortMode)
         val moved = shown.withNeighbourSwapped(shown.indexOfFirst { it.id == noteId }, direction) ?: return false
         freezeTheOrderShown(sortMode)
         moved.forEachIndexed { position, movedNote -> writeNotePosition(movedNote.id, position) }
