@@ -2,11 +2,13 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.services.CRASH_LOG_FILE_NAME
+import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.data.services.FileKitPicker
 import com.melanoxy.noteelus.data.services.FileKitSaver
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
+import com.melanoxy.noteelus.data.services.NoteSharer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -78,5 +80,13 @@ class InitKoinTest {
         initKoin()
 
         assertTrue(KoinPlatform.getKoin().getOrNull<FilePicker>() is FileKitPicker)
+    }
+
+    // The same for Partager, which on the Mac copies to the clipboard
+    @Test
+    fun aShareGoesToTheClipboardOnTheMac() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().getOrNull<NoteSharer>() is ClipboardSharer)
     }
 }
