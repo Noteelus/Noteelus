@@ -98,9 +98,12 @@ class NoteeInlineTest {
         assertShows("~~a, then `c`", "~~a, then <code>c</code>")
     }
 
+    // Every mark opens and closes on its own line, or it is text, whichever line break ends it
     @Test
-    fun aMarkRunsOverALineBreak() {
-        assertShows("*a\nb*", "<i>a\nb</i>")
+    fun aMarkNeverRunsOverALineEnd() {
+        assertPlain("*a\nb*", "**a\r\nb**", "`a\rb`", "~~a\nb~~")
+        assertShows("*a*\r\n**b**\r`c`\n~~d~~", "<i>a</i>\r\n<b>b</b>\r<code>c</code>\n<s>d</s>")
+        assertShows("[a\nb](https://x.org)", "[a\nb](<link https://x.org>https://x.org</link>)")
     }
 
     @Test
@@ -133,7 +136,7 @@ class NoteeInlineTest {
         assertShows("Une **note avec **important** dedans", "Une **note avec <b>important</b> dedans")
         assertShows(
             "**unclosed and `unclosed code\n`code with **no bold** inside`",
-            "**unclosed and <code>unclosed code\n</code>code with <b>no bold</b> inside`"
+            "**unclosed and `unclosed code\n<code>code with **no bold** inside</code>"
         )
     }
 
