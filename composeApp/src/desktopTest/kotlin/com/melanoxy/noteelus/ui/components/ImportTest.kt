@@ -128,14 +128,14 @@ class ImportTest {
     fun onlyTheBomAndTheLineEndsOfOtherSystemsChange() = runBlocking {
         val folder = openEmptyFolder()
         val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
-        val text = "# Titre\r\n**gras**\tet  espaces  \r\rfin\r\r\nsuite\r\n﻿milieu\n\n"
+        val text = "# Titre\r\n**gras**\tet  espaces  \r\rfin\r\r\nsuite\r\n\uFEFFmilieu\n\n"
         pick(file("Windows.txt", bom + text.encodeToByteArray()))
 
         clickImport()
 
         waitForSnackbar("Notes importées : 1")
         assertEquals(
-            listOf("Windows" to "# Titre\n**gras**\tet  espaces  \n\nfin\n\nsuite\n﻿milieu\n\n"),
+            listOf("Windows" to "# Titre\n**gras**\tet  espaces  \n\nfin\n\nsuite\n\uFEFFmilieu\n\n"),
             notesOf(folder)
         )
     }

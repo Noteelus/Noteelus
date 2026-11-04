@@ -5,7 +5,7 @@ package com.melanoxy.noteelus.data.services
 // the line ends of Windows and of old Macs become the \n of the notes. Nothing else changes
 fun noteTextOf(bytes: ByteArray): String {
     return bytes.decodeToString(throwOnInvalidSequence = true)
-        .removePrefix("﻿")
+        .removePrefix("\uFEFF")
         .replace("\r\n", "\n")
         .replace('\r', '\n')
 }
