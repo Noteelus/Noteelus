@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.runBlocking
@@ -259,6 +260,30 @@ class EditorSearchTest {
 
         app.waitForEditorText("foo bar X")
         assertEquals(emptyList<NativeText>(), app.noteeManager.snackbars)
+    }
+
+    // The field of the note before can still send a change, which is dropped: it says nothing of
+    // what the user selects in this one
+    @Test
+    fun aChangeFromTheFieldOfTheNoteBeforeLeavesTheMatchAlone() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "one", "Two" to "foo foo")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("one")
+        app.waitForTabs(2)
+        val bufferOfOne = app.bufferId
+        app.ui { app.clickTab(1) }
+        app.waitForEditorText("foo foo")
+        app.ui { app.search("foo") }
+        waitForCounter("1/2")
+
+        // Its whole text selected, as long as the query
+        app.ui { app.editorViewModel.onEditorTextFieldValueChange(bufferOfOne, TextFieldValue("one", TextRange(0, 3))) }
+        app.ui {
+            app.replaceBy("X")
+            app.clickReplace()
+        }
+
+        app.waitForEditorText("X foo")
     }
 
     // What the user selects is not a match: Replace still takes the one they went to

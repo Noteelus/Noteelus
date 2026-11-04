@@ -159,6 +159,7 @@ class EditorTestApp(
     val searchQuery get() = search.searchBarUiState.searchFieldValueStateFlow.value
     val replacement get() = search.replaceBarUiState.searchFieldValueStateFlow.value
     val openNoteId get() = editorState.noteId
+    val bufferId get() = editorState.bufferId
     val selectedFolderId get() = editorState.folderId
     val renderedItems get() = compositionItems.value
     // The rendered pane follows the editor a moment later: until then it still shows the field
