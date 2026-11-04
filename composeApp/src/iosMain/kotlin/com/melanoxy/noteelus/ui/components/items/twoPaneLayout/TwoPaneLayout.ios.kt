@@ -158,6 +158,7 @@ fun ActionBarDrawerContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .noFocusWhileDrawerClosed(drawerState)
             .padding(vertical = DefaultPadding, horizontal = MediumPadding),
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.toSize
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import kotlinx.coroutines.Dispatchers
@@ -153,6 +154,24 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             node.config.getOrNull(SemanticsProperties.TextSelectionRange)?.let { return it }
         }
         return node.children.firstNotNullOfOrNull { focusedFieldSelection(it) }
+    }
+
+    // Where the element that has the focus is, field or button, on the screen or off it, or null
+    // while none has it
+    val focusedBounds: Rect?
+        get() {
+            var bounds: Rect? = null
+            SwingUtilities.invokeAndWait {
+                bounds = scene.semanticsOwners.firstNotNullOfOrNull {
+                    focusedNode(it.unmergedRootSemanticsNode)
+                }?.let { Rect(it.positionInRoot, it.size.toSize()) }
+            }
+            return bounds
+        }
+
+    private fun focusedNode(node: SemanticsNode): SemanticsNode? {
+        if (node.config.getOrNull(SemanticsProperties.Focused) == true) return node
+        return node.children.firstNotNullOfOrNull { focusedNode(it) }
     }
 
     fun pressKey(key: Key, withCommandKey: Boolean = false) {
