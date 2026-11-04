@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
 import noteelus.composeapp.generated.resources.composition_error_unreadable_graph
 import noteelus.composeapp.generated.resources.composition_error_unreadable_variable
 import org.jetbrains.compose.resources.StringResource
@@ -338,10 +339,21 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun anUnclosedCodeBlockRunsToTheEndOfTheNote() = runBlocking {
+    fun anUnclosedCodeBlockIsAnErrorLineAndTheRestIsShown() = runBlocking {
         openNote("# Before\n```\na\n# b")
 
-        assertPaneShows("title BIG_TITLE 'Before'", "code  'a\n# b'")
+        assertPaneShows(
+            "title BIG_TITLE 'Before'",
+            "error '```' composition_error_unclosed_fence",
+            "text 'a'",
+            "title BIG_TITLE 'b'",
+        )
+    }
+
+    @Test
+    fun theReasonOfAnUnclosedCodeBlockKeepsItsBackticks() = runBlocking {
+        assertEquals("``` block never closed", reasonIn(Locale.ENGLISH, Res.string.composition_error_unclosed_fence))
+        assertEquals("bloc ``` jamais fermé", reasonIn(Locale.FRANCE, Res.string.composition_error_unclosed_fence))
     }
 
     @Test
@@ -417,6 +429,18 @@ class RenderedPaneTest {
         )
 
         assertEquals(before, keys)
+    }
+
+    // Its line is an error line until the closing ``` is typed, then the block it opens
+    @Test
+    fun aCodeBlockBeingTypedKeepsItsKeyOnceClosed() = runBlocking {
+        openNote("# T\n```kotlin\nval x = 1")
+        assertPaneShows("title BIG_TITLE 'T'", "error '```kotlin' composition_error_unclosed_fence", "text 'val x = 1'")
+        val keyWhileTyped = keys[1]
+
+        typeAndWaitFor("# T\n```kotlin\nval x = 1\n```", "title BIG_TITLE 'T'", "code kotlin 'val x = 1'")
+
+        assertEquals(keyWhileTyped, keys[1])
     }
 
     @Test
@@ -779,7 +803,7 @@ class RenderedPaneTest {
         listOf("kotlin", "Kotlin", "kt", "java", "js", "python").forEach { language ->
             val text = "```$language\nval x = \"s\" // c\n```"
             openNote(text)
-            assertPaneShows("code $language 'val x = \"s\" // c'")
+            assertPaneShows("code ${language.lowercase()} 'val x = \"s\" // c'")
 
             val colours = code.spanStyles.map { it.item.color }.distinct()
             assertTrue(colours.size > 1, "The $language block is coloured with $colours")

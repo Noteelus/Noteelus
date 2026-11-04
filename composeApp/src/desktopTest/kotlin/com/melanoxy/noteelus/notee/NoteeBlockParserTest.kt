@@ -23,6 +23,7 @@ class NoteeBlockParserTest {
             is NoteeBlock.Tag -> "tag '$raw'"
             is NoteeBlock.UnclosedTag -> "unclosed tag '$raw'"
             is NoteeBlock.Code -> "code ${block.language} '${block.code}'"
+            is NoteeBlock.UnclosedFence -> "unclosed fence '$raw'"
             is NoteeBlock.ItemList -> "list " + block.items.joinToString(" | ") { item ->
                 val box = if (item.box == null) "" else if (item.isChecked) " [x]" else " [ ]"
                 "  ".repeat(item.level) + (item.number ?: "-") + box + " '${item.text}'"
@@ -305,9 +306,37 @@ class NoteeBlockParserTest {
         )
     }
 
+    // A typo, two ` instead of three, must not turn the rest of the note into code
     @Test
-    fun anUnclosedFenceRunsToTheEndOfTheNote() {
-        assertParts("# Before\n```\na\n\n# b", "title 1 'Before'", "code  'a\n\n# b'")
+    fun aFenceNeverClosedIsItsLineAloneAndTheNextLinesAreReadAsUsual() {
+        assertParts(
+            "# Before\n```kotlin\na\n\n# b",
+            "title 1 'Before'", "unclosed fence '```kotlin'", "paragraph 'a'", "blank", "title 1 'b'"
+        )
+        assertParts("```", "unclosed fence '```'")
+    }
+
+    // A ``` line closes a fence opened above it, never itself
+    @Test
+    fun theLastLineOfANoteClosesNoFence() {
+        assertParts("a\n```", "paragraph 'a'", "unclosed fence '```'")
+        assertParts("``graph-bar Dépenses\nx: a\n```\n# Dimanche", "paragraph '``graph-bar Dépenses\nx: a'", "unclosed fence '```'", "title 1 'Dimanche'")
+    }
+
+    @Test
+    fun aShorterLineClosesNoFence() {
+        assertParts("````kotlin\nx\n```", "unclosed fence '````kotlin'", "paragraph 'x'", "unclosed fence '```'")
+    }
+
+    // The fence that opens below a closed one is closed by a line below it, never by one above
+    @Test
+    fun aFenceAfterAClosedOneIsClosedOnlyBelowIt() {
+        assertParts("```\na\n```\n```\nb", "code  'a'", "unclosed fence '```'", "paragraph 'b'")
+    }
+
+    @Test
+    fun theLanguageOfAFenceIsInSmallLetters() {
+        assertParts("```Kotlin\nx\n```", "code kotlin 'x'")
     }
 
     @Test

@@ -47,12 +47,18 @@ sealed class NoteeBlock {
         override val end: Int,
     ) : NoteeBlock()
 
-    // ```language to ```, or to the end of the note while the closing ``` is not typed
+    // ```language to the first line below it of as many ` or more. The language is in small letters
     data class Code(
         override val start: Int,
         override val end: Int,
         val language: String,
         val code: String,
+    ) : NoteeBlock()
+
+    // A ``` line that no line below it closes: that line only, the next ones are read as usual
+    data class UnclosedFence(
+        override val start: Int,
+        override val end: Int,
     ) : NoteeBlock()
 
     // Lines that follow each other and start with "- ", "* " or "1. ", one item each
