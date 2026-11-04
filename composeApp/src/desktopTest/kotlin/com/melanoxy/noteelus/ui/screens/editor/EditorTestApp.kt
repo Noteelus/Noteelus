@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -104,6 +105,29 @@ class ScriptedFilePicker : FilePicker {
     }
 }
 
+// Stands for the share sheet: keeps each text it is given. A test may pass the text on to the
+// Mac's clipboard, the real one, which then says « Copié »
+class RecordingNoteSharer : NoteSharer {
+
+    class SharedText(val subject: String, val text: String)
+
+    val shared = CopyOnWriteArrayList<SharedText>()
+
+    @Volatile
+    var passOnTo: NoteSharer? = null
+
+    @Volatile
+    var answer: () -> Unit = {} // a throw is a share sheet that cannot open
+
+    override val copiesToClipboard get() = passOnTo?.copiesToClipboard ?: false
+
+    override suspend fun shareText(subject: String, text: String) {
+        shared += SharedText(subject, text)
+        answer()
+        passOnTo?.shareText(subject, text)
+    }
+}
+
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
@@ -130,6 +154,7 @@ class EditorTestApp(
     val fileStorageManager = InMemoryFileStorageManager()
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     val filePicker = ScriptedFilePicker() // the same for the open dialog
+    val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
 
     init {
@@ -145,6 +170,7 @@ class EditorTestApp(
                 single<FileStorageManager> { fileStorageManager }
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
+                single<NoteSharer> { noteSharer }
                 viewModel { SpaceViewModel() }
             })
         }

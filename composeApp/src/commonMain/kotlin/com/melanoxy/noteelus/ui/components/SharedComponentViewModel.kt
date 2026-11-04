@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
+import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.UniqueFileNames
 import com.melanoxy.noteelus.data.services.ZipEntry
@@ -107,8 +108,11 @@ import noteelus.composeapp.generated.resources.snackbar_folder_empty
 import noteelus.composeapp.generated.resources.snackbar_import_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import noteelus.composeapp.generated.resources.snackbar_note_copied
 import noteelus.composeapp.generated.resources.snackbar_note_downloaded
+import noteelus.composeapp.generated.resources.snackbar_note_empty
 import noteelus.composeapp.generated.resources.snackbar_notes_imported
+import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
@@ -126,6 +130,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val noteRepository: NoteRepository by inject()
     private val fileSaver: FileSaver by inject()
     private val filePicker: FilePicker by inject()
+    private val noteSharer: NoteSharer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
@@ -270,8 +275,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote -> importNotes()
             ActionBarAction.ExportCurrentNoteAsImage,
-            ActionBarAction.ExportCurrentNoteAsPdf,
-            ActionBarAction.ShareCurrentNote -> showComingSoon()
+            ActionBarAction.ExportCurrentNoteAsPdf -> showComingSoon()
+            ActionBarAction.ShareCurrentNote -> shareCurrentNote()
 
             // ---- EXPLORER ----
 
@@ -503,6 +508,33 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             Res.string.snackbar_download_failed
         }
         message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+    }
+
+    // The open note's text, with its title as the subject: the share sheet on a phone or an iPad,
+    // the clipboard on the Mac. The save on the way writes the last keys and gives a draft with
+    // text its title, as for Télécharger. A note with nothing in it is not shared, so that the
+    // Mac's clipboard keeps what it held
+    private fun shareCurrentNote() {
+        viewModelScope.launch {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            val text = open.textFieldValue.text
+            if (text.isBlank()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                return@launch
+            }
+            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+
+            val message = try {
+                noteSharer.shareText(subject = title, text = text)
+                if (noteSharer.copiesToClipboard) Res.string.snackbar_note_copied else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) { // no window or activity to show it from, a text too big for Android
+                Res.string.snackbar_share_failed
+            }
+            message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+        }
     }
 
     // Each .md or .txt file picked becomes a note of the open folder, named after the file, and
