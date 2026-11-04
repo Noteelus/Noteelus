@@ -2,6 +2,7 @@
 
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
@@ -10,16 +11,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
@@ -28,8 +32,11 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableWarning
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
@@ -43,6 +50,7 @@ import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_callout_tip
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
 import noteelus.composeapp.generated.resources.composition_error_directive_not_in_a_name
+import noteelus.composeapp.generated.resources.composition_error_directive_text_after
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
@@ -449,6 +457,44 @@ class CompositionItemsDrawTest {
             listOf(said[0], "::red[x]", said[1], "::foo", "::var[Nb]{nb-personnes=3}", said[2], "NOM :", "Nom", said[3]),
             texts
         )
+    }
+
+    // What the note holds is never cut with a …: a title, the label of a field and the line of a card
+    // go on over as many lines as they need, as a paragraph does, and their lines are no closer than
+    // the size of their text, or they run into each other
+    @Test
+    fun aLongTextOfTheNoteGoesOnOverSeveralLinesAndIsNeverCut() {
+        val long = "Courses de la semaine au marché du samedi, avant midi, " + "et le reste ".repeat(12)
+        val cut = mutableListOf<String>()
+        val crammed = mutableListOf<String>()
+
+        assertDraws("long texts in a narrow pane", width = 200, height = 4_000, inspect = { scene, _ ->
+            scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }.forEach { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                layouts.forEach { layout ->
+                    val text = layout.layoutInput.text.text.take(30)
+                    if (layout.multiParagraph.didExceedMaxLines) cut += text
+                    val style = layout.layoutInput.style
+                    if (layout.lineCount > 1 && style.lineHeight.value < style.fontSize.value) crammed += text
+                }
+            }
+        }) {
+            Column {
+                NoteeTitle(uiState = NoteeTitleUiState(title = AnnotatedString(long), size = NoteeTitleSize.BIG_TITLE))
+                NoteeVariable(
+                    uiState = NoteeVariableUiState(
+                        editType = "edit", inputType = "str", onValueChange = {}, name = "nom", label = AnnotatedString(long), value = "Jean"
+                    )
+                )
+                NoteeUnknown(raw = "::foo[$long]")
+                NoteeError(raw = "::var[$long]{a=1} // à revoir", reason = Res.string.composition_error_directive_text_after)
+                NoteeGraph(noteeGraphUiState = NoteeGraphUiState(title = long, graphType = "line", graphItems = emptyList()))
+            }
+        }
+
+        assertEquals(emptyList(), cut, "Cut")
+        assertEquals(emptyList(), crammed, "Lines closer than the size of their text")
     }
 
     // With the name of its type when its first line gives no title

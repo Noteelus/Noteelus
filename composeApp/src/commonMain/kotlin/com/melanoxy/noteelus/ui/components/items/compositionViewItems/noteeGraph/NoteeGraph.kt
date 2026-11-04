@@ -57,7 +57,8 @@ fun NoteeGraph(
         Text(
             text = noteeGraphUiState.title,
             style = NoteeStyle().copy(
-                fontSize = BigTextSize
+                fontSize = BigTextSize,
+                lineHeight = BigTextSize * 1.2
             ),
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )

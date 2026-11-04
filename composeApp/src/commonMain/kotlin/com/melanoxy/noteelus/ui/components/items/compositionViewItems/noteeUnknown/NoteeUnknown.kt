@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -21,8 +20,7 @@ import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-// A part of a newer version of Notee: its text as typed on one grey line, and under it the hint it
-// may have
+// A part of a newer version of Notee: its text as typed, in grey, and under it the hint it may have
 @Composable
 fun NoteeUnknown(
     modifier: Modifier = Modifier,
@@ -42,9 +40,7 @@ fun NoteeUnknown(
             style = EditorStyle().copy(
                 color = RavenBlackColor.copy(alpha = 0.6f),
                 fontWeight = FontWeight.Normal
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            )
         )
 
         if (hint != null) Text(
