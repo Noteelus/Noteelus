@@ -48,6 +48,7 @@ import noteelus.composeapp.generated.resources.composition_hint_container_direct
 import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
+import noteelus.composeapp.generated.resources.composition_warning_table_without_name
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -98,6 +99,11 @@ class RenderedPaneTest {
             is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.let { " '${it.text}'" } ?: "") +
                 " ${item.items.shown()}"
             is CompositionItem.Frame -> "frame ${item.name}" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "") + " ${item.items.shown()}"
+            // Its name and caption, then its header with the alignment of each column, then its rows
+            is CompositionItem.Table -> with(item.uiState) {
+                "table" + (caption?.let { " ${name ?: "?"} '${it.text}'" } ?: "") + (warning?.let { " ⚠${it.text.key}${it.args}" } ?: "") + " " +
+                    (listOf(columns.map { "${it.header.text} ${it.alignment}" }) + rows.map { row -> row.map { it.text } })
+            }
         }
     }
 
@@ -579,10 +585,59 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun aTableIsShownAsTypedUntilTablesCome() = runBlocking {
-        openNote("| a | b |\n|---|---|\n| 1 | 2 |")
+    fun aTableIsShownAsATableOfItsCells() = runBlocking {
+        openNote("# T\n| a | b | c |\n|:--|:-:|--:|\n| 1 | 2 |\n| 1 | 2 | 3 | 4 |\nfin")
 
-        assertPaneShows("text '| a | b |\n|---|---|\n| 1 | 2 |'")
+        assertPaneShows(
+            "title BIG_TITLE 'T'",
+            "table [[a Left, b Center, c Right], [1, 2, ], [1, 2, 3]]",
+            "text 'fin'",
+        )
+    }
+
+    // A Table: line just above it names it. Formulas come with M4: a cell that starts with = shows
+    // as typed, and so does the row of the totals, where it is
+    @Test
+    fun aTableShowsItsCaptionAndItsFormulasAsTyped() = runBlocking {
+        openNote("Table : sorties {sort=prix}\n| Sortie | Prix |\n|---|---:|\n| Cinéma | 9,50 |\n| **Total** | =sum(sorties.prix) |")
+
+        assertPaneShows("table sorties 'sorties' [[Sortie None, Prix Right], [Cinéma, 9,50], [Total, =sum(sorties.prix)]]")
+        val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
+        assertEquals(listOf("'Total' weight 700"), table.rows[1][0].styles())
+        assertEquals(emptyList(), table.rows[1][1].styles())
+    }
+
+    @Test
+    fun aTableLineThatGivesNoNameSaysSo() = runBlocking {
+        openNote("Table: €\n| a |\n|---|")
+
+        assertPaneShows("table ? '€' ⚠composition_warning_table_without_name[€] [[a None]]")
+        assertEquals("€ gives the table no name", reasonIn(Locale.ENGLISH, Res.string.composition_warning_table_without_name, listOf("€")))
+        assertEquals("€ ne donne pas de nom au tableau", reasonIn(Locale.FRANCE, Res.string.composition_warning_table_without_name, listOf("€")))
+    }
+
+    // \| is a | inside its cell, and \= at the start of a cell an = of its text
+    @Test
+    fun theCellsOfATableShowTheirMarksAndTheirEscapes() = runBlocking {
+        openNote("| **A** {w=1} | B |\n|---|---|\n| a \\| `b|c` | \\=x |\n| [lien](https://ex.com/a) | :red[r] |")
+
+        assertPaneShows("table [[A None, B None], [a | b|c, =x], [lien, r]]")
+        val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
+        assertEquals(listOf("'A' weight 700"), table.columns[0].header.styles())
+        assertEquals(listOf("'lien' link https://ex.com/a styled true"), table.rows[1][0].styles())
+        assertEquals(listOf("'r' color $PhoenixRedColor"), table.rows[1][1].styles())
+    }
+
+    // A box or a field never lives in a cell: a table is one item, whose key stays as it is typed in
+    @Test
+    fun typingInATableKeepsItsKey() = runBlocking {
+        openNote("| a |\n|---|\n| 1 |")
+        assertPaneShows("table [[a None], [1]]")
+        val before = keys
+
+        typeAndWaitFor("| a |\n|---|\n| 12 |\n| 3 |", "table [[a None], [12], [3]]")
+
+        assertEquals(before, keys)
     }
 
     @Test
@@ -934,12 +989,10 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun anUnknownDirectiveAndATableStayAsTyped() = runBlocking {
+    fun anUnknownDirectiveStaysAsTyped() = runBlocking {
         openNote("::foo-x[*a*]\n\n| **a** |\n|---|")
 
-        assertPaneShows("unknown '::foo-x[*a*]'", "text '| **a** |\n|---|'")
-
-        app.renderedItems.filterIsInstance<CompositionItem.Text>().forEach { assertEquals(emptyList(), it.text.styles()) }
+        assertPaneShows("unknown '::foo-x[*a*]'", "table [[a None]]")
     }
 
     // ---- SECTIONS ----

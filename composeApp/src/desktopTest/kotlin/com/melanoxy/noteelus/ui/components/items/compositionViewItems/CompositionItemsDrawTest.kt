@@ -26,6 +26,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
@@ -38,6 +39,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -735,5 +738,71 @@ class CompositionItemsDrawTest {
         val texts = assertDraws("two frames") { CompositionScreen(compositionUiState = pane) }
 
         assertEquals(listOf("var", runBlocking { getString(Res.string.composition_hint_line_directive, "var") }, "dedans", "foo"), texts)
+    }
+
+    // ---- TABLES ----
+
+    private fun tableOf(caption: String?, alignments: List<NoteeTableAlignment>, vararg lines: List<String>) = NoteeTableUiState(
+        caption = caption?.let(::AnnotatedString),
+        name = caption?.lowercase(),
+        columns = lines.first().mapIndexed { index, header -> NoteeTableColumnUiState(AnnotatedString(header), alignments[index]) },
+        rows = lines.drop(1).map { row -> row.map(::AnnotatedString) }
+    )
+
+    @Test
+    fun aTableIsDrawnWithItsCaptionItsHeaderAndItsCells() {
+        val table = tableOf("Courses", listOf(NoteeTableAlignment.None, NoteeTableAlignment.Right), listOf("Article", "Prix"), listOf("Pain", "1,20"), listOf("", "=qté * prix"))
+
+        val texts = assertDraws("a table") { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
+
+        assertEquals(listOf("Courses", "Article", "Prix", "Pain", "1,20", "", "=qté * prix"), texts)
+    }
+
+    // Each column is as wide as its widest cell, and its cells line up as its |---| line says: the
+    // header too, as in GFM
+    @Test
+    fun theCellsOfAColumnLineUpAsItsDelimiterRowSays() {
+        val table = tableOf(
+            null, listOf(NoteeTableAlignment.Left, NoteeTableAlignment.Center, NoteeTableAlignment.Right),
+            listOf("Article", "Quantité voulue", "Prix total"), listOf("Pain", "2", "1"), listOf("Gâteau aux noix", "12", "11,50")
+        )
+        val bounds = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
+
+        assertDraws("a table lined up", inspect = { scene, _ ->
+            scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }.forEach { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.let { bounds[it] = node.boundsInRoot }
+            }
+        }) { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
+
+        fun near(a: Float, b: Float) = kotlin.math.abs(a - b) <= 1f
+        assertTrue(near(bounds.getValue("Article").left, bounds.getValue("Gâteau aux noix").left), "Left: $bounds")
+        assertTrue(near(bounds.getValue("Quantité voulue").center.x, bounds.getValue("2").center.x), "Centre: $bounds")
+        assertTrue(near(bounds.getValue("Prix total").right, bounds.getValue("1").right), "Right: $bounds")
+        assertTrue(near(bounds.getValue("1").right, bounds.getValue("11,50").right), "Right: $bounds")
+        // The widest cell of the first column pushes the second one past it, on every row
+        assertTrue(bounds.getValue("Gâteau aux noix").right < bounds.getValue("Quantité voulue").left, "Widths: $bounds")
+        assertTrue(near(bounds.getValue("Pain").top, bounds.getValue("1").top) && bounds.getValue("Pain").top < bounds.getValue("Gâteau aux noix").top, "Rows: $bounds")
+    }
+
+    // On a phone, a wide table scrolls sideways: it is drawn whole, whatever its width, and a long
+    // cell goes on over several lines
+    @Test
+    fun aWideTableAndALongCellAreDrawnInANarrowPane() {
+        val table = tableOf(
+            null, List(30) { NoteeTableAlignment.None },
+            List(30) { "Colonne $it" }, List(30) { if (it == 0) "un texte long ".repeat(40) else "$it" }
+        )
+        var lines = 0
+
+        val texts = assertDraws("a wide table", width = 300, inspect = { scene, _ ->
+            val long = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.startsWith("un texte") == true }
+            val first = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "Colonne 0" }
+            lines = (long.boundsInRoot.height / first.boundsInRoot.height).toInt()
+        }) { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
+
+        assertEquals(60, texts.size)
+        assertTrue(lines > 2, "The long cell takes $lines lines")
     }
 }

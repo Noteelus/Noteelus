@@ -97,6 +97,15 @@ fun noteeVersionOf(directive: NoteeBlock.Directive): Int? {
 internal fun isNoteeAttributes(text: String, open: Int, end: Int): Boolean =
     DirectiveReader(text, end).attributesEnd(open) == end
 
+// The text without the {settings} that may end it, read as the attributes of a directive: the
+// title of a graph, the text of a Table: line, a header of a table. A {…} that holds no settings, as
+// {2026}, is part of the text
+internal fun String.withoutNoteeSettings(): String {
+    val open = lastIndexOf('{')
+    val hasSettings = open >= 0 && isNoteeAttributes(this, open, length)
+    return if (hasSettings) substring(0, open).trimNoteeSpaces() else this
+}
+
 // Whether the note is written for a newer version of Notee than this app: the pane writes nothing
 // into it, so that nothing this app does not know is lost
 fun isNoteeOfANewerVersion(text: String) = (noteeVersionOf(text) ?: NOTEE_VERSION) > NOTEE_VERSION

@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
 import org.jetbrains.compose.resources.StringResource
@@ -44,6 +45,12 @@ sealed class CompositionItem {
     data class ItemList(
         override val key: String,
         val uiState: NoteeListUiState
+    ) : CompositionItem ()
+
+    // A table with its caption, its header and its rows, each cell read for its marks
+    data class Table(
+        override val key: String,
+        val uiState: NoteeTableUiState
     ) : CompositionItem ()
 
     data class Graph(
