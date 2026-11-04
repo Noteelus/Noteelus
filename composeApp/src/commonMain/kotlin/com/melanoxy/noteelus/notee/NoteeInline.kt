@@ -235,8 +235,9 @@ private class NoteeInlineParser(private val text: String) {
     }
 
     // Pairs the run of marks at at with the ones still open, or leaves it open. A mark opens before a
-    // character that is not a space and not just after a letter or a digit, and closes the other way
-    // round: 2*3*4 stays as typed. A _ is no mark, so that name_of_variable stays as typed too
+    // character that is not a space or a ), ] or }, and not just after a letter or a digit. It closes
+    // the other way round: 2*3*4 and (*) stay as typed. A _ is no mark, so that name_of_variable stays
+    // as typed too
     private fun pairRun(at: Int, run: Int, from: Int, to: Int, open: MutableMap<String, MutableList<Int>>) {
         val mark = text[at]
         val kinds = when {
@@ -244,8 +245,8 @@ private class NoteeInlineParser(private val text: String) {
             mark == '*' && run <= 2 || mark == '~' && run == 2 -> listOf(text.substring(at, at + run))
             else -> return
         }
-        val closes = at > from && !text[at - 1].isWhitespace() && !isWordCharAt(at + run)
-        val opens = at + run < to && !text[at + run].isWhitespace() && !isWordCharAt(at - 1)
+        val closes = at > from && !text[at - 1].isWhitespace() && text[at - 1] !in "([{" && !isWordCharAt(at + run)
+        val opens = at + run < to && !text[at + run].isWhitespace() && text[at + run] !in ")]}" && !isWordCharAt(at - 1)
 
         // In a *** that closes, the kind opened last closes first
         val closed = if (!closes) emptyList() else {
