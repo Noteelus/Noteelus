@@ -32,6 +32,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
@@ -65,6 +68,17 @@ fun ResponsiveToolbar(
     // State for dropdown menus
     var toolbarExpandedMenuIndex by remember { mutableStateOf<Int?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+
+    // A menu that leaves the focus where it is does not get Back either: Back closes it here, or
+    // it would take the app away with the menu still open
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = toolbarExpandedMenuIndex != null || showOverflowMenu,
+        onBackCompleted = {
+            toolbarExpandedMenuIndex = null
+            showOverflowMenu = false
+        }
+    )
 
 
     BoxWithConstraints(
