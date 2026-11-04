@@ -74,6 +74,14 @@ class NotesScreenTest {
         app.waitUntil("both panes are shown") { has(withDescription(fold)) }
     }
 
+    // An animation starts at the first frame it meets: one frame at the time it was asked, then a
+    // jump of the clock to its end
+    private suspend fun showTheAnimationsToTheEnd() {
+        app.settle()
+        screen!!.clockMillis += 5_000
+        app.settle()
+    }
+
     private suspend fun clickFullScreenButton() {
         screen!!.clickOn(withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen)))
     }
@@ -169,5 +177,61 @@ class NotesScreenTest {
         screen.waitForBothPanes()
         assertFalse(isFullScreen)
         assertEquals(0, backsLeftToTheSystem.get())
+    }
+
+    // The user reads far down a long note, its cursor still on the first line, and goes to full
+    // screen and back: the note is shown where they left it
+    @Test
+    fun theEditorComesBackFromFullScreenScrolledAsItWas() = runBlocking {
+        val text = (1..300).joinToString("\n") { "line $it" }
+        val (folder, notes) = app.folder("Folder", "One" to text)
+        val screen = launch()
+        app.ui { app.clickNote(folder, notes[0]) }
+        screen.waitForBothPanes()
+        app.waitUntil("the note is in the editor") { screen.showsEditorWith(text) }
+        val editor: (SemanticsNode) -> Boolean = {
+            it.config.getOrNull(SemanticsProperties.EditableText)?.text == text
+        }
+        // The panes at their place at last: a new layout of the note brings its cursor back in sight
+        showTheAnimationsToTheEnd()
+        val top = screen.fullBoundsOf(editor)!!.top
+        screen.scrollBy(editor, 1_500f)
+        showTheAnimationsToTheEnd()
+        val scrolledTo = screen.fullBoundsOf(editor)!!.top
+        assertEquals(top - 1_500f, scrolledTo, "The note did not scroll as asked")
+
+        clickFullScreenButton()
+        app.waitUntil("the rendered pane is alone") { !screen.showsEditorWith(text) }
+        screen.pressKey(Key.Escape)
+        app.waitUntil("the editor is back") { screen.showsEditorWith(text) }
+        // To the end of anything that would scroll it
+        showTheAnimationsToTheEnd()
+
+        assertEquals(scrolledTo, screen.fullBoundsOf(editor)!!.top, "The note came back scrolled elsewhere")
+    }
+
+    // Full screen asked for with the cursor in the note: the note is out of sight, and what the
+    // user types then goes nowhere
+    @Test
+    fun keysTypedInFullScreenLeaveTheNoteAlone() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        val screen = launch()
+        app.ui { app.clickNote(folder, notes[0]) }
+        screen.waitForBothPanes()
+        app.waitUntil("the note is in the editor") { screen.showsEditorWith("alpha text") }
+        screen.clickOn { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "alpha text" }
+        app.waitUntil("the note has the focus") { screen.focusedFieldSelection != null }
+
+        app.ui { app.noteeManager.toggleIsCompositionScreenMaximized() }
+        app.waitUntil("the rendered pane is alone") { !screen.showsEditorWith("alpha text") }
+        screen.typeText("x")
+        // Nor through the keys that move the focus
+        repeat(12) {
+            screen.pressKey(Key.Tab)
+            screen.typeText("y")
+        }
+        app.settle()
+
+        assertEquals("alpha text", app.editorText)
     }
 }
