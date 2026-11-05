@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -94,7 +96,14 @@ fun App(
             observeEvent(noteeEvent, coroutineScope)
         }
 
-        NoteeTheme {
+        // The theme follows Réglages; until the settings are read, the app as it was
+        val appearance by remember(userPreferencesRepository) { userPreferencesRepository.userPreferencesFlow }
+            .collectAsState(initial = UserPreferencesEntity())
+        NoteeTheme(
+            themeMode = appearance.themeMode,
+            darkBackground = appearance.darkBackground,
+            accent = appearance.accentColor,
+        ) {
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 
