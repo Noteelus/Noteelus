@@ -2,6 +2,20 @@ package com.melanoxy.noteelus.ui.components.items.noteeTab
 
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
@@ -42,7 +56,11 @@ fun NoteeTabContent(
         NoteeTabRow(
             selectedIndex = selectedTabIndex,
             accentColor = MaterialTheme.colorScheme.secondary,
-            modifier = modifier.weight(1f)
+            modifier = modifier.weight(1f),
+            // On the Mac a « + » shows when the mouse comes past the last tab: a click adds a note
+            trailing = if (platformIsDesktop()) {
+                { NewNoteAfterTabs { noteeTabUiState.onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) } }
+            } else null,
         ) {
 
             tabs.forEachIndexed { index, noteTabStateItem ->
@@ -79,4 +97,27 @@ fun NoteeTabContent(
 
     }
 
+}
+
+@Composable
+private fun NewNoteAfterTabs(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(width = 32.dp, height = 24.dp)
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interactionSource, indication = null) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isHovered) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(Res.string.action_item_new_note),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
 }

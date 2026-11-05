@@ -36,6 +36,8 @@ fun NoteeTabRow(
     selectedIndex: Int,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    // What follows the last tab, scrolling with the tabs
+    trailing: (@Composable () -> Unit)? = null,
     tabs: @Composable () -> Unit
 ) {
     val tabPositions = remember { mutableStateListOf<Rect>() }
@@ -53,7 +55,8 @@ fun NoteeTabRow(
             // Scrollable tabs
             Row(
                 modifier = Modifier
-                    .horizontalScroll(scrollState)
+                    .horizontalScroll(scrollState),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
 
                 Layout(
@@ -95,6 +98,8 @@ fun NoteeTabRow(
                         }
                     }
                 }
+
+                trailing?.invoke()
             }
 
             // Animated Indicator

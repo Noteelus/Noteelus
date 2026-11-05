@@ -9,6 +9,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.window.MacTitleBar
+import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
+import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
+import com.melanoxy.noteelus.ui.window.isMac
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -52,14 +64,35 @@ fun main() {
             alwaysOnTop = alwaysOnTop,
         ) {
             val windowState = rememberWindowState()
-
-            App(
-                appConfiguration = AppConfiguration(
-                    screenWidthInDp = windowState.size.width,
-                    screenHeightInDp = windowState.size.height,
-                    platformSettings = FileKitPlatformSettings(this.window),
+            val scope = rememberCoroutineScope()
+            val app = @Composable {
+                App(
+                    appConfiguration = AppConfiguration(
+                        screenWidthInDp = windowState.size.width,
+                        screenHeightInDp = windowState.size.height,
+                        platformSettings = FileKitPlatformSettings(this.window),
+                    )
                 )
-            )
+            }
+
+            if (isMac()) {
+                // The app draws under the Mac's title bar, which keeps its three buttons, and the pin
+                // sits at its right end
+                remember { window.drawUnderTheMacTitleBar() }
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().padding(top = MacTitleBarHeight)) { app() }
+                    NoteeTheme {
+                        MacTitleBar(
+                            isAlwaysOnTop = alwaysOnTop,
+                            onTogglePin = {
+                                scope.launch { koin.get<UserPreferencesRepository>().setAlwaysOnTop(!alwaysOnTop) }
+                            },
+                        )
+                    }
+                }
+            } else {
+                app()
+            }
         }
     }
 }

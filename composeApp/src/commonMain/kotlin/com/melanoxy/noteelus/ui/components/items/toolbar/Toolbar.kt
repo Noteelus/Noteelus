@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -109,6 +111,9 @@ fun ResponsiveToolbar(
                 visibleItems.forEachIndexed { index, item ->
                     ToolbarIcon(
                         item = item,
+                        dotShift = remember(visibleItems, index, responsiveToolbarStyle.iconSize) {
+                            if (item.isSpacer) spacerDotShift(visibleItems, index, responsiveToolbarStyle.iconSize) else 0.dp
+                        },
                         responsiveToolbarStyle = responsiveToolbarStyle,
                         isFocusable = isFocusable,
                         isExpanded = toolbarExpandedMenuIndex == index,
@@ -163,6 +168,9 @@ fun ResponsiveToolbar(
                 ) {
                     items.forEachIndexed { index, item ->
                         ToolbarIcon(item = item,
+                            dotShift = remember(items, index, responsiveToolbarStyle.iconSize) {
+                                if (item.isSpacer) spacerDotShift(items, index, responsiveToolbarStyle.iconSize) else 0.dp
+                            },
                             responsiveToolbarStyle = responsiveToolbarStyle,
                             isFocusable = isFocusable,
                             isExpanded = toolbarExpandedMenuIndex == index,
@@ -195,6 +203,7 @@ fun ResponsiveToolbar(
 @Composable
 private fun ToolbarIcon(
     item: ToolbarItem,
+    dotShift: Dp = 0.dp,
     responsiveToolbarStyle: ResponsiveToolbarStyle,
     isFocusable: Boolean,
     isExpanded: Boolean,
@@ -213,7 +222,8 @@ private fun ToolbarIcon(
             isHovered,
             isFocusable,
             isExpanded,
-            onExpandChange
+            onExpandChange,
+            dotShift,
         )
 
     }else {
@@ -231,7 +241,8 @@ private fun ToolbarIcon(
                 isHovered,
                 isFocusable,
                 isExpanded,
-                onExpandChange
+                onExpandChange,
+                dotShift,
             )
 
         }
@@ -251,7 +262,8 @@ fun BoxedIcon(
     isHovered: Boolean,
     isFocusable: Boolean,
     isExpanded: Boolean,
-    onExpandChange: (Boolean) -> Unit
+    onExpandChange: (Boolean) -> Unit,
+    dotShift: Dp = 0.dp,
 ) {
 
     // A button that cannot be clicked now, like Undo with nothing to undo, is faded and does not
@@ -259,7 +271,7 @@ fun BoxedIcon(
     val isLit = item.isEnabled && (isHovered || isExpanded)
 
     Box(
-        modifier = Modifier.size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
+        modifier = Modifier.offset(x = dotShift).size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
             .pointerHoverIcon(if (item.isEnabled) PointerIcon.Hand else PointerIcon.Default)
             .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
                 color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
