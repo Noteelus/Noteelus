@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.runtime.collectAsState
+import noteelus.composeapp.generated.resources.footer_lines
+import noteelus.composeapp.generated.resources.footer_characters
+import noteelus.composeapp.generated.resources.footer_words
+import noteelus.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -323,13 +329,18 @@ internal fun TwoPaneLayout(
 
             ) {
 
+                // The open note's counts, which a fixed text stood in for until now
+                val counts by twoPaneLayoutUiState.noteCountsStateFlow.collectAsState()
                 Text(
                     modifier = Modifier.wrapContentWidth(),
                     color = MaterialTheme.colorScheme.surfaceTint,
-                    text = "55 Words • 348 Characters • 13 Lines",
+                    text = listOf(
+                        pluralStringResource(Res.plurals.footer_words, counts.words, counts.words),
+                        pluralStringResource(Res.plurals.footer_characters, counts.characters, counts.characters),
+                        pluralStringResource(Res.plurals.footer_lines, counts.lines, counts.lines),
+                    ).joinToString(" • "),
                     fontSize = 12.sp,
-
-                    )
+                )
 
             }
 

@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import kotlinx.coroutines.launch
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -119,7 +121,13 @@ class CompositionViewModel(
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
     private val noteeManager: NoteeManager by inject()
+    private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
+
+    // The Mac's pin, kept on this device with the other settings
+    private val alwaysOnTopStateFlow = userPreferencesRepository.userPreferencesFlow
+        .map { it.noteeIsAlwaysOnTop }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
     private val codeParser by lazy { PrettifyParser() }
@@ -205,7 +213,11 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
-        onLeaveFullScreen = ::onLeaveFullScreen
+        onLeaveFullScreen = ::onLeaveFullScreen,
+        isAlwaysOnTopStateFlow = alwaysOnTopStateFlow,
+        onToggleAlwaysOnTop = {
+            viewModelScope.launch { userPreferencesRepository.setAlwaysOnTop(!alwaysOnTopStateFlow.value) }
+        },
     )
 
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
