@@ -1,19 +1,29 @@
 package com.melanoxy.noteelus.ui.theme
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.runBlocking
-import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
-import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.settings_section_about
+import noteelus.composeapp.generated.resources.settings_section_notes_and_data
+import noteelus.composeapp.generated.resources.settings_section_shortcuts
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
 // Images of the app, written to build/theme-snapshots, for the theme work: the light theme must
-// stay pixel for pixel what it was. Compare two runs' folders; this test itself asserts nothing
+// stay pixel for pixel what it was, so compare the light images of two runs (cmp). The dark ones
+// are to look at. This test itself asserts nothing
 class ThemeSnapshotTest {
 
     private val app = EditorTestApp()
@@ -41,34 +51,75 @@ class ThemeSnapshotTest {
         "```",
     ).joinToString("\n")
 
-    @Test
-    fun snapshots() = runBlocking {
-        val (_, notes) = app.folder("Projets", "Idées" to note, "Courses" to "lait")
+    // The owner's reference note: every element the rendered pane draws
+    private val referenceNote = File("../docs/notee1/final-reference-note.md").readText()
+
+    private suspend fun showTheAnimationsToTheEnd(screen: TestScene) {
+        app.settle()
+        screen.clockMillis += 5_000
+        app.settle()
+    }
+
+    private fun TestScene.save(name: String) = File(folder, "$name.png").writeBytes(png())
+
+    private suspend fun shoot(prefix: String, themeMode: ThemeMode = ThemeMode.Light) {
+        val (_, notes) = app.folder("Projets", "Idées" to note, "Courses" to "lait", "Référence" to referenceNote)
         app.folder("Archives", "Vieux" to "texte")
         app.noteRepository.noteEditorSession.openNote(notes.first { it.title == "Idées" }.id)
         app.settle()
+
+        // The whole app, then with the explorer open (the menu at the top of the left bar)
         TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
-            app.settle(); app.settle(); app.settle()
-            File(folder, "app.png").writeBytes(screen.png())
+            showTheAnimationsToTheEnd(screen)
+            screen.save(prefix)
+            screen.clickAt(21f, 24f)
+            showTheAnimationsToTheEnd(screen)
+            screen.save("$prefix-explorer")
+        }
+
+        // Réglages, top to bottom
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
             app.noteeManager.requestSettings()
-            app.settle(); app.settle(); app.settle()
-            File(folder, "settings.png").writeBytes(screen.png())
+            showTheAnimationsToTheEnd(screen)
+            screen.save("$prefix-settings")
+            listOf(
+                Res.string.settings_section_notes_and_data,
+                Res.string.settings_section_shortcuts,
+                Res.string.settings_section_about,
+            ).forEachIndexed { index, section ->
+                val title = getString(section)
+                screen.scrollIntoView { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == title } == true }
+                showTheAnimationsToTheEnd(screen)
+                screen.save("$prefix-settings-${index + 1}")
+            }
+        }
+
+        // The rendered pane alone on the reference note, page by page
+        app.noteRepository.noteEditorSession.openNote(notes.first { it.title == "Référence" }.id)
+        app.settle()
+        TestScene {
+            NoteeTheme(themeMode = themeMode) { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            showTheAnimationsToTheEnd(screen)
+            screen.save("$prefix-reference-0")
+            for (page in 1..5) {
+                screen.scrollPage()
+                showTheAnimationsToTheEnd(screen)
+                screen.save("$prefix-reference-$page")
+            }
         }
     }
 
-    // The dark theme on each background, to look at; the light images above are the guard
+    // One screen down in the rendered pane's list
+    private fun TestScene.scrollPage() = scrollBy({ node -> node.config.getOrNull(SemanticsActions.ScrollBy) != null }, 500f)
+
     @Test
-    fun darkSnapshots() = runBlocking {
-        val (_, notes) = app.folder("Projets", "Idées" to note, "Courses" to "lait")
-        app.noteRepository.noteEditorSession.openNote(notes.first { it.title == "Idées" }.id)
+    fun lightSnapshots() = runBlocking { shoot("light") }
+
+    @Test
+    fun graphiteSnapshots() = runBlocking {
         app.userPreferencesRepository.setThemeMode(ThemeMode.Dark)
-        for (background in DarkBackground.entries) {
-            app.userPreferencesRepository.setDarkBackground(background)
-            app.settle()
-            TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
-                app.settle(); app.settle(); app.settle()
-                File(folder, "app-dark-${background.name.lowercase()}.png").writeBytes(screen.png())
-            }
-        }
+        app.userPreferencesRepository.setDarkBackground(DarkBackground.Graphite)
+        shoot("graphite", ThemeMode.Dark)
     }
 }

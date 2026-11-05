@@ -37,6 +37,20 @@ data class NoteeColors(
     val link: Color,
     val error: Color,
     val onError: Color,
+    // Each colour below keeps a light value the screens used, alpha included, so light stays as it was
+    val textFaded: Color, // the rendered pane's muted text (RavenBlack at 0.6)
+    val textSecondary: Color, // the phone drawer's labels (DustyGray)
+    val textDefault: Color, // the black that text with no colour of its own inherits
+    val favourite: Color, // the favourite ribbon lit (SteelBlue)
+    val dialogBg: Color, // the app's dialog box (white)
+    val drawerBg: Color, // the phone's drawer (white, Material 2's default)
+    val insetBgSoft: Color, // SteamyGray at 0.2
+    val borderSoft: Color, // table, frame and divider lines (SteamyGray)
+    val dividerSoft: Color, // SteamyGray at 0.5
+    val focus: Color, // a focused field's border (SteelBlue at 0.8)
+    val scrollThumb: Color, // the explorer's scrollbar (RavenBlack)
+    val chartGrid: Color, // a graph's grid (LightGray)
+    val chartLabel: Color, // a graph's axis labels (black)
 )
 
 fun accentColorOf(accent: AccentColor): Color = when (accent) {
@@ -70,6 +84,19 @@ fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(
     link = SteelBlueColor,
     error = md_theme_light_error,
     onError = md_theme_light_onError,
+    textFaded = RavenBlackColor.copy(alpha = 0.6f),
+    textSecondary = DustyGrayColor,
+    textDefault = Color.Black,
+    favourite = SteelBlueColor,
+    dialogBg = Color.White,
+    drawerBg = Color.White,
+    insetBgSoft = SteamyGrayColor.copy(alpha = 0.2f),
+    borderSoft = SteamyGrayColor,
+    dividerSoft = SteamyGrayColor.copy(alpha = 0.5f),
+    focus = SteelBlueColor.copy(alpha = 0.8f),
+    scrollThumb = RavenBlackColor,
+    chartGrid = Color.LightGray,
+    chartLabel = Color.Black,
 )
 
 // The owner's three dark backgrounds, from the mockup he approved (2026-11-05)
@@ -122,6 +149,19 @@ fun darkNoteeColors(background: DarkBackground, accent: AccentColor = AccentColo
         link = Color(0xFF7aa8dc),
         error = Color(0xFFd9534f),
         onError = PureWhiteColor,
+        textFaded = Color(p.text).copy(alpha = 0.6f),
+        textSecondary = Color(p.muted),
+        textDefault = Color(p.text),
+        favourite = SteelBlueColor,
+        dialogBg = Color(p.card),
+        drawerBg = Color(p.card),
+        insetBgSoft = Color.White.copy(alpha = 0.04f),
+        borderSoft = Color(p.line),
+        dividerSoft = Color(p.line),
+        focus = SteelBlueColor.copy(alpha = 0.8f),
+        scrollThumb = Color(p.hint),
+        chartGrid = Color(p.line),
+        chartLabel = Color(p.text),
     )
 }
 
