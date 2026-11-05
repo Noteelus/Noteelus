@@ -83,22 +83,18 @@ import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.theme.AshGrayColor
-import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import kotlinx.coroutines.launch
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
@@ -210,7 +206,7 @@ fun SettingsScreen(
                     style = NoteeStyle().copy(
                         fontSize = DefaultTitleTextSize,
                         fontWeight = FontWeight.Bold,
-                        color = RavenBlackColor
+                        color = Notee.colors.text
                     )
                 )
 
@@ -223,12 +219,12 @@ fun SettingsScreen(
                     Icon(
                         imageVector = NoteeIconPack.X,
                         contentDescription = closeText,
-                        tint = RavenBlackColor
+                        tint = Notee.colors.text
                     )
                 }
             }
 
-            HorizontalDivider(color = SteamyGrayColor.copy(alpha = 0.5f))
+            HorizontalDivider(color = Notee.colors.dividerSoft)
 
             // Body
             Column(
@@ -289,7 +285,7 @@ fun SettingsScreen(
                             style = NoteeStyle().copy(
                                 fontSize = DefaultTextSize,
                                 fontWeight = FontWeight.Medium,
-                                color = RavenBlackColor
+                                color = Notee.colors.text
                             )
                         )
                         Text(
@@ -297,7 +293,7 @@ fun SettingsScreen(
                             style = NoteeStyle().copy(
                                 fontSize = SmallTextSize,
                                 fontWeight = FontWeight.Normal,
-                                color = AshGrayColor
+                                color = Notee.colors.textMuted
                             )
                         )
                     }
@@ -325,7 +321,7 @@ fun SettingsScreen(
                         style = NoteeStyle().copy(
                             fontSize = DefaultTextSize,
                             fontWeight = FontWeight.Medium,
-                            color = RavenBlackColor
+                            color = Notee.colors.text
                         )
                     )
                     LeftRightSelector(
@@ -363,7 +359,7 @@ fun SettingsScreen(
                             style = NoteeStyle().copy(
                                 fontSize = DefaultTextSize,
                                 fontWeight = FontWeight.Medium,
-                                color = RavenBlackColor
+                                color = Notee.colors.text
                             )
                         )
                         Text(
@@ -371,7 +367,7 @@ fun SettingsScreen(
                             style = NoteeStyle().copy(
                                 fontSize = SmallTextSize,
                                 fontWeight = FontWeight.Normal,
-                                color = AshGrayColor
+                                color = Notee.colors.textMuted
                             )
                         )
                     }
@@ -400,11 +396,11 @@ fun SettingsScreen(
                                 font = preferences.editorFont,
                                 lineSpacing = preferences.editorLineSpacing
                             ).copy(
-                                color = RavenBlackColor
+                                color = Notee.colors.text
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(SteamyGrayColor.copy(alpha = 0.2f), RoundedCornerShape(CornerShapeInSize))
+                                .background(Notee.colors.insetBgSoft, RoundedCornerShape(CornerShapeInSize))
                                 .padding(MediumPadding)
                         )
                     }
@@ -434,7 +430,7 @@ fun SettingsScreen(
                     style = NoteeStyle().copy(
                         fontSize = MediumTextSize,
                         fontWeight = FontWeight.SemiBold,
-                        color = RavenBlackColor
+                        color = Notee.colors.text
                     )
                 )
 
@@ -452,7 +448,7 @@ fun SettingsScreen(
                         style = NoteeStyle().copy(
                             fontSize = DefaultTextSize,
                             fontWeight = FontWeight.Normal,
-                            color = AshGrayColor
+                            color = Notee.colors.textMuted
                         )
                     )
                 } else {
@@ -519,7 +515,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SteamyGrayColor.copy(alpha = 0.2f), RoundedCornerShape(CornerShapeInSize))
+                        .background(Notee.colors.insetBgSoft, RoundedCornerShape(CornerShapeInSize))
                         .padding(MediumPadding),
                     verticalArrangement = Arrangement.spacedBy(SmallPadding)
                 ) {
@@ -533,7 +529,7 @@ fun SettingsScreen(
                                 text = stringResource(labelRes),
                                 style = NoteeStyle().copy(
                                     fontSize = DefaultTextSize,
-                                    color = RavenBlackColor
+                                    color = Notee.colors.text
                                 )
                             )
                             Text(
@@ -541,7 +537,7 @@ fun SettingsScreen(
                                 style = EditorStyle().copy(
                                     fontSize = DefaultTextSize,
                                     fontWeight = FontWeight.Medium,
-                                    color = AshGrayColor
+                                    color = Notee.colors.textMuted
                                 )
                             )
                         }
@@ -569,7 +565,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CornerShapeInSize))
-                        .background(SteamyGrayColor.copy(0.3f))
+                        .background(Notee.colors.insetBg)
                         .clickable(role = Role.Button) {
                             uriHandler.openUri("mailto:noteelus-support@googlegroups.com")
                         }
@@ -579,7 +575,7 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(Res.string.settings_contact_support),
                         style = NoteeStyle().copy(
-                            color = RavenBlackColor,
+                            color = Notee.colors.text,
                             fontWeight = FontWeight.SemiBold
                         )
                     )
@@ -594,7 +590,7 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { noteToDeleteForever = null },
                 title = { Text(stringResource(Res.string.settings_trash_confirm_delete_title)) },
-                text = { Text(stringResource(Res.string.settings_trash_confirm_delete_message)) },
+                text = { Text(stringResource(Res.string.settings_trash_confirm_delete_message), color = Notee.colors.text) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -624,7 +620,7 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { showEmptyTrashConfirmDialog = false },
                 title = { Text(stringResource(Res.string.settings_trash_confirm_empty_title)) },
-                text = { Text(stringResource(Res.string.settings_trash_confirm_empty_message)) },
+                text = { Text(stringResource(Res.string.settings_trash_confirm_empty_message), color = Notee.colors.text) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -655,7 +651,7 @@ private fun SectionHeader(title: String) {
         style = NoteeStyle().copy(
             fontSize = MediumTitleTextSize,
             fontWeight = FontWeight.Bold,
-            color = RavenBlackColor
+            color = Notee.colors.text
         ),
         modifier = Modifier.padding(top = SmallPadding)
     )
@@ -681,7 +677,7 @@ private fun SettingsSwitchRow(
             style = NoteeStyle().copy(
                 fontSize = DefaultTextSize,
                 fontWeight = FontWeight.Normal,
-                color = RavenBlackColor
+                color = Notee.colors.text
             ),
             modifier = Modifier.weight(1f)
         )
@@ -709,7 +705,7 @@ private fun TrashedNoteRow(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(CornerShapeInSize),
-        colors = CardDefaults.cardColors(containerColor = SteamyGrayColor.copy(alpha = 0.2f))
+        colors = CardDefaults.cardColors(containerColor = Notee.colors.insetBgSoft)
     ) {
         Column(
             modifier = Modifier.padding(MediumPadding),
@@ -720,7 +716,7 @@ private fun TrashedNoteRow(
                 style = NoteeStyle().copy(
                     fontSize = DefaultTextSize,
                     fontWeight = FontWeight.SemiBold,
-                    color = RavenBlackColor
+                    color = Notee.colors.text
                 )
             )
 
@@ -732,14 +728,14 @@ private fun TrashedNoteRow(
                     text = note.folderName,
                     style = NoteeStyle().copy(
                         fontSize = SmallTextSize,
-                        color = AshGrayColor
+                        color = Notee.colors.textMuted
                     )
                 )
                 Text(
                     text = dateStr,
                     style = NoteeStyle().copy(
                         fontSize = SmallTextSize,
-                        color = AshGrayColor
+                        color = Notee.colors.textMuted
                     )
                 )
             }

@@ -5,7 +5,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 
 @Immutable
 object NoteeOutlinedTextFieldDefaults {
@@ -13,8 +12,8 @@ object NoteeOutlinedTextFieldDefaults {
     @Composable
     fun colors(): TextFieldColors =
         OutlinedTextFieldDefaults.colors().copy(
-            focusedLabelColor = CoralOrangeColor,
-            unfocusedLabelColor = CoralOrangeColor,
+            focusedLabelColor = Notee.colors.accent,
+            unfocusedLabelColor = Notee.colors.accent,
         )
 
 }
@@ -25,10 +24,10 @@ object NoteeVariableTextFieldDefaults {
     @Composable
     fun colors(): TextFieldColors =
         OutlinedTextFieldDefaults.colors().copy(
-            focusedIndicatorColor = CoralOrangeColor,
-            unfocusedIndicatorColor = SteamyGrayColor,
-            focusedLabelColor = AshGrayColor,
-            unfocusedLabelColor = AshGrayColor,
+            focusedIndicatorColor = Notee.colors.accent,
+            unfocusedIndicatorColor = Notee.colors.borderSoft,
+            focusedLabelColor = Notee.colors.textMuted,
+            unfocusedLabelColor = Notee.colors.textMuted,
         )
 
 }
