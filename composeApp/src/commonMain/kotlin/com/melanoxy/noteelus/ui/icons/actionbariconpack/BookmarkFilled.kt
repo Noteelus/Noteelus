@@ -1,39 +1,34 @@
 package com.melanoxy.noteelus.ui.icons.actionbariconpack
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathFillType.Companion.NonZero
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap.Companion.Butt
-import androidx.compose.ui.graphics.StrokeJoin.Companion.Miter
+import androidx.compose.ui.graphics.StrokeCap.Companion.Round
+import androidx.compose.ui.graphics.StrokeJoin.Companion.Round as RoundJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.ImageVector.Builder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 
+// The same ribbon filled: a favourite note, in the tree and on the pressed favourite button
 public val ActionbarIconPack.BookmarkFilled: ImageVector
     get() {
-        if (_bookmarkFilled != null) {
-            return _bookmarkFilled!!
-        }
-        _bookmarkFilled = Builder(name = "BookmarkFilled", defaultWidth = 24.0.dp, defaultHeight = 24.0.dp,
+        _bookmarkFilled?.let { return it }
+        return Builder(name = "BookmarkFilled", defaultWidth = 24.0.dp, defaultHeight = 24.0.dp,
                 viewportWidth = 24.0f, viewportHeight = 24.0f).apply {
             path(fill = SolidColor(Color(0xFF000000)), stroke = SolidColor(Color(0xFF000000)),
-                    strokeLineWidth = 2.4f, strokeLineCap = Butt, strokeLineJoin = Miter,
-                    strokeLineMiter = 4.0f, pathFillType = NonZero) {
-                moveTo(18.8202f, 6.5781f)
-                lineTo(18.8202f, 21.8086f)
-                lineTo(11.9062f, 17.457f)
-                lineTo(4.9922f, 21.8086f)
-                lineTo(4.9922f, 6.5781f)
-                curveTo(4.9922f, 4.1913f, 7.0733f, 2.2266f, 9.6015f, 2.2266f)
-                lineTo(14.2109f, 2.2266f)
-                curveTo(16.7391f, 2.2266f, 18.8202f, 4.1913f, 18.8202f, 6.5781f)
+                    strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin = RoundJoin) {
+                moveTo(7f, 3f)
+                horizontalLineTo(17f)
+                arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
+                verticalLineTo(21f)
+                lineTo(12f, 17f)
+                lineTo(6f, 21f)
+                verticalLineTo(4f)
+                arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
                 close()
             }
-        }
-        .build()
-        return _bookmarkFilled!!
+        }.build().also { _bookmarkFilled = it }
     }
 
 private var _bookmarkFilled: ImageVector? = null
