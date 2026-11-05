@@ -40,12 +40,13 @@ fun main() {
     val saveOnExit = SaveOnExit()
     Runtime.getRuntime().addShutdownHook(saveOnExit.shutdownHook)
 
-    // Then start your composable application
+    // Koin starts once, here: the application block below runs again each time the pin changes,
+    // and a second start throws and closes the app
+    initKoin()
+    val koin = KoinPlatform.getKoin()
+
     application {
 
-        initKoin()
-
-        val koin = KoinPlatform.getKoin()
         // The pin and Réglages keep the window above the others; the setting stays on this device
         val alwaysOnTop by remember {
             koin.get<UserPreferencesRepository>().userPreferencesFlow.map { it.noteeIsAlwaysOnTop }
