@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.services.AndroidBackupFolder
+import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
@@ -13,4 +15,5 @@ actual fun platformModule(
     single { provideDatabaseBuilder(androidContext()) }
     single<FileStorageManager> { FileStorageManagerImpl(androidContext()) }
     single<NoteSharer> { ShareSheetSharer() }
+    single<BackupFolder> { AndroidBackupFolder(androidContext()) }
 }

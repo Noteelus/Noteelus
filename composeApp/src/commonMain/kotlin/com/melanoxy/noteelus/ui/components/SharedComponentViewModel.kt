@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.ui.components
 
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
+import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.local.domain.model.TRASH_AUTO_EMPTY_DAYS
 import kotlinx.coroutines.flow.filter
 import kotlin.time.Duration.Companion.days
@@ -156,6 +161,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
     private val userPreferencesRepository: UserPreferencesRepository by inject()
+    private val autoBackup: AutoBackup by inject()
     private val fileSaver: FileSaver by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
@@ -177,6 +183,22 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     init {
         viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        // Réglages' auto backup: while it is on, a backup whenever one is due, looked at each hour.
+        // A failed backup is tried again at the next look; it never stops the app
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.autoBackupEnabled to it.autoBackupFolder }
+                .distinctUntilChanged()
+                .collectLatest { (enabled, _) ->
+                    while (enabled) {
+                        try {
+                            withContext(Dispatchers.Default) { autoBackup.runIfDue() }
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                        }
+                        delay(1.hours)
+                    }
+                }
+        }
         // Réglages' automatic emptying of the Corbeille: at launch, and as soon as the switch goes on
         viewModelScope.launch {
             userPreferencesRepository.userPreferencesFlow.map { it.trashAutoEmpty }.distinctUntilChanged()
