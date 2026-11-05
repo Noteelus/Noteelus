@@ -79,7 +79,7 @@ class SettingsScreenTest {
 
             // Open via gear action
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteeSettings) }
-            app.settle()
+            showTheAnimationsToTheEnd(scene) // the Mac's left panel opens on Réglages
             assertTrue(scene.texts.any { it.first == settingsTitle }, "Settings should be open after gear action")
 
             // Close via close button
@@ -92,7 +92,7 @@ class SettingsScreenTest {
 
             // Open again and test Esc key closes it
             app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.OpenNoteeSettings) }
-            app.settle()
+            showTheAnimationsToTheEnd(scene)
             assertTrue(scene.texts.any { it.first == settingsTitle }, "Settings should be open again")
 
             scene.pressKey(Key.Escape)

@@ -93,7 +93,7 @@ class ThemeSnapshotTest {
                 Res.string.settings_section_about,
             ).forEachIndexed { index, section ->
                 val title = getString(section)
-                screen.scrollIntoView { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == title } == true }
+                screen.scrollIntoView { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.equals(title, ignoreCase = true) } == true }
                 showTheAnimationsToTheEnd(screen)
                 screen.save("$prefix-settings-${index + 1}")
             }

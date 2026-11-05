@@ -1,0 +1,250 @@
+package com.melanoxy.noteelus.ui.screens.settings
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+
+// Réglages drawn as grouped cards: small grey headings, cards with a hairline between their rows,
+// and compact controls in the accent. Narrow enough for the Mac's left panel
+
+private val CardShape = RoundedCornerShape(10.dp)
+private val RowPadding = 12.dp
+
+@Composable
+fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, color = Notee.colors.textMuted),
+        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 6.dp),
+    )
+}
+
+// A card of rows; a null row is skipped, so a row can depend on the platform
+@Composable
+fun SettingsCard(vararg rows: (@Composable () -> Unit)?) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(CardShape)
+            .background(Notee.colors.cardBg)
+            .border(0.5.dp, Notee.colors.border, CardShape)
+    ) {
+        rows.filterNotNull().forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = Notee.colors.border, modifier = Modifier.padding(start = RowPadding))
+            row()
+        }
+    }
+}
+
+// One row: its label and what it says under it, its control at the right, and what goes under
+// the whole row (a choice, a slider) when the control does not fit beside the label
+@Composable
+fun SettingsRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    labelColor: Color = Notee.colors.text,
+    trailing: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = labelColor))
+                if (description != null) {
+                    Text(
+                        description,
+                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
+        }
+        if (below != null) {
+            Spacer(Modifier.height(8.dp))
+            below()
+        }
+    }
+}
+
+// A row with a switch: the whole row switches it, as a click on its label does
+@Composable
+fun SettingsSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, description: String? = null) {
+    SettingsRow(
+        label = label,
+        description = description,
+        modifier = Modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .pointerHoverIcon(PointerIcon.Hand),
+        trailing = { SettingsSwitch(checked) },
+    )
+}
+
+// Drawn only: the row it sits in takes the click
+@Composable
+fun SettingsSwitch(checked: Boolean) {
+    val thumbOffset by animateDpAsState(if (checked) 16.dp else 2.dp)
+    Box(
+        Modifier.size(width = 34.dp, height = 20.dp)
+            .clip(CircleShape)
+            .background(if (checked) Notee.colors.accent else Notee.colors.textHint.copy(alpha = 0.55f))
+    ) {
+        Box(
+            Modifier.offset(x = thumbOffset, y = 2.dp).size(16.dp)
+                .shadow(1.dp, CircleShape)
+                .background(Color.White, CircleShape)
+        )
+    }
+}
+
+// A few named choices side by side, the one in use raised; each may carry a colour dot
+@Composable
+fun SettingsSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    dots: List<Color>? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Notee.colors.insetBg)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            val isLit = index == selectedIndex
+            Row(
+                Modifier.weight(1f)
+                    .then(if (isLit) Modifier.shadow(0.5.dp, RoundedCornerShape(6.dp)) else Modifier)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isLit) Notee.colors.selectedBg else Color.Transparent)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { selected = isLit }
+                    .clickable(role = Role.Button) { onSelect(index) }
+                    .padding(vertical = 5.dp, horizontal = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dots?.getOrNull(index)?.let { color ->
+                    Box(Modifier.size(10.dp).background(color, CircleShape).border(0.5.dp, Notee.colors.border, CircleShape))
+                    Spacer(Modifier.width(5.dp))
+                }
+                Text(
+                    text = option,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    style = NoteeStyle().copy(
+                        fontSize = 12.sp,
+                        fontWeight = if (isLit) FontWeight.Medium else FontWeight.Normal,
+                        color = if (isLit) Notee.colors.text else Notee.colors.textMuted,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+// A thin track in the accent and a white knob
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSlider(value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+    val colors = SliderDefaults.colors(
+        activeTrackColor = Notee.colors.accent,
+        inactiveTrackColor = Notee.colors.textHint.copy(alpha = 0.4f),
+    )
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = range,
+        colors = colors,
+        modifier = Modifier.fillMaxWidth().height(22.dp),
+        thumb = {
+            Box(Modifier.size(16.dp).shadow(1.5.dp, CircleShape).background(Color.White, CircleShape))
+        },
+        track = { state ->
+            SliderDefaults.Track(
+                sliderState = state,
+                modifier = Modifier.height(4.dp),
+                colors = colors,
+                drawStopIndicator = null,
+                thumbTrackGapSize = 0.dp,
+            )
+        },
+    )
+}
+
+// The accents as dots, the one in use ringed in its own colour
+@Composable
+fun SettingsAccentDots(swatches: List<Pair<Color, String>>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        swatches.forEachIndexed { index, (color, name) ->
+            val isLit = index == selectedIndex
+            Box(
+                Modifier.size(22.dp)
+                    .border(1.5.dp, if (isLit) color else Color.Transparent, CircleShape)
+                    .padding(3.5.dp)
+                    .clip(CircleShape)
+                    .background(color)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { selected = isLit; contentDescription = name }
+                    .clickable(role = Role.Button) { onSelect(index) }
+            )
+        }
+    }
+}
+
+// A text that acts, in the accent: « Exporter… », « Choisir… »
+@Composable
+fun SettingsAction(text: String, color: Color = Notee.colors.accent, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = color),
+        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button) { onClick() }
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+    )
+}

@@ -277,7 +277,7 @@
     <string name="settings_accent_green">Green</string>
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Gold</string>
-    <string name="settings_typewriter_mode">Typewriter mode: the line you write stays in the middle</string>
+    <string name="settings_typewriter_mode">Typewriter mode</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Auto backup</string>
     <string name="settings_auto_backup_detail">Every day, every note in a zip; the last 7 are kept</string>
@@ -288,4 +288,6 @@
     <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Last: %1$s</string>
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
+    <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
+    <string name="settings_export_action">Export…</string>
 </resources>

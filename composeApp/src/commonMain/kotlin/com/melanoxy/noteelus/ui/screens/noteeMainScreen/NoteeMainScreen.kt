@@ -151,9 +151,19 @@ fun NoteeMainScreen(
 
         TwoPaneLayout(modifier = Modifier.fillMaxSize().hiddenWhile(isFullScreen),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
-            actionBarUiState = actionBarUiState.copy(explorerContent = {
-                ExplorerContent(actionBarUiState, focusTheEditor = focusTheEditor)
-            }),
+            actionBarUiState = actionBarUiState.copy(
+                explorerContent = {
+                    ExplorerContent(actionBarUiState, focusTheEditor = focusTheEditor)
+                },
+                // On the Mac Réglages take the left panel, in the explorer's place
+                settingsContent = {
+                    SettingsScreen(
+                        onClose = { sharedComponentViewModel.closeSettings() },
+                        sharedComponentViewModel = sharedComponentViewModel,
+                        background = Color.Transparent,
+                    )
+                },
+            ),
             firstContent = {
 
                 val currentDensity = LocalDensity.current
@@ -214,7 +224,8 @@ fun NoteeMainScreen(
             }
         }
 
-        if (isSettingsOpen) {
+        // The phones keep Réglages over the whole screen; the Mac shows them in its left panel
+        if (isSettingsOpen && !platformIsDesktop()) {
             SettingsScreen(
                 onClose = { sharedComponentViewModel.closeSettings() },
                 sharedComponentViewModel = sharedComponentViewModel
