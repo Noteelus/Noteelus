@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -35,9 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 import com.melanoxy.noteelus.ui.components.fileKit.InitFileKit
 import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
@@ -182,6 +188,13 @@ fun ExplorerContent(
     onTreeComposed: (Tree<ExplorerElement>) -> Unit = {},
 ) {
 
+    val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
+    val userPreferences by remember(userPreferencesRepository) {
+        userPreferencesRepository.userPreferencesFlow
+    }.collectAsState(null)
+    val sortMode = userPreferences?.sortMode ?: SortMode.Manual
+    val coroutineScope = rememberCoroutineScope()
+
     val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
@@ -272,12 +285,27 @@ fun ExplorerContent(
                 }),
         )
 
-        LeftRightSelector(modifier = Modifier.padding(SmallPadding),
+        LeftRightSelector(
+            modifier = Modifier.padding(SmallPadding),
             leftLabel = stringResource(Res.string.explorer_sort_by_name),
             rightLabel = stringResource(Res.string.explorer_sort_by_date),
             backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
-            onLeftClick = {},
-            onRightClick = { })
+            activeSide = when (sortMode) {
+                SortMode.Name -> LeftRightSide.Left
+                SortMode.Date -> LeftRightSide.Right
+                SortMode.Manual -> null
+            },
+            onLeftClick = {
+                coroutineScope.launch {
+                    userPreferencesRepository.setSortMode(SortMode.Name)
+                }
+            },
+            onRightClick = {
+                coroutineScope.launch {
+                    userPreferencesRepository.setSortMode(SortMode.Date)
+                }
+            }
+        )
 
     }
 
