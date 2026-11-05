@@ -64,7 +64,6 @@ import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.filterExplorerFolders
 import com.melanoxy.noteelus.ui.components.fileTree.favouriteExplorerFolders
-import com.melanoxy.noteelus.ui.components.fileTree.FavouritesOnlyToggle
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
@@ -104,6 +103,9 @@ import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_search_no_result
 import noteelus.composeapp.generated.resources.explorer_no_favourite
+import noteelus.composeapp.generated.resources.explorer_favourites_only
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
@@ -350,14 +352,6 @@ fun ExplorerContent(
                 }),
         )
 
-        FavouritesOnlyToggle(
-            modifier = Modifier.padding(SmallPadding),
-            isOn = favouritesOnly,
-            onToggle = {
-                if (!favouritesOnly) rememberOpenFolders()
-                actionBarUiState.onToggleFavouritesOnly()
-            },
-        )
 
         LeftRightSelector(
             modifier = Modifier.padding(SmallPadding),
@@ -378,7 +372,16 @@ fun ExplorerContent(
                 coroutineScope.launch {
                     userPreferencesRepository.setSortMode(SortMode.Date)
                 }
-            }
+            },
+            // The ribbon shows only the favourite notes; Nom or Date stays lit for their order
+            endIcon = ActionbarIconPack.Bookmark,
+            endLitIcon = ActionbarIconPack.BookmarkFilled,
+            endLabel = stringResource(Res.string.explorer_favourites_only),
+            isEndLit = favouritesOnly,
+            onEndClick = {
+                if (!favouritesOnly) rememberOpenFolders()
+                actionBarUiState.onToggleFavouritesOnly()
+            },
         )
 
     }
