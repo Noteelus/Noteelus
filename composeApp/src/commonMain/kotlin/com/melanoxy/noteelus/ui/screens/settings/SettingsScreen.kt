@@ -67,6 +67,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -77,6 +79,8 @@ import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.services.readCrashLog
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
+import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
+import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
 import com.melanoxy.noteelus.ui.theme.AshGrayColor
@@ -102,6 +106,9 @@ import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import noteelus.composeapp.generated.resources.settings_always_on_top
 import noteelus.composeapp.generated.resources.settings_close
 import noteelus.composeapp.generated.resources.settings_contact_support
+import noteelus.composeapp.generated.resources.settings_editor_font
+import noteelus.composeapp.generated.resources.settings_editor_line_spacing
+import noteelus.composeapp.generated.resources.settings_editor_sample
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
@@ -195,7 +202,7 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = BigPadding, vertical = MediumPadding),
+                    .padding(horizontal = BigPadding, vertical = SmallPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -229,8 +236,8 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(BigPadding),
-                verticalArrangement = Arrangement.spacedBy(BigPadding)
+                    .padding(horizontal = BigPadding, vertical = SmallPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 // 1. GÉNÉRAL
                 SectionHeader(stringResource(Res.string.settings_section_general))
@@ -306,6 +313,80 @@ fun SettingsScreen(
                         valueRange = TEXT_SCALE_RANGE,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                // Police de l'éditeur
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(Res.string.settings_editor_font),
+                        style = NoteeStyle().copy(
+                            fontSize = DefaultTextSize,
+                            fontWeight = FontWeight.Medium,
+                            color = RavenBlackColor
+                        )
+                    )
+                    LeftRightSelector(
+                        leftLabel = "JetBrains Mono",
+                        rightLabel = "Inter",
+                        activeSide = when (preferences.editorFont) {
+                            EditorFont.Mono -> LeftRightSide.Left
+                            EditorFont.Inter -> LeftRightSide.Right
+                        },
+                        onLeftClick = {
+                            coroutineScope.launch {
+                                userPreferencesRepository.setEditorFont(EditorFont.Mono)
+                            }
+                        },
+                        onRightClick = {
+                            coroutineScope.launch {
+                                userPreferencesRepository.setEditorFont(EditorFont.Inter)
+                            }
+                        }
+                    )
+                }
+
+                // Interligne (slider) and sample
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(SmallPadding)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.settings_editor_line_spacing),
+                            style = NoteeStyle().copy(
+                                fontSize = DefaultTextSize,
+                                fontWeight = FontWeight.Medium,
+                                color = RavenBlackColor
+                            )
+                        )
+                        Text(
+                            text = "${(preferences.editorLineSpacing * 100).toInt()}%",
+                            style = NoteeStyle().copy(
+                                fontSize = SmallTextSize,
+                                fontWeight = FontWeight.Normal,
+                                color = AshGrayColor
+                            )
+                        )
+                    }
+
+                    Slider(
+                        value = preferences.editorLineSpacing,
+                        onValueChange = { spacing ->
+                            coroutineScope.launch {
+                                userPreferencesRepository.setEditorLineSpacing(spacing)
+                            }
+                        },
+                        valueRange = EDITOR_LINE_SPACING_RANGE,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     val currentDensity = LocalDensity.current
                     CompositionLocalProvider(
@@ -315,8 +396,11 @@ fun SettingsScreen(
                         )
                     ) {
                         Text(
-                            text = stringResource(Res.string.settings_sample_text),
-                            style = EditorStyle().copy(
+                            text = stringResource(Res.string.settings_editor_sample),
+                            style = EditorStyle(
+                                font = preferences.editorFont,
+                                lineSpacing = preferences.editorLineSpacing
+                            ).copy(
                                 color = RavenBlackColor
                             ),
                             modifier = Modifier
@@ -326,6 +410,8 @@ fun SettingsScreen(
                         )
                     }
                 }
+
+
 
                 // 3. FENÊTRE (Mac only)
                 if (isMac) {

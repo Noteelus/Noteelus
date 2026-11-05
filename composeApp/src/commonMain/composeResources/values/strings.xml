@@ -253,4 +253,9 @@
     <plurals name="footer_characters"><item quantity="one">%1$d character</item><item quantity="other">%1$d characters</item></plurals>
     <plurals name="footer_lines"><item quantity="one">%1$d line</item><item quantity="other">%1$d lines</item></plurals>
     <string name="window_always_on_top">Keep on top of other windows</string>
+
+    <!-- RÉGLAGES V2: ÉDITEUR -->
+    <string name="settings_editor_font">Editor font</string>
+    <string name="settings_editor_line_spacing">Line spacing</string>
+    <string name="settings_editor_sample">First line of sample\nSecond line of sample</string>
 </resources>
