@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import noteelus.composeapp.generated.resources.settings_typewriter_mode
 import noteelus.composeapp.generated.resources.settings_accent_gold
 import noteelus.composeapp.generated.resources.settings_accent_violet
 import noteelus.composeapp.generated.resources.settings_accent_green
@@ -342,6 +343,14 @@ fun SettingsScreen(
                         coroutineScope.launch {
                             userPreferencesRepository.setEditorStartInMinimalistMode(checked)
                         }
+                    }
+                )
+
+                SettingsSwitchRow(
+                    label = stringResource(Res.string.settings_typewriter_mode),
+                    checked = preferences.typewriterMode,
+                    onCheckedChange = { checked ->
+                        coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) }
                     }
                 )
 
