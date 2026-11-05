@@ -70,6 +70,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().noteDao() }
     single { get<NoteeDatabase>().explorerOrderDao() }
     single { get<NoteeDatabase>().documentFileDao() }
+    single { get<NoteeDatabase>().trashDao() }
 }
 
 val viewModelModule = module {
@@ -87,7 +88,7 @@ val repositoryModule = module {
     single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get()) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }
 }

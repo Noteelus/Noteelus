@@ -22,7 +22,7 @@ class FavoriteNoteTest {
 
     private val database = inMemoryNoteeDatabase()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val repository = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), applicationScope)
+    private val repository = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), applicationScope)
 
     @AfterTest
     fun closeDatabase() {
