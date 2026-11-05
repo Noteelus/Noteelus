@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
@@ -27,7 +27,7 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
      )*/
     nodeSelectedBackgroundColor = SteelBlueColor.copy(alpha = 0.8f),
     nodeIconSize = SmallIconSize,
-    // A favourite note shows the bookmark in place of the note icon
+    // A favourite note shows the filled ribbon in place of the note icon
     nodeCollapsedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = false)) },
     nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
     nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
@@ -37,7 +37,7 @@ private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.
 
 private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when {
     node.content is FolderElement -> if (expanded && node is BranchNode) ActionbarIconPack.FolderOpen else ActionbarIconPack.Folder
-    node.content.isFavoriteNote() -> ActionbarIconPack.Bookmark
+    node.content.isFavoriteNote() -> ActionbarIconPack.BookmarkFilled
     else -> ActionbarIconPack.FileDescription
 }
 
