@@ -257,4 +257,24 @@
     <string name="settings_editor_font">Editor font</string>
     <string name="settings_editor_line_spacing">Line spacing</string>
     <string name="settings_editor_sample">First line of sample\nSecond line of sample</string>
+<!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dark_background">Dark background</string>
+    <string name="settings_dark_graphite">Graphite</string>
+    <string name="settings_dark_ink">Ink</string>
+    <string name="settings_dark_moka">Mocha</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_coral">Coral</string>
+    <string name="settings_accent_blue">Blue</string>
+    <string name="settings_accent_green">Green</string>
+    <string name="settings_accent_violet">Violet</string>
+    <string name="settings_accent_gold">Gold</string>
 </resources>

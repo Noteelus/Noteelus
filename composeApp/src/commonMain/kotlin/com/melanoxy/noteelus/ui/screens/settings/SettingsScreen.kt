@@ -1,5 +1,29 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import noteelus.composeapp.generated.resources.settings_accent_gold
+import noteelus.composeapp.generated.resources.settings_accent_violet
+import noteelus.composeapp.generated.resources.settings_accent_green
+import noteelus.composeapp.generated.resources.settings_accent_blue
+import noteelus.composeapp.generated.resources.settings_accent_coral
+import noteelus.composeapp.generated.resources.settings_accent
+import noteelus.composeapp.generated.resources.settings_dark_moka
+import noteelus.composeapp.generated.resources.settings_dark_ink
+import noteelus.composeapp.generated.resources.settings_dark_graphite
+import noteelus.composeapp.generated.resources.settings_dark_background
+import noteelus.composeapp.generated.resources.settings_theme_dark
+import noteelus.composeapp.generated.resources.settings_theme_light
+import noteelus.composeapp.generated.resources.settings_theme_system
+import noteelus.composeapp.generated.resources.settings_theme
+import noteelus.composeapp.generated.resources.settings_section_appearance
+import noteelus.composeapp.generated.resources.settings_language_english
+import noteelus.composeapp.generated.resources.settings_language_french
+import noteelus.composeapp.generated.resources.settings_language_system
+import noteelus.composeapp.generated.resources.settings_language
+import com.melanoxy.noteelus.ui.theme.accentColorOf
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import noteelus.composeapp.generated.resources.settings_trash_auto_empty
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -245,6 +269,57 @@ fun SettingsScreen(
                             userPreferencesRepository.setReopenLastNoteAtLaunch(checked)
                         }
                     }
+                )
+
+                // The app's language, at once
+                SettingsChoiceRow(
+                    label = stringResource(Res.string.settings_language),
+                    options = listOf(
+                        stringResource(Res.string.settings_language_system),
+                        stringResource(Res.string.settings_language_french),
+                        stringResource(Res.string.settings_language_english),
+                    ),
+                    selectedIndex = AppLanguage.entries.indexOf(preferences.language),
+                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setLanguage(AppLanguage.entries[index]) } },
+                )
+
+                // APPARENCE
+                SectionHeader(stringResource(Res.string.settings_section_appearance))
+
+                SettingsChoiceRow(
+                    label = stringResource(Res.string.settings_theme),
+                    options = listOf(
+                        stringResource(Res.string.settings_theme_system),
+                        stringResource(Res.string.settings_theme_light),
+                        stringResource(Res.string.settings_theme_dark),
+                    ),
+                    selectedIndex = ThemeMode.entries.indexOf(preferences.themeMode),
+                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setThemeMode(ThemeMode.entries[index]) } },
+                )
+
+                // Kept for when the theme is dark, so it can be chosen in light too
+                SettingsChoiceRow(
+                    label = stringResource(Res.string.settings_dark_background),
+                    options = listOf(
+                        stringResource(Res.string.settings_dark_graphite),
+                        stringResource(Res.string.settings_dark_ink),
+                        stringResource(Res.string.settings_dark_moka),
+                    ),
+                    selectedIndex = DarkBackground.entries.indexOf(preferences.darkBackground),
+                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setDarkBackground(DarkBackground.entries[index]) } },
+                )
+
+                SettingsSwatchRow(
+                    label = stringResource(Res.string.settings_accent),
+                    swatches = listOf(
+                        accentColorOf(AccentColor.Coral) to stringResource(Res.string.settings_accent_coral),
+                        accentColorOf(AccentColor.Blue) to stringResource(Res.string.settings_accent_blue),
+                        accentColorOf(AccentColor.Green) to stringResource(Res.string.settings_accent_green),
+                        accentColorOf(AccentColor.Violet) to stringResource(Res.string.settings_accent_violet),
+                        accentColorOf(AccentColor.Gold) to stringResource(Res.string.settings_accent_gold),
+                    ),
+                    selectedIndex = AccentColor.entries.indexOf(preferences.accentColor),
+                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setAccentColor(AccentColor.entries[index]) } },
                 )
 
                 // 2. ÉDITEUR

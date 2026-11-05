@@ -250,4 +250,24 @@
     <string name="settings_editor_font">Police de l'éditeur</string>
     <string name="settings_editor_line_spacing">Interligne</string>
     <string name="settings_editor_sample">Première ligne d'exemple\nDeuxième ligne d'exemple</string>
+<!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Système</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_system">Système</string>
+    <string name="settings_theme_light">Clair</string>
+    <string name="settings_theme_dark">Sombre</string>
+    <string name="settings_dark_background">Fond sombre</string>
+    <string name="settings_dark_graphite">Graphite</string>
+    <string name="settings_dark_ink">Encre</string>
+    <string name="settings_dark_moka">Moka</string>
+    <string name="settings_accent">Couleur d'accent</string>
+    <string name="settings_accent_coral">Corail</string>
+    <string name="settings_accent_blue">Bleu</string>
+    <string name="settings_accent_green">Vert</string>
+    <string name="settings_accent_violet">Violet</string>
+    <string name="settings_accent_gold">Or</string>
 </resources>
