@@ -429,7 +429,8 @@ fun ExplorerContent(
                         )
                     ).background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)) else it
                 }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState,
-            focusTheEditor = focusTheEditor
+            focusTheEditor = focusTheEditor,
+            showDates = sortMode == SortMode.Date,
         )
 
         if (isFiltered && displayedFolders.isEmpty()) {
@@ -455,6 +456,7 @@ fun BonsaiContent(
     actionBarUiState: ActionBarUiState,
     listState: LazyListState = rememberLazyListState(),
     focusTheEditor: (() -> Unit)? = null,
+    showDates: Boolean = false,
 ) {
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
@@ -473,7 +475,7 @@ fun BonsaiContent(
 
     Bonsai(
         tree = tree,
-        style = ExplorerBonsaiStyle(),
+        style = ExplorerBonsaiStyle(showDates),
         modifier = modifier,
         listState = listState,
         // No double click: a click on a row acts at once instead of waiting 300 ms for a second one

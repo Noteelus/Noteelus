@@ -81,4 +81,30 @@ class ExplorerDateTest {
             app.close()
         }
     }
+
+    @Test
+    fun theDatesLineUpWhateverTheNameLength() = runBlocking {
+        val app = EditorTestApp()
+        try {
+            app.folder("Un dossier au nom assez long", "N" to "1", "Une note au titre bien plus long" to "2")
+            app.folder("B", "Courte" to "3")
+            app.userPreferencesRepository.setSortMode(SortMode.Date)
+            app.settle()
+            TestScene {
+                NoteeTheme { Column(Modifier.fillMaxSize()) { ExplorerContent(app.sharedComponentViewModel.actionBarUiState) } }
+            }.use { screen ->
+                val time = Regex("""\d{2}:\d{2}$""")
+                fun dates() = screen.allBoundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { time.containsMatchIn(it.text) } == true
+                }
+                app.waitUntil("both folders show a date") { dates().size == 2 }
+                app.waitUntil("the dates are in one column") {
+                    val all = dates()
+                    all.size == 2 && all.map { it.left }.distinct().size == 1 && all.map { it.right }.distinct().size == 1
+                }
+            }
+        } finally {
+            app.close()
+        }
+    }
 }
