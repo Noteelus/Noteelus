@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
-import com.melanoxy.noteelus.ui.theme.AshGrayColor
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
@@ -43,10 +42,9 @@ import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.about_app_name
 import noteelus.composeapp.generated.resources.about_crash_log
@@ -87,7 +85,7 @@ fun AboutSection(
                 style = NoteeStyle().copy(
                     fontSize = DefaultTitleTextSize,
                     fontWeight = FontWeight.Bold,
-                    color = RavenBlackColor
+                    color = Notee.colors.text
                 )
             )
             Text(
@@ -95,7 +93,7 @@ fun AboutSection(
                 style = NoteeStyle().copy(
                     fontSize = MediumTextSize,
                     fontWeight = FontWeight.Medium,
-                    color = AshGrayColor
+                    color = Notee.colors.textMuted
                 )
             )
         }
@@ -106,7 +104,7 @@ fun AboutSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CornerShapeInSize))
-                    .background(SteamyGrayColor.copy(0.3f))
+                    .background(Notee.colors.insetBg)
                     .clickable(role = Role.Button) { isLicencesOpen = !isLicencesOpen }
                     .padding(MediumPadding),
                 verticalAlignment = Alignment.CenterVertically
@@ -115,13 +113,13 @@ fun AboutSection(
                     modifier = Modifier.size(SmallIconSize).rotate(if (isLicencesOpen) 90f else 0f),
                     imageVector = NoteeIconPack.CaretRight,
                     contentDescription = null,
-                    tint = RavenBlackColor
+                    tint = Notee.colors.text
                 )
                 Spacer(modifier = Modifier.width(MediumPadding))
                 Text(
                     text = stringResource(Res.string.about_licences),
                     style = NoteeStyle().copy(
-                        color = RavenBlackColor,
+                        color = Notee.colors.text,
                         fontWeight = FontWeight.SemiBold
                     )
                 )
@@ -137,13 +135,13 @@ fun AboutSection(
                         text = noticesText!!,
                         style = EditorStyle().copy(
                             fontWeight = FontWeight.Normal,
-                            color = RavenBlackColor
+                            color = Notee.colors.text
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 200.dp)
                             .verticalScroll(rememberScrollState())
-                            .background(SteamyGrayColor.copy(0.3f), RoundedCornerShape(CornerShapeInSize))
+                            .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                             .padding(MediumPadding)
                     )
                 }
@@ -160,7 +158,7 @@ fun AboutSection(
                 style = NoteeStyle().copy(
                     fontSize = MediumTextSize,
                     fontWeight = FontWeight.SemiBold,
-                    color = RavenBlackColor
+                    color = Notee.colors.text
                 )
             )
 
@@ -170,7 +168,7 @@ fun AboutSection(
                     style = NoteeStyle().copy(
                         fontSize = DefaultTextSize,
                         fontWeight = FontWeight.Normal,
-                        color = AshGrayColor
+                        color = Notee.colors.textMuted
                     )
                 )
             } else {
@@ -180,13 +178,13 @@ fun AboutSection(
                         text = displayedLog,
                         style = EditorStyle().copy(
                             fontWeight = FontWeight.Normal,
-                            color = RavenBlackColor
+                            color = Notee.colors.text
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 200.dp)
                             .verticalScroll(rememberScrollState())
-                            .background(SteamyGrayColor.copy(0.3f), RoundedCornerShape(CornerShapeInSize))
+                            .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                             .padding(MediumPadding)
                     )
                 }
