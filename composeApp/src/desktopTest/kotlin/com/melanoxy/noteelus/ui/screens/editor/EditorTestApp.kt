@@ -165,6 +165,7 @@ class EditorTestApp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
         database.explorerOrderDao(),
+        database.trashDao(),
         applicationScope,
         autosaveDebounceMillis
     )

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
@@ -36,5 +37,12 @@ interface NoteRepository {
     // ---- FAVORITE ----
     suspend fun setFavorite(noteId: Long, isFavorite: Boolean)
     fun getFavoriteNotesFlow(): Flow<List<NoteEntity>>
+    // ---- TRASH ----
+    // The Corbeille, newest deletion first. None of these opens a note or changes the open one
+    fun getTrashFlow(): Flow<List<TrashedNote>>
+    // Back where it was, with its folder if that was deleted too. false for a note no longer there
+    suspend fun restoreNote(noteId: Long): Boolean
+    suspend fun deleteNoteForever(noteId: Long) // a note of the Corbeille only, its row goes
+    suspend fun emptyTrash() // every note of the Corbeille, then every folder deleted left empty
 
 }

@@ -4,9 +4,11 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -25,6 +27,7 @@ class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
     private val explorerOrderDao: ExplorerOrderDao,
+    private val trashDao: TrashDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
 ) : NoteRepository {
@@ -147,5 +150,26 @@ class NoteRepositoryImp(
 
     override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> {
         return noteDao.getFavoriteNotesFlow()
+    }
+
+
+    // ---- TRASH ----
+
+    // Not through the session: the open note is never in the Corbeille, and nothing here opens one.
+    // A note that is restored shows in the explorer at once, its lists read the tables live
+    override fun getTrashFlow(): Flow<List<TrashedNote>> {
+        return trashDao.getTrashedNotesFlow()
+    }
+
+    override suspend fun restoreNote(noteId: Long): Boolean {
+        return trashDao.restore(noteId, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun deleteNoteForever(noteId: Long) {
+        trashDao.deleteForever(noteId)
+    }
+
+    override suspend fun emptyTrash() {
+        trashDao.empty()
     }
 }
