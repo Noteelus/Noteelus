@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus
 
+import com.melanoxy.noteelus.ui.theme.SystemAppearance
 import androidx.compose.runtime.LaunchedEffect
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.AppearanceState
@@ -114,6 +115,7 @@ fun App(
             val appearanceState = currentKoinScope().get<AppearanceState>()
             val themeColors = Notee.colors
             LaunchedEffect(themeColors) { appearanceState.publish(themeColors) }
+            SystemAppearance(themeMode = appearance.themeMode, isDark = themeColors.isDark)
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 

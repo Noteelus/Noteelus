@@ -1,5 +1,13 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import java.awt.Desktop
 import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.flow.map
@@ -54,6 +62,9 @@ fun main() {
         val alwaysOnTop by remember {
             koin.get<UserPreferencesRepository>().userPreferencesFlow.map { it.noteeIsAlwaysOnTop }
         }.collectAsState(initial = false)
+        // The title band follows Réglages' theme, as the app does
+        val appearance by remember { koin.get<UserPreferencesRepository>().userPreferencesFlow }
+            .collectAsState(initial = UserPreferencesEntity())
 
         // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does
         LaunchedEffect(Unit) {
@@ -91,13 +102,32 @@ fun main() {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) { app() }
                     if (!isFullScreen) {
-                        NoteeTheme {
-                            MacTitleBar(
-                                isAlwaysOnTop = alwaysOnTop,
-                                onTogglePin = {
-                                    scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
-                                },
-                            )
+                        NoteeTheme(
+                            themeMode = appearance.themeMode,
+                            darkBackground = appearance.darkBackground,
+                            accent = appearance.accentColor,
+                        ) {
+                            // AppKit draws the title in the light appearance only: on a dark band the
+                            // app hides it and writes it itself, in the theme's muted text colour
+                            val isDark = Notee.colors.isDark
+                            LaunchedEffect(isDark) {
+                                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", !isDark)
+                            }
+                            Box(Modifier.fillMaxWidth().height(MacTitleBarHeight)) {
+                                MacTitleBar(
+                                    isAlwaysOnTop = alwaysOnTop,
+                                    onTogglePin = {
+                                        scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                    },
+                                )
+                                if (isDark) {
+                                    Text(
+                                        text = "Noteelus",
+                                        modifier = Modifier.align(Alignment.Center),
+                                        style = NoteeStyle().copy(fontSize = 13.sp, color = Notee.colors.textMuted),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
