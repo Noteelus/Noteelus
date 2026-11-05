@@ -61,6 +61,9 @@ enum class CodeThemeType {
     },
     NoteeLight {
         override fun getTheme(): CodeTheme = NoteeLightTheme()
+    },
+    NoteeDark {
+        override fun getTheme(): CodeTheme = NoteeDarkTheme()
     };
 
     internal abstract fun getTheme() : CodeTheme

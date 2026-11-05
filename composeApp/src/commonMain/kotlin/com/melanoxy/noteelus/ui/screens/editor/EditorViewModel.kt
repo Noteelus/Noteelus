@@ -191,7 +191,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private val editorParser = noteRepository.provideEditorParserForNote()
-    private val editorTheme = noteRepository.provideEditorThemeForNote()
+    private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =

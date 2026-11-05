@@ -1,5 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import kotlin.concurrent.Volatile
+import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -118,6 +123,13 @@ class CompositionViewModel(
 
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
+    private val appearanceState: AppearanceState by inject()
+
+    // The theme the pane colours with, set at the start of each build: links, inline code, code blocks
+    @Volatile
+    private var paneColors: NoteeColors = lightNoteeColors()
+
+    private fun styled(text: String) = noteeStyledText(text, paneColors)
     private val noteeManager: NoteeManager by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
@@ -172,6 +184,8 @@ class CompositionViewModel(
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
+            // A new theme lays the note out again in its colours
+            .combine(appearanceState.colorsStateFlow) { editorAndSections, colors -> paneColors = colors; editorAndSections }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections) ->
@@ -237,7 +251,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Title -> CompositionItem.Title(
                         key = key, uiState = NoteeTitleUiState(
-                            title = noteeStyledText(block.text),
+                            title = styled(block.text),
                             // #### and more take the smallest size there is
                             size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
                         )
@@ -249,9 +263,9 @@ class CompositionViewModel(
                     is NoteeBlock.Quote -> readNoteeCallout(block.text)?.let { callout ->
                         CompositionItem.Callout(
                             key = key, type = callout.type, title = callout.title?.let(::noteeStyledText),
-                            text = noteeStyledText(callout.text)
+                            text = styled(callout.text)
                         )
-                    } ?: CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
+                    } ?: CompositionItem.Quote(key = key, quote = styled(block.text))
 
                     is NoteeBlock.Directive -> directiveItemOf(
                         bufferId = bufferId, key = key, directive = block, raw = raw,
@@ -301,7 +315,7 @@ class CompositionViewModel(
                                     level = item.level,
                                     number = item.number,
                                     isChecked = item.isChecked.takeIf { item.box != null },
-                                    text = noteeStyledText(item.text),
+                                    text = styled(item.text),
                                     onCheckedChange = { isChecked ->
                                         item.box?.let { box ->
                                             replaceTaskBoxInCurrentNote(bufferId, item.start, line, box, isChecked)
@@ -312,7 +326,7 @@ class CompositionViewModel(
                         )
                     )
 
-                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
+                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = styled(raw))
 
                     is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block))
 
@@ -337,7 +351,7 @@ class CompositionViewModel(
         val name = language.lowercase().let { prettifyNameOf[it] ?: it }
         if (!codeParser.knowsLanguage(name)) return AnnotatedString(code)
         return parseCodeAsAnnotatedString(
-            parser = codeParser, theme = CodeThemeType.NoteeLight.theme, lang = name, code = code
+            parser = codeParser, theme = codeThemeOf(paneColors), lang = name, code = code
         )
     }
 
@@ -367,15 +381,15 @@ class CompositionViewModel(
     private fun tableUiStateOf(table: NoteeBlock.Table): NoteeTableUiState {
         val caption = table.caption
         return NoteeTableUiState(
-            caption = caption?.let { noteeStyledText(it.text) },
+            caption = caption?.let { styled(it.text) },
             name = caption?.name,
             // Table: € names nothing
             warning = caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
             columns = table.columns.map { column ->
-                NoteeTableColumnUiState(header = noteeStyledText(column.header.text.withoutNoteeSettings()), alignment = column.alignment)
+                NoteeTableColumnUiState(header = styled(column.header.text.withoutNoteeSettings()), alignment = column.alignment)
             },
             rows = table.rows.map { row ->
-                row.cells.map { cell -> if (cell.isFormula) AnnotatedString(cell.text) else noteeStyledText(cell.text) }
+                row.cells.map { cell -> if (cell.isFormula) AnnotatedString(cell.text) else styled(cell.text) }
             }
         )
     }
@@ -456,7 +470,7 @@ class CompositionViewModel(
                 },
                 accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
-                label = noteeStyledText(field.label),
+                label = styled(field.label),
                 value = field.value.text,
                 warnings = listOfNotNull(
                     // {nom=Jean Paul} is Jean, then a flag Paul

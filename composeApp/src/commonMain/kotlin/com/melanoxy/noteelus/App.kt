@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus
 
+import androidx.compose.runtime.LaunchedEffect
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,6 +109,11 @@ fun App(
             darkBackground = appearance.darkBackground,
             accent = appearance.accentColor,
         ) {
+
+            // What colours text outside composition (the editor, the pane) follows the theme resolved here
+            val appearanceState = currentKoinScope().get<AppearanceState>()
+            val themeColors = Notee.colors
+            LaunchedEffect(themeColors) { appearanceState.publish(themeColors) }
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 

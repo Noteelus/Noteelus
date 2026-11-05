@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.MIGRATION_2_3
@@ -89,7 +90,8 @@ val repositoryModule = module {
     single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get()) }
+    single { AppearanceState() }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), appearanceState = get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }
 }

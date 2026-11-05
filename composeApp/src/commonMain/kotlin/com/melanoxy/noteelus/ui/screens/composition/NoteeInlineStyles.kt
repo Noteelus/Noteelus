@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.ui.theme.NoteeColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,15 +37,13 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
 import org.jetbrains.compose.resources.stringResource
 
-// A link of the note: underlined, so that it is seen as one
-private val linkStyles = TextLinkStyles(
-    style = SpanStyle(color = SteelBlueColor, textDecoration = TextDecoration.Underline)
+// A link of the note: underlined, so that it is seen as one, in the theme's link colour
+private fun linkStylesOf(colors: NoteeColors) = TextLinkStyles(
+    style = SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline)
 )
 
 // The colour behind the text of :hl[text], as a highlighter leaves it
@@ -55,8 +55,10 @@ internal const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
 
 // A part of the note as the rendered pane shows it: its marks read into styles. A tap on a link
 // opens it through the LocalUriHandler of the pane
-internal fun noteeStyledText(text: String): AnnotatedString {
+// colors: the theme's, built outside composition by the pane's ViewModel; light by default
+internal fun noteeStyledText(text: String, colors: NoteeColors = lightNoteeColors()): AnnotatedString {
     val inline = parseNoteeInline(text)
+    val linkStyles = linkStylesOf(colors)
     return buildAnnotatedString {
         append(inline.text)
         inline.spans.forEach { span ->
@@ -65,7 +67,7 @@ internal fun noteeStyledText(text: String): AnnotatedString {
                 is NoteeSpan.Italic -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), span.start, span.end)
                 is NoteeSpan.Strike -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), span.start, span.end)
                 is NoteeSpan.Code -> addStyle(
-                    SpanStyle(fontFamily = FontFamily.Monospace, background = SteamyGrayColor), span.start, span.end
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = colors.borderSoft), span.start, span.end
                 )
                 is NoteeSpan.Colored -> addStyle(SpanStyle(color = span.color.tint()), span.start, span.end)
                 is NoteeSpan.Highlight -> addStyle(SpanStyle(background = NoteeHighlightColor), span.start, span.end)

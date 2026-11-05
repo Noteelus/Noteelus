@@ -110,6 +110,13 @@ class NoteEditorSession(
         }
     }
 
+    // The colours change, the text does not: the theme changed. Annuler and the save see nothing
+    fun restyle() {
+        editorStateMutableStateFlow.update { current ->
+            current.copy(textFieldValue = current.textFieldValue.copy(annotatedString = highlight(current.textFieldValue.text)))
+        }
+    }
+
     fun insertContentAtCursorPosition(bufferId: Long, content: String) {
         edit(bufferId) { textFieldValue ->
             val position = textFieldValue.selection.start

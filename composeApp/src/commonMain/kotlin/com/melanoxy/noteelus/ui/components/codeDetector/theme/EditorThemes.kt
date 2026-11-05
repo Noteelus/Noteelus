@@ -37,6 +37,24 @@ class NoteeLightTheme : CodeTheme(
         nocode = RavenBlackColor,
     )
 )
+// NoteeLight's hues, lighter so they read on the dark backgrounds; plain text is the dark theme's text
+class NoteeDarkTheme : CodeTheme(
+    colors = SyntaxColors(
+        type = CoralOrangeColor,
+        keyword = Color(0xFF7aa8dc),
+        literal = Color(0xFF4fc3cf),
+        comment = Color(0xFF8b8d93),
+        string = Color(0xFF8fd694),
+        punctuation = Color(0xFF3ee0a4),
+        plain = Color(0xFFe6e6e8),
+        tag = Color(0xFFffc766),
+        declaration = Color(0xFFff9fcb),
+        source = Color(0xFFc4bcf0),
+        attrName = Color(0xFFd08bff),
+        attrValue = Color(0xFF6fb0ff),
+        nocode = Color(0xFFe6e6e8),
+    )
+)
 class MonokaiTheme : CodeTheme(
     colors = SyntaxColors(
         type = Color(0xFFA7E22E),
