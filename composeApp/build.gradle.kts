@@ -132,6 +132,8 @@ compose.desktop {
             packageVersion = "1.0.0"
             macOS {
                 bundleID = "com.melanoxy.noteelus"
+                // Made from branding/icon-macos.svg, the owner's hashtag
+                iconFile.set(project.file("icons/noteelus.icns"))
             }
         }
     }
