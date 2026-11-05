@@ -14,4 +14,5 @@ interface UserPreferencesRepository {
     suspend fun setEditorShowLineNumber(show: Boolean)
     suspend fun setEditorStartInMinimalistMode(minimalist: Boolean)
     suspend fun setAlwaysOnTop(alwaysOnTop: Boolean)
+    suspend fun setTextScale(scale: Float) // brought into TEXT_SCALE_RANGE, NaN is ignored
 }

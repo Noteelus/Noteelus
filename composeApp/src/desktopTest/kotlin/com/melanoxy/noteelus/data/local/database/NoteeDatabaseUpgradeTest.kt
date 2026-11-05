@@ -91,7 +91,7 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(listOf("New"), reopened.folderDao().getAllFoldersFlow().first().map { it.name })
         assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
         reopened.close()
-        assertEquals(3, withoutRoom { it.readLong("PRAGMA user_version") })
+        assertEquals(4, withoutRoom { it.readLong("PRAGMA user_version") })
     }
 
     // Every column of every row, deleted ones too, as the table holds it
@@ -165,7 +165,7 @@ class NoteeDatabaseUpgradeTest {
                 ),
             )
             assertFalse(connection.hasTable("hook"))
-            assertEquals(3, connection.readLong("PRAGMA user_version"))
+            assertEquals(4, connection.readLong("PRAGMA user_version"))
         }
 
         assertEquals(
@@ -181,20 +181,90 @@ class NoteeDatabaseUpgradeTest {
                 sortMode = SortMode.Manual,
                 reopenLastNoteAtLaunch = true,
                 lastOpenNoteId = null,
+                textScale = 1.0f,
+            ),
+            preferences,
+        )
+    }
+
+    // Every row of every table, as the table holds it
+    private fun SQLiteConnection.readAllRows(): Map<String, List<List<String?>>> {
+        return listOf("folder", "note", "userPreferences", "documentFile").associateWith { readRows("SELECT * FROM $it ORDER BY id") }
+    }
+
+    @Test
+    fun aVersion3DatabaseKeepsEveryRowAndGetsTheTextScaleAtItsDefault() = runTest {
+        writeDatabaseFromSchema(version = 3)
+        val before = withoutRoom { connection ->
+            listOf(
+                "(1, 'Work', 5000, 'folder-1', NULL, 3000, 1)",
+                "(2, 'Home', 9000, 'folder-2', NULL, 6000, 0)",
+                "(3, 'Gone', 7000, 'folder-3', 7000, 6500, 2)",
+            ).forEach { connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, deletedAt, creationInstant, position) VALUES $it") }
+            listOf(
+                "(1, 1, 'First', 'One line', 3000, 4000, 'note-1', NULL, 1, 1)",
+                "(2, 2, 'Second', '# Title' || char(10) || '- [x] done', 6000, 8000, 'note-2', NULL, 0, 0)",
+                "(3, 1, 'Third', 'Line', 3500, 4500, 'note-3', NULL, 0, 0)",
+                "(4, 1, 'Deleted', 'Old', 3200, 4200, 'note-4', 4200, 2, 1)",
+                "(5, 3, 'In gone', 'Text', 6500, 7000, 'note-5', 7000, 0, 0)",
+            ).forEach {
+                connection.execSQL(
+                    "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, deletedAt, position, isFavorite) VALUES $it"
+                )
+            }
+            connection.execSQL(
+                "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
+                    "grantRecordingPermissionTimeAsked, platform, appVersionName, appVersionCode, uniqueId, sortMode, " +
+                    "reopenLastNoteAtLaunch, lastOpenNoteId) VALUES (1, 1, 1, 0, 2, NULL, '1.0', 3, 'device', 'Date', 0, 5)"
+            )
+            connection.execSQL(
+                "INSERT INTO documentFile (id, filePath, fileName, fileExtension, fileSize, fileDescription, uploadedInstant) " +
+                    "VALUES (1, '/files/a.png', 'a', 'png', 1200, NULL, 2500)"
+            )
+            connection.readAllRows()
+        }
+
+        val database = openDatabase()
+        assertEquals(listOf("Home", "Work"), database.folderDao().getAllFoldersFlow().first().map { it.name })
+        assertEquals(listOf("Third", "First"), database.noteDao().getNotesAssociatedWithAFolderFlow(1).first().map { it.title })
+        val preferences = assertNotNull(database.userPreferencesDao().getUserPreferences().first())
+        database.close()
+
+        withoutRoom { connection ->
+            val after = connection.readAllRows()
+            assertEquals(before - "userPreferences", after - "userPreferences")
+            // The new column comes last, at 1: the text as it was
+            assertEquals(before.getValue("userPreferences").map { it + "1.0" }, after.getValue("userPreferences"))
+            assertEquals(4, connection.readLong("PRAGMA user_version"))
+        }
+        assertEquals(
+            UserPreferencesEntity(
+                id = 1,
+                noteeIsAlwaysOnTop = true,
+                isEditorStartInMinimalistMode = true,
+                isEditorShowLineNumber = false,
+                grantRecordingPermissionTimeAsked = 2,
+                appVersionName = "1.0",
+                appVersionCode = 3,
+                uniqueId = "device",
+                sortMode = SortMode.Date,
+                reopenLastNoteAtLaunch = false,
+                lastOpenNoteId = 5,
+                textScale = 1.0f,
             ),
             preferences,
         )
     }
 
     @Test
-    fun aFreshInstallIsVersion3AsExported() = runTest {
+    fun aFreshInstallIsVersion4AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/3.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/4.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(3, connection.readLong("PRAGMA user_version"))
+            assertEquals(4, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             assertFalse(connection.hasTable("hook"))
         }
@@ -219,9 +289,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseWithNoMigrationFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 4") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 5") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 4 to 3 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 5 to 4 was required")
     }
 
     @Test
