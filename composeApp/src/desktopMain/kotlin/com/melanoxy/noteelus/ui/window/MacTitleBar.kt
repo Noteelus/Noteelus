@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.jetbrains.compose.resources.stringResource
@@ -74,7 +74,7 @@ fun TitleBarPin(isAlwaysOnTop: Boolean, onToggle: () -> Unit) {
         Icon(
             imageVector = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
             contentDescription = label,
-            tint = StormGrayColor.copy(alpha = 0.45f),
+            tint = Notee.colors.icon.copy(alpha = 0.45f),
             modifier = Modifier.size(16.dp)
                 .semantics { selected = isAlwaysOnTop }
                 .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))

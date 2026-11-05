@@ -40,7 +40,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -50,7 +50,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
 
 @Composable
 fun DesktopActionBar(
@@ -127,7 +126,7 @@ fun DesktopActionBar(
                 ) {
 
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                        iconColor = StormGrayColor,
+                        iconColor = Notee.colors.icon,
                         animationType = AnimationType.CLICK,
                         modifier = Modifier.size(actionBarMenuIconSizeScale),
                         onClick = {
@@ -184,7 +183,7 @@ fun DesktopActionBar(
                 // The owner's reference line: the explorer's divider takes the same style
                 if (isToggled) VerticalDivider(
                     modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
-                    color = TitaniumGrayColor.copy(alpha = 0.2f),
+                    color = Notee.colors.divider,
                     thickness = 2.dp
                 )
 
