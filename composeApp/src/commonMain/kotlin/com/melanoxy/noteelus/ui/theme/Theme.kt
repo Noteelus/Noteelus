@@ -66,7 +66,12 @@ fun NoteeTheme(
             else -> LightColors.copy(primary = colors.accent, outline = colors.accent)
         }
     }
-    CompositionLocalProvider(LocalNoteeColors provides colors) {
+    // Text and icons with no colour of their own inherit textDefault: black in light, as before
+    CompositionLocalProvider(
+        LocalNoteeColors provides colors,
+        androidx.compose.material3.LocalContentColor provides colors.textDefault,
+        androidx.compose.material.LocalContentColor provides colors.textDefault,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography(),
