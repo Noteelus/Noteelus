@@ -65,12 +65,16 @@ import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
+import androidx.compose.runtime.collectAsState
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 
 
 @Composable
@@ -84,6 +88,7 @@ fun TextFieldWithLineCount(
     // focuses is still that of the note before when a note is on its way: the new one then
     // takes the focus over, as below
     focusRequester: FocusRequester = remember { FocusRequester() },
+    showLineNumbers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.isEditorShowLineNumber ?: true,
 ) {
 
     val scrollState = rememberScrollState()
@@ -244,20 +249,22 @@ fun TextFieldWithLineCount(
                 .verticalScroll(scrollState)
         ) {
             // Line numbers
-            repeat(lineCount) { line ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(lineNumberMetrics.height)
-                        .offset(y = totalLineSpacing * line),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = " ${line + 1}",
-                        color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                        style = EditorStyle()
-                    )
+            if (showLineNumbers) {
+                repeat(lineCount) { line ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(lineNumberMetrics.height)
+                            .offset(y = totalLineSpacing * line),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = " ${line + 1}",
+                            color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
+                            style = EditorStyle()
+                        )
+                    }
                 }
             }
 
@@ -281,6 +288,7 @@ fun TextFieldWithLineCount(
                     LaunchedEffect(Unit) {
                         if (takesTheFocus) fieldFocusRequester.requestFocus()
                     }
+                    val linePadding = if (showLineNumbers) lineNumberMetrics.width + MaxPadding else MediumPadding
                     BasicTextField(
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
@@ -301,14 +309,14 @@ fun TextFieldWithLineCount(
                                 )
                                 drawRoundRect(
                                     color = surfaceColor,
-                                    topLeft = Offset((lineNumberMetrics.width + MaxPadding).toPx(), yOffset),
-                                    size = Size(size.width -(lineNumberMetrics.width + MaxPadding).toPx(), lineHeight),
+                                    topLeft = Offset(linePadding.toPx(), yOffset),
+                                    size = Size(size.width - linePadding.toPx(), lineHeight),
                                     style = Stroke(width = 1f),
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
                             }
                             .fillMaxSize()
-                            .padding(start = lineNumberMetrics.width + MaxPadding),
+                            .padding(start = linePadding),
                         value = textFieldValue,
                         onValueChange = onValueChange,
                         textStyle = EditorStyle(),

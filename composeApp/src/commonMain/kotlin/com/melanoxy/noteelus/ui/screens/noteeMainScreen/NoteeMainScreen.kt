@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,10 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -44,6 +47,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
@@ -114,6 +118,13 @@ fun NoteeMainScreen(
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val compositionUiState = compositionViewModel.compositionUiState
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+    val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
+
+    val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
+    val userPreferences by remember(userPreferencesRepository) {
+        userPreferencesRepository.userPreferencesFlow
+    }.collectAsState(null)
+    val textScale = userPreferences?.textScale ?: 1.0f
 
     // Full screen is the rendered pane alone, until its button or Esc on the desktop. The notes stay
     // under it as they are, out of sight: the editor comes back scrolled where the user left it. A
@@ -144,19 +155,35 @@ fun NoteeMainScreen(
             }),
             firstContent = {
 
-                EditorScreen(
-                    editorUiState = editorViewModel.editorUiState,
-                    onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
-                    onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
-                    focusRequester = editorFocusRequester
-                )
+                val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = currentDensity.density,
+                        fontScale = currentDensity.fontScale * textScale
+                    )
+                ) {
+                    EditorScreen(
+                        editorUiState = editorViewModel.editorUiState,
+                        onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
+                        onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
+                        focusRequester = editorFocusRequester
+                    )
+                }
 
             },
             secondContent = {
 
-                CompositionScreen(
-                    compositionUiState = compositionUiState
-                )
+                val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = currentDensity.density,
+                        fontScale = currentDensity.fontScale * textScale
+                    )
+                ) {
+                    CompositionScreen(
+                        compositionUiState = compositionUiState
+                    )
+                }
 
             },
 
@@ -175,7 +202,22 @@ fun NoteeMainScreen(
                 onBackCompleted = compositionUiState.onLeaveFullScreen
             )
 
-            CompositionScreen(compositionUiState = compositionUiState)
+            val currentDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = currentDensity.density,
+                    fontScale = currentDensity.fontScale * textScale
+                )
+            ) {
+                CompositionScreen(compositionUiState = compositionUiState)
+            }
+        }
+
+        if (isSettingsOpen) {
+            SettingsScreen(
+                onClose = { sharedComponentViewModel.closeSettings() },
+                sharedComponentViewModel = sharedComponentViewModel
+            )
         }
 
     }
