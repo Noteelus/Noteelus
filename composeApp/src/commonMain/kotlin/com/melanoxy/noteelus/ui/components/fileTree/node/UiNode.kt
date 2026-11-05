@@ -101,10 +101,12 @@ private fun <T> BonsaiScope<T>.clickableNode(
     } else if (onLongClick == null && onDoubleClick == null) {
         Modifier.clickable { onClick?.invoke(node) }
     } else {
+        // A double-click handler, even an empty one, makes every click wait out the double-click
+        // timeout (300 ms) before it counts. Without one, a click counts at once
         Modifier.combinedClickable(
             onClick = { onClick?.invoke(node) },
-            onDoubleClick = { onDoubleClick?.invoke(node) },
-            onLongClick = { onLongClick?.invoke(node) }
+            onDoubleClick = onDoubleClick?.let { handler -> { handler(node) } },
+            onLongClick = onLongClick?.let { handler -> { handler(node) } }
         )
     }
 

@@ -407,6 +407,8 @@ fun BonsaiContent(
         style = ExplorerBonsaiStyle(),
         modifier = modifier,
         listState = listState,
+        // No double click: a click on a row acts at once instead of waiting 300 ms for a second one
+        onDoubleClick = null,
         onClick = { node ->
             // The note opens with the cursor where the user left it, and the editor takes the
             // focus at once: the field of the note opened takes it over, see TextFieldWithLineCount
