@@ -229,6 +229,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
     private val isSearchBarForEditorVisibleStateFlow =
         isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
+    private var selectionStartWhenOpened: Int? = null
 
     private val leadingIconSearchOptionListMutableStateFlow = MutableStateFlow(
         listOf(
@@ -863,7 +864,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // in the bar keeps the match shown while it still matches
     private fun firstMatchFromTheCursor(): Int {
         val textFieldValue = editorStateFlow.value.textFieldValue
-        val cursor = textFieldValue.selection.min
+        val cursor = selectionStartWhenOpened ?: textFieldValue.selection.min
         return findMatches(textFieldValue.text).indexOfFirst { it.start >= cursor }.coerceAtLeast(0)
     }
 
@@ -875,8 +876,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun toggleSearchBarForEditor() {
-        isSearchBarForEditorVisibleMutableStateFlow.value =
-            !isSearchBarForEditorVisibleStateFlow.value
+        val willBeVisible = !isSearchBarForEditorVisibleStateFlow.value
+        isSearchBarForEditorVisibleMutableStateFlow.value = willBeVisible
+        selectionStartWhenOpened = if (willBeVisible) {
+            editorStateFlow.value.textFieldValue.selection.min
+        } else {
+            null
+        }
     }
 
     private fun moveCurrentIndexNoteBy(value: Int) {
