@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 interface FilePicker {
     // Empty when the dialog is closed without a choice
     suspend fun pickFiles(extensions: List<String>): List<PlatformFile>
+    // A folder, for the Mac's auto backup: its path, null when the dialog is closed without a choice
+    suspend fun pickFolder(): String?
 }
 
 // Android's document picker, the Files picker on iOS, the Mac's open dialog, with several files
@@ -17,4 +19,6 @@ class FileKitPicker : FilePicker {
     override suspend fun pickFiles(extensions: List<String>): List<PlatformFile> {
         return FileKit.pickFile(type = PickerType.File(extensions), mode = PickerMode.Multiple()) ?: emptyList()
     }
+
+    override suspend fun pickFolder(): String? = FileKit.pickDirectory()?.path
 }

@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -110,6 +112,25 @@ class RecordingFileSaver : FileSaver {
 
 // Stands for the open dialog: keeps the extensions it is asked for, and is closed without a
 // choice unless a test gives it files
+// The backups' folder in memory: what each write left, by file name
+class InMemoryBackupFolder(override val isChosenByTheUser: Boolean = true) : BackupFolder {
+    val files = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    val writes = CopyOnWriteArrayList<String>()
+
+    override suspend fun write(fileName: String, bytes: ByteArray, folder: String?): Boolean {
+        if (isChosenByTheUser && folder == null) return false
+        files[fileName] = bytes
+        writes += fileName
+        return true
+    }
+
+    override suspend fun list(folder: String?): List<String> = files.keys.toList()
+
+    override suspend fun delete(fileName: String, folder: String?) {
+        files.remove(fileName)
+    }
+}
+
 class ScriptedFilePicker : FilePicker {
 
     val requests = CopyOnWriteArrayList<List<String>>()
@@ -121,6 +142,11 @@ class ScriptedFilePicker : FilePicker {
         requests += extensions
         return answer()
     }
+
+    @Volatile
+    var folderAnswer: String? = null // the folder the dialog gives back, none by default
+
+    override suspend fun pickFolder(): String? = folderAnswer
 }
 
 // Stands for the share sheet: keeps each text it is given. A test may pass the text on to the
@@ -180,6 +206,8 @@ class EditorTestApp(
     val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
+    val backupFolder = InMemoryBackupFolder()
+    val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
 
     init {
         startKoin {
@@ -197,6 +225,7 @@ class EditorTestApp(
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<UserPreferencesRepository> { userPreferencesRepository }
+                single { autoBackup }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }
                 viewModel { compositionViewModel }

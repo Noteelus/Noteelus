@@ -278,4 +278,13 @@
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Gold</string>
     <string name="settings_typewriter_mode">Typewriter mode: the line you write stays in the middle</string>
+<!-- RÉGLAGES V2: AUTO BACKUP -->
+    <string name="settings_auto_backup">Auto backup</string>
+    <string name="settings_auto_backup_detail">Every day, every note in a zip; the last 7 are kept</string>
+    <string name="settings_auto_backup_folder">Folder: %1$s</string>
+    <string name="settings_auto_backup_no_folder">No folder chosen</string>
+    <string name="settings_auto_backup_choose">Choose…</string>
+    <string name="settings_auto_backup_where_ios">In Files › On My iPhone › Noteelus › Sauvegardes</string>
+    <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
+    <string name="settings_auto_backup_last">Last: %1$s</string>
 </resources>

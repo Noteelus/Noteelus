@@ -1,5 +1,16 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import noteelus.composeapp.generated.resources.settings_auto_backup_last
+import noteelus.composeapp.generated.resources.settings_auto_backup_where_android
+import noteelus.composeapp.generated.resources.settings_auto_backup_where_ios
+import noteelus.composeapp.generated.resources.settings_auto_backup_choose
+import noteelus.composeapp.generated.resources.settings_auto_backup_no_folder
+import noteelus.composeapp.generated.resources.settings_auto_backup_folder
+import noteelus.composeapp.generated.resources.settings_auto_backup_detail
+import noteelus.composeapp.generated.resources.settings_auto_backup
+import kotlin.time.Instant
+import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
+import com.melanoxy.noteelus.data.services.FilePicker
 import noteelus.composeapp.generated.resources.settings_typewriter_mode
 import noteelus.composeapp.generated.resources.settings_accent_gold
 import noteelus.composeapp.generated.resources.settings_accent_violet
@@ -169,6 +180,7 @@ fun SettingsScreen(
     noteRepository: NoteRepository = currentKoinScope().get(),
     sharedComponentViewModel: SharedComponentViewModel? = null,
     fileStorageManager: FileStorageManager = currentKoinScope().get(),
+    filePicker: FilePicker = currentKoinScope().get(),
 ) {
     val coroutineScope = rememberCoroutineScope()
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
@@ -581,6 +593,60 @@ fun SettingsScreen(
                         text = stringResource(Res.string.settings_export_all),
                         style = NoteeStyle()
                     )
+                }
+
+                // Sauvegarde automatique: on the Mac in a folder the user chooses, the switch asking
+                // for one first; on the phones in a fixed folder the Files app shows
+                SettingsSwitchRow(
+                    label = stringResource(Res.string.settings_auto_backup),
+                    checked = preferences.autoBackupEnabled,
+                    onCheckedChange = { checked ->
+                        coroutineScope.launch {
+                            if (checked && isMac && preferences.autoBackupFolder == null) {
+                                val folder = filePicker.pickFolder() ?: return@launch
+                                userPreferencesRepository.setAutoBackup(true, folder)
+                            } else {
+                                userPreferencesRepository.setAutoBackup(checked, null)
+                            }
+                        }
+                    }
+                )
+                Text(
+                    text = listOfNotNull(
+                        stringResource(Res.string.settings_auto_backup_detail),
+                        when (getPlatform().platformOs) {
+                            PlatformOs.IOS -> stringResource(Res.string.settings_auto_backup_where_ios)
+                            PlatformOs.ANDROID -> stringResource(Res.string.settings_auto_backup_where_android)
+                            else -> null
+                        },
+                        preferences.lastAutoBackupMillis?.let {
+                            stringResource(Res.string.settings_auto_backup_last, explorerDateLabel(Instant.fromEpochMilliseconds(it)))
+                        },
+                    ).joinToString("\n"),
+                    style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                )
+                if (isMac) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = preferences.autoBackupFolder?.let { stringResource(Res.string.settings_auto_backup_folder, it) }
+                                ?: stringResource(Res.string.settings_auto_backup_no_folder),
+                            style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal, color = Notee.colors.text),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                        )
+                        TextButton(onClick = {
+                            coroutineScope.launch {
+                                val folder = filePicker.pickFolder() ?: return@launch
+                                userPreferencesRepository.setAutoBackup(preferences.autoBackupEnabled, folder)
+                            }
+                        }) {
+                            Text(stringResource(Res.string.settings_auto_backup_choose), style = NoteeStyle())
+                        }
+                    }
                 }
 
                 // 5. RACCOURCIS
