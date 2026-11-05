@@ -14,10 +14,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,11 +33,11 @@ fun NoteeCode(
 
         Text(
             modifier = Modifier.fillMaxWidth()
-                .background(SteamyGrayColor.copy(0.3f), RoundedCornerShape(CornerShapeInSize))
+                .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
                 .padding(MediumPadding),
             text = code,
             style = EditorStyle().copy(
-                color = RavenBlackColor,
+                color = Notee.colors.text,
                 fontWeight = FontWeight.Normal
             )
         )
@@ -47,7 +46,7 @@ fun NoteeCode(
             modifier = Modifier.padding(horizontal = MediumPadding),
             text = stringResource(hint),
             style = NoteeStyle().copy(
-                color = RavenBlackColor.copy(alpha = 0.6f),
+                color = Notee.colors.textFaded,
                 fontSize = SmallTextSize,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.Normal
