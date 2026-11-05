@@ -30,6 +30,7 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxSt
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.AppLanguageEnvironment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -99,6 +100,7 @@ fun App(
         // The theme follows Réglages; until the settings are read, the app as it was
         val appearance by remember(userPreferencesRepository) { userPreferencesRepository.userPreferencesFlow }
             .collectAsState(initial = UserPreferencesEntity())
+        AppLanguageEnvironment(appearance.language) {
         NoteeTheme(
             themeMode = appearance.themeMode,
             darkBackground = appearance.darkBackground,
@@ -165,6 +167,7 @@ fun App(
             }
 
         }
+        } // AppLanguageEnvironment
 
 
     }
