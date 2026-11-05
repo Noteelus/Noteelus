@@ -18,12 +18,13 @@ public val ActionbarIconPack.BookmarkFilled: ImageVector
                 viewportWidth = 24.0f, viewportHeight = 24.0f).apply {
             path(fill = SolidColor(Color(0xFF000000)), stroke = SolidColor(Color(0xFF000000)),
                     strokeLineWidth = 2.0f, strokeLineCap = Round, strokeLineJoin = RoundJoin) {
-                moveTo(7f, 3f)
-                horizontalLineTo(17f)
+                // As wide and tall as the note icons beside it, 14 by 18
+                moveTo(6f, 3f)
+                horizontalLineTo(18f)
                 arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
                 verticalLineTo(21f)
-                lineTo(12f, 17f)
-                lineTo(6f, 21f)
+                lineTo(12f, 16.5f)
+                lineTo(5f, 21f)
                 verticalLineTo(4f)
                 arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
                 close()
