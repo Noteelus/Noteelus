@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.Platform
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import kotlinx.coroutines.flow.first
@@ -45,6 +46,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(true, preferences.isEditorShowLineNumber)
         assertEquals(false, preferences.isEditorStartInMinimalistMode)
         assertEquals(false, preferences.noteeIsAlwaysOnTop)
+        assertEquals(1.0f, preferences.textScale)
     }
 
     @Test
@@ -55,6 +57,7 @@ class UserPreferencesRepositoryTest {
         repository.setEditorShowLineNumber(false)
         repository.setEditorStartInMinimalistMode(true)
         repository.setAlwaysOnTop(true)
+        repository.setTextScale(1.25f)
 
         val preferences = preferences()
         assertEquals(SortMode.Date, preferences.sortMode)
@@ -63,6 +66,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, preferences.isEditorShowLineNumber)
         assertEquals(true, preferences.isEditorStartInMinimalistMode)
         assertEquals(true, preferences.noteeIsAlwaysOnTop)
+        assertEquals(1.25f, preferences.textScale)
 
         repository.setLastOpenNoteId(null) // a draft is open
         assertEquals(null, preferences().lastOpenNoteId)
@@ -93,5 +97,33 @@ class UserPreferencesRepositoryTest {
         assertEquals(platform, preferences().platform)
         assertEquals(12, preferences().appVersionCode)
         assertEquals(false, preferences().isEditorShowLineNumber)
+    }
+
+    @Test
+    fun theTextScaleStaysWithinItsRange() = runTest {
+        repository.setTextScale(0.5f)
+        assertEquals(0.8f, preferences().textScale)
+
+        repository.setTextScale(2f)
+        assertEquals(1.6f, preferences().textScale)
+
+        repository.setTextScale(Float.NEGATIVE_INFINITY)
+        assertEquals(0.8f, preferences().textScale)
+
+        repository.setTextScale(0.8f)
+        assertEquals(0.8f, preferences().textScale)
+        repository.setTextScale(1.6f)
+        assertEquals(1.6f, preferences().textScale)
+        assertEquals(0.8f..1.6f, TEXT_SCALE_RANGE)
+    }
+
+    // A slider never gives one, and the database would refuse it: SQLite stores NaN as NULL
+    @Test
+    fun aNaNLeavesTheTextScaleAsItWas() = runTest {
+        repository.setTextScale(1.2f)
+
+        repository.setTextScale(Float.NaN)
+
+        assertEquals(1.2f, preferences().textScale)
     }
 }
