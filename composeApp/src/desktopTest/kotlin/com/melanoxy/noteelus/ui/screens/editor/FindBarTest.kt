@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.ui.components.items.noteeTab.AdditionalTabAction
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -145,5 +146,58 @@ class FindBarTest {
         val line90 = longNote.indexOf("targets")
         assertEquals(TextRange(line90, line90 + "target".length), app.selection)
         assertTrue(isLineShown(90), "The match on line 90 is not on the screen")
+    }
+
+    private suspend fun openNote(text: String) {
+        val (folder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        app.settle()
+    }
+
+    @Test
+    fun aQueryWithFindShortcutStartsFromTheStartOfASelection() = runBlocking {
+        openNote("chat chat chat")
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the note has the focus") { screen.focusedFieldSelection != null }
+        val secondChat = TextRange(5, 9)
+        app.select(secondChat)
+        app.waitUntil("the second chat is selected") { screen.focusedFieldSelection == secondChat }
+
+        screen.pressKey(Key.F, withCommandKey = true)
+        showTheAnimationsToTheEnd()
+        assertTheBarHasTheFocus("")
+
+        typeInTheBar("chat")
+        waitForCounter("2/3")
+        showTheAnimationsToTheEnd()
+
+        assertTheBarHasTheFocus("chat")
+        assertEquals(secondChat, app.selection)
+    }
+
+    @Test
+    fun aQueryWithSearchButtonStartsFromTheStartOfASelection() = runBlocking {
+        openNote("chat chat chat")
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the note has the focus") { screen.focusedFieldSelection != null }
+        val secondChat = TextRange(5, 9)
+        app.select(secondChat)
+        app.waitUntil("the second chat is selected") { screen.focusedFieldSelection == secondChat }
+
+        app.ui {
+            app.editorViewModel.editorUiState.noteeTabUiState.onAdditionalTabAction(
+                AdditionalTabAction.OnToggleSearchBarForEditorClicked
+            )
+        }
+        showTheAnimationsToTheEnd()
+        assertTheBarHasTheFocus("")
+
+        typeInTheBar("chat")
+        waitForCounter("2/3")
+        showTheAnimationsToTheEnd()
+
+        assertTheBarHasTheFocus("chat")
+        assertEquals(secondChat, app.selection)
     }
 }
