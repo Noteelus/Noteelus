@@ -206,4 +206,7 @@
     <string name="about_no_crash">No crash recorded</string>
     <string name="about_crash_log_copy">Copy</string>
     <string name="about_crash_log_clear">Clear</string>
+
+<!-- FAVORITES -->
+    <string name="snackbar_open_note_to_bookmark">Open a note to make it a favourite</string>
 </resources>

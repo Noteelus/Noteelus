@@ -306,9 +306,9 @@ class ActionPanelTest {
         }
     }
 
-    // Behind the panel the real ViewModel: an action not built yet says so, it does not crash
+    // Behind the panel the real ViewModel: clicking Favori with no note open asks to open one
     @Test
-    fun aClickOnFavoriSaysItIsComingSoon() = runBlocking {
+    fun aClickOnFavoriWithNoNoteOpenAsksToOpenOne() = runBlocking {
         EditorTestApp().use { app ->
             closeThePanel()
             composeThePanel(Locale.FRANCE, app.sharedComponentViewModel.actionBarUiState.actionStateItems)
@@ -317,7 +317,7 @@ class ActionPanelTest {
             clickAt(favori.boundsInRoot.center)
             render()
 
-            assertEquals(listOf("Bientôt disponible"), app.noteeManager.snackbars.map { it.toTextString() })
+            assertEquals(listOf("Ouvrez une note pour la mettre en favori"), app.noteeManager.snackbars.map { it.toTextString() })
         }
     }
 

@@ -23,4 +23,5 @@ data class NoteElement(
     override val name: String,
     override val folderEntity: FolderEntity,
     val noteEntity: NoteEntity,
+    val isFavorite: Boolean = noteEntity.isFavorite,
 ): ExplorerElement()
