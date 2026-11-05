@@ -194,7 +194,8 @@ class FavoriteTest {
     }
 
     @Test
-    fun theTabOfAFavouriteCarriesTheMark() = runBlocking {
+    // The owner wants no mark on the tab: the explorer's row and the Favori icon show it
+    fun theTabOfAFavouriteCarriesNoMark() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "text")
         app.noteRepository.noteEditorSession.openNote(notes[0].id)
         app.settle()
@@ -217,9 +218,10 @@ class FavoriteTest {
             val tabAfter = app.tabs.tabListStateFlow.value.single { it.noteId == notes[0].id }
             assertEquals(true, tabAfter.isFavorite)
 
-            app.waitUntil("the tab carries the bookmark mark") {
-                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true } != null
-            }
+            app.settle()
+            assertTrue(
+                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true } == null
+            )
         }
     }
 }
