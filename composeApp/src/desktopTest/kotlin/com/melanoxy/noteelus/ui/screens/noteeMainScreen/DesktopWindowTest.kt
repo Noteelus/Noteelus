@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.App
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
@@ -110,6 +114,23 @@ class DesktopWindowTest {
             app.waitUntil("a second note is in the folder") {
                 app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first().size == 2
             }
+        }
+    }
+
+    // The gear at the top of the explorer opens Réglages, as Cmd+, does
+    @Test
+    fun theExplorersGearOpensReglages() = runBlocking {
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            fun icon(name: String): (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true
+            }
+            app.waitUntil("the menu is shown") { screen.boundsOf(icon("MENU")) != null }
+            screen.clickOn(icon("MENU"))
+            app.waitUntil("the explorer opens, its gear with it") { screen.boundsOf(icon("SETTINGS")) != null }
+            screen.clockMillis += 5_000 // the explorer's opening, played to its end
+            app.settle()
+            screen.clickOn(icon("SETTINGS"))
+            app.waitUntil("Réglages are open") { app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
         }
     }
 }
