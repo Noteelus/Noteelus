@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
-import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -13,8 +12,17 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.window.TitleBarPin
 
-// The Mac's window: the pin that keeps it on top, Réglages asked for by the app menu, and the counts
+// The Mac's window: the title bar's pin that keeps it on top, the « + » past the last tab, Réglages asked for by the app menu, and the counts
 // of the open note in the footer
 class DesktopWindowTest {
 
@@ -48,23 +56,57 @@ class DesktopWindowTest {
     }
 
     @Test
-    fun thePinKeepsTheWindowOnTopAndBack() = runBlocking {
-        val uiState = app.compositionViewModel.compositionUiState
-        TestScene { NoteeTheme { CompositionScreen(compositionUiState = uiState) } }.use { screen ->
+    fun theTitleBarPinKeepsTheWindowOnTopAndBack() = runBlocking {
+        val preferences = app.userPreferencesRepository
+        TestScene {
+            NoteeTheme {
+                val isOnTop by remember { preferences.userPreferencesFlow.map { it.noteeIsAlwaysOnTop } }
+                    .collectAsState(initial = false)
+                val scope = rememberCoroutineScope()
+                TitleBarPin(isAlwaysOnTop = isOnTop, onToggle = { scope.launch { preferences.setAlwaysOnTop(!isOnTop) } })
+            }
+        }.use { screen ->
             fun clickPin() = screen.clickOn {
                 val label = it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
                 "windows" in label || "fenêtres" in label
             }
-            suspend fun alwaysOnTop() = app.userPreferencesRepository.userPreferencesFlow.first().noteeIsAlwaysOnTop
+            suspend fun alwaysOnTop() = preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop
 
             assertEquals(false, alwaysOnTop())
             clickPin()
-            app.waitUntil("the window is kept on top") { uiState.isAlwaysOnTopStateFlow.value }
-            assertEquals(true, alwaysOnTop())
+            app.waitUntil("the window is kept on top") { alwaysOnTop() }
 
             clickPin()
-            app.waitUntil("the window is no longer kept on top") { !uiState.isAlwaysOnTopStateFlow.value }
-            assertEquals(false, alwaysOnTop())
+            app.waitUntil("the window is no longer kept on top") { !alwaysOnTop() }
+        }
+    }
+
+    @Test
+    fun aPlusShowsPastTheLastTabAndAddsANote() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "text")
+        app.noteRepository.noteEditorSession.openNote(notes[0].id)
+        app.settle()
+
+        TestScene { NoteeTheme { NoteeTabContent(noteeTabUiState = app.tabs) } }.use { screen ->
+            fun plus() = screen.boundsOf {
+                val label = it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+                "New note" in label || "Nouvelle note" in label
+            }
+            val tab = checkNotNull(screen.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Note" } == true
+            })
+            assertNull(plus(), "the plus waits for the mouse")
+
+            screen.hoverAt(tab.right + 30f, tab.center.y)
+            app.waitUntil("the plus shows past the last tab") { plus() != null }
+
+            screen.clickOn {
+                val label = it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+                "New note" in label || "Nouvelle note" in label
+            }
+            app.waitUntil("a second note is in the folder") {
+                app.noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first().size == 2
+            }
         }
     }
 }

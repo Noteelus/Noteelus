@@ -1,17 +1,14 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
-import com.melanoxy.noteelus.ui.components.fileTree.node.DefaultNodeName
 import com.melanoxy.noteelus.ui.components.fileTree.node.Leaf
+import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -30,16 +27,19 @@ fun ExplorerBonsaiStyle(): BonsaiStyle<ExplorerElement> = BonsaiStyle(
      )*/
     nodeSelectedBackgroundColor = SteelBlueColor.copy(alpha = 0.8f),
     nodeIconSize = SmallIconSize,
-    nodeCollapsedIcon = { node ->
-        rememberVectorPainter(
-            if (node.content is FolderElement) ActionbarIconPack.Folder else ActionbarIconPack.FileDescription
-        )
-    },
-    nodeExpandedIcon = { node ->
-        rememberVectorPainter(
-            if (node is BranchNode && node.content is FolderElement) ActionbarIconPack.FolderOpen else ActionbarIconPack.FileDescription
-        )
-    })
+    // A favourite note shows the bookmark in place of the note icon
+    nodeCollapsedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = false)) },
+    nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
+    nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
+)
+
+private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.isFavorite == true
+
+private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when {
+    node.content is FolderElement -> if (expanded && node is BranchNode) ActionbarIconPack.FolderOpen else ActionbarIconPack.Folder
+    node.content.isFavoriteNote() -> ActionbarIconPack.Bookmark
+    else -> ActionbarIconPack.FileDescription
+}
 
 @Composable
 fun ExplorerTree(
@@ -83,19 +83,6 @@ private fun TreeScope.LeafNode(
         Leaf(
             content = explorerElement,
             name = explorerElement.name,
-            customName = { node ->
-                DefaultNodeName(node)
-                val note = node.content as? NoteElement
-                if (note?.isFavorite == true) {
-                    Icon(
-                        imageVector = ActionbarIconPack.Bookmark,
-                        contentDescription = "Bookmark",
-                        modifier = Modifier
-                            .size(12.dp)
-                            .padding(start = 2.dp)
-                    )
-                }
-            }
         )
     }
 }

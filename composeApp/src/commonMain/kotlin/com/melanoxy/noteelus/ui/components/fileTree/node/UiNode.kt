@@ -123,7 +123,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
             painter = icon,
             modifier = Modifier.size(style.nodeIconSize).padding(end = style.nodeNameStartPadding),
             //colorFilter = colorFilter,
-            contentDescription = node.name,
+            contentDescription = style.nodeIconDescription(node),
         )
     }
 }
