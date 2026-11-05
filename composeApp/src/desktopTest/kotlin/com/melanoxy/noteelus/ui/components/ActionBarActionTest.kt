@@ -99,7 +99,6 @@ class ActionBarActionTest {
     @Test
     fun eachActionNotBuiltYetSaysItIsComingSoon() = runBlocking {
         listOf(
-            ActionBarAction.OpenNoteeSettings,
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
             ActionBarAction.CopyExplorerSelectedItem,

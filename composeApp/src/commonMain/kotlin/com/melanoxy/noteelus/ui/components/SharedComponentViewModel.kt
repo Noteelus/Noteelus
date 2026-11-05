@@ -12,9 +12,11 @@ import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
+import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
+import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
@@ -153,6 +155,18 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
+
+    // ---- SETTINGS ----
+    private val isSettingsOpenMutableStateFlow = MutableStateFlow(false)
+    val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
+
+    fun openSettings() {
+        isSettingsOpenMutableStateFlow.value = true
+    }
+
+    fun closeSettings() {
+        isSettingsOpenMutableStateFlow.value = false
+    }
 
     //handle event for this screen
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
@@ -331,7 +345,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
 
             // ---- ACTIONS ITEMS ----
-            ActionBarAction.OpenNoteeSettings -> showComingSoon()
+            ActionBarAction.OpenNoteeSettings -> openSettings()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -586,6 +600,20 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     savedMessage = Res.string.snackbar_folder_downloaded,
                 )
             }
+        }
+    }
+
+    fun exportAllNotes() {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val untitled = getString(Res.string.file_name_untitled)
+            val entries = noteRepository.exportAllEntries(untitled)
+            saveFile(
+                bytes = { zipOf(entries) },
+                baseName = exportFileBaseName(),
+                extension = "zip",
+                savedMessage = Res.string.snackbar_all_notes_exported,
+            )
         }
     }
 
