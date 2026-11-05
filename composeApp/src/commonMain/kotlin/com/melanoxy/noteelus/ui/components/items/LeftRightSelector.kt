@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -52,7 +54,14 @@ fun LeftRightSelector(
     activeSide: LeftRightSide? = null,
     selectedSide: LeftRightSide? = activeSide,
     onLeftClick: () -> Unit,
-    onRightClick: () -> Unit
+    onRightClick: () -> Unit,
+    // An optional third side after the right one, lit on its own: the explorer's favourites filter.
+    // endLitIcon is drawn while it is lit
+    endIcon: ImageVector? = null,
+    endLitIcon: ImageVector? = endIcon,
+    endLabel: String = "",
+    isEndLit: Boolean = false,
+    onEndClick: () -> Unit = {},
 ) {
 
     val litSide = selectedSide ?: activeSide
@@ -113,12 +122,14 @@ fun LeftRightSelector(
         }
 
         val endShape = RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
+        // With a third side the right one sits in the middle, square
+        val rightShape = if (endIcon != null) RectangleShape else endShape
 
         Box(
             Modifier
                 .fillMaxHeight()
-                .clip(endShape)
-                .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
+                .clip(rightShape)
+                .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = rightShape)
                 .background(rightBg)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .semantics { selected = isRightLit }
@@ -152,6 +163,31 @@ fun LeftRightSelector(
 
 
 
+        }
+
+        if (endIcon != null) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .clip(endShape)
+                    .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
+                    .background(if (isEndLit) SnowWhiteColor else backgroundColor)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { selected = isEndLit }
+                    .clickable(
+                        showRipple = true,
+                        role = Role.Button
+                    ) { onEndClick() }
+                    .padding(horizontal = DefaultPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isEndLit) endLitIcon ?: endIcon else endIcon,
+                    contentDescription = endLabel,
+                    tint = if (isEndLit) CoralOrangeColor else MaterialTheme.colorScheme.inversePrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
 
     }
