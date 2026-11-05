@@ -11,8 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -29,7 +29,7 @@ fun NoteeBanner(
             .padding(MediumPadding),
         text = stringResource(text),
         style = NoteeStyle().copy(
-            color = RavenBlackColor,
+            color = Notee.colors.text,
             fontWeight = FontWeight.Normal
         )
     )

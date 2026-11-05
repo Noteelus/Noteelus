@@ -29,9 +29,9 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import org.jetbrains.compose.resources.stringResource
 
@@ -203,7 +203,7 @@ fun NoteeVariable(
                 modifier = Modifier.padding(horizontal = BigPadding),
                 text = stringResource(warning.text, *warning.args.toTypedArray()),
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    color = Notee.colors.textFaded,
                     fontSize = SmallTextSize,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Normal
