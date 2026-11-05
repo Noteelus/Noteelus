@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
@@ -34,6 +40,7 @@ class NoteRepositoryImp(
     private val trashDao: TrashDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
+    private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
 ) : NoteRepository {
 
 
@@ -76,7 +83,6 @@ class NoteRepositoryImp(
     // ---- NOTE ----
 
     private val editorParser = PrettifyParser()
-    private val editorTheme = CodeThemeType.NoteeLight.theme
     private val editorLang = CodeLang.Notee
 
 
@@ -89,12 +95,20 @@ class NoteRepositoryImp(
         highlight = { noteContent ->
             parseCodeAsAnnotatedString(
                 parser = editorParser,
-                theme = editorTheme,
+                theme = codeThemeOf(appearanceState.colorsStateFlow.value),
                 lang = editorLang,
                 code = noteContent,
             )
         },
     )
+
+    // A new theme colours the open note again
+    init {
+        applicationScope.launch {
+            appearanceState.colorsStateFlow.map { it.isDark }.distinctUntilChanged().drop(1)
+                .collect { noteEditorSession.restyle() }
+        }
+    }
 
     private val parseResultListMutableStateFlow = MutableStateFlow<List<ParseResult>>(emptyList())
     override val parseResultListStateFlow = parseResultListMutableStateFlow.asStateFlow()
@@ -103,7 +117,7 @@ class NoteRepositoryImp(
     }
 
     override fun provideEditorThemeForNote(): CodeTheme {
-        return editorTheme
+        return codeThemeOf(appearanceState.colorsStateFlow.value)
     }
 
     override fun provideEditorParserForNote(): PrettifyParser {

@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModelProvider
@@ -161,13 +162,15 @@ class EditorTestApp(
     val noteDao = database.noteDao()
     val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val appearanceState = AppearanceState()
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
         database.explorerOrderDao(),
         database.trashDao(),
         applicationScope,
-        autosaveDebounceMillis
+        autosaveDebounceMillis,
+        appearanceState,
     )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
@@ -182,6 +185,7 @@ class EditorTestApp(
         startKoin {
             modules(module {
                 single<NoteRepository> { noteRepository }
+                single { appearanceState }
                 single<NoteeManager> { noteeManager }
                 single<Navigator> { NavigatorImpl() }
                 single<DocumentFileRepository> { documentFileRepository }
