@@ -29,7 +29,7 @@ import androidx.compose.ui.window.WindowScope
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
@@ -76,15 +76,15 @@ fun WindowScope.MacTitleBar(
     }
 }
 
-// Lit while the window stays above the others
+// Filled while the window stays above the others, an outline otherwise, in the same grey
 @Composable
 fun TitleBarPin(isAlwaysOnTop: Boolean, onToggle: () -> Unit) {
     val label = stringResource(Res.string.window_always_on_top)
     NoteeTooltip(labelResourceId = Res.string.window_always_on_top) {
         Icon(
-            imageVector = ActionbarIconPack.Pin,
+            imageVector = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
             contentDescription = label,
-            tint = if (isAlwaysOnTop) CoralOrangeColor else StormGrayColor.copy(alpha = 0.45f),
+            tint = StormGrayColor.copy(alpha = 0.45f),
             modifier = Modifier.size(16.dp)
                 .semantics { selected = isAlwaysOnTop }
                 .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
