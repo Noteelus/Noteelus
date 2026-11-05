@@ -17,5 +17,9 @@ data class ActionBarUiState(
     // The explorer shows only the favourite notes while this is on
     val favouritesOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onToggleFavouritesOnly: () -> Unit = {},
-    val explorerContent: @Composable (ActionBarUiState) -> Unit = { }//need to be implemented in the screen composable with .copy(...)
+    val explorerContent: @Composable (ActionBarUiState) -> Unit = { }, // need to be implemented in the screen composable with .copy(...)
+    // Réglages, which the Mac's left panel shows in the explorer's place while they are open
+    val isSettingsOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onCloseSettings: () -> Unit = {},
+    val settingsContent: @Composable () -> Unit = { },
 )

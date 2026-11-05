@@ -384,6 +384,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             explorerEventSharedFlow = explorerEventSharedFlow,
             explorerElementsStateFlow = explorerElementsStateFlow,
             favouritesOnlyStateFlow = favouritesOnlyStateFlow,
+            isSettingsOpenStateFlow = isSettingsOpenStateFlow,
+            onCloseSettings = ::closeSettings,
             onToggleFavouritesOnly = {
                 viewModelScope.launch {
                     userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
