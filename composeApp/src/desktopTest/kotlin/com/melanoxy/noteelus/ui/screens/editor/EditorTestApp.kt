@@ -193,9 +193,9 @@ class EditorTestApp(
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<UserPreferencesRepository> { userPreferencesRepository }
-                viewModel { EditorViewModel() }
-                viewModel { SharedComponentViewModel() }
-                viewModel { CompositionViewModel() }
+                viewModel { editorViewModel }
+                viewModel { sharedComponentViewModel }
+                viewModel { compositionViewModel }
             })
         }
     }

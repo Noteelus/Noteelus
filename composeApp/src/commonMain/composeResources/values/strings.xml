@@ -209,4 +209,39 @@
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Open a note to make it a favourite</string>
+
+<!-- SETTINGS -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_reopen_last_note">Reopen the last note at launch</string>
+    <string name="settings_section_editor">Editor</string>
+    <string name="settings_line_numbers">Line numbers</string>
+    <string name="settings_start_in_minimalist_mode">Start in minimalist mode</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_sample_text">Sample text</string>
+    <string name="settings_section_window">Window</string>
+    <string name="settings_always_on_top">Always on top</string>
+    <string name="settings_section_notes_and_data">Notes and data</string>
+    <string name="settings_trash_title">Trash</string>
+    <string name="settings_trash_restore">Restore</string>
+    <string name="settings_trash_delete_forever">Delete forever</string>
+    <string name="settings_trash_empty">Empty trash</string>
+    <string name="settings_trash_empty_message">Trash is empty</string>
+    <string name="settings_trash_confirm_delete_title">Delete this note forever?</string>
+    <string name="settings_trash_confirm_delete_message">This note will be permanently deleted.</string>
+    <string name="settings_trash_confirm_empty_title">Empty trash?</string>
+    <string name="settings_trash_confirm_empty_message">All notes in the trash will be permanently deleted.</string>
+    <string name="settings_export_all">Export all</string>
+    <string name="snackbar_all_notes_exported">Notes exported</string>
+    <string name="settings_section_shortcuts">Shortcuts</string>
+    <string name="settings_shortcut_bold">Bold</string>
+    <string name="settings_shortcut_italic">Italic</string>
+    <string name="settings_shortcut_underline">Underline</string>
+    <string name="settings_shortcut_undo">Undo</string>
+    <string name="settings_shortcut_redo">Redo</string>
+    <string name="settings_shortcut_find">Find</string>
+    <string name="settings_shortcut_replace">Replace</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_contact_support">Contact support</string>
 </resources>
