@@ -101,6 +101,13 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     }
 
     // Where the first element that matches is on the screen, or null while there is none
+    // The frame as a PNG, for the theme's snapshots
+    fun png(): ByteArray {
+        var bytes = ByteArray(0)
+        SwingUtilities.invokeAndWait { bytes = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes }
+        return bytes
+    }
+
     // Every node that matches, each with its own bounds: the tree before rows merge their texts
     fun allBoundsOf(matches: (SemanticsNode) -> Boolean): List<Rect> {
         val found = mutableListOf<Rect>()
