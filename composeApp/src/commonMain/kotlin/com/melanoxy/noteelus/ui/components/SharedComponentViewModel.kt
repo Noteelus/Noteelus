@@ -792,7 +792,8 @@ fun actionStateItems(
     ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
         labelResourceId = Res.string.action_item_bookmark_note,
         shortLabelResourceId = Res.string.action_item_bookmark_note_short,
-        iconTint = SteelBlueColor,
+        // Blue only while the note is a favourite, the colour of the other icons otherwise
+        iconTint = if (isOpenNoteFavorite) SteelBlueColor else null,
         onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
     ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
         labelResourceId = Res.string.action_item_new_note,

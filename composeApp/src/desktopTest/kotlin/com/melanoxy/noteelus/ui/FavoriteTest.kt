@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
+import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -70,32 +71,28 @@ class FavoriteTest {
     }
 
     @Test
-    fun thePanelIconIsTheFilledVariantWhileTheOpenNoteIsAFavourite() = runBlocking {
+    fun thePanelIconIsTheFilledBlueVariantWhileTheOpenNoteIsAFavourite() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "content")
         val note = notes.single()
         app.noteRepository.noteEditorSession.openNote(note.id)
         app.settle()
+        fun favouriteItem() = app.sharedComponentViewModel.actionBarUiState.actionStateItems.first()
 
-        assertEquals(
-            ActionbarIconPack.Bookmark,
-            app.sharedComponentViewModel.actionBarUiState.actionStateItems.first().imageVector
-        )
+        // Not a favourite: the outline, in the colour of the other icons
+        assertEquals(ActionbarIconPack.Bookmark, favouriteItem().imageVector)
+        assertEquals(null, favouriteItem().iconTint)
 
         app.noteRepository.setFavorite(note.id, true)
         app.settle()
 
-        assertEquals(
-            ActionbarIconPack.BookmarkFilled,
-            app.sharedComponentViewModel.actionBarUiState.actionStateItems.first().imageVector
-        )
+        assertEquals(ActionbarIconPack.BookmarkFilled, favouriteItem().imageVector)
+        assertEquals(SteelBlueColor, favouriteItem().iconTint)
 
         app.noteRepository.setFavorite(note.id, false)
         app.settle()
 
-        assertEquals(
-            ActionbarIconPack.Bookmark,
-            app.sharedComponentViewModel.actionBarUiState.actionStateItems.first().imageVector
-        )
+        assertEquals(ActionbarIconPack.Bookmark, favouriteItem().imageVector)
+        assertEquals(null, favouriteItem().iconTint)
     }
 
     @Test
