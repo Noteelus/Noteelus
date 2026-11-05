@@ -29,10 +29,14 @@ private fun moveFromDocuments(to: String) {
     val old = "$documents/$NOTEE_DATABASE_NAME"
     val new = "$to/$NOTEE_DATABASE_NAME"
     if (!manager.fileExistsAtPath(old) || manager.fileExistsAtPath(new)) return
-    if (!manager.moveItemAtPath(old, toPath = new, error = null)) return
+    // The journal files first, the database last: its arrival marks the move done, so a move cut
+    // short is finished at the next launch and the database never opens without its journal
     listOf("-wal", "-shm").forEach { suffix ->
-        if (manager.fileExistsAtPath(old + suffix)) manager.moveItemAtPath(old + suffix, toPath = new + suffix, error = null)
+        if (manager.fileExistsAtPath(old + suffix) && !manager.fileExistsAtPath(new + suffix)) {
+            manager.moveItemAtPath(old + suffix, toPath = new + suffix, error = null)
+        }
     }
+    manager.moveItemAtPath(old, toPath = new, error = null)
 }
 
 @OptIn(ExperimentalForeignApi::class)

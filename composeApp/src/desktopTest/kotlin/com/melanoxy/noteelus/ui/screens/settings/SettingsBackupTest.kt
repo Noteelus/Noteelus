@@ -72,7 +72,7 @@ class SettingsBackupTest {
                 settings.autoBackupEnabled && settings.autoBackupFolder == "/Users/me/Sauvegardes"
             }
             app.waitUntil("a backup is written at once") { app.backupFolder.writes.isNotEmpty() }
-            assertTrue(app.backupFolder.writes.single().startsWith("Noteelus-"))
+            assertTrue(app.backupFolder.writes.single().startsWith("Noteelus-auto-"))
         }
     }
 }

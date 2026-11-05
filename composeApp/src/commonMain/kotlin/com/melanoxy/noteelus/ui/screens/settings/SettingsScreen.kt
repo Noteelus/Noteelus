@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import noteelus.composeapp.generated.resources.settings_auto_backup_where_android_app
+import com.melanoxy.noteelus.data.services.BackupFolder
 import noteelus.composeapp.generated.resources.settings_auto_backup_last
 import noteelus.composeapp.generated.resources.settings_auto_backup_where_android
 import noteelus.composeapp.generated.resources.settings_auto_backup_where_ios
@@ -181,6 +183,7 @@ fun SettingsScreen(
     sharedComponentViewModel: SharedComponentViewModel? = null,
     fileStorageManager: FileStorageManager = currentKoinScope().get(),
     filePicker: FilePicker = currentKoinScope().get(),
+    backupFolder: BackupFolder? = currentKoinScope().getOrNull(),
 ) {
     val coroutineScope = rememberCoroutineScope()
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
@@ -616,7 +619,10 @@ fun SettingsScreen(
                         stringResource(Res.string.settings_auto_backup_detail),
                         when (getPlatform().platformOs) {
                             PlatformOs.IOS -> stringResource(Res.string.settings_auto_backup_where_ios)
-                            PlatformOs.ANDROID -> stringResource(Res.string.settings_auto_backup_where_android)
+                            PlatformOs.ANDROID -> stringResource(
+                                if (backupFolder?.isInTheAppsOwnFolder == true) Res.string.settings_auto_backup_where_android_app
+                                else Res.string.settings_auto_backup_where_android
+                            )
                             else -> null
                         },
                         preferences.lastAutoBackupMillis?.let {

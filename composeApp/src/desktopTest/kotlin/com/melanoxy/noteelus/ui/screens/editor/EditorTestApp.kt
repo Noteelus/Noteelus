@@ -115,9 +115,11 @@ class RecordingFileSaver : FileSaver {
 // The backups' folder in memory: what each write left, by file name
 class InMemoryBackupFolder(override val isChosenByTheUser: Boolean = true) : BackupFolder {
     val files = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    val attempts = CopyOnWriteArrayList<String>() // every write asked for, even one refused
     val writes = CopyOnWriteArrayList<String>()
 
     override suspend fun write(fileName: String, bytes: ByteArray, folder: String?): Boolean {
+        attempts += fileName
         if (isChosenByTheUser && folder == null) return false
         files[fileName] = bytes
         writes += fileName

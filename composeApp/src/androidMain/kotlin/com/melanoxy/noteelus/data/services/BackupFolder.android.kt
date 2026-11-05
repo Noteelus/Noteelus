@@ -13,6 +13,7 @@ import java.io.File
 // MediaStore without any permission; before, it keeps them in its own Documents folder
 class AndroidBackupFolder(private val context: Context) : BackupFolder {
     override val isChosenByTheUser = false
+    override val isInTheAppsOwnFolder get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
     private val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/Noteelus/"
     private val collection get() = MediaStore.Files.getContentUri("external")
@@ -27,14 +28,26 @@ class AndroidBackupFolder(private val context: Context) : BackupFolder {
                 File(directory, fileName).writeBytes(bytes)
                 return@runCatching true
             }
-            delete(fileName, folder) // a second backup the same day replaces the first
+            // Written under a name of its own and pending, so nothing lists it half written. Only once
+            // it is whole does a backup of the same day go and this one take the name
+            val resolver = context.contentResolver
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "$fileName.partial")
                 put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val uri = context.contentResolver.insert(collection, values) ?: return@runCatching false
-            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return@runCatching false
+            val uri = resolver.insert(collection, values) ?: return@runCatching false
+            val written = runCatching { resolver.openOutputStream(uri)?.use { it.write(bytes); true } ?: false }.getOrDefault(false)
+            if (!written) {
+                resolver.delete(uri, null, null)
+                return@runCatching false
+            }
+            delete(fileName, folder)
+            resolver.update(uri, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }, null, null)
             true
         }.getOrDefault(false)
     }
