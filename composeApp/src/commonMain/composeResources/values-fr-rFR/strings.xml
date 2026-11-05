@@ -270,4 +270,5 @@
     <string name="settings_accent_green">Vert</string>
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Or</string>
+    <string name="settings_typewriter_mode">Mode machine à écrire : la ligne écrite reste au milieu</string>
 </resources>

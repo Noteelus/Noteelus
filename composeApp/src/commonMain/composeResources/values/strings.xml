@@ -277,4 +277,5 @@
     <string name="settings_accent_green">Green</string>
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Gold</string>
+    <string name="settings_typewriter_mode">Typewriter mode: the line you write stays in the middle</string>
 </resources>

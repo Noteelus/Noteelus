@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -93,6 +94,8 @@ fun TextFieldWithLineCount(
     showLineNumbers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.isEditorShowLineNumber ?: true,
     editorFont: EditorFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorFont ?: EditorFont.Mono,
     editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
+    // Réglages' typewriter mode: the line being written stays in the middle of the editor
+    typewriterMode: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.typewriterMode ?: false,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -197,6 +200,9 @@ fun TextFieldWithLineCount(
             }
         }
     }*/
+    // The text the last scroll saw: typewriter mode centres the line only when the text changes,
+    // so a click or an arrow key moves the caret without moving the page
+    var textAtLastScroll by remember { mutableStateOf(textFieldValue.text) }
     LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
         textLayoutResultState.value?.let { textLayoutResult ->
             val cursorPosition = textFieldValue.selection.start
@@ -205,6 +211,15 @@ fun TextFieldWithLineCount(
             // Get the pixel position of the current line
             val lineTop = textLayoutResult.getLineTop(cursorLine)
             val lineBottom = textLayoutResult.getLineBottom(cursorLine)
+
+            val textChanged = textFieldValue.text != textAtLastScroll
+            textAtLastScroll = textFieldValue.text
+            if (typewriterMode && textChanged) {
+                val target = ((lineTop + lineBottom) / 2 - scrollState.viewportSize / 2f).toInt()
+                    .coerceIn(0, scrollState.maxValue)
+                if (target != scrollState.value) scope.launch { scrollState.animateScrollTo(target) }
+                return@let
+            }
 
             // Get viewport dimensions
             val viewportHeight = scrollState.maxValue + scrollState.viewportSize
@@ -253,6 +268,8 @@ fun TextFieldWithLineCount(
                 .padding(end = DefaultPadding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
+                // In typewriter mode the last lines can come up to the middle too
+                .padding(bottom = if (typewriterMode) with(LocalDensity.current) { (scrollState.viewportSize / 2).toDp() } else 0.dp)
         ) {
             // Line numbers
             if (showLineNumbers) {
