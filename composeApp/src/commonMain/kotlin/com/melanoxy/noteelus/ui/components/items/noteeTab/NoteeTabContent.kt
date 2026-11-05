@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 
 @Composable
@@ -57,7 +58,7 @@ fun NoteeTabContent(
                             .wrapContentSize()
                             .padding(bottom = SmallPadding)
                             // Room around the title: the Mac has width to spare, the phone keeps it tight
-                            .padding(horizontal = if (platformIsDesktop()) 12.dp else DefaultPadding),
+                            .padding(horizontal = if (platformIsDesktop()) MediumPadding else DefaultPadding),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
