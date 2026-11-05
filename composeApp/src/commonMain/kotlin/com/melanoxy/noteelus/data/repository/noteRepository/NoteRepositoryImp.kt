@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
+import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.data.services.zipEntriesOfAllFolders
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -19,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
@@ -171,5 +174,17 @@ class NoteRepositoryImp(
 
     override suspend fun emptyTrash() {
         trashDao.empty()
+    }
+
+
+    // ---- EXPORT ----
+
+    // The notes are read once the open one is saved, so its last keys are in the zip
+    override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
+        noteEditorSession.flush()
+        val folders = folderDao.getAllFoldersFlow().first().map { folder ->
+            folder to noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
+        }
+        return zipEntriesOfAllFolders(folders, untitled)
     }
 }
