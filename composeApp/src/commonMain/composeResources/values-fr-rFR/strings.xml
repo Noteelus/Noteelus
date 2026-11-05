@@ -202,4 +202,39 @@
 
 <!-- FAVORITES -->
     <string name="snackbar_open_note_to_bookmark">Ouvrez une note pour la mettre en favori</string>
+
+<!-- SETTINGS -->
+    <string name="settings_title">Réglages</string>
+    <string name="settings_close">Fermer</string>
+    <string name="settings_section_general">Général</string>
+    <string name="settings_reopen_last_note">Rouvrir la dernière note au lancement</string>
+    <string name="settings_section_editor">Éditeur</string>
+    <string name="settings_line_numbers">Numéros de ligne</string>
+    <string name="settings_start_in_minimalist_mode">Démarrer en mode minimaliste</string>
+    <string name="settings_text_size">Taille du texte</string>
+    <string name="settings_sample_text">Exemple de texte</string>
+    <string name="settings_section_window">Fenêtre</string>
+    <string name="settings_always_on_top">Toujours au premier plan</string>
+    <string name="settings_section_notes_and_data">Notes et données</string>
+    <string name="settings_trash_title">Corbeille</string>
+    <string name="settings_trash_restore">Restaurer</string>
+    <string name="settings_trash_delete_forever">Supprimer définitivement</string>
+    <string name="settings_trash_empty">Vider la corbeille</string>
+    <string name="settings_trash_empty_message">La corbeille est vide</string>
+    <string name="settings_trash_confirm_delete_title">Supprimer définitivement cette note ?</string>
+    <string name="settings_trash_confirm_delete_message">Cette note sera supprimée définitivement.</string>
+    <string name="settings_trash_confirm_empty_title">Vider la corbeille ?</string>
+    <string name="settings_trash_confirm_empty_message">Toutes les notes de la corbeille seront supprimées définitivement.</string>
+    <string name="settings_export_all">Tout exporter</string>
+    <string name="snackbar_all_notes_exported">Notes exportées</string>
+    <string name="settings_section_shortcuts">Raccourcis</string>
+    <string name="settings_shortcut_bold">Gras</string>
+    <string name="settings_shortcut_italic">Italique</string>
+    <string name="settings_shortcut_underline">Souligné</string>
+    <string name="settings_shortcut_undo">Annuler</string>
+    <string name="settings_shortcut_redo">Rétablir</string>
+    <string name="settings_shortcut_find">Rechercher</string>
+    <string name="settings_shortcut_replace">Remplacer</string>
+    <string name="settings_section_about">À propos</string>
+    <string name="settings_contact_support">Contacter le support</string>
 </resources>

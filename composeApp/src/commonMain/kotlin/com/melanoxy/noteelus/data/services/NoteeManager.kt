@@ -76,6 +76,9 @@ class NoteeManagerImpl : NoteeManager {
 
     override fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity) {
         this.userPreferencesMutableStateFlow.value = userPreferencesEntity
+        if (userPreferencesEntity.isEditorStartInMinimalistMode) {
+            isOnMinimalistVersionMutableStateFlow.value = true
+        }
     }
 
     override suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity) {
