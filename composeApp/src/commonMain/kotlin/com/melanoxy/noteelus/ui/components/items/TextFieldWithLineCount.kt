@@ -57,6 +57,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.TextMetrics
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
@@ -89,7 +91,11 @@ fun TextFieldWithLineCount(
     // takes the focus over, as below
     focusRequester: FocusRequester = remember { FocusRequester() },
     showLineNumbers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.isEditorShowLineNumber ?: true,
+    editorFont: EditorFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorFont ?: EditorFont.Mono,
+    editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
 ) {
+
+    val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
 
     val scrollState = rememberScrollState()
     //var enablePressToScroll by remember { mutableStateOf(false) }
@@ -148,7 +154,7 @@ fun TextFieldWithLineCount(
     val lineNumberMetrics = with(LocalDensity.current) {
         val textLayoutResult = textMeasurer.measure(
             text = AnnotatedString((lineCount).toString()),
-            style = EditorStyle()
+            style = editorStyle
         )
 
         TextMetrics(
@@ -262,7 +268,7 @@ fun TextFieldWithLineCount(
                         Text(
                             text = " ${line + 1}",
                             color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                            style = EditorStyle()
+                            style = editorStyle
                         )
                     }
                 }
@@ -319,7 +325,7 @@ fun TextFieldWithLineCount(
                             .padding(start = linePadding),
                         value = textFieldValue,
                         onValueChange = onValueChange,
-                        textStyle = EditorStyle(),
+                        textStyle = editorStyle,
                         onTextLayout = { result ->
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)
