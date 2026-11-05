@@ -101,6 +101,19 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     }
 
     // Where the first element that matches is on the screen, or null while there is none
+    // Every node that matches, each with its own bounds: the tree before rows merge their texts
+    fun allBoundsOf(matches: (SemanticsNode) -> Boolean): List<Rect> {
+        val found = mutableListOf<Rect>()
+        fun collect(node: SemanticsNode) {
+            if (matches(node)) found += node.boundsInRoot
+            node.children.forEach(::collect)
+        }
+        SwingUtilities.invokeAndWait {
+            scene.semanticsOwners.forEach { collect(it.unmergedRootSemanticsNode) }
+        }
+        return found
+    }
+
     fun boundsOf(matches: (SemanticsNode) -> Boolean): Rect? {
         var bounds: Rect? = null
         SwingUtilities.invokeAndWait {

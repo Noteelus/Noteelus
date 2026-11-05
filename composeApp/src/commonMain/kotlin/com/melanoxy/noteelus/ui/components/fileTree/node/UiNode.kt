@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -33,11 +34,12 @@ internal fun <T> BonsaiScope<T>.Node(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
             .padding(vertical = 1.dp)
             .padding(start = node.depth * style.toggleIconSize)
     ) {
         ToggleIcon(node)
-        NodeContent(node)
+        NodeContent(node, if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
     }
 }
 
@@ -71,11 +73,12 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
 
 @Composable
 private fun <T> BonsaiScope<T>.NodeContent(
-    node: Node<T>
+    node: Node<T>,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .run {
                 if (node.isSelected.not()) clip(style.nodeShape)
                 else background(style.nodeSelectedBackgroundColor, style.nodeShape)

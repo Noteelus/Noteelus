@@ -84,6 +84,8 @@ data class BonsaiStyle<T>(
     val nodeNameStartPadding: Dp = 0.dp,
     val nodeNameTextStyle: TextStyle = DefaultNodeTextStyle,
     val useHorizontalScroll: Boolean = true,
+    // Each row takes the width of the list, for what lines up at its right end
+    val fillRowWidth: Boolean = false,
     // What a screen reader says for the row's icon
     val nodeIconDescription: (Node<T>) -> String = { it.name },
 ) {
