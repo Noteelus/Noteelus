@@ -157,9 +157,9 @@ class EditorTestApp(
     notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
 ) : AutoCloseable {
 
-    private val database = inMemoryNoteeDatabase()
-    private val noteDao = database.noteDao()
-    private val folderDao = database.folderDao()
+    val database = inMemoryNoteeDatabase()
+    val noteDao = database.noteDao()
+    val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
@@ -209,7 +209,7 @@ class EditorTestApp(
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]
     val compositionViewModel = viewModels[CompositionViewModel::class]
 
-    private val tabs = editorViewModel.editorUiState.noteeTabUiState
+    val tabs = editorViewModel.editorUiState.noteeTabUiState
     private val search = editorViewModel.editorUiState.searchBarEditorUiState
     private val searchCounterFlow = search.searchBarUiState.trailingHintStateFlow!!
     private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow

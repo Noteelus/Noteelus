@@ -42,6 +42,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
@@ -62,6 +66,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -139,6 +144,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val fileSaver: FileSaver by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
@@ -179,18 +185,23 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerElementSelectedMutableStateFlow.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
-        .flatMapLatest { folderEntities ->
+    private val explorerElementsStateFlow = combine(
+        noteRepository.getAllFoldersFlow(),
+        userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
+    ) { folderEntities, sortMode -> folderEntities to sortMode }
+        .flatMapLatest { (folderEntities, sortMode) ->
             if (folderEntities.isEmpty()) {
                 flowOf(emptyList())
             } else {
-                combine(folderEntities.map { folderEntity ->
+                val sortedFolders = folderEntities.inExplorerOrder(sortMode)
+                combine(sortedFolders.map { folderEntity ->
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
                         .map { noteEntities ->
+                            val sortedNotes = noteEntities.inExplorerOrder(sortMode)
                             FolderElement(
                                 id = folderEntity.id,
                                 name = folderEntity.name,
-                                children = noteEntities.map {
+                                children = sortedNotes.map {
                                     NoteElement(
                                         id = it.id,
                                         name = it.title,
@@ -246,17 +257,15 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 labelResourceId = Res.string.explorer_tool_delete,
                 action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
             ),
-            // Move up and move down should send an action that moves the selected item, which
-            // does not exist yet: they send Copy and Cut, so they say they are coming soon
             ToolbarItem(
                 icon = ActionbarIconPack.ArrowMoveUp,
                 labelResourceId = Res.string.explorer_tool_move_up,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+                action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemUp) }
             ),
             ToolbarItem(
                 icon = ActionbarIconPack.ArrowMoveDown,
                 labelResourceId = Res.string.explorer_tool_move_down,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+                action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemDown) }
             ),
             ToolbarItem(
                 isSpacer = true,
@@ -394,6 +403,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.CopyExplorerSelectedItem -> showComingSoon()
             ActionBarAction.CutExplorerSelectedItem -> showComingSoon()
             ActionBarAction.PasteExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.MoveExplorerSelectedItemUp -> moveSelectedExplorerItem(MoveDirection.Up)
+            ActionBarAction.MoveExplorerSelectedItemDown -> moveSelectedExplorerItem(MoveDirection.Down)
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
                 when (val explorerElement = explorerElementSelectedStateFlow.value) {
@@ -654,6 +665,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             throw e
         } catch (e: Throwable) { // gone since it was picked, not UTF-8, too big for memory
             null
+        }
+    }
+
+    private fun moveSelectedExplorerItem(direction: MoveDirection) {
+        val selected = explorerElementSelectedStateFlow.value ?: return
+        viewModelScope.launch {
+            when (selected) {
+                is FolderElement -> noteRepository.moveFolder(selected.id, direction)
+                is NoteElement -> noteRepository.moveNote(selected.id, direction)
+            }
         }
     }
 

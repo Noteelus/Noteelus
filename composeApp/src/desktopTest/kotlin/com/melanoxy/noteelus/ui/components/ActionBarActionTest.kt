@@ -63,8 +63,8 @@ class ActionBarActionTest {
         val noteElement = NoteElement(note.id, note.title, folder, note)
         val failures = mutableListOf<String>()
 
-        // ActionBarAction has 22 actions: a list that misses some would let them through
-        assertEquals(22, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 24 actions: a list that misses some would let them through
+        assertEquals(24, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
