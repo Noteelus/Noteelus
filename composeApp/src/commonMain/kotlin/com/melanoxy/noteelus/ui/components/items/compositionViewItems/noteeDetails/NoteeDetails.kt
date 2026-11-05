@@ -24,10 +24,9 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_details_close
 import noteelus.composeapp.generated.resources.composition_details_open
@@ -51,7 +50,7 @@ fun NoteeDetails(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CornerShapeInSize))
-                .background(SteamyGrayColor.copy(0.3f))
+                .background(Notee.colors.insetBg)
                 .clickable(
                     onClickLabel = stringResource(if (isOpen) Res.string.composition_details_close else Res.string.composition_details_open),
                     role = Role.Button
@@ -65,7 +64,7 @@ fun NoteeDetails(
                 modifier = Modifier.size(SmallIconSize).rotate(if (isOpen) 90f else 0f),
                 imageVector = NoteeIconPack.CaretRight,
                 contentDescription = null,
-                tint = RavenBlackColor
+                tint = Notee.colors.text
             )
 
             Spacer(modifier = Modifier.width(MediumPadding))
@@ -73,7 +72,7 @@ fun NoteeDetails(
             NoteeInlineText(
                 modifier = Modifier.weight(1f),
                 text = title ?: AnnotatedString(stringResource(Res.string.composition_details_title)),
-                style = NoteeStyle().copy(color = RavenBlackColor)
+                style = NoteeStyle().copy(color = Notee.colors.text)
             )
 
         }
