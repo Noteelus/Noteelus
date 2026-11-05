@@ -161,6 +161,38 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         }
     }
 
+    fun drag(startX: Float, startY: Float, endX: Float, endY: Float, steps: Int = 10) {
+        drag(listOf(Offset(startX, startY), Offset(endX, endY)), steps = steps)
+    }
+
+    fun drag(from: Offset, to: Offset, steps: Int = 10) {
+        drag(listOf(from, to), steps = steps)
+    }
+
+    fun drag(points: List<Offset>, steps: Int = 10) {
+        require(points.size >= 2) { "Drag requires at least start and end points" }
+        val start = points.first()
+        pressAt(start.x, start.y)
+        for (i in 0 until points.size - 1) {
+            val from = points[i]
+            val to = points[i + 1]
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                val current = from + (to - from) * fraction
+                SwingUtilities.invokeAndWait {
+                    scene.sendPointerEvent(
+                        PointerEventType.Move,
+                        current,
+                        buttons = PointerButtons(isPrimaryPressed = true)
+                    )
+                    if (!isFrozen) scene.render(clockMillis * 1_000_000)
+                }
+            }
+        }
+        val end = points.last()
+        releaseAt(end.x, end.y)
+    }
+
     private fun pressAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {
             val position = Offset(x, y)
