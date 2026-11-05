@@ -54,10 +54,15 @@ class ThemeSnapshotTest {
     // The owner's reference note: every element the rendered pane draws
     private val referenceNote = File("../docs/notee1/final-reference-note.md").readText()
 
+    // The Lottie icons load in the background and then start: give them time to load, then play
+    // every animation to its end twice, so an image never depends on how fast a load was
     private suspend fun showTheAnimationsToTheEnd(screen: TestScene) {
-        app.settle()
-        screen.clockMillis += 5_000
-        app.settle()
+        repeat(2) {
+            app.settle()
+            app.settle()
+            screen.clockMillis += 5_000
+            app.settle()
+        }
     }
 
     private fun TestScene.save(name: String) = File(folder, "$name.png").writeBytes(png())
