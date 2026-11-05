@@ -50,7 +50,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 
 @Composable
 fun DesktopActionBar(
@@ -181,10 +180,11 @@ fun DesktopActionBar(
 
                 }
 
+                // The same light hairline as under the explorer's tools, kept close to the icons
                 if (isToggled) VerticalDivider(
-                    modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
-                    color = TitaniumGrayColor.copy(alpha = 0.2f),
-                    thickness = 2.dp
+                    modifier = Modifier.fillMaxHeight().padding(start = DefaultPadding, end = SmallPadding),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                    thickness = 1.dp
                 )
 
 
