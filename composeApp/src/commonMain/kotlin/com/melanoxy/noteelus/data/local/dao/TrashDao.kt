@@ -66,4 +66,21 @@ interface TrashDao {
         deleteTrashedNotes()
         deleteEmptyDeletedFolders()
     }
+
+    // The automatic emptying of Réglages: what was deleted before the cutoff goes for good, the notes
+    // then the folders left empty. What was deleted later stays, a folder too
+    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff")
+    suspend fun deleteTrashedNotesBefore(cutoff: Long)
+
+    @Query(
+        "DELETE FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedFoldersBefore(cutoff: Long)
+
+    @Transaction
+    suspend fun emptyDeletedBefore(cutoff: Long) {
+        deleteTrashedNotesBefore(cutoff)
+        deleteEmptyDeletedFoldersBefore(cutoff)
+    }
 }

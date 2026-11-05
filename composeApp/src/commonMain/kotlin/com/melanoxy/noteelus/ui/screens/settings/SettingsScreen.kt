@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import noteelus.composeapp.generated.resources.settings_trash_auto_empty
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -352,6 +353,14 @@ fun SettingsScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = RavenBlackColor
                     )
+                )
+
+                SettingsSwitchRow(
+                    label = stringResource(Res.string.settings_trash_auto_empty),
+                    checked = preferences.trashAutoEmpty,
+                    onCheckedChange = { checked ->
+                        coroutineScope.launch { userPreferencesRepository.setTrashAutoEmpty(checked) }
+                    }
                 )
 
                 if (trashedNotes.isEmpty()) {

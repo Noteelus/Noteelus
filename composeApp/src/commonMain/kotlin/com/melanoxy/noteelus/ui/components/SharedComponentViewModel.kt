@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.data.local.domain.model.TRASH_AUTO_EMPTY_DAYS
+import kotlinx.coroutines.flow.filter
+import kotlin.time.Duration.Companion.days
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
 import kotlinx.coroutines.Dispatchers
@@ -174,6 +177,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     init {
         viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        // Réglages' automatic emptying of the Corbeille: at launch, and as soon as the switch goes on
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.trashAutoEmpty }.distinctUntilChanged()
+                .filter { it }
+                .collect { noteRepository.emptyTrashDeletedBefore(Clock.System.now() - TRASH_AUTO_EMPTY_DAYS.days) }
+        }
     }
 
     // The open note's words, characters and lines, counted off the main thread for the Mac's footer

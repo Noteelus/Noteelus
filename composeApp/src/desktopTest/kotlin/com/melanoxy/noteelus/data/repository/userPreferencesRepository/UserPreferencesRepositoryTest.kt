@@ -8,6 +8,11 @@ import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -125,5 +130,66 @@ class UserPreferencesRepositoryTest {
         repository.setTextScale(Float.NaN)
 
         assertEquals(1.2f, preferences().textScale)
+    }
+
+    @Test
+    fun theVersion2SettingsStartAsTheAppWasAndAreReadBack() = runTest {
+        val fresh = preferences()
+        assertEquals(ThemeMode.Light, fresh.themeMode)
+        assertEquals(DarkBackground.Graphite, fresh.darkBackground)
+        assertEquals(AccentColor.Coral, fresh.accentColor)
+        assertEquals(AppLanguage.System, fresh.language)
+        assertEquals(false, fresh.trashAutoEmpty)
+        assertEquals(EditorFont.Mono, fresh.editorFont)
+        assertEquals(1.0f, fresh.editorLineSpacing)
+        assertEquals(false, fresh.typewriterMode)
+        assertEquals(false, fresh.autoBackupEnabled)
+        assertEquals("", fresh.explorerOpenFolderIds)
+
+        repository.setThemeMode(ThemeMode.Dark)
+        repository.setDarkBackground(DarkBackground.Moka)
+        repository.setAccentColor(AccentColor.Violet)
+        repository.setLanguage(AppLanguage.English)
+        repository.setTrashAutoEmpty(true)
+        repository.setEditorFont(EditorFont.Inter)
+        repository.setEditorLineSpacing(1.5f)
+        repository.setTypewriterMode(true)
+        repository.setAutoBackup(true, "/Users/me/Backups")
+        repository.setLastAutoBackupMillis(1234L)
+        repository.setExplorerFavouritesOnly(true)
+        repository.setExplorerOpenFolderIds(setOf(7L, 2L))
+
+        val written = preferences()
+        assertEquals(ThemeMode.Dark, written.themeMode)
+        assertEquals(DarkBackground.Moka, written.darkBackground)
+        assertEquals(AccentColor.Violet, written.accentColor)
+        assertEquals(AppLanguage.English, written.language)
+        assertEquals(true, written.trashAutoEmpty)
+        assertEquals(EditorFont.Inter, written.editorFont)
+        assertEquals(1.5f, written.editorLineSpacing)
+        assertEquals(true, written.typewriterMode)
+        assertEquals(true, written.autoBackupEnabled)
+        assertEquals("/Users/me/Backups", written.autoBackupFolder)
+        assertEquals(1234L, written.lastAutoBackupMillis)
+        assertEquals(true, written.explorerFavouritesOnly)
+        assertEquals("2,7", written.explorerOpenFolderIds)
+    }
+
+    @Test
+    fun theLineSpacingStaysInItsRangeAndNaNChangesNothing() = runTest {
+        repository.setEditorLineSpacing(9f)
+        assertEquals(2.0f, preferences().editorLineSpacing)
+        repository.setEditorLineSpacing(0.2f)
+        assertEquals(1.0f, preferences().editorLineSpacing)
+        repository.setEditorLineSpacing(Float.NaN)
+        assertEquals(1.0f, preferences().editorLineSpacing)
+    }
+
+    @Test
+    fun turningTheBackupOffKeepsItsFolder() = runTest {
+        repository.setAutoBackup(true, "/backups")
+        repository.setAutoBackup(false, null)
+        assertEquals(false, preferences().autoBackupEnabled)
+        assertEquals("/backups", preferences().autoBackupFolder)
     }
 }

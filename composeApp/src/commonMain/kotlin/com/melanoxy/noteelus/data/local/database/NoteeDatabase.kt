@@ -22,7 +22,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         NoteEntity::class,
         DocumentFileEntity::class,
     ],
-    version = 4,
+    version = 5,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)

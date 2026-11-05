@@ -4,6 +4,12 @@ import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,5 +48,55 @@ class UserPreferencesRepositoryImp(
     override suspend fun setTextScale(scale: Float) {
         if (scale.isNaN()) return
         userPreferencesDao.update { it.copy(textScale = scale.coerceIn(TEXT_SCALE_RANGE)) }
+    }
+
+    override suspend fun setThemeMode(themeMode: ThemeMode) {
+        userPreferencesDao.update { it.copy(themeMode = themeMode) }
+    }
+
+    override suspend fun setDarkBackground(darkBackground: DarkBackground) {
+        userPreferencesDao.update { it.copy(darkBackground = darkBackground) }
+    }
+
+    override suspend fun setAccentColor(accentColor: AccentColor) {
+        userPreferencesDao.update { it.copy(accentColor = accentColor) }
+    }
+
+    override suspend fun setLanguage(language: AppLanguage) {
+        userPreferencesDao.update { it.copy(language = language) }
+    }
+
+    override suspend fun setTrashAutoEmpty(enabled: Boolean) {
+        userPreferencesDao.update { it.copy(trashAutoEmpty = enabled) }
+    }
+
+    override suspend fun setEditorFont(editorFont: EditorFont) {
+        userPreferencesDao.update { it.copy(editorFont = editorFont) }
+    }
+
+    override suspend fun setEditorLineSpacing(spacing: Float) {
+        if (spacing.isNaN()) return
+        userPreferencesDao.update { it.copy(editorLineSpacing = spacing.coerceIn(EDITOR_LINE_SPACING_RANGE)) }
+    }
+
+    override suspend fun setTypewriterMode(enabled: Boolean) {
+        userPreferencesDao.update { it.copy(typewriterMode = enabled) }
+    }
+
+    // Off forgets nothing: the folder stays for the next time the switch goes on
+    override suspend fun setAutoBackup(enabled: Boolean, folder: String?) {
+        userPreferencesDao.update { it.copy(autoBackupEnabled = enabled, autoBackupFolder = folder ?: it.autoBackupFolder) }
+    }
+
+    override suspend fun setLastAutoBackupMillis(millis: Long) {
+        userPreferencesDao.update { it.copy(lastAutoBackupMillis = millis) }
+    }
+
+    override suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean) {
+        userPreferencesDao.update { it.copy(explorerFavouritesOnly = favouritesOnly) }
+    }
+
+    override suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>) {
+        userPreferencesDao.update { it.copy(explorerOpenFolderIds = folderIds.sorted().joinToString(",")) }
     }
 }

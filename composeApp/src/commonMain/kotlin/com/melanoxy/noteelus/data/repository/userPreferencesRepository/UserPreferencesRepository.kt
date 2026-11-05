@@ -2,6 +2,11 @@ package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import kotlinx.coroutines.flow.Flow
 
 // The settings of this device. The database never leaves it, so none of them goes to Drive
@@ -15,4 +20,17 @@ interface UserPreferencesRepository {
     suspend fun setEditorStartInMinimalistMode(minimalist: Boolean)
     suspend fun setAlwaysOnTop(alwaysOnTop: Boolean)
     suspend fun setTextScale(scale: Float) // brought into TEXT_SCALE_RANGE, NaN is ignored
+    // Réglages version 2
+    suspend fun setThemeMode(themeMode: ThemeMode)
+    suspend fun setDarkBackground(darkBackground: DarkBackground)
+    suspend fun setAccentColor(accentColor: AccentColor)
+    suspend fun setLanguage(language: AppLanguage)
+    suspend fun setTrashAutoEmpty(enabled: Boolean)
+    suspend fun setEditorFont(editorFont: EditorFont)
+    suspend fun setEditorLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
+    suspend fun setTypewriterMode(enabled: Boolean)
+    suspend fun setAutoBackup(enabled: Boolean, folder: String?)
+    suspend fun setLastAutoBackupMillis(millis: Long)
+    suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean)
+    suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>)
 }

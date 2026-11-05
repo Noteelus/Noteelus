@@ -219,6 +219,7 @@
     <string name="settings_always_on_top">Toujours au premier plan</string>
     <string name="settings_section_notes_and_data">Notes et données</string>
     <string name="settings_trash_title">Corbeille</string>
+    <string name="settings_trash_auto_empty">Vider automatiquement après 30 jours</string>
     <string name="settings_trash_restore">Restaurer</string>
     <string name="settings_trash_delete_forever">Supprimer définitivement</string>
     <string name="settings_trash_empty">Vider la corbeille</string>

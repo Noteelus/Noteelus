@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
@@ -44,6 +45,7 @@ interface NoteRepository {
     // Back where it was, with its folder if that was deleted too. false for a note no longer there
     suspend fun restoreNote(noteId: Long): Boolean
     suspend fun deleteNoteForever(noteId: Long) // a note of the Corbeille only, its row goes
+    suspend fun emptyTrashDeletedBefore(cutoff: Instant) // the Corbeille's automatic emptying
     suspend fun emptyTrash() // every note of the Corbeille, then every folder deleted left empty
     // ---- EXPORT ----
     // Tout exporter: every folder as a folder of the zip, one « <titre>.md » per note, the open

@@ -226,6 +226,7 @@
     <string name="settings_always_on_top">Always on top</string>
     <string name="settings_section_notes_and_data">Notes and data</string>
     <string name="settings_trash_title">Trash</string>
+    <string name="settings_trash_auto_empty">Empty automatically after 30 days</string>
     <string name="settings_trash_restore">Restore</string>
     <string name="settings_trash_delete_forever">Delete forever</string>
     <string name="settings_trash_empty">Empty trash</string>
