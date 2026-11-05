@@ -6,6 +6,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.inter_bold
 import noteelus.composeapp.generated.resources.inter_light
@@ -65,11 +67,17 @@ fun Typography() = androidx.compose.material3.Typography(
 
 // ---- TEXT STYLE ----
 @Composable
-fun EditorStyle() = TextStyle(
+fun EditorStyle(
+    font: EditorFont = EditorFont.Mono,
+    lineSpacing: Float = EDITOR_LINE_SPACING_DEFAULT,
+) = TextStyle(
     fontSize = DefaultTextSize,
-    fontFamily =  EditorFontFamily(),//FontFamily.Monospace,
+    fontFamily = when (font) {
+        EditorFont.Mono -> EditorFontFamily()
+        EditorFont.Inter -> NoteeFontFamily()
+    },
     fontWeight = FontWeight.SemiBold,
-    lineHeight = DefaultTextSize * 1.2,
+    lineHeight = DefaultTextSize * 1.2 * lineSpacing,
     lineHeightStyle = LineHeightStyle(
         alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None
     )

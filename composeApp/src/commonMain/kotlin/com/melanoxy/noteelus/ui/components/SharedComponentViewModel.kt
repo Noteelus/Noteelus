@@ -264,8 +264,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         )
 
 
-    // The explorer's favourites filter, kept while the app runs, the phone's drawer closing included
-    private val favouritesOnlyMutableStateFlow = MutableStateFlow(false)
+    // The explorer's favourites filter, backed by the stored preference
+    val favouritesOnlyStateFlow: StateFlow<Boolean> =
+        userPreferencesRepository.userPreferencesFlow
+            .map { it.explorerFavouritesOnly }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = false
+            )
 
     val isOpenNoteFavoriteStateFlow: StateFlow<Boolean> =
         combine(
@@ -353,8 +361,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             onActionClick = ::onActionClick,
             explorerEventSharedFlow = explorerEventSharedFlow,
             explorerElementsStateFlow = explorerElementsStateFlow,
-            favouritesOnlyStateFlow = favouritesOnlyMutableStateFlow,
-            onToggleFavouritesOnly = { favouritesOnlyMutableStateFlow.value = !favouritesOnlyMutableStateFlow.value },
+            favouritesOnlyStateFlow = favouritesOnlyStateFlow,
+            onToggleFavouritesOnly = {
+                viewModelScope.launch {
+                    userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
+                }
+            },
         )
 
     fun onActionClick(actionBarAction: ActionBarAction) {

@@ -257,6 +257,7 @@ fun ExplorerContent(
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
     var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<Long>?>(null) }
+    var hasRestoredOpenFolders by remember { mutableStateOf(false) }
     val displayedFolders = remember(explorerElements, searchQuery, favouritesOnly) {
         filterExplorerFolders(
             if (favouritesOnly) favouriteExplorerFolders(explorerElements) else explorerElements,
@@ -280,22 +281,70 @@ fun ExplorerContent(
                 .toSet()
         }
     }
-    LaunchedEffect(isFiltered, displayedFolders) {
-        if (isFiltered) {
-            explorerTree.expandUntil(0)
-        } else if (expandedFoldersBeforeSearch != null) {
-            val toExpand = expandedFoldersBeforeSearch!!
-            expandedFoldersBeforeSearch = null
-            explorerTree.nodes
-                .filterIsInstance<BranchNode<ExplorerElement>>()
-                .filter { it.content is FolderElement }
-                .forEach { node ->
+    LaunchedEffect(isFiltered, displayedFolders, userPreferences) {
+        val prefs = userPreferences ?: return@LaunchedEffect
+        val currentFolderNodes = explorerTree.nodes
+            .filterIsInstance<BranchNode<ExplorerElement>>()
+            .filter { it.content is FolderElement }
+
+        if (!hasRestoredOpenFolders) {
+            val canRestore = currentFolderNodes.isNotEmpty() || (isFiltered && explorerElements.isNotEmpty())
+            if (canRestore) {
+                val existingFolderIds = explorerElements.map { it.id }.toSet()
+                val validStoredIds = prefs.explorerOpenFolderIds
+                    .split(",")
+                    .mapNotNull { it.trim().toLongOrNull() }
+                    .filter { it in existingFolderIds }
+                    .toSet()
+
+                if (isFiltered) {
+                    expandedFoldersBeforeSearch = validStoredIds
+                    explorerTree.expandUntil(0)
+                } else {
+                    currentFolderNodes.forEach { node ->
+                        if (node.content.id in validStoredIds) {
+                            explorerTree.expandNode(node)
+                        } else {
+                            explorerTree.collapseNode(node)
+                        }
+                    }
+                }
+                hasRestoredOpenFolders = true
+            }
+        } else {
+            if (isFiltered) {
+                explorerTree.expandUntil(0)
+            } else if (expandedFoldersBeforeSearch != null) {
+                val toExpand = expandedFoldersBeforeSearch!!
+                expandedFoldersBeforeSearch = null
+                currentFolderNodes.forEach { node ->
                     if (node.content.id in toExpand) {
                         explorerTree.expandNode(node)
                     } else {
                         explorerTree.collapseNode(node)
                     }
                 }
+            }
+        }
+    }
+
+    // Write open folders to preferences whenever the user opens or closes a folder, but only while no filter is on
+    LaunchedEffect(hasRestoredOpenFolders, isFiltered) {
+        if (!hasRestoredOpenFolders || isFiltered) return@LaunchedEffect
+        var previousOpenIds: Set<Long>? = null
+        snapshotFlow {
+            explorerTree.nodes
+                .filterIsInstance<BranchNode<ExplorerElement>>()
+                .filter { it.content is FolderElement && it.isExpanded }
+                .map { it.content.id }
+                .toSet()
+        }.collect { openIds ->
+            if (previousOpenIds == null) {
+                previousOpenIds = openIds
+            } else if (openIds != previousOpenIds) {
+                previousOpenIds = openIds
+                userPreferencesRepository.setExplorerOpenFolderIds(openIds)
+            }
         }
     }
 
