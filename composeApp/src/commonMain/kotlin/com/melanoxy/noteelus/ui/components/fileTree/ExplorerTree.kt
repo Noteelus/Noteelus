@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -15,14 +16,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.components.fileTree.node.NodeComponent
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
@@ -38,7 +38,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 
 // showDates: sorted by Date, the rows take the list's width so the dates make a column
 @Composable
@@ -49,8 +48,10 @@ fun ExplorerBonsaiStyle(showDates: Boolean = false): BonsaiStyle<ExplorerElement
     /* nodeNameTextStyle = BonsaiStyle.DefaultNodeTextStyle.copy(
          fontFamily = FontFamily.Monospace
      )*/
-    nodeSelectedBackgroundColor = SteelBlueColor.copy(alpha = 0.8f),
+    nodeSelectedBackgroundColor = Notee.colors.selectionRowBg,
     nodeIconSize = SmallIconSize,
+    // The caret is an image with no tint of its own: black in light, as before
+    toggleIconColorFilter = ColorFilter.tint(Notee.colors.textDefault),
     // A favourite note shows the filled ribbon in place of the note icon
     nodeCollapsedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = false)) },
     nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
@@ -114,12 +115,12 @@ private fun BonsaiScope<ExplorerElement>.NameWithDate(node: Node<ExplorerElement
         )
         Box(
             Modifier.padding(horizontal = 8.dp).width(2.dp).height(12.dp)
-                .background(TitaniumGrayColor.copy(alpha = 0.2f))
+                .background(Notee.colors.divider)
         )
         Text(
             text = remember(created) { explorerDateLabel(created) },
             style = ExplorerDateStyle,
-            color = StormGrayColor.copy(alpha = 0.7f),
+            color = Notee.colors.icon.copy(alpha = 0.7f),
             maxLines = 1,
             textAlign = TextAlign.End,
             modifier = Modifier.width(dateWidth),

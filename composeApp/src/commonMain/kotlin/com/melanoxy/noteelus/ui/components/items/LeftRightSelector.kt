@@ -26,15 +26,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.clickable
-import com.melanoxy.noteelus.ui.theme.AshGrayColor
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
 enum class LeftRightSide {
@@ -68,10 +63,10 @@ fun LeftRightSelector(
     val isLeftLit = litSide == LeftRightSide.Left
     val isRightLit = litSide == LeftRightSide.Right
 
-    val leftBg = if (isLeftLit) SnowWhiteColor else backgroundColor
-    val rightBg = if (isRightLit) SnowWhiteColor else backgroundColor
-    val leftContentColor = if (isLeftLit) CoralOrangeColor else MaterialTheme.colorScheme.inversePrimary
-    val rightContentColor = if (isRightLit) CoralOrangeColor else MaterialTheme.colorScheme.inversePrimary
+    val leftBg = if (isLeftLit) Notee.colors.selectedBg else backgroundColor
+    val rightBg = if (isRightLit) Notee.colors.selectedBg else backgroundColor
+    val leftContentColor = if (isLeftLit) Notee.colors.accent else MaterialTheme.colorScheme.inversePrimary
+    val rightContentColor = if (isRightLit) Notee.colors.accent else MaterialTheme.colorScheme.inversePrimary
 
     Row(
         modifier = modifier,
@@ -171,7 +166,7 @@ fun LeftRightSelector(
                     .fillMaxHeight()
                     .clip(endShape)
                     .border(width = 1.dp, color = MaterialTheme.colorScheme.surfaceTint, shape = endShape)
-                    .background(if (isEndLit) SnowWhiteColor else backgroundColor)
+                    .background(if (isEndLit) Notee.colors.selectedBg else backgroundColor)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .semantics { selected = isEndLit }
                     .clickable(
@@ -184,7 +179,7 @@ fun LeftRightSelector(
                 Icon(
                     imageVector = if (isEndLit) endLitIcon ?: endIcon else endIcon,
                     contentDescription = endLabel,
-                    tint = if (isEndLit) CoralOrangeColor else MaterialTheme.colorScheme.inversePrimary,
+                    tint = if (isEndLit) Notee.colors.accent else MaterialTheme.colorScheme.inversePrimary,
                     modifier = Modifier.size(14.dp),
                 )
             }

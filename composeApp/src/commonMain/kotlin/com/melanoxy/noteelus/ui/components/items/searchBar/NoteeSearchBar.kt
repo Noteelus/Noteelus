@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,8 +48,8 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.IconSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
@@ -169,7 +170,8 @@ fun NoteeSearchBar(
                         }
                     },
                 singleLine = true,
-                textStyle = EditorStyle(),
+                textStyle = EditorStyle().copy(color = Notee.colors.textDefault),
+                cursorBrush = SolidColor(Notee.colors.textDefault),
                 interactionSource = interactionSource,
                 decorationBox = { innerTextField ->
 
@@ -201,7 +203,7 @@ fun NoteeSearchBar(
             trailingHint?.let {
                 Text(
                     text = it.value,
-                    color = SteelBlueColor,
+                    color = Notee.colors.link,
                     style = EditorStyle(),
                     fontSize = DefaultTextSize * 0.8f
                 )
