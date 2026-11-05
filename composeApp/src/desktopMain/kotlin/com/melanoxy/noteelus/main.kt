@@ -1,5 +1,14 @@
 package com.melanoxy.noteelus
 
+import java.awt.Desktop
+import org.koin.mp.KoinPlatform
+import kotlinx.coroutines.flow.map
+import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -24,9 +33,23 @@ fun main() {
 
         initKoin()
 
+        val koin = KoinPlatform.getKoin()
+        // The pin and Réglages keep the window above the others; the setting stays on this device
+        val alwaysOnTop by remember {
+            koin.get<UserPreferencesRepository>().userPreferencesFlow.map { it.noteeIsAlwaysOnTop }
+        }.collectAsState(initial = false)
+
+        // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does
+        LaunchedEffect(Unit) {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
+                Desktop.getDesktop().setPreferencesHandler { koin.get<NoteeManager>().requestSettings() }
+            }
+        }
+
         Window(
             onCloseRequest = { closeWindow(saveOnExit) },
             title = "Noteelus",
+            alwaysOnTop = alwaysOnTop,
         ) {
             val windowState = rememberWindowState()
 

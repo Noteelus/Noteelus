@@ -1,5 +1,19 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import noteelus.composeapp.generated.resources.window_always_on_top
+import noteelus.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import com.melanoxy.noteelus.ui.theme.StormGrayColor
+import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,6 +140,20 @@ fun CompositionScreen(
                 horizontalArrangement = Arrangement.End
 
             ) {
+
+                // The pin keeps the Mac window above the others, lit while it does
+                val isAlwaysOnTop by compositionUiState.isAlwaysOnTopStateFlow.collectAsState()
+                val pinLabel = stringResource(Res.string.window_always_on_top)
+                NoteeTooltip(labelResourceId = Res.string.window_always_on_top) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Pin,
+                        contentDescription = pinLabel,
+                        tint = if (isAlwaysOnTop) CoralOrangeColor else StormGrayColor.copy(alpha = 0.45f),
+                        modifier = Modifier.size(SmallIconSize * 0.6f)
+                            .semantics { selected = isAlwaysOnTop }
+                            .clickable { compositionUiState.onToggleAlwaysOnTop() }
+                    )
+                }
 
                 TrafficLightControls(
                     modifier = Modifier,

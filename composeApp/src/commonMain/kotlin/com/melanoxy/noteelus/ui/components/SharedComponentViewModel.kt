@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
@@ -168,6 +172,18 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         isSettingsOpenMutableStateFlow.value = false
     }
 
+    init {
+        viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+    }
+
+    // The open note's words, characters and lines, counted off the main thread for the Mac's footer
+    private val noteCountsStateFlow = noteEditorSession.editorStateFlow
+        .map { it.textFieldValue.text }
+        .distinctUntilChanged()
+        .map { noteCountsOf(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteCounts(0, 0, 0))
+
     //handle event for this screen
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
     private val twoPaneLayoutEventSharedFlow = _twoPaneLayoutEventMutableSharedFlow.asSharedFlow()
@@ -187,7 +203,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,
-        twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow
+        twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
+        noteCountsStateFlow = noteCountsStateFlow,
     )
 
 

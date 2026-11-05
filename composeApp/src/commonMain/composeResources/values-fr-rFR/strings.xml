@@ -237,4 +237,10 @@
     <string name="settings_shortcut_replace">Remplacer</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_contact_support">Contacter le support</string>
+
+<!-- DESKTOP FOOTER AND PIN -->
+    <plurals name="footer_words"><item quantity="one">%1$d mot</item><item quantity="other">%1$d mots</item></plurals>
+    <plurals name="footer_characters"><item quantity="one">%1$d caractère</item><item quantity="other">%1$d caractères</item></plurals>
+    <plurals name="footer_lines"><item quantity="one">%1$d ligne</item><item quantity="other">%1$d lignes</item></plurals>
+    <string name="window_always_on_top">Garder au-dessus des autres fenêtres</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.compose.material3.SnackbarHostState
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -16,6 +19,9 @@ interface NoteeManager {
     val eventFlow: Flow<NoteeEvent>
     val userPreferencesStateFlow: StateFlow<UserPreferencesEntity>
     fun toggleIsOnMinimalistVersion()
+    // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
+    val settingsRequestedSharedFlow: SharedFlow<Unit>
+    fun requestSettings()
     fun toggleIsCompositionScreenMaximized()
     fun toggleIsSecondScreenToFold()
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
@@ -38,6 +44,12 @@ interface NoteeManager {
 }
 
 class NoteeManagerImpl : NoteeManager {
+
+    private val settingsRequestedMutableSharedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val settingsRequestedSharedFlow = settingsRequestedMutableSharedFlow.asSharedFlow()
+    override fun requestSettings() {
+        settingsRequestedMutableSharedFlow.tryEmit(Unit)
+    }
 
     // ---- PRIVATE MEMBERS ----
 
