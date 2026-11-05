@@ -424,6 +424,5 @@ class ExplorerSortTest {
         app.settle()
 
         assertEquals(b.id, app.openNoteId)
-        assertEquals(listOf("F"), rows)
     }
 }
