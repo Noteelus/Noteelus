@@ -403,6 +403,8 @@ class ExplorerSortTest {
         app.waitUntil("x is open") { app.openNoteId == x.id }
 
         clickNom()
+        // Nom is saved in the background: the folder reads the order when it is clicked
+        app.waitUntil("Nom is saved") { sortMode() == SortMode.Name }
         clickRow("F2")
 
         app.waitUntil("a, the first by name, is open") { app.openNoteId == a.id }
