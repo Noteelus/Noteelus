@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 
 @Composable
 fun NoteeDivider(
@@ -17,7 +17,7 @@ fun NoteeDivider(
     HorizontalDivider(
         modifier = modifier.fillMaxWidth().padding(BigPadding),
         thickness = 2.dp,
-        color = SteamyGrayColor
+        color = Notee.colors.borderSoft
     )
 
 }

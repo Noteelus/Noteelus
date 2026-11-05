@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
@@ -79,7 +80,9 @@ fun NoteeGraph(
             )
         }
 
-        if(noteeGraphUiState.graphItems.isNotEmpty())
+        if(noteeGraphUiState.graphItems.isNotEmpty()) {
+            val gridColor = Notee.colors.chartGrid
+            val labelColor = Notee.colors.chartLabel
             Canvas(
                 // A label too wide for its room is cut at the edge of the graph
                 modifier = Modifier.fillMaxWidth()
@@ -160,7 +163,9 @@ fun NoteeGraph(
                     xLabelEvery = xLabelEvery,
                     textMeasurer = textMeasurer,
                     xLabels = xLabels,
-                    yUnitLabel = yUnitLabel
+                    yUnitLabel = yUnitLabel,
+                    gridColor = gridColor,
+                    labelColor = labelColor
                 )
 
                 // Draw data lines with adjusted padding
@@ -185,6 +190,7 @@ fun NoteeGraph(
                     }
                 }
             }
+        }
 
         // Legend
         Row(
@@ -232,10 +238,10 @@ private fun DrawScope.drawGridLines(
     xLabelEvery: Int,
     textMeasurer: TextMeasurer,
     xLabels: List<String>,
-    yUnitLabel: String
+    yUnitLabel: String,
+    gridColor: Color,
+    labelColor: Color,
 ) {
-    val gridColor = Color.LightGray
-
     // Vertical grid lines
     xAxis.ticks.forEachIndexed { index, x ->
         val xPos = (leftPadding + (x - xAxis.start) * xScale).toFloat()
@@ -255,7 +261,7 @@ private fun DrawScope.drawGridLines(
         )
         drawText(
             textLayoutResult = xLabel,
-            color = Color.Black,
+            color = labelColor,
             topLeft = Offset(
                 xPos - xLabel.size.width / 2,
                 canvasHeight - bottomPadding + 10
@@ -284,7 +290,7 @@ private fun DrawScope.drawGridLines(
         )
         drawText(
             textLayoutResult = yLabel,
-            color = Color.Black,
+            color = labelColor,
             topLeft = Offset(
                 leftPadding - yLabel.size.width - basePadding/2,
                 yPos - yLabel.size.height / 2

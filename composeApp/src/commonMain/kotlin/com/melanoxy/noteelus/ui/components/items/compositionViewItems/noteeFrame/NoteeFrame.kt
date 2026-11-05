@@ -14,10 +14,9 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,14 +33,14 @@ fun NoteeFrame(
 
     Column(
         modifier = modifier.fillMaxWidth()
-            .border(1.dp, SteamyGrayColor, RoundedCornerShape(CornerShapeInSize))
+            .border(1.dp, Notee.colors.borderSoft, RoundedCornerShape(CornerShapeInSize))
             .padding(MediumPadding)
     ) {
 
         Text(
             text = name,
             style = EditorStyle().copy(
-                color = RavenBlackColor.copy(alpha = 0.6f),
+                color = Notee.colors.textFaded,
                 fontSize = SmallTextSize,
                 fontWeight = FontWeight.Normal
             )
@@ -50,7 +49,7 @@ fun NoteeFrame(
         if (hint != null) Text(
             text = stringResource(hint, *hintArgs.toTypedArray()),
             style = NoteeStyle().copy(
-                color = RavenBlackColor.copy(alpha = 0.6f),
+                color = Notee.colors.textFaded,
                 fontSize = SmallTextSize,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.Normal
