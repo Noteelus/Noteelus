@@ -21,6 +21,9 @@ import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
+import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -59,18 +62,22 @@ fun main() {
             }
         }
 
+        // Hoisted so the Mac's band can tell when the window is in full screen
+        val windowState = rememberWindowState()
+
         Window(
             onCloseRequest = { closeWindow(saveOnExit) },
             title = "Noteelus",
+            state = windowState,
             alwaysOnTop = alwaysOnTop,
         ) {
-            val windowState = rememberWindowState()
             val scope = rememberCoroutineScope()
             val app = @Composable {
                 App(
                     appConfiguration = AppConfiguration(
-                        screenWidthInDp = windowState.size.width,
-                        screenHeightInDp = windowState.size.height,
+                        // Dialogs are sized on the first window, 800 by 600, whatever its size now
+                        screenWidthInDp = 800.dp,
+                        screenHeightInDp = 600.dp,
                         platformSettings = FileKitPlatformSettings(this.window),
                     )
                 )
@@ -78,17 +85,20 @@ fun main() {
 
             if (isMac()) {
                 // The app draws under the Mac's title bar, which keeps its three buttons, and the pin
-                // sits at its right end
+                // sits at its right end. In full screen macOS hides the bar, and the band goes too
                 remember { window.drawUnderTheMacTitleBar() }
+                val isFullScreen = windowState.placement == WindowPlacement.Fullscreen
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().padding(top = MacTitleBarHeight)) { app() }
-                    NoteeTheme {
-                        MacTitleBar(
-                            isAlwaysOnTop = alwaysOnTop,
-                            onTogglePin = {
-                                scope.launch { koin.get<UserPreferencesRepository>().setAlwaysOnTop(!alwaysOnTop) }
-                            },
-                        )
+                    Box(Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else MacTitleBarHeight)) { app() }
+                    if (!isFullScreen) {
+                        NoteeTheme {
+                            MacTitleBar(
+                                isAlwaysOnTop = alwaysOnTop,
+                                onTogglePin = {
+                                    scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                },
+                            )
+                        }
                     }
                 }
             } else {
