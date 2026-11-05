@@ -77,6 +77,7 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -342,11 +343,11 @@ fun ExplorerContent(
     )
 
     if (platformIsDesktop())
-    // A light hairline between the tools and the tree: the owner found the full-strength line too heavy
+    // The same line as the one beside the Mac bar's icons, the owner's reference
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(DefaultPadding),
-        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-        thickness = 1.dp
+        color = TitaniumGrayColor.copy(alpha = 0.2f),
+        thickness = 2.dp
     )
 
     Box(
