@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -180,11 +181,11 @@ fun DesktopActionBar(
 
                 }
 
-                // The same light hairline as under the explorer's tools, kept close to the icons
+                // The owner's reference line: the explorer's divider takes the same style
                 if (isToggled) VerticalDivider(
-                    modifier = Modifier.fillMaxHeight().padding(start = DefaultPadding, end = SmallPadding),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-                    thickness = 1.dp
+                    modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
+                    color = TitaniumGrayColor.copy(alpha = 0.2f),
+                    thickness = 2.dp
                 )
 
 
