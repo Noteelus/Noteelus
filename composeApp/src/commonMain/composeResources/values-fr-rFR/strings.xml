@@ -280,4 +280,5 @@
     <string name="settings_auto_backup_where_ios">Dans Fichiers › Sur mon iPhone › Noteelus › Sauvegardes</string>
     <string name="settings_auto_backup_where_android">Dans Documents/Noteelus</string>
     <string name="settings_auto_backup_last">Dernière : %1$s</string>
+    <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
 </resources>
