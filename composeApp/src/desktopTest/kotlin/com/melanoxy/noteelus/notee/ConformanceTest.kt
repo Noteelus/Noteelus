@@ -49,6 +49,9 @@ private const val UNKNOWN_COMPONENT = "composant Notee inconnu (version plus ré
 private const val NEWER_VERSION = "Cette note utilise une version plus récente de Noteelus"
 private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 
+// How many times a timing test measures a ratio at most while it runs over
+private const val MAX_MEASURES = 5
+
 // The conformance tests of Notee 1: docs/notee1/conformance-v1.txt, one test per line, as section
 // 13 of docs/notee1/notee-syntax-v1.md lists them. A copy of the file is in the resources of the
 // tests, and line N of it is test N.
@@ -680,9 +683,19 @@ class ConformanceTest {
         val ratios = patterns.associateWith { pattern ->
             val shortText = pattern.repeat(count)
             val longText = pattern.repeat(count * times)
-            // Measured once more when it runs over: another program on the computer can slow one
-            // measure down, not two, while a parser that is not linear runs over by far each time
-            ratioOf(shortText, longText, work).takeIf { it < under } ?: ratioOf(shortText, longText, work)
+            // Measured again while it runs over, MAX_MEASURES times in all at most, after a pause
+            // each time. Another program on the computer can slow the runs of the long text down
+            // for a second or two, and a pattern whose short text takes 0.1 ms has no room for that:
+            // the parser, linear, measures 3.6 to 4.6 times as long on its own. A parser that is not
+            // linear runs over by far every time: without the cap of 8 containers, 19 to 26 times
+            var ratio = ratioOf(shortText, longText, work)
+            var measures = 1
+            while (ratio >= under && measures < MAX_MEASURES) {
+                Thread.sleep(300)
+                ratio = minOf(ratio, ratioOf(shortText, longText, work))
+                measures++
+            }
+            ratio
         }
         val shown = ratios.entries.joinToString { (pattern, ratio) -> "'${pattern.shown()}' ${"%.2f".format(Locale.ROOT, ratio)}" }
         println("Test $case: $times times as long takes $shown times as long")
