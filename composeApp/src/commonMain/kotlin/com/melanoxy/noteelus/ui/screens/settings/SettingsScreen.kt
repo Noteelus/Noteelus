@@ -112,7 +112,6 @@ import noteelus.composeapp.generated.resources.settings_editor_sample
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
-import noteelus.composeapp.generated.resources.settings_sample_text
 import noteelus.composeapp.generated.resources.settings_section_about
 import noteelus.composeapp.generated.resources.settings_section_editor
 import noteelus.composeapp.generated.resources.settings_section_general
@@ -202,7 +201,7 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = BigPadding, vertical = SmallPadding),
+                    .padding(horizontal = BigPadding, vertical = MediumPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -236,8 +235,8 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = BigPadding, vertical = SmallPadding),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(BigPadding),
+                verticalArrangement = Arrangement.spacedBy(BigPadding)
             ) {
                 // 1. GÉNÉRAL
                 SectionHeader(stringResource(Res.string.settings_section_general))
@@ -410,8 +409,6 @@ fun SettingsScreen(
                         )
                     }
                 }
-
-
 
                 // 3. FENÊTRE (Mac only)
                 if (isMac) {

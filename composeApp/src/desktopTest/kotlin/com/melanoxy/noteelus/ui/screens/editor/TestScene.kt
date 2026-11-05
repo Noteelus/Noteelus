@@ -37,6 +37,9 @@ import java.awt.event.KeyEvent as AwtKeyEvent
 private const val LONG_PRESS_MILLIS = 800L
 
 // Real composition and real input events, on the main thread like a window, without a window
+// The size of every test scene, in pixels at density 1
+private const val SCENE_HEIGHT = 600f
+
 class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
     private lateinit var scene: ImageComposeScene
@@ -167,6 +170,45 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             while (node != null && SemanticsActions.ScrollBy !in node.config) node = node.parent
             val scroll = checkNotNull(node?.config?.get(SemanticsActions.ScrollBy)?.action) { "Nothing there scrolls" }
             scroll(0f, y)
+        }
+    }
+
+    // Scrolls the nearest scrolling parent just enough to bring the first match fully on the scene,
+    // as a user would before clicking it. Nothing moves if it is already there or nothing scrolls
+    fun scrollIntoView(matches: (SemanticsNode) -> Boolean) {
+        repeat(20) {
+            var delta = 0f
+            var scroll: ((Float, Float) -> Boolean)? = null
+            SwingUtilities.invokeAndWait {
+                val target = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.unmergedRootSemanticsNode, matches) }
+                    ?: error("Nothing on the screen matches")
+                // Unclipped: a node below the scroller's edge is clipped flat against it otherwise
+                val bounds = Rect(target.positionInRoot, target.size.toSize())
+                delta = when {
+                    bounds.top < 0f -> bounds.top - 16f
+                    bounds.bottom > SCENE_HEIGHT -> bounds.bottom - SCENE_HEIGHT + 16f
+                    else -> 0f
+                }
+                var node: SemanticsNode? = target
+                while (node != null && SemanticsActions.ScrollBy !in node.config) node = node.parent
+                scroll = node?.config?.get(SemanticsActions.ScrollBy)?.action
+            }
+            if (delta == 0f || scroll == null) return
+            SwingUtilities.invokeAndWait { scroll!!(0f, delta) }
+            // The scroll is animated and the clock stands still. The animation starts at the first
+            // frame it meets, so let one frame pass, then move the clock past its end
+            Thread.sleep(150)
+            clockMillis += 5_000
+            Thread.sleep(250)
+        }
+    }
+
+    // Moves the first slider that matches to a value, as a drag of its thumb would
+    fun setProgress(matches: (SemanticsNode) -> Boolean, value: Float) {
+        SwingUtilities.invokeAndWait {
+            val node = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.unmergedRootSemanticsNode, matches) }
+            val setProgress = checkNotNull(node?.config?.getOrNull(SemanticsActions.SetProgress)?.action) { "Nothing there is a slider" }
+            setProgress(value)
         }
     }
 
