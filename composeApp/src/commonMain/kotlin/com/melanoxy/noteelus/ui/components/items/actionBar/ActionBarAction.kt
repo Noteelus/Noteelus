@@ -20,6 +20,8 @@ sealed class ActionBarAction {
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
+    object MoveExplorerSelectedItemUp : ActionBarAction()
+    object MoveExplorerSelectedItemDown : ActionBarAction()
     object FocusSelectedExplorerElementOnExplorer : ActionBarAction()
     object ExpandAllExplorerItems : ActionBarAction()
     object CollapseAllExplorerItems : ActionBarAction()

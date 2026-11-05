@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -47,6 +49,8 @@ class NoteEditorSession(
     private val scope: CoroutineScope, // must outlive the ViewModels
     debounceMillis: Long,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic, // tells keys close together
+    // The explorer's order on this device, which picks the note a folder opens on
+    private val sortMode: suspend () -> SortMode = { SortMode.Manual },
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -202,7 +206,7 @@ class NoteEditorSession(
     suspend fun selectFolder(folderId: Long) {
         inOrder {
             if (folderId != editorStateFlow.value.folderId) {
-                save(swapTo(folderId, notesOf(folderId).firstOrNull()))
+                save(swapTo(folderId, notesOf(folderId).inExplorerOrder(sortMode()).firstOrNull()))
             }
         }
     }

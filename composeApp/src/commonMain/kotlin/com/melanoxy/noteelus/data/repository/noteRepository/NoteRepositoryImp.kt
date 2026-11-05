@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
@@ -77,6 +78,7 @@ class NoteRepositoryImp(
         folderDao = folderDao,
         scope = applicationScope,
         debounceMillis = autosaveDebounceMillis,
+        sortMode = { explorerOrderDao.sortMode() ?: SortMode.Manual },
         highlight = { noteContent ->
             parseCodeAsAnnotatedString(
                 parser = editorParser,

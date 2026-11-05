@@ -8,10 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeEditorHint
@@ -170,6 +172,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val navigator: Navigator by inject()
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val documentFileRepository : DocumentFileRepository by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
@@ -192,12 +195,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
-        noteEditorSession.editorStateFlow
-            .map { it.folderId }
-            .distinctUntilChanged()
-            .flatMapLatest { folderId ->
+        combine(
+            noteEditorSession.editorStateFlow.map { it.folderId }.distinctUntilChanged(),
+            userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
+        ) { folderId, sortMode -> folderId to sortMode }
+            .flatMapLatest { (folderId, sortMode) ->
                 if (folderId != null) {
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
+                        .map { it.inExplorerOrder(sortMode) }
                         .distinctUntilChanged { old, new ->
                             if (old.size != new.size) return@distinctUntilChanged false
 
