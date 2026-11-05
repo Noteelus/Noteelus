@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.noteeTab
 
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -59,7 +60,8 @@ fun NoteeTabContent(
                         modifier = Modifier
                             .wrapContentSize()
                             .padding(bottom = SmallPadding)
-                            .padding(horizontal = DefaultPadding),
+                            // Room around the title: the Mac has width to spare, the phone keeps it tight
+                            .padding(horizontal = if (platformIsDesktop()) 12.dp else DefaultPadding),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (noteTabStateItem.isFavorite) {
