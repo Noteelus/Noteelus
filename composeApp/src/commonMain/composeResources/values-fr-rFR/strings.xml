@@ -246,4 +246,9 @@
     <plurals name="footer_characters"><item quantity="one">%1$d caractère</item><item quantity="other">%1$d caractères</item></plurals>
     <plurals name="footer_lines"><item quantity="one">%1$d ligne</item><item quantity="other">%1$d lignes</item></plurals>
     <string name="window_always_on_top">Garder au-dessus des autres fenêtres</string>
+
+    <!-- RÉGLAGES V2: ÉDITEUR -->
+    <string name="settings_editor_font">Police de l'éditeur</string>
+    <string name="settings_editor_line_spacing">Interligne</string>
+    <string name="settings_editor_sample">Première ligne d'exemple\nDeuxième ligne d'exemple</string>
 </resources>
