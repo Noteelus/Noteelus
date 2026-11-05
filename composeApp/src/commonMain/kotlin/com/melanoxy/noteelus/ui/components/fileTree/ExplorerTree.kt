@@ -1,15 +1,21 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.fileTree.node.Branch
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
+import com.melanoxy.noteelus.ui.components.fileTree.node.DefaultNodeName
 import com.melanoxy.noteelus.ui.components.fileTree.node.Leaf
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.fileTree.tree.TreeScope
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
@@ -76,7 +82,20 @@ private fun TreeScope.LeafNode(
     key(explorerElement.id) {  // Add a key for stable identity
         Leaf(
             content = explorerElement,
-            name = explorerElement.name
+            name = explorerElement.name,
+            customName = { node ->
+                DefaultNodeName(node)
+                val note = node.content as? NoteElement
+                if (note?.isFavorite == true) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Bookmark,
+                        contentDescription = "Bookmark",
+                        modifier = Modifier
+                            .size(12.dp)
+                            .padding(start = 2.dp)
+                    )
+                }
+            }
         )
     }
 }

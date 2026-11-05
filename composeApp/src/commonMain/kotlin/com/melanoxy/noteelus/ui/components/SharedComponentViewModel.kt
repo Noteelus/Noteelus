@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -63,6 +64,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -77,6 +79,7 @@ import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
 import noteelus.composeapp.generated.resources.action_item_bookmark_note_short
+import noteelus.composeapp.generated.resources.snackbar_open_note_to_bookmark
 import noteelus.composeapp.generated.resources.action_item_download_folder
 import noteelus.composeapp.generated.resources.action_item_download_folder_short
 import noteelus.composeapp.generated.resources.action_item_download_note
@@ -207,6 +210,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                                         name = it.title,
                                         folderEntity = folderEntity,
                                         noteEntity = it,
+                                        isFavorite = it.isFavorite,
                                     )
                                 },
                                 folderEntity = folderEntity
@@ -221,75 +225,93 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         )
 
 
-    val actionBarUiState = ActionBarUiState(
-        actionStateItems = actionStateItems(::onActionClick),
-        explorerToolItem = listOf(
-            ToolbarItem(
-                icon = ActionbarIconPack.FolderPlus,
-                labelResourceId = Res.string.explorer_tool_new_folder,
-                action = { onActionClick(ActionBarAction.CreateNewFolder) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Files,
-                labelResourceId = Res.string.explorer_tool_copy,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Cut,
-                labelResourceId = Res.string.explorer_tool_cut,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ClipboardPaste,
-                labelResourceId = Res.string.explorer_tool_paste,
-                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                isSpacer = true,
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Pencil,
-                labelResourceId = Res.string.explorer_tool_rename,
-                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Trash,
-                labelResourceId = Res.string.explorer_tool_delete,
-                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveUp,
-                labelResourceId = Res.string.explorer_tool_move_up,
-                action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemUp) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveDown,
-                labelResourceId = Res.string.explorer_tool_move_down,
-                action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemDown) }
-            ),
-            ToolbarItem(
-                isSpacer = true,
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Focus2,
-                labelResourceId = Res.string.explorer_tool_show_open_note,
-                action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Selector,
-                labelResourceId = Res.string.explorer_tool_expand_all,
-                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.SelectorInverted,
-                labelResourceId = Res.string.explorer_tool_collapse_all,
-                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
-            )
+    val isOpenNoteFavoriteStateFlow: StateFlow<Boolean> =
+        combine(
+            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+            noteRepository.getFavoriteNotesFlow()
+        ) { openNoteId, favorites ->
+            openNoteId != null && favorites.any { it.id == openNoteId }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
+    private val explorerToolItems = listOf(
+        ToolbarItem(
+            icon = ActionbarIconPack.FolderPlus,
+            labelResourceId = Res.string.explorer_tool_new_folder,
+            action = { onActionClick(ActionBarAction.CreateNewFolder) }
         ),
-        onActionClick = ::onActionClick,
-        explorerEventSharedFlow = explorerEventSharedFlow,
-        explorerElementsStateFlow = explorerElementsStateFlow
+        ToolbarItem(
+            icon = ActionbarIconPack.Files,
+            labelResourceId = Res.string.explorer_tool_copy,
+            action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Cut,
+            labelResourceId = Res.string.explorer_tool_cut,
+            action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ClipboardPaste,
+            labelResourceId = Res.string.explorer_tool_paste,
+            action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            isSpacer = true,
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Pencil,
+            labelResourceId = Res.string.explorer_tool_rename,
+            action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Trash,
+            labelResourceId = Res.string.explorer_tool_delete,
+            action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ArrowMoveUp,
+            labelResourceId = Res.string.explorer_tool_move_up,
+            action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemUp) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ArrowMoveDown,
+            labelResourceId = Res.string.explorer_tool_move_down,
+            action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemDown) }
+        ),
+        ToolbarItem(
+            isSpacer = true,
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Focus2,
+            labelResourceId = Res.string.explorer_tool_show_open_note,
+            action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Selector,
+            labelResourceId = Res.string.explorer_tool_expand_all,
+            action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.SelectorInverted,
+            labelResourceId = Res.string.explorer_tool_collapse_all,
+            action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
+        )
     )
+
+    val actionBarUiState: ActionBarUiState
+        get() = ActionBarUiState(
+            actionStateItems = actionStateItems(
+                isOpenNoteFavorite = isOpenNoteFavoriteStateFlow.value,
+                onActionClick = ::onActionClick
+            ),
+            explorerToolItem = explorerToolItems,
+            onActionClick = ::onActionClick,
+            explorerEventSharedFlow = explorerEventSharedFlow,
+            explorerElementsStateFlow = explorerElementsStateFlow
+        )
 
     fun onActionClick(actionBarAction: ActionBarAction) {
 
@@ -312,7 +334,19 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             // ---- ACTIONS ITEMS ----
             ActionBarAction.OpenNoteeSettings -> showComingSoon()
             //---
-            ActionBarAction.BookmarkCurrentNote -> showComingSoon()
+            ActionBarAction.BookmarkCurrentNote -> {
+                val openNoteId = noteEditorSession.editorStateFlow.value.noteId
+                if (openNoteId != null) {
+                    viewModelScope.launch {
+                        val currentNote = noteRepository.getNoteById(openNoteId).first()
+                        if (currentNote != null) {
+                            noteRepository.setFavorite(openNoteId, !currentNote.isFavorite)
+                        }
+                    }
+                } else {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_open_note_to_bookmark))
+                }
+            }
             ActionBarAction.CreateNewNote -> {
 
                 val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
@@ -717,8 +751,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 // The actions of the phone drawer's panel and of the desktop bar, in their order. Outside the
 // view model so that a test can see what each one sends
-fun actionStateItems(onActionClick: (ActionBarAction) -> Unit) = listOf(
-    ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
+fun actionStateItems(
+    isOpenNoteFavorite: Boolean = false,
+    onActionClick: (ActionBarAction) -> Unit
+) = listOf(
+    ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
         labelResourceId = Res.string.action_item_bookmark_note,
         shortLabelResourceId = Res.string.action_item_bookmark_note_short,
         iconTint = SteelBlueColor,
