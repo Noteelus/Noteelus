@@ -33,3 +33,8 @@ val MIGRATION_2_3 = Migration(2, 3) { connection ->
     connection.execSQL("ALTER TABLE userPreferences ADD COLUMN reopenLastNoteAtLaunch INTEGER NOT NULL DEFAULT 1")
     connection.execSQL("ALTER TABLE userPreferences ADD COLUMN lastOpenNoteId INTEGER")
 }
+
+// The text size of Réglages, 1 as the text was until now
+val MIGRATION_3_4 = Migration(3, 4) { connection ->
+    connection.execSQL("ALTER TABLE userPreferences ADD COLUMN textScale REAL NOT NULL DEFAULT 1.0")
+}

@@ -10,11 +10,10 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.UniqueFileNames
-import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
@@ -574,24 +573,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             noteEditorSession.flush()
             val folder = noteRepository.getFolderById(folderId).first()
             val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
-                .sortedBy { it.id } // so that the same twin always gets « (2) »
 
             if (folder == null || notes.isEmpty()) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
             } else {
                 val untitled = getString(Res.string.file_name_untitled)
                 val folderName = fileNameFor(folder.name, untitled, "zip")
-                val fileNames = UniqueFileNames(untitled, "md")
                 saveFile(
-                    bytes = {
-                        zipOf(notes.map { note ->
-                            ZipEntry(
-                                path = "$folderName/${fileNames.next(note.title)}.md",
-                                bytes = note.content.encodeToByteArray(),
-                                modifiedAt = note.updatedInstant,
-                            )
-                        })
-                    },
+                    bytes = { zipOf(zipEntriesOfFolder(folderName, notes, untitled)) },
                     baseName = folderName,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,

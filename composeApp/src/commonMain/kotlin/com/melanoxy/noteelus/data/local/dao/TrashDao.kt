@@ -1,0 +1,69 @@
+package com.melanoxy.noteelus.data.local.dao
+
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.Dao
+import androidx.room3.Query
+import androidx.room3.Transaction
+import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
+import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
+import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
+import kotlinx.coroutines.flow.Flow
+
+// The Corbeille: the notes deleted, whose rows the soft delete keeps. Restoring one is a change
+// that sync must pass on, as the deletion was, so updatedInstant moves. Deleting for good is what
+// the owner asks for there: the rows go
+@Dao
+@ColumnTypeConverters(InstantConverter::class)
+interface TrashDao {
+
+    // Newest deletion first. A folder deleted gives all its notes one instant: the id parts them
+    @Query(
+        "SELECT $NOTE_TABLE_NAME.id AS noteId, $NOTE_TABLE_NAME.title AS title, $FOLDER_TABLE_NAME.name AS folderName, " +
+            "$NOTE_TABLE_NAME.deletedAt AS deletedAt " +
+            "FROM $NOTE_TABLE_NAME JOIN $FOLDER_TABLE_NAME ON $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId " +
+            "WHERE $NOTE_TABLE_NAME.deletedAt IS NOT NULL " +
+            "ORDER BY $NOTE_TABLE_NAME.deletedAt DESC, $NOTE_TABLE_NAME.id DESC"
+    )
+    fun getTrashedNotesFlow(): Flow<List<TrashedNote>>
+
+    @Query("SELECT folderId FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
+    suspend fun folderIdOfTrashedNote(noteId: Long): Long?
+
+    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :folderId AND deletedAt IS NOT NULL")
+    suspend fun restoreFolder(folderId: Long, restoredInstant: Long)
+
+    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :noteId AND deletedAt IS NOT NULL")
+    suspend fun restoreNote(noteId: Long, restoredInstant: Long)
+
+    // A note of a folder deleted brings the folder back, holding that note alone: the folder's
+    // other notes stay in the Corbeille. false for a note no longer in it
+    @Transaction
+    suspend fun restore(noteId: Long, restoredInstant: Long): Boolean {
+        val folderId = folderIdOfTrashedNote(noteId) ?: return false
+        restoreFolder(folderId, restoredInstant)
+        restoreNote(noteId, restoredInstant)
+        return true
+    }
+
+    // A note of the Corbeille only: a click on a list shown before a restore must not take a live note
+    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
+    suspend fun deleteForever(noteId: Long)
+
+    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL")
+    suspend fun deleteTrashedNotes()
+
+    // A folder with a live note stays, deleted or not: the foreign key would delete the note with it
+    @Query(
+        "DELETE FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NOT NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM $NOTE_TABLE_NAME WHERE $NOTE_TABLE_NAME.folderId = $FOLDER_TABLE_NAME.id)"
+    )
+    suspend fun deleteEmptyDeletedFolders()
+
+    // Every note of the Corbeille, then every folder deleted that is left with no note
+    @Transaction
+    suspend fun empty() {
+        deleteTrashedNotes()
+        deleteEmptyDeletedFolders()
+    }
+}
