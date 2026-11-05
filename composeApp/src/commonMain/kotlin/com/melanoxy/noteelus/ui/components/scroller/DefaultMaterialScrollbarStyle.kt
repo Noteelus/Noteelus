@@ -5,13 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.theme.CloudyGrayColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
-import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 
 @Composable
 fun DefaultMaterialScrollbarStyle(): ScrollbarStyle {
@@ -40,8 +34,8 @@ fun DefaultSpaceExploreScrollbarStyle(): ScrollbarStyle {
         hoverDurationMillis = 300,
         thumbStyle = ThumbStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = RavenBlackColor,
-            hoverColor = RavenBlackColor,
+            unhoverColor = Notee.colors.scrollThumb,
+            hoverColor = Notee.colors.scrollThumb,
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),
@@ -69,8 +63,8 @@ fun DefaultToolbarScrollbarStyle(): ScrollbarStyle {
         ),
         trackStyle = TrackStyle(
             shape = RoundedCornerShape(4.dp),
-            unhoverColor = RavenBlackColor,
-            hoverColor = RavenBlackColor,
+            unhoverColor = Notee.colors.inverseBar,
+            hoverColor = Notee.colors.inverseBar,
         ),
     )
 

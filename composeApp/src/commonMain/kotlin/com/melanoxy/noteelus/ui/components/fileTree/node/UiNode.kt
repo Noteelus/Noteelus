@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
 import com.melanoxy.noteelus.ui.components.utils.clickable
@@ -135,7 +136,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
 internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     BasicText(
         text = node.name,
-        style = style.nodeNameTextStyle,
+        style = style.nodeNameTextStyle.copy(color = Notee.colors.textDefault),
         modifier = Modifier.padding(start = style.nodeNameStartPadding)
     )
 }
