@@ -57,9 +57,9 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.CONTENT_ANIMATION_DURATION
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
@@ -105,6 +105,8 @@ actual fun TwoPaneLayout(
         // cutout: past the padding it would show there
         modifier = modifier.clipToBounds(),
         drawerState = drawerState,
+        drawerBackgroundColor = Notee.colors.drawerBg,
+        drawerContentColor = Notee.colors.textDefault,
         drawerShape = RoundedCornerShape(
         topEnd = CornerShapeMaxSize,
         bottomEnd = CornerShapeMaxSize
@@ -175,7 +177,7 @@ fun ActionBarDrawerContent(
 
                 Icon(imageVector = NoteeIconPack.X,
                     contentDescription = stringResource(Res.string.drawer_button_close),
-                    tint = StormGrayColor,
+                    tint = Notee.colors.icon,
                     modifier = Modifier
 
                         .size(IconSize)

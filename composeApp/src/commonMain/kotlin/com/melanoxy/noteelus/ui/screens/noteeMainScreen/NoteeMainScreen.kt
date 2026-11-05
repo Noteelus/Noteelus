@@ -82,20 +82,16 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -388,7 +384,7 @@ fun ExplorerContent(
 
         NoteeSearchBar(
             modifier = Modifier.weight(1f),
-            accentColor = SteelBlueColor.copy(alpha = 0.8f),
+            accentColor = Notee.colors.focus,
             escapeClearsTheField = true,
             noteeSearchBarUiState = NoteeSearchBarUiState(leadingIcon = ActionbarIconPack.FolderSearch,
                 leadingIconSearchOptionListStateFlow = null,
@@ -406,7 +402,7 @@ fun ExplorerContent(
             modifier = Modifier.padding(SmallPadding),
             leftLabel = stringResource(Res.string.explorer_sort_by_name),
             rightLabel = stringResource(Res.string.explorer_sort_by_date),
-            backgroundColor = SnowWhiteColor.copy(alpha = 0.4f),
+            backgroundColor = Notee.colors.controlRestBg,
             activeSide = when (sortMode) {
                 SortMode.Name -> LeftRightSide.Left
                 SortMode.Date -> LeftRightSide.Right
@@ -439,18 +435,18 @@ fun ExplorerContent(
         modifier = Modifier.fillMaxWidth(),
         responsiveToolbarStyle = ResponsiveToolbarStyle(
             iconSize = if (platformIsDesktop()) SmallIconSize else IconSize,
-            iconTint = StormGrayColor,
+            iconTint = Notee.colors.icon,
             spacerTint = MaterialTheme.colorScheme.outline,
-            backgroundIconColor = SnowWhiteColor.copy(alpha = 0.4f),
-            iconTintAccent = CoralOrangeColor,
-            backgroundIconAccentColor = SnowWhiteColor,
+            backgroundIconColor = Notee.colors.controlRestBg,
+            iconTintAccent = Notee.colors.accent,
+            backgroundIconAccentColor = Notee.colors.selectedBg,
             toolbarPadding = SmallPadding,
             backgroundToolbarColor = Color.Transparent,
             scrollbarStyle = DefaultToolbarScrollbarStyle().copy(
                 thumbStyle = ThumbStyle(
                     shape = RoundedCornerShape(4.dp),
-                    unhoverColor = CoralOrangeColor,
-                    hoverColor = CoralOrangeColor,
+                    unhoverColor = Notee.colors.accent,
+                    hoverColor = Notee.colors.accent,
                 )
             )
         ),
@@ -462,7 +458,7 @@ fun ExplorerContent(
     // The same line as the one beside the Mac bar's icons, the owner's reference
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(DefaultPadding),
-        color = TitaniumGrayColor.copy(alpha = 0.2f),
+        color = Notee.colors.divider,
         thickness = 2.dp
     )
 
@@ -473,10 +469,10 @@ fun ExplorerContent(
         BonsaiContent(
             modifier = Modifier.padding(top = DefaultPadding).let {
                     if (platformIsDesktop()) it.border(
-                        1.dp, StormGrayColor.copy(alpha = 0.2f), RoundedCornerShape(
+                        1.dp, Notee.colors.border, RoundedCornerShape(
                             CornerShapeMinSize
                         )
-                    ).background(SnowWhiteColor, RoundedCornerShape(CornerShapeMinSize)) else it
+                    ).background(Notee.colors.cardBg, RoundedCornerShape(CornerShapeMinSize)) else it
                 }, tree = explorerTree, actionBarUiState = actionBarUiState, listState = listState,
             focusTheEditor = focusTheEditor,
             showDates = sortMode == SortMode.Date,
@@ -489,7 +485,7 @@ fun ExplorerContent(
                 ),
                 modifier = Modifier.padding(top = DefaultPadding).padding(MediumPadding),
                 style = NoteeStyle(),
-                color = StormGrayColor,
+                color = Notee.colors.icon,
                 maxLines = 1,
             )
         }
