@@ -16,7 +16,17 @@ interface FolderDao {
     @Upsert // update or insert
     suspend fun upsert(folderEntity : FolderEntity) : Long
 
-    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL")
+    // See NoteDao.insertLast
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME")
+    suspend fun nextPosition(): Int
+
+    @Transaction
+    suspend fun insertLast(folderEntity: FolderEntity): Long {
+        return upsert(folderEntity.copy(position = nextPosition()))
+    }
+
+    // In their manual order, see NoteDao.getNotesAssociatedWithAFolderFlow
+    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL ORDER BY position, id")
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
 
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")

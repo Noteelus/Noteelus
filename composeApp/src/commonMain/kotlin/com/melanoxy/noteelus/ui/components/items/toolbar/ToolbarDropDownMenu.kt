@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.window.PopupProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -28,6 +29,7 @@ fun ToolbarDropDownMenu(
     isExpanded: Boolean,
     onExpandChange: (Boolean) -> Unit,
     directAccessToSubMenu: Boolean = false,
+    isFocusable: Boolean = true, // false leaves the focus where it was, in the note
     toolbarItems: List<ToolbarItem>
 ) {
     var expandedSubmenuIndex by remember { mutableStateOf<Int?>(null) }
@@ -35,6 +37,7 @@ fun ToolbarDropDownMenu(
     DropdownMenu(
         expanded = isExpanded,
         onDismissRequest = { onExpandChange(false) },
+        properties = PopupProperties(focusable = isFocusable),
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
 
@@ -77,6 +80,7 @@ fun ToolbarDropDownMenu(
                             DropdownMenu(
                                 expanded = expandedSubmenuIndex == index,
                                 onDismissRequest = { expandedSubmenuIndex = null },
+                                properties = PopupProperties(focusable = isFocusable),
                                 modifier = Modifier.align(Alignment.CenterEnd),
                                 containerColor = MaterialTheme.colorScheme.primaryContainer
                             ) {

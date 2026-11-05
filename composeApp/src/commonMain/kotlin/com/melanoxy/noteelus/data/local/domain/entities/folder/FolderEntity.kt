@@ -1,11 +1,10 @@
 package com.melanoxy.noteelus.data.local.domain.entities.folder
 
-import androidx.compose.ui.graphics.Color
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
-import com.melanoxy.noteelus.data.local.database.converters.ColorConverter
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -14,19 +13,22 @@ import kotlin.uuid.Uuid
 const val FOLDER_TABLE_NAME = "folder"
 const val FOLDER_ID_ALIAS_FK = "folderId"
 
+// The defaults are those the migration to version 3 gives the rows it finds
 @Entity(tableName =  FOLDER_TABLE_NAME,
     indices = [Index(value = ["uuid"], unique = true)],
 )
 @ColumnTypeConverters(
-    ColorConverter::class,
     InstantConverter::class
 )
 data class FolderEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val color: Color = Color.Unspecified,
     val updatedInstant: Instant = Clock.System.now(),
     val uuid: String = Uuid.random().toString(), // identifies the folder across devices, ids stay local
     val deletedAt: Instant? = null,
+    @ColumnInfo(defaultValue = "0")
+    val creationInstant: Instant = Clock.System.now(), // what the Date sort reads
+    @ColumnInfo(defaultValue = "0")
+    val position: Int = 0, // the manual order among the folders, on this device only
 )

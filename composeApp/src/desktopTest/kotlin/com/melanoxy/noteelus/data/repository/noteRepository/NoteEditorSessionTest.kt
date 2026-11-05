@@ -239,6 +239,122 @@ class NoteEditorSessionTest {
         assertEquals("first, edited", noteDao.note(first).content)
     }
 
+    // ---- CARET OF A NOTE ----
+
+    // The Mac's explorer opens a note with its caret where the user left it in this run
+    @Test
+    fun aNoteOpenedWithItsCaretHasItWhereItWasLeft() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first note")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.edit(session.state.bufferId, EditKind.EditorKeys) { it.copy(selection = TextRange(2, 5)) }
+        session.openNote(second)
+
+        session.openNote(first, withItsCaret = true)
+
+        assertEquals(TextRange(2, 5), session.state.textFieldValue.selection)
+        assertFalse(session.state.undoHistory.canUndo) // a note opened, not an edit
+    }
+
+    @Test
+    fun aNoteNotOpenedYetHasItsCaretAtItsEnd() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "first note")
+
+        session.openNote(note, withItsCaret = true)
+
+        assertEquals(TextRange("first note".length), session.state.textFieldValue.selection)
+    }
+
+    // Tabs, the phone and the rest open a note at its start, where it shows from its top
+    @Test
+    fun aNoteOpenedPlainlyHasItsCaretAtItsStart() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first note")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.edit(session.state.bufferId, EditKind.EditorKeys) { it.copy(selection = TextRange(4)) }
+        session.openNote(second)
+
+        session.openNote(first)
+
+        assertEquals(TextRange(0), session.state.textFieldValue.selection)
+    }
+
+    // ---- REOPEN AT LAUNCH ----
+
+    @Test
+    fun aLaunchReopensTheNote() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        createNote(folderId, "first")
+        val last = createNote(folderId, "last")
+
+        session.reopenAtLaunch(last)
+
+        assertEquals(last, session.state.noteId)
+        assertEquals(folderId, session.state.folderId)
+        assertEquals("last", session.text)
+    }
+
+    @Test
+    fun aDeletedNoteIsNotReopened() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val last = createNote(folderId, "last")
+        noteDao.softDelete(last, 1)
+
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertNull(session.state.folderId)
+        assertEquals("", session.text)
+    }
+
+    // The user was quicker than the database: what he opened stays
+    @Test
+    fun aNoteOpenedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val clicked = createNote(folderId, "clicked")
+        val last = createNote(folderId, "last")
+
+        session.openNote(clicked)
+        session.reopenAtLaunch(last)
+
+        assertEquals(clicked, session.state.noteId)
+        assertEquals("clicked", session.text)
+    }
+
+    // An empty folder opens on a draft, which stays too
+    @Test
+    fun aFolderSelectedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val emptyFolderId = createFolder("Empty")
+        val last = createNote(createFolder(), "last")
+
+        session.selectFolder(emptyFolderId)
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertEquals(emptyFolderId, session.state.folderId)
+    }
+
+    @Test
+    fun aDraftTypedBeforeTheReopenStays() = runTest {
+        val session = newSession()
+        val last = createNote(createFolder(), "last")
+
+        session.type("typed at once")
+        session.reopenAtLaunch(last)
+
+        assertNull(session.state.noteId)
+        assertEquals("typed at once", session.text)
+    }
+
     // ---- FOLDER ----
 
     @Test

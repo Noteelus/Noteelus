@@ -13,47 +13,82 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 
 enum class KeyShortcut(
-    val shortcutRule: (KeyEvent) -> Boolean
+    val shortcutRule: (KeyEvent, PlatformOs) -> Boolean
 ) {
 
-    FIND({ event ->
+    // Not with Alt: Cmd+Option+F is Replace on the Mac
+    FIND({ event, _ ->
         event.type == KeyEventType.KeyDown &&
                 event.key == Key.F &&
+                !event.isAltPressed &&
                 (event.isCtrlPressed || event.isMetaPressed)
     }),
 
-    REPLACE({ event -> // todo for mac should be something else
+    // Cmd+Option+F on the Mac, where Cmd+H hides the app and Ctrl+H deletes the letter before the
+    // cursor. Ctrl+H elsewhere
+    REPLACE({ event, os ->
         event.type == KeyEventType.KeyDown &&
-                event.key == Key.H &&
-                (event.isCtrlPressed || event.isMetaPressed)
+                if (os == PlatformOs.MAC) {
+                    event.key == Key.F && event.isMetaPressed && event.isAltPressed
+                } else {
+                    event.key == Key.H && (event.isCtrlPressed || event.isMetaPressed)
+                }
     }),
 
     // Cmd or Ctrl, as for Find: Cmd+Z on the Mac and an iPad, Ctrl+Z on Windows and Android. Each
-    // key the text field would undo or redo with is taken here, so that its own history never acts
-    UNDO({ event ->
+    // key the text field would undo or redo with is taken here, so that its own history never acts.
+    // The text field of Windows undoes with Alt+Backspace too. On the Mac it deletes the word before
+    // the cursor, and on Android the line before it
+    UNDO({ event, os ->
         event.type == KeyEventType.KeyDown &&
                 ((event.key == Key.Z && !event.isShiftPressed && (event.isCtrlPressed || event.isMetaPressed)) ||
-                        (event.key == Key.Backspace && event.isAltPressed && undoesWithAltBackspace))
+                        (event.key == Key.Backspace && event.isAltPressed && os == PlatformOs.WINDOWS))
     }),
 
-    REDO({ event ->
+    REDO({ event, _ ->
         event.type == KeyEventType.KeyDown &&
                 ((event.key == Key.Z && event.isShiftPressed) || event.key == Key.Y) &&
                 (event.isCtrlPressed || event.isMetaPressed)
-    });
+    }),
+
+    BOLD({ event, os -> event.isFormatKey(Key.B, os) }),
+
+    ITALIC({ event, os -> event.isFormatKey(Key.I, os) }),
+
+    UNDERLINE({ event, os -> event.isFormatKey(Key.U, os) });
 
     companion object {
-        fun fromKeyEvent(event: KeyEvent): KeyShortcut? {
-            return entries.firstOrNull { it.shortcutRule(event) }
+        fun fromKeyEvent(event: KeyEvent, platformOs: PlatformOs): KeyShortcut? {
+            return entries.firstOrNull { it.shortcutRule(event, platformOs) }
         }
     }
 
 }
 
-// The text field of Windows undoes with Alt+Backspace too. On the Mac it deletes the word before the
-// cursor, and on Android the line before it
-private val undoesWithAltBackspace by lazy { getPlatform().platformOs == PlatformOs.WINDOWS }
+// The letter with Cmd on the Mac, where Ctrl+B moves the cursor back one letter in any text field.
+// With Ctrl or Cmd elsewhere, as for Find: Ctrl on Windows and with the keyboard of a phone, Cmd too
+// on an iPad
+private fun KeyEvent.isFormatKey(letter: Key, os: PlatformOs): Boolean {
+    val withTheCommandKey = if (os == PlatformOs.MAC) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
+    return type == KeyEventType.KeyDown && key == letter && withTheCommandKey && !isShiftPressed && !isAltPressed
+}
 
-fun KeyEvent.toShortcut(): KeyShortcut? {
-    return KeyShortcut.fromKeyEvent(this)
+private val platformOs by lazy { getPlatform().platformOs }
+
+fun KeyEvent.toShortcut(os: PlatformOs = platformOs): KeyShortcut? {
+    return KeyShortcut.fromKeyEvent(this, os)
+}
+
+// The keys as a tooltip names them: with the symbols of the Mac there, with Ctrl elsewhere
+fun KeyShortcut.keysName(os: PlatformOs): String {
+    val isMac = os == PlatformOs.MAC
+    return when (this) {
+        KeyShortcut.FIND -> if (isMac) "⌘F" else "Ctrl+F"
+        KeyShortcut.REPLACE -> if (isMac) "⌥⌘F" else "Ctrl+H"
+        KeyShortcut.UNDO -> if (isMac) "⌘Z" else "Ctrl+Z"
+        KeyShortcut.REDO -> if (isMac) "⇧⌘Z" else "Ctrl+Y"
+        KeyShortcut.BOLD -> if (isMac) "⌘B" else "Ctrl+B"
+        KeyShortcut.ITALIC -> if (isMac) "⌘I" else "Ctrl+I"
+        KeyShortcut.UNDERLINE -> if (isMac) "⌘U" else "Ctrl+U"
+    }
 }

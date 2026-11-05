@@ -6,6 +6,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import com.melanoxy.noteelus.PlatformOs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -53,7 +54,89 @@ class KeyShortcutTest {
     // On the Mac, Alt+Backspace deletes the word before the cursor
     @Test
     fun altBackspaceStaysTheFieldsOnTheMac() {
-        if (!System.getProperty("os.name").contains("Mac")) return
-        assertEquals(null, keyDown(Key.Backspace, alt = true).toShortcut())
+        assertEquals(null, keyDown(Key.Backspace, alt = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.UNDO, keyDown(Key.Backspace, alt = true).toShortcut(PlatformOs.WINDOWS))
+    }
+
+    // ---- BOLD, ITALIC, UNDERLINE ----
+
+    @Test
+    fun cmdWithBIOrUFormatsOnTheMac() {
+        assertEquals(KeyShortcut.BOLD, keyDown(Key.B, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.ITALIC, keyDown(Key.I, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.UNDERLINE, keyDown(Key.U, cmd = true).toShortcut(PlatformOs.MAC))
+    }
+
+    // Ctrl+B moves the cursor back one letter in any text field of the Mac
+    @Test
+    fun ctrlWithBIOrUStaysTheFieldsOnTheMac() {
+        assertEquals(null, keyDown(Key.B, ctrl = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.I, ctrl = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.U, ctrl = true).toShortcut(PlatformOs.MAC))
+    }
+
+    // Ctrl on Windows and with the keyboard of a phone or an iPad. Cmd too, as for Find: an iPad
+    // user types it
+    @Test
+    fun ctrlOrCmdWithBIOrUFormatsElsewhere() {
+        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID, PlatformOs.IOS).forEach { os ->
+            assertEquals(KeyShortcut.BOLD, keyDown(Key.B, ctrl = true).toShortcut(os), "$os")
+            assertEquals(KeyShortcut.ITALIC, keyDown(Key.I, ctrl = true).toShortcut(os), "$os")
+            assertEquals(KeyShortcut.UNDERLINE, keyDown(Key.U, ctrl = true).toShortcut(os), "$os")
+            assertEquals(KeyShortcut.BOLD, keyDown(Key.B, cmd = true).toShortcut(os), "$os")
+        }
+    }
+
+    @Test
+    fun bIOrUWithShiftOrAltOrNothingIsNoFormat() {
+        PlatformOs.entries.forEach { os ->
+            listOf(Key.B, Key.I, Key.U).forEach { key ->
+                assertEquals(null, keyDown(key).toShortcut(os), "$key on $os")
+                assertEquals(null, keyDown(key, cmd = true, ctrl = true, shift = true).toShortcut(os), "$key on $os")
+                assertEquals(null, keyDown(key, cmd = true, ctrl = true, alt = true).toShortcut(os), "$key on $os")
+            }
+        }
+    }
+
+    // ---- FIND AND REPLACE ----
+
+    // Cmd+H hides the app on the Mac, and Ctrl+H deletes the letter before the cursor there
+    @Test
+    fun cmdOptionFReplacesOnTheMac() {
+        assertEquals(KeyShortcut.REPLACE, keyDown(Key.F, cmd = true, alt = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.FIND, keyDown(Key.F, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.H, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.H, ctrl = true).toShortcut(PlatformOs.MAC))
+    }
+
+    // Whatever the order the rules are tried in
+    @Test
+    fun replaceOnTheMacNeedsOption() {
+        assertEquals(false, KeyShortcut.REPLACE.shortcutRule(keyDown(Key.F, cmd = true), PlatformOs.MAC))
+        assertEquals(false, KeyShortcut.FIND.shortcutRule(keyDown(Key.F, cmd = true, alt = true), PlatformOs.MAC))
+    }
+
+    @Test
+    fun ctrlHReplacesElsewhere() {
+        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID, PlatformOs.IOS).forEach { os ->
+            assertEquals(KeyShortcut.REPLACE, keyDown(Key.H, ctrl = true).toShortcut(os), "$os")
+            assertEquals(KeyShortcut.FIND, keyDown(Key.F, ctrl = true).toShortcut(os), "$os")
+        }
+    }
+
+    // ---- WHAT A TOOLTIP SAYS ----
+
+    @Test
+    fun aTooltipNamesTheKeysOfItsPlatform() {
+        assertEquals("⌘B", KeyShortcut.BOLD.keysName(PlatformOs.MAC))
+        assertEquals("⌘I", KeyShortcut.ITALIC.keysName(PlatformOs.MAC))
+        assertEquals("⌘U", KeyShortcut.UNDERLINE.keysName(PlatformOs.MAC))
+        assertEquals("⌘Z", KeyShortcut.UNDO.keysName(PlatformOs.MAC))
+        assertEquals("⇧⌘Z", KeyShortcut.REDO.keysName(PlatformOs.MAC))
+        assertEquals("Ctrl+B", KeyShortcut.BOLD.keysName(PlatformOs.WINDOWS))
+        assertEquals("Ctrl+I", KeyShortcut.ITALIC.keysName(PlatformOs.WINDOWS))
+        assertEquals("Ctrl+U", KeyShortcut.UNDERLINE.keysName(PlatformOs.WINDOWS))
+        assertEquals("Ctrl+Z", KeyShortcut.UNDO.keysName(PlatformOs.WINDOWS))
+        assertEquals("Ctrl+Y", KeyShortcut.REDO.keysName(PlatformOs.WINDOWS))
     }
 }

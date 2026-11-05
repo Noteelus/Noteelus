@@ -3,6 +3,7 @@ package com.melanoxy.noteelus
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -38,8 +39,12 @@ class MainActivity : ComponentActivity() {
 
             // A phone has a soft keyboard: the editor keeps its focus only while it is open.
             // Judged by where it is going: a note opened while it slides down after Back would
-            // take the focus and bring it back up
-            ProvideSoftKeyboard(WindowInsets.imeAnimationTarget) {
+            // take the focus and bring it back up. The system names the keyboard in use: it has
+            // already changed when a switch to another one closes the first
+            ProvideSoftKeyboard(
+                ime = WindowInsets.imeAnimationTarget,
+                keyboardInUse = { Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) }
+            ) {
                 App(
                     appConfiguration = AppConfiguration(
                         screenWidthInDp = configuration.screenWidthDp.dp,

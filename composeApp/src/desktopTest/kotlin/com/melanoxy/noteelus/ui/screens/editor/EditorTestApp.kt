@@ -19,6 +19,8 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -162,7 +164,7 @@ class EditorTestApp(
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
-        database.hookDao(),
+        database.explorerOrderDao(),
         applicationScope,
         autosaveDebounceMillis
     )
@@ -173,6 +175,7 @@ class EditorTestApp(
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
+    val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
 
     init {
         startKoin {
@@ -188,6 +191,7 @@ class EditorTestApp(
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
+                single<UserPreferencesRepository> { userPreferencesRepository }
                 viewModel { EditorViewModel() }
                 viewModel { SharedComponentViewModel() }
                 viewModel { CompositionViewModel() }
@@ -260,7 +264,7 @@ class EditorTestApp(
 
     suspend fun liveNotes(): List<NoteEntity> {
         return folderDao.getAllFoldersFlow().first().flatMap { folder ->
-            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().map { it.noteEntity }
+            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
         }
     }
 
@@ -287,7 +291,7 @@ class EditorTestApp(
             noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
         }
         val folder = folderDao.getFolderById(folderId).first()!!
-        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     suspend fun addNoteToFolder(folderId: Long, title: String, content: String) {
@@ -307,7 +311,7 @@ class EditorTestApp(
 
     fun clickNote(folder: FolderEntity, note: NoteEntity) {
         sharedComponentViewModel.onActionClick(
-            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, emptyList(), folder, note))
+            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, folder, note))
         )
     }
 

@@ -1,9 +1,7 @@
 package com.melanoxy.noteelus.ui.components
 
-import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.HookElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -62,16 +60,15 @@ class ActionBarActionTest {
     fun noActionStopsTheAppOrShowsAClassName() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "text")
         val note = notes.single()
-        // Nothing writes a hook yet, but the explorer shows one if the database has it
-        val hook = HookElement(1, "Hook", folder, HookEntity(id = 1, noteId = note.id, name = "Hook", position = "0"))
+        val noteElement = NoteElement(note.id, note.title, folder, note)
         val failures = mutableListOf<String>()
 
         // ActionBarAction has 22 actions: a list that misses some would let them through
-        assertEquals(22, everyAction(hook).size, "the actions found")
+        assertEquals(22, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
-        listOf(null, hook, NoteElement(note.id, note.title, emptyList(), folder, note),
+        listOf(null, noteElement,
             FolderElement(folder.id, folder.name, emptyList(), folder)).forEach { element ->
 
             everyAction(element).forEach { action ->
