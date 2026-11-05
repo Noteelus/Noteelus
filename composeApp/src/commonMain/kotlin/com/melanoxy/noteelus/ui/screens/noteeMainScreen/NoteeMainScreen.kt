@@ -342,9 +342,10 @@ fun ExplorerContent(
     )
 
     if (platformIsDesktop())
+    // A light hairline between the tools and the tree: the owner found the full-strength line too heavy
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(DefaultPadding),
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
         thickness = 1.dp
     )
 
