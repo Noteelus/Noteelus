@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
@@ -152,51 +153,27 @@ class EditorAppearanceTest {
             }
         }.use { scene ->
             app.settle()
-            scene.texts.forEach { println("TEXT: '${it.first}' at ${it.second}") }
 
             assertEquals(EditorFont.Mono, preferences.userPreferencesFlow.first().editorFont)
             assertEquals(EDITOR_LINE_SPACING_DEFAULT, preferences.userPreferencesFlow.first().editorLineSpacing)
 
             // Choosing Inter in LeftRightSelector stores EditorFont.Inter
-            scene.clickOn { node ->
+            val inter: (SemanticsNode) -> Boolean = { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Inter" } == true
             }
+            scene.scrollIntoView(inter)
+            scene.clickOn(inter)
             app.waitUntil("EditorFont.Inter is stored") {
                 preferences.userPreferencesFlow.first().editorFont == EditorFont.Inter
             }
-            assertEquals(EditorFont.Inter, preferences.userPreferencesFlow.first().editorFont)
 
             // Moving the slider stores a spacing within the range
-            var sliderMoved = false
-            scene.boundsOf { node ->
-                val rangeInfo = node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
-                val setProgress = node.config.getOrNull(SemanticsActions.SetProgress)
-                if (rangeInfo != null && setProgress != null && rangeInfo.range == EDITOR_LINE_SPACING_RANGE) {
-                    sliderMoved = true
-                    setProgress.action?.invoke(1.5f)
-                    true
-                } else false
+            val spacingSlider: (SemanticsNode) -> Boolean = { node ->
+                node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.range == EDITOR_LINE_SPACING_RANGE &&
+                    node.config.getOrNull(SemanticsActions.SetProgress) != null
             }
-
-            if (!sliderMoved) {
-                // Scroll down if needed to find slider
-                scene.scrollBy({ node ->
-                    node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.range == EDITOR_LINE_SPACING_RANGE
-                }, 300f)
-                app.settle()
-                scene.boundsOf { node ->
-                    val rangeInfo = node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
-                    val setProgress = node.config.getOrNull(SemanticsActions.SetProgress)
-                    if (rangeInfo != null && setProgress != null && rangeInfo.range == EDITOR_LINE_SPACING_RANGE) {
-                        sliderMoved = true
-                        setProgress.action?.invoke(1.5f)
-                        true
-                    } else false
-                }
-            }
-
-            assertTrue(sliderMoved, "Line spacing slider should be found in settings")
-
+            scene.scrollIntoView(spacingSlider)
+            scene.setProgress(spacingSlider, 1.5f)
             app.waitUntil("line spacing is stored within range") {
                 val spacing = preferences.userPreferencesFlow.first().editorLineSpacing
                 spacing in EDITOR_LINE_SPACING_RANGE && spacing != EDITOR_LINE_SPACING_DEFAULT

@@ -214,7 +214,6 @@
     <string name="settings_line_numbers">Numéros de ligne</string>
     <string name="settings_start_in_minimalist_mode">Démarrer en mode minimaliste</string>
     <string name="settings_text_size">Taille du texte</string>
-    <string name="settings_sample_text">Exemple de texte</string>
     <string name="settings_section_window">Fenêtre</string>
     <string name="settings_always_on_top">Toujours au premier plan</string>
     <string name="settings_section_notes_and_data">Notes et données</string>

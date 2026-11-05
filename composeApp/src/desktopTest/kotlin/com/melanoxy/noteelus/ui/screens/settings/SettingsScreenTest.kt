@@ -150,8 +150,11 @@ class SettingsScreenTest {
             }
             assertEquals(!initialMinimalist, preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode)
 
-            // Always on top
+            // Always on top, further down
             val initialAlwaysOnTop = preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop
+            scene.scrollIntoView { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == alwaysOnTopLabel } == true
+            }
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == alwaysOnTopLabel } == true
             }
@@ -254,9 +257,9 @@ class SettingsScreenTest {
             val confirmDeleteDialogButton = getString(Res.string.dialog_box_confirm_delete)
 
             // Scroll down to trash section
-            scene.scrollBy({ node ->
+            scene.scrollIntoView { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == restoreText } == true
-            }, 300f)
+            }
             showTheAnimationsToTheEnd(scene)
 
             // Restore top note in trash
@@ -287,9 +290,9 @@ class SettingsScreenTest {
             assertFalse(scene.texts.any { it.first == noteToDeleteForever.title }, "${noteToDeleteForever.title} should be permanently deleted")
 
             // Empty trash: click empty trash button, then confirm
-            scene.scrollBy({ node ->
+            scene.scrollIntoView { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == emptyTrashText } == true
-            }, 300f)
+            }
             showTheAnimationsToTheEnd(scene)
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == emptyTrashText } == true
@@ -326,9 +329,9 @@ class SettingsScreenTest {
             }
         }.use { scene ->
             val exportText = getString(Res.string.settings_export_all)
-            scene.scrollBy({ node ->
+            scene.scrollIntoView { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == exportText } == true
-            }, 400f)
+            }
             showTheAnimationsToTheEnd(scene)
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == exportText } == true
@@ -397,9 +400,9 @@ class SettingsScreenTest {
             }
         }.use { scene ->
             val contactText = getString(Res.string.settings_contact_support)
-            scene.scrollBy({ node ->
+            scene.scrollIntoView { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == contactText } == true
-            }, 800f)
+            }
             showTheAnimationsToTheEnd(scene)
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == contactText } == true
