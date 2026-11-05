@@ -7,6 +7,12 @@ import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.Platform
 import com.melanoxy.noteelus.data.local.database.converters.PlatformConverter
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 
 const val USER_PREFERENCES_TABLE_NAME = "userPreferences"
 const val USER_PREFERENCES_ID_ALIAS_FK = "userPreferencesId"
@@ -39,4 +45,30 @@ data class UserPreferencesEntity (
     // On this device only. The default is that of the migration to version 4
     @ColumnInfo(defaultValue = "1.0")
     val textScale: Float = TEXT_SCALE_DEFAULT,
+    // Réglages version 2, on this device only. The defaults are those of the migration to version 5,
+    // the app as it was before them
+    @ColumnInfo(defaultValue = "Light")
+    val themeMode: ThemeMode = ThemeMode.Light,
+    @ColumnInfo(defaultValue = "Graphite")
+    val darkBackground: DarkBackground = DarkBackground.Graphite,
+    @ColumnInfo(defaultValue = "Coral")
+    val accentColor: AccentColor = AccentColor.Coral,
+    @ColumnInfo(defaultValue = "System")
+    val language: AppLanguage = AppLanguage.System,
+    @ColumnInfo(defaultValue = "0")
+    val trashAutoEmpty: Boolean = false,
+    @ColumnInfo(defaultValue = "Mono")
+    val editorFont: EditorFont = EditorFont.Mono,
+    @ColumnInfo(defaultValue = "1.0")
+    val editorLineSpacing: Float = EDITOR_LINE_SPACING_DEFAULT,
+    @ColumnInfo(defaultValue = "0")
+    val typewriterMode: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val autoBackupEnabled: Boolean = false,
+    val autoBackupFolder: String? = null, // where the user chose, as the platform names it
+    val lastAutoBackupMillis: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val explorerFavouritesOnly: Boolean = false,
+    @ColumnInfo(defaultValue = "")
+    val explorerOpenFolderIds: String = "", // the ids of the open folders, comma separated
 )

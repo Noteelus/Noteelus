@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
@@ -174,6 +175,10 @@ class NoteRepositoryImp(
 
     override suspend fun emptyTrash() {
         trashDao.empty()
+    }
+
+    override suspend fun emptyTrashDeletedBefore(cutoff: Instant) {
+        trashDao.emptyDeletedBefore(cutoff.toEpochMilliseconds())
     }
 
 

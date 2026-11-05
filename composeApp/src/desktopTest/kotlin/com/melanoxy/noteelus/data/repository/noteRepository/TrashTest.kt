@@ -311,4 +311,34 @@ class TrashTest {
         assertEquals(2000, readRow("folder", folderId)!!.deletedAt)
         assertEquals("Saved, then typed", repository.getNoteById(liveNoteId).first()?.content)
     }
+
+    // ---- AUTOMATIC EMPTYING ----
+
+    @Test
+    fun theAutomaticEmptyingTakesOnlyWhatWasDeletedBeforeTheCutoff() = runTest {
+        val cutoff = Instant.fromEpochMilliseconds(1_000_000)
+        val before = Instant.fromEpochMilliseconds(999_999)
+        val after = Instant.fromEpochMilliseconds(1_000_001)
+        val live = folder("Live")
+        val liveNote = note(live, "Kept alive")
+        val oldNote = noteDao.insertLast(NoteEntity(folderId = live, title = "Old", content = "", deletedAt = before))
+        val recentNote = noteDao.insertLast(NoteEntity(folderId = live, title = "Recent", content = "", deletedAt = after))
+        val oldFolder = folderDao.insertLast(FolderEntity(name = "Old folder", deletedAt = before))
+        noteDao.insertLast(NoteEntity(folderId = oldFolder, title = "In old folder", content = "", deletedAt = before))
+        val oldFolderKeptByItsNote = folderDao.insertLast(FolderEntity(name = "Old folder, recent note", deletedAt = before))
+        val keepingNote = noteDao.insertLast(NoteEntity(folderId = oldFolderKeptByItsNote, title = "Keeps it", content = "", deletedAt = after))
+        val recentEmptyFolder = folderDao.insertLast(FolderEntity(name = "Recent empty", deletedAt = after))
+
+        repository.emptyTrashDeletedBefore(cutoff)
+
+        assertNull(readRow("note", oldNote))
+        assertTrue(readRow("note", recentNote) != null)
+        assertTrue(readRow("note", liveNote) != null)
+        assertTrue(readRow("note", keepingNote) != null)
+        assertNull(readRow("folder", oldFolder), "a folder deleted before, left empty, goes")
+        assertTrue(readRow("folder", oldFolderKeptByItsNote) != null, "a note still in the Corbeille keeps its folder")
+        assertTrue(readRow("folder", recentEmptyFolder) != null, "a folder deleted after the cutoff stays")
+        assertTrue(readRow("folder", live) != null)
+        assertEquals(listOf("Keeps it", "Recent"), trashTitles().sorted())
+    }
 }
