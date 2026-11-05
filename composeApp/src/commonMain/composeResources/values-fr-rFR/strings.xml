@@ -190,6 +190,8 @@
     <string name="explorer_sort_by_date">Date</string>
 
 <!-- EXPLORER SEARCH -->
+    <string name="explorer_favourites_only">Seulement les favoris</string>
+    <string name="explorer_no_favourite">Aucune note en favori</string>
     <string name="explorer_search_no_result">Aucun résultat</string>
 
 <!-- ABOUT SECTION -->

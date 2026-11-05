@@ -63,6 +63,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.filterExplorerFolders
+import com.melanoxy.noteelus.ui.components.fileTree.favouriteExplorerFolders
+import com.melanoxy.noteelus.ui.components.fileTree.FavouritesOnlyToggle
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
@@ -101,6 +103,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_search_no_result
+import noteelus.composeapp.generated.resources.explorer_no_favourite
 import noteelus.composeapp.generated.resources.explorer_sort_by_date
 import noteelus.composeapp.generated.resources.explorer_sort_by_name
 import noteelus.composeapp.generated.resources.searchbar_search_hint
@@ -250,17 +253,33 @@ fun ExplorerContent(
     val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
+    val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
     var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<Long>?>(null) }
-    val displayedFolders = remember(explorerElements, searchQuery) {
-        filterExplorerFolders(explorerElements, searchQuery)
+    val displayedFolders = remember(explorerElements, searchQuery, favouritesOnly) {
+        filterExplorerFolders(
+            if (favouritesOnly) favouriteExplorerFolders(explorerElements) else explorerElements,
+            searchQuery,
+        )
     }
+    // The search and the favourites filter both narrow the tree
+    val isFiltered = searchQuery.isNotEmpty() || favouritesOnly
     val explorerTree = ExplorerTree(displayedFolders)
     val listState = rememberLazyListState()
     onTreeComposed(explorerTree)
 
-    // Found folders open by themselves; clearing the search brings back the open/closed state from before
-    LaunchedEffect(searchQuery, displayedFolders) {
-        if (searchQuery.isNotEmpty()) {
+    // The folders left by a filter open by themselves; once no filter is on, the open/closed state
+    // from before comes back
+    fun rememberOpenFolders() {
+        if (expandedFoldersBeforeSearch == null) {
+            expandedFoldersBeforeSearch = explorerTree.nodes
+                .filterIsInstance<BranchNode<ExplorerElement>>()
+                .filter { it.isExpanded && it.content is FolderElement }
+                .map { it.content.id }
+                .toSet()
+        }
+    }
+    LaunchedEffect(isFiltered, displayedFolders) {
+        if (isFiltered) {
             explorerTree.expandUntil(0)
         } else if (expandedFoldersBeforeSearch != null) {
             val toExpand = expandedFoldersBeforeSearch!!
@@ -326,15 +345,18 @@ fun ExplorerContent(
                 trailingHintStateFlow = null,
                 searchFieldValueStateFlow = searchFieldValueMutableStateFlow,
                 onSearchBarTextFieldValueChange = { newQuery ->
-                    if (expandedFoldersBeforeSearch == null && newQuery.isNotEmpty()) {
-                        expandedFoldersBeforeSearch = explorerTree.nodes
-                            .filterIsInstance<BranchNode<ExplorerElement>>()
-                            .filter { it.isExpanded && it.content is FolderElement }
-                            .map { it.content.id }
-                            .toSet()
-                    }
+                    if (newQuery.isNotEmpty()) rememberOpenFolders()
                     searchFieldValueMutableStateFlow.value = newQuery
                 }),
+        )
+
+        FavouritesOnlyToggle(
+            modifier = Modifier.padding(SmallPadding),
+            isOn = favouritesOnly,
+            onToggle = {
+                if (!favouritesOnly) rememberOpenFolders()
+                actionBarUiState.onToggleFavouritesOnly()
+            },
         )
 
         LeftRightSelector(
@@ -407,9 +429,11 @@ fun ExplorerContent(
             focusTheEditor = focusTheEditor
         )
 
-        if (searchQuery.isNotEmpty() && displayedFolders.isEmpty()) {
+        if (isFiltered && displayedFolders.isEmpty()) {
             Text(
-                text = stringResource(Res.string.explorer_search_no_result),
+                text = stringResource(
+                    if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
+                ),
                 modifier = Modifier.padding(top = DefaultPadding).padding(MediumPadding),
                 style = NoteeStyle(),
                 color = StormGrayColor,
