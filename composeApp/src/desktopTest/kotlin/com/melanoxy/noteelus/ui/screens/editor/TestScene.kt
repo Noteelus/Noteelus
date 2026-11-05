@@ -127,6 +127,11 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
     }
 
+    // The mouse comes over there and stays, as for a tooltip
+    fun hoverAt(x: Float, y: Float) {
+        SwingUtilities.invokeAndWait { scene.sendPointerEvent(PointerEventType.Move, Offset(x, y)) }
+    }
+
     fun longPressAt(x: Float, y: Float) {
         pressAt(x, y)
         Thread.sleep(LONG_PRESS_MILLIS)

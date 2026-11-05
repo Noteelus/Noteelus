@@ -13,12 +13,24 @@ import androidx.compose.ui.platform.LocalDensity
 // Whether the soft keyboard is open, or null where there is none, like on desktop
 val LocalIsSoftKeyboardOpen = compositionLocalOf<Boolean?> { null }
 
+// Which soft keyboard is in use, read when asked: switching to another one, like Google Voice
+// Typing, closes the one open before the next opens. Null where the platform does not tell
+val LocalSoftKeyboardInUse = compositionLocalOf<() -> String?> { { null } }
+
 // For the platforms with a soft keyboard: it is open while it covers the bottom of the window.
 // Android passes the bottom it is going to, so a keyboard closed by Back is closed at once, not
 // at the end of its slide. Derived, so that the frames of its animation do not recompose the app
 @Composable
-fun ProvideSoftKeyboard(ime: WindowInsets = WindowInsets.ime, content: @Composable () -> Unit) {
+fun ProvideSoftKeyboard(
+    ime: WindowInsets = WindowInsets.ime,
+    keyboardInUse: () -> String? = { null },
+    content: @Composable () -> Unit
+) {
     val density = LocalDensity.current
     val isOpen by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-    CompositionLocalProvider(LocalIsSoftKeyboardOpen provides isOpen, content = content)
+    CompositionLocalProvider(
+        LocalIsSoftKeyboardOpen provides isOpen,
+        LocalSoftKeyboardInUse provides keyboardInUse,
+        content = content
+    )
 }

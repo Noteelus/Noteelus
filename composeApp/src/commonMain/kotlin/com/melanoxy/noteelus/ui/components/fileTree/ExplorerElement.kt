@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
-import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 
@@ -18,17 +17,10 @@ data class FolderElement(
     override val folderEntity: FolderEntity,
 ) : ExplorerElement()
 
+// A leaf: nothing is listed under a note
 data class NoteElement(
     override val id: Long,
     override val name: String,
-    override val children: List<HookElement>,
     override val folderEntity: FolderEntity,
     val noteEntity: NoteEntity,
-): ExplorerElement()
-
-data class HookElement(
-    override val id: Long,
-    override val name: String,
-    override val folderEntity: FolderEntity,
-    val hookEntity: HookEntity,
 ): ExplorerElement()

@@ -31,9 +31,9 @@ class ImportTest {
         autosaveDebounceMillis = 60_000, // only a save the import makes writes the text
         repositoryNoteDao = { noteDao ->
             object : NoteDao by noteDao {
-                override suspend fun upsert(noteEntity: NoteEntity): Long {
+                override suspend fun insertLast(noteEntity: NoteEntity): Long {
                     beforeInsert(noteEntity)
-                    return noteDao.upsert(noteEntity)
+                    return noteDao.insertLast(noteEntity)
                 }
             }
         },

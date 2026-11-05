@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -39,7 +41,8 @@ import org.jetbrains.compose.resources.stringResource
 fun EditorScreen(
     editorUiState: EditorUiState,
     onEditorTextFieldValueChange: (Long, TextFieldValue) -> Unit,
-    onKeyShortcutPressed: (KeyShortcut) -> Unit
+    onKeyShortcutPressed: (KeyShortcut) -> Unit,
+    focusRequester: FocusRequester = remember { FocusRequester() }, // gives the note the focus
 ) {
 
     // ---- FILE PICKER / SAVER ----
@@ -107,7 +110,8 @@ fun EditorScreen(
             bufferId = editorState.bufferId,
             textFieldValue = editorState.textFieldValue,
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
-            onKeyShortcutPressed = onKeyShortcutPressed
+            onKeyShortcutPressed = onKeyShortcutPressed,
+            focusRequester = focusRequester
         )
 
         // ---- HINT ABOUT THE LINES OF THE CURSOR ----
@@ -126,10 +130,13 @@ fun EditorScreen(
         }
 
         // ---- TOOLBAR FOR EDITOR ----
+        // The buttons work on the note's selection and the user goes on typing after them: the
+        // note keeps the focus, and a phone keeps its keyboard as it was
         ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,
+            isFocusable = false,
         )
 
     }

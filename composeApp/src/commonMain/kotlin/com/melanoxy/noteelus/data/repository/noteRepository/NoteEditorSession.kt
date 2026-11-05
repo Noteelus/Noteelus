@@ -28,6 +28,7 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 private const val DRAFT_FOLDER_NAME = "Notes"
+private const val LAUNCH_BUFFER_ID = 0L // the draft the editor starts on
 
 // What the editor shows, as one value: a note's id can never meet another note's text
 data class NoteEditorState(
@@ -55,7 +56,7 @@ class NoteEditorSession(
             noteId = null,
             textFieldValue = TextFieldValue(highlight("")),
             savedText = "",
-            bufferId = 0,
+            bufferId = LAUNCH_BUFFER_ID,
         )
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
@@ -63,6 +64,10 @@ class NoteEditorSession(
     // Only the text changes outside of this lock. Opening a note, saving and deleting each run
     // to the end, one at a time, so a save can never pass a newer one
     private val databaseMutex = Mutex()
+
+    // Where the cursor was in each note left in this run, kept when another note takes its place.
+    // Only read and written under the lock
+    private val caretOfNotes = mutableMapOf<Long, TextRange>()
 
     init {
         autosave(debounceMillis)
@@ -168,12 +173,28 @@ class NoteEditorSession(
 
     // ---- OPEN ----
 
-    suspend fun openNote(noteId: Long) {
+    // A note opens with the cursor at its start, where it shows from its top. withItsCaret puts it
+    // back where the user left it in this run, or at the end of a note not opened yet: the Mac's
+    // explorer takes the user into the note, where the cursor shows
+    suspend fun openNote(noteId: Long, withItsCaret: Boolean = false) {
         inOrder {
             if (noteId != editorStateFlow.value.noteId) {
                 noteDao.getNoteById(noteId).first()?.let { note ->
-                    save(swapTo(note.folderId, note))
+                    val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
+                    save(swapTo(note.folderId, note, caret))
                 }
+            }
+        }
+    }
+
+    // The note this device had open last, at launch. Only over the empty draft the editor starts
+    // on: a note or a folder the user opened, or text he typed, while the database answered stays
+    suspend fun reopenAtLaunch(noteId: Long) {
+        inOrder {
+            val note = noteDao.getNoteById(noteId).first()
+            val open = editorStateFlow.value
+            if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
+                save(swapTo(note.folderId, note))
             }
         }
     }
@@ -265,10 +286,10 @@ class NoteEditorSession(
 
     // Keys typed during the load are in the state until here, so the swap hands them over. It
     // returns the state it replaced, which is saved under its own id
-    private fun swapTo(folderId: Long?, note: NoteEntity?): NoteEditorState {
+    private fun swapTo(folderId: Long?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
         val text = note?.content ?: ""
-        val textFieldValue = TextFieldValue(highlight(text))
-        return editorStateMutableStateFlow.getAndUpdate { current ->
+        val textFieldValue = TextFieldValue(highlight(text), caret)
+        val replaced = editorStateMutableStateFlow.getAndUpdate { current ->
             NoteEditorState(
                 folderId = folderId,
                 noteId = note?.id,
@@ -278,6 +299,8 @@ class NoteEditorSession(
                 undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
             )
         }
+        replaced.noteId?.let { caretOfNotes[it] = replaced.textFieldValue.selection }
+        return replaced
     }
 
     private suspend fun save(state: NoteEditorState) {
@@ -311,7 +334,7 @@ class NoteEditorSession(
 
     private suspend fun firstFolderId(): Long {
         return folderDao.getAllFoldersFlow().first().firstOrNull()?.id
-            ?: folderDao.upsert(FolderEntity(name = DRAFT_FOLDER_NAME))
+            ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
     private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
@@ -321,12 +344,12 @@ class NoteEditorSession(
             title = title ?: "Note ${notesOf(folderId).size + 1}",
             content = content,
         )
-        return note.copy(id = noteDao.upsert(note))
+        return note.copy(id = noteDao.insertLast(note))
     }
 
     private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
         if (folderId == null) return emptyList()
-        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

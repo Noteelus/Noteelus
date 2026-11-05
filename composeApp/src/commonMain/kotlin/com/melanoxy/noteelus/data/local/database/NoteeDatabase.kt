@@ -5,11 +5,10 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
+import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.HookDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
-import com.melanoxy.noteelus.data.local.domain.entities.HookEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -20,10 +19,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         UserPreferencesEntity::class,
         FolderEntity::class,
         NoteEntity::class,
-        HookEntity::class,
         DocumentFileEntity::class,
     ],
-    version = 2,
+    version = 3,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -32,7 +30,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun userPreferencesDao() : UserPreferencesDao
     abstract fun folderDao() : FolderDao
     abstract fun noteDao() : NoteDao
-    abstract fun hookDao() : HookDao
+    abstract fun explorerOrderDao() : ExplorerOrderDao
     abstract fun documentFileDao() : DocumentFileDao
 
 
