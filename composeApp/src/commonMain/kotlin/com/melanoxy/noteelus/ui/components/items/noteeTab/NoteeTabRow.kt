@@ -143,7 +143,8 @@ fun NoteeTabRow(
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2
 
-                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                // The end of the scroll itself, which counts what follows the last tab
+                val maxScroll = scrollState.maxValue.toFloat()
                 val targetScroll = (tabCenter - scrollCenter)
                     .coerceAtLeast(0f)
                     .coerceAtMost(maxScroll)
@@ -159,7 +160,8 @@ fun NoteeTabRow(
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2
 
-                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                // The end of the scroll itself, which counts what follows the last tab
+                val maxScroll = scrollState.maxValue.toFloat()
                 val targetScroll = (tabCenter - scrollCenter)
                     .coerceAtLeast(0f)
                     .coerceAtMost(maxScroll)

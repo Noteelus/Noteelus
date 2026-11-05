@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_new_note
@@ -108,6 +109,8 @@ private fun NewNoteAfterTabs(onClick: () -> Unit) {
             .size(width = 32.dp, height = 24.dp)
             .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)
+            // For the mouse only: an invisible stop would catch Tab
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = interactionSource, indication = null) { onClick() },
         contentAlignment = Alignment.Center,
     ) {

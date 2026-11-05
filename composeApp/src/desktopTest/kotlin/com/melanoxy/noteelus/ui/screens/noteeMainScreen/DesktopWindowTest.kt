@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.window.TitleBarPin
+import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
 
 // The Mac's window: the title bar's pin that keeps it on top, the « + » past the last tab, Réglages asked for by the app menu, and the counts
 // of the open note in the footer
@@ -63,7 +64,7 @@ class DesktopWindowTest {
                 val isOnTop by remember { preferences.userPreferencesFlow.map { it.noteeIsAlwaysOnTop } }
                     .collectAsState(initial = false)
                 val scope = rememberCoroutineScope()
-                TitleBarPin(isAlwaysOnTop = isOnTop, onToggle = { scope.launch { preferences.setAlwaysOnTop(!isOnTop) } })
+                TitleBarPin(isAlwaysOnTop = isOnTop, onToggle = { scope.launch { preferences.toggleAlwaysOnTop() } })
             }
         }.use { screen ->
             fun clickPin() = screen.clickOn {
@@ -92,9 +93,11 @@ class DesktopWindowTest {
                 val label = it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
                 "New note" in label || "Nouvelle note" in label
             }
-            val tab = checkNotNull(screen.boundsOf { node ->
+            fun tabBounds() = screen.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Note" } == true
-            })
+            }
+            app.waitUntil("the tab is shown") { tabBounds() != null }
+            val tab = checkNotNull(tabBounds())
             assertNull(plus(), "the plus waits for the mouse")
 
             screen.hoverAt(tab.right + 30f, tab.center.y)

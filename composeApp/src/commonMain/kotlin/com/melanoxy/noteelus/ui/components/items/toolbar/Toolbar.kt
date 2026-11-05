@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +33,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -271,11 +273,18 @@ fun BoxedIcon(
     val isLit = item.isEnabled && (isHovered || isExpanded)
 
     Box(
-        modifier = Modifier.offset(x = dotShift).size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
-            .pointerHoverIcon(if (item.isEnabled) PointerIcon.Hand else PointerIcon.Default)
-            .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
-                color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
-                shape = RoundedCornerShape(4.dp)
+        modifier = Modifier.size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
+            .pointerHoverIcon(if (item.isEnabled && !item.isSpacer) PointerIcon.Hand else PointerIcon.Default)
+            .hoverable(interactionSource = interactionSource).padding(SmallPadding).then(
+                // The spacer's dot is drawn shifted, its box stays where the row put it
+                if (item.isSpacer) Modifier.drawBehind {
+                    translate(left = dotShift.toPx()) {
+                        drawRoundRect(color = responsiveToolbarStyle.spacerTint, cornerRadius = CornerRadius(4.dp.toPx()))
+                    }
+                } else Modifier.background(
+                    color = if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
+                    shape = RoundedCornerShape(4.dp)
+                )
             ).focusProperties { canFocus = isFocusable }.clickable(enabled = item.isEnabled) {
                 if (item.dropdownItems != null) {
                     onExpandChange(!isExpanded)

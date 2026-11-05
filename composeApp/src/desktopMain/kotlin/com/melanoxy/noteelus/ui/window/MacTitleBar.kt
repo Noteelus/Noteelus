@@ -2,17 +2,12 @@ package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -21,11 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.WindowScope
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
@@ -35,7 +28,8 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Cursor
-import java.awt.Frame
+import kotlinx.coroutines.flow.first
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 
 // The height of the Mac's title bar, which the window's content now draws under
 val MacTitleBarHeight = 28.dp
@@ -49,10 +43,10 @@ fun ComposeWindow.drawUnderTheMacTitleBar() {
     rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
 }
 
-// The band the title bar covers: dragging it moves the window and a double click zooms it, as the
-// system's own title bar did, and the pin sits at its right end
+// The band the title bar covers. macOS itself drags the window from it and zooms it on a double
+// click, as the user set in System Settings, so the band only holds the pin at its right end
 @Composable
-fun WindowScope.MacTitleBar(
+fun MacTitleBar(
     isAlwaysOnTop: Boolean,
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
@@ -62,19 +56,15 @@ fun WindowScope.MacTitleBar(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WindowDraggableArea(
-            modifier = Modifier.weight(1f).fillMaxHeight().pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = {
-                    (window as? Frame)?.let { frame -> frame.extendedState = frame.extendedState xor Frame.MAXIMIZED_BOTH }
-                })
-            }
-        ) {
-            Box(Modifier.fillMaxSize())
-        }
+        Spacer(Modifier.weight(1f))
         TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
         Spacer(Modifier.width(10.dp))
     }
 }
+
+// The pin's click: it reads the stored value when it acts, not the one on screen
+suspend fun UserPreferencesRepository.toggleAlwaysOnTop() =
+    setAlwaysOnTop(!userPreferencesFlow.first().noteeIsAlwaysOnTop)
 
 // Filled while the window stays above the others, an outline otherwise, in the same grey
 @Composable
