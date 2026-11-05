@@ -69,7 +69,10 @@ fun AnimatedIcon(
                         isActive = !isActive
                         onClick?.invoke()
                     }
+                    // Played under the mouse, and still a button when it is given a click: the
+                    // explorer's gear opens Réglages this way
                     AnimationType.HOVER -> Modifier.hoverable(interactionSource)
+                        .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
                     else -> Modifier
                 }
             ),
