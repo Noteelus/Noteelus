@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.ui.components.items.noteeTab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,7 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 
@@ -50,13 +55,27 @@ fun NoteeTabContent(
                     selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
 
-                    Text(
-                        text = noteTabStateItem.title,
+                    Row(
                         modifier = Modifier
                             .wrapContentSize()
                             .padding(bottom = SmallPadding)
-                            .padding(horizontal = DefaultPadding)
-                    )
+                            .padding(horizontal = DefaultPadding),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (noteTabStateItem.isFavorite) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Bookmark,
+                                contentDescription = "Bookmark",
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .padding(end = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = noteTabStateItem.title,
+                            modifier = Modifier.wrapContentSize()
+                        )
+                    }
 
                 }
 

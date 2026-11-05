@@ -210,7 +210,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 // noteEntity.content for example will not trigger the StateFlow
                                 oldNote.id == newNote.id &&
                                 oldNote.title == newNote.title &&
-                                oldNote.folderId == newNote.folderId
+                                oldNote.folderId == newNote.folderId &&
+                                oldNote.isFavorite == newNote.isFavorite
                             }
                         }
                 } else {
@@ -361,7 +362,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         selectedNoteId == note.id
                     } else {
                         index == (notesInCurrentFolder.size - 1)
-                    }
+                    },
+                    isFavorite = note.isFavorite
                 )
             }
         }.stateIn(

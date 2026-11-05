@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,17 +28,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
@@ -74,11 +80,13 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.ui.theme.StormGrayColor
@@ -101,6 +109,7 @@ fun NoteeMainScreen(
 ) {
 
 
+    val isOpenNoteFavorite by sharedComponentViewModel.isOpenNoteFavoriteStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
     val compositionUiState = compositionViewModel.compositionUiState
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
@@ -332,7 +341,7 @@ fun ExplorerContent(
         items = actionBarUiState.explorerToolItem,
     )
 
-    if(platformIsDesktop())
+    if (platformIsDesktop())
     HorizontalDivider(
         modifier = Modifier.fillMaxWidth().padding(DefaultPadding),
         color = MaterialTheme.colorScheme.onPrimaryContainer,

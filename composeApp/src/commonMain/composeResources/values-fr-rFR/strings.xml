@@ -199,4 +199,7 @@
     <string name="about_no_crash">Aucun plantage enregistré</string>
     <string name="about_crash_log_copy">Copier</string>
     <string name="about_crash_log_clear">Effacer</string>
+
+<!-- FAVORITES -->
+    <string name="snackbar_open_note_to_bookmark">Ouvrez une note pour la mettre en favori</string>
 </resources>
