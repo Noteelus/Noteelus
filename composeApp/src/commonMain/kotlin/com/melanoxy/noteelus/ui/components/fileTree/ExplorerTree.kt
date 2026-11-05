@@ -2,6 +2,15 @@ package com.melanoxy.noteelus.ui.components.fileTree
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.fileTree.node.DefaultNodeName
+import com.melanoxy.noteelus.ui.components.fileTree.node.NodeComponent
+import com.melanoxy.noteelus.ui.theme.StormGrayColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
@@ -41,47 +50,73 @@ private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): Imag
     else -> ActionbarIconPack.FileDescription
 }
 
+// showDates: the explorer is sorted by Date, and each row says when it was made
 @Composable
 fun ExplorerTree(
     folderList: List<FolderElement>,
-): Tree<ExplorerElement> = Tree {
-    folderList.forEach { folder ->
-        key(folder.id) {  // Add a key for stable identity
-            BranchNode(folder)
+    showDates: Boolean = false,
+): Tree<ExplorerElement> {
+    // Kept between frames, so the rows change only when showDates does
+    val name: NodeComponent<ExplorerElement>? = remember(showDates) {
+        if (showDates) { node -> NameWithDate(node) } else null
+    }
+    return Tree {
+        folderList.forEach { folder ->
+            key(folder.id) {  // Add a key for stable identity
+                BranchNode(folder, name)
+            }
         }
     }
 }
 
 @Composable
+private fun BonsaiScope<ExplorerElement>.NameWithDate(node: Node<ExplorerElement>) {
+    DefaultNodeName(node)
+    val element = node.content
+    val created = if (element is NoteElement) element.noteEntity.creationInstant else element.folderEntity.creationInstant
+    Text(
+        text = remember(created) { explorerDateLabel(created) },
+        style = BonsaiStyle.DefaultNodeTextStyle.copy(fontWeight = FontWeight.Normal, fontSize = 11.sp),
+        color = StormGrayColor.copy(alpha = 0.7f),
+        maxLines = 1,
+        modifier = Modifier.padding(start = 8.dp),
+    )
+}
+
+@Composable
 private fun TreeScope.BranchNode(
-    explorerElement: ExplorerElement
+    explorerElement: ExplorerElement,
+    name: NodeComponent<ExplorerElement>?,
 ) {
     val children = explorerElement.children
     if (children?.isNotEmpty() == true) {
         key(explorerElement.id) {  // Add a key for stable identity
             Branch(
                 content = explorerElement,
+                customName = name,
                 name = explorerElement.name,
             ) {
                 children.forEach { child ->
                     key(child.id) {  // Add a key for stable identity
-                        BranchNode(child)
+                        BranchNode(child, name)
                     }
                 }
             }
         }
     } else {
-        LeafNode(explorerElement)
+        LeafNode(explorerElement, name)
     }
 }
 
 @Composable
 private fun TreeScope.LeafNode(
-    explorerElement: ExplorerElement
+    explorerElement: ExplorerElement,
+    name: NodeComponent<ExplorerElement>?,
 ) {
     key(explorerElement.id) {  // Add a key for stable identity
         Leaf(
             content = explorerElement,
+            customName = name,
             name = explorerElement.name,
         )
     }

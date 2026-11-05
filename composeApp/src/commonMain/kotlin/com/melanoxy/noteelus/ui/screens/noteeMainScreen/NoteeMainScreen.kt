@@ -265,7 +265,7 @@ fun ExplorerContent(
     }
     // The search and the favourites filter both narrow the tree
     val isFiltered = searchQuery.isNotEmpty() || favouritesOnly
-    val explorerTree = ExplorerTree(displayedFolders)
+    val explorerTree = ExplorerTree(displayedFolders, showDates = sortMode == SortMode.Date)
     val listState = rememberLazyListState()
     onTreeComposed(explorerTree)
 
