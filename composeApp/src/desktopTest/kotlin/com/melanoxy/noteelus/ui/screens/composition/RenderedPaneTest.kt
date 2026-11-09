@@ -1124,7 +1124,6 @@ class RenderedPaneTest {
             everyKey += item.key
             if (item is CompositionItem.Details) toSee.addAll(item.items)
         }
-        assertEquals(everyKey.distinct(), everyKey)
 
         val uiState = CompositionUiState(
             windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
@@ -1140,6 +1139,8 @@ class RenderedPaneTest {
         } finally {
             scene.close()
         }
+
+        assertEquals(everyKey.distinct(), everyKey)
     }
 
     // ---- LISTS ----
