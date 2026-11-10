@@ -30,6 +30,8 @@ val IconSize = (28.dp.value * if(getPlatform().platformCategory == PlatformCateg
 val SmallIconSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.3f else 1f).dp
 val ActionBarSize = 50.dp
 val DefaultBarSize = (22.dp.value * if(getPlatform().platformCategory == PlatformCategory.MOBILE) 1.7f else 1f).dp
+// Below this item width, a field name and its input no longer fit side by side and long titles wrap past two lines
+val CompactPaneWidth = 360.dp
 
 // ---- ELEVATION ----
 val DefaultElevation = 2.dp
