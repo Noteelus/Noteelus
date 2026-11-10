@@ -5,10 +5,15 @@ import com.melanoxy.noteelus.data.services.ClipboardSharer
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.KtorApiFetcher
+import com.melanoxy.noteelus.notee.NoteeApiFetcher
+import io.ktor.client.engine.java.Java
+import com.melanoxy.noteelus.data.services.noteeApiClient
 import org.koin.dsl.module
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
     single<FileStorageManager> { FileStorageManagerImpl() }
     single<NoteSharer> { ClipboardSharer() }
+    single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
 }

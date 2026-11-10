@@ -191,6 +191,7 @@ sealed interface NoteeApiFetch {
     data class Answer(val text: String) : NoteeApiFetch
     data object NoNetwork : NoteeApiFetch
     data object NoAnswer : NoteeApiFetch
+    data class HttpError(val code: Int) : NoteeApiFetch // the api answered with a status that is not 2xx
 }
 
 object NoteeNoNetwork : NoteeApiFetcher {
