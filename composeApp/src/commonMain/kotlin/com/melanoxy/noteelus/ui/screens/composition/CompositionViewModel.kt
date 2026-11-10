@@ -21,7 +21,11 @@ import com.melanoxy.noteelus.notee.NoteeApiProblem
 import com.melanoxy.noteelus.notee.NoteeApiRequest
 import com.melanoxy.noteelus.notee.NoteeContainerProblem
 import com.melanoxy.noteelus.notee.NoteeJsonResult
-import com.melanoxy.noteelus.notee.NoteeKeyVault
+import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.data.services.NoNoteeKeyStore
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.canKeepKeys
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import com.melanoxy.noteelus.notee.NoteeNoNetwork
 import com.melanoxy.noteelus.notee.readNoteeApiRequest
 import com.melanoxy.noteelus.notee.readNoteeJson
@@ -162,6 +166,7 @@ import noteelus.composeapp.generated.resources.composition_api_answer_too_large
 import noteelus.composeapp.generated.resources.composition_api_answer_unreadable
 import noteelus.composeapp.generated.resources.composition_api_no_network
 import noteelus.composeapp.generated.resources.composition_api_no_answer
+import noteelus.composeapp.generated.resources.composition_api_enter_key
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
@@ -172,8 +177,8 @@ class CompositionViewModel(
     private val parseNote: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
     // How an api is asked: this version has no network, a test gives its own
     private val apiFetcher: NoteeApiFetcher = NoteeNoNetwork,
-    // The keys of this device: this version keeps none, a test gives its own
-    private val keys: NoteeKeyVault = NoteeKeyVault { null },
+    // The keys of this device, in the store of its platform
+    private val keys: NoteeKeyStore = NoNoteeKeyStore,
 ) : ViewModel(), KoinComponent {
 
     // ---- DI ----
@@ -230,6 +235,12 @@ class CompositionViewModel(
     // The last answer of each api on this device, by note and name, kept while the app runs
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
 
+    // Counts the changes to the keys of this device: the note is read again with them
+    private val keysChanged = MutableStateFlow(0)
+
+    // The dialog of the keys, while it is open
+    private val keysDialog = MutableStateFlow<NoteeKeysUiState?>(null)
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -237,6 +248,7 @@ class CompositionViewModel(
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
             .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
+            .combine(keysChanged) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -273,8 +285,34 @@ class CompositionViewModel(
             viewModelScope, SharingStarted.WhileSubscribed(), windowControlButtonListInitial
         ),
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
-        onLeaveFullScreen = ::onLeaveFullScreen
+        onLeaveFullScreen = ::onLeaveFullScreen,
+        keysStateFlow = keysDialog,
     )
+
+    // Opens the dialog of the keys, its form filled in with the key a note asks for when there is one
+    fun openKeys(name: String = "", host: String = "") {
+        keysDialog.value = NoteeKeysUiState(
+            canKeepKeys = keys.canKeepKeys,
+            keys = keys.keys(),
+            name = name,
+            host = host,
+            onSave = { keyName, keyHost, secret ->
+                keys.save(keyName.lowercase(), NoteeKey(keyHost.lowercase(), secret))
+                onKeysChanged()
+            },
+            onDelete = { keyName ->
+                keys.delete(keyName)
+                onKeysChanged()
+            },
+            onDismiss = { keysDialog.value = null },
+        )
+    }
+
+    // The list of the dialog shows the keys as they are now, and the note is read again with them
+    private fun onKeysChanged() {
+        keysDialog.update { it?.copy(keys = keys.keys(), name = "", host = "") }
+        keysChanged.update { it + 1 }
+    }
 
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
     // line, the rest of the note as usual. sections holds the :::details sections opened or closed
@@ -466,7 +504,13 @@ class CompositionViewModel(
         // A name already defined names nothing: this api would answer for another's name
         is NoteeApiRequest if block.start in shown.values.definedTwice ->
             CompositionItem.Error(key = key, raw = raw, reason = Res.string.composition_warning_defined_twice, reasonArgs = listOf(request.name))
-        is NoteeApiCard -> CompositionItem.Error(key = key, raw = raw, reason = apiCardTextOf(request.problem), reasonArgs = request.args)
+        // A key this device lacks can be entered here, for the host of this request
+        is NoteeApiCard -> CompositionItem.Error(
+            key = key, raw = raw, reason = apiCardTextOf(request.problem), reasonArgs = request.args,
+            action = if (request.problem == NoteeApiProblem.KeyMissing && keys.canKeepKeys) {
+                CompositionAction(Res.string.composition_api_enter_key) { openKeys(name = request.args[0], host = request.args[1]) }
+            } else null
+        )
         is NoteeApiRequest -> {
             val answer = answers[apiKeyOf(note, request.name)]
             CompositionItem.Api(

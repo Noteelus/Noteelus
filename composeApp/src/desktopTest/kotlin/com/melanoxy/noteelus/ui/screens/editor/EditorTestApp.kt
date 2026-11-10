@@ -43,7 +43,8 @@ import com.melanoxy.noteelus.notee.NoteeApiFetch
 import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import com.melanoxy.noteelus.notee.NoteeApiRequest
 import com.melanoxy.noteelus.notee.NoteeKey
-import com.melanoxy.noteelus.notee.NoteeKeyVault
+import com.melanoxy.noteelus.data.services.NoteeKeyInfo
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,16 @@ class RecordingApiFetcher : NoteeApiFetcher {
     }
 }
 
+// The keys of a device that keeps them in memory, by name in small letters
+class InMemoryNoteeKeyStore : NoteeKeyStore {
+    val entries = ConcurrentHashMap<String, NoteeKey>()
+
+    override fun keyOf(name: String): NoteeKey? = entries[name.lowercase()]
+    override fun keys(): List<NoteeKeyInfo> = entries.map { (name, key) -> NoteeKeyInfo(name, key.host) }.sortedBy { it.name }
+    override fun save(name: String, key: NoteeKey) { entries[name.lowercase()] = key }
+    override fun delete(name: String) { entries.remove(name.lowercase()) }
+}
+
 class RecordingNoteSharer : NoteSharer {
 
     class SharedText(val subject: String, val text: String)
@@ -218,13 +229,14 @@ class EditorTestApp(
 
     // What the apis of the pane answer, and the keys of this device: none until a test gives some
     val apiFetcher = RecordingApiFetcher()
-    val keys = ConcurrentHashMap<String, NoteeKey>()
+    val keyStore = InMemoryNoteeKeyStore()
+    val keys get() = keyStore.entries
 
     private val viewModelStore = ViewModelStore()
     private val viewModels = ViewModelProvider.create(viewModelStore, viewModelFactory {
         initializer { EditorViewModel() }
         initializer { SharedComponentViewModel() }
-        initializer { CompositionViewModel(notePaneParser, apiFetcher = apiFetcher, keys = NoteeKeyVault { keys[it] }) }
+        initializer { CompositionViewModel(notePaneParser, apiFetcher = apiFetcher, keys = keyStore) }
     })
     val editorViewModel = viewModels[EditorViewModel::class]
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]

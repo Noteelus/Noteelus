@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -57,6 +58,7 @@ import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -680,6 +682,34 @@ class RenderedPaneTest {
 
         app.ui { app.clickNote(folder, notes[1]) }
         assertPaneShows("api m a.com …", "text 'v = …'")
+    }
+
+    // A card for a key this device lacks opens the keys of the device, filled in for the host of the
+    // request. Once kept, the api asks with it, to that host only; the secret is in no state of the
+    // pane or of the dialog. Deleted, the card is back
+    @Test
+    fun aKeyEnteredFromItsCardIsSentToItsHostOnly() = runBlocking {
+        val text = "```api gh\nGET https://api.github.com/user\nAuthorization: Bearer {{github}}\n```"
+        val card = "error '$text' composition_api_card_key_missing[github, api.github.com]"
+        openNote(text)
+        assertPaneShows(card)
+
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Error>().single().action!!.onClick() }
+        val dialog = app.compositionViewModel.compositionUiState.keysStateFlow.value!!
+        assertEquals(listOf("github", "api.github.com", "true"), listOf(dialog.name, dialog.host, "${dialog.canKeepKeys}"))
+        app.ui { dialog.onSave("GitHub", "API.github.com", "ghp_s3cret") }
+
+        assertPaneShows("api gh api.github.com …")
+        val kept = app.compositionViewModel.compositionUiState.keysStateFlow.value!!
+        assertEquals(listOf(NoteeKeyInfo("github", "api.github.com")), kept.keys)
+        assertFalse("ghp_s3cret" in "$kept ${app.renderedItems}")
+        ask("gh")
+        app.waitUntil("the api is asked") { app.apiFetcher.requests.isNotEmpty() }
+        assertEquals(listOf("Authorization" to "Bearer ghp_s3cret"), app.apiFetcher.requests.single().headers)
+
+        app.ui { kept.onDelete("github") }
+        assertPaneShows(card)
+        assertEquals(emptyList(), app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys)
     }
 
     // The engine of this version has no network: an api asked says so

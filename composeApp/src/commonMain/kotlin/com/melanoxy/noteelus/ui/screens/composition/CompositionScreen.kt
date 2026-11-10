@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysDialog
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.NoteeDetails
@@ -99,6 +100,8 @@ fun CompositionScreen(
     }
 
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
+    val keys by compositionUiState.keysStateFlow.collectAsStateWithLifecycle()
+    keys?.let { NoteeKeysDialog(uiState = it) }
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
 
 
@@ -272,7 +275,8 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
             modifier = Modifier,
             raw = item.raw,
             reason = item.reason,
-            reasonArgs = item.reasonArgs
+            reasonArgs = item.reasonArgs,
+            action = item.action
         )
 
     }

@@ -83,7 +83,7 @@ class NoteeApiTest {
     fun aKeyGoesToItsOwnHostOnly() {
         assertEquals("card KeyForAnotherHost[github, api.github.com]", shown(requestOf("GET https://api.example.com/?k={{github}}")))
         assertEquals("card KeyForAnotherHost[github, api.github.com]", shown(requestOf("GET https://api.example.com/\nAuthorization: {{github}}")))
-        assertEquals("card KeyMissing[gitlab]", shown(requestOf("GET https://gitlab.com/\nPRIVATE-TOKEN: {{gitlab}}")))
+        assertEquals("card KeyMissing[gitlab, gitlab.com]", shown(requestOf("GET https://gitlab.com/\nPRIVATE-TOKEN: {{gitlab}}")))
     }
 
     // 168: the fence line names one name, its settings after it

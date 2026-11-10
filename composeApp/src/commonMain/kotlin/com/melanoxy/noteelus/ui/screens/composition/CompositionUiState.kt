@@ -1,11 +1,15 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class CompositionUiState(
     val windowControlButtonsStateFlow: StateFlow<List<WindowControlButtonStateItem>>,
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
-    val onLeaveFullScreen: () -> Unit
+    val onLeaveFullScreen: () -> Unit,
+    // The dialog of the keys of this device, while it is open
+    val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
 )

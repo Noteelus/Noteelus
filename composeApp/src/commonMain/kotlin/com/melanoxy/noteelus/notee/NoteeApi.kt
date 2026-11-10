@@ -29,7 +29,7 @@ enum class NoteeApiProblem {
     ControlInHeader, // [the header]: a value filled in holds a line break or another control character
     NoValue, // [the ${…}]: a value filled in that gives a chip, a list or an object
     KeyForAnotherHost, // [the key, its host]
-    KeyMissing, // [the key]
+    KeyMissing, // [the key, the host of the request]
 }
 
 // A key of this device, bound to the one host it is sent to (M8). It is never written into a note,
@@ -117,7 +117,7 @@ private class Filler(private val host: String, private val valueOf: (String) -> 
                 part.startsWith("{{", index) && part.indexOf("}}", index + 2) > index + 2 -> {
                     end = part.indexOf("}}", index + 2) + 2
                     val name = part.substring(index + 2, end - 2)
-                    val key = keys.keyOf(name) ?: return fail(NoteeApiProblem.KeyMissing, name)
+                    val key = keys.keyOf(name) ?: return fail(NoteeApiProblem.KeyMissing, name, host)
                     if (key.host != host) return fail(NoteeApiProblem.KeyForAnotherHost, name, key.host)
                     inserted = key.secret
                 }
