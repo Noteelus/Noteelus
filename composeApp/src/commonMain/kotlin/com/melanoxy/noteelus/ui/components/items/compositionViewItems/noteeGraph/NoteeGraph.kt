@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -79,7 +81,17 @@ fun NoteeGraph(
             )
         }
 
-        if(noteeGraphUiState.graphItems.isNotEmpty())
+        val isPie = noteeGraphUiState.graphType == "pie"
+        val isBar = noteeGraphUiState.graphType == "bar"
+        // A pie is drawn from its first item alone
+        val slices = if (isPie) noteeGraphUiState.graphItems.firstOrNull()?.yValues.orEmpty() else emptyList()
+
+        if (isPie) {
+            if (slices.isNotEmpty())
+                Canvas(modifier = Modifier.fillMaxWidth().height(300.dp).padding(MediumPadding)) {
+                    drawPie(slices, noteeGraphUiState.sliceColors)
+                }
+        } else if(noteeGraphUiState.graphItems.isNotEmpty())
             Canvas(
                 // A label too wide for its room is cut at the edge of the graph
                 modifier = Modifier.fillMaxWidth()
@@ -93,7 +105,8 @@ fun NoteeGraph(
 
                 // Calculate nice grid intervals, from the values of all the series. Points that each
                 // have a label get a tick each
-                val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues })
+                // Bars stand on 0, which the axis then holds
+                val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues } + if (isBar) listOf(0.0) else emptyList())
                 val xAxis = noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
                     ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
 
@@ -164,7 +177,24 @@ fun NoteeGraph(
                 )
 
                 // Draw data lines with adjusted padding
-                noteeGraphUiState.graphItems.forEach { item ->
+                noteeGraphUiState.graphItems.forEachIndexed { rank, item ->
+                    if (isBar) {
+                        // The bars of a group stand side by side, in 80% of the step between two labels
+                        val barWidth = (BAR_GROUP_WIDTH * xScale / noteeGraphUiState.graphItems.size).toFloat()
+                        val zero = (canvasHeight - (bottomPadding + (0 - yAxis.start) * yScale)).toFloat()
+                        graphPoints(item.xValues, item.yValues).forEach { (x, y) ->
+                            val top = (canvasHeight - (bottomPadding + (y - yAxis.start) * yScale)).toFloat()
+                            drawRect(
+                                color = item.color,
+                                topLeft = Offset(
+                                    x = (leftPadding + (x - xAxis.start) * xScale - BAR_GROUP_WIDTH * xScale / 2).toFloat() + rank * barWidth,
+                                    y = minOf(top, zero)
+                                ),
+                                size = Size(barWidth, abs(top - zero))
+                            )
+                        }
+                        return@forEachIndexed
+                    }
                     val points = graphPoints(item.xValues, item.yValues).map { (x, y) ->
                         Offset(
                             x = (leftPadding + (x - xAxis.start) * xScale).toFloat(),
@@ -186,34 +216,60 @@ fun NoteeGraph(
                 }
             }
 
-        // Legend
+        // Legend: a colour for each series, or for each slice of a pie
+        val legend = if (isPie) slices.mapIndexedNotNull { index, slice ->
+            if (slice > 0) noteeGraphUiState.sliceColors.getOrNull(index)?.let { it to noteeGraphUiState.xLabels?.getOrNull(index).orEmpty() } else null
+        } else noteeGraphUiState.graphItems.map { item -> item.color to item.label }
         Row(
             modifier = Modifier.fillMaxWidth()/*.padding(top = BigPadding * 2)*/,
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            noteeGraphUiState.graphItems.forEach { item ->
+            legend.forEach { (color, label) ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 ) {
                     Box(
                         modifier = Modifier.size(16.dp).background(
-                            color = item.color,
+                            color = color,
                             shape = RoundedCornerShape(4.dp)
                         )
                     )
                     // A series of no name shows its colour alone
-                    if (item.label.isNotEmpty()) {
+                    if (label.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = item.label,
+                            text = label,
                             style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
                         )
                     }
                 }
             }
         }
+    }
+}
+
+// The slices of a pie, clockwise from the top, each as wide as its share of the numbers above 0.
+// A number that is no more than 0 gets no slice
+private fun DrawScope.drawPie(slices: List<Double>, colors: List<Color>) {
+    val total = slices.filter { it > 0 }.sum()
+    if (!(total > 0) || !total.isFinite()) return
+    val diameter = minOf(size.width, size.height)
+    val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+    var start = -90f
+    slices.forEachIndexed { index, slice ->
+        if (slice <= 0) return@forEachIndexed
+        val sweep = (slice / total * 360).toFloat()
+        drawArc(
+            color = colors.getOrElse(index) { Color.Gray },
+            startAngle = start,
+            sweepAngle = sweep,
+            useCenter = true,
+            topLeft = topLeft,
+            size = Size(diameter, diameter)
+        )
+        start += sweep
     }
 }
 
@@ -314,3 +370,6 @@ private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
         )
     )
 }
+
+// The width of a group of bars, in steps between two labels
+private const val BAR_GROUP_WIDTH = 0.8
