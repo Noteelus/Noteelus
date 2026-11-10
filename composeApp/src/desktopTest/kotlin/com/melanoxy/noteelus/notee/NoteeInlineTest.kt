@@ -670,4 +670,33 @@ class NoteeInlineTest {
         assertFalse(inline.text.contains('*'), "Every mark is paired")
     }
 
+
+    // $name, with its keys, and ${formula} show what valueOf gives for their source. A . goes on
+    // only before a name, a [ only before digits, and a $ before anything else is text
+    @Test
+    fun aValueShowsWhatItsSourceGives() {
+        val asked = mutableListOf<String>()
+        fun read(text: String) = parseNoteeInline(text) { source ->
+            asked += source
+            NoteeShownValue("<$source>", isChip = source.endsWith("]"))
+        }
+
+        assertEquals(
+            "Sur <budget> €, il reste <reste>. <meteo.current.temperature_2m> <a[0]> <a>[x] <reste / 3>",
+            read("Sur \$budget €, il reste \$reste. \$meteo.current.temperature_2m \$a[0] \$a[x] \${reste / 3}").text
+        )
+        assertEquals(listOf("budget", "reste", "meteo.current.temperature_2m", "a[0]", "a", "reste / 3"), asked)
+
+        asked.clear()
+        assertEquals("5\$, \$5, 5 \$, US\$ 10 \$budget \$budget \${", read("5\$, \$5, 5 \$, US\$ 10 \\\$budget `\$budget` \${").text)
+        assertEquals(emptyList(), asked)
+
+        // The ] inside the formula closes nothing: the label goes on after it
+        val label = read(":red[a \${b]} c]")
+        assertEquals("a <b]> c", label.text)
+        assertEquals(listOf(NoteeSpan.Colored(0, 8, NoteeColor.Red), NoteeSpan.Value(2, 6, isChip = true)), label.spans)
+
+        // Without values, as typed
+        assertEquals("\$budget \${x}", parseNoteeInline("\$budget \${x}").text)
+    }
 }

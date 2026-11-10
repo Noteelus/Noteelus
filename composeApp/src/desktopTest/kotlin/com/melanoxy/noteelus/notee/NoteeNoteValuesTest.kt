@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.notee
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class NoteeNoteValuesTest {
 
@@ -122,6 +123,25 @@ class NoteeNoteValuesTest {
         thread.join()
         failure?.let { throw it }
         assertEquals("10000", last)
+    }
+
+    // Every cell of a table, as the pane shows them, in a time that grows with the rows: a cell is
+    // found by where its table starts, and a column by its name, without going through the table
+    @Test
+    fun theCellsOfATableAreComputedInATimeThatGrowsWithItsRows() {
+        fun tableOf(rows: Int) = "Table: t\n| A | B | C |\n|---|---|---|\n" + (1..rows).joinToString("\n") { "| $it | =a * 2 | =b / sum(t.b) |" }
+        fun timeFor(rows: Int): Long {
+            val text = tableOf(rows)
+            val blocks = parseNoteeBlocks(text)
+            val table = blocks.filterIsInstance<NoteeBlock.Table>().single()
+            return kotlin.time.measureTime {
+                val values = noteeValuesOf(blocks)
+                table.rows.indices.forEach { row -> repeat(3) { values.valueOfCell(table, row, it) } }
+            }.inWholeMicroseconds
+        }
+        repeat(3) { timeFor(2_000) }
+        val ratio = (1..5).minOf { timeFor(8_000).toDouble() / timeFor(2_000) }
+        assertTrue(ratio < 5.5, "4 times as many rows take $ratio times as long")
     }
 
     // One namespace per note, in any case: the second definition names nothing and is marked

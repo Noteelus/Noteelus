@@ -714,6 +714,34 @@ class CompositionItemsDrawTest {
         assertEquals(listOf(true, false), asked)
     }
 
+    // A choice shows one chip per item, and a tap on one writes it. A read-only choice writes nothing
+    @Test
+    fun aTapOnAnItemOfAChoiceWritesIt() {
+        val written = mutableListOf<String>()
+        listOf("edit", "ro").forEach { mode ->
+            val pane = paneOf(
+                CompositionItem.Variable(
+                    key = "directive 0", uiState = NoteeVariableUiState(
+                        editType = mode, inputType = "choice", onValueChange = { written += "$mode $it" }, name = "m",
+                        label = AnnotatedString("Magasin"), value = "marché", options = listOf("marché", "supérette")
+                    )
+                )
+            )
+
+            assertDraws("a tap on an item of a choice", inspect = { scene, _ ->
+                val item = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                    .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "supérette" }
+                val tap = item.boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Move, tap)
+                scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
+                scene.render()
+            }) { CompositionScreen(compositionUiState = pane) }
+        }
+
+        assertEquals(listOf("edit supérette"), written)
+    }
+
     // As deep as the parser lets them go
     @Test
     fun eightSectionsOneInsideTheOtherAreDrawn() {
