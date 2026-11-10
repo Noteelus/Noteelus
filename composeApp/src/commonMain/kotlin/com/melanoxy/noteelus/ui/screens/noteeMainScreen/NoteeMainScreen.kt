@@ -515,6 +515,8 @@ fun BonsaiContent(
     showDates: Boolean = false,
 ) {
 
+    val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
+
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
     // A row that goes away, collapsed or deleted, takes the selection with it
     LaunchedEffect(tree) {
@@ -531,7 +533,7 @@ fun BonsaiContent(
 
     Bonsai(
         tree = tree,
-        style = ExplorerBonsaiStyle(showDates),
+        style = ExplorerBonsaiStyle(showDates, clipboard),
         modifier = modifier,
         listState = listState,
         // No double click: a click on a row acts at once instead of waiting 300 ms for a second one

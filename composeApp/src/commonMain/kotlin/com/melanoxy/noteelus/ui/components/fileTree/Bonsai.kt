@@ -88,6 +88,8 @@ data class BonsaiStyle<T>(
     val fillRowWidth: Boolean = false,
     // What a screen reader says for the row's icon
     val nodeIconDescription: (Node<T>) -> String = { it.name },
+    // Below 1, the row shows faded
+    val nodeAlpha: (Node<T>) -> Float = { 1f },
 ) {
 
     companion object {

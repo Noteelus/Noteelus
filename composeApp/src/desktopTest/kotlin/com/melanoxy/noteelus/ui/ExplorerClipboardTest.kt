@@ -1,0 +1,256 @@
+package com.melanoxy.noteelus.ui
+
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.fades
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// Copier, Couper and Coller of the explorer's toolbar, from the click to the database
+class ExplorerClipboardTest {
+
+    private val app = EditorTestApp()
+    private val viewModel = app.sharedComponentViewModel
+    private val realLocale = Locale.getDefault()
+
+    @BeforeTest
+    fun setLocale() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Locale.setDefault(realLocale)
+        app.close()
+    }
+
+    private fun folderElement(folder: FolderEntity) = FolderElement(folder.id, folder.name, emptyList(), folder)
+    private fun noteElement(folder: FolderEntity, note: NoteEntity) = NoteElement(note.id, note.title, folder, note)
+
+    // The highlight of the explorer, which Copier, Couper and Coller act on
+    private fun highlight(element: ExplorerElement?) = viewModel.onActionClick(ActionBarAction.ExplorerHighlightChanged(element))
+
+    private suspend fun click(action: ActionBarAction) {
+        app.noteeManager.snackbars.clear()
+        app.ui { viewModel.onActionClick(action) }
+        app.settle()
+    }
+
+    private suspend fun copier() = click(ActionBarAction.CopyExplorerSelectedItem)
+    private suspend fun couper() = click(ActionBarAction.CutExplorerSelectedItem)
+    private suspend fun coller() = click(ActionBarAction.PasteExplorerSelectedItem)
+
+    private suspend fun snackbars() = app.noteeManager.snackbars.map { it.toTextString() }
+    private suspend fun titlesOf(folder: FolderEntity) = app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().map { it.title }
+
+    @Test
+    fun copierThenCollerOnAFolderCopiesTheNoteThereAsItsCopy() = runBlocking {
+        val (from, notes) = app.folder("From", "Recipe" to "eggs")
+        val (to, _) = app.folder("To", "Other" to "text")
+
+        highlight(noteElement(from, notes.single()))
+        copier()
+        highlight(folderElement(to))
+        coller()
+
+        assertEquals(listOf("Other", "Recipe (copy)"), titlesOf(to))
+        assertEquals(listOf("Recipe"), titlesOf(from))
+        assertEquals(emptyList(), snackbars())
+    }
+
+    @Test
+    fun inFrenchTheCopyIsCalledCopie() = runBlocking {
+        Locale.setDefault(Locale.FRANCE)
+        val (folder, notes) = app.folder("Dossier", "Recette" to "œufs")
+
+        highlight(noteElement(folder, notes.single()))
+        copier()
+        coller() // the selected note's folder
+
+        assertEquals(listOf("Recette", "Recette (copie)"), titlesOf(folder))
+    }
+
+    @Test
+    fun aCopyCanBePastedAgainAndDoesNotFade() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "text")
+        val element = noteElement(folder, notes.single())
+
+        highlight(element)
+        copier()
+        coller()
+        coller()
+
+        assertEquals(listOf("Note", "Note (copy)", "Note (copy)"), titlesOf(folder))
+        assertFalse(viewModel.explorerClipboardStateFlow.value.fades(element))
+    }
+
+    @Test
+    fun couperFadesTheNoteUntilCollerMovesItThenTheClipboardIsEmpty() = runBlocking {
+        val (from, notes) = app.folder("From", "Moved" to "text")
+        val (to, _) = app.folder("To")
+        val element = noteElement(from, notes.single())
+
+        highlight(element)
+        couper()
+        assertTrue(viewModel.explorerClipboardStateFlow.value.fades(element))
+
+        highlight(folderElement(to))
+        coller()
+
+        val moved = app.noteDao.getNoteById(notes.single().id).first()!!
+        assertEquals(to.id, moved.folderId)
+        assertEquals(notes.single().uuid, moved.uuid)
+        assertNull(viewModel.explorerClipboardStateFlow.value)
+
+        coller()
+        assertEquals(listOf("Copy or cut a note or a folder first"), snackbars())
+    }
+
+    @Test
+    fun anotherCopierEndsTheFadeOfTheCutNote() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Cut" to "a", "Copied" to "b")
+        val cut = noteElement(folder, notes[0])
+
+        highlight(cut)
+        couper()
+        highlight(noteElement(folder, notes[1]))
+        copier()
+
+        assertFalse(viewModel.explorerClipboardStateFlow.value.fades(cut))
+    }
+
+    @Test
+    fun aCutNotePastedInItsOwnFolderSaysItIsAlreadyThere() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "First" to "a", "Second" to "b")
+        val before = app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
+
+        highlight(noteElement(folder, notes[0]))
+        couper()
+        highlight(folderElement(folder))
+        coller()
+
+        assertEquals(before, app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first())
+        assertEquals(listOf("It is already there: nothing moved"), snackbars())
+    }
+
+    @Test
+    fun collerWithNothingCopiedOrNowhereToPasteSaysSo() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "text")
+
+        highlight(folderElement(folder))
+        coller()
+        assertEquals(listOf("Copy or cut a note or a folder first"), snackbars())
+
+        highlight(null)
+        copier()
+        assertEquals(listOf("No item selected in explorer"), snackbars())
+
+        highlight(noteElement(folder, notes.single()))
+        copier()
+        highlight(null)
+        coller()
+        assertEquals(listOf("No item selected in explorer"), snackbars())
+        assertEquals(listOf("Note"), titlesOf(folder))
+    }
+
+    @Test
+    fun aNoteCutThenPutInTheCorbeilleIsNotPasted() = runBlocking {
+        val (from, notes) = app.folder("From", "Trashed" to "text")
+        val (to, _) = app.folder("To")
+
+        highlight(noteElement(from, notes.single()))
+        couper()
+        app.noteRepository.deleteNote(notes.single().id)
+        highlight(folderElement(to))
+        coller()
+
+        assertEquals(emptyList(), titlesOf(to))
+        assertEquals(listOf("What was copied is no longer there"), snackbars())
+        assertNull(viewModel.explorerClipboardStateFlow.value)
+    }
+
+    @Test
+    fun aCopiedFolderComesLastWithItsNotesWhateverIsSelected() = runBlocking {
+        val (work, _) = app.folder("Work", "Plan" to "a", "Ideas" to "b")
+        val (other, _) = app.folder("Other")
+
+        highlight(folderElement(work))
+        copier()
+        highlight(folderElement(other))
+        coller()
+
+        val folders = app.liveFolders()
+        assertEquals(listOf("Work", "Other", "Work (copy)"), folders.map { it.name })
+        assertEquals(listOf("Plan", "Ideas"), titlesOf(folders.last()))
+        assertEquals(emptyList(), titlesOf(other))
+    }
+
+    @Test
+    fun aCutFolderFadesWithItsNotesAndStaysWhereItIs() = runBlocking {
+        val (work, notes) = app.folder("Work", "Plan" to "a")
+        val (other, _) = app.folder("Other")
+
+        highlight(folderElement(work))
+        couper()
+        val clipboard = viewModel.explorerClipboardStateFlow.value
+        assertTrue(clipboard.fades(folderElement(work)))
+        assertTrue(clipboard.fades(noteElement(work, notes.single())))
+        assertFalse(clipboard.fades(folderElement(other)))
+
+        highlight(folderElement(other))
+        coller()
+
+        assertEquals(listOf("Work", "Other"), app.liveFolders().map { it.name })
+        assertEquals(listOf("It is already there: nothing moved"), snackbars())
+    }
+
+    // A note and a folder can have the same id: only the one cut fades
+    @Test
+    fun aCutRowIsToldByItsKindAsWellAsItsId() {
+        val folder = FolderEntity(id = 3, name = "Folder 3")
+        val otherFolder = FolderEntity(id = 9, name = "Folder 9")
+        val note = NoteEntity(id = 3, folderId = otherFolder.id, title = "Note 3", content = "")
+        val cutNote = ExplorerClipboard(noteElement(otherFolder, note), isCut = true)
+        val cutFolder = ExplorerClipboard(folderElement(folder), isCut = true)
+
+        assertTrue(cutNote.fades(noteElement(otherFolder, note)))
+        assertFalse(cutNote.fades(folderElement(folder)))
+        assertFalse(cutNote.fades(folderElement(otherFolder)))
+        assertTrue(cutFolder.fades(folderElement(folder)))
+        assertFalse(cutFolder.fades(noteElement(otherFolder, note)))
+        assertFalse(ExplorerClipboard(noteElement(otherFolder, note), isCut = false).fades(noteElement(otherFolder, note)))
+    }
+
+    // An attachment is a file named in the note's text, which no deletion removes: the copy still
+    // shows it once its source has left the Corbeille for good
+    @Test
+    fun aCopiedNoteKeepsItsAttachmentWhenItsSourceIsDeletedForever() = runBlocking {
+        val path = app.fileStorageManager.saveFile("cat.png", byteArrayOf(1, 2, 3))
+        val name = path.substringAfterLast('/')
+        val (folder, notes) = app.folder("Folder", "Photo" to "![cat]($name)")
+
+        highlight(noteElement(folder, notes.single()))
+        copier()
+        coller()
+        app.noteRepository.deleteNote(notes.single().id)
+        app.noteRepository.emptyTrash()
+
+        val copy = app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().single()
+        assertEquals("![cat]($name)", copy.content)
+        assertTrue(app.fileStorageManager.fileExists(path))
+    }
+}

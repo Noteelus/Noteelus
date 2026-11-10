@@ -101,9 +101,6 @@ class ActionBarActionTest {
         listOf(
             ActionBarAction.ExportCurrentNoteAsImage,
             ActionBarAction.ExportCurrentNoteAsPdf,
-            ActionBarAction.CopyExplorerSelectedItem,
-            ActionBarAction.CutExplorerSelectedItem,
-            ActionBarAction.PasteExplorerSelectedItem,
         ).forEach { action ->
             app.noteeManager.snackbars.clear()
 

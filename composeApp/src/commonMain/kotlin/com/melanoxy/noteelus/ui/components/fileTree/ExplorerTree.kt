@@ -39,9 +39,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 
-// showDates: sorted by Date, the rows take the list's width so the dates make a column
+// showDates: sorted by Date, the rows take the list's width so the dates make a column.
+// clipboard: what Couper remembered shows faded
 @Composable
-fun ExplorerBonsaiStyle(showDates: Boolean = false): BonsaiStyle<ExplorerElement> = BonsaiStyle(
+fun ExplorerBonsaiStyle(showDates: Boolean = false, clipboard: ExplorerClipboard? = null): BonsaiStyle<ExplorerElement> = BonsaiStyle(
     useHorizontalScroll = !showDates,
     fillRowWidth = showDates,
     nodeNameStartPadding = 4.dp,
@@ -56,6 +57,7 @@ fun ExplorerBonsaiStyle(showDates: Boolean = false): BonsaiStyle<ExplorerElement
     nodeCollapsedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = false)) },
     nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
     nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
+    nodeAlpha = { node -> if (clipboard.fades(node.content)) CUT_ROW_ALPHA else 1f },
 )
 
 private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.isFavorite == true
