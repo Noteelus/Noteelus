@@ -65,7 +65,7 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 //   Table[A ¦ :B: ⏎ 1 ¦ 2]           a table: its header, each cell as its |---| line lines it up (:A
 //                                    left, A: right, :A: centre), then each row, ⏎ apart, its cells
 //                                    apart by ¦. Table(courses 'Courses (€)')[…] with the name and the
-//                                    caption of its Table: line, then ⚠text for its warning
+//                                    caption of its Table: line, then ⚠text for each warning
 //   Details(closed 'Titre')[… · …]   a :::details section, open or closed, its title, then the items
 //                                    inside it, apart by ·
 //   Frame(foo)[…]                    a ::: container of a newer version, Frame(foo|hint)[…] with its hint
@@ -257,8 +257,8 @@ class ConformanceTest {
         shows(43, "| A | B |\n|---|---|---|", "P[| A | B |⏎|---|---|---|]")
         hints(43, "| A | B |\n|---|---|---|", "Hint[2 cellules dans l'en-tête, 3 dessous : ce n'est pas un tableau]")
         val table = "| Article | Prix |\n|---|---|\n| Pain | 1.20 |"
-        val tableShown = "Article ¦ Prix⏎Pain ¦ 1.20"
-        shows(44, "$table\nCafé | 6.50 |", "Table[$tableShown⏎Café ¦ 6.50]")
+        val tableShown = "Article ¦ Prix⏎Pain ¦ 1,20"
+        shows(44, "$table\nCafé | 6.50 |", "Table[$tableShown⏎Café ¦ 6,50]")
         shows(45, "$table\n\n| Café | 6.50 |", "Table[$tableShown]", "P[| Café | 6.50 |]")
         hints(45, "$table\n\n| Café | 6.50 |", "Hint[ligne de tableau séparée du tableau par une ligne vide]")
         shows(46, "$table\n| Ne pas oublier les sacs", "Table[$tableShown⏎Ne pas oublier les sacs ¦ ]")
@@ -720,7 +720,7 @@ class ConformanceTest {
         }
         is CompositionItem.Table -> with(uiState) {
             val named = listOfNotNull(name ?: "?".takeIf { caption != null }, caption?.let { "'${it.shown()}'" }) +
-                listOfNotNull(warning?.let { "⚠" + getString(it.text, *it.args.toTypedArray()) })
+                warnings.map { "⚠" + getString(it.text, *it.args.toTypedArray()) }
             val header = columns.map { column ->
                 val text = column.header.shown()
                 when (column.alignment) {

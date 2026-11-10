@@ -23,6 +23,7 @@ class NoteeInlineTest {
             is NoteeSpan.Underline -> "u"
             is NoteeSpan.UnknownDirective -> "dotted"
             is NoteeSpan.Link -> "link"
+            is NoteeSpan.Value -> if (isChip) "chip" else "value"
         }
         fun NoteeSpan.opening() = if (this is NoteeSpan.Link) "<link $url>" else "<${name()}>"
         return buildString {

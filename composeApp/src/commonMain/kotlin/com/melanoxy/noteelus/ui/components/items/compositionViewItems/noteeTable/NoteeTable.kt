@@ -52,7 +52,7 @@ fun NoteeTable(
             )
         }
 
-        uiState.warning?.let { warning ->
+        uiState.warnings.forEach { warning ->
             Text(
                 modifier = Modifier.padding(bottom = MediumPadding),
                 text = stringResource(warning.text, *warning.args.toTypedArray()),

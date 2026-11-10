@@ -77,6 +77,12 @@ class NoteeNoteValuesTest {
         assertEquals("[2, 6]", shown(valuesOf(text).first.valueOfFormula("t.prix")))
     }
 
+    // In a cell, a column of its row comes before a field of that name
+    @Test
+    fun aCellReadsTheColumnsOfItsRowFirst() {
+        assertEquals(listOf(listOf("2", "4")), cellsOf("::var{prix=100}\nTable: t\n| Prix | Double |\n|---|---|\n| 2 | =prix * 2 |"))
+    }
+
     // The headers 2025 and 2026 are the columns _2025 and _2026: 2026 - 2025 is a subtraction
     @Test
     fun aColumnIsReadByItsNameAndANumberIsANumber() {

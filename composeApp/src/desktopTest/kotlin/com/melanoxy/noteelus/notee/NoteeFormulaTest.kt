@@ -146,8 +146,11 @@ class NoteeFormulaTest {
         val names = Names(mapOf("vide" to NoteeData.Empty, "prix" to NoteeData.Text("1.20 €"), "nom" to NoteeData.Text("Paul")))
 
         assertEquals(
-            listOf("", "", "#TYPE NotANumberWithAUnit[1.20 €, €]", "#TYPE NotANumber[Paul]", "no", "yes", "0", ""),
-            listOf("vide * 2", "-vide", "prix * 2", "nom + 1", "nom == \"paul\"", "nom == \"Paul\"", "sum([vide])", "avg([vide])")
+            listOf("", "", "#TYPE NotANumberWithAUnit[1.20 €, €]", "#TYPE NotANumber[Paul]", "no", "yes", "0", "", "2", "#TYPE NotANumber[Paul]"),
+            listOf(
+                "vide * 2", "-vide", "prix * 2", "nom + 1", "nom == \"paul\"", "nom == \"Paul\"", "sum([vide])", "avg([vide])",
+                "count([nom, 1, vide])", "sum([nom, 1])"
+            )
                 .map { shown(it, names) }
         )
     }

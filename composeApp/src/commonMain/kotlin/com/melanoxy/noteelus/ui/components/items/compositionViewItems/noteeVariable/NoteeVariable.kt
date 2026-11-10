@@ -1,9 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -23,6 +27,7 @@ import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,6 +88,21 @@ fun NoteeVariable(
             )
 
 
+        }
+
+        // A choice: one chip per item, the one of its value selected
+        if (uiState.options.isNotEmpty()) Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = BigPadding),
+            horizontalArrangement = Arrangement.spacedBy(SmallPadding)
+        ) {
+            uiState.options.forEach { option ->
+                FilterChip(
+                    selected = option == uiState.value,
+                    enabled = uiState.editType == "edit",
+                    onClick = { uiState.onValueChange(option) },
+                    label = { Text(text = option, style = NoteeStyle().copy(fontSize = MediumTextSize)) }
+                )
+            }
         }
 
         // What the field says of how it is written, as a word its value leaves out

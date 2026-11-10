@@ -9,7 +9,8 @@ import org.jetbrains.compose.resources.StringResource
 data class NoteeTableUiState(
     val caption: AnnotatedString?,
     val name: String?, // what a formula reads it by, null when its Table: line gives none
-    val warning: NoteeTableWarning? = null,
+    // What its Table: line or its headers name wrong: Table: €, two Prix headers, a header Or
+    val warnings: List<NoteeTableWarning> = emptyList(),
     val columns: List<NoteeTableColumnUiState>,
     val rows: List<List<AnnotatedString>>,
 )

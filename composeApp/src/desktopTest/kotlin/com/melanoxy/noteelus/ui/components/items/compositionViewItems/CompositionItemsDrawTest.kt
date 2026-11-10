@@ -754,7 +754,7 @@ class CompositionItemsDrawTest {
     @Test
     fun aTableIsDrawnWithItsCaptionItsWarningItsHeaderAndItsCells() {
         val table = tableOf("€", listOf(NoteeTableAlignment.None, NoteeTableAlignment.Right), listOf("Article", "Prix"), listOf("Pain", "1,20"), listOf("", "=qté * prix"))
-            .copy(warning = NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf("€")))
+            .copy(warnings = listOf(NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf("€"))))
 
         val texts = assertDraws("a table") { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
 
