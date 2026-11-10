@@ -167,6 +167,7 @@ import noteelus.composeapp.generated.resources.composition_api_answer_unreadable
 import noteelus.composeapp.generated.resources.composition_api_no_network
 import noteelus.composeapp.generated.resources.composition_api_no_answer
 import noteelus.composeapp.generated.resources.composition_api_enter_key
+import noteelus.composeapp.generated.resources.composition_api_http_error
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
@@ -289,29 +290,34 @@ class CompositionViewModel(
         keysStateFlow = keysDialog,
     )
 
-    // Opens the dialog of the keys, its form filled in with the key a note asks for when there is one
+    // Opens the dialog of the keys, its form filled in with the key a note asks for when there is one.
+    // The store is asked off the main thread: a store can take seconds, as a keyring to unlock does
     fun openKeys(name: String = "", host: String = "") {
-        keysDialog.value = NoteeKeysUiState(
-            canKeepKeys = keys.canKeepKeys,
-            keys = keys.keys(),
-            name = name,
-            host = host,
-            onSave = { keyName, keyHost, secret ->
-                keys.save(keyName.lowercase(), NoteeKey(keyHost.lowercase(), secret))
-                onKeysChanged()
-            },
-            onDelete = { keyName ->
-                keys.delete(keyName)
-                onKeysChanged()
-            },
-            onDismiss = { keysDialog.value = null },
-        )
+        viewModelScope.launch(Dispatchers.Default) {
+            val listed = keys.keys()
+            keysDialog.value = NoteeKeysUiState(
+                canKeepKeys = keys.canKeepKeys,
+                keys = listed,
+                name = name,
+                host = host,
+                onSave = { keyName, keyHost, secret ->
+                    changeKeys { keys.save(keyName.lowercase(), NoteeKey(keyHost.lowercase(), secret)) }
+                },
+                onDelete = { keyName -> changeKeys { keys.delete(keyName) } },
+                onDismiss = { keysDialog.value = null },
+            )
+        }
     }
 
-    // The list of the dialog shows the keys as they are now, and the note is read again with them
-    private fun onKeysChanged() {
-        keysDialog.update { it?.copy(keys = keys.keys(), name = "", host = "") }
-        keysChanged.update { it + 1 }
+    // Changes the keys off the main thread; then the list of the dialog shows them as they are, and
+    // the note is read again with them
+    private fun changeKeys(change: () -> Unit) {
+        viewModelScope.launch(Dispatchers.Default) {
+            change()
+            val listed = keys.keys()
+            keysDialog.update { it?.copy(keys = listed, name = "", host = "") }
+            keysChanged.update { it + 1 }
+        }
     }
 
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
@@ -519,7 +525,7 @@ class CompositionViewModel(
                     host = request.host,
                     status = when {
                         answer == null -> NoteeApiStatus.Waiting
-                        answer.problem != null -> NoteeApiStatus.Failed(answer.problem)
+                        answer.problem != null -> NoteeApiStatus.Failed(answer.problem, answer.problemArgs)
                         else -> NoteeApiStatus.Answered
                     },
                     onRefresh = { ask(note, request) },
@@ -543,10 +549,10 @@ class CompositionViewModel(
                 }
                 NoteeApiFetch.NoNetwork -> NoteeApiAnswer(null, Res.string.composition_api_no_network)
                 NoteeApiFetch.NoAnswer -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
-                is NoteeApiFetch.HttpError -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
+                is NoteeApiFetch.HttpError -> NoteeApiAnswer(null, Res.string.composition_api_http_error, listOf("${fetch.code}"))
             }
             val key = apiKeyOf(note, request.name)
-            apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem)) }
+            apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem, read.problemArgs)) }
         }
     }
 
@@ -754,7 +760,7 @@ private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when
 }
 
 // The last answer of an api: the value it gives, and why it gives none when it does not
-internal class NoteeApiAnswer(val data: NoteeData?, val problem: StringResource?)
+internal class NoteeApiAnswer(val data: NoteeData?, val problem: StringResource?, val problemArgs: List<String> = emptyList())
 
 // An api by its note and its name, in any case
 private fun apiKeyOf(note: String, name: String) = "$note:${name.lowercase()}"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The keys of the device are sealed by a key of its AndroidKeyStore, which is never backed up:
+     restored elsewhere they could not be read, so they are not backed up either (Android 11 and
+     before) -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="noteelus_keys.xml" />
+</full-backup-content>

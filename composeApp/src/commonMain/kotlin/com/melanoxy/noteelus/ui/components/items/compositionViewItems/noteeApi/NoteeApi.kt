@@ -54,7 +54,7 @@ fun NoteeApi(
                 text = when (val status = uiState.status) {
                     NoteeApiStatus.Waiting -> "…"
                     NoteeApiStatus.Answered -> stringResource(Res.string.composition_api_answered)
-                    is NoteeApiStatus.Failed -> stringResource(status.text)
+                    is NoteeApiStatus.Failed -> stringResource(status.text, *status.args.toTypedArray())
                 },
                 style = NoteeStyle().copy(
                     color = RavenBlackColor.copy(alpha = 0.6f), fontSize = SmallTextSize, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal

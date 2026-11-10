@@ -197,6 +197,7 @@
     <string name="composition_api_answer_unreadable">unreadable answer</string>
     <string name="composition_api_no_network">no network in this version</string>
     <string name="composition_api_no_answer">no answer</string>
+    <string name="composition_api_http_error">the api answered with the error %1$s</string>
     <string name="composition_api_answered">answer received</string>
     <string name="composition_api_refresh">ask again</string>
     <string name="composition_api_enter_key">enter the key</string>

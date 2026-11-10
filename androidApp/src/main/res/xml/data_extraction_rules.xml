@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The keys of the device stay on it: neither a backup nor a transfer to a new device takes them
+     (Android 12 and after) -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="noteelus_keys.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="noteelus_keys.xml" />
+    </device-transfer>
+</data-extraction-rules>

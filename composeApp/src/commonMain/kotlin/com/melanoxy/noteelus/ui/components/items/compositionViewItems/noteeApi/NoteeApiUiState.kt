@@ -17,5 +17,5 @@ data class NoteeApiUiState(
 sealed interface NoteeApiStatus {
     data object Waiting : NoteeApiStatus
     data object Answered : NoteeApiStatus
-    data class Failed(val text: StringResource) : NoteeApiStatus
+    data class Failed(val text: StringResource, val args: List<String> = emptyList()) : NoteeApiStatus
 }
