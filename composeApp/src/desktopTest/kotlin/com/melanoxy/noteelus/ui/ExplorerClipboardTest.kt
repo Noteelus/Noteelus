@@ -94,6 +94,25 @@ class ExplorerClipboardTest {
         assertEquals(listOf("Recette", "Recette (copie)"), titlesOf(folder))
     }
 
+    // The first folder takes the id the note gets, so a target read from the note's own id would
+    // put the copy there
+    @Test
+    fun collerOnANoteGoesIntoThatNotesFolder() = runBlocking {
+        val (other, _) = app.folder("Other")
+        val (folder, _) = app.folder("Folder")
+        val (to, notes) = app.folder("To", "Recipe" to "eggs")
+        val note = notes.single()
+        assertEquals(other.id, note.id)
+
+        highlight(noteElement(to, note))
+        copier()
+        coller()
+
+        assertEquals(listOf("Recipe", "Recipe (copy)"), titlesOf(to))
+        assertEquals(emptyList(), titlesOf(other))
+        assertEquals(emptyList(), titlesOf(folder))
+    }
+
     @Test
     fun aCopyCanBePastedAgainAndDoesNotFade() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "text")
