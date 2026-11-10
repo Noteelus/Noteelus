@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 11 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 10 November 2026, late evening. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.
@@ -14,23 +14,23 @@ Last updated: 11 November 2026. This file is the one place that says where the a
 - **Toolbar:** bold, italic, underline, strike, colours, highlight, clear formatting, headings, quote, checkbox, code, link, graph, section, table, field.
 - **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, typewriter mode, remembered explorer, automatic daily backup, About.
 - **Notee 1 language, M1 to M8:** blocks and inline marks, fields (a switch for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
-- **Batch 1, merged on 11 November (e5835f7):**
+- **Batch 1, merged on 10 November (e5835f7):**
   - The rendered pane fits a narrow window: a long title shrinks until it fits on two lines, and a field stacks its name over its input below 360 dp.
   - The labels of the "Keys of this device" dialog are readable in both themes.
   - The Média button writes the saved files into the note as attachments, pictures chosen together as a gallery, in one undo step.
   - Copier, Couper and Coller in the explorer copy and move notes and folders.
   - Two designs: `docs/design/pane-editable.md` and `docs/design/note-link.md`.
-- **Tests:** 1,452 desktop tests.
+- **Batch 2, merged on 10 November (2f8dd03):**
+  - A note exports as an image (JPG) and as a PDF of A4 pages, the whole note in the light theme. A page never ends inside a table row or through a line of body text.
+  - A tap on a file chip opens the file in the system's application. The audio player plays, pauses and shows the position; one sound at a time, stopped when the note is left.
+  - The last good answer of each api box is kept across restarts, in a file per note on this device.
+  - The two tests that failed under load are fixed: both clicked one frame too early. The app had no race.
+- **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
+- **Tests:** 1,478 desktop tests.
 
 ## In progress
 
-Batch 2 was launched on 10 November: its four tasks are built and checked on their own branches, and wait to be merged into `main`. Tick each line when it is merged.
-
-**Batch 2**
-- [ ] Export a note as an image and as a PDF.
-- [ ] Audio playback, and a tap on a file chip opens the file.
-- [ ] The answers of the api boxes are kept across restarts.
-- [ ] Root cause of the two tests that fail under load (see Known problems).
+Nothing is being built. Batch 3 is next.
 
 ## To do next
 
@@ -65,19 +65,33 @@ None yet.
 - The language milestones M4 to M8 on a phone or an iPhone: they only compile there.
 - The key stores of Android and iOS, and the Mac keychain, against a real keychain.
 - An api box against a real server (the tests use a fake one).
+- **Export as image and PDF on Android:** nothing of the off-screen capture has run there, it only compiles. On the Pixel: the hidden note is drawn, the pixels are read back, a long note does not run out of memory.
+- **Sound and file chips on a real device:** MediaPlayer on Android, the ACTION_VIEW intent reading the file it is given, the Mac's default application opening a file, the tooltip of the play button.
+- **The api answers file on Android** after a real force-stop and relaunch.
+- **The real save dialogs** of the exports, on every platform.
 - The automatic backup on Android (MediaStore) and on iOS (the Files folder), and the move of the iOS database.
 - The dark system bars on Android and iOS.
 - Esc in a real Mac window, for the find bar and the explorer search.
 
 ## Known problems
 
-- **Two tests fail now and then when the whole suite runs, and pass alone:** `DrawerFocusTest.theSearchBarOfTheDrawerLetsTheFocusGoWhenTheDrawerCloses` and `ExplorerSortTest.aClickOnAnotherFolderOpensItsFirstNoteInTheSortShown`. Batch 2 looks for the cause.
-- **Api answers are lost at each restart** until batch 2 is merged.
+- **One timing test can fail when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length, and failed once (4.66 against a limit of 4.5) while Android and iOS were building beside the suite. It passes alone. Run the suite on its own, not together with the other builds.
+- **The PDF has no selectable text.** Each page is an image. A text layer was left out because it could not be made sure to select the right letters.
+- **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 - **A link to another note shows an error chip** (`$annuel` is unknown) until `::note` is built.
 
 ## Small findings, to fix in one sweep
 
+- The api box does not show the time of its answer, though the time is saved. Showing it is one line of UI.
+- Deleting a note for good leaves its small api answers file behind.
+- The api answers file sits in the attachments folder under a plain name (`api-answers-<id>.json`).
+- On a phone, a sound keeps playing when you go back from the note to the explorer, with no control on screen. A sound whose line is deleted also plays on until the note is left.
+- Sounds are loaded on the main thread; a long wav makes the desktop wait.
+- A PDF page can still be cut through a line written only in a pale colour (muted text, a link), or through a flat area of a picture.
+- A picture that takes more than 4 frames to load may be missing from an export.
+- A very tall note (over 65,500 pixels) cannot be exported and says the file could not be saved.
+- The image and the PDF are encoded on the main thread, as the zip of Télécharger is.
 - The paperclip button of the toolbar (« Fichier joint ») still says "coming soon"; only Média is built. Decide what it becomes, or remove it.
 - The legend typed in the Média dialog is saved but not used: the attachment's label is the file's name.
 - If another note is opened while files are being saved, nothing is written and no message says so.
@@ -113,7 +127,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
 | When | Weekly, all models | Note |
 |---|---|---|
 | 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
-| 11 Nov, batch 1 merged, batch 2 built and checked | 10 % | the two batches cost about 2 % of the week together, well under their share |
+| 10 Nov, 23:50, batches 1 and 2 merged | 11 % | the two batches cost about 3 % of the week together, well under their share |
 
 ## Choices made without asking the owner
 
@@ -128,4 +142,7 @@ Change any of them by saying so.
 - An attachment is written at the cursor, on a line of its own; its label is the file's original name without its extension.
 - **Editable pane, the design's recommended answers** (`docs/design/pane-editable.md`): typing happens in the laid-out look, except a focused table cell, which shows its own text and formula as a spreadsheet does; captions and headers can be renamed in the pane with a warning when formulas still read the old name, field names and labels cannot; copying cells copies the shown values; Cmd+B and Cmd+I in the pane come later; with the focus in the pane, a toolbar button inserts after the focused block.
 - **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
+- An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
+- A PDF page may end up to a fifth of a page early to avoid cutting a line.
+- The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
