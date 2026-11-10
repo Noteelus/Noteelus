@@ -1,6 +1,12 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -68,12 +74,27 @@ class EditorHintTest {
         assertHint(null)
     }
 
+    // It is drawn under the text
     @Test
     fun aRowKeptApartFromItsTableIsHinted() = runBlocking {
-        openNote("start")
-        app.type("| Article | Prix |\n|---|---|\n| Pain | 1.20 |\n\n| Café | 6.50 |")
+        TestScene {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
+                EditorScreen(
+                    editorUiState = app.editorViewModel.editorUiState,
+                    onEditorTextFieldValueChange = { bufferId, textFieldValue -> app.editorViewModel.onEditorTextFieldValueChange(bufferId, textFieldValue) },
+                    onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed
+                )
+            }
+        }.use { screen ->
+            openNote("start")
+            app.type("| Article | Prix |\n|---|---|\n| Pain | 1.20 |\n\n| Café | 6.50 |")
 
-        assertHint("editor_hint_table_row_after_blank_line[]")
+            assertHint("editor_hint_table_row_after_blank_line[]")
+            val hint = getString(Res.string.editor_hint_table_row_after_blank_line)
+            app.waitUntil("the hint is drawn") {
+                screen.boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == hint } == true } != null
+            }
+        }
     }
 
     @Test

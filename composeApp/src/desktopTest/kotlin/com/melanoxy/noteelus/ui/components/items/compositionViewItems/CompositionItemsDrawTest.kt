@@ -41,6 +41,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleSize
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
@@ -65,6 +66,7 @@ import noteelus.composeapp.generated.resources.composition_hint_inline_directive
 import noteelus.composeapp.generated.resources.composition_hint_line_directive
 import noteelus.composeapp.generated.resources.composition_hint_unknown_component
 import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
+import noteelus.composeapp.generated.resources.composition_warning_table_without_name
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import org.jetbrains.compose.resources.getString
@@ -750,21 +752,23 @@ class CompositionItemsDrawTest {
     )
 
     @Test
-    fun aTableIsDrawnWithItsCaptionItsHeaderAndItsCells() {
-        val table = tableOf("Courses", listOf(NoteeTableAlignment.None, NoteeTableAlignment.Right), listOf("Article", "Prix"), listOf("Pain", "1,20"), listOf("", "=qté * prix"))
+    fun aTableIsDrawnWithItsCaptionItsWarningItsHeaderAndItsCells() {
+        val table = tableOf("€", listOf(NoteeTableAlignment.None, NoteeTableAlignment.Right), listOf("Article", "Prix"), listOf("Pain", "1,20"), listOf("", "=qté * prix"))
+            .copy(warning = NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf("€")))
 
         val texts = assertDraws("a table") { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
 
-        assertEquals(listOf("Courses", "Article", "Prix", "Pain", "1,20", "", "=qté * prix"), texts)
+        val warning = runBlocking { getString(Res.string.composition_warning_table_without_name, "€") }
+        assertEquals(listOf("€", warning, "Article", "Prix", "Pain", "1,20", "", "=qté * prix"), texts)
     }
 
-    // Each column is as wide as its widest cell, and its cells line up as its |---| line says: the
-    // header too, as in GFM
+    // Each column is as wide as its widest cell, which stays on one line, and its cells line up as
+    // its |---| line says: the header too, as in GFM
     @Test
     fun theCellsOfAColumnLineUpAsItsDelimiterRowSays() {
         val table = tableOf(
             null, listOf(NoteeTableAlignment.Left, NoteeTableAlignment.Center, NoteeTableAlignment.Right),
-            listOf("Article", "Quantité voulue", "Prix total"), listOf("Pain", "2", "1"), listOf("Gâteau aux noix", "12", "11,50")
+            listOf("Article", "Qté", "Prix"), listOf("Pain", "2", "1"), listOf("Gâteau aux noix", "12 douzaines", "11,50 euros")
         )
         val bounds = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
 
@@ -776,11 +780,13 @@ class CompositionItemsDrawTest {
 
         fun near(a: Float, b: Float) = kotlin.math.abs(a - b) <= 1f
         assertTrue(near(bounds.getValue("Article").left, bounds.getValue("Gâteau aux noix").left), "Left: $bounds")
-        assertTrue(near(bounds.getValue("Quantité voulue").center.x, bounds.getValue("2").center.x), "Centre: $bounds")
-        assertTrue(near(bounds.getValue("Prix total").right, bounds.getValue("1").right), "Right: $bounds")
-        assertTrue(near(bounds.getValue("1").right, bounds.getValue("11,50").right), "Right: $bounds")
+        assertTrue(near(bounds.getValue("Qté").center.x, bounds.getValue("2").center.x), "Centre: $bounds")
+        assertTrue(near(bounds.getValue("2").center.x, bounds.getValue("12 douzaines").center.x), "Centre: $bounds")
+        assertTrue(near(bounds.getValue("Prix").right, bounds.getValue("1").right), "Right: $bounds")
+        assertTrue(near(bounds.getValue("1").right, bounds.getValue("11,50 euros").right), "Right: $bounds")
         // The widest cell of the first column pushes the second one past it, on every row
-        assertTrue(bounds.getValue("Gâteau aux noix").right < bounds.getValue("Quantité voulue").left, "Widths: $bounds")
+        assertTrue(bounds.getValue("Gâteau aux noix").right < bounds.getValue("12 douzaines").left, "Widths: $bounds")
+        assertTrue(near(bounds.getValue("Gâteau aux noix").height, bounds.getValue("Pain").height), "One line: $bounds")
         assertTrue(near(bounds.getValue("Pain").top, bounds.getValue("1").top) && bounds.getValue("Pain").top < bounds.getValue("Gâteau aux noix").top, "Rows: $bounds")
     }
 
@@ -793,8 +799,11 @@ class CompositionItemsDrawTest {
             List(30) { "Colonne $it" }, List(30) { if (it == 0) "un texte long ".repeat(40) else "$it" }
         )
         var lines = 0
+        var scrollsBy = 0f
 
         val texts = assertDraws("a wide table", width = 300, inspect = { scene, _ ->
+            scrollsBy = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                .maxOf { node -> node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.maxValue() ?: 0f }
             val long = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
                 .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.startsWith("un texte") == true }
             val first = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
@@ -803,6 +812,7 @@ class CompositionItemsDrawTest {
         }) { CompositionScreen(compositionUiState = paneOf(CompositionItem.Table(key = "table 0", uiState = table))) }
 
         assertEquals(60, texts.size)
+        assertTrue(scrollsBy > 0f, "The table scrolls by $scrollsBy")
         assertTrue(lines > 2, "The long cell takes $lines lines")
     }
 }

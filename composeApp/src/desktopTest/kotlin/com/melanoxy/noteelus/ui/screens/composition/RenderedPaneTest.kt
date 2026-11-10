@@ -596,12 +596,12 @@ class RenderedPaneTest {
     }
 
     // A Table: line just above it names it. Formulas come with M4: a cell that starts with = shows
-    // as typed, and so does the row of the totals, where it is
+    // as typed, its \ included, and so does the row of the totals, where it is
     @Test
     fun aTableShowsItsCaptionAndItsFormulasAsTyped() = runBlocking {
-        openNote("Table : sorties {sort=prix}\n| Sortie | Prix |\n|---|---:|\n| Cinéma | 9,50 |\n| **Total** | =sum(sorties.prix) |")
+        openNote("Table : sorties {sort=prix}\n| Sortie | Prix |\n|---|---:|\n| Cinéma | 9,50 |\n| **Total** | =sum(sorties.prix) |\n| Part | =if(a, \"\\\"x\\\"\", \"-\") |")
 
-        assertPaneShows("table sorties 'sorties' [[Sortie None, Prix Right], [Cinéma, 9,50], [Total, =sum(sorties.prix)]]")
+        assertPaneShows("table sorties 'sorties' [[Sortie None, Prix Right], [Cinéma, 9,50], [Total, =sum(sorties.prix)], [Part, =if(a, \"\\\"x\\\"\", \"-\")]]")
         val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
         assertEquals(listOf("'Total' weight 700"), table.rows[1][0].styles())
         assertEquals(emptyList(), table.rows[1][1].styles())
@@ -1035,14 +1035,18 @@ class RenderedPaneTest {
         assertPaneShows("details open 'A' [text 'a']")
     }
 
+    // {open} opens it, in any case, but open=true does not. A blank title is no title. Each section
+    // is opened or closed on its own
     @Test
     fun aSectionWrittenOpenIsOpenUntilItIsClosed() = runBlocking {
-        openNote(":::details[A]{OPEN}\na\n:::\n\n:::details\nb\n:::")
-        assertPaneShows("details open 'A' [text 'a']", "details closed [text 'b']")
+        openNote(":::details[A]{OPEN}\na\n:::\n\n:::details\nb\n:::\n\n:::details[ ]{open=true}\nc\n:::")
+        assertPaneShows("details open 'A' [text 'a']", "details closed [text 'b']", "details closed [text 'c']")
 
         app.ui { app.renderedItems.filterIsInstance<CompositionItem.Details>()[0].onOpenChange(false) }
+        assertPaneShows("details closed 'A' [text 'a']", "details closed [text 'b']", "details closed [text 'c']")
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Details>()[1].onOpenChange(true) }
 
-        assertPaneShows("details closed 'A' [text 'a']", "details closed [text 'b']")
+        assertPaneShows("details closed 'A' [text 'a']", "details open [text 'b']", "details closed [text 'c']")
     }
 
     // Their lines are found in the note as anywhere else

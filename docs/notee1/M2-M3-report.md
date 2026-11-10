@@ -1,12 +1,25 @@
 # Notee 1, M2 and M3: report
 
-Branch `notee-m2-m3`, from finish-app at 5a57963. Four commits of work, then this report:
+Branch `notee-m2-m3`, from finish-app at 5a57963:
 - 253b55a feat: `:::` containers, with `:::details` sections that fold on the device;
 - 5d45c9f test: conformance 21 to 29 must hold;
 - afed1ac feat: tables drawn as tables, named by their `Table:` line;
-- 0785bc3 test: conformance 49 to 52 must hold, and 43, 45 and 50 check their editor hints.
+- 0785bc3 test: conformance 49 to 52 must hold, and 43, 45 and 50 check their editor hints;
+- cc0e63a, the first version of this report;
+- 44dfa61 test: the nested-section key test returns nothing, so its class loads;
+- the commit that adds this version: tests for the UI mutations that first survived.
 
-**Read this first.** This cloud session could not run `:composeApp:desktopTest`. Its network policy refuses `dl.google.com` (Google's Maven, HTTP 403 at the proxy). That host serves the Android Gradle plugin, Room 3, androidx.sqlite, and the AndroidX artifacts that Compose Desktop 1.12 is built on, so Gradle stops while configuring the build. What ran, and what did not, is in « What I could not check » below. The UI layer and the conformance harness are written but were neither compiled with their dependencies nor run.
+**Read this first.** `:composeApp:desktopTest` ran in this session and is green: 796 tests, 0 failures, 1 skipped (`ZipWriterTest.theMacUnzipsIt`, as on finish-app). Conformance: M1 120/120, M2 9/9, M3 4/4.
+
+The first version of this report could not run it, because the network policy refused `dl.google.com`. Once that host was allowed, the first run found one bug of mine (44dfa61): a test method that returned a value, so JUnit refused all of RenderedPaneTest.
+
+In a Linux container, run it with a virtual display and a UTF-8 locale:
+
+```
+LC_ALL=C.UTF-8 LANG=C.UTF-8 xvfb-run -a ./gradlew --no-daemon --console=plain :composeApp:desktopTest
+```
+
+Without them, 15 tests that predate this work fail: ShareTest and AppQuitTest need an X11 display, and ZipWriterTest writes a file named « Idées d'été.zip ».
 
 ## What was built
 
@@ -46,9 +59,9 @@ Branch `notee-m2-m3`, from finish-app at 5a57963. Four commits of work, then thi
   - Test 132's box now sits in a `:::bar` frame, and the box finder looks inside sections and frames.
   - Test 173 adds the `:::` patterns of 4.5.
   - The reference-note test shows the two named tables, the sorties footer in place, and the closed section.
-- **Expected:** 120/120, 9/9 and 4/4. **Not run here:** every pane-level assertion behind these numbers is unverified until desktopTest runs.
+- **Run:** 120/120, 9/9 and 4/4. The harness prints test 29 (3000 lines `:::a`) at 2 ms and the 5000-line note at 9 ms; test 173's `:::` patterns take 3.3 to 3.9 times as long for 4 times the lines.
 
-desktopTest had 731 `@Test` functions on finish-app (counted in the source) and has 796 now: 65 added, none removed. Two RenderedPaneTest cases that pinned "a table shows as typed until M3" were rewritten. One M1 parser test lost two lines that pinned `:::` as a paragraph; they moved into the new container tests.
+desktopTest had 731 `@Test` functions on finish-app (counted in the source) and has 796 now: 65 added, none removed. All 796 ran: 795 passed and 1 was skipped. Two RenderedPaneTest cases that pinned "a table shows as typed until M3" were rewritten. One M1 parser test lost two lines that pinned `:::` as a paragraph; they moved into the new container tests.
 
 ## Spec gaps, and how I resolved them
 1. **A `:::name` line that does not parse** (`:::details[Titre`, `:::details[A] suite`). By the strict grammar it matches no `copen` and would be a paragraph. Following C30, I made it the red card of a `::name` line with the same reasons, and it opens nothing.
@@ -92,14 +105,22 @@ desktopTest had 731 `@Test` functions on finish-app (counted in the source) and 
   - One is equivalent: a header and a `|---|` row of the same count can never sit inside a paragraph.
 - **Kotlin compiler on the changed UI and test files**, with only the stdlib and the `notee` sources: no syntax errors. Every other diagnostic was an unresolved Compose, coroutines or resource reference, many on lines that predate this work.
 
-## What I could not check
-- **`:composeApp:desktopTest`, not run** (`dl.google.com` blocked). Unverified:
-  - the conformance harness, and so its 120/9/4 counts;
-  - RenderedPaneTest (12 new cases), CompositionItemsDrawTest (7 new) and EditorHintTest (5 new);
-  - every UI file: CompositionViewModel, CompositionScreen, NoteeDetails, NoteeFrame, NoteeTable, EditorViewModel and EditorScreen.
+- **Mutations (UI layer).** 49 mutations of CompositionViewModel, EditorViewModel, CompositionScreen, EditorScreen, NoteeDetails, NoteeFrame and NoteeTable, each applied alone against RenderedPaneTest, CompositionItemsDrawTest, EditorHintTest and ConformanceTest.
+  - First run: 37 caught, 11 survived, and 1 did not compile as written.
+  - The survivors needed a sharper fixture or one more assertion, which this version adds:
+    - `{open=true}` read as open;
+    - every section sharing one state;
+    - a blank title kept;
+    - a formula cell read for its marks (`*` inside a word is never emphasis, so the fixture now uses a string with `\"`);
+    - a footer row moved to the end;
+    - no sideways scroll;
+    - the header not lined up as its column;
+    - the unnamed-table warning not drawn;
+    - a column as wide as its header only;
+    - the editor hint strip not drawn (EditorHintTest now draws EditorScreen).
+  - Re-run: all of them caught but one, U22: the editor showing the hints of an older text for a moment. It is a race between two flows, and a timing test for it would be flaky, so it stays unpinned.
 
-  These need a full compile and run before the merge. To run it in a cloud session, allow `dl.google.com` in the environment's network settings.
-- **Mutation checks of the UI-layer guards:** none. Examples: the open/closed state not being written into the note, footer rows staying in place, the hint only on the cursor's lines.
-- **The layout of the table grid** (column widths, alignment, sideways scroll) and the look of sections and frames were never drawn. CompositionItemsDrawTest has tests for them, not yet run.
+## What I could not check
+- **The look** of sections, frames and tables: the draw tests check text, bounds, alignment and scrolling, not colours or spacing against a design.
 - **iOS targets cannot build on Linux**, and Android was not built either. Kotlin/Native's behaviour, a stack overflow it cannot catch, rests on the parser being iterative and capped, which the 256 KB tests pin on the JVM.
 - **The editor hints double the parse work per edit,** since the pane and the editor each parse once. It is off the main thread and about 4 ms for 5000 lines on a desktop JVM. A phone was not timed. Sharing one parse between them is a possible later step.
