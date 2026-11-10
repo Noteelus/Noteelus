@@ -149,10 +149,17 @@ class RecordingApiFetcher : NoteeApiFetcher {
 // The keys of a device that keeps them in memory, by name in small letters
 class InMemoryNoteeKeyStore : NoteeKeyStore {
     val entries = ConcurrentHashMap<String, NoteeKey>()
+    // How many times a secret was read, and whether a save fails, as on a keyring that stays locked
+    val secretsRead = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile var savesFail = false
 
-    override fun keyOf(name: String): NoteeKey? = entries[name.lowercase()]
+    override fun keyOf(name: String): NoteeKey? = entries[name.lowercase()].also { if (it != null) secretsRead.incrementAndGet() }
     override fun keys(): List<NoteeKeyInfo> = entries.map { (name, key) -> NoteeKeyInfo(name, key.host) }.sortedBy { it.name }
-    override fun save(name: String, key: NoteeKey): Boolean { entries[name.lowercase()] = key; return true }
+    override fun save(name: String, key: NoteeKey): Boolean {
+        if (savesFail) return false
+        entries[name.lowercase()] = key
+        return true
+    }
     override fun delete(name: String) { entries.remove(name.lowercase()) }
 }
 

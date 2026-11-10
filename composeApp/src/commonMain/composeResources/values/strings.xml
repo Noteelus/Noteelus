@@ -211,6 +211,7 @@
     <string name="composition_keys_key">key</string>
     <string name="composition_keys_only_to">This key will be sent to %1$s only</string>
     <string name="composition_keys_save">keep on this device</string>
+    <string name="composition_keys_save_failed">The key could not be kept on this device: the old one, if any, is still there</string>
     <string name="composition_keys_close">close</string>
     <string name="composition_graph_chip_different_lengths">x: %1$s items, y: %2$s</string>
     <string name="composition_graph_chip_second_x_line">only one x: line</string>

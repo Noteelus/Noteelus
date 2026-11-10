@@ -9,6 +9,8 @@ data class NoteeKeysUiState(
     val keys: List<NoteeKeyInfo>,
     val name: String = "",
     val host: String = "",
+    // Whether the last key typed could not be kept, as when a keyring stays locked
+    val saveFailed: Boolean = false,
     // Keeps the secret typed under that name, for that host only. It goes to the store of the device
     // and to no state of the screen
     val onSave: (name: String, host: String, secret: String) -> Unit,

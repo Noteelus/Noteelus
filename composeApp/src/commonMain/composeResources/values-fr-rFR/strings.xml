@@ -204,6 +204,7 @@
     <string name="composition_keys_key">clé</string>
     <string name="composition_keys_only_to">Cette clé ne sera envoyée qu'à %1$s</string>
     <string name="composition_keys_save">garder sur cet appareil</string>
+    <string name="composition_keys_save_failed">La clé n'a pas pu être gardée sur cet appareil : l'ancienne, s'il y en avait une, est toujours là</string>
     <string name="composition_keys_close">fermer</string>
     <string name="composition_graph_chip_different_lengths">x: %1$s éléments, y: %2$s</string>
     <string name="composition_graph_chip_second_x_line">une seule ligne x:</string>

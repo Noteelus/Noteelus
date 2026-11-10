@@ -319,19 +319,22 @@ class CompositionViewModel(
                 onSave = { keyName, keyHost, secret ->
                     changeKeys { keys.save(keyName.lowercase(), NoteeKey(keyHost.lowercase(), secret)) }
                 },
-                onDelete = { keyName -> changeKeys { keys.delete(keyName) } },
+                onDelete = { keyName -> changeKeys { keys.delete(keyName); true } },
                 onDismiss = { keysDialog.value = null },
             )
         }
     }
 
     // Changes the keys off the main thread; then the list of the dialog shows them as they are, and
-    // the note is read again with them
-    private fun changeKeys(change: () -> Unit) {
+    // the note is read again with them. A key that could not be kept says so, its form kept
+    private fun changeKeys(change: () -> Boolean) {
         viewModelScope.launch(Dispatchers.Default) {
-            try { change() } catch (e: Exception) {}
+            val isDone = try { change() } catch (e: Exception) { false }
             val listed = try { keys.keys() } catch (e: Exception) { emptyList() }
-            keysDialog.update { it?.copy(keys = listed, name = "", host = "") }
+            keysDialog.update { dialog ->
+                if (isDone) dialog?.copy(keys = listed, name = "", host = "", saveFailed = false)
+                else dialog?.copy(keys = listed, saveFailed = true)
+            }
             listedKeys.value = listed.associate { it.name.lowercase() to it.host }
         }
     }
