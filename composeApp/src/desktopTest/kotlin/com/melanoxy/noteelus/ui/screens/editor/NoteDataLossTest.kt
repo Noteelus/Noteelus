@@ -521,6 +521,22 @@ class NoteDataLossTest {
     }
 
     @Test
+    fun joinedFilesAreWrittenIntoTheOpenNoteAndFailedOnesAreSkipped() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the note is open") { app.openNoteId == notes[0].id }
+        val gone = fileNamed("gone.png", "x")
+        gone.delete()
+
+        app.ui { app.joinFiles(fileNamed("My photo.png", "x"), gone) }
+
+        app.waitUntil("the file is joined") { app.joinedFiles().size == 1 }
+        val storedName = app.joinedFiles().single().filePath.substringAfterLast('/')
+        app.waitForEditorText("![My photo]($storedName)")
+        app.waitUntil("the failure is shown") { app.noteeManager.snackbars == joinFailed }
+    }
+
+    @Test
     fun aFileThatCannotBeWrittenIsReported() = runBlocking {
         app.fileStorageManager.writeFailure = Exception("disk full")
 

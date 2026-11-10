@@ -18,9 +18,11 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeEditorHint
 import com.melanoxy.noteelus.notee.NoteeEditorHintKind
+import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.insertAttachments
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
 import com.melanoxy.noteelus.notee.format.insertLink
@@ -81,7 +83,6 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
-import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -605,9 +606,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             platformFiles?.let { files ->
 
+                val bufferId = editorStateFlow.value.bufferId
+
                 viewModelScope.launch {
 
-                    val ids = mutableListOf<Pair<Long, FileType>>()
+                    val attachments = mutableListOf<StoredAttachment>()
                     var isAFileMissing = false
 
                     files.forEach {
@@ -621,7 +624,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                             )
 
                             // 2. Register the entry in DB
-                            val id = documentFileRepository.createDocumentFileEntry(
+                            documentFileRepository.createDocumentFileEntry(
                                 DocumentFileEntity(
                                     filePath = filePath,
                                     fileName = it.name,
@@ -631,10 +634,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 )
                             )
 
-                            // 3. add the file for later mediaTag integration
-                            ids.add(
-                                Pair(id, FileType.fromExtension(it.extension))
-                            )
+                            // 3. Keep the stored and original names to write the attachment in the note
+                            val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
+                            attachments.add(StoredAttachment(storedName = storedName, originalName = it.name))
 
                         } catch (e: CancellationException) {
                             throw e
@@ -648,7 +650,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                     }
 
-                    // 4. update note with media tags
+                    if (attachments.isNotEmpty()) {
+                        format(bufferId) { it.insertAttachments(attachments) }
+                    }
 
                     filesLegendMutableStateFlow.value = ""
                 }
