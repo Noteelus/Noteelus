@@ -5,11 +5,14 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_SNAPSHOT_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
 import com.melanoxy.noteelus.ui.screens.composition.pageEndsOf
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -23,6 +26,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 // Exporter en image and en PDF, from the click to the bytes the save dialog is given: the rendered
@@ -149,6 +153,16 @@ class NoteExportTest {
         }
         assertEquals(jpeg.height, images.sumOf { it.groupValues[2].toInt() })
 
+        // Each page is A4, its picture across its width from its top, the last and shorter one too
+        assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
+        val drawings = Regex("595 0 0 ([\\d.]+) 0 ([\\d.]+) cm").findAll(text).toList()
+        assertEquals(count, drawings.size)
+        drawings.zip(images).forEach { (drawing, image) ->
+            val (height, bottom) = drawing.destructured
+            assertEquals(image.groupValues[2].toDouble() * 595 / NOTE_SNAPSHOT_WIDTH, height.toDouble(), 0.01)
+            assertEquals(842.0, height.toDouble() + bottom.toDouble(), 0.02)
+        }
+
         openedByTheMac(pdf)
     }
 
@@ -169,6 +183,36 @@ class NoteExportTest {
         } finally {
             folder.deleteRecursively()
         }
+    }
+
+    // A screen that never draws the note, as the app in the background, fails the export after a
+    // while: it is not a cancellation, which would end it without a word
+    @Test
+    fun aScreenThatNeverDrawsTheNoteFailsTheExport() = runBlocking {
+        val snapshotter = NoteSnapshotter(timeoutMillis = 300)
+        TestScene { NoteSnapshotHost(snapshotter) { awaitCancellation() } }.use {
+            app.settle()
+            val failure = assertFailsWith<IllegalStateException> {
+                snapshotter.snapshot(app.noteRepository.noteEditorSession.editorStateFlow.value)
+            }
+            assertEquals("The screen never drew the note", failure.message)
+        }
+    }
+
+    // The colours of the note reach the JPEG as they are: red stays red, blue stays blue
+    @Test
+    fun theJpegKeepsTheColoursOfTheNote() {
+        val red = 0xFFE03020.toInt()
+        val blue = 0xFF2050E0.toInt()
+        val raster = NoteRaster(64, 64, IntArray(64 * 64) { if (it % 64 < 32) red else blue }, emptyList())
+
+        val image = imageOf(jpegOfNote(raster))
+
+        fun near(expected: Int, actual: Int) = (0..2).all { shift ->
+            kotlin.math.abs((expected shr (8 * shift) and 0xFF) - (actual shr (8 * shift) and 0xFF)) < 24
+        }
+        assertTrue(near(red, image.getRGB(8, 32)), Integer.toHexString(image.getRGB(8, 32)))
+        assertTrue(near(blue, image.getRGB(56, 32)), Integer.toHexString(image.getRGB(56, 32)))
     }
 
     @Test
@@ -220,12 +264,19 @@ class NoteExportTest {
     // Where nothing allows a page break near enough, the page ends full; else at the lowest one
     @Test
     fun aPageEndsAtTheLowestBreakAFifthOfAPageAboveItsBottomAtMost() {
-        // Each row unlike the one above, but the quiet ones, the same as the row above them
-        fun raster(height: Int, quietRows: Set<Int> = emptySet(), tableRows: List<IntRange> = emptyList()): NoteRaster {
+        // Each row unlike the one above, a light grey moving along it, but the quiet ones, the same as
+        // the row above them. The rows of a stem are crossed by the same black pixel, as the straight
+        // strokes of « l » or « d » cross the top of a line of text
+        fun raster(
+            height: Int, quietRows: Set<Int> = emptySet(), tableRows: List<IntRange> = emptyList(), stemRows: Set<Int> = emptySet()
+        ): NoteRaster {
             val pixels = IntArray(10 * height) { -1 }
             for (y in 1 until height) {
-                if (y in quietRows) pixels.copyInto(pixels, y * 10, (y - 1) * 10, y * 10)
-                else pixels[y * 10 + y % 7] = 0xFF000000.toInt()
+                when (y) {
+                    in quietRows -> pixels.copyInto(pixels, y * 10, (y - 1) * 10, y * 10)
+                    in stemRows -> pixels[y * 10 + 3] = 0xFF313131.toInt()
+                    else -> pixels[y * 10 + y % 7] = 0xFFB0B0B0.toInt()
+                }
             }
             return NoteRaster(10, height, pixels, tableRows)
         }
@@ -238,6 +289,8 @@ class NoteExportTest {
         assertEquals(listOf(85, 160), pageEndsOf(raster(160, quietRows = setOf(95), tableRows = listOf(70..85, 85..120)), 100))
         // Nothing within a fifth of a page: it ends full
         assertEquals(listOf(100, 200, 250), pageEndsOf(raster(250, quietRows = setOf(70), tableRows = listOf(150..170)), 100))
+        // The rows of a stem are the same, but the page ends higher, between two lines
+        assertEquals(listOf(85, 150), pageEndsOf(raster(150, quietRows = setOf(85), stemRows = (92..97).toSet()), 100))
         // A note that holds on one page
         assertEquals(listOf(100), pageEndsOf(raster(100), 100))
     }

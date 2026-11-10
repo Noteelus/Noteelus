@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,7 +49,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 // The picture of a note is 800 pixels wide at density 2: the pane of a phone, sharp when printed
@@ -77,20 +79,25 @@ internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> 
 
 // Asks the screen for the picture of a note, which only a composition can draw: the screen hosts
 // NoteSnapshotHost, which draws the note out of sight and hands its pixels back
-class NoteSnapshotter {
+class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS) {
 
     internal class Request(val open: NoteEditorState, val result: CompletableDeferred<NoteRaster>)
 
     private val requestMutableStateFlow = MutableStateFlow<Request?>(null)
     internal val requestStateFlow: StateFlow<Request?> = requestMutableStateFlow.asStateFlow()
 
+    // The hosts composed now: with none, nothing would ever draw the note
+    internal val hosts = MutableStateFlow(0)
+
     // One at a time, as Télécharger: the screen draws the last request only. A screen that is not
-    // there, as the app in the background, gives up after a while and the export fails
+    // there fails at once, and one that stops drawing, as the app in the background, after a while.
+    // A timeout is thrown as an error, not as a cancellation, so that the export says it failed
     suspend fun snapshot(open: NoteEditorState): NoteRaster {
+        check(hosts.value > 0) { "No screen draws the note" }
         val request = Request(open, CompletableDeferred())
         requestMutableStateFlow.value = request
         try {
-            return withTimeout(SNAPSHOT_TIMEOUT_MILLIS) { request.result.await() }
+            return withTimeoutOrNull(timeoutMillis) { request.result.await() } ?: error("The screen never drew the note")
         } finally {
             requestMutableStateFlow.compareAndSet(request, null)
         }
@@ -102,6 +109,10 @@ class NoteSnapshotter {
 // shown, nor clicked, nor read out
 @Composable
 fun NoteSnapshotHost(snapshotter: NoteSnapshotter, itemsOf: suspend (NoteEditorState) -> List<CompositionItem>) {
+    DisposableEffect(snapshotter) {
+        snapshotter.hosts.update { it + 1 }
+        onDispose { snapshotter.hosts.update { it - 1 } }
+    }
     val request by snapshotter.requestStateFlow.collectAsState()
     request?.let { key(it) { NoteSnapshot(it, itemsOf) } }
 }
@@ -210,11 +221,16 @@ fun pdfOfNote(raster: NoteRaster): ByteArray {
 // fifth of a page at most, where it cuts neither a line of text nor a table row. With none so near,
 // it ends full. A line of text, of code or of a quote changes from one row of pixels to the next;
 // between two lines, the rows are the same, blank or crossed only by the sides of their block. The
-// borders of a table cross all its rows, so that it says where its rows are
+// straight strokes of « l » or « d » make rows the same inside a line too, but they are as dark as
+// the text, which the sides of a block never are. The borders of a table cross all its rows, so
+// that it says where its rows are
 internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
     val width = raster.width
     fun isSameAsTheRowAbove(y: Int): Boolean {
-        for (x in y * width until (y + 1) * width) if (raster.pixels[x] != raster.pixels[x - width]) return false
+        for (x in y * width until (y + 1) * width) {
+            val pixel = raster.pixels[x]
+            if (pixel != raster.pixels[x - width] || isAsDarkAsText(pixel)) return false
+        }
         return true
     }
     fun canEndAt(y: Int) = raster.tableRows.none { y > it.first && y < it.last } &&
@@ -231,6 +247,9 @@ internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
     ends += raster.height
     return ends
 }
+
+// The text of the light theme is near black; the borders, backgrounds and bars of blocks are light
+private fun isAsDarkAsText(pixel: Int) = maxOf(pixel shr 16 and 0xFF, pixel shr 8 and 0xFF, pixel and 0xFF) < 0x60
 
 // Copies the pixels of a picture into the array, from that offset, as ARGB. A picture the GPU drew
 // is copied where the CPU can read it first

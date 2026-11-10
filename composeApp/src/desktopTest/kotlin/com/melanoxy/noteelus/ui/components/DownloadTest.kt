@@ -208,4 +208,18 @@ class DownloadTest {
         waitForSnackbar("Veuillez sélectionner un dossier")
         assertEquals(emptyList(), app.fileSaver.files.toList())
     }
+
+    // Exporter en image with no screen to draw the note, as here: it says at once that it failed,
+    // and Télécharger, which waits for the same lock, runs right after
+    @Test
+    fun anExportWithNoScreenToDrawItFailsAndFreesTelecharger() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Note" to "du texte")
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText("du texte")
+
+        click(ActionBarAction.ExportCurrentNoteAsImage)
+        waitForSnackbar("Le fichier n'a pas pu être enregistré")
+        click(ActionBarAction.DownloadCurrentNote)
+        assertEquals("md", savedFile().extension)
+    }
 }
