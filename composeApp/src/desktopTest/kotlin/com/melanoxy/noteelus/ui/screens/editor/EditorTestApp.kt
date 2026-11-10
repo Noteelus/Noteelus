@@ -152,7 +152,7 @@ class InMemoryNoteeKeyStore : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? = entries[name.lowercase()]
     override fun keys(): List<NoteeKeyInfo> = entries.map { (name, key) -> NoteeKeyInfo(name, key.host) }.sortedBy { it.name }
-    override fun save(name: String, key: NoteeKey) { entries[name.lowercase()] = key }
+    override fun save(name: String, key: NoteeKey): Boolean { entries[name.lowercase()] = key; return true }
     override fun delete(name: String) { entries.remove(name.lowercase()) }
 }
 
