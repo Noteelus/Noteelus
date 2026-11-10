@@ -1291,7 +1291,7 @@ class RenderedPaneTest {
 
     // Two items with one key would stop the LazyColumn of the pane, or a section that shows them
     @Test
-    fun eachItemInsideASectionHasAKeyOfItsOwn() = runBlocking {
+    fun eachItemInsideASectionHasAKeyOfItsOwn(): Unit = runBlocking {
         openNote("same\n:::details[A]{open}\nsame\n::::details[B]{open}\nsame\n::::\n:::\nsame")
         assertPaneShows("text 'same'", "details open 'A' [text 'same', details open 'B' [text 'same']]", "text 'same'")
 

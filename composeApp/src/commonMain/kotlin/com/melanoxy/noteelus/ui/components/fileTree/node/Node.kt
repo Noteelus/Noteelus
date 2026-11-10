@@ -36,7 +36,7 @@ class LeafNode<T> internal constructor(
     override val key: String = randomUUID,
     name: String = content.toString(),
     override val iconComponent: NodeComponent<T> = { DefaultNodeIcon(it) },
-    override val nameComponent: NodeComponent<T> = { DefaultNodeName(it) }
+    nameComponent: NodeComponent<T> = { DefaultNodeName(it) }
 ) : Node<T>,
     SelectableNode by SelectableNodeHandler() {
 
@@ -44,6 +44,10 @@ class LeafNode<T> internal constructor(
         internal set
 
     override var name: String by mutableStateOf(name)
+        internal set
+
+    // Changes with the screen, like the explorer's dates when it is sorted by Date
+    override var nameComponent: NodeComponent<T> by mutableStateOf(nameComponent)
         internal set
 }
 
@@ -53,7 +57,7 @@ class BranchNode<T> internal constructor(
     override val key: String = randomUUID,
     name: String = content.toString(),
     override val iconComponent: NodeComponent<T> = { DefaultNodeIcon(it) },
-    override val nameComponent: NodeComponent<T> = { DefaultNodeName(it) }
+    nameComponent: NodeComponent<T> = { DefaultNodeName(it) }
 ) : Node<T>,
     SelectableNode by SelectableNodeHandler(),
     ExpandableNode by ExpandableNodeHandler() {
@@ -62,5 +66,9 @@ class BranchNode<T> internal constructor(
         internal set
 
     override var name: String by mutableStateOf(name)
+        internal set
+
+    // Changes with the screen, like the explorer's dates when it is sorted by Date
+    override var nameComponent: NodeComponent<T> by mutableStateOf(nameComponent)
         internal set
 }

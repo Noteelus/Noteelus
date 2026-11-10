@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -51,9 +50,8 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.CornerShapeMaxSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -106,7 +104,7 @@ fun NoteeDialogBox(
                 defaultElevation = BigElevation
             ),
             colors = CardDefaults.cardColors(
-                containerColor = Color.White
+                containerColor = Notee.colors.dialogBg
             )
         ) {
             Column(

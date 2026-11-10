@@ -5,15 +5,38 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeEditorHint
 import com.melanoxy.noteelus.notee.NoteeEditorHintKind
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.TextColor
+import com.melanoxy.noteelus.notee.format.clearFormatting
+import com.melanoxy.noteelus.notee.format.insertField
+import com.melanoxy.noteelus.notee.format.insertGraph
+import com.melanoxy.noteelus.notee.format.insertLink
+import com.melanoxy.noteelus.notee.format.insertTableOrRow
+import com.melanoxy.noteelus.notee.format.setHeading
+import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.notee.format.toggleCheckbox
+import com.melanoxy.noteelus.notee.format.toggleCode
+import com.melanoxy.noteelus.notee.format.toggleDetailsSection
+import com.melanoxy.noteelus.notee.format.toggleHighlight
+import com.melanoxy.noteelus.notee.format.toggleItalic
+import com.melanoxy.noteelus.notee.format.toggleQuote
+import com.melanoxy.noteelus.notee.format.toggleStrikethrough
+import com.melanoxy.noteelus.notee.format.toggleTextColor
+import com.melanoxy.noteelus.notee.format.toggleUnderline
+import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeEditorHints
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
@@ -30,7 +53,6 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiStat
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOption
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
-import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarColorSelection
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
@@ -49,13 +71,16 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.InnerShadowBottomLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Italic
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Strikethrough
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Underline
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
@@ -78,6 +103,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,11 +130,13 @@ import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
+import noteelus.composeapp.generated.resources.snackbar_toolbar_newer_version
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_checkbox
 import noteelus.composeapp.generated.resources.toolbar_code
 import noteelus.composeapp.generated.resources.toolbar_collapsed_section
+import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_color_blue
 import noteelus.composeapp.generated.resources.toolbar_color_green
 import noteelus.composeapp.generated.resources.toolbar_color_red
@@ -117,18 +145,26 @@ import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
 import noteelus.composeapp.generated.resources.toolbar_heading_normal
-import noteelus.composeapp.generated.resources.toolbar_highlight_color
+import noteelus.composeapp.generated.resources.toolbar_highlight
 import noteelus.composeapp.generated.resources.toolbar_italic
 import noteelus.composeapp.generated.resources.toolbar_join_file
+import noteelus.composeapp.generated.resources.toolbar_link
 import noteelus.composeapp.generated.resources.toolbar_media
 import noteelus.composeapp.generated.resources.toolbar_redo
 import noteelus.composeapp.generated.resources.toolbar_remove_syntax
+import noteelus.composeapp.generated.resources.toolbar_strikethrough
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_text_color
 import noteelus.composeapp.generated.resources.toolbar_text_size
 import noteelus.composeapp.generated.resources.toolbar_underline
 import noteelus.composeapp.generated.resources.toolbar_undo
+import noteelus.composeapp.generated.resources.toolbar_word_column_1
+import noteelus.composeapp.generated.resources.toolbar_word_column_2
+import noteelus.composeapp.generated.resources.toolbar_word_field_name
+import noteelus.composeapp.generated.resources.toolbar_word_label
+import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -138,6 +174,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val navigator: Navigator by inject()
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val documentFileRepository : DocumentFileRepository by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
@@ -156,24 +193,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private val editorParser = noteRepository.provideEditorParserForNote()
-    private val editorTheme = noteRepository.provideEditorThemeForNote()
+    private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteWithHooksEntity>> =
-        noteEditorSession.editorStateFlow
-            .map { it.folderId }
-            .distinctUntilChanged()
-            .flatMapLatest { folderId ->
+    val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
+        combine(
+            noteEditorSession.editorStateFlow.map { it.folderId }.distinctUntilChanged(),
+            userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
+        ) { folderId, sortMode -> folderId to sortMode }
+            .flatMapLatest { (folderId, sortMode) ->
                 if (folderId != null) {
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
+                        .map { it.inExplorerOrder(sortMode) }
                         .distinctUntilChanged { old, new ->
                             if (old.size != new.size) return@distinctUntilChanged false
 
                             old.zip(new).all { (oldNote, newNote) ->
                                 // noteEntity.content for example will not trigger the StateFlow
-                                oldNote.noteEntity.id == newNote.noteEntity.id &&
-                                oldNote.noteEntity.title == newNote.noteEntity.title &&
-                                oldNote.noteEntity.folderId == newNote.noteEntity.folderId
+                                oldNote.id == newNote.id &&
+                                oldNote.title == newNote.title &&
+                                oldNote.folderId == newNote.folderId &&
+                                oldNote.isFavorite == newNote.isFavorite
                             }
                         }
                 } else {
@@ -197,6 +237,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private val isSearchBarForEditorVisibleMutableStateFlow = MutableStateFlow(false)
     private val isSearchBarForEditorVisibleStateFlow =
         isSearchBarForEditorVisibleMutableStateFlow.asStateFlow()
+    private var selectionStartWhenOpened: Int? = null
 
     private val leadingIconSearchOptionListMutableStateFlow = MutableStateFlow(
         listOf(
@@ -292,14 +333,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
             withContext(Dispatchers.Default) { HintsOfAText(editorState.bufferId, text, noteeEditorHints(text)) }
         }
 
-    // The hint of the lines the cursor is on, when it has one. None while the hints found are the
-    // ones of an older text: they would point at other lines
+    // The hint of the lines the cursor is on, when it has one. The hints found for an older text
+    // would point at other lines: until the ones of the text typed are found, the hint shown stays
+    // as it is, so that a key never takes it away to put it back a moment later and the editor does
+    // not jump by a line. None in another note
     private val editorHintStateFlow: StateFlow<EditorHintUiState?> =
-        combine(hintsOfTheTextFlow, editorStateFlow) { hints, editorState ->
-            val cursor = editorState.textFieldValue.selection.start
-            if (hints.bufferId != editorState.bufferId || hints.text != editorState.textFieldValue.text) return@combine null
-            hints.hints.firstOrNull { cursor in it.start..it.end }?.let { hint -> EditorHintUiState(hintTextOf(hint.kind), hint.args) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+        combine(hintsOfTheTextFlow, editorStateFlow) { hints, editorState -> hints to editorState }
+            .scan(null as EditorHintUiState?) { shown, (hints, editorState) ->
+                val cursor = editorState.textFieldValue.selection.start
+                when {
+                    hints.bufferId != editorState.bufferId -> null
+                    hints.text != editorState.textFieldValue.text -> shown
+                    else -> hints.hints.firstOrNull { cursor in it.start..it.end }?.let { hint -> EditorHintUiState(hintTextOf(hint.kind), hint.args) }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     private val textSelectionMutableState = MutableStateFlow(TextRange(0, 0))
     private val textSelectionStateFlow = textSelectionMutableState.asStateFlow()
@@ -310,13 +358,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
             notesInCurrentFolder.mapIndexed { index, note ->
                 NoteTabStateItem(
                     index = index,
-                    noteId = note.noteEntity.id,
-                    title = note.noteEntity.title,
+                    noteId = note.id,
+                    title = note.title,
                     selected = if (selectedNoteId != null) {
-                        selectedNoteId == note.noteEntity.id
+                        selectedNoteId == note.id
                     } else {
                         index == (notesInCurrentFolder.size - 1)
-                    }
+                    },
+                    isFavorite = note.isFavorite
                 )
             }
         }.stateIn(
@@ -325,35 +374,48 @@ class EditorViewModel : ViewModel(), KoinComponent {
             initialValue = emptyList()
         )
 
+    private val undoToolbarItem = ToolbarItem(
+        icon = ToolbarIconPack.ArrowBack,
+        labelResourceId = Res.string.toolbar_undo,
+        action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) },
+        shortcut = KeyShortcut.UNDO
+    )
+
+    private val redoToolbarItem = ToolbarItem(
+        icon = ToolbarIconPack.ArrowForward,
+        labelResourceId = Res.string.toolbar_redo,
+        action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) },
+        shortcut = KeyShortcut.REDO
+    )
+
+    // The rest of the toolbar, after Undo and Redo
     private val toolbarItems = listOf(
 
-        ToolbarItem(
-            icon = ToolbarIconPack.ArrowBack,
-            labelResourceId = Res.string.toolbar_undo,
-            action = { onToolbarItemAction(ToolbarItemAction.OnUndoButtonClicked) }
-        ),
-        ToolbarItem(
-            icon = ToolbarIconPack.ArrowForward,
-            labelResourceId = Res.string.toolbar_redo,
-            action = { onToolbarItemAction(ToolbarItemAction.OnRedoButtonClicked) }
-        ),
         ToolbarItem(
             isSpacer = true
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Bold,
             labelResourceId = Res.string.toolbar_bold,
-            action = { onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked) },
+            shortcut = KeyShortcut.BOLD
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Italic,
             labelResourceId = Res.string.toolbar_italic,
-            action = { onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked) },
+            shortcut = KeyShortcut.ITALIC
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Underline,
             labelResourceId = Res.string.toolbar_underline,
-            action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked) },
+            shortcut = KeyShortcut.UNDERLINE
+        ),
+        ToolbarItem(
+            icon = ToolbarIconPack.Strikethrough,
+            labelResourceId = Res.string.toolbar_strikethrough,
+            action = { onToolbarItemAction(ToolbarItemAction.OnStrikethroughButtonClicked) }
         ),
         ToolbarItem(
             icon = ToolbarIconPack.Eraser,
@@ -371,81 +433,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = PhoenixRedColor,
                     labelResourceId = Res.string.toolbar_color_red,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Red
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Red)) }
                 ),
                 DropDownItem(
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ForestGreenColor,
                     labelResourceId = Res.string.toolbar_color_green,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Green
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Green)) }
                 ),
                 DropDownItem(
                     icon = ToolbarIconPack.InnerShadowBottomLeft,
                     iconTint = ElectricBlueColor,
                     labelResourceId = Res.string.toolbar_color_blue,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnColorTextButtonClicked(
-                                ToolbarColorSelection.Blue
-                            )
-                        )
-                    }
+                    action = { onToolbarItemAction(ToolbarItemAction.OnColorTextButtonClicked(TextColor.Blue)) }
                 )
             )
         ),
+        // One colour, as Notee 1 writes it: :hl[…]
         ToolbarItem(
             icon = ToolbarIconPack.ColorSwatch,
-            labelResourceId = Res.string.toolbar_highlight_color,
-            dropdownItems = listOf(
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = PhoenixRedColor,
-                    labelResourceId = Res.string.toolbar_color_red,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Red
-                            )
-                        )
-                    }
-                ),
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = ForestGreenColor,
-                    labelResourceId = Res.string.toolbar_color_green,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Green
-                            )
-                        )
-                    }
-                ),
-                DropDownItem(
-                    icon = ToolbarIconPack.InnerShadowBottomLeft,
-                    iconTint = ElectricBlueColor,
-                    labelResourceId = Res.string.toolbar_color_blue,
-                    action = {
-                        onToolbarItemAction(
-                            ToolbarItemAction.OnHighlightTextButtonClicked(
-                                ToolbarColorSelection.Blue
-                            )
-                        )
-                    }
-                )
-            )
+            labelResourceId = Res.string.toolbar_highlight,
+            action = { onToolbarItemAction(ToolbarItemAction.OnHighlightTextButtonClicked) }
         ),
         ToolbarItem(
             isSpacer = true
@@ -511,6 +519,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
             action = { onToolbarItemAction(ToolbarItemAction.OnTableButtonClicked) }
         ),
         ToolbarItem(
+            icon = ToolbarIconPack.Variable,
+            labelResourceId = Res.string.toolbar_field,
+            action = { onToolbarItemAction(ToolbarItemAction.OnFieldButtonClicked) }
+        ),
+        ToolbarItem(
+            icon = ToolbarIconPack.Link,
+            labelResourceId = Res.string.toolbar_link,
+            action = { onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked) }
+        ),
+        ToolbarItem(
             isSpacer = true
         ),
         ToolbarItem(
@@ -520,6 +538,24 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ),
     )
 
+
+    // Undo and Redo can only be clicked with a step to go back or forward to in the open note
+    private fun toolbarItemsFor(undoHistory: UndoHistory): List<ToolbarItem> {
+        return listOf(
+            undoToolbarItem.copy(isEnabled = undoHistory.canUndo),
+            redoToolbarItem.copy(isEnabled = undoHistory.canRedo),
+        ) + toolbarItems
+    }
+
+    private val toolbarItemListStateFlow = editorStateFlow
+        .map { it.undoHistory }
+        .distinctUntilChanged { old, new -> old.canUndo == new.canUndo && old.canRedo == new.canRedo }
+        .map(::toolbarItemsFor)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(),
+            initialValue = toolbarItemsFor(editorStateFlow.value.undoHistory)
+        )
 
     // ---- SCREEN USE ----
     val editorUiState = EditorUiState(
@@ -561,7 +597,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ),
         editorStateFlow = editorStateFlow,
         editorHintStateFlow = editorHintStateFlow,
-        toolbarItemList = MutableStateFlow(toolbarItems),
+        toolbarItemList = toolbarItemListStateFlow,
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
         )
 
@@ -828,8 +864,17 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun onSearchBarEditorTextFieldValueChange(valueToSearch: String) {
 
         searchOnEditorStringValueMutableStateFlow.value = valueToSearch
-        showSearchResult(selectedIndex = 0)
+        showSearchResult(selectedIndex = firstMatchFromTheCursor())
 
+    }
+
+    // Like a browser, a query shows the first match at or after the cursor, and goes round to the
+    // first one past the end, Cycle search or not. The start of a selection counts: each key typed
+    // in the bar keeps the match shown while it still matches
+    private fun firstMatchFromTheCursor(): Int {
+        val textFieldValue = editorStateFlow.value.textFieldValue
+        val cursor = selectionStartWhenOpened ?: textFieldValue.selection.min
+        return findMatches(textFieldValue.text).indexOfFirst { it.start >= cursor }.coerceAtLeast(0)
     }
 
     private fun onReplaceBarTextFieldValueChange(valueUsedForReplacement: String) {
@@ -840,8 +885,13 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     private fun toggleSearchBarForEditor() {
-        isSearchBarForEditorVisibleMutableStateFlow.value =
-            !isSearchBarForEditorVisibleStateFlow.value
+        val willBeVisible = !isSearchBarForEditorVisibleStateFlow.value
+        isSearchBarForEditorVisibleMutableStateFlow.value = willBeVisible
+        selectionStartWhenOpened = if (willBeVisible) {
+            editorStateFlow.value.textFieldValue.selection.min
+        } else {
+            null
+        }
     }
 
     private fun moveCurrentIndexNoteBy(value: Int) {
@@ -870,7 +920,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorTextFieldValue: TextFieldValue,
     ) {
 
-        noteEditorSession.edit(bufferId) { editorTextFieldValue }
+        noteEditorSession.edit(bufferId, EditKind.EditorKeys) { editorTextFieldValue }
         followAMatchTheUserSelects(bufferId)
 
     }
@@ -905,12 +955,77 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnMediaButtonClicked -> triggerJoinFileDialogBox()
 
+            ToolbarItemAction.OnUndoButtonClicked -> noteEditorSession.undo(editorStateFlow.value.bufferId)
+
+            ToolbarItemAction.OnRedoButtonClicked -> noteEditorSession.redo(editorStateFlow.value.bufferId)
+
+            ToolbarItemAction.OnBoldButtonClicked -> format { it.toggleBold() }
+            ToolbarItemAction.OnItalicButtonClicked -> format { it.toggleItalic() }
+            ToolbarItemAction.OnUnderlineButtonClicked -> format { it.toggleUnderline() }
+            ToolbarItemAction.OnStrikethroughButtonClicked -> format { it.toggleStrikethrough() }
+            is ToolbarItemAction.OnColorTextButtonClicked -> format { it.toggleTextColor(toolbarItemAction.color) }
+            ToolbarItemAction.OnHighlightTextButtonClicked -> format { it.toggleHighlight() }
+            ToolbarItemAction.OnRemoveSyntaxClicked -> format { it.clearFormatting() }
+
+            is ToolbarItemAction.OnHeadingButtonClicked -> format { it.setHeading(toolbarItemAction.level) }
+            ToolbarItemAction.OnBlockquoteButtonClicked -> format { it.toggleQuote() }
+            ToolbarItemAction.OnCheckBoxButtonClicked -> format { it.toggleCheckbox() }
+
+            ToolbarItemAction.OnCodeButtonClicked -> format { it.toggleCode() }
+            ToolbarItemAction.OnLinkButtonClicked -> format { it.insertLink() }
+            ToolbarItemAction.OnGraphButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
+            ToolbarItemAction.OnCollapsedSectionButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_title) { (title) -> toggleDetailsSection(title) }
+            ToolbarItemAction.OnTableButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2) { (column1, column2) ->
+                    insertTableOrRow(column1, column2)
+                }
+            ToolbarItemAction.OnFieldButtonClicked ->
+                formatWithWords(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name) { (label, name) ->
+                    insertField(label, name)
+                }
+
             // Not built yet
-            else -> {
+            ToolbarItemAction.OnJoinFileButtonClicked -> {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
             }
         }
 
+    }
+
+    // A button of the toolbar, or its keys: the formatting function takes the text of the open note
+    // and its selection, its result is one step that Annuler takes back, and the field shows the
+    // selection it gives. bufferId is the note the click was on: if another one has opened since,
+    // the session drops the edit. This runs on the main thread, where every key lands too, so the
+    // function sees the text that was checked
+    private fun format(
+        bufferId: Long = editorStateFlow.value.bufferId,
+        function: (TextAndSelection) -> TextAndSelection,
+    ) {
+        // What this app does not know of a newer Notee would be lost: the note is left as it is,
+        // and typing in it still works
+        if (isNoteeOfANewerVersion(editorStateFlow.value.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        noteEditorSession.edit(bufferId) { textFieldValue ->
+            val formatted = function(TextAndSelection(textFieldValue.text, textFieldValue.selection))
+            TextFieldValue(formatted.text, formatted.selection)
+        }
+    }
+
+    // The same for a button that writes words for the user to type over, as the Titre of a graph,
+    // in the language of the app. They are read first, for the note the click was on
+    private fun formatWithWords(
+        vararg words: StringResource,
+        function: TextAndSelection.(List<String>) -> TextAndSelection,
+    ) {
+        val bufferId = editorStateFlow.value.bufferId
+        viewModelScope.launch {
+            val texts = words.map { getString(it) }
+            format(bufferId) { it.function(texts) }
+        }
     }
 
     private fun triggerJoinFileDialogBox() {
@@ -942,7 +1057,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
             KeyShortcut.REPLACE -> toggleSearchBarForEditor()
-            else -> {}
+            KeyShortcut.UNDO -> noteEditorSession.undo(editorStateFlow.value.bufferId)
+            KeyShortcut.REDO -> noteEditorSession.redo(editorStateFlow.value.bufferId)
+            KeyShortcut.BOLD -> onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked)
+            KeyShortcut.ITALIC -> onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked)
+            KeyShortcut.UNDERLINE -> onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked)
         }
     }
 }

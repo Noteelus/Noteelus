@@ -41,9 +41,8 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.DustyGrayColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
 import org.jetbrains.compose.resources.stringResource
 
 private val ActionCellHeight = 56.dp
@@ -67,7 +66,7 @@ fun ActionPanel(
             .fillMaxWidth(),
         shape = CardDefaults.shape,
         colors = CardDefaults.cardColors(
-            containerColor = SnowWhiteColor
+            containerColor = Notee.colors.cardBg
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceTint),
     ){
@@ -133,7 +132,7 @@ private fun ActionCell(actionItem: ActionStateItem) {
                 .height(with(LocalDensity.current) { ActionLabelLineHeight.toDp() })
                 .wrapContentHeight(),
             autoSize = ActionLabelAutoSize,
-            color = DustyGrayColor,
+            color = Notee.colors.textSecondary,
             style = NoteeStyle().copy(
                 fontSize = ActionLabelTextSize,
                 lineHeight = ActionLabelLineHeight,

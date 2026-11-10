@@ -4,7 +4,6 @@ import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -32,6 +31,10 @@ class FakeNoteDao : NoteDao {
         return id
     }
 
+    override suspend fun nextPosition(folderId: Long): Int {
+        return notes.filter { it.folderId == folderId }.maxOfOrNull { it.position + 1 } ?: 0
+    }
+
     override fun getNoteById(id: Long): Flow<NoteEntity?> = flow {
         loads += id
         delay(loadMillis[id] ?: 0)
@@ -42,11 +45,8 @@ class FakeNoteDao : NoteDao {
         replace(noteId) { it.copy(deletedAt = Instant.fromEpochMilliseconds(deletedInstant)) }
     }
 
-    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> = flow {
-        emit(
-            notes.filter { it.folderId == folderId && it.deletedAt == null }
-                .map { NoteWithHooksEntity(it, emptyList()) }
-        )
+    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.folderId == folderId && it.deletedAt == null })
     }
 
     override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {
@@ -75,6 +75,14 @@ class FakeNoteDao : NoteDao {
         }
     }
 
+    override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
+        replace(noteId) { if (it.deletedAt == null) it.copy(isFavorite = isFavorite) else it }
+    }
+
+    override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.isFavorite && it.deletedAt == null })
+    }
+
     private fun replace(noteId: Long, change: (NoteEntity) -> NoteEntity) {
         val index = notes.indexOfFirst { it.id == noteId }
         notes[index] = change(notes[index])
@@ -90,6 +98,8 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
         folders += folderEntity.copy(id = id)
         return id
     }
+
+    override suspend fun nextPosition(): Int = folders.maxOfOrNull { it.position + 1 } ?: 0
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> = flow {
         emit(folders.filter { it.deletedAt == null })

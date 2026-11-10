@@ -85,7 +85,7 @@ class ExplorerRenameTest {
         app.waitForDatabaseText(note.id, "typed text")
         noteReadEarlier = note
 
-        rename(NoteElement(note.id, "New name", emptyList(), folder, note))
+        rename(NoteElement(note.id, "New name", folder, note))
 
         app.waitUntil("the note is renamed") { app.liveNotes().single().title == "New name" }
         app.noteRepository.noteEditorSession.flush() // the editor holds nothing it has not saved

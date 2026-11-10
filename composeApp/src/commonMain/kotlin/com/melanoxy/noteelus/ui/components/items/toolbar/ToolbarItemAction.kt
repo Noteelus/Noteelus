@@ -1,13 +1,15 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
+import com.melanoxy.noteelus.notee.format.TextColor
+
 sealed class ToolbarItemAction {
     data class OnHeadingButtonClicked(val level: Int) : ToolbarItemAction() // 0 (normal),1,2,3
     object OnBoldButtonClicked : ToolbarItemAction()
     object OnItalicButtonClicked : ToolbarItemAction()
     object OnUnderlineButtonClicked : ToolbarItemAction()
     object OnStrikethroughButtonClicked : ToolbarItemAction()
-    data class OnColorTextButtonClicked(val color: ToolbarColorSelection) : ToolbarItemAction()
-    data class OnHighlightTextButtonClicked(val color: ToolbarColorSelection) : ToolbarItemAction()
+    data class OnColorTextButtonClicked(val color: TextColor) : ToolbarItemAction()
+    object OnHighlightTextButtonClicked : ToolbarItemAction() // one colour only, :hl[…]
     object OnCheckBoxButtonClicked : ToolbarItemAction()
     object OnUndoButtonClicked : ToolbarItemAction()
     object OnRedoButtonClicked : ToolbarItemAction()
@@ -17,10 +19,8 @@ sealed class ToolbarItemAction {
     object OnCodeButtonClicked : ToolbarItemAction()
     object OnGraphButtonClicked : ToolbarItemAction()
     object OnTableButtonClicked : ToolbarItemAction()
+    object OnFieldButtonClicked : ToolbarItemAction()
+    object OnLinkButtonClicked : ToolbarItemAction()
     object OnRemoveSyntaxClicked : ToolbarItemAction()
     object OnJoinFileButtonClicked : ToolbarItemAction()
-}
-
-enum class ToolbarColorSelection {
-    Red, Green, Blue
 }

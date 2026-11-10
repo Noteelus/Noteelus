@@ -1,27 +1,38 @@
 package com.melanoxy.noteelus.ui.components
 
+import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
+import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.local.domain.model.TRASH_AUTO_EMPTY_DAYS
+import kotlinx.coroutines.flow.filter
+import kotlin.time.Duration.Companion.days
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.noteCountsOf
+import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.NoteCounts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.toExplorerElement
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.data.services.UniqueFileNames
-import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
+import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
+import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.HookElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -36,6 +47,7 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -44,6 +56,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
@@ -61,9 +77,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -74,6 +92,7 @@ import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_bookmark_note
 import noteelus.composeapp.generated.resources.action_item_bookmark_note_short
+import noteelus.composeapp.generated.resources.snackbar_open_note_to_bookmark
 import noteelus.composeapp.generated.resources.action_item_download_folder
 import noteelus.composeapp.generated.resources.action_item_download_folder_short
 import noteelus.composeapp.generated.resources.action_item_download_note
@@ -141,12 +160,60 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     private val noteeManager: NoteeManager by inject()
     private val noteRepository: NoteRepository by inject()
+    private val userPreferencesRepository: UserPreferencesRepository by inject()
+    private val autoBackup: AutoBackup by inject()
     private val fileSaver: FileSaver by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // ---- TWO PANE ----
+
+    // ---- SETTINGS ----
+    private val isSettingsOpenMutableStateFlow = MutableStateFlow(false)
+    val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
+
+    fun openSettings() {
+        isSettingsOpenMutableStateFlow.value = true
+    }
+
+    fun closeSettings() {
+        isSettingsOpenMutableStateFlow.value = false
+    }
+
+    init {
+        viewModelScope.launch { noteeManager.settingsRequestedSharedFlow.collect { openSettings() } }
+        // Réglages' auto backup: while it is on, a backup whenever one is due, looked at each hour.
+        // A failed backup is tried again at the next look; it never stops the app
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.autoBackupEnabled to it.autoBackupFolder }
+                .distinctUntilChanged()
+                .collectLatest { (enabled, _) ->
+                    while (enabled) {
+                        try {
+                            withContext(Dispatchers.Default) { autoBackup.runIfDue() }
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                        }
+                        delay(1.hours)
+                    }
+                }
+        }
+        // Réglages' automatic emptying of the Corbeille: at launch, and as soon as the switch goes on
+        viewModelScope.launch {
+            userPreferencesRepository.userPreferencesFlow.map { it.trashAutoEmpty }.distinctUntilChanged()
+                .filter { it }
+                .collect { noteRepository.emptyTrashDeletedBefore(Clock.System.now() - TRASH_AUTO_EMPTY_DAYS.days) }
+        }
+    }
+
+    // The open note's words, characters and lines, counted off the main thread for the Mac's footer
+    private val noteCountsStateFlow = noteEditorSession.editorStateFlow
+        .map { it.textFieldValue.text }
+        .distinctUntilChanged()
+        .map { noteCountsOf(it) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NoteCounts(0, 0, 0))
 
     //handle event for this screen
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
@@ -167,7 +234,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,
-        twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow
+        twoPaneLayoutEventSharedFlow = twoPaneLayoutEventSharedFlow,
+        noteCountsStateFlow = noteCountsStateFlow,
     )
 
 
@@ -181,20 +249,29 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerElementSelectedMutableStateFlow.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val explorerElementsStateFlow = noteRepository.getAllFoldersFlow()
-        .flatMapLatest { folderEntities ->
+    private val explorerElementsStateFlow = combine(
+        noteRepository.getAllFoldersFlow(),
+        userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
+    ) { folderEntities, sortMode -> folderEntities to sortMode }
+        .flatMapLatest { (folderEntities, sortMode) ->
             if (folderEntities.isEmpty()) {
                 flowOf(emptyList())
             } else {
-                combine(folderEntities.map { folderEntity ->
+                val sortedFolders = folderEntities.inExplorerOrder(sortMode)
+                combine(sortedFolders.map { folderEntity ->
                     noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
-                        .map { noteEntitiesWithHooks ->
+                        .map { noteEntities ->
+                            val sortedNotes = noteEntities.inExplorerOrder(sortMode)
                             FolderElement(
                                 id = folderEntity.id,
                                 name = folderEntity.name,
-                                children = noteEntitiesWithHooks.map {
-                                    it.toExplorerElement(
-                                        folderEntity
+                                children = sortedNotes.map {
+                                    NoteElement(
+                                        id = it.id,
+                                        name = it.title,
+                                        folderEntity = folderEntity,
+                                        noteEntity = it,
+                                        isFavorite = it.isFavorite,
                                     )
                                 },
                                 folderEntity = folderEntity
@@ -209,77 +286,112 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         )
 
 
-    val actionBarUiState = ActionBarUiState(
-        actionStateItems = actionStateItems(::onActionClick),
-        explorerToolItem = listOf(
-            ToolbarItem(
-                icon = ActionbarIconPack.FolderPlus,
-                labelResourceId = Res.string.explorer_tool_new_folder,
-                action = { onActionClick(ActionBarAction.CreateNewFolder) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Files,
-                labelResourceId = Res.string.explorer_tool_copy,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Cut,
-                labelResourceId = Res.string.explorer_tool_cut,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ClipboardPaste,
-                labelResourceId = Res.string.explorer_tool_paste,
-                action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                isSpacer = true,
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Pencil,
-                labelResourceId = Res.string.explorer_tool_rename,
-                action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Trash,
-                labelResourceId = Res.string.explorer_tool_delete,
-                action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
-            ),
-            // Move up and move down should send an action that moves the selected item, which
-            // does not exist yet: they send Copy and Cut, so they say they are coming soon
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveUp,
-                labelResourceId = Res.string.explorer_tool_move_up,
-                action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.ArrowMoveDown,
-                labelResourceId = Res.string.explorer_tool_move_down,
-                action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
-            ),
-            ToolbarItem(
-                isSpacer = true,
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Focus2,
-                labelResourceId = Res.string.explorer_tool_show_open_note,
-                action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.Selector,
-                labelResourceId = Res.string.explorer_tool_expand_all,
-                action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
-            ),
-            ToolbarItem(
-                icon = ActionbarIconPack.SelectorInverted,
-                labelResourceId = Res.string.explorer_tool_collapse_all,
-                action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
+    // The explorer's favourites filter, backed by the stored preference
+    val favouritesOnlyStateFlow: StateFlow<Boolean> =
+        userPreferencesRepository.userPreferencesFlow
+            .map { it.explorerFavouritesOnly }
+            .distinctUntilChanged()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = false
             )
+
+    val isOpenNoteFavoriteStateFlow: StateFlow<Boolean> =
+        combine(
+            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged(),
+            noteRepository.getFavoriteNotesFlow()
+        ) { openNoteId, favorites ->
+            openNoteId != null && favorites.any { it.id == openNoteId }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
+    private val explorerToolItems = listOf(
+        ToolbarItem(
+            icon = ActionbarIconPack.FolderPlus,
+            labelResourceId = Res.string.explorer_tool_new_folder,
+            action = { onActionClick(ActionBarAction.CreateNewFolder) }
         ),
-        onActionClick = ::onActionClick,
-        explorerEventSharedFlow = explorerEventSharedFlow,
-        explorerElementsStateFlow = explorerElementsStateFlow
+        ToolbarItem(
+            icon = ActionbarIconPack.Files,
+            labelResourceId = Res.string.explorer_tool_copy,
+            action = { onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Cut,
+            labelResourceId = Res.string.explorer_tool_cut,
+            action = { onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ClipboardPaste,
+            labelResourceId = Res.string.explorer_tool_paste,
+            action = { onActionClick(ActionBarAction.PasteExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            isSpacer = true,
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Pencil,
+            labelResourceId = Res.string.explorer_tool_rename,
+            action = { onActionClick(ActionBarAction.EditExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Trash,
+            labelResourceId = Res.string.explorer_tool_delete,
+            action = { onActionClick(ActionBarAction.DeleteExplorerSelectedItem) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ArrowMoveUp,
+            labelResourceId = Res.string.explorer_tool_move_up,
+            action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemUp) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.ArrowMoveDown,
+            labelResourceId = Res.string.explorer_tool_move_down,
+            action = { onActionClick(ActionBarAction.MoveExplorerSelectedItemDown) }
+        ),
+        ToolbarItem(
+            isSpacer = true,
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Focus2,
+            labelResourceId = Res.string.explorer_tool_show_open_note,
+            action = { onActionClick(ActionBarAction.FocusSelectedExplorerElementOnExplorer) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.Selector,
+            labelResourceId = Res.string.explorer_tool_expand_all,
+            action = { onActionClick(ActionBarAction.ExpandAllExplorerItems) }
+        ),
+        ToolbarItem(
+            icon = ActionbarIconPack.SelectorInverted,
+            labelResourceId = Res.string.explorer_tool_collapse_all,
+            action = { onActionClick(ActionBarAction.CollapseAllExplorerItems) }
+        )
     )
+
+    val actionBarUiState: ActionBarUiState
+        get() = ActionBarUiState(
+            actionStateItems = actionStateItems(
+                isOpenNoteFavorite = isOpenNoteFavoriteStateFlow.value,
+                onActionClick = ::onActionClick
+            ),
+            explorerToolItem = explorerToolItems,
+            onActionClick = ::onActionClick,
+            explorerEventSharedFlow = explorerEventSharedFlow,
+            explorerElementsStateFlow = explorerElementsStateFlow,
+            favouritesOnlyStateFlow = favouritesOnlyStateFlow,
+            isSettingsOpenStateFlow = isSettingsOpenStateFlow,
+            onCloseSettings = ::closeSettings,
+            onToggleFavouritesOnly = {
+                viewModelScope.launch {
+                    userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
+                }
+            },
+        )
 
     fun onActionClick(actionBarAction: ActionBarAction) {
 
@@ -300,9 +412,21 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
 
             // ---- ACTIONS ITEMS ----
-            ActionBarAction.OpenNoteeSettings -> showComingSoon()
+            ActionBarAction.OpenNoteeSettings -> openSettings()
             //---
-            ActionBarAction.BookmarkCurrentNote -> showComingSoon()
+            ActionBarAction.BookmarkCurrentNote -> {
+                val openNoteId = noteEditorSession.editorStateFlow.value.noteId
+                if (openNoteId != null) {
+                    viewModelScope.launch {
+                        val currentNote = noteRepository.getNoteById(openNoteId).first()
+                        if (currentNote != null) {
+                            noteRepository.setFavorite(openNoteId, !currentNote.isFavorite)
+                        }
+                    }
+                } else {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_open_note_to_bookmark))
+                }
+            }
             ActionBarAction.CreateNewNote -> {
 
                 val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
@@ -338,12 +462,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     }
                     is NoteElement -> {
                         viewModelScope.launch {
-                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id)
+                            noteEditorSession.openNote(actionBarAction.explorerElement.noteEntity.id, actionBarAction.withItsCaret)
                         }
                     }
-
-                    // Nothing writes a hook yet: one is shown only if the database holds it
-                    is HookElement -> showComingSoon()
                 }
             }
 
@@ -396,6 +517,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.CopyExplorerSelectedItem -> showComingSoon()
             ActionBarAction.CutExplorerSelectedItem -> showComingSoon()
             ActionBarAction.PasteExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.MoveExplorerSelectedItemUp -> moveSelectedExplorerItem(MoveDirection.Up)
+            ActionBarAction.MoveExplorerSelectedItemDown -> moveSelectedExplorerItem(MoveDirection.Down)
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
                 when (val explorerElement = explorerElementSelectedStateFlow.value) {
@@ -413,7 +536,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                         delete = { noteRepository.deleteNote(explorerElement.id) }
                     )
 
-                    is HookElement -> showComingSoon()
                     null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
                 }
@@ -451,8 +573,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                                             is FolderElement -> noteRepository.renameFolder(explorerElement.id, folderNameMutableStateFlow.value)
 
                                             is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
-
-                                            is HookElement -> showComingSoon()
 
 
                                         }
@@ -534,30 +654,33 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             noteEditorSession.flush()
             val folder = noteRepository.getFolderById(folderId).first()
             val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
-                .map { it.noteEntity }
-                .sortedBy { it.id } // so that the same twin always gets « (2) »
 
             if (folder == null || notes.isEmpty()) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
             } else {
                 val untitled = getString(Res.string.file_name_untitled)
                 val folderName = fileNameFor(folder.name, untitled, "zip")
-                val fileNames = UniqueFileNames(untitled, "md")
                 saveFile(
-                    bytes = {
-                        zipOf(notes.map { note ->
-                            ZipEntry(
-                                path = "$folderName/${fileNames.next(note.title)}.md",
-                                bytes = note.content.encodeToByteArray(),
-                                modifiedAt = note.updatedInstant,
-                            )
-                        })
-                    },
+                    bytes = { zipOf(zipEntriesOfFolder(folderName, notes, untitled)) },
                     baseName = folderName,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
                 )
             }
+        }
+    }
+
+    fun exportAllNotes() {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val untitled = getString(Res.string.file_name_untitled)
+            val entries = noteRepository.exportAllEntries(untitled)
+            saveFile(
+                bytes = { zipOf(entries) },
+                baseName = exportFileBaseName(),
+                extension = "zip",
+                savedMessage = Res.string.snackbar_all_notes_exported,
+            )
         }
     }
 
@@ -663,6 +786,16 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         }
     }
 
+    private fun moveSelectedExplorerItem(direction: MoveDirection) {
+        val selected = explorerElementSelectedStateFlow.value ?: return
+        viewModelScope.launch {
+            when (selected) {
+                is FolderElement -> noteRepository.moveFolder(selected.id, direction)
+                is NoteElement -> noteRepository.moveNote(selected.id, direction)
+            }
+        }
+    }
+
     // The element is the one the dialog names, it does not follow the selection after this point
     private fun confirmExplorerElementDeletion(
         explorerElement: ExplorerElement,
@@ -702,11 +835,15 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 // The actions of the phone drawer's panel and of the desktop bar, in their order. Outside the
 // view model so that a test can see what each one sends
-fun actionStateItems(onActionClick: (ActionBarAction) -> Unit) = listOf(
-    ActionStateItem(imageVector = ActionbarIconPack.Bookmark,
+fun actionStateItems(
+    isOpenNoteFavorite: Boolean = false,
+    onActionClick: (ActionBarAction) -> Unit
+) = listOf(
+    ActionStateItem(imageVector = if (isOpenNoteFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
         labelResourceId = Res.string.action_item_bookmark_note,
         shortLabelResourceId = Res.string.action_item_bookmark_note_short,
-        iconTint = SteelBlueColor,
+        // Blue only while the note is a favourite, the colour of the other icons otherwise
+        iconTint = if (isOpenNoteFavorite) SteelBlueColor else null,
         onClick = { onActionClick(ActionBarAction.BookmarkCurrentNote) }),
     ActionStateItem(imageVector = NoteeIconPack.FilePlus2,
         labelResourceId = Res.string.action_item_new_note,

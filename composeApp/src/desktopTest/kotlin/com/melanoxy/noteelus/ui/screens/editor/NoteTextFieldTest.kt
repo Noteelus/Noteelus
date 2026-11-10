@@ -20,9 +20,9 @@ import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.parser.Prettify
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import com.melanoxy.noteelus.ui.screens.composition.jsonCodeWithALongString
 import com.melanoxy.noteelus.ui.screens.composition.kotlinCodeWithAnUnclosedString
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
@@ -38,7 +38,10 @@ import kotlin.test.assertTrue
 internal const val EDITOR_FIRST_LINE_X = 300f
 internal const val EDITOR_FIRST_LINE_Y = 38f
 
-// What only exists inside the text field, like the undo history, takes the real editor screen
+private const val GBOARD = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
+private const val VOICE_TYPING = "com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService"
+
+// What only exists inside the text field, like its focus and its keys, takes the real editor screen
 // with real key events.
 class NoteTextFieldTest {
 
@@ -49,6 +52,9 @@ class NoteTextFieldTest {
 
     // What a phone says of its soft keyboard. Null like on desktop, which has none
     private var isSoftKeyboardOpen by mutableStateOf<Boolean?>(null)
+
+    // The keyboard the phone has in use, which the user can switch to another one
+    private var keyboardInUse: String? = GBOARD
 
     // The window loses the focus when the user goes to another app
     private var isWindowFocused by mutableStateOf(true)
@@ -63,6 +69,7 @@ class NoteTextFieldTest {
         CompositionLocalProvider(
             LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp),
             LocalIsSoftKeyboardOpen provides isSoftKeyboardOpen,
+            LocalSoftKeyboardInUse provides { keyboardInUse },
             LocalWindowInfo provides windowInfo
         ) {
             if (isEditorShown) EditorScreen(
@@ -88,8 +95,8 @@ class NoteTextFieldTest {
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText("alpha text")
         app.waitForTabs(2)
+        app.type("alpha text, edited")
 
-        delay(5_600) // the field records undo steps 5 seconds apart
         app.ui { app.clickTab(1) }
         app.waitForEditorText("beta text")
         app.settle()
@@ -104,7 +111,7 @@ class NoteTextFieldTest {
 
         assertEquals("beta text", app.editorText)
         assertEquals("beta text", app.databaseText(notes[1].id))
-        assertEquals("alpha text", app.databaseText(notes[0].id))
+        assertEquals("alpha text, edited", app.databaseText(notes[0].id))
     }
 
     @Test
@@ -116,7 +123,6 @@ class NoteTextFieldTest {
         screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
         waitForTheFieldToHaveTheFocus("alpha text")
 
-        delay(5_600)
         app.type("alpha text, edited")
         app.settle()
         screen.pressKey(Key.Z, withCommandKey = true)
@@ -373,6 +379,42 @@ class NoteTextFieldTest {
         assertEquals("", app.databaseText(newNoteId))
         assertEquals("beta", app.databaseText(notes[1].id))
         assertEquals("alpha text", app.databaseText(notes[0].id))
+    }
+
+    // Google Voice Typing is a keyboard of its own: switching to it closes the keyboard open, then
+    // opens its panel. The note keeps the focus and the caret for the words it writes, and again
+    // on the way back to Gboard. Back still closes the keyboard and takes the focus
+    @Test
+    fun switchingToVoiceTypingLeavesTheCaretInTheNote() = runBlocking {
+        app.ui { isSoftKeyboardOpen = false }
+        val (folder, notes) = app.folder("Folder", "One" to "alpha text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("alpha text")
+        app.settle()
+        tapTheFieldAndOpenTheKeyboard("alpha text")
+
+        app.ui {
+            keyboardInUse = VOICE_TYPING
+            isSoftKeyboardOpen = false
+        }
+        app.settle()
+        assertEquals(TextRange("alpha text".length), screen.focusedFieldSelection)
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
+        screen.typeText(" said") // what the voice writes, at the caret
+        app.waitForEditorText("alpha text said")
+
+        app.ui {
+            keyboardInUse = GBOARD
+            isSoftKeyboardOpen = false
+        }
+        app.settle()
+        assertEquals(TextRange("alpha text said".length), screen.focusedFieldSelection)
+        app.ui { isSoftKeyboardOpen = true }
+        app.settle()
+
+        app.ui { isSoftKeyboardOpen = false }
+        app.waitUntil("the field has lost the focus") { screen.focusedFieldSelection == null }
     }
 
     // Leaving the app closes the keyboard too, once the window has lost the focus. The field

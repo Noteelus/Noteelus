@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.services.AndroidBackupFolder
+import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.AndroidNoteeKeyStore
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -21,4 +23,5 @@ actual fun platformModule(
     single<NoteSharer> { ShareSheetSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
+    single<BackupFolder> { AndroidBackupFolder(androidContext()) }
 }

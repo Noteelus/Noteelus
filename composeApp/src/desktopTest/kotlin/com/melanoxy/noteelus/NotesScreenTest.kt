@@ -188,7 +188,7 @@ class NotesScreenTest {
 
         screen.clickOn(withDescription("MENU"))
         app.waitUntil("the explorer is open") {
-            screen.has { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Notee Explorer" } == true }
+            screen.has { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Noteelus" } == true }
         }
         showTheAnimationsToTheEnd()
 

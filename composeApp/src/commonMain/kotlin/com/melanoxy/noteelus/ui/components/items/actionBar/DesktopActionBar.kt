@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +42,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -49,8 +52,6 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import com.melanoxy.noteelus.ui.theme.StormGrayColor
-import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 
 @Composable
 fun DesktopActionBar(
@@ -59,6 +60,10 @@ fun DesktopActionBar(
 ) {
 
     var isToggled by remember { mutableStateOf(false) }
+
+    // Réglages open the panel on themselves, from the gear or from Cmd+,
+    val isSettingsOpen by actionBarUiState.isSettingsOpenStateFlow.collectAsState()
+    LaunchedEffect(isSettingsOpen) { if (isSettingsOpen) isToggled = true }
 
     val actionBarMenuIconSizeScale by animateDpAsState(
         targetValue = if (isToggled) IconSize else IconSize * 1.2f,
@@ -127,11 +132,13 @@ fun DesktopActionBar(
                 ) {
 
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
-                        iconColor = StormGrayColor,
+                        iconColor = Notee.colors.icon,
                         animationType = AnimationType.CLICK,
                         modifier = Modifier.size(actionBarMenuIconSizeScale),
                         onClick = {
                             isToggled = !isToggled
+                            // Closing the panel closes Réglages with it
+                            if (!isToggled && isSettingsOpen) actionBarUiState.onCloseSettings()
                             actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
                         })
 
@@ -146,7 +153,7 @@ fun DesktopActionBar(
 
                 if (isToggled) Text(
                     modifier = Modifier,
-                    text = "Notee Explorer",
+                    text = "Noteelus",
                     style = NoteeStyle(),
                     fontWeight = FontWeight.SemiBold
                 )
@@ -157,9 +164,10 @@ fun DesktopActionBar(
                         animationType = AnimationType.HOVER,
                         withReverseAnimation = false,
                         modifier = Modifier.size(IconSize),
+                        // The gear goes from the explorer to Réglages and back, the panel staying open
                         onClick = {
-                            isToggled = !isToggled
-                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                            if (isSettingsOpen) actionBarUiState.onCloseSettings()
+                            else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
                         })
                 }
             }
@@ -177,13 +185,17 @@ fun DesktopActionBar(
                         .alpha(spaceContentAlpha).width(actionBarExpansionSize)
                 ) {
 
-                    if (isToggled) actionBarUiState.explorerContent(actionBarUiState)
+                    if (isToggled) {
+                        if (isSettingsOpen) actionBarUiState.settingsContent()
+                        else actionBarUiState.explorerContent(actionBarUiState)
+                    }
 
                 }
 
+                // The owner's reference line: the explorer's divider takes the same style
                 if (isToggled) VerticalDivider(
                     modifier = Modifier.fillMaxHeight().padding(horizontal = DefaultPadding),
-                    color = TitaniumGrayColor.copy(alpha = 0.2f),
+                    color = Notee.colors.divider,
                     thickness = 2.dp
                 )
 

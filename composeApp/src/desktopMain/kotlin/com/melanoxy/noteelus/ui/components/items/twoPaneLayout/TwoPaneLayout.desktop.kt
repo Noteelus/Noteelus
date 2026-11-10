@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.runtime.collectAsState
+import noteelus.composeapp.generated.resources.footer_lines
+import noteelus.composeapp.generated.resources.footer_characters
+import noteelus.composeapp.generated.resources.footer_words
+import noteelus.composeapp.generated.resources.Res
+import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -8,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -33,14 +40,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,15 +59,13 @@ import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.splitpane.ExperimentalSplitPaneApi
 import org.jetbrains.compose.splitpane.HorizontalSplitPane
+import org.jetbrains.compose.splitpane.SplitPaneState
 import org.jetbrains.compose.splitpane.SplitterHandleAlignment
 import org.jetbrains.compose.splitpane.rememberSplitPaneState
 import java.awt.Cursor
@@ -76,22 +83,39 @@ actual fun TwoPaneLayout(
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
 ) {
+    TwoPaneLayout(
+        modifier = modifier,
+        twoPaneLayoutUiState = twoPaneLayoutUiState,
+        actionBarUiState = actionBarUiState,
+        firstContent = firstContent,
+        secondContent = secondContent,
+        actionBar = actionBar,
+        splitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition),
+    )
+}
+
+@OptIn(ExperimentalSplitPaneApi::class)
+@Composable
+internal fun TwoPaneLayout(
+    modifier: Modifier = Modifier,
+    twoPaneLayoutUiState: TwoPaneLayoutUiState,
+    actionBarUiState: ActionBarUiState,
+    firstContent: @Composable () -> Unit,
+    secondContent: @Composable () -> Unit,
+    actionBar: @Composable (ActionBarUiState) -> Unit,
+    splitPaneState: SplitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition),
+) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
     val isSecondScreenToFold by twoPaneLayoutUiState.isSecondScreenToFoldStateFlow.collectAsStateWithLifecycle()
 
     val hideSecondScreen = isSecondScreenToFold || isOnMinimalist
 
-    val splitPaneState =
-        rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition)
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
-    // TODO Check if api can give a better solution to check dragging state
-    val scope = rememberCoroutineScope()
     var isDragging by remember { mutableStateOf(false) }
-    var lastPosition by remember { mutableStateOf(splitPaneState.positionPercentage) }
-    var dragTimeout by remember { mutableStateOf<Job?>(null) }
+    var barCentreX by remember { mutableStateOf(0f) }
 
     val scaleInDp by animateDpAsState(
         targetValue = if (isHovered || isDragging) 12.dp else 8.dp,
@@ -104,29 +128,6 @@ actual fun TwoPaneLayout(
             alpha = 0.7f
         ), animationSpec = tween(durationMillis = 300), label = ""
     )
-
-
-    LaunchedEffect(splitPaneState) {
-
-        snapshotFlow { splitPaneState.positionPercentage }.collect { newPosition ->
-
-            if (newPosition != lastPosition) {
-                // Position changed - dragging is happening
-                isDragging = true
-                lastPosition = newPosition
-
-                // Cancel previous timeout if it exists
-                dragTimeout?.cancel()
-
-                // Start new timeout
-                dragTimeout = scope.launch {
-                    delay(150) // Adjust this delay as needed
-                    isDragging = false
-                }
-            }
-
-        }
-    }
 
     LaunchedEffect(hideSecondScreen) {
 
@@ -147,13 +148,16 @@ actual fun TwoPaneLayout(
 
     }
 
-
-
-
     Row(
-        modifier = modifier.padding(DefaultPadding)
+        modifier = modifier
+            .then(
+                if (isDragging) Modifier.pointerHoverIcon(
+                    PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)),
+                    overrideDescendants = true
+                ) else Modifier
+            )
+            .padding(DefaultPadding)
     ) {
-
 
         AnimatedVisibility(
             visible = !isOnMinimalist, enter = slideInHorizontally(
@@ -178,7 +182,14 @@ actual fun TwoPaneLayout(
 
             HorizontalSplitPane(
                 modifier = Modifier
-                    .weight(1f),
+                    .testTag("two_pane_split_pane")
+                    .weight(1f)
+                    .then(
+                        if (isDragging) Modifier.pointerHoverIcon(
+                            PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)),
+                            overrideDescendants = true
+                        ) else Modifier
+                    ),
                 splitPaneState = splitPaneState
             ) {
 
@@ -211,11 +222,41 @@ actual fun TwoPaneLayout(
                             ) {
                                 // Drag indicators
                                 Column(
-                                    modifier = Modifier.width(scaleInDp)
+                                    modifier = Modifier
+                                        .testTag("two_pane_splitter_handle")
+                                        .width(scaleInDp)
                                         .height(maxHeight / 2 + scaleInDp * 6).background(
                                             colorAnimated, RoundedCornerShape(4.dp)
                                         ).align(Alignment.Center)
-                                        .markAsHandle() // Important: This makes the handle draggable
+                                        .onGloballyPositioned { coordinates ->
+                                            barCentreX = coordinates.positionInWindow().x + coordinates.size.width / 2f
+                                        }
+                                        .pointerInput(splitPaneState) {
+                                            var startPointerX = 0f
+                                            var grabOffset = 0f
+                                            var total = 0f
+                                            detectDragGestures(
+                                                onDragStart = { offset ->
+                                                    isDragging = true
+                                                    grabOffset = offset.x - size.width / 2f
+                                                    startPointerX = barCentreX + grabOffset
+                                                    total = 0f
+                                                },
+                                                onDragEnd = {
+                                                    isDragging = false
+                                                },
+                                                onDragCancel = {
+                                                    isDragging = false
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    total += dragAmount.x
+                                                    val pointerX = startPointerX + total
+                                                    val delta = pointerX - barCentreX - grabOffset
+                                                    splitPaneState.dispatchRawMovement(delta)
+                                                }
+                                            )
+                                        }
                                     ,
                                     verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -276,7 +317,6 @@ actual fun TwoPaneLayout(
 
                             }
 
-
                         }
                     }
 
@@ -289,19 +329,22 @@ actual fun TwoPaneLayout(
 
             ) {
 
+                // The open note's counts, which a fixed text stood in for until now
+                val counts by twoPaneLayoutUiState.noteCountsStateFlow.collectAsState()
                 Text(
                     modifier = Modifier.wrapContentWidth(),
                     color = MaterialTheme.colorScheme.surfaceTint,
-                    text = "55 Words • 348 Characters • 13 Lines",
+                    text = listOf(
+                        pluralStringResource(Res.plurals.footer_words, counts.words, counts.words),
+                        pluralStringResource(Res.plurals.footer_characters, counts.characters, counts.characters),
+                        pluralStringResource(Res.plurals.footer_lines, counts.lines, counts.lines),
+                    ).joinToString(" • "),
                     fontSize = 12.sp,
-
-                    )
+                )
 
             }
 
-
         }
-
 
     }
 }

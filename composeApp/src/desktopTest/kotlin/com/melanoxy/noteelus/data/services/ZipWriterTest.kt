@@ -147,6 +147,65 @@ class ZipWriterTest {
         assertExtracted(byDitto)
     }
 
+    // A name that ends in « / » is a folder: Tout exporter writes one for a folder with no note
+    @Test
+    fun anEntryEndingInASlashIsAnEmptyFolder() {
+        val withAFolder = entries + ZipEntry("Vide/", ByteArray(0), modifiedAt)
+        val zip = write(withAFolder)
+
+        assertSameFiles(withAFolder, readInOrder(zip))
+        ZipFile(zip).use { zipFile ->
+            assertEquals(true, zipFile.getEntry("Vide/").isDirectory)
+            assertEquals(false, zipFile.getEntry("Idées d'été/Vide.md").isDirectory)
+        }
+    }
+
+    // The rights of each line of the directory, by name: a Unix mode above, the MS-DOS bits below
+    private fun externalAttributes(zip: ByteArray): Map<String, Int> {
+        val bytes = java.nio.ByteBuffer.wrap(zip).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        var position = bytes.getInt(zip.size - 6) // where the directory starts
+        return buildMap {
+            while (bytes.getInt(position) == 0x02014b50) {
+                val nameLength = bytes.getShort(position + 28).toInt()
+                val extraLength = bytes.getShort(position + 30).toInt()
+                val commentLength = bytes.getShort(position + 32).toInt()
+                put(String(zip, position + 46, nameLength, Charsets.UTF_8), bytes.getInt(position + 38))
+                position += 46 + nameLength + extraLength + commentLength
+            }
+        }
+    }
+
+    // drwxr-xr-x, and the MS-DOS folder bit that Windows reads
+    @Test
+    fun aFolderHasTheRightsOfAFolder() {
+        val attributes = externalAttributes(zipOf(listOf(ZipEntry("Vide/", ByteArray(0), modifiedAt), entries.first())))
+
+        assertEquals(mapOf("Vide/" to 0x41ED0010, entries.first().path to 0x81A40000.toInt()), attributes)
+    }
+
+    // Unzip and ditto give a folder the rights its line in the directory says, as for a file
+    @Test
+    fun theMacUnzipsAnEmptyFolderAsAFolderItCanOpen() {
+        assumeTrue("ditto and unzip are the Mac's", File("/usr/bin/ditto").canExecute() && File("/usr/bin/unzip").canExecute())
+        val zip = write(entries + ZipEntry("Vide/", ByteArray(0), modifiedAt))
+
+        val byUnzip = File(folder, "unzip")
+        run("/usr/bin/unzip", "-q", zip.path, "-d", byUnzip.path)
+        val byDitto = File(folder, "ditto")
+        run("/usr/bin/ditto", "-x", "-k", zip.path, byDitto.path)
+        listOf(byUnzip, byDitto).forEach { extracted ->
+            val emptyFolder = File(extracted, "Vide")
+            assertEquals(true, emptyFolder.isDirectory, extracted.name)
+            assertEquals(emptyList(), emptyFolder.list()!!.toList(), extracted.name)
+            assertEquals("rwxr-xr-x", PosixFilePermissions.toString(Files.getPosixFilePermissions(emptyFolder.toPath())), extracted.name)
+            assertEquals(
+                "rw-r--r--",
+                PosixFilePermissions.toString(Files.getPosixFilePermissions(File(extracted, "Idées d'été/Vide.md").toPath())),
+                extracted.name,
+            )
+        }
+    }
+
     private fun assertExtracted(extracted: File) {
         // The Mac may write an accent as a second character after its letter
         val files = extracted.walkTopDown().filter { it.isFile }

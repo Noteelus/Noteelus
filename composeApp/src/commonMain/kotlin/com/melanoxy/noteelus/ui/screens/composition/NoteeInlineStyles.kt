@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.ui.theme.NoteeColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.AnnotatedString
@@ -31,19 +34,17 @@ import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
-import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_hint_unknown_inline_directive
 import org.jetbrains.compose.resources.stringResource
 
-// A link of the note: underlined, so that it is seen as one
-private val linkStyles = TextLinkStyles(
-    style = SpanStyle(color = SteelBlueColor, textDecoration = TextDecoration.Underline)
+// A link of the note: underlined, so that it is seen as one, in the theme's link colour
+private fun linkStylesOf(colors: NoteeColors) = TextLinkStyles(
+    style = SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline)
 )
 
 // The colour behind the text of :hl[text], as a highlighter leaves it
@@ -58,8 +59,15 @@ internal const val NOTEE_CHIP_TAG = "notee-chip"
 
 // A part of the note as the rendered pane shows it: its marks read into styles. A tap on a link
 // opens it through the LocalUriHandler of the pane
-internal fun noteeStyledText(text: String, valueOf: ((String) -> NoteeShownValue)? = null): AnnotatedString {
+// valueOf: what a $name or a ${formula} shows; without it, they show as typed
+// colors: the theme's, built outside composition by the pane's ViewModel; light by default
+internal fun noteeStyledText(
+    text: String,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+    colors: NoteeColors = lightNoteeColors(),
+): AnnotatedString {
     val inline = parseNoteeInline(text, valueOf)
+    val linkStyles = linkStylesOf(colors)
     return buildAnnotatedString {
         append(inline.text)
         inline.spans.forEach { span ->
@@ -68,7 +76,7 @@ internal fun noteeStyledText(text: String, valueOf: ((String) -> NoteeShownValue
                 is NoteeSpan.Italic -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), span.start, span.end)
                 is NoteeSpan.Strike -> addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough), span.start, span.end)
                 is NoteeSpan.Code -> addStyle(
-                    SpanStyle(fontFamily = FontFamily.Monospace, background = SteamyGrayColor), span.start, span.end
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = colors.borderSoft), span.start, span.end
                 )
                 is NoteeSpan.Colored -> addStyle(SpanStyle(color = span.color.tint()), span.start, span.end)
                 is NoteeSpan.Highlight -> addStyle(SpanStyle(background = NoteeHighlightColor), span.start, span.end)
@@ -126,9 +134,11 @@ internal fun NoteeInlineText(
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
+    val dotsColor = Notee.colors.textFaded
+
     Column(modifier = modifier) {
         Text(
-            modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown) } },
+            modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown, dotsColor) } },
             text = shown,
             style = style,
             onTextLayout = { layout = it },
@@ -137,7 +147,7 @@ internal fun NoteeInlineText(
             Text(
                 text = stringResource(Res.string.composition_hint_unknown_inline_directive, name),
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    color = Notee.colors.textFaded,
                     fontSize = SmallTextSize,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Normal
@@ -148,7 +158,11 @@ internal fun NoteeInlineText(
 }
 
 // A line of dots just under each of these parts of the text, on each line it runs over
-private fun DrawScope.drawDotsUnder(layout: TextLayoutResult, parts: List<AnnotatedString.Range<String>>) {
+private fun DrawScope.drawDotsUnder(
+    layout: TextLayoutResult,
+    parts: List<AnnotatedString.Range<String>>,
+    dotsColor: Color,
+) {
     val dots = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 2.dp.toPx()))
     parts.forEach { part ->
         for (line in layout.getLineForOffset(part.start)..layout.getLineForOffset(part.end - 1)) {
@@ -157,7 +171,7 @@ private fun DrawScope.drawDotsUnder(layout: TextLayoutResult, parts: List<Annota
             if (start >= end) continue
             val y = layout.getLineBaseline(line) + 2.dp.toPx()
             drawLine(
-                color = RavenBlackColor.copy(alpha = 0.6f),
+                color = dotsColor,
                 start = Offset(layout.getBoundingBox(start).left, y),
                 end = Offset(layout.getBoundingBox(end - 1).right, y),
                 strokeWidth = 1.dp.toPx(),

@@ -36,6 +36,8 @@ fun NoteeTabRow(
     selectedIndex: Int,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    // What follows the last tab, scrolling with the tabs
+    trailing: (@Composable () -> Unit)? = null,
     tabs: @Composable () -> Unit
 ) {
     val tabPositions = remember { mutableStateListOf<Rect>() }
@@ -53,7 +55,8 @@ fun NoteeTabRow(
             // Scrollable tabs
             Row(
                 modifier = Modifier
-                    .horizontalScroll(scrollState)
+                    .horizontalScroll(scrollState),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
 
                 Layout(
@@ -95,6 +98,8 @@ fun NoteeTabRow(
                         }
                     }
                 }
+
+                trailing?.invoke()
             }
 
             // Animated Indicator
@@ -138,7 +143,8 @@ fun NoteeTabRow(
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2
 
-                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                // The end of the scroll itself, which counts what follows the last tab
+                val maxScroll = scrollState.maxValue.toFloat()
                 val targetScroll = (tabCenter - scrollCenter)
                     .coerceAtLeast(0f)
                     .coerceAtMost(maxScroll)
@@ -154,7 +160,8 @@ fun NoteeTabRow(
                 val tabCenter = (selectedTab.left + selectedTab.right) / 2
                 val scrollCenter = maxWidthPx / 2
 
-                val maxScroll = (tabPositions.last().right - maxWidthPx).coerceAtLeast(0f)
+                // The end of the scroll itself, which counts what follows the last tab
+                val maxScroll = scrollState.maxValue.toFloat()
                 val targetScroll = (tabCenter - scrollCenter)
                     .coerceAtLeast(0f)
                     .coerceAtMost(maxScroll)

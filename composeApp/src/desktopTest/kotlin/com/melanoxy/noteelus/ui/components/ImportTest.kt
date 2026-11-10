@@ -31,9 +31,9 @@ class ImportTest {
         autosaveDebounceMillis = 60_000, // only a save the import makes writes the text
         repositoryNoteDao = { noteDao ->
             object : NoteDao by noteDao {
-                override suspend fun upsert(noteEntity: NoteEntity): Long {
+                override suspend fun insertLast(noteEntity: NoteEntity): Long {
                     beforeInsert(noteEntity)
-                    return noteDao.upsert(noteEntity)
+                    return noteDao.insertLast(noteEntity)
                 }
             }
         },
@@ -339,7 +339,7 @@ class ImportTest {
         draftWritten.complete(Unit)
         save.join()
         waitForSnackbar("Notes importées : 1")
-        assertEquals(listOf("Notee 1" to "brouillon", "Plan" to "plan"), notesOf(folder))
+        assertEquals(listOf("Note 1" to "brouillon", "Plan" to "plan"), notesOf(folder))
     }
 
     @Test
@@ -351,7 +351,7 @@ class ImportTest {
         clickImport()
 
         waitForSnackbar("Notes importées : 1")
-        assertEquals(listOf("Plan" to "plan", "Notee 2" to "brouillon"), notesOf(folder))
+        assertEquals(listOf("Plan" to "plan", "Note 2" to "brouillon"), notesOf(folder))
         assertEquals(noteTitled("Plan").id, app.openNoteId)
         app.waitForEditorText("plan")
     }

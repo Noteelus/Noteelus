@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Notee</string>
+    <string name="app_name" translatable="false">Noteelus</string>
 
 <!-- SEARCHBAR -->
     <string name="searchbar_search_hint">Search</string>
@@ -32,7 +32,7 @@
     <string name="toolbar_color_red">Red</string>
     <string name="toolbar_color_green">Green</string>
     <string name="toolbar_color_blue">Blue</string>
-    <string name="toolbar_highlight_color">Highlight Color</string>
+    <string name="toolbar_highlight">Highlight</string>
 
     <!-- Structure & Hierarchy -->
     <string name="toolbar_text_size">Text Size</string>
@@ -49,9 +49,18 @@
     <string name="toolbar_code">Code</string>
     <string name="toolbar_graph">Graph</string>
     <string name="toolbar_table">Table</string>
+    <string name="toolbar_field">Field</string>
+    <string name="toolbar_link">Link</string>
 
     <!-- Special Operations -->
     <string name="toolbar_join_file">File</string>
+
+    <!-- The words a button writes into the note, for the user to type over -->
+    <string name="toolbar_word_title">Title</string>
+    <string name="toolbar_word_label">Label</string>
+    <string name="toolbar_word_field_name">field</string>
+    <string name="toolbar_word_column_1">Column 1</string>
+    <string name="toolbar_word_column_2">Column 2</string>
 
 
 <!-- DIALOG BOX -->
@@ -100,6 +109,7 @@
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
     <string name="snackbar_join_file_failed">A file could not be added</string>
     <string name="snackbar_coming_soon">Coming soon</string>
+    <string name="snackbar_toolbar_newer_version">This note uses a newer version of Noteelus: the toolbar leaves it as it is</string>
     <string name="snackbar_note_downloaded">Note saved</string>
     <string name="snackbar_folder_downloaded">Folder saved</string>
     <string name="snackbar_folder_empty">This folder is empty</string>
@@ -238,5 +248,97 @@
     <string name="explorer_sort_by_date">Date</string>
 
 <!-- EXPLORER SEARCH -->
+    <string name="explorer_favourites_only">Favourites only</string>
+    <string name="explorer_no_favourite">No favourite note</string>
     <string name="explorer_search_no_result">No result</string>
+
+<!-- ABOUT SECTION -->
+    <string name="about_app_name">Noteelus</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_crash_log">Crash log</string>
+    <string name="about_no_crash">No crash recorded</string>
+    <string name="about_crash_log_copy">Copy</string>
+    <string name="about_crash_log_clear">Clear</string>
+
+<!-- FAVORITES -->
+    <string name="snackbar_open_note_to_bookmark">Open a note to make it a favourite</string>
+
+<!-- SETTINGS -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_reopen_last_note">Reopen the last note at launch</string>
+    <string name="settings_section_editor">Editor</string>
+    <string name="settings_line_numbers">Line numbers</string>
+    <string name="settings_start_in_minimalist_mode">Start in minimalist mode</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_section_window">Window</string>
+    <string name="settings_always_on_top">Always on top</string>
+    <string name="settings_section_notes_and_data">Notes and data</string>
+    <string name="settings_trash_title">Trash</string>
+    <string name="settings_trash_auto_empty">Empty automatically after 30 days</string>
+    <string name="settings_trash_restore">Restore</string>
+    <string name="settings_trash_delete_forever">Delete forever</string>
+    <string name="settings_trash_empty">Empty trash</string>
+    <string name="settings_trash_empty_message">Trash is empty</string>
+    <string name="settings_trash_confirm_delete_title">Delete this note forever?</string>
+    <string name="settings_trash_confirm_delete_message">This note will be permanently deleted.</string>
+    <string name="settings_trash_confirm_empty_title">Empty trash?</string>
+    <string name="settings_trash_confirm_empty_message">All notes in the trash will be permanently deleted.</string>
+    <string name="settings_export_all">Export all</string>
+    <string name="snackbar_all_notes_exported">Notes exported</string>
+    <string name="settings_section_shortcuts">Shortcuts</string>
+    <string name="settings_shortcut_bold">Bold</string>
+    <string name="settings_shortcut_italic">Italic</string>
+    <string name="settings_shortcut_underline">Underline</string>
+    <string name="settings_shortcut_undo">Undo</string>
+    <string name="settings_shortcut_redo">Redo</string>
+    <string name="settings_shortcut_find">Find</string>
+    <string name="settings_shortcut_replace">Replace</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_contact_support">Contact support</string>
+
+<!-- DESKTOP FOOTER AND PIN -->
+    <plurals name="footer_words"><item quantity="one">%1$d word</item><item quantity="other">%1$d words</item></plurals>
+    <plurals name="footer_characters"><item quantity="one">%1$d character</item><item quantity="other">%1$d characters</item></plurals>
+    <plurals name="footer_lines"><item quantity="one">%1$d line</item><item quantity="other">%1$d lines</item></plurals>
+    <string name="window_always_on_top">Keep on top of other windows</string>
+
+    <!-- RÉGLAGES V2: ÉDITEUR -->
+    <string name="settings_editor_font">Editor font</string>
+    <string name="settings_editor_line_spacing">Line spacing</string>
+    <string name="settings_editor_sample">First line of sample\nSecond line of sample</string>
+<!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dark_background">Dark background</string>
+    <string name="settings_dark_graphite">Graphite</string>
+    <string name="settings_dark_ink">Ink</string>
+    <string name="settings_dark_moka">Mocha</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_coral">Coral</string>
+    <string name="settings_accent_blue">Blue</string>
+    <string name="settings_accent_green">Green</string>
+    <string name="settings_accent_violet">Violet</string>
+    <string name="settings_accent_gold">Gold</string>
+    <string name="settings_typewriter_mode">Typewriter mode</string>
+<!-- RÉGLAGES V2: AUTO BACKUP -->
+    <string name="settings_auto_backup">Auto backup</string>
+    <string name="settings_auto_backup_detail">Every day, every note in a zip; the last 7 are kept</string>
+    <string name="settings_auto_backup_folder">Folder: %1$s</string>
+    <string name="settings_auto_backup_no_folder">No folder chosen</string>
+    <string name="settings_auto_backup_choose">Choose…</string>
+    <string name="settings_auto_backup_where_ios">In Files › On My iPhone › Noteelus › Sauvegardes</string>
+    <string name="settings_auto_backup_where_android">In Documents/Noteelus</string>
+    <string name="settings_auto_backup_last">Last: %1$s</string>
+    <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
+    <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
+    <string name="settings_export_action">Export…</string>
 </resources>

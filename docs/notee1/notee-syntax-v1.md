@@ -142,14 +142,14 @@ C1 to C19 come from the merged draft. C20 to C30 are new, from the second attack
 | C29 | (unsaid) | `if`, `and` and `or` evaluate only the branch they need | `if(nb == 0, 0, total / nb)` used to give #DIV/0 |
 | C30 | (M1: an unclosed tag is an error line) | a `::name` line that does not parse is a red card giving the reason, never a paragraph; spaces are allowed around `=` and between `]` and `{`; `nom=` alone is an empty value | a field no longer vanishes without a word |
 
-**Open for later, not in v1 (judge 1's G8).**
+**Rejected: column formulas in the header (judge 1's G8).**
 - **The idea.** Write a column formula once in the header, Org mode style: `| Total = qté * prix |`. It is cheaper as rows are added, but it is a second way to compute a column.
-- **The deadline.** It must be decided before notes reach Drive. In v1, a header like "Prix = HT" is plain text, so adding the rule later would change existing notes.
+- **The decision.** No, never (owner, 4 Nov 2026). A header is always plain text, so "Prix = HT" in a header stays text in every version, and no note can change meaning later. A column is computed by its cells' own formulas (M4); the Table button can copy a row's formulas into a new row.
 
 **Open points, accepted as left** (3 Nov 2026):
 - `$US` gives the red chip « US ? », and `\$US` writes it (section 5; break 30 in section 14).
 - No thousands separator: `1 200` is text in a cell, and a red card in a field (test 115).
-- G8 is not in v1, and is decided before notes reach Drive (above).
+- G8 is rejected for good (above): a table header never holds a formula.
 - The pre-pass limit of 4.5 stays (break 37).
 
 ---

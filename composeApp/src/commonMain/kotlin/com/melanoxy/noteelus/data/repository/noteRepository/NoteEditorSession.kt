@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -25,8 +27,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 private const val DRAFT_FOLDER_NAME = "Notes"
+private const val LAUNCH_BUFFER_ID = 0L // the draft the editor starts on
 
 // What the editor shows, as one value: a note's id can never meet another note's text
 data class NoteEditorState(
@@ -35,6 +39,7 @@ data class NoteEditorState(
     val textFieldValue: TextFieldValue,
     val savedText: String, // what the database holds, so that a save with nothing new is skipped
     val bufferId: Long, // new for each note opened, a draft that becomes a note keeps its own
+    val undoHistory: UndoHistory = UndoHistory(), // goes with the text, so an undo stays in its note
 )
 
 // The open note. All its text goes through here and it alone writes that text to the database
@@ -43,6 +48,9 @@ class NoteEditorSession(
     private val folderDao: FolderDao,
     private val scope: CoroutineScope, // must outlive the ViewModels
     debounceMillis: Long,
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic, // tells keys close together
+    // The explorer's order on this device, which picks the note a folder opens on
+    private val sortMode: suspend () -> SortMode = { SortMode.Manual },
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -52,7 +60,7 @@ class NoteEditorSession(
             noteId = null,
             textFieldValue = TextFieldValue(highlight("")),
             savedText = "",
-            bufferId = 0,
+            bufferId = LAUNCH_BUFFER_ID,
         )
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
@@ -60,6 +68,10 @@ class NoteEditorSession(
     // Only the text changes outside of this lock. Opening a note, saving and deleting each run
     // to the end, one at a time, so a save can never pass a newer one
     private val databaseMutex = Mutex()
+
+    // Where the cursor was in each note left in this run, kept when another note takes its place.
+    // Only read and written under the lock
+    private val caretOfNotes = mutableMapOf<Long, TextRange>()
 
     init {
         autosave(debounceMillis)
@@ -81,17 +93,27 @@ class NoteEditorSession(
     // ---- EDIT ----
 
     // Every text change comes here. bufferId is the one the caller read the text from: if another
-    // note has been opened since, the edit was meant for that other note and is dropped
-    fun edit(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+    // note has been opened since, the edit was meant for that other note and is dropped. kind says
+    // what the change is to Annuler: unless it is keys, it is a step of its own
+    fun edit(bufferId: Long, kind: EditKind = EditKind.Step, change: (TextFieldValue) -> TextFieldValue) {
+        val now = timeSource.markNow()
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) {
                 val changed = change(current.textFieldValue)
                 current.copy(
-                    textFieldValue = changed.copy(annotatedString = highlight(changed.text))
+                    textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
+                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now),
                 )
             } else {
                 current
             }
+        }
+    }
+
+    // The colours change, the text does not: the theme changed. Annuler and the save see nothing
+    fun restyle() {
+        editorStateMutableStateFlow.update { current ->
+            current.copy(textFieldValue = current.textFieldValue.copy(annotatedString = highlight(current.textFieldValue.text)))
         }
     }
 
@@ -120,14 +142,70 @@ class NoteEditorSession(
         }
     }
 
+    // ---- UNDO ----
+
+    // Annuler: the note goes back to what it was before its latest step, its cursor with it, and
+    // is saved as after any edit
+    fun undo(bufferId: Long) {
+        goThroughHistory(bufferId, UndoHistory::undo)
+    }
+
+    // Rétablir: the note goes back to what it was before the latest undo
+    fun redo(bufferId: Long) {
+        goThroughHistory(bufferId, UndoHistory::redo)
+    }
+
+    // Leaves nothing to undo or redo. A note opened starts that way already: this is for a text
+    // replaced from outside while it is open, as Drive will bring what another device wrote, which
+    // Annuler must not take back
+    fun clearUndoHistory(bufferId: Long) {
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId == bufferId) current.copy(undoHistory = UndoHistory()) else current
+        }
+    }
+
+    private fun goThroughHistory(
+        bufferId: Long,
+        move: (UndoHistory, TextFieldValue) -> Pair<TextFieldValue, UndoHistory>?,
+    ) {
+        editorStateMutableStateFlow.update { current ->
+            val moved = if (current.bufferId == bufferId) move(current.undoHistory, current.textFieldValue) else null
+            if (moved != null) {
+                val (textFieldValue, undoHistory) = moved
+                current.copy(
+                    textFieldValue = textFieldValue.copy(annotatedString = highlight(textFieldValue.text)),
+                    undoHistory = undoHistory,
+                )
+            } else {
+                current
+            }
+        }
+    }
+
     // ---- OPEN ----
 
-    suspend fun openNote(noteId: Long) {
+    // A note opens with the cursor at its start, where it shows from its top. withItsCaret puts it
+    // back where the user left it in this run, or at the end of a note not opened yet: the Mac's
+    // explorer takes the user into the note, where the cursor shows
+    suspend fun openNote(noteId: Long, withItsCaret: Boolean = false) {
         inOrder {
             if (noteId != editorStateFlow.value.noteId) {
                 noteDao.getNoteById(noteId).first()?.let { note ->
-                    save(swapTo(note.folderId, note))
+                    val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
+                    save(swapTo(note.folderId, note, caret))
                 }
+            }
+        }
+    }
+
+    // The note this device had open last, at launch. Only over the empty draft the editor starts
+    // on: a note or a folder the user opened, or text he typed, while the database answered stays
+    suspend fun reopenAtLaunch(noteId: Long) {
+        inOrder {
+            val note = noteDao.getNoteById(noteId).first()
+            val open = editorStateFlow.value
+            if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
+                save(swapTo(note.folderId, note))
             }
         }
     }
@@ -135,7 +213,7 @@ class NoteEditorSession(
     suspend fun selectFolder(folderId: Long) {
         inOrder {
             if (folderId != editorStateFlow.value.folderId) {
-                save(swapTo(folderId, notesOf(folderId).firstOrNull()))
+                save(swapTo(folderId, notesOf(folderId).inExplorerOrder(sortMode()).firstOrNull()))
             }
         }
     }
@@ -219,18 +297,21 @@ class NoteEditorSession(
 
     // Keys typed during the load are in the state until here, so the swap hands them over. It
     // returns the state it replaced, which is saved under its own id
-    private fun swapTo(folderId: Long?, note: NoteEntity?): NoteEditorState {
+    private fun swapTo(folderId: Long?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
         val text = note?.content ?: ""
-        val textFieldValue = TextFieldValue(highlight(text))
-        return editorStateMutableStateFlow.getAndUpdate { current ->
+        val textFieldValue = TextFieldValue(highlight(text), caret)
+        val replaced = editorStateMutableStateFlow.getAndUpdate { current ->
             NoteEditorState(
                 folderId = folderId,
                 noteId = note?.id,
                 textFieldValue = textFieldValue,
                 savedText = text,
                 bufferId = current.bufferId + 1,
+                undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
             )
         }
+        replaced.noteId?.let { caretOfNotes[it] = replaced.textFieldValue.selection }
+        return replaced
     }
 
     private suspend fun save(state: NoteEditorState) {
@@ -264,21 +345,22 @@ class NoteEditorSession(
 
     private suspend fun firstFolderId(): Long {
         return folderDao.getAllFoldersFlow().first().firstOrNull()?.id
-            ?: folderDao.upsert(FolderEntity(name = DRAFT_FOLDER_NAME))
+            ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
     private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
         val note = NoteEntity(
             folderId = folderId,
-            title = title ?: "Notee ${notesOf(folderId).size + 1}",
+            // "Note", never "Notee": Notee is the name of the language the notes are written in
+            title = title ?: "Note ${notesOf(folderId).size + 1}",
             content = content,
         )
-        return note.copy(id = noteDao.upsert(note))
+        return note.copy(id = noteDao.insertLast(note))
     }
 
     private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
         if (folderId == null) return emptyList()
-        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

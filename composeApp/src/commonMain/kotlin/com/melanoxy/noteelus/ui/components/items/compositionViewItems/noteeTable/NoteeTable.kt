@@ -25,10 +25,9 @@ import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import org.jetbrains.compose.resources.stringResource
 
 // How wide a column grows at most: past it, the text of its cells goes on over several lines
@@ -48,7 +47,7 @@ fun NoteeTable(
             NoteeInlineText(
                 modifier = Modifier.padding(bottom = MediumPadding),
                 text = caption,
-                style = NoteeStyle().copy(color = RavenBlackColor, fontStyle = FontStyle.Italic)
+                style = NoteeStyle().copy(color = Notee.colors.text, fontStyle = FontStyle.Italic)
             )
         }
 
@@ -57,7 +56,7 @@ fun NoteeTable(
                 modifier = Modifier.padding(bottom = MediumPadding),
                 text = stringResource(warning.text, *warning.args.toTypedArray()),
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    color = Notee.colors.textFaded,
                     fontSize = SmallTextSize,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Normal
@@ -80,7 +79,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
     val shape = RoundedCornerShape(CornerShapeInSize)
 
     Layout(
-        modifier = Modifier.clip(shape).border(1.dp, SteamyGrayColor, shape),
+        modifier = Modifier.clip(shape).border(1.dp, Notee.colors.borderSoft, shape),
         content = {
             uiState.columns.forEach { column -> NoteeTableCell(text = column.header, alignment = column.alignment, isHeader = true) }
             uiState.rows.forEach { row ->
@@ -130,15 +129,15 @@ private fun NoteeTableCell(text: AnnotatedString, alignment: NoteeTableAlignment
 
     Box(
         modifier = Modifier
-            .then(if (isHeader) Modifier.background(SteamyGrayColor.copy(alpha = 0.3f)) else Modifier)
-            .border(0.5.dp, SteamyGrayColor)
+            .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
+            .border(0.5.dp, Notee.colors.borderSoft)
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),
         contentAlignment = boxAlignment
     ) {
         NoteeInlineText(
             text = text,
             style = NoteeStyle().copy(
-                color = RavenBlackColor,
+                color = Notee.colors.text,
                 fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
                 textAlign = textAlign
             )

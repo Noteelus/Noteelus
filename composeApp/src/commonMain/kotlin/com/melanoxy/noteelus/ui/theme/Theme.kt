@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.ui.theme
 
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -36,13 +42,40 @@ internal val LightColors = lightColorScheme(
     scrim = md_theme_light_scrim,
 )
 
+// The three settings of Réglages: light or dark (or as the system is), the dark background, and
+// the accent. Their defaults are the app as it was: light, Corail
 @Composable
 fun NoteeTheme(
+    themeMode: ThemeMode = ThemeMode.Light,
+    darkBackground: DarkBackground = DarkBackground.Graphite,
+    accent: AccentColor = AccentColor.Coral,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = LightColors,
-        typography = Typography(),
-        content = content
-    )
+    val isDark = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    val colors = remember(isDark, darkBackground, accent) {
+        if (isDark) darkNoteeColors(darkBackground, accent) else lightNoteeColors(accent)
+    }
+    val colorScheme = remember(colors) {
+        when {
+            isDark -> darkColorSchemeOf(colors, darkBackground)
+            accent == AccentColor.Coral -> LightColors
+            else -> LightColors.copy(primary = colors.accent, outline = colors.accent)
+        }
+    }
+    // Text and icons with no colour of their own inherit textDefault: black in light, as before
+    CompositionLocalProvider(
+        LocalNoteeColors provides colors,
+        androidx.compose.material3.LocalContentColor provides colors.textDefault,
+        androidx.compose.material.LocalContentColor provides colors.textDefault,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography(),
+            content = content
+        )
+    }
 }

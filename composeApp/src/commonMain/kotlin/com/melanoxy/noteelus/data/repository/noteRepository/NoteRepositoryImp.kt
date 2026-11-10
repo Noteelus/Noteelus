@@ -1,11 +1,23 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.ui.theme.AppearanceState
+import kotlin.time.Instant
+import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
-import com.melanoxy.noteelus.data.local.dao.HookDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.note.NoteWithHooksEntity
+import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
+import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.data.services.zipEntriesOfAllFolders
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -16,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
@@ -23,9 +36,11 @@ internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
 class NoteRepositoryImp(
     private val folderDao: FolderDao,
     private val noteDao: NoteDao,
-    private val hookDao: HookDao,
+    private val explorerOrderDao: ExplorerOrderDao,
+    private val trashDao: TrashDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
+    private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
 ) : NoteRepository {
 
 
@@ -34,7 +49,7 @@ class NoteRepositoryImp(
     // ---- CRUD ----
 
     override suspend fun createFolder(folder: FolderEntity): Long {
-        return folderDao.upsert(folder)
+        return folderDao.insertLast(folder)
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {
@@ -54,10 +69,20 @@ class NoteRepositoryImp(
     }
 
 
+    // ---- ORDER ----
+
+    override suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean {
+        return explorerOrderDao.moveFolder(folderId, direction)
+    }
+
+    override suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
+        return explorerOrderDao.moveNote(noteId, direction)
+    }
+
+
     // ---- NOTE ----
 
     private val editorParser = PrettifyParser()
-    private val editorTheme = CodeThemeType.NoteeLight.theme
     private val editorLang = CodeLang.Notee
 
 
@@ -66,15 +91,24 @@ class NoteRepositoryImp(
         folderDao = folderDao,
         scope = applicationScope,
         debounceMillis = autosaveDebounceMillis,
+        sortMode = { explorerOrderDao.sortMode() ?: SortMode.Manual },
         highlight = { noteContent ->
             parseCodeAsAnnotatedString(
                 parser = editorParser,
-                theme = editorTheme,
+                theme = codeThemeOf(appearanceState.colorsStateFlow.value),
                 lang = editorLang,
                 code = noteContent,
             )
         },
     )
+
+    // A new theme colours the open note again
+    init {
+        applicationScope.launch {
+            appearanceState.colorsStateFlow.map { it.isDark }.distinctUntilChanged().drop(1)
+                .collect { noteEditorSession.restyle() }
+        }
+    }
 
     private val parseResultListMutableStateFlow = MutableStateFlow<List<ParseResult>>(emptyList())
     override val parseResultListStateFlow = parseResultListMutableStateFlow.asStateFlow()
@@ -83,7 +117,7 @@ class NoteRepositoryImp(
     }
 
     override fun provideEditorThemeForNote(): CodeTheme {
-        return editorTheme
+        return codeThemeOf(appearanceState.colorsStateFlow.value)
     }
 
     override fun provideEditorParserForNote(): PrettifyParser {
@@ -117,7 +151,7 @@ class NoteRepositoryImp(
         noteEditorSession.deleteNote(noteId)
     }
 
-    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteWithHooksEntity>> {
+    override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> {
         return noteDao.getNotesAssociatedWithAFolderFlow(folderId)
     }
 
@@ -126,7 +160,50 @@ class NoteRepositoryImp(
     }
 
 
-    // ---- HOOK ----
+    // ---- FAVORITE ----
+
+    override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
+        noteDao.setFavorite(noteId, isFavorite)
+    }
+
+    override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> {
+        return noteDao.getFavoriteNotesFlow()
+    }
 
 
+    // ---- TRASH ----
+
+    // Not through the session: the open note is never in the Corbeille, and nothing here opens one.
+    // A note that is restored shows in the explorer at once, its lists read the tables live
+    override fun getTrashFlow(): Flow<List<TrashedNote>> {
+        return trashDao.getTrashedNotesFlow()
+    }
+
+    override suspend fun restoreNote(noteId: Long): Boolean {
+        return trashDao.restore(noteId, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun deleteNoteForever(noteId: Long) {
+        trashDao.deleteForever(noteId)
+    }
+
+    override suspend fun emptyTrash() {
+        trashDao.empty()
+    }
+
+    override suspend fun emptyTrashDeletedBefore(cutoff: Instant) {
+        trashDao.emptyDeletedBefore(cutoff.toEpochMilliseconds())
+    }
+
+
+    // ---- EXPORT ----
+
+    // The notes are read once the open one is saved, so its last keys are in the zip
+    override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
+        noteEditorSession.flush()
+        val folders = folderDao.getAllFoldersFlow().first().map { folder ->
+            folder to noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
+        }
+        return zipEntriesOfAllFolders(folders, untitled)
+    }
 }

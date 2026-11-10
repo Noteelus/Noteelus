@@ -30,7 +30,7 @@
     <string name="toolbar_color_red">Rouge</string>
     <string name="toolbar_color_green">Vert</string>
     <string name="toolbar_color_blue">Bleu</string>
-    <string name="toolbar_highlight_color">Surligner</string>
+    <string name="toolbar_highlight">Surligner</string>
 
     <!-- Structure & Hierarchy -->
     <string name="toolbar_text_size">Taille du texte</string>
@@ -47,9 +47,18 @@
     <string name="toolbar_code">Code</string>
     <string name="toolbar_graph">Graphique</string>
     <string name="toolbar_table">Tableau</string>
+    <string name="toolbar_field">Champ</string>
+    <string name="toolbar_link">Lien</string>
 
     <!-- Special Operations -->
     <string name="toolbar_join_file">Fichier joint</string>
+
+    <!-- The words a button writes into the note, for the user to type over -->
+    <string name="toolbar_word_title">Titre</string>
+    <string name="toolbar_word_label">Libellé</string>
+    <string name="toolbar_word_field_name">champ</string>
+    <string name="toolbar_word_column_1">Colonne 1</string>
+    <string name="toolbar_word_column_2">Colonne 2</string>
 
 <!-- DIALOG BOX -->
     <string name="dialog_box_hint_folder_name">Nom du dossier</string>
@@ -93,6 +102,7 @@
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
     <string name="snackbar_coming_soon">Bientôt disponible</string>
+    <string name="snackbar_toolbar_newer_version">Cette note utilise une version plus récente de Noteelus : la barre d'outils la laisse telle quelle</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>
     <string name="snackbar_folder_empty">Ce dossier est vide</string>
@@ -231,5 +241,97 @@
     <string name="explorer_sort_by_date">Date</string>
 
 <!-- EXPLORER SEARCH -->
+    <string name="explorer_favourites_only">Seulement les favoris</string>
+    <string name="explorer_no_favourite">Aucune note en favori</string>
     <string name="explorer_search_no_result">Aucun résultat</string>
+
+<!-- ABOUT SECTION -->
+    <string name="about_app_name">Noteelus</string>
+    <string name="about_licences">Licences</string>
+    <string name="about_crash_log">Journal de plantage</string>
+    <string name="about_no_crash">Aucun plantage enregistré</string>
+    <string name="about_crash_log_copy">Copier</string>
+    <string name="about_crash_log_clear">Effacer</string>
+
+<!-- FAVORITES -->
+    <string name="snackbar_open_note_to_bookmark">Ouvrez une note pour la mettre en favori</string>
+
+<!-- SETTINGS -->
+    <string name="settings_title">Réglages</string>
+    <string name="settings_close">Fermer</string>
+    <string name="settings_section_general">Général</string>
+    <string name="settings_reopen_last_note">Rouvrir la dernière note au lancement</string>
+    <string name="settings_section_editor">Éditeur</string>
+    <string name="settings_line_numbers">Numéros de ligne</string>
+    <string name="settings_start_in_minimalist_mode">Démarrer en mode minimaliste</string>
+    <string name="settings_text_size">Taille du texte</string>
+    <string name="settings_section_window">Fenêtre</string>
+    <string name="settings_always_on_top">Toujours au premier plan</string>
+    <string name="settings_section_notes_and_data">Notes et données</string>
+    <string name="settings_trash_title">Corbeille</string>
+    <string name="settings_trash_auto_empty">Vider automatiquement après 30 jours</string>
+    <string name="settings_trash_restore">Restaurer</string>
+    <string name="settings_trash_delete_forever">Supprimer définitivement</string>
+    <string name="settings_trash_empty">Vider la corbeille</string>
+    <string name="settings_trash_empty_message">La corbeille est vide</string>
+    <string name="settings_trash_confirm_delete_title">Supprimer définitivement cette note ?</string>
+    <string name="settings_trash_confirm_delete_message">Cette note sera supprimée définitivement.</string>
+    <string name="settings_trash_confirm_empty_title">Vider la corbeille ?</string>
+    <string name="settings_trash_confirm_empty_message">Toutes les notes de la corbeille seront supprimées définitivement.</string>
+    <string name="settings_export_all">Tout exporter</string>
+    <string name="snackbar_all_notes_exported">Notes exportées</string>
+    <string name="settings_section_shortcuts">Raccourcis</string>
+    <string name="settings_shortcut_bold">Gras</string>
+    <string name="settings_shortcut_italic">Italique</string>
+    <string name="settings_shortcut_underline">Souligné</string>
+    <string name="settings_shortcut_undo">Annuler</string>
+    <string name="settings_shortcut_redo">Rétablir</string>
+    <string name="settings_shortcut_find">Rechercher</string>
+    <string name="settings_shortcut_replace">Remplacer</string>
+    <string name="settings_section_about">À propos</string>
+    <string name="settings_contact_support">Contacter le support</string>
+
+<!-- DESKTOP FOOTER AND PIN -->
+    <plurals name="footer_words"><item quantity="one">%1$d mot</item><item quantity="other">%1$d mots</item></plurals>
+    <plurals name="footer_characters"><item quantity="one">%1$d caractère</item><item quantity="other">%1$d caractères</item></plurals>
+    <plurals name="footer_lines"><item quantity="one">%1$d ligne</item><item quantity="other">%1$d lignes</item></plurals>
+    <string name="window_always_on_top">Garder au-dessus des autres fenêtres</string>
+
+    <!-- RÉGLAGES V2: ÉDITEUR -->
+    <string name="settings_editor_font">Police de l'éditeur</string>
+    <string name="settings_editor_line_spacing">Interligne</string>
+    <string name="settings_editor_sample">Première ligne d'exemple\nDeuxième ligne d'exemple</string>
+<!-- RÉGLAGES V2: LANGUAGE AND APPEARANCE -->
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Système</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_system">Système</string>
+    <string name="settings_theme_light">Clair</string>
+    <string name="settings_theme_dark">Sombre</string>
+    <string name="settings_dark_background">Fond sombre</string>
+    <string name="settings_dark_graphite">Graphite</string>
+    <string name="settings_dark_ink">Encre</string>
+    <string name="settings_dark_moka">Moka</string>
+    <string name="settings_accent">Couleur d'accent</string>
+    <string name="settings_accent_coral">Corail</string>
+    <string name="settings_accent_blue">Bleu</string>
+    <string name="settings_accent_green">Vert</string>
+    <string name="settings_accent_violet">Violet</string>
+    <string name="settings_accent_gold">Or</string>
+    <string name="settings_typewriter_mode">Mode machine à écrire</string>
+<!-- RÉGLAGES V2: AUTO BACKUP -->
+    <string name="settings_auto_backup">Sauvegarde automatique</string>
+    <string name="settings_auto_backup_detail">Chaque jour, toutes les notes dans un zip ; les 7 dernières sont gardées</string>
+    <string name="settings_auto_backup_folder">Dossier : %1$s</string>
+    <string name="settings_auto_backup_no_folder">Aucun dossier choisi</string>
+    <string name="settings_auto_backup_choose">Choisir…</string>
+    <string name="settings_auto_backup_where_ios">Dans Fichiers › Sur mon iPhone › Noteelus › Sauvegardes</string>
+    <string name="settings_auto_backup_where_android">Dans Documents/Noteelus</string>
+    <string name="settings_auto_backup_last">Dernière : %1$s</string>
+    <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
+    <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
+    <string name="settings_export_action">Exporter…</string>
 </resources>

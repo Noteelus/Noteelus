@@ -11,10 +11,13 @@ private const val VERSION_1_0 = 10 // all a reader needs for stored files
 // cannot extract « Idées.md ». A Unix zip carries the rights of its files, rw-r--r--
 private const val MADE_BY_UNIX = 3 shl 8 or VERSION_1_0
 private const val FILE_RIGHTS = 0x81A4 shl 16 // a plain file, rw-r--r--
+// A folder, rwxr-xr-x, with the MS-DOS bit for Windows: as a file, unzip makes a folder no one can open
+private const val FOLDER_RIGHTS = 0x41ED shl 16 or 0x10
 private const val UTF8_NAMES = 0x0800 // bit 11 of the flags
 private const val STORED = 0 // no compression
 
-// One file of a zip: where it goes inside it, what it holds and its date
+// One file of a zip: where it goes inside it, what it holds and its date. A path that ends in
+// « / » is an empty folder, with no bytes: a zip holds a folder only through its files otherwise
 class ZipEntry(val path: String, val bytes: ByteArray, val modifiedAt: Instant)
 
 // A zip that every system opens. Each file is stored as it is, without compression: a note is
@@ -46,7 +49,7 @@ fun zipOf(entries: List<ZipEntry>): ByteArray {
         zip.short(0) // comment length
         zip.short(0) // disk
         zip.short(0) // internal attributes
-        zip.int(FILE_RIGHTS)
+        zip.int(if (entries[index].path.endsWith('/')) FOLDER_RIGHTS else FILE_RIGHTS)
         zip.int(offsets[index])
         zip.bytes(names[index])
     }

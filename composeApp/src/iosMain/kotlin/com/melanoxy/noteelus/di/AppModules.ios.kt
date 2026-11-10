@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.services.IosBackupFolder
+import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.KeychainNoteeKeyStore
@@ -19,4 +21,5 @@ actual fun platformModule() = module {
     single<NoteSharer> { ShareSheetSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Darwin)) }
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
+    single<BackupFolder> { IosBackupFolder() }
 }

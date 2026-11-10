@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,5 +14,12 @@ data class ActionBarUiState(
     val onActionClick: (ActionBarAction) -> Unit,
     val explorerEventSharedFlow: SharedFlow<ExplorerEvent>,
     val explorerElementsStateFlow: StateFlow<List<FolderElement>>,
-    val explorerContent: @Composable (ActionBarUiState) -> Unit = { }//need to be implemented in the screen composable with .copy(...)
+    // The explorer shows only the favourite notes while this is on
+    val favouritesOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onToggleFavouritesOnly: () -> Unit = {},
+    val explorerContent: @Composable (ActionBarUiState) -> Unit = { }, // need to be implemented in the screen composable with .copy(...)
+    // Réglages, which the Mac's left panel shows in the explorer's place while they are open
+    val isSettingsOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onCloseSettings: () -> Unit = {},
+    val settingsContent: @Composable () -> Unit = { },
 )

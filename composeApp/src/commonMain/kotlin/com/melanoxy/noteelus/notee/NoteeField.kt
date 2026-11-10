@@ -38,7 +38,7 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     if (value.kind == NoteeValueKind.Mixed) return NoteeFieldCard(NoteeDirectiveProblem.QuotesInsideValue, listOf(name))
     val settings = directive.attributes.drop(fieldIndex + 1)
     val mode = levels.firstOrNull { it in MODES } ?: "edit"
-    val options = settings.firstOrNull { it.isOptions() }?.value?.let(::optionsOf).orEmpty()
+    val options = settings.firstOrNull { it.isOptions() }?.value?.let { noteeListItems(it.typed) }.orEmpty()
 
     return NoteeField(
         name = name,
@@ -53,26 +53,31 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     )
 }
 
-private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)
-
-// The items of a comma list, each trimmed, an item with a space or a comma in quotes of its own:
-// marché,l'épicerie or "Super U","Marché bio" or "0,5 L","1 L","1,5 L"
-private fun optionsOf(value: NoteeValue): List<String> {
-    val typed = value.typed
+// The items of a list setting (4.10): a comma list, each item trimmed, and an item holding a space or
+// a comma quoted on its own, as marché,supérette or "Super U","0,5 L". One pass over the text
+internal fun noteeListItems(raw: String): List<String> {
     val items = mutableListOf<String>()
     var index = 0
-    while (index <= typed.length) {
-        while (index < typed.length && typed[index].isNoteeSpace()) index++
-        val string = if (index < typed.length && typed[index] in NOTEE_OPENING_QUOTES) readNoteeString(typed, index) else null
-        val end = string?.second ?: typed.indexOf(',', index).let { if (it < 0) typed.length else it }
-        val item = string?.first ?: typed.substring(index, end).trimNoteeSpaces()
-        if (item.isNotEmpty()) items += item
-        val comma = typed.indexOf(',', end)
-        if (comma < 0) break
-        index = comma + 1
+    while (index < raw.length) {
+        while (index < raw.length && raw[index].isNoteeSpace()) index++
+        if (index >= raw.length) break
+        val string = if (raw[index] in NOTEE_OPENING_QUOTES) readNoteeString(raw, index, raw.length) else null
+        if (string != null) {
+            items += string.first
+            index = string.second
+            // Anything between the closing quote and the next comma is not part of an item
+            while (index < raw.length && raw[index] != ',') index++
+            index++
+        } else {
+            val comma = raw.indexOf(',', index).let { if (it < 0) raw.length else it }
+            raw.substring(index, comma).trimNoteeSpaces().takeIf { it.isNotEmpty() }?.let { items += it }
+            index = comma + 1
+        }
     }
     return items
 }
+
+private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)
 
 // Whether the field is named as a setting of Notee 1, as in ::var{options=a,b m=a}: the setting was
 // written first, where the field goes

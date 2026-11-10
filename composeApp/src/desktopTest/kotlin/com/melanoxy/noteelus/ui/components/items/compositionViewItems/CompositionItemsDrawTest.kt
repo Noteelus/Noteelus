@@ -799,10 +799,12 @@ class CompositionItemsDrawTest {
         assertEquals(0, keysOpened)
     }
 
-    // A choice shows one chip per item, and a tap on one writes it. A read-only choice writes nothing
+    // A choice is a drop-down list: a tap on the field opens it, and a tap on an item writes it. A
+    // read-only choice does not open, and writes nothing
     @Test
     fun aTapOnAnItemOfAChoiceWritesIt() {
         val written = mutableListOf<String>()
+        val listed = mutableListOf<String>()
         listOf("edit", "ro").forEach { mode ->
             val pane = paneOf(
                 CompositionItem.Variable(
@@ -814,16 +816,26 @@ class CompositionItemsDrawTest {
             )
 
             assertDraws("a tap on an item of a choice", inspect = { scene, _ ->
-                val item = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
-                    .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == "supérette" }
-                val tap = item.boundsInRoot.center
-                scene.sendPointerEvent(PointerEventType.Move, tap)
-                scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
-                scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
-                scene.render()
+                fun nodeOf(text: String) = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                    .firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == text }
+                fun tap(at: Offset) {
+                    scene.sendPointerEvent(PointerEventType.Move, at)
+                    scene.sendPointerEvent(PointerEventType.Press, at, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                    scene.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Primary)
+                    // The list opens over a few frames
+                    repeat(30) { frame -> scene.render(nanoTime = (frame + 1) * 16_000_000L) }
+                }
+                // The label is inside the field
+                tap(nodeOf("Magasin")!!.boundsInRoot.center)
+                val item = nodeOf("supérette")
+                if (item != null) {
+                    listed += mode
+                    tap(item.boundsInRoot.center)
+                }
             }) { CompositionScreen(compositionUiState = pane) }
         }
 
+        assertEquals(listOf("edit"), listed, "the modes whose list opened")
         assertEquals(listOf("edit supérette"), written)
     }
 

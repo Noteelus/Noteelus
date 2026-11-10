@@ -140,7 +140,9 @@ class ExplorerSelectionTest {
     }
 
     @Test
-    fun aDoubleClickThatClearsTheHighlightLeavesTrashWithNothing() = runBlocking {
+    // The rows have no double click, so that a click acts at once: a double click is two clicks,
+    // the row stays highlighted and nothing is deleted
+    fun aDoubleClickLeavesTheRowHighlighted() = runBlocking {
         folderWithTwoNotes()
         clickName(1, depth = 1)
         waitForHighlight("First")
@@ -149,8 +151,7 @@ class ExplorerSelectionTest {
         delay(DOUBLE_CLICK_GAP_MILLIS)
         clickName(2, depth = 1)
 
-        waitForHighlight()
-        assertTrashFindsNothing()
+        waitForHighlight("Second")
         assertEquals(listOf("First", "Second"), app.liveNotes().map { it.title })
     }
 
