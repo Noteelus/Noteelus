@@ -88,6 +88,8 @@ data class BonsaiStyle<T>(
     val fillRowWidth: Boolean = false,
     // What a screen reader says for the row's icon
     val nodeIconDescription: (Node<T>) -> String = { it.name },
+    // Below 1, the row shows faded
+    val nodeAlpha: (Node<T>) -> Float = { 1f },
 ) {
 
     companion object {
@@ -132,7 +134,8 @@ fun <T> Bonsai(
     }
 
 
-    val scope = remember(tree) {
+    // A new style, as a row cut in the explorer, reaches the rows
+    val scope = remember(tree, style) {
         BonsaiScope(
             expandableManager = tree,
             selectableManager = tree,

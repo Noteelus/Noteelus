@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import androidx.compose.runtime.Composable
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
@@ -17,6 +18,8 @@ data class ActionBarUiState(
     // The explorer shows only the favourite notes while this is on
     val favouritesOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onToggleFavouritesOnly: () -> Unit = {},
+    // What Copier or Couper remembered, a cut item showing faded
+    val explorerClipboardStateFlow: StateFlow<ExplorerClipboard?> = MutableStateFlow(null),
     val explorerContent: @Composable (ActionBarUiState) -> Unit = { }, // need to be implemented in the screen composable with .copy(...)
     // Réglages, which the Mac's left panel shows in the explorer's place while they are open
     val isSettingsOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),

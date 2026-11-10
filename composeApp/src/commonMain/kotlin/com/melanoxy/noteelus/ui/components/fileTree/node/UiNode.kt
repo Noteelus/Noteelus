@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -38,6 +39,8 @@ internal fun <T> BonsaiScope<T>.Node(
             .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
             .padding(vertical = 1.dp)
             .padding(start = node.depth * style.toggleIconSize)
+            // Only below 1: alpha adds a layer, which could change the pixels of every other row
+            .then(style.nodeAlpha(node).let { if (it < 1f) Modifier.alpha(it) else Modifier })
     ) {
         ToggleIcon(node)
         NodeContent(node, if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
