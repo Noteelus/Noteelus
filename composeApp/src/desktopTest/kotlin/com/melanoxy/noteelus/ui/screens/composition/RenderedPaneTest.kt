@@ -396,7 +396,7 @@ class RenderedPaneTest {
     }
 
     // A fence word under a root Notee keeps for itself names a component of a newer version, unless
-    // it is a graph of Notee 1. An api comes with M7
+    // it is a graph or an api of Notee 1. An api with no name says so
     @Test
     fun aFenceOfAnUnknownComponentIsCodeWithAHint() = runBlocking {
         openNote(
@@ -408,7 +408,7 @@ class RenderedPaneTest {
             "code data-csv 'a,b' composition_hint_unknown_component",
             "code form 'x' composition_hint_unknown_component",
             "code graph-xy 'x' composition_hint_unknown_component",
-            "code api 'GET x' composition_hint_unknown_component",
+            "error '```api\nGET x\n```' composition_api_card_name_expected",
             "code graphql '{ a }'",
             "title BIG_TITLE 'End'",
         )

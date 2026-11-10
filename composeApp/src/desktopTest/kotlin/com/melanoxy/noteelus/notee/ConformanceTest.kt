@@ -224,6 +224,7 @@ class ConformanceTest {
     // A tap on ↻ of each api of the note, which answer by host, then the pane shows these items
     private fun answered(case: Int, note: String, answers: Map<String, String>, vararg expected: String) {
         checks += Check(case, "'${note.shown()}' answered") {
+            val before = app.apiFetcher.requests.size
             app.apiFetcher.answers.putAll(answers)
             paneOf(note).withTheItemsInside().filterIsInstance<CompositionItem.Api>().forEach { api -> app.ui { api.uiState.onRefresh() } }
             withTimeoutOrNull(3_000) {
@@ -231,7 +232,8 @@ class ConformanceTest {
             }
             val shown = app.renderedItems.shownAll()
             if (shown.size != expected.size || !shown.zip(expected).all { (item, wanted) -> item.isShownAs(wanted) }) fail("shows $shown, not ${expected.toList()}")
-            assertTrue(app.apiFetcher.requests.none { request -> request.host !in answers }, "a request went to a host that was not asked")
+            val sent = app.apiFetcher.requests.drop(before)
+            assertTrue(sent.none { request -> request.host !in answers }, "a request went to a host that was not asked: ${sent.map { it.host }}")
         }
     }
 
