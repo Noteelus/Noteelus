@@ -12,6 +12,7 @@ import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
+import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -727,6 +728,38 @@ class RenderedPaneTest {
         ask("m")
 
         assertPaneShows("api m a.com composition_api_http_error")
+    }
+
+    // Reading a note, and typing in it, reads no secret: only asking its api does, once
+    @Test
+    fun aNoteIsReadWithoutTheSecretsOfItsKeys() = runBlocking {
+        app.keys["github"] = NoteeKey("api.github.com", "ghp_s3cret")
+        app.compositionViewModel.refreshKeys()
+        openNote("```api gh\nGET https://api.github.com/user\nAuthorization: Bearer {{github}}\n```")
+        assertPaneShows("api gh api.github.com …")
+        typeAndWaitFor("```api gh\nGET https://api.github.com/users\nAuthorization: Bearer {{github}}\n```", "api gh api.github.com …")
+        assertEquals(0, app.keyStore.secretsRead.get())
+
+        ask("gh")
+        app.waitUntil("the api is asked") { app.apiFetcher.requests.isNotEmpty() }
+
+        assertEquals(1, app.keyStore.secretsRead.get())
+        assertEquals("https://api.github.com/users", app.apiFetcher.requests.single().url)
+    }
+
+    // A key the store could not keep says so, and the form stays filled in
+    @Test
+    fun aKeyThatCannotBeKeptSaysSo() = runBlocking {
+        app.keyStore.savesFail = true
+        openNote("```api gh\nGET https://api.github.com/user\nAuthorization: Bearer {{github}}\n```")
+        app.ui { app.compositionViewModel.openKeys(name = "github", host = "api.github.com") }
+        app.waitUntil("the keys are open") { app.compositionViewModel.compositionUiState.keysStateFlow.value != null }
+
+        app.ui { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.onSave("github", "api.github.com", "x") }
+
+        app.waitUntil("the dialog says so") { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.saveFailed }
+        assertEquals("github", app.compositionViewModel.compositionUiState.keysStateFlow.value!!.name)
+        assertEquals(emptyList(), app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys)
     }
 
     // The engine of this version has no network: an api asked says so

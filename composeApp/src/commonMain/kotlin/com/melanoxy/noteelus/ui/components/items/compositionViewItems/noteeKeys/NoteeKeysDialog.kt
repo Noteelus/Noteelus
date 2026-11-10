@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
@@ -33,6 +34,7 @@ import noteelus.composeapp.generated.resources.composition_keys_name
 import noteelus.composeapp.generated.resources.composition_keys_none
 import noteelus.composeapp.generated.resources.composition_keys_only_to
 import noteelus.composeapp.generated.resources.composition_keys_save
+import noteelus.composeapp.generated.resources.composition_keys_save_failed
 import noteelus.composeapp.generated.resources.composition_keys_sent_to
 import noteelus.composeapp.generated.resources.composition_keys_title
 import noteelus.composeapp.generated.resources.composition_keys_unavailable
@@ -87,6 +89,7 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
                 )
                 if (isNoteeKeyHost(host)) Text(text = stringResource(Res.string.composition_keys_only_to, host), style = hintStyle())
+                if (uiState.saveFailed) Text(text = stringResource(Res.string.composition_keys_save_failed), style = hintStyle().copy(color = PhoenixRedColor))
             }
         },
         confirmButton = {

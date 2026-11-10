@@ -38,7 +38,7 @@ Branch `claude/great-noether-ti0ih6`, after the M4–M6 work (see M4-M6-report.m
   - An answer that gives no value keeps the values of the last one that did.
 
 ## Counts
-- **desktopTest:** 891 tests, 0 failures, 1 skipped, on 6c2e3b3 (M7 without an engine); 926, 0 failures, 1 skipped, on 51cfc08, with the engine, the stores and the dialog (3.5 minutes, alone on the machine).
+- **desktopTest:** 891 tests on 6c2e3b3 (M7 without an engine); 926 on 51cfc08, with the engine, the stores and the dialog; 936 after the review's fixes. Each run: 0 failures, 1 skipped, alone on the machine. The Android library and the Android app build.
 - **Conformance:** M1 116/116, M2 9/9, M3 4/4, M4 39/39, M5 3/3, M6 4/4, M7 15/15 (153, 154, 159 to 171). STILL_TO_BUILD is empty, and nothing is listed for later.
 - **Unit tests:**
   - NoteeApiTest: 7 tests, covering cases 159 to 169 and the key secrecy.
@@ -107,6 +107,29 @@ The M4–M6 cut point is 7f52f87.
 - **One full run stalled.** The first full desktopTest run after M7 was wired was stopped at its 30-minute limit. The conformance test had failed in it, on the helper fixed in 7ff02df, and the run then hung in a later class that was not identified.
   - The kernel had just killed a process for lack of memory, with two other Gradle builds running beside it.
   - Every full run since, alone on the machine, took about 4 minutes.
+
+## Review of the key stores, and what it changed
+A read-only review of the stores (on the strongest model) found no secret in a log, an exception message, a toString, a command line, or an Android or iOS backup. It found these, now fixed:
+- **The host was not sealed on Mac and iOS.** The host a key may go to was read from the item's label, which another process of the same user can change on a Mac without touching the secret. The data is now the host and the secret together, and the host is taken from it; the label only lists.
+- **Each parse read the secret.** Every `{{key}}` read its secret at each keystroke, a secret-tool process on Linux, and the filled request stayed in the state of the pane.
+
+  A note is now read with the names and hosts of the keys only, listed once. A tap on ↻ reads the request again with the store and asks. A test counts the secrets read: none while a note is read and typed in, one per ask.
+- **A failed save lost the old key**, since every store deleted first. Now:
+  - the Keychain adds, and updates on a duplicate;
+  - Linux stores, then clears the old host only once the new one is kept;
+  - Android keeps the old entries.
+
+  `save` says whether it kept the key, and the dialog says when it did not.
+- **A JNA failure on a Mac would end the app**, as an `Error` the pane did not catch. Every store now gives nothing rather than throw, and the view model catches what is left.
+- **Smaller fixes.**
+  - iOS keys are readable only while the device is unlocked.
+  - Android lists no key it cannot read, and forgets one that no longer decrypts.
+  - The Linux list keeps only the attribute lines of `secret-tool search`, which also prints every secret.
+
+Left as they are, and why:
+- **Desktop keychains are backed up with the computer**: the Mac login keychain travels with Time Machine and Migration Assistant, and the Linux keyring is a file in the home folder. A Mac app can keep a key on that device only from the data-protection keychain, which needs a signed app with an entitlement. Android and iOS keep keys on the device.
+- **A key is bound to a host, not a host and a port**, as 4.13 says: `https://api.github.com:8443/` would receive the github key.
+- **The form is filled in from the note.** A shared note with `https://evil.example/?k={{github}}` invites you to enter a github key for evil.example. The dialog says, in its own line, the one host the key will be sent to.
 
 ## Not built
 - A cache kept across restarts: answers live while the app runs.
