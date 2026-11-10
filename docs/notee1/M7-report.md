@@ -1,4 +1,4 @@
-# Notee 1, M7 (and the seam of M8): report
+# Notee 1, M7 and M8: report
 
 Branch `claude/great-noether-ti0ih6`, after the M4–M6 work (see M4-M6-report.md):
 - c91f5d4 merge of `m7-json`: 00bec00, the JSON reader of api answers, written by an agent;
@@ -7,11 +7,10 @@ Branch `claude/great-noether-ti0ih6`, after the M4–M6 work (see M4-M6-report.m
 - 6c2e3b3 fix: a second api of a name is a card, and the api wiring is pinned;
 - the commit that adds this version of the report.
 
-**Read this first.** M7 is built as logic and pane, with **no network and no key store**:
-- This version's engine answers "no network in this version", so no request leaves the device.
-- The vault of keys is empty.
-- Every M7 conformance case holds against a fake engine and a fake vault in the tests.
-- What a real engine and M8's key store need is listed under « Not built ».
+**Read this first.** M7 and M8 are built: api fences ask the network through Ktor, and keys are kept in each platform's own store.
+- What ran here, on Linux: desktopTest, 926 tests, 0 failures, 1 skipped; conformance M1 to M7 all holding. The Android library and the Android app compile.
+- What never ran: the Android and iOS stores and engines on a device, and the Mac store. iOS is not compiled at all, since it cannot build on Linux. See « Not checked ».
+- The first version of this report described M7 without a network and without a store. Its sections below about the request, the answer and the values still hold.
 
 ## What was built (4.13)
 - **The request** (NoteeApi.kt).
@@ -39,7 +38,7 @@ Branch `claude/great-noether-ti0ih6`, after the M4–M6 work (see M4-M6-report.m
   - An answer that gives no value keeps the values of the last one that did.
 
 ## Counts
-- **desktopTest:** 891 tests, 0 failures, 1 skipped, on 6c2e3b3 (4 minutes, alone on the machine).
+- **desktopTest:** 891 tests, 0 failures, 1 skipped, on 6c2e3b3 (M7 without an engine); 926, 0 failures, 1 skipped, on 51cfc08, with the engine, the stores and the dialog (3.5 minutes, alone on the machine).
 - **Conformance:** M1 116/116, M2 9/9, M3 4/4, M4 39/39, M5 3/3, M6 4/4, M7 15/15 (153, 154, 159 to 171). STILL_TO_BUILD is empty, and nothing is listed for later.
 - **Unit tests:**
   - NoteeApiTest: 7 tests, covering cases 159 to 169 and the key secrecy.
@@ -69,13 +68,30 @@ Branch `claude/great-noether-ti0ih6`, after the M4–M6 work (see M4-M6-report.m
     - no network said as no answer;
     - a second api of a name that asks.
 
-## What merging M7 changes for someone using the app
-Read this before merging. Until now, an api fence was a code block with the hint « composant Notee inconnu (version plus récente ?) ».
-- From M7 it is a box with ↻, and ↻ always answers « pas de réseau dans cette version ».
-- A fence that uses a key is a red card « clé … à saisir sur cet appareil », with no way to enter one.
-- What reads an api shows « … », where it showed `$meteo.current.temperature_2m` as typed.
+## M7's engine and M8's stores (merged in 51cfc08)
+- **The engine** (KtorApiFetcher.kt, Ktor 3.6.1, by an agent): Java on desktop, OkHttp on Android, Darwin on iOS.
+  - One GET with the request's headers.
+  - It refuses, sending nothing, a url that is not https or whose host is not the request's own.
+  - It follows no redirect: a 3xx is an error like any other status, « l'api a répondu avec l'erreur 302 ».
+  - 10 s, the body included; at most 1 MB + 1 byte read, so the JSON reader says « réponse de plus de 1 Mo ».
+  - Any other failure is « pas de réponse », never the exception's message, which could hold a url with a key.
+  - 9 tests with Ktor's MockEngine; 7 mutations, all caught after one test was fixed.
+- **The stores** (by an agent):
+  - Android: an AES-256-GCM key of the AndroidKeyStore, made on the first save, and the sealed entries in SharedPreferences, the name as the GCM additional data. The entries are excluded from backups and device transfers (androidApp's manifest and res/xml), since their key never leaves the device.
+  - iOS: the Keychain, generic passwords readable after first unlock, on this device only, never synced.
+  - Mac: the login Keychain through JNA.
+  - Linux: `secret-tool`, the secret on standard input only, never on a command line.
+  - Windows: no store; the dialog says the device has no store for keys.
+  - 23 tests, with a fake command runner for Linux; 23 mutations, all caught.
+- **Entering a key** (here): a card « clé github à saisir sur cet appareil » offers « saisir la clé ». It opens the dialog of the keys of the device, filled in with the name and the host of that request. The dialog says the one host the key will be sent to. The secret is typed hidden and goes only to the store. The dialog lists each name and host, and deletes a key; the box of each api opens it with 🔑.
+- **Off the main thread.** Store calls run on Dispatchers.Default: a locked keyring can take up to 30 s.
 
-That is honest, but it shows a feature that cannot work yet. Merging M7 before a network engine and M8 exist is your call; the M4–M6 cut point is 7f52f87.
+## What merging M7 changes for someone using the app
+Until now, an api fence was a code block with the hint « composant Notee inconnu (version plus récente ?) ». From M7 and M8 it is a box with ↻ that asks the network.
+- A fence that uses a key this device lacks is a card that offers to enter it.
+- What reads an api shows « … » until the first answer.
+
+The M4–M6 cut point is 7f52f87.
 
 ## Decisions the spec did not make
 1. `GET` is written in capitals. `get` is the card « GET https://<site>/… attendu ».
@@ -85,15 +101,14 @@ That is honest, but it shows a feature that cannot work yet. Merging M7 before a
 5. A lone surrogate in a JSON string is kept as the character, and a number past a Double is « réponse illisible » (the agent's choices).
 
 ## Not checked
-- The 10 s limit on asking an api: no test waits that long.
+- The 10 s limit on asking an api: the engine's test uses a short limit with MockEngine, and no test waits 10 s.
+- **No real request.** Neither engine nor any store ran against a real server or a real keychain: MockEngine and a fake command runner stand in. iOS is not compiled; the agent listed the interop lines most likely to need a fix, and a separate review of the stores is in « Review » below.
+- In the engine agent's worktree, the full suite hung twice in DialogKeyboardTest, under load. Here, alone on the machine, it passed.
 - **One full run stalled.** The first full desktopTest run after M7 was wired was stopped at its 30-minute limit. The conformance test had failed in it, on the helper fixed in 7ff02df, and the run then hung in a later class that was not identified.
   - The kernel had just killed a process for lack of memory, with two other Gradle builds running beside it.
   - Every full run since, alone on the machine, took about 4 minutes.
 
-## Not built, and why
-- **A network engine.** The project has no HTTP client, and adding one (Ktor) is a new dependency on three platforms, none of which but desktop can be built here. `NoteeApiFetcher` is the seam. Its contract says an engine must not follow a redirect to another host with the request's headers, which can hold a key.
-- **M8, the keys of the device.** They need Android's Keystore and iOS's Keychain, and a screen to enter a key, neither buildable or testable here. `NoteeKeyVault` is the seam.
-
-  No plaintext store was written.
-- **A cache kept across restarts**, and refreshing on a schedule (`{every=1h}`, later in the spec).
-- **`::note`** (M9): `$annuel` is still #NOM?.
+## Not built
+- A cache kept across restarts: answers live while the app runs.
+- Refreshing on a schedule (`{every=1h}`, later in the spec).
+- `::note`, M9, after v1: `$annuel` is still #NOM?.
