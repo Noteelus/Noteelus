@@ -151,6 +151,11 @@ class AttachmentPaneTest {
         onTheDevice("a.jpg")
         openNote("before\n![a](a.jpg)\nafter")
         assertPaneShows("text 'before'", "attachment Gallery a.jpg", "text 'after'")
+
+        // A line of text between two pictures keeps them in two galleries
+        onTheDevice("b.jpg")
+        app.type("![a](a.jpg)\nbetween\n![b](b.jpg)")
+        assertPaneShows("attachment Gallery a.jpg", "text 'between'", "attachment Gallery b.jpg")
     }
 
     @Test
