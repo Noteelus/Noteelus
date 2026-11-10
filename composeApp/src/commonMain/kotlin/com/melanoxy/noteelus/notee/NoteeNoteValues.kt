@@ -6,15 +6,18 @@ package com.melanoxy.noteelus.notee
 // chain of 10,000 fields never goes deeper either. The values left once the order is found read
 // themselves, through others or not, and are #CYCLE
 
-// The values of the note of these blocks
-fun noteeValuesOf(blocks: List<NoteeBlock>): NoteeNoteValues = NoteeNoteValues(blocks)
+// The values of the note of these blocks. answerOf gives the last answer of an api on this device,
+// read as JSON, or null before its first one
+fun noteeValuesOf(blocks: List<NoteeBlock>, answerOf: (String) -> NoteeData? = { null }): NoteeNoteValues =
+    NoteeNoteValues(blocks, answerOf)
 
-class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeNames() {
+class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val answerOf: (String) -> NoteeData?) : NoteeNames() {
 
-    // What can be computed: a field, a cell that holds a formula, a column of a table, or a whole
-    // table, its rows that are no footer
+    // What can be computed: a field, a cell that holds a formula, a column of a table, a whole table,
+    // its rows that are no footer, or the answer of an api
     private sealed interface Node {
         class Field(val field: NoteeField) : Node
+        class Api(val name: String) : Node
         class Cell(val table: TableValues, val row: Int, val column: Int, val formula: NoteeFormula) : Node
         class Column(val table: TableValues, val column: Int) : Node
         class Table(val table: TableValues) : Node
@@ -68,6 +71,12 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
             }
             when (val block = blocksLeft.next()) {
                 is NoteeBlock.Container -> toSee.addLast(block.blocks.iterator())
+                // ```api meteo names its answer meteo
+                is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
+                    val name = noteeApiNameOf(block.title) ?: continue
+                    nodes += Node.Api(name)
+                    if (name.lowercase() in fields || name.lowercase() in tables) definedTwice += block.start else fields[name.lowercase()] = nodes.lastIndex
+                }
                 is NoteeBlock.Directive -> if (block.name.substringBefore('-').equals("var", ignoreCase = true)) {
                     val field = readNoteeField(block) as? NoteeField ?: continue
                     val name = field.name.lowercase()
@@ -108,6 +117,7 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
     // What each node reads: the nodes that are computed before it
     private fun readsOf(node: Node): List<Int> = when (node) {
         is Node.Field -> formulaOf(node.field)?.let { readsOf(it, null, -1) }.orEmpty()
+        is Node.Api -> emptyList()
         is Node.Cell -> readsOf(node.formula, node.table, node.row)
         // A column holds its rows that are no footer: a footer reads the column, and comes after it
         is Node.Column -> node.table.block.rows.indices.mapNotNull { row ->
@@ -151,6 +161,7 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
 
     private fun compute(node: Node): NoteeData = when (node) {
         is Node.Field -> formulaOf(node.field)?.valueIn(this) ?: literalValueOf(node.field)
+        is Node.Api -> answerOf(node.name) ?: NoteeData.Waiting
         is Node.Cell -> node.formula.valueIn(RowNames(node.table, node.row))
         is Node.Column -> NoteeData.Items(
             node.table.block.rows.indices.filterNot { node.table.block.rows[it].isFooter }.map { node.table.cellValueOf(it, node.column) }

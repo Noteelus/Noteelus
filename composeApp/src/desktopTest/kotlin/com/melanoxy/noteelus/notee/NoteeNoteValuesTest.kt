@@ -26,6 +26,7 @@ class NoteeNoteValuesTest {
         is NoteeData.Items -> value.items.joinToString(", ", "[", "]") { shown(it) }
         is NoteeData.Record -> "{…}"
         NoteeData.Empty -> ""
+        NoteeData.Waiting -> "…"
         is NoteeData.Error -> "${value.problem.code}${value.args}"
     }
 
@@ -152,6 +153,21 @@ class NoteeNoteValuesTest {
 
         assertEquals("80", shown(values.valueOfFormula("BUDGET")))
         assertEquals(setOf(text.indexOf("::var{Budget"), text.indexOf("Table:")), values.definedTwice)
+    }
+
+    // An api names its last answer on this device, and before any, « … », which what reads it
+    // waits for too (171). Its name is one of the note's
+    @Test
+    fun anApiNamesItsAnswerOrWaitsForIt() {
+        val text = "```api meteo\nGET https://api.open-meteo.com/v1/forecast\n```\n::var{chaud=\${meteo.current.t > 20}}\n::var{meteo=1}"
+        val blocks = parseNoteeBlocks(text)
+        val before = noteeValuesOf(blocks)
+        val answer = NoteeData.Record(mapOf("current" to NoteeData.Record(mapOf("t" to NoteeData.Number(21.5)), ignoresCase = false)), ignoresCase = false)
+        val after = noteeValuesOf(blocks) { name -> answer.takeIf { name == "meteo" } }
+
+        assertEquals(listOf("…", "…", "…"), listOf("meteo.current.t", "chaud", "meteo.current.t * 2 + 1").map { shown(before.valueOfFormula(it)) })
+        assertEquals(listOf("21,50", "yes"), listOf("meteo.current.t", "chaud").map { shown(after.valueOfFormula(it)) })
+        assertEquals(setOf(text.indexOf("::var{meteo")), before.definedTwice)
     }
 
     // Inside a section, as anywhere else

@@ -89,6 +89,7 @@ import noteelus.composeapp.generated.resources.dialog_box_hint_legend
 import noteelus.composeapp.generated.resources.dialog_box_text_file_supported
 import noteelus.composeapp.generated.resources.dialog_box_title_add_files
 import noteelus.composeapp.generated.resources.editor_hint_table_caption_after_blank_line
+import noteelus.composeapp.generated.resources.editor_hint_api_dollar
 import noteelus.composeapp.generated.resources.editor_hint_table_cell_counts
 import noteelus.composeapp.generated.resources.editor_hint_table_number_for_a_column
 import noteelus.composeapp.generated.resources.editor_hint_table_row_after_blank_line
@@ -955,4 +956,5 @@ private fun hintTextOf(kind: NoteeEditorHintKind): StringResource = when (kind) 
     NoteeEditorHintKind.RowAfterBlankLine -> Res.string.editor_hint_table_row_after_blank_line
     NoteeEditorHintKind.CaptionAfterBlankLine -> Res.string.editor_hint_table_caption_after_blank_line
     NoteeEditorHintKind.NumberForAColumn -> Res.string.editor_hint_table_number_for_a_column
+    NoteeEditorHintKind.DollarInAnApi -> Res.string.editor_hint_api_dollar
 }

@@ -43,6 +43,7 @@ enum class NoteeGraphChipKind {
     NotANumber, // a string in a y: line: the string
     ListExpected, // a formula that gives no list, as 3
     Formula, // a formula that gives a chip of its own: its error
+    Waiting, // a formula that reads an api not answered yet on this device: « … »
     DifferentLengths, // a y: line of another length than the x: line: their two lengths
     SecondXLine, // an x: line after the first one, the one that is drawn
     OtherLine, // a line that is no x: or y: line: the line
@@ -167,6 +168,7 @@ private fun itemsOf(formula: String, valueOf: (String) -> NoteeData, chips: Muta
         value is NoteeData.Error && value.problem == NoteeFormulaProblem.NeverClosed && value.args == listOf("[") ->
             NoteeGraphChip(NoteeGraphChipKind.UnclosedList)
         value is NoteeData.Error -> NoteeGraphChip(NoteeGraphChipKind.Formula, error = value)
+        value == NoteeData.Waiting -> NoteeGraphChip(NoteeGraphChipKind.Waiting, listOf("…"))
         else -> NoteeGraphChip(NoteeGraphChipKind.ListExpected)
     }
     return null

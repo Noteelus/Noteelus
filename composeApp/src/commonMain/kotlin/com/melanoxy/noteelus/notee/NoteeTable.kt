@@ -109,6 +109,7 @@ enum class NoteeEditorHintKind {
     RowAfterBlankLine, // a | line kept apart from the table above it by a blank line
     CaptionAfterBlankLine, // a Table: line kept apart from the table below it by a blank line
     NumberForAColumn, // a number in a cell formula that is a header: [the number, the column name]
+    DollarInAnApi, // a $name in an api that names a value of the note: [the name], which ${name} fills in
 }
 
 // The numbers a formula writes, as 2026 and 2025 in =2026 - 2025, outside its strings and its names:
@@ -133,4 +134,34 @@ internal fun noteeNumbersOf(formula: String): List<String> {
 }
 
 // The hints of the editor for this note, in the order of the note
-fun noteeEditorHints(text: String): List<NoteeEditorHint> = noteeBlocksAndHintsOf(text).second
+fun noteeEditorHints(text: String): List<NoteeEditorHint> {
+    val (blocks, hints) = noteeBlocksAndHintsOf(text)
+    return (hints + dollarsInApisOf(text, blocks)).sortedBy { it.start }
+}
+
+// In the body of an api, a $name is sent as typed, as $top in ?$top=10. When it names a value of the
+// note, it was meant to be filled in: the editor says to write ${name}
+private fun dollarsInApisOf(text: String, blocks: List<NoteeBlock>): List<NoteeEditorHint> {
+    val apis = blocks.filterIsInstance<NoteeBlock.Code>().filter { it.language.equals("api", ignoreCase = true) }
+    if (apis.isEmpty()) return emptyList()
+    val values = noteeValuesOf(blocks)
+    return apis.flatMap { api ->
+        val body = text.substring(api.start, api.end)
+        var index = body.indexOf('$')
+        val hints = mutableListOf<NoteeEditorHint>()
+        while (index >= 0) {
+            var end = index + 1
+            while (end < body.length && body[end].isNoteeNameChar()) end++
+            val name = body.substring(index + 1, end)
+            if (name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && values.valueOf(name) != null) {
+                var lineStart = index
+                while (lineStart > 0 && body[lineStart - 1] != '\n' && body[lineStart - 1] != '\r') lineStart--
+                var lineEnd = index
+                while (lineEnd < body.length && body[lineEnd] != '\n' && body[lineEnd] != '\r') lineEnd++
+                hints += NoteeEditorHint(api.start + lineStart, api.start + lineEnd, NoteeEditorHintKind.DollarInAnApi, listOf(name))
+            }
+            index = body.indexOf('$', end)
+        }
+        hints
+    }
+}

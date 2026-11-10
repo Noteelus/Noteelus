@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_CHIP_TAG
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
@@ -36,18 +37,20 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
-// The tests of the milestones built, M1 to M6, that do not hold yet. Whoever makes one hold takes
+// The tests of the milestones built, M1 to M7, that do not hold yet. Whoever makes one hold takes
 // it out of this list: the test fails when a test outside the list fails, and when a test in the
 // list holds
 private val STILL_TO_BUILD = setOf<Int>()
 
-// The tests that M2 to M6 build; every other test built is one of M1. 143 and 186 are M1 tests that
+// The tests that M2 to M7 build; every other test built is one of M1. 143 and 186 are M1 tests that
 // M4 completes or replaces, and 189 and 190 M1 tests that M5 replaces
 private val M2_CASES = (21..29).toSet()
 private val M3_CASES = (49..52).toSet()
 private val M4_CASES = setOf(81, 92, 93, 94, 95, 105, 106, 107, 108, 109, 112, 113, 116, 119, 128, 186) + (134..152) + (155..158)
 private val M5_CASES = setOf(18, 189, 190)
 private val M6_CASES = (67..70).toSet()
+// The keys of 166 and 167 are in a vault of the test: M8's store of this device is not built
+private val M7_CASES = setOf(153, 154) + (159..171)
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -59,7 +62,7 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 // 13 of docs/notee1/notee-syntax-v1.md lists them. A copy of the file is in the resources of the
 // tests, and line N of it is test N.
 //
-// Each test of M1 to M6 is written below as what the rendered pane shows for a note, in the few
+// Each test of M1 to M7 is written below as what the rendered pane shows for a note, in the few
 // words of shown(), or as what a field or a box writes into the note. The real ViewModels read each
 // note with the real block and inline parsers, as the app does. A test of a later milestone is
 // listed with that milestone, and is not run.
@@ -195,6 +198,48 @@ class ConformanceTest {
             assertEquals("choice", field.uiState.inputType, "the type of the field")
             assertEquals(options, field.uiState.options, "the items of the choice")
         }
+    }
+
+    // A tap on ↻ of the only api of the note sends this address
+    private fun asks(case: Int, note: String, url: String) {
+        checks += Check(case, "'${note.shown()}' asks") {
+            val api = paneOf(note).withTheItemsInside().filterIsInstance<CompositionItem.Api>().singleOrNull() ?: fail("no api in ${paneOf(note).shownAll()}")
+            val before = app.apiFetcher.requests.size
+            app.ui { api.uiState.onRefresh() }
+            app.waitUntil("the api is asked") { app.apiFetcher.requests.size > before }
+            assertEquals(url, app.apiFetcher.requests.last().url)
+        }
+    }
+
+    // No api of the note can be asked: it has no ↻, and nothing was sent
+    private fun asksNothing(case: Int, note: String) {
+        checks += Check(case, "'${note.shown()}' asks nothing") {
+            val before = app.apiFetcher.requests.size
+            val apis = paneOf(note).withTheItemsInside().filterIsInstance<CompositionItem.Api>()
+            if (apis.isNotEmpty()) fail("an api can be asked: ${apis.map { it.uiState.name }}")
+            assertEquals(before, app.apiFetcher.requests.size, "the requests sent")
+        }
+    }
+
+    // A tap on ↻ of each api of the note, which answer by host, then the pane shows these items
+    private fun answered(case: Int, note: String, answers: Map<String, String>, vararg expected: String) {
+        checks += Check(case, "'${note.shown()}' answered") {
+            app.apiFetcher.answers.putAll(answers)
+            paneOf(note).withTheItemsInside().filterIsInstance<CompositionItem.Api>().forEach { api -> app.ui { api.uiState.onRefresh() } }
+            withTimeoutOrNull(3_000) {
+                while (app.renderedItems.shownAll().let { shown -> shown.size != expected.size || !shown.zip(expected).all { (item, wanted) -> item.isShownAs(wanted) } }) delay(10)
+            }
+            val shown = app.renderedItems.shownAll()
+            if (shown.size != expected.size || !shown.zip(expected).all { (item, wanted) -> item.isShownAs(wanted) }) fail("shows $shown, not ${expected.toList()}")
+            assertTrue(app.apiFetcher.requests.none { request -> request.host !in answers }, "a request went to a host that was not asked")
+        }
+    }
+
+    // The checks that add holds this key on the device while they run
+    private fun withAKey(case: Int, name: String, key: NoteeKey, add: () -> Unit) {
+        checks += Check(case, "the key $name") { app.keys[name] = key }
+        add()
+        checks += Check(case, "no key $name") { app.keys.remove(name) }
     }
 
     private fun times(case: Int, what: String, check: () -> Unit) {
@@ -513,7 +558,6 @@ class ConformanceTest {
         shows(150, "::var-hide{fait=true}\n\${if(fait, \"}\", \"\")} et \${if(fait, «}», “x”)}", "P[} et }]")
         shows(151, "::var-hide{fait=false}\n\${if(fait, ”oui”, ”non”)}", "P[non]")
         shows(152, "$courses\n\n\${SUM(courses.total)} \${TRUE}", *coursesShown, "P[15,20 oui]")
-        later(153..154, "M7: objects come from the answer of an api")
         shows(155, "\${0.055} \${11.4} \${45.7797} \${1/3} \${0.1+0.2} \${1200} \${2.1*3}", "P[0,055 11,40 45,7797 0,33 0,30 1200 6,30]")
         shows(156, "\${round(2/3, 3)}", "P[0,667]")
         shows(
@@ -523,7 +567,41 @@ class ConformanceTest {
         shows(158, "\${unknownfn(1)}", "P[chip[#NOM? unknownfn ?]]")
 
         // ---- API ----
-        later(159..171, "M7, M8: api and keys")
+        // No request leaves for a card: the fake api of the test sees none
+        val badHost = "```api gh\nGET https://api.github.com\${chemin}\n```"
+        shows(159, badHost, "Card[```api gh⏎GET https://api.github.com\${chemin}⏎```|GET https://<site>/… attendu]")
+        asksNothing(159, badHost)
+        shows(160, "```api gh\nGET https://api.github.com@evil.example/user\n```", "Card[⋯|GET https://<site>/… attendu]")
+        shows(161, "```api ex\nGET https://api.example.com:8443/v1\n```", "Api[ex api.example.com …]")
+        shows(162, "```api ex\nGET http://example.com/\n```", "Card[⋯|https seulement]")
+        asks(163, "```api ex\nGET https://api.example.com/v1/items?\$top=10&\$filter=x\n```", "https://api.example.com/v1/items?\$top=10&\$filter=x")
+        asks(164, "::var{champ=\"{{github}}\"}\n```api gh\nGET https://api.github.com/search?q=\${champ}\n```", "https://api.github.com/search?q=%7B%7Bgithub%7D%7D")
+        // The line break comes from the answer of another api
+        val twoApis = "```api a\nGET https://a.example.com/\n```\n```api b\nGET https://b.example.com/\nX-Ville: \${a.v}\n```"
+        answered(
+            165, twoApis, mapOf("a.example.com" to "{\"v\":\"Paris\\nX-Autre: 1\"}"),
+            "Api[a a.example.com ok]", "Card[⋯|X-Ville : une valeur remplie y met un retour à la ligne]"
+        )
+        withAKey(166, "github", NoteeKey("api.github.com", "ghp_test")) {
+            shows(166, "```api ex\nGET https://api.example.com/\nAuthorization: Bearer {{github}}\n```", "Card[⋯|clé github liée à api.github.com]")
+        }
+        shows(167, "```api gh\nGET https://api.github.com/user\nAuthorization: Bearer {{github}}\n```", "Card[⋯|clé github à saisir sur cet appareil]")
+        shows(168, "```api Météo Clermont\nGET https://a.com/\n```", "Card[⋯|nom attendu]")
+        val dollar = "::var{ville=Clermont}\n```api m\nGET https://a.com/?ville=\$ville\n```"
+        asks(169, dollar, "https://a.com/?ville=\$ville")
+        hints(169, dollar, "Hint[écrire \${ville}]", cursor = dollar.indexOf("GET"))
+        answered(170, "```api m\nGET https://deep.example.com/\n```", mapOf("deep.example.com" to "[".repeat(100) + "]".repeat(100)), "Api[m deep.example.com réponse trop imbriquée]")
+        shows(171, "```api meteo\nGET https://api.open-meteo.com/v1/forecast\n```\n\n\$meteo.current.temperature_2m", "Api[meteo api.open-meteo.com …]", "P[…]")
+        // After 171, which wants meteo not asked yet
+        answered(
+            153, "```api meteo\nGET https://api.open-meteo.com/v1/forecast\n```\n```api x\nGET https://x.example.com/\n```\n\n\${meteo.rain[\"1h\"]} \${x[\"current-weather\"]}",
+            mapOf("api.open-meteo.com" to "{\"rain\":{\"1h\":0.4}}", "x.example.com" to "{\"current-weather\":\"soleil\"}"),
+            "Api[meteo api.open-meteo.com ok]", "Api[x x.example.com ok]", "P[0,40 soleil]"
+        )
+        answered(
+            154, "```api repos\nGET https://api.github.com/user/repos\n```\n\n\${repos.stargazers_count}",
+            mapOf("api.github.com" to "[{\"stargazers_count\":3},{\"stargazers_count\":5}]"), "Api[repos api.github.com ok]", "P[[3; 5]]"
+        )
 
         // ---- TIME ----
         times(172, "a note of 5000 lines is read in under 50 ms") {
@@ -603,17 +681,17 @@ class ConformanceTest {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
         assertEquals(190, listLines.size)
 
-        // Each test is either one of M1 to M6, written here, or one of a later milestone
+        // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
         assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
-        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES), "M2 to M6 are built")
+        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES), "M2 to M7 are built")
     }
 
-    // ---- THE TESTS OF M1 TO M6 ----
+    // ---- THE TESTS OF M1 TO M7 ----
 
     @Test
-    fun theTestsOfM1ToM6HoldButTheOnesStillToBuild() = runBlocking {
+    fun theTestsOfM1ToM7HoldButTheOnesStillToBuild() = runBlocking {
         // The reasons and the hints are the spec's, in French
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
@@ -633,8 +711,8 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES
-            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES).forEach { (milestone, cases) ->
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES
+            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
             }
@@ -654,11 +732,11 @@ class ConformanceTest {
 
     // ---- THE REFERENCE NOTE ----
 
-    // The note of section 10, as M1 to M6 show it. What a later milestone reads names nothing yet:
-    // the api fences are code with the hint until M7, so $meteo and $gh are #NOM? chips, and so is
-    // $annuel of ::note (M9). The pictures are not on this device
+    // The note of section 10, as M1 to M7 show it on a device that asked no api yet and holds no key:
+    // what an api gives shows « … », and the api that wants the github key says so. $annuel of
+    // ::note (M9) names nothing yet. The pictures are not on this device
     @Test
-    fun theReferenceNoteShowsWhatM1ToM6Read() = runBlocking {
+    fun theReferenceNoteShowsWhatM1ToM7Read() = runBlocking {
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
         try {
@@ -686,12 +764,11 @@ class ConformanceTest {
                     "Graph(line 'Températures (°C)')[c1(8,10)(12,14)(16,12)]",
                     "Attachment(Missing)['La plage' 3f2a9c1e-5b7d-4c1a-9e0f-2a6b8c4d1e93.jpg]",
                     "Attachment(Missing)['Le phare' 9b1c07d4-2e6f-4a8b-b1c3-5d7e9f0a2b4c.jpg]",
-                    "Code(api|$UNKNOWN_COMPONENT)[GET https://api.open-meteo.com/v1/forecast?latitude=45.78&longitude=3.08" +
-                        "&current=temperature_2m&hourly=temperature_2m]",
-                    "P[Il fait chip[#NOM? meteo ?] °C à Clermont, au plus chip[#NOM? meteo ?] °C.]",
-                    "Graph(line 'Prévisions (°C)')[chip«#NOM? meteo ?» chip«#NOM? meteo ?»]",
-                    "Code(api|$UNKNOWN_COMPONENT)[GET https://api.github.com/user⏎Authorization: Bearer {{github}}]",
-                    "P[J'ai chip[#NOM? gh ?] dépôts publics sur GitHub.]",
+                    "Api[meteo api.open-meteo.com …]",
+                    "P[Il fait … °C à Clermont, au plus … °C.]",
+                    "Graph(line 'Prévisions (°C)')[chip«…» chip«…»]",
+                    "Card[```api gh⏎GET https://api.github.com/user⏎Authorization: Bearer {{github}}⏎```|clé github à saisir sur cet appareil]",
+                    "P[J'ai … dépôts publics sur GitHub.]",
                     "Code(kotlin)[fun total(qte: Int, prix: Double) = qte * prix]",
                     "Grey[::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}]",
                     "P[Épargne prévue cette année : chip[#NOM? annuel ?] €.]",
@@ -817,6 +894,13 @@ class ConformanceTest {
     private suspend fun CompositionItem.shown(): String = when (this) {
         is CompositionItem.Title -> "H${uiState.size.ordinal + 1}[${uiState.title.shown()}]"
         is CompositionItem.Divider -> "HR"
+        is CompositionItem.Api -> with(uiState) {
+            "Api[$name $host " + when (val it = status) {
+                NoteeApiStatus.Waiting -> "…"
+                NoteeApiStatus.Answered -> "ok"
+                is NoteeApiStatus.Failed -> getString(it.text)
+            } + "]"
+        }
         // The key says which part of the note the text is
         is CompositionItem.Text -> when (val kind = key.split(':').getOrNull(1)) {
             "paragraph" -> "P[${text.shown()}]"
