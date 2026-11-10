@@ -121,6 +121,14 @@ class AttachmentsTest {
         )
         val mixedResult = s("‸").insertAttachments(mixed)
         assertEquals("![a](x.png)\n![doc](z.pdf)\n![b](y.jpg)‸", mixedResult.toMarked())
+
+        val picturesThenPdf = listOf(
+            StoredAttachment("x.png", "a.png"),
+            StoredAttachment("y.jpg", "b.jpg"),
+            StoredAttachment("z.pdf", "doc.pdf"),
+        )
+        val picturesThenPdfResult = s("‸").insertAttachments(picturesThenPdf)
+        assertEquals("![a](x.png) ![b](y.jpg)\n![doc](z.pdf)‸", picturesThenPdfResult.toMarked())
     }
 
     @Test
