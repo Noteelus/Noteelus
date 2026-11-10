@@ -11,6 +11,8 @@ class InMemoryFileStorageManager : FileStorageManager {
     var crashLogFailure: Throwable? = null
     var writeFailure: Throwable? = null
     var beforeWrite: suspend () -> Unit = {}
+    // As a disk slow to answer whether a file is there
+    var beforeExists: suspend () -> Unit = {}
 
     override fun getStoragePath(): String = "/memory"
 
@@ -26,7 +28,10 @@ class InMemoryFileStorageManager : FileStorageManager {
 
     override suspend fun deleteFile(filePath: String): Boolean = files.remove(filePath) != null
 
-    override suspend fun fileExists(filePath: String): Boolean = files.containsKey(filePath)
+    override suspend fun fileExists(filePath: String): Boolean {
+        beforeExists()
+        return files.containsKey(filePath)
+    }
 
     // Kept as entries for the tests that count them, and as a file where the real ones write it
     override fun appendToCrashLog(entry: String) {
