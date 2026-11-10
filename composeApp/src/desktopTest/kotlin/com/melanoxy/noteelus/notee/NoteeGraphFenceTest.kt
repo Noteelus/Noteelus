@@ -38,10 +38,9 @@ class NoteeGraphFenceTest {
         assertEquals("bar", noteeGraphKindOf("graph-bar"))
     }
 
-    // A pie comes with M5: until then a ```graph-pie fence is a code block
     @Test
     fun anotherFenceDrawsNoGraph() {
-        listOf("graph-pie", "graph-xy", "graphs", "graph-", "kotlin", "").forEach { assertNull(noteeGraphKindOf(it), it) }
+        listOf("graph-xy", "graphs", "graph-", "kotlin", "").forEach { assertNull(noteeGraphKindOf(it), it) }
     }
 
     @Test
