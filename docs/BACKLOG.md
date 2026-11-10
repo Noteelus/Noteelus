@@ -77,6 +77,18 @@ Two batches were launched on 10 November. Tick each line when it is merged into 
 - **Tests.** `./gradlew :composeApp:desktopTest` runs the whole suite in about 5 minutes; one class takes about 30 seconds with `--tests "<Class>"`.
 - **The Mac app's data** is in `~/Library/Application Support/Noteelus/`. Its `database.notee1-v2` folder is a leftover copy and can be deleted.
 
+## Usage budget
+
+The owner's rule (10 November): the project is finished within one week of Claude usage, the week that resets on 17 November at 13:00 (Paris). Read the weekly percentage at the start and the end of every batch and write it here.
+
+- **Target:** about 10 % of the week per batch for the 8 batches, and 12 % kept in reserve for fixes.
+- **If a batch costs more than its share:** the next one gives more to Gemini (its quota is separate), uses Sonnet for dispatch and for low-risk checks, and has fewer agents.
+- **Never launch a batch** when the 5-hour window is above 85 %: a limit that cuts agents in mid-work wastes what they did.
+
+| When | Weekly, all models | Note |
+|---|---|---|
+| 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
+
 ## Choices made without asking the owner
 
 Change any of them by saying so.
