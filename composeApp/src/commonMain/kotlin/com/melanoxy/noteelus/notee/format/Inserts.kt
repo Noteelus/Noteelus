@@ -665,7 +665,7 @@ private fun splitTableCells(line: String): List<String> {
 // Common Utilities
 // -----------------------------------------------------------------------------
 
-private fun detectNewline(text: String): String =
+internal fun detectNewline(text: String): String =
     if (text.contains("\r\n")) "\r\n" else "\n"
 
 private fun lineStart(text: String, offset: Int): Int {
