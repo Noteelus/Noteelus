@@ -35,6 +35,7 @@ class NoteeEmbedTest {
     fun bracesThatAreNoAttributesMakeTheLineText() {
         assertNull(embeds("![a](a.jpg){t=\"x}"))
         assertNull(embeds("![a](a.jpg){width=50%"))
+        assertNull(embeds("![a](a.jpg){!!}"))
         assertNull(embeds("![a](a.jpg) {width=50%}"))
     }
 
