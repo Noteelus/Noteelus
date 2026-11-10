@@ -83,7 +83,8 @@ class SecretToolNoteeKeyStoreTest {
     }
 
     // secret-tool 0.21.4 writes the attributes of the items it finds on its standard error, and
-    // their label and their value on its standard output, as captured here from a real keyring
+    // their label and their value on its standard output. This is modelled on what it wrote from a
+    // real keyring, with the order of the attributes changed on purpose
     @Test
     fun theKeysAreListedFromTheAttributesInTheOrderOfTheirNames() {
         val output = """
