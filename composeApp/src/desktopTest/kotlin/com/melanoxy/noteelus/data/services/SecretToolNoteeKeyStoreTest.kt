@@ -23,20 +23,74 @@ class SecretToolNoteeKeyStoreTest {
     private val service = "com.melanoxy.noteelus.keys"
     private val github = NoteeKey("api.github.com", "ghp_secret\nwith a line break")
 
-    @Test
-    fun aKeyIsSavedInPlaceOfTheOneOfItsNameAndItsSecretGoesOnlyToStandardInput() {
-        val tool = FakeSecretTool()
-        SecretToolNoteeKeyStore(tool).save("GitHub", github)
+    private fun search(name: String, host: String) = CommandResult(
+        0,
+        "[/1]\nlabel = Noteelus $name\nsecret = ghp_must_not_be_kept\n",
+        "attribute.service = $service\nattribute.name = $name\nattribute.host = $host\n",
+    )
 
-        assertEquals(
-            listOf(
-                listOf("secret-tool", "clear", "--", "service", service, "name", "github"),
-                listOf("secret-tool", "store", "--label=Noteelus github", "--", "service", service, "name", "github", "host", "api.github.com"),
-            ),
-            tool.commands,
-        )
+    private val searchService = listOf("secret-tool", "search", "--all", "--", "service", service)
+    private fun store(name: String, host: String) =
+        listOf("secret-tool", "store", "--label=Noteelus $name", "--", "service", service, "name", name, "host", host)
+    private fun clear(name: String, host: String) =
+        listOf("secret-tool", "clear", "--", "service", service, "name", name, "host", host)
+
+    @Test
+    fun aNewKeyIsStoredAndItsSecretGoesOnlyToStandardInput() {
+        val tool = FakeSecretTool(CommandResult(1, "", ""))
+        assertTrue(SecretToolNoteeKeyStore(tool).save("GitHub", github))
+
+        assertEquals(listOf(searchService, store("github", "api.github.com")), tool.commands)
         assertEquals(listOf("", noteeKeyText(github)), tool.inputs)
         tool.commands.flatten().forEach { argument -> assertFalse("ghp_secret" in argument, argument) }
+    }
+
+    @Test
+    fun aKeyOfTheSameHostIsStoredInPlaceWithoutAnyClear() {
+        val tool = FakeSecretTool(search("github", "api.github.com"))
+        assertTrue(SecretToolNoteeKeyStore(tool).save("github", github))
+        assertEquals(listOf(searchService, store("github", "api.github.com")), tool.commands)
+    }
+
+    // The old item goes only once the new one is stored, and only the one of the old host
+    @Test
+    fun theItemOfTheOldHostIsClearedAfterTheNewOneIsStored() {
+        val tool = FakeSecretTool(search("github", "old.example.com"))
+        assertTrue(SecretToolNoteeKeyStore(tool).save("GitHub", github))
+        assertEquals(
+            listOf(searchService, store("github", "api.github.com"), clear("github", "old.example.com")),
+            tool.commands,
+        )
+    }
+
+    @Test
+    fun aKeyThatCannotBeStoredLeavesTheOldOneAndSaysSo() {
+        val tool = FakeSecretTool(search("github", "old.example.com"), CommandResult(1, "", ""))
+        assertFalse(SecretToolNoteeKeyStore(tool).save("github", github))
+        assertEquals(listOf(searchService, store("github", "api.github.com")), tool.commands)
+    }
+
+    @Test
+    fun aKeyOfAnotherNameIsNeverCleared() {
+        val tool = FakeSecretTool(search("meteo", "api.open-meteo.com"))
+        assertTrue(SecretToolNoteeKeyStore(tool).save("github", github))
+        assertEquals(listOf(searchService, store("github", "api.github.com")), tool.commands)
+    }
+
+    // The list is read for its attributes and keeps nothing else of what secret-tool wrote
+    @Test
+    fun theAttributeLinesAreAllThatIsKeptOfWhatSecretToolWrote() {
+        val kept = secretToolAttributeLines("label = x\nsecret = ghp_one\n", "attribute.name = a\nsecret = ghp_two\n")
+        assertEquals("attribute.name = a", kept)
+    }
+
+    @Test
+    fun noStoreThrowsWhateverTheRunnerDoes() {
+        val store = SecretToolNoteeKeyStore { _, _ -> throw SecurityException("no") }
+        assertNull(store.keyOf("github"))
+        assertEquals(emptyList(), store.keys())
+        assertFalse(store.save("github", github))
+        store.delete("github")
     }
 
     @Test
