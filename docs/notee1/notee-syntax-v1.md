@@ -643,6 +643,9 @@ These backslash escapes replace the percent escapes of CompositionViewModel.kt:4
   - M1 does not register ```` ```graph-pie ````. Until M5, such a fence is a code block, shown as typed, with the reserved-root hint of 4.2 « composant Notee inconnu (version plus récente ?) ».
   - In M1, `x:` and `y:` hold only literal lists, as a formula writes them (4.7): `y:` items are numbers, `x:` items numbers or strings. `[8,12,16]` gives 4.7's #SYNTAX chip « virgule décimale ? » (test 143), and a list never closed gives #SYNTAX « [ jamais fermé ». A column, an API path or any other formula gives the chip « liste attendue, comme [8, 12, 16] » until M4 reads formulas.
   - `@graph-xy{…}` is not read at any milestone: it is a paragraph, as typed (8.7).
+  - **M5** draws a graph-bar as bars and registers graph-pie.
+    - Bars: one group per x item, labelled with the item (a number as 4.7 shows it, even when every x is a number). A group holds one bar per `y:` series, side by side, in the series' colours. The y axis always holds 0, and a negative number hangs below it.
+    - Pie: `y:` lines and no `x:` line needed. The first `y:` line gives the slices clockwise from the top, and the `x:` items, when there is an `x:` line, label them in the legend. A second `y:` line is not drawn. A negative number gets no slice and a chip « nombre négatif, pas de part : -2 » (English "negative number, no slice: -2"). When the numbers above 0 add up to nothing, the chip « aucune part à dessiner » ("no slice to draw") shows and no disc is drawn.
 
 ### 4.13 API: ```` ```api name ````
 

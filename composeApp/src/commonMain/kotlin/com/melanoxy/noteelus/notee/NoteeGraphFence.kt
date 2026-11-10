@@ -1,15 +1,15 @@
 package com.melanoxy.noteelus.notee
 
-// A ```graph, ```graph-line or ```graph-bar fence, as M1 reads it: the title on its fence line, then
+// A ```graph, ```graph-line, ```graph-bar or ```graph-pie fence: the title on its fence line, then
 // an x: line and a y: line per series, each holding a literal list, as [8, 12, 16] or ["lun", "mar"].
-// Formulas in these lines come with M4. Bars and ```graph-pie come with M5: until then a bar graph is
-// drawn as a line, and a ```graph-pie fence is a code block
+// Formulas in these lines come with M4
 
 // The kind of graph a fence draws, from its language: graph alone is a line graph. null for any other
 // fence
 fun noteeGraphKindOf(language: String): String? = when (language) {
     "graph", "graph-line" -> "line"
     "graph-bar" -> "bar"
+    "graph-pie" -> "pie"
     else -> null
 }
 
@@ -44,12 +44,16 @@ enum class NoteeGraphChipKind {
     OtherLine, // a line that is no x: or y: line: the line
     NoXLine,
     NoYLine,
+    NegativeSlice, // a negative number in the y: line of a pie, which gets no slice: the number
+    NoSlice, // a pie whose numbers add up to 0 or less: nothing to draw
 }
 
-// The lines of a graph, the body of its fence. Each line that cannot be drawn gets a chip, in the
+// The lines of a graph of this kind (line, bar or pie), the body of its fence. Only a line graph
+// can have a number axis: the items of a bar or a pie are always labels. A pie needs no x: line, and
+// draws its first y: line. Each line that cannot be drawn gets a chip, in the
 // order of the lines, then each y: line of another length than x, then the lines that are missing.
 // Blank lines are left out
-fun readNoteeGraph(body: String): NoteeGraphLines {
+fun readNoteeGraph(body: String, kind: String = "line"): NoteeGraphLines {
     val chips = mutableListOf<NoteeGraphChip>()
     var hasXLine = false
     var x: List<ListItem>? = null
@@ -79,20 +83,33 @@ fun readNoteeGraph(body: String): NoteeGraphLines {
     val xItems = x
     // Paired with x by rank: the points past the end of the shorter list are not drawn
     val series = ys.map { y ->
-        if (xItems == null || y == null) return@map null
+        if (y == null) return@map null
+        // A pie without an x: line has a slice for each number
+        if (xItems == null) return@map y.takeIf { kind == "pie" }
         if (y.size != xItems.size) chips += NoteeGraphChip(NoteeGraphChipKind.DifferentLengths, listOf("${xItems.size}", "${y.size}"))
         y.take(xItems.size)
     }
-    if (!hasXLine) chips += NoteeGraphChip(NoteeGraphChipKind.NoXLine)
+    if (kind == "pie") series.firstOrNull()?.let { chips += pieChips(it) }
+    if (!hasXLine && kind != "pie") chips += NoteeGraphChip(NoteeGraphChipKind.NoXLine)
     if (ys.isEmpty()) chips += NoteeGraphChip(NoteeGraphChipKind.NoYLine)
 
-    val isANumberAxis = xItems.orEmpty().all { it.number != null }
+    val isANumberAxis = kind == "line" && xItems.orEmpty().all { it.number != null }
     return NoteeGraphLines(
         xValues = xItems.orEmpty().mapIndexed { index, item -> if (isANumberAxis) item.number ?: 0.0 else index.toDouble() },
         xLabels = xItems?.takeUnless { isANumberAxis }?.map { it.label },
         series = series,
         chips = chips,
     )
+}
+
+// Why the numbers of a pie cannot all be slices: a chip for the first negative one, which gets no
+// slice, and one when what is left adds up to 0 or to more than a Double holds
+private fun pieChips(numbers: List<Double>): List<NoteeGraphChip> {
+    val chips = mutableListOf<NoteeGraphChip>()
+    numbers.firstOrNull { it < 0 }?.let { chips += NoteeGraphChip(NoteeGraphChipKind.NegativeSlice, listOf(it.toString().removeSuffix(".0"))) }
+    val total = numbers.filter { it > 0 }.sum()
+    if (total <= 0 || !total.isFinite()) chips += NoteeGraphChip(NoteeGraphChipKind.NoSlice)
+    return chips
 }
 
 // An item of a literal list: as it is written under a graph, and its number when it is one

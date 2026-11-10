@@ -177,6 +177,8 @@
     <string name="composition_graph_chip_other_line">x: ou y: attendu : %1$s</string>
     <string name="composition_graph_chip_no_x_line">aucune ligne x:</string>
     <string name="composition_graph_chip_no_y_line">aucune ligne y:</string>
+    <string name="composition_graph_chip_negative_slice">nombre négatif, pas de part : %1$s</string>
+    <string name="composition_graph_chip_no_slice">aucune part à dessiner</string>
 <!-- EXPLORER TOOLBAR ITEMS -->
     <string name="explorer_tool_new_folder">Nouveau dossier</string>
     <string name="explorer_tool_copy">Copier</string>
