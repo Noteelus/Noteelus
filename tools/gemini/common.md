@@ -1,0 +1,18 @@
+# Rules for every task
+
+You work alone and cannot ask a question. Read these rules, then the task below.
+
+- Work only inside the current folder. Never read or write a file outside it (no Gradle cache, no library source): one refused read ends your run.
+- Run one shell command at a time. Never chain commands with `&&`, `;` or `|`. Never use git.
+- To check your work, run `./gradlew --offline :composeApp:desktopTest --tests "<TestClass>"` on the test classes of the task, never the whole suite.
+- CONFLICT: if the task contradicts the code, or two of its sentences contradict each other, stop. Change nothing more, and end your answer with a line starting with `CONFLICT:` that says what contradicts what. Never work around it.
+- Change only the files the task names, plus new files it allows. If the task cannot be done within them, that is a CONFLICT.
+- commonMain is common Kotlin: no `.java`, no reflection, no JVM-only API. Never add a hook to main code that only a test uses.
+- Texts shown to the user are string resources, in `composeResources/values/strings.xml` (English) and `values-fr-rFR/strings.xml` (French). Colours come from `Notee.colors` or `MaterialTheme.colorScheme`, never a hard-coded colour.
+- Comments are short full sentences that say why, as the code around them does.
+- Write the tests the task asks for first, see them fail, then make them pass.
+
+End your answer with three sections: `Decisions` (every choice the task did not dictate), `Files changed`, and `Tests run` with their results.
+
+# Task
+

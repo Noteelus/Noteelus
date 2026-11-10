@@ -71,6 +71,26 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
+    override suspend fun saveFileNamed(fileName: String, data: ByteArray): String {
+        requirePlainFileName(fileName)
+        return withContext(Dispatchers.Default) {
+            try {
+                val directory = getAppSupportDirectory()
+                val filePath = directory.URLByAppendingPathComponent(fileName)?.path
+                    ?: throw Exception("Failed to create file path")
+
+                val nsData = data.toNSData()
+                if (!fileManager.createFileAtPath(filePath, contents = nsData, attributes = null)) {
+                    throw Exception("The file was not written")
+                }
+
+                filePath
+            } catch (e: Exception) {
+                throw Exception("Failed to save file: ${e.message}")
+            }
+        }
+    }
+
     @OptIn(ExperimentalForeignApi::class)
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.Default) {
         try {

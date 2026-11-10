@@ -100,6 +100,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -108,6 +109,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Clock
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -247,8 +249,9 @@ class CompositionViewModel(
     // among the sections of that note. Kept on this device only, never written into the note
     private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
-    // The last answer of each api on this device, by note and name, kept while the app runs
+    // The last answer of each api on this device, by note and name, kept across restarts for saved notes
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
+    private val apiAnswerCache = ApiAnswerCache(fileStorageManager)
 
     // The name and the host of each key of this device, never a secret: a note is read with them, and
     // the secret of a key is read only when an api is asked. Read again when the keys change
@@ -256,6 +259,22 @@ class CompositionViewModel(
 
     init {
         refreshKeys()
+        loadSavedApiAnswers()
+    }
+
+    // Reads the saved answers of a note when it becomes the open one, without asking the network or
+    // the key store
+    private fun loadSavedApiAnswers() {
+        viewModelScope.launch(Dispatchers.Default) {
+            noteEditorSession.editorStateFlow
+                .map { it.noteId }
+                .distinctUntilChanged()
+                .collect { noteId ->
+                    if (noteId != null) {
+                        apiAnswerCache.loadInto(noteId, apiAnswers)
+                    }
+                }
+        }
     }
 
     // Reads the list of the keys again, as when they may have changed outside the app
@@ -592,15 +611,19 @@ class CompositionViewModel(
             } catch (e: Exception) {
                 NoteeApiAnswer(null, Res.string.composition_api_no_answer)
             }
-            val key = apiKeyOf(note, name)
-            apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem, read.problemArgs)) }
+            apiAnswerCache.recordAnswer(note, name, read, apiAnswers)
         }
     }
 
     // What asking an api gave, read: its JSON, or why it gives no value
     private fun answerOf(fetch: NoteeApiFetch): NoteeApiAnswer = when (fetch) {
         is NoteeApiFetch.Answer -> when (val json = readNoteeJson(fetch.text)) {
-            is NoteeJsonResult.Value -> NoteeApiAnswer(json.data, null)
+            is NoteeJsonResult.Value -> NoteeApiAnswer(
+                data = json.data,
+                problem = null,
+                json = fetch.text,
+                receivedAt = Clock.System.now().toEpochMilliseconds(),
+            )
             NoteeJsonResult.TooDeep -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_deep)
             NoteeJsonResult.TooLarge -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_large)
             NoteeJsonResult.Unreadable -> NoteeApiAnswer(null, Res.string.composition_api_answer_unreadable)
@@ -813,11 +836,18 @@ private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when
     NoteeDirectiveProblem.NoField -> Res.string.composition_error_field_without_value
 }
 
-// The last answer of an api: the value it gives, and why it gives none when it does not
-internal class NoteeApiAnswer(val data: NoteeData?, val problem: StringResource?, val problemArgs: List<String> = emptyList())
+// The last answer of an api: the value it gives, why it gives none when it does not, and the JSON
+// text and receive time kept for the cache
+internal class NoteeApiAnswer(
+    val data: NoteeData?,
+    val problem: StringResource?,
+    val problemArgs: List<String> = emptyList(),
+    val json: String? = null,
+    val receivedAt: Long? = null,
+)
 
 // An api by its note and its name, in any case
-private fun apiKeyOf(note: String, name: String) = "$note:${name.lowercase()}"
+internal fun apiKeyOf(note: String, name: String) = "$note:${name.lowercase()}"
 
 // What the card of an api fence that asks for nothing says
 private fun apiCardTextOf(problem: NoteeApiProblem): StringResource = when (problem) {
