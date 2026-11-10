@@ -15,13 +15,12 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -118,10 +117,12 @@ class KtorApiFetcherTest {
             started.complete(Unit)
             awaitCancellation()
         }
-        val call = async(start = CoroutineStart.UNDISPATCHED) { rig.fetcher.get(request()) }
+        // The get itself must end with the cancellation: a value returned would hide it from the caller
+        val outcome = CompletableDeferred<Result<NoteeApiFetch>>()
+        val call = launch(start = CoroutineStart.UNDISPATCHED) { outcome.complete(runCatching { rig.fetcher.get(request()) }) }
         started.await()
         call.cancel()
-        assertFailsWith<CancellationException> { call.await() }
+        assertIs<CancellationException>(outcome.await().exceptionOrNull())
         Unit
     }
 }
