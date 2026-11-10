@@ -14,6 +14,10 @@ import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.okhttp.OkHttp
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import org.koin.android.ext.koin.androidContext
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.IntentFileOpener
+import com.melanoxy.noteelus.data.services.MediaSoundPlayer
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import org.koin.dsl.module
 
 actual fun platformModule(
@@ -24,4 +28,6 @@ actual fun platformModule(
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
+    single<FileOpener> { IntentFileOpener() }
+    single<SoundPlayer> { MediaSoundPlayer() }
 }

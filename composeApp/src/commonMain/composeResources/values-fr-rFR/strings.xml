@@ -117,6 +117,8 @@
     <string name="snackbar_note_copied">Copié</string>
     <string name="snackbar_note_empty">Cette note est vide</string>
     <string name="snackbar_share_failed">La note n'a pas pu être partagée</string>
+    <string name="snackbar_attachment_missing">Ce fichier n'est plus sur cet appareil</string>
+    <string name="snackbar_attachment_open_failed">Le fichier n'a pas pu être ouvert</string>
 
     <!-- FILE NAMES -->
     <string name="file_name_untitled">Sans titre</string>
@@ -152,6 +154,9 @@
     <string name="composition_warning_setting_first">%1$s est un réglage : écrire le champ en premier</string>
     <string name="composition_warning_attributes_ignored">{…} ignoré dans cette version</string>
     <string name="composition_attachment_missing">fichier absent de cet appareil</string>
+    <string name="composition_audio_play">Lire</string>
+    <string name="composition_audio_pause">Pause</string>
+    <string name="composition_audio_plays_outside">Se lit dans le lecteur du système</string>
     <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s inconnu (version plus récente ?)</string>
     <string name="composition_error_container_never_closed">%1$s jamais fermé</string>

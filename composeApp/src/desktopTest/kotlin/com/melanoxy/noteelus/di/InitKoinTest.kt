@@ -9,6 +9,10 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.DesktopFileOpener
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.JavaSoundPlayer
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -88,5 +92,14 @@ class InitKoinTest {
         initKoin()
 
         assertTrue(KoinPlatform.getKoin().getOrNull<NoteSharer>() is ClipboardSharer)
+    }
+
+    // A file chip opens the system's app, and a sound plays through javax.sound
+    @Test
+    fun theAttachmentsOpenAndPlayThroughTheDesktop() {
+        initKoin()
+
+        assertTrue(KoinPlatform.getKoin().getOrNull<FileOpener>() is DesktopFileOpener)
+        assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
     }
 }
