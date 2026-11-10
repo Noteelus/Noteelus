@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 10 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 11 November 2026. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.
@@ -14,19 +14,17 @@ Last updated: 10 November 2026. This file is the one place that says where the a
 - **Toolbar:** bold, italic, underline, strike, colours, highlight, clear formatting, headings, quote, checkbox, code, link, graph, section, table, field.
 - **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, typewriter mode, remembered explorer, automatic daily backup, About.
 - **Notee 1 language, M1 to M8:** blocks and inline marks, fields (a switch for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
-- **Tests:** 1,411 desktop tests.
+- **Batch 1, merged on 11 November (e5835f7):**
+  - The rendered pane fits a narrow window: a long title shrinks until it fits on two lines, and a field stacks its name over its input below 360 dp.
+  - The labels of the "Keys of this device" dialog are readable in both themes.
+  - The Média button writes the saved files into the note as attachments, pictures chosen together as a gallery, in one undo step.
+  - Copier, Couper and Coller in the explorer copy and move notes and folders.
+  - Two designs: `docs/design/pane-editable.md` and `docs/design/note-link.md`.
+- **Tests:** 1,452 desktop tests.
 
 ## In progress
 
-Two batches were launched on 10 November. Tick each line when it is merged into `main`.
-
-**Batch 1**
-- [ ] The rendered pane adapts to the width it has (titles, fields, tables, graphs).
-- [ ] Readable labels in the "Keys of this device" dialog.
-- [ ] The Média button writes the attachment into the note.
-- [ ] Copier, Couper and Coller in the explorer.
-- [ ] Design to approve: the editable rendered pane, in `docs/design/pane-editable.md`.
-- [ ] Design to approve: links between notes (`::note`), in `docs/design/note-link.md`.
+Batch 2 was launched on 10 November: its four tasks are built and checked on their own branches, and wait to be merged into `main`. Tick each line when it is merged.
 
 **Batch 2**
 - [ ] Export a note as an image and as a PDF.
@@ -75,10 +73,18 @@ None yet.
 
 - **Two tests fail now and then when the whole suite runs, and pass alone:** `DrawerFocusTest.theSearchBarOfTheDrawerLetsTheFocusGoWhenTheDrawerCloses` and `ExplorerSortTest.aClickOnAnotherFolderOpensItsFirstNoteInTheSortShown`. Batch 2 looks for the cause.
 - **Api answers are lost at each restart** until batch 2 is merged.
+- **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 - **A link to another note shows an error chip** (`$annuel` is unknown) until `::note` is built.
 
 ## Small findings, to fix in one sweep
 
+- The paperclip button of the toolbar (« Fichier joint ») still says "coming soon"; only Média is built. Decide what it becomes, or remove it.
+- The legend typed in the Média dialog is saved but not used: the attachment's label is the file's name.
+- If another note is opened while files are being saved, nothing is written and no message says so.
+- A paste whose target folder was deleted says « Veuillez sélectionner un dossier », which reads a little wrong.
+- A copy of a note with an empty title is named « (copie) » with a space in front.
+- The keys dialog's placeholder text is a little pale (contrast 4.0 to 1).
+- A title that holds marks (bold, a colour) may be sized slightly off in a narrow pane, since the fit is measured on its plain text.
 - The link an attachment falls back to is drawn in the light theme's colour in the dark theme (`CompositionAttachments.kt` calls `noteeStyledText` without the pane's colours).
 - The Code button, with the cursor just before `` `a` `` at the start of a line, writes three backticks.
 - A click on the Mac title bar's pin can nudge the window, and a double click on it zooms the window.
@@ -107,6 +113,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
 | When | Weekly, all models | Note |
 |---|---|---|
 | 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
+| 11 Nov, batch 1 merged, batch 2 built and checked | 10 % | the two batches cost about 2 % of the week together, well under their share |
 
 ## Choices made without asking the owner
 
@@ -115,4 +122,10 @@ Change any of them by saying so.
 - A copied note is titled « <titre> (copie) ».
 - Copier and Couper in the explorer are remembered by the app only, not by the system clipboard, and a cut item is drawn faded.
 - When the same note changed on two devices before a sync, Drive sync keeps both: the other device's version becomes a second note, so nothing is ever lost.
+- **Folders hold notes only, not other folders** (the database has no parent folder). So a copied folder becomes a new top-level folder with a copy of its notes, and cutting a folder moves nothing. Nested folders would change the database and the Drive layout: say so if you want them.
+- A cut note can be pasted once, a copied one several times. Coller does not open the pasted note.
+- In a narrow pane the title shrinks only as far as needed to fit on two lines (steps of 1, 0.75 and 0.6), never below 16 sp.
+- An attachment is written at the cursor, on a line of its own; its label is the file's original name without its extension.
+- **Editable pane, the design's recommended answers** (`docs/design/pane-editable.md`): typing happens in the laid-out look, except a focused table cell, which shows its own text and formula as a spreadsheet does; captions and headers can be renamed in the pane with a warning when formulas still read the old name, field names and labels cannot; copying cells copies the shown values; Cmd+B and Cmd+I in the pane come later; with the focus in the pane, a toolbar button inserts after the focused block.
+- **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
