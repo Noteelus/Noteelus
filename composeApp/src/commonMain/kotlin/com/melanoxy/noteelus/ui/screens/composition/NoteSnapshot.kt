@@ -1,0 +1,237 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
+import com.melanoxy.noteelus.data.services.PdfPage
+import com.melanoxy.noteelus.data.services.a4PageHeightFor
+import com.melanoxy.noteelus.data.services.pdfOf
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeout
+import kotlin.math.roundToInt
+
+// The picture of a note is 800 pixels wide at density 2: the pane of a phone, sharp when printed
+const val NOTE_SNAPSHOT_WIDTH = 800
+private const val NOTE_SNAPSHOT_DENSITY = 2f
+// A JPEG holds no more rows than this
+private const val NOTE_SNAPSHOT_MAX_HEIGHT = 65_535
+// The GPU of a phone draws a picture no higher than a few thousand pixels: a long note is read back
+// in slices of this height
+private const val SLICE_HEIGHT = 2_048
+// The frames the note is given to lay itself out and draw what it loads, its attachments
+private const val FRAMES_BEFORE_THE_PICTURE = 4
+private const val SNAPSHOT_TIMEOUT_MILLIS = 30_000L
+// How far above the bottom of a page a page break may climb to stay out of a line or a table row,
+// as a part of the page
+private const val PAGE_BREAK_CLIMB = 5
+private const val JPEG_QUALITY = 90
+
+// The rendered pane of a whole note as pixels, ARGB, one Int per pixel and row after row. The rows
+// at which a table row ends, where a page may end without cutting through it
+class NoteRaster(val width: Int, val height: Int, val pixels: IntArray, val tableRowEnds: Set<Int>)
+
+// What the rendered pane needs to report where a page may end: the bottom of each row of a table.
+// Null in the pane on the screen, where nothing is cut into pages
+internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> Unit)?> { null }
+
+// Asks the screen for the picture of a note, which only a composition can draw: the screen hosts
+// NoteSnapshotHost, which draws the note out of sight and hands its pixels back
+class NoteSnapshotter {
+
+    internal class Request(val open: NoteEditorState, val result: CompletableDeferred<NoteRaster>)
+
+    private val requestMutableStateFlow = MutableStateFlow<Request?>(null)
+    internal val requestStateFlow: StateFlow<Request?> = requestMutableStateFlow.asStateFlow()
+
+    // One at a time, as Télécharger: the screen draws the last request only. A screen that is not
+    // there, as the app in the background, gives up after a while and the export fails
+    suspend fun snapshot(open: NoteEditorState): NoteRaster {
+        val request = Request(open, CompletableDeferred())
+        requestMutableStateFlow.value = request
+        try {
+            return withTimeout(SNAPSHOT_TIMEOUT_MILLIS) { request.result.await() }
+        } finally {
+            requestMutableStateFlow.compareAndSet(request, null)
+        }
+    }
+}
+
+// Draws the note of a request out of sight: its items as the pane shows them, one under the other
+// at a fixed width, in the light theme on the pane's white, whatever the theme of the app. Neither
+// shown, nor clicked, nor read out
+@Composable
+fun NoteSnapshotHost(snapshotter: NoteSnapshotter, itemsOf: suspend (NoteEditorState) -> List<CompositionItem>) {
+    val request by snapshotter.requestStateFlow.collectAsState()
+    request?.let { key(it) { NoteSnapshot(it, itemsOf) } }
+}
+
+@Composable
+private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (NoteEditorState) -> List<CompositionItem>) {
+    var items by remember { mutableStateOf<List<CompositionItem>?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            items = itemsOf(request.open)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            request.result.completeExceptionally(e)
+        }
+    }
+    val shown = items ?: return
+
+    val content = rememberGraphicsLayer()
+    val graphicsContext = LocalGraphicsContext.current
+    val tableRows = remember { mutableSetOf<LayoutCoordinates>() }
+    var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = Density(NOTE_SNAPSHOT_DENSITY)
+
+    NoteeTheme(themeMode = ThemeMode.Light) {
+        CompositionLocalProvider(LocalDensity provides density, LocalPageBreaks provides { tableRows += it }) {
+            Column(
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .outOfSight(NOTE_SNAPSHOT_WIDTH)
+                    .onPlaced { host = it }
+                    // Drawn into the layer only, never on the screen
+                    .drawWithContent { content.record { this@drawWithContent.drawContent() } }
+                    .background(Notee.colors.cardBg)
+                    .padding(BigPadding),
+                verticalArrangement = Arrangement.spacedBy(MediumPadding)
+            ) {
+                shown.forEach { item -> key(item.key) { NoteeCompositionItem(item = item) } }
+            }
+        }
+    }
+
+    LaunchedEffect(shown) {
+        try {
+            repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
+            val placed = checkNotNull(host) { "The note was not laid out" }
+            val rowEnds = tableRows.filter { it.isAttached }.mapTo(mutableSetOf()) {
+                placed.localPositionOf(it, Offset(0f, it.size.height.toFloat())).y.roundToInt()
+            }
+            request.result.complete(rasterOf(content, graphicsContext, density, rowEnds))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            request.result.completeExceptionally(e)
+        }
+    }
+}
+
+// Measured at its width and its whole height, but taking no room, and placed left of the screen
+// where no finger reaches it
+private fun Modifier.outOfSight(width: Int) = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints(minWidth = width, maxWidth = width))
+    layout(0, 0) { placeable.place(-2 * width, 0) }
+}
+
+// The pixels of what the layer holds, read back one slice after the other
+private suspend fun rasterOf(content: GraphicsLayer, context: GraphicsContext, density: Density, tableRowEnds: Set<Int>): NoteRaster {
+    val (width, height) = content.size
+    check(width > 0 && height > 0) { "The note drew nothing" }
+    check(height <= NOTE_SNAPSHOT_MAX_HEIGHT) { "The note is too long for one picture" }
+    val pixels = IntArray(width * height)
+    var top = 0
+    while (top < height) {
+        val sliceHeight = minOf(SLICE_HEIGHT, height - top)
+        val slice = context.createGraphicsLayer()
+        try {
+            slice.record(density, LayoutDirection.Ltr, IntSize(width, sliceHeight)) {
+                translate(top = -top.toFloat()) { drawLayer(content) }
+            }
+            slice.toImageBitmap().readArgb(pixels, offset = top * width)
+        } finally {
+            context.releaseGraphicsLayer(slice)
+        }
+        top += sliceHeight
+    }
+    return NoteRaster(width, height, pixels, tableRowEnds)
+}
+
+// The note as one JPEG
+fun jpegOfNote(raster: NoteRaster): ByteArray = jpegOf(raster.pixels, raster.width, raster.height, JPEG_QUALITY)
+
+// The note as a PDF of A4 pages, each page a JPEG of its part of the picture
+fun pdfOfNote(raster: NoteRaster): ByteArray {
+    var top = 0
+    val pages = pageEndsOf(raster, a4PageHeightFor(raster.width)).map { end ->
+        val part = raster.pixels.copyOfRange(top * raster.width, end * raster.width)
+        val page = PdfPage(jpegOf(part, raster.width, end - top, JPEG_QUALITY), raster.width, end - top)
+        top = end
+        page
+    }
+    return pdfOf(pages)
+}
+
+// Where each page ends, the last at the bottom of the note. A page ends higher than it could, by a
+// fifth of a page at most, where it cuts neither a line of text nor a table row: above a row of
+// pixels all of the background, or at the bottom of a table row. With none so near, it ends full
+internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
+    val background = raster.pixels[0] // the top left corner is the pane's margin
+    fun isBlank(y: Int): Boolean {
+        val start = y * raster.width
+        for (x in start until start + raster.width) if (raster.pixels[x] != background) return false
+        return true
+    }
+    fun canEndAt(y: Int) = y in raster.tableRowEnds || isBlank(y)
+
+    val ends = mutableListOf<Int>()
+    var top = 0
+    while (raster.height - top > pageHeight) {
+        val full = top + pageHeight
+        val end = (full downTo full - pageHeight / PAGE_BREAK_CLIMB).firstOrNull(::canEndAt) ?: full
+        ends += end
+        top = end
+    }
+    ends += raster.height
+    return ends
+}
+
+// Copies the pixels of a picture into the array, from that offset, as ARGB. A picture the GPU drew
+// is copied where the CPU can read it first
+internal expect fun ImageBitmap.readArgb(into: IntArray, offset: Int)
+
+// An opaque picture as a JPEG
+internal expect fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray
