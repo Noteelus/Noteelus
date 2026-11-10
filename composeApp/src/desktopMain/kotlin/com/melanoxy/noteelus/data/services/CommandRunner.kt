@@ -28,6 +28,8 @@ class ProcessCommandRunner(private val timeout: Duration = 30.seconds) : Command
             ProcessBuilder(command).start()
         } catch (_: IOException) {
             return CommandResult(-1, "", "")
+        } catch (_: RuntimeException) {
+            return CommandResult(-1, "", "") // a security manager, a system that cannot start it
         }
         val output = StringBuilder()
         val errors = StringBuilder()
@@ -41,7 +43,13 @@ class ProcessCommandRunner(private val timeout: Duration = 30.seconds) : Command
         } catch (_: IOException) {
             // The program ended without reading it
         }
-        if (!process.waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)) {
+        val ended = try {
+            process.waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!ended) {
             process.destroyForcibly()
             return CommandResult(-1, "", "")
         }

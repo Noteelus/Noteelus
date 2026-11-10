@@ -20,7 +20,8 @@ import kotlin.io.encoding.Base64
 // key, host and secret, in Base64. The name is bound to its ciphertext, so an entry moved under
 // another name does not decrypt, and the host a key is sent to is the one decrypted, never the one
 // in clear. An entry that does not decrypt, as on a device the preferences were restored to, gives
-// no key. A store that fails keeps nothing and says nothing: a key not saved is a key not listed
+// no key and is deleted. A store that fails says nothing and throws nothing, and a save that fails
+// keeps the key the name had: a key not saved is a key not listed
 class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
 
     private val preferences = context.getSharedPreferences("noteelus_keys", Context.MODE_PRIVATE)
@@ -36,21 +37,27 @@ class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
             cipher.updateAAD(small.encodeToByteArray())
             noteeKeyOfText(cipher.doFinal(Base64.decode(parts[1])).decodeToString())
         } catch (_: GeneralSecurityException) {
-            null
-        } catch (_: ProviderException) {
-            null // the AndroidKeyStore refused
-        } catch (_: IllegalArgumentException) {
-            null
+            forget(name) // a bad tag, a key the lock screen invalidated: it never decrypts again
+        } catch (_: RuntimeException) {
+            forget(name) // the AndroidKeyStore refused, or the entry is no Base64
         }
     }
 
+    // Only the names that have their sealed entry: a host alone is a key that cannot be read
     override fun keys(): List<NoteeKeyInfo> = preferences.all
-        .mapNotNull { (entry, host) -> if (entry.startsWith(HOST) && host is String) NoteeKeyInfo(entry.removePrefix(HOST), host) else null }
+        .mapNotNull { (entry, host) ->
+            if (entry.startsWith(HOST) && host is String && preferences.contains(SEALED + entry.removePrefix(HOST))) {
+                NoteeKeyInfo(entry.removePrefix(HOST), host)
+            } else {
+                null
+            }
+        }
         .sortedBy { it.name }
 
-    override fun save(name: String, key: NoteeKey) {
+    // A save that fails changes nothing: the entries of the name stay as they were
+    override fun save(name: String, key: NoteeKey): Boolean {
         val small = name.lowercase()
-        try {
+        return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             cipher.updateAAD(small.encodeToByteArray())
@@ -58,12 +65,18 @@ class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
             preferences.edit()
                 .putString(HOST + small, key.host)
                 .putString(SEALED + small, Base64.encode(cipher.iv) + ":" + Base64.encode(ciphertext))
-                .apply()
+                .commit()
         } catch (_: GeneralSecurityException) {
-            delete(name)
-        } catch (_: ProviderException) {
-            delete(name) // the AndroidKeyStore refused
+            false
+        } catch (_: RuntimeException) {
+            false // the AndroidKeyStore refused
         }
+    }
+
+    // The entries of a name that no longer decrypts go, and the name gives no key
+    private fun forget(name: String): NoteeKey? {
+        delete(name)
+        return null
     }
 
     override fun delete(name: String) {

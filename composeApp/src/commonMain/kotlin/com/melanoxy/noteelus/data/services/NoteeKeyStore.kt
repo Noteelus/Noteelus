@@ -11,8 +11,9 @@ interface NoteeKeyStore : NoteeKeyVault {
     // The name and the host of each key of this device, in the order of their names
     fun keys(): List<NoteeKeyInfo>
 
-    // Keeps the key under this name, in place of the one it may have
-    fun save(name: String, key: NoteeKey)
+    // Keeps the key under this name, in place of the one it may have, and says whether it did. A save
+    // that fails leaves the key the name had before as it was
+    fun save(name: String, key: NoteeKey): Boolean
 
     fun delete(name: String)
 }
@@ -24,7 +25,7 @@ data class NoteeKeyInfo(val name: String, val host: String)
 object NoNoteeKeyStore : NoteeKeyStore {
     override fun keyOf(name: String): NoteeKey? = null
     override fun keys(): List<NoteeKeyInfo> = emptyList()
-    override fun save(name: String, key: NoteeKey) {}
+    override fun save(name: String, key: NoteeKey) = false
     override fun delete(name: String) {}
 }
 
