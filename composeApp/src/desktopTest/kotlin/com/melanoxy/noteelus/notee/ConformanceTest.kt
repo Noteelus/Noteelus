@@ -239,9 +239,15 @@ class ConformanceTest {
 
     // The checks that add holds this key on the device while they run
     private fun withAKey(case: Int, name: String, key: NoteeKey, add: () -> Unit) {
-        checks += Check(case, "the key $name") { app.keys[name] = key }
+        checks += Check(case, "the key $name") {
+            app.keys[name] = key
+            app.compositionViewModel.refreshKeys()
+        }
         add()
-        checks += Check(case, "no key $name") { app.keys.remove(name) }
+        checks += Check(case, "no key $name") {
+            app.keys.remove(name)
+            app.compositionViewModel.refreshKeys()
+        }
     }
 
     private fun times(case: Int, what: String, check: () -> Unit) {
