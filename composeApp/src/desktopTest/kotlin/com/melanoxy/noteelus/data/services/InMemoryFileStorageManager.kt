@@ -22,6 +22,15 @@ class InMemoryFileStorageManager : FileStorageManager {
         return path
     }
 
+    override suspend fun saveFileNamed(fileName: String, data: ByteArray): String {
+        requirePlainFileName(fileName)
+        beforeWrite()
+        writeFailure?.let { throw it }
+        val path = "${getStoragePath()}/$fileName"
+        files[path] = data
+        return path
+    }
+
     override suspend fun readFile(filePath: String): ByteArray? = files[filePath]
 
     override suspend fun deleteFile(filePath: String): Boolean = files.remove(filePath) != null
