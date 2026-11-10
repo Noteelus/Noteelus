@@ -1,24 +1,41 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.RavenBlackColor
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_missing
+import noteelus.composeapp.generated.resources.composition_audio_pause
+import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 
@@ -40,13 +57,20 @@ fun NoteeAttachment(
                 onPhotoClicked = {}
             )
 
-            // The row of a sound or a file: its alt text, or its name when it has none
-            NoteeAttachmentKind.Audio, NoteeAttachmentKind.File -> uiState.files.forEach { file ->
+            NoteeAttachmentKind.Audio -> uiState.files.forEach { file ->
+                NoteeAudioPlayer(file = file, uiState = uiState)
+            }
+
+            // A file chip: its alt text, or its name when it has none. A tap opens the file
+            NoteeAttachmentKind.File -> uiState.files.forEach { file ->
                 Text(
                     modifier = Modifier.fillMaxWidth()
-                        .background(SteamyGrayColor, RoundedCornerShape(CornerShapeInSize))
+                        .clip(RoundedCornerShape(CornerShapeInSize))
+                        .background(Notee.colors.insetBg)
+                        .clickable { uiState.onOpen(file) }
                         .padding(MediumPadding),
-                    text = (if (uiState.kind == NoteeAttachmentKind.Audio) "♪ " else "") + file.alt.ifEmpty { file.name },
+                    text = file.alt.ifEmpty { file.name },
+                    color = Notee.colors.text,
                     style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
                 )
             }
@@ -83,4 +107,55 @@ fun NoteeAttachment(
 
     }
 
+}
+
+// A sound: a play or pause button, its alt text or name, and where it is once it has started. A
+// sound the app cannot decode has a play button that opens it in the system's player, said in a
+// tooltip
+@Composable
+private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val playback by uiState.playback.collectAsStateWithLifecycle()
+    val own = playback?.takeIf { it.path == file.path }
+    val isPlaying = own?.isPlaying == true
+
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .padding(horizontal = SmallPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NoteeTooltip(labelResourceId = if (uiState.playsItself) null else Res.string.composition_audio_plays_outside) {
+            IconButton(onClick = { uiState.onPlayOrPause(file) }) {
+                Icon(
+                    imageVector = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
+                    tint = Notee.colors.icon
+                )
+            }
+        }
+        Text(
+            modifier = Modifier.weight(1f),
+            text = file.alt.ifEmpty { file.name },
+            color = Notee.colors.text,
+            style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+        )
+        if (own != null) {
+            Text(
+                modifier = Modifier.padding(horizontal = MediumPadding),
+                text = "${timeOf(own.positionMillis)} / ${timeOf(own.durationMillis)}",
+                color = Notee.colors.textMuted,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
+            )
+        }
+    }
+}
+
+// 1:05, or 1:02:05 past an hour
+private fun timeOf(millis: Long): String {
+    val seconds = (millis / 1000).coerceAtLeast(0)
+    val hours = seconds / 3600
+    val minutes = seconds / 60 % 60
+    val rest = (seconds % 60).toString().padStart(2, '0')
+    return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
 }

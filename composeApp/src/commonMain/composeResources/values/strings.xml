@@ -121,6 +121,8 @@
     <string name="snackbar_note_copied">Copied</string>
     <string name="snackbar_note_empty">This note is empty</string>
     <string name="snackbar_share_failed">The note could not be shared</string>
+    <string name="snackbar_attachment_missing">This file is no longer on this device</string>
+    <string name="snackbar_attachment_open_failed">The file could not be opened</string>
 
 <!-- FILE NAMES -->
     <string name="file_name_untitled">Untitled</string>
@@ -156,6 +158,9 @@
     <string name="composition_warning_setting_first">%1$s is a setting: write the field first</string>
     <string name="composition_warning_attributes_ignored">{…} ignored in this version</string>
     <string name="composition_attachment_missing">file not on this device</string>
+    <string name="composition_audio_play">Play</string>
+    <string name="composition_audio_pause">Pause</string>
+    <string name="composition_audio_plays_outside">Plays in the system's player</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
     <string name="composition_error_container_never_closed">%1$s never closed</string>

@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
 // What an embed, ![légende](nom.ext), or a run of picture embeds shows as
 enum class NoteeAttachmentKind {
     Gallery, // pictures that follow each other, side by side
@@ -12,7 +15,16 @@ enum class NoteeAttachmentKind {
 data class NoteeAttachmentUiState(
     val kind: NoteeAttachmentKind,
     val files: List<NoteeAttachedFile>,
+    // The one sound of the pane that plays or is paused: a player shows its time only when it is its
+    // own file. Kept out of the items, so that the note is not read again at every tick
+    val playback: StateFlow<NoteePlayback?> = noPlayback,
+    // False for a sound the app cannot decode: its play button opens it in the system's player
+    val playsItself: Boolean = true,
+    val onOpen: (NoteeAttachedFile) -> Unit = {},
+    val onPlayOrPause: (NoteeAttachedFile) -> Unit = {},
 )
+
+private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
 
 // One file of a note
 data class NoteeAttachedFile(
@@ -21,4 +33,12 @@ data class NoteeAttachedFile(
     val path: String, // where the file is on this device
     // Whether a {…} follows the embed: v1 keeps it in the note and ignores it
     val hasIgnoredAttributes: Boolean,
+)
+
+// The sound loaded in the pane, playing or paused
+data class NoteePlayback(
+    val path: String,
+    val isPlaying: Boolean,
+    val positionMillis: Long,
+    val durationMillis: Long,
 )

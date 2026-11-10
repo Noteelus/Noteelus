@@ -13,6 +13,10 @@ import io.ktor.client.engine.java.Java
 import com.melanoxy.noteelus.data.services.noteeApiClient
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.data.services.DesktopFileOpener
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.JavaSoundPlayer
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import org.koin.dsl.module
 
 actual fun platformModule() = module {
@@ -22,4 +26,6 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
     single<NoteeKeyStore> { desktopNoteeKeyStore() }
     single<BackupFolder> { DesktopBackupFolder() }
+    single<FileOpener> { DesktopFileOpener() }
+    single<SoundPlayer> { JavaSoundPlayer() }
 }
