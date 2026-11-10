@@ -6,7 +6,7 @@ The owner's words (5 Nov): write text in the pane, add a table column or row, fi
 
 ## What does not change
 
-- The editor (raw, coloured) and the pane (laid out) stay two views with two looks. The pane never shows `**`, `#` or `$budget` while you type. The one exception is a table cell, which shows its own text while it has the focus, as a spreadsheet does.
+- The editor (raw, coloured) and the pane (laid out) stay two views with two looks. The pane never shows `**`, `#` or `$budget` while you type. The one exception is a table cell, which shows its own text while it has the focus, as a spreadsheet does (question 1).
 - Every write goes through `NoteEditorSession.edit`, so Annuler works. Pane keystrokes use `EditKind.FieldKeys`, so a burst of typing is one undo step. A menu action (add a row, delete a column) is a `Step`.
 - Each write is the smallest in-place change (spec 3.5 and 4.17). The block is found again in the current text, and nothing is written unless its text is still what the parse saw. Only the changed range moves, and the editor's cursor stays where it is (`replaceKeepingSelection`). New lines use the note's own line end.
 - Nothing computed is ever written: no `$x` value, no `${…}` result, no `=` cell result, no api answer.
@@ -31,7 +31,8 @@ Examples, in section 13's form (shown text in « »):
 - E4. `Sur $budget €` (« Sur 80 € ») + delete « 80 » -> `Sur  €`; delete only « 0 » -> nothing written
 - E5. a new line + type « - à voir » -> `\- à voir`, a paragraph and not a list item (4.2)
 - E6. type « $budget » -> `\$budget`, which shows « $budget » and not « 80 »; type « 5 $ » -> `5 $` (already text)
-- E7. type « *a* » -> `\*a\*`; the pane never makes bold from typed stars (formatting is question 5)
+- E7. type « *a* » -> `\*a\*`; the pane never makes bold from typed stars (formatting is question 4)
+- E8. `$budget` (« 80 ») + type « k » right after « 80 » -> nothing written, since `$budgetk` would read another name; a space or « € » is fine
 
 ## Element by element
 
@@ -58,12 +59,13 @@ Examples, in section 13's form (shown text in « »):
 **Details section.** The title is the label in `[…]`, edited by the rule above, with `]` written as `\]`. Opening or closing it stays device state and is never written (4.15). The blocks inside are edited as everywhere else.
 
 **Table.**
-- **A cell.** A tap gives it the focus, and it shows its own text: `1.20` as typed, or `=qté * prix` for a formula. What is typed replaces the cell's range only, and the padding around it stays: `| Musée | 12 |` + 14 in Prix -> `| Musée | 14 |`.
+- **A cell.** A tap gives it the focus, and it shows its own text: `1.20` as typed, or `=qté * prix` for a formula. What is typed replaces the cell's range only, and the padding around it stays: `| Musée | 12 |` + 14 in Prix -> `| Musée | 14 |`. The raw `|` columns are not re-aligned, so Drive sees a one-cell change.
   - Escapes: a typed `|` becomes `\|`, and a line break becomes a space.
   - A leading `=` makes a formula, as in a spreadsheet. Starting with `\=` keeps the `=` as text.
   - An empty box empties the cell: `| Concert | 9 |` -> `| Concert |  |`.
   - A short row gets the missing `|` cells first: `| a |` + x in column 3 -> `| a |  | x |`.
   - Keys: Enter goes to the cell below, Tab to the next cell, Shift+Tab to the one before, and Esc restores the text the cell had when it took the focus. A phone uses the keyboard's Suivant button.
+  - While it has the focus, its marks show too: the footer's first cell reads `**Total**`.
   - Without the focus, the cell shows its value again. That value is never written.
 - **Rows.** The row menu (right-click, or a long press on a phone) gives Insérer au-dessus, Insérer au-dessous, Dupliquer and Supprimer.
   - A new row is empty cells in the table's own style: `| Musée | 12 |` + Insérer au-dessous -> a new line `|  |  |` under it, with the focus in its first cell.
@@ -100,10 +102,10 @@ Examples, in section 13's form (shown text in « »):
 
 | lot | what | hours | who |
 |---|---|---|---|
-| 6a | Select and copy in read-only items, and the Modifier dans l'éditeur menu | 2 | Gemini |
+| 6a | Select and copy in read-only items, and the Modifier dans l'éditeur menu | 2 | Gemini for the menu and selection, Opus for the jump to the editor's cursor |
 | 6b | One shared pane writer, and table cells | 5 | Opus |
 | 6c | Table rows and columns: menus, « + ligne », align | 5 | Gemini for the menus, Opus for the writers |
-| 6d | Table selection, copy, paste, fill down, clear | 4 | Gemini for selection and copy, Opus for paste and fill |
+| 6d | Table selection, copy, paste, fill down, clear | 4 | Gemini for the selection highlight, Opus for the shortcuts, the long press, paste and fill |
 | 6e | The shown-to-source map, and paragraphs | 8 | Opus |
 | 6f | Titles, list items, quotes, callouts, details titles, code bodies, the attachment and divider menus | 7 | Opus, with Gemini for the menus |
 
@@ -111,6 +113,7 @@ The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a 
 
 - **6a.** It makes no writes, so it can start at once. Risk: a `SelectionContainer` inside a `LazyColumn` cannot select across items that are scrolled away, so selection stays inside one item.
 - **6b.** It moves `replaceVariableValueInCurrentNote` and `replaceTaskBoxInCurrentNote` onto one writer: find the block again, compare its text, apply one or more ranges in one `edit`, keep the cursor, and refuse a note that is too new. The cells use the ranges the parser already gives (`NoteeTableCell.start/end`).
+  - Risk: a text field has its own undo. Cmd+Z in a pane field must go to `NoteEditorSession.undo`, and the field then drops its local text and takes the note's.
   - Risk: item keys are "the n-th of its kind". A write that adds a table before this one changes the key, and the cell loses the focus. The fix is the local state `NoteeVariable` already keeps while it has the focus.
 - **6c.** These are pure functions from text to ranges, so they are easy to test. Risk: rows without a leading `|`, short rows, and `\|` inside cells.
 - **6d.** Risk: paste parsing (tabs, line ends, Excel's quotes), and a long press that must not clash with scrolling on a phone.
@@ -122,9 +125,8 @@ The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a 
 
 ## Questions for the owner
 
-1. **Typing in the laid-out look (as written here) or tap a block to see its raw text in the pane?** Recommendation: the laid-out look. Showing raw text in the pane would merge the two views, which you ruled out. The cost is lot 6e's map.
+1. **Typing in the laid-out look (as written here) or tap a block to see its raw text in the pane?** Recommendation: the laid-out look. Showing raw text in the pane would merge the two views, which you ruled out. The cost is lot 6e's map. Cells are the one exception: a focused cell shows its text, formula and marks included (`**Total**`), as a spreadsheet does. Do you approve that too?
 2. **Renaming a `Table:` caption, a header or a field label in the pane?** The formulas that read the old name show #NOM?. Recommendation: allow captions and headers, write only what was typed, and show a one-line warning « 2 formules lisent encore prix ». Never rewrite the formulas automatically. Field labels and names stay editor-only.
 3. **Copying cells: shown values or their text (formulas)?** Recommendation: shown values, since that is what you see and what other apps can paste. Remplir vers le bas already copies formulas inside a table.
-4. **After a cell edit, should the raw table's `|` columns be re-aligned?** Recommendation: no. Only the cell changes, the raw view may look ragged, and Drive sees a one-cell change.
-5. **Formatting in the pane** (Cmd+B wraps the selection in `**`, Cmd+I in `*`)? Recommendation: later, as a 3 h lot after 6e. Until then typed stars are escaped (E7).
-6. **When the pane has the focus, where do the toolbar buttons insert?** Recommendation: after the block that has the focus, with the blank lines of principle 8, and at the editor's cursor otherwise, as today.
+4. **Formatting in the pane** (Cmd+B wraps the selection in `**`, Cmd+I in `*`)? Recommendation: later, as a 3 h lot after 6e. Until then typed stars are escaped (E7).
+5. **When the pane has the focus, where do the toolbar buttons insert?** Recommendation: after the block that has the focus, with the blank lines of principle 8, and at the editor's cursor otherwise, as today.
