@@ -1,0 +1,37 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// What a joined file is, by its extension (4.14)
+class FileTypeTest {
+
+    @Test
+    fun picturesAreKnownByTheirExtension() {
+        listOf("jpg", "jpeg", "png", "heic", "webp", "gif").forEach {
+            assertEquals(FileType.PICTURE, FileType.fromExtension(it), it)
+        }
+    }
+
+    @Test
+    fun soundsAreKnownByTheirExtension() {
+        listOf("mp3", "wav", "m4a", "aac").forEach {
+            assertEquals(FileType.AUDIO, FileType.fromExtension(it), it)
+        }
+    }
+
+    @Test
+    fun theCaseOfTheExtensionDoesNotMatter() {
+        assertEquals(FileType.PICTURE, FileType.fromExtension("JPG"))
+        assertEquals(FileType.PICTURE, FileType.fromExtension("HeIc"))
+        assertEquals(FileType.AUDIO, FileType.fromExtension("M4A"))
+    }
+
+    @Test
+    fun anythingElseIsAFile() {
+        listOf("pdf", "txt", "", "jpg.exe", " jpg").forEach {
+            assertEquals(FileType.RAW, FileType.fromExtension(it), "'$it'")
+        }
+    }
+
+}

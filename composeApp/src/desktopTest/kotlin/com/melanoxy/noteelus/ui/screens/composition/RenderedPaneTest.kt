@@ -93,6 +93,8 @@ class RenderedPaneTest {
                 val box = when (it.isChecked) { null -> ""; true -> " [x]"; false -> " [ ]" }
                 "  ".repeat(it.level) + (it.number ?: "-") + box + " '${it.text.text}'"
             }
+            // AttachmentPaneTest looks at these closer
+            is CompositionItem.Attachment -> "attachment ${item.uiState.kind} " + item.uiState.files.map { it.name }
             is CompositionItem.Banner -> "banner ${item.text.key}"
             is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
