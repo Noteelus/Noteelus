@@ -70,7 +70,7 @@ val databaseModule = module {
 val viewModelModule = module {
     viewModel { SharedComponentViewModel() }
     viewModel { EditorViewModel() }
-    viewModel { CompositionViewModel() }
+    viewModel { CompositionViewModel(apiFetcher = get()) }
 }
 
 val provideUseCaseModule = module {

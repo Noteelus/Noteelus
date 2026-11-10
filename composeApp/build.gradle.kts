@@ -74,6 +74,12 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             // coil
             implementation(libs.coil.compose)
+            // ktor, the network of the api fences
+            implementation(libs.ktor.client.core)
+        }
+
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
 
         androidMain.dependencies {
@@ -81,6 +87,7 @@ kotlin {
             implementation(libs.androidx.navigationevent.compose)
             //Koin
             implementation(libs.koin.android) // for context access mostly
+            implementation(libs.ktor.client.okhttp)
         }
 
         desktopMain.dependencies {
@@ -93,11 +100,13 @@ kotlin {
             implementation(libs.jna.platform)
             implementation(libs.dbus.java.core)
             implementation(libs.dbus.java.transport.native.unixsocket)
+            implementation(libs.ktor.client.java)
         }
 
         desktopTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
 
     }

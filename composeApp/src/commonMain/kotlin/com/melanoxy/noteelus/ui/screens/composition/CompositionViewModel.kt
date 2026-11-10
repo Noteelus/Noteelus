@@ -543,6 +543,7 @@ class CompositionViewModel(
                 }
                 NoteeApiFetch.NoNetwork -> NoteeApiAnswer(null, Res.string.composition_api_no_network)
                 NoteeApiFetch.NoAnswer -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
+                is NoteeApiFetch.HttpError -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
             }
             val key = apiKeyOf(note, request.name)
             apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem)) }
