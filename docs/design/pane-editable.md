@@ -1,0 +1,130 @@
+# Lot 6: the rendered pane becomes editable
+
+**Status: design, for the owner's approval. Nothing is built.** Written on 10 Nov 2026 against main at 68f5a6d.
+
+The owner's words (5 Nov): write text in the pane, add a table column or row, fill and copy cells, and so on. Every rendered element is reviewed one by one.
+
+## What does not change
+
+- The editor (raw, coloured) and the pane (laid out) stay two views with two looks. The pane never shows `**`, `#` or `$budget` while you type. The one exception is a table cell, which shows its own text while it has the focus, as a spreadsheet does.
+- Every write goes through `NoteEditorSession.edit`, so Annuler works. Pane keystrokes use `EditKind.FieldKeys`, so a burst of typing is one undo step. A menu action (add a row, delete a column) is a `Step`.
+- Each write is the smallest in-place change (spec 3.5 and 4.17). The block is found again in the current text, and nothing is written unless its text is still what the parse saw. Only the changed range moves, and the editor's cursor stays where it is (`replaceKeepingSelection`). New lines use the note's own line end.
+- Nothing computed is ever written: no `$x` value, no `${…}` result, no `=` cell result, no api answer.
+- A note whose `::notee{v=N}` is too new is read-only in the pane, as its fields are today.
+
+## The one rule for typed text: what you type is what shows
+
+Today a paragraph, title, quote or list item reaches the pane as an `AnnotatedString` in shown coordinates (NoteeInline.kt). Its marks are hidden and its values replaced, so the pane cannot tell where a shown character sits in the note. The first piece of work is therefore a **shown-to-source map**, built by the inline reader (`NoteeLineReader`) as it writes the shown text:
+- a **copied** character comes from one character of the note: plain text, text inside `**…**` or `:red[…]`, a link's text, code span content, or the character after a `\`;
+- an **atomic** group is produced by the app: a value (`$x`, `${…}`), a chip, `→` for `->`, an unknown inline directive. Its source is one range, and the caret steps over it as if it were one character.
+
+From one change in the shown text (one range replaced by what was typed):
+1. **Delete.** The note loses exactly the source characters of the deleted copied characters, plus the whole source of each atomic group inside the deleted range. Marks around them stay. A style left empty loses its marks too.
+2. **Insert.** The typed text goes right after the source of the shown character before the caret, so it takes that character's style, as in a word processor. At the start of the text, it goes before the first character.
+3. **Check.** The block is read again with the change. If its kind and its shown text are what the person sees, the change is written. If not, the typed punctuation gets a `\` and the check runs again. If that fails too, nothing is written and the text snaps back.
+4. **Refused.** Typing inside a value, or deleting part of one, does nothing.
+
+Examples, in section 13's form (shown text in « »):
+- E1. `Sur $budget €, il reste` + type « encore » at the end -> `Sur $budget €, il reste encore`
+- E2. `avant **midi**` + type « ! » after « midi » -> `avant **midi!**`
+- E3. `a **b** c` + delete « b » -> `a  c` (the empty `****` goes with it)
+- E4. `Sur $budget €` (« Sur 80 € ») + delete « 80 » -> `Sur  €`; delete only « 0 » -> nothing written
+- E5. a new line + type « - à voir » -> `\- à voir`, a paragraph and not a list item (4.2)
+- E6. type « $budget » -> `\$budget`, which shows « $budget » and not « 80 »; type « 5 $ » -> `5 $` (already text)
+- E7. type « *a* » -> `\*a\*`; the pane never makes bold from typed stars (formatting is question 5)
+
+## Element by element
+
+**Title** (`# Courses`). The text after `# ` is edited by the rule above. Enter ends the title and opens a new paragraph below it, writing a blank line and the cursor (principle 8). The level comes from a small menu on the title (right-click, or a long press on a phone) and rewrites only the `#` run: `# Courses` + level 2 -> `## Courses`.
+
+**Paragraph.**
+- It is edited by the rule above. A line break in a paragraph is a visible line break (4.2), so Enter writes one line end: `a` + Enter + `b` -> `a⏎b`.
+- Enter on an empty last line makes it a blank line, which starts a new paragraph: `a⏎` + Enter -> `a⏎⏎`, with the cursor in the new paragraph.
+- A click below the last block opens an empty paragraph at the end of the note. Nothing is written until a character is typed. Then a blank line and that character are written at the note's end.
+
+**List and box.**
+- An item's text is edited by the rule above. The box toggles as today: `- [ ] pain` tapped -> `- [x] pain`.
+- Enter at the end of an item writes a new item with the same indent and mark:
+  - `- [x] pain` -> `- [x] pain⏎- [ ] ` (a new box is always empty);
+  - `1. a` -> `1. a⏎2. `. The items below are not renumbered, since their numbers show as typed.
+- Enter on an empty item removes its line, which ends the list.
+- Tab writes two spaces before the mark (`- b` -> `  - b`), and Shift+Tab removes up to two. A phone does this from the item's menu.
+- Backspace at the start of an empty item removes its line, and the cursor goes to the end of the item above.
+
+**Quote.** Its lines are edited by the rule above. Enter writes a new `> ` line: `> a` -> `> a⏎> `. Enter on an empty `> ` line removes it, which ends the quote.
+
+**Callout.** The body is edited as a quote. The title is the text after `[!tip] `. Typing a title where there is none writes it after the marker: `> [!tip]` + « Sacs » -> `> [!tip] Sacs`. The icon's menu changes the type and rewrites only that word: `[!tip]` -> `[!warning]`.
+
+**Details section.** The title is the label in `[…]`, edited by the rule above, with `]` written as `\]`. Opening or closing it stays device state and is never written (4.15). The blocks inside are edited as everywhere else.
+
+**Table.**
+- **A cell.** A tap gives it the focus, and it shows its own text: `1.20` as typed, or `=qté * prix` for a formula. What is typed replaces the cell's range only, and the padding around it stays: `| Musée | 12 |` + 14 in Prix -> `| Musée | 14 |`.
+  - Escapes: a typed `|` becomes `\|`, and a line break becomes a space.
+  - A leading `=` makes a formula, as in a spreadsheet. Starting with `\=` keeps the `=` as text.
+  - An empty box empties the cell: `| Concert | 9 |` -> `| Concert |  |`.
+  - A short row gets the missing `|` cells first: `| a |` + x in column 3 -> `| a |  | x |`.
+  - Keys: Enter goes to the cell below, Tab to the next cell, Shift+Tab to the one before, and Esc restores the text the cell had when it took the focus. A phone uses the keyboard's Suivant button.
+  - Without the focus, the cell shows its value again. That value is never written.
+- **Rows.** The row menu (right-click, or a long press on a phone) gives Insérer au-dessus, Insérer au-dessous, Dupliquer and Supprimer.
+  - A new row is empty cells in the table's own style: `| Musée | 12 |` + Insérer au-dessous -> a new line `|  |  |` under it, with the focus in its first cell.
+  - A « + ligne » button under the table adds a row before the footer when there is one, so the Total row stays last.
+  - Supprimer removes the row's line, its line end included. The header and the `|---|` line have no row menu.
+- **Columns.** The header menu gives Insérer à gauche, Insérer à droite, Supprimer and Aligner (gauche, centre, droite).
+  - Inserting writes one cell on every line of the table: an empty header cell, `---` in the delimiter row, and an empty cell in each row long enough to reach it. It is one `edit` call, so it is one undo step. The focus goes to the new header.
+  - Supprimer removes that cell and one `|` from every line.
+  - Aligner rewrites only that delimiter cell: `---` -> `---:`.
+- **Header and caption.** They are edited as cells. Renaming one changes the name formulas read it by (4.11), which is question 2.
+- **Select, copy and fill.**
+  - A drag, Shift+click or long press then drag selects a rectangle of cells. Cmd+C copies it as tab-separated lines, each cell's shown value (question 3).
+  - Cmd+V into a cell writes tab-separated text from that cell rightwards and downwards, one cell edit each, all in one undo step. Missing rows are added, and columns never are.
+  - Remplir vers le bas (Cmd+D, or the menu) writes the top cell's text into each selected cell below. A formula copies as it is, since it reads its own row's columns: `=qté * prix` works on every row.
+  - Delete empties the selected cells.
+
+**Field** (`::var`). As today: only the value token is written (4.10). The label and the name stay read-only in the pane, since a renamed field breaks every `$name` that reads it. A computed field is read-only and shows its value.
+
+**Graph.** Read-only. Its body is formulas in a raw format (4.12), and editing that in the pane would mean showing raw text there. The menu's Modifier dans l'éditeur moves the editor's cursor to the fence line.
+
+**Api box.** Read-only. Its body is an HTTP request with keys (4.13), and a wrong edit could send a key to another host. ↻ and the keys dialog stay as they are, plus Modifier dans l'éditeur.
+
+**Code block.** Its body maps character for character to the note, since nothing in a fence is parsed. So it is edited as plain monospaced text, and Tab writes 4 spaces. A typed line that would close the fence (a ```` ``` ```` run at least as long as the opener's) is refused. A block with the hint « composant Notee inconnu » is read-only, because it may belong to a newer version.
+
+**Attachment.** The menu gives Modifier la légende, which rewrites the alt text only, with `]` written as `\]`: `![Ticket](a7e2….pdf)` -> `![Reçu](a7e2….pdf)`. It also gives Supprimer, which removes the embed (the whole line when it is alone on it). The stored file stays on the device. The storage name is never edited.
+
+**Divider.** The menu gives Supprimer only, which removes the line.
+
+**Read-only by rule:** unknown lines, newer-version frames (the blocks inside one are still editable), red cards and the version banner. Section 6 and 8.4 keep them byte for byte, and the editor is where they get fixed. Every one of them has Modifier dans l'éditeur.
+
+**Copy anywhere.** Text in a read-only item can be selected and copied: a code block, an unknown line, a card's text.
+
+## Lots, in build order
+
+| lot | what | hours | who |
+|---|---|---|---|
+| 6a | Select and copy in read-only items, and the Modifier dans l'éditeur menu | 2 | Gemini |
+| 6b | One shared pane writer, and table cells | 5 | Opus |
+| 6c | Table rows and columns: menus, « + ligne », align | 5 | Gemini for the menus, Opus for the writers |
+| 6d | Table selection, copy, paste, fill down, clear | 4 | Gemini for selection and copy, Opus for paste and fill |
+| 6e | The shown-to-source map, and paragraphs | 8 | Opus |
+| 6f | Titles, list items, quotes, callouts, details titles, code bodies, the attachment and divider menus | 7 | Opus, with Gemini for the menus |
+
+The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a and the iPhone.
+
+- **6a.** It makes no writes, so it can start at once. Risk: a `SelectionContainer` inside a `LazyColumn` cannot select across items that are scrolled away, so selection stays inside one item.
+- **6b.** It moves `replaceVariableValueInCurrentNote` and `replaceTaskBoxInCurrentNote` onto one writer: find the block again, compare its text, apply one or more ranges in one `edit`, keep the cursor, and refuse a note that is too new. The cells use the ranges the parser already gives (`NoteeTableCell.start/end`).
+  - Risk: item keys are "the n-th of its kind". A write that adds a table before this one changes the key, and the cell loses the focus. The fix is the local state `NoteeVariable` already keeps while it has the focus.
+- **6c.** These are pure functions from text to ranges, so they are easy to test. Risk: rows without a leading `|`, short rows, and `\|` inside cells.
+- **6d.** Risk: paste parsing (tabs, line ends, Excel's quotes), and a long press that must not clash with scrolling on a phone.
+- **6e.** This is the biggest lot and the riskiest. Risks:
+  - **The parser.** The map must follow every inline construct, and the 3000-level depth tests must keep passing.
+  - **The IME.** French accents, dead keys on the Mac, and Gboard's or iOS's composing text: a re-render from the note must never reset a field while it composes. Writing only committed text (composition empty) and on focus loss avoids this.
+  - **Performance.** Each keystroke re-parses the whole note, as fields already do. Time it on a long note on the Pixel 6a.
+- **6f.** It reuses 6e's map. Risk: Enter and Backspace at item edges, and the focus moving to a new item whose key does not exist yet.
+
+## Questions for the owner
+
+1. **Typing in the laid-out look (as written here) or tap a block to see its raw text in the pane?** Recommendation: the laid-out look. Showing raw text in the pane would merge the two views, which you ruled out. The cost is lot 6e's map.
+2. **Renaming a `Table:` caption, a header or a field label in the pane?** The formulas that read the old name show #NOM?. Recommendation: allow captions and headers, write only what was typed, and show a one-line warning « 2 formules lisent encore prix ». Never rewrite the formulas automatically. Field labels and names stay editor-only.
+3. **Copying cells: shown values or their text (formulas)?** Recommendation: shown values, since that is what you see and what other apps can paste. Remplir vers le bas already copies formulas inside a table.
+4. **After a cell edit, should the raw table's `|` columns be re-aligned?** Recommendation: no. Only the cell changes, the raw view may look ragged, and Drive sees a one-cell change.
+5. **Formatting in the pane** (Cmd+B wraps the selection in `**`, Cmd+I in `*`)? Recommendation: later, as a 3 h lot after 6e. Until then typed stars are escaped (E7).
+6. **When the pane has the focus, where do the toolbar buttons insert?** Recommendation: after the block that has the focus, with the blank lines of principle 8, and at the editor's cursor otherwise, as today.
