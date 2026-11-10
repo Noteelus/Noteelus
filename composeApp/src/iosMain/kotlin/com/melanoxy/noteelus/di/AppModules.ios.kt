@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
+import com.melanoxy.noteelus.data.services.KeychainNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
 import com.melanoxy.noteelus.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.services.KtorApiFetcher
@@ -16,4 +18,5 @@ actual fun platformModule() = module {
     single<FileStorageManager> { FileStorageManagerImpl() }
     single<NoteSharer> { ShareSheetSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Darwin)) }
+    single<NoteeKeyStore> { KeychainNoteeKeyStore() }
 }

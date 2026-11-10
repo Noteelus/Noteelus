@@ -190,6 +190,7 @@
     <string name="composition_api_answer_unreadable">réponse illisible</string>
     <string name="composition_api_no_network">pas de réseau dans cette version</string>
     <string name="composition_api_no_answer">pas de réponse</string>
+    <string name="composition_api_http_error">l'api a répondu avec l'erreur %1$s</string>
     <string name="composition_api_answered">réponse reçue</string>
     <string name="composition_api_refresh">demander à nouveau</string>
     <string name="composition_api_enter_key">saisir la clé</string>

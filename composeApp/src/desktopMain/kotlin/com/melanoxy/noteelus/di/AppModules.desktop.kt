@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.data.services.KtorApiFetcher
 import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.java.Java
 import com.melanoxy.noteelus.data.services.noteeApiClient
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import org.koin.dsl.module
 
 actual fun platformModule() = module {
@@ -16,4 +18,5 @@ actual fun platformModule() = module {
     single<FileStorageManager> { FileStorageManagerImpl() }
     single<NoteSharer> { ClipboardSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
+    single<NoteeKeyStore> { desktopNoteeKeyStore() }
 }

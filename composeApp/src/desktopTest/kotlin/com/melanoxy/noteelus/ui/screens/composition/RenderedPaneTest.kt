@@ -695,11 +695,13 @@ class RenderedPaneTest {
         assertPaneShows(card)
 
         app.ui { app.renderedItems.filterIsInstance<CompositionItem.Error>().single().action!!.onClick() }
+        app.waitUntil("the keys are open") { app.compositionViewModel.compositionUiState.keysStateFlow.value != null }
         val dialog = app.compositionViewModel.compositionUiState.keysStateFlow.value!!
         assertEquals(listOf("github", "api.github.com", "true"), listOf(dialog.name, dialog.host, "${dialog.canKeepKeys}"))
         app.ui { dialog.onSave("GitHub", "API.github.com", "ghp_s3cret") }
 
         assertPaneShows("api gh api.github.com …")
+        app.waitUntil("the key is listed") { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys.isNotEmpty() }
         val kept = app.compositionViewModel.compositionUiState.keysStateFlow.value!!
         assertEquals(listOf(NoteeKeyInfo("github", "api.github.com")), kept.keys)
         assertFalse("ghp_s3cret" in "$kept ${app.renderedItems}")
@@ -710,9 +712,21 @@ class RenderedPaneTest {
         // The box of the api opens the keys again, to delete one
         app.ui { kept.onDismiss() }
         app.ui { app.renderedItems.filterIsInstance<CompositionItem.Api>().single().uiState.onKeys!!() }
+        app.waitUntil("the keys are open again") { app.compositionViewModel.compositionUiState.keysStateFlow.value != null }
         app.ui { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.onDelete("github") }
         assertPaneShows(card)
-        assertEquals(emptyList(), app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys)
+        app.waitUntil("the key is gone from the list") { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys.isEmpty() }
+    }
+
+    // An api that answers with an error says which
+    @Test
+    fun anApiThatAnswersAnErrorSaysWhich() = runBlocking {
+        app.apiFetcher.errors["a.com"] = 503
+        openNote("```api m\nGET https://a.com/\n```")
+
+        ask("m")
+
+        assertPaneShows("api m a.com composition_api_http_error")
     }
 
     // The engine of this version has no network: an api asked says so

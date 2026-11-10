@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.di
 
 import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
+import com.melanoxy.noteelus.data.services.AndroidNoteeKeyStore
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.FileStorageManagerImpl
 import com.melanoxy.noteelus.data.services.NoteSharer
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.ShareSheetSharer
 import com.melanoxy.noteelus.data.services.KtorApiFetcher
 import com.melanoxy.noteelus.notee.NoteeApiFetcher
@@ -18,4 +20,5 @@ actual fun platformModule(
     single<FileStorageManager> { FileStorageManagerImpl(androidContext()) }
     single<NoteSharer> { ShareSheetSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
+    single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
 }
