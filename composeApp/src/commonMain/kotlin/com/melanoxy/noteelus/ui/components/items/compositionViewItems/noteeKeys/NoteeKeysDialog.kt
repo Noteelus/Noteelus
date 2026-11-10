@@ -21,9 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_keys_close
@@ -53,6 +53,7 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
 
     AlertDialog(
         onDismissRequest = uiState.onDismiss,
+        containerColor = Notee.colors.cardBg,
         title = { Text(text = stringResource(Res.string.composition_keys_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -66,7 +67,7 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
                         Text(
                             modifier = Modifier.weight(1f),
                             text = stringResource(Res.string.composition_keys_sent_to, key.name, key.host),
-                            style = NoteeStyle().copy(color = RavenBlackColor, fontWeight = FontWeight.Normal)
+                            style = NoteeStyle().copy(color = Notee.colors.text, fontWeight = FontWeight.Normal)
                         )
                         TextButton(onClick = { uiState.onDelete(key.name) }) { Text(text = stringResource(Res.string.composition_keys_delete)) }
                     }
@@ -74,22 +75,25 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth().padding(top = MediumPadding),
                     value = name, onValueChange = { name = it.trim() }, singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_keys_name)) }
+                    label = { Text(text = stringResource(Res.string.composition_keys_name)) },
+                    colors = NoteeKeysTextFieldDefaults.colors()
                 )
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = host, onValueChange = { host = it.trim().lowercase() }, singleLine = true,
-                    label = { Text(text = stringResource(Res.string.composition_keys_host)) }
+                    label = { Text(text = stringResource(Res.string.composition_keys_host)) },
+                    colors = NoteeKeysTextFieldDefaults.colors()
                 )
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
                     value = secret, onValueChange = { secret = it }, singleLine = true,
                     label = { Text(text = stringResource(Res.string.composition_keys_key)) },
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    colors = NoteeKeysTextFieldDefaults.colors()
                 )
                 if (isNoteeKeyHost(host)) Text(text = stringResource(Res.string.composition_keys_only_to, host), style = hintStyle())
-                if (uiState.saveFailed) Text(text = stringResource(Res.string.composition_keys_save_failed), style = hintStyle().copy(color = PhoenixRedColor))
+                if (uiState.saveFailed) Text(text = stringResource(Res.string.composition_keys_save_failed), style = hintStyle().copy(color = Notee.colors.error))
             }
         },
         confirmButton = {
@@ -109,7 +113,7 @@ fun NoteeKeysDialog(uiState: NoteeKeysUiState) {
 
 @Composable
 private fun hintStyle() = NoteeStyle().copy(
-    color = RavenBlackColor.copy(alpha = 0.6f), fontSize = SmallTextSize, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal
+    color = Notee.colors.textFaded, fontSize = SmallTextSize, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal
 )
 
 // A key's name as {{name}} writes it: a letter or a _, then letters, digits and _
