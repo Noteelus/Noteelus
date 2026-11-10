@@ -13,8 +13,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
@@ -200,7 +205,29 @@ class CompositionViewModel(
     private fun styled(text: String) = noteeStyledText(text, colors = paneColors)
     private val noteeManager: NoteeManager by inject()
     private val fileStorageManager: FileStorageManager by inject()
+    private val fileOpener: FileOpener by inject()
+    private val soundPlayer: SoundPlayer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
+
+    // The file chips and the sound players of the pane
+    private val attachments = AttachmentActions(
+        scope = viewModelScope,
+        storage = { fileStorageManager },
+        opener = { fileOpener },
+        player = { soundPlayer },
+        say = { text -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(text)) },
+    )
+
+    // An attachment with what its chip or its player does
+    private fun withActions(item: CompositionItem): CompositionItem =
+        if (item !is CompositionItem.Attachment) item else item.copy(
+            uiState = item.uiState.copy(
+                playback = attachments.playback,
+                playsItself = item.uiState.files.all { attachments.playsItself(it.name) },
+                onOpen = attachments::open,
+                onPlayOrPause = attachments::playOrPause,
+            )
+        )
 
     // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
     private val codeParser by lazy { PrettifyParser() }
@@ -256,6 +283,10 @@ class CompositionViewModel(
 
     init {
         refreshKeys()
+        // A sound stops when its note is left
+        viewModelScope.launch {
+            noteEditorSession.editorStateFlow.map { it.bufferId }.distinctUntilChanged().drop(1).collect { attachments.stop() }
+        }
     }
 
     // Reads the list of the keys again, as when they may have changed outside the app
@@ -392,7 +423,7 @@ class CompositionViewModel(
                 } catch (e: Exception) {
                     null
                 }
-                if (parts != null) return@flatMap parts
+                if (parts != null) return@flatMap parts.map(::withActions)
             }
 
             listOfNotNull(compositionItemOrError(key = key, raw = raw) {
@@ -785,6 +816,10 @@ class CompositionViewModel(
                 textFieldValue
             }
         }
+    }
+
+    override fun onCleared() {
+        attachments.stop()
     }
 }
 

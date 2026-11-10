@@ -13,6 +13,10 @@ import com.melanoxy.noteelus.data.services.KtorApiFetcher
 import com.melanoxy.noteelus.notee.NoteeApiFetcher
 import io.ktor.client.engine.darwin.Darwin
 import com.melanoxy.noteelus.data.services.noteeApiClient
+import com.melanoxy.noteelus.data.services.AvSoundPlayer
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.QuickLookFileOpener
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import org.koin.dsl.module
 
 actual fun platformModule() = module {
@@ -22,4 +26,6 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Darwin)) }
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
     single<BackupFolder> { IosBackupFolder() }
+    single<FileOpener> { QuickLookFileOpener() }
+    single<SoundPlayer> { AvSoundPlayer() }
 }
