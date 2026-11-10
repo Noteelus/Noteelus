@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -740,6 +741,12 @@ class ConformanceTest {
             "${item.level}:${item.number ?: "-"}$box ${item.text.shown()}"
         } + "]"
         is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
+        // A gallery lists its files, a sound or a file its alt text and name. ⚠ after a file stands for a {…} it keeps and ignores
+        is CompositionItem.Attachment -> with(uiState) {
+            "Attachment($kind)[" + files.joinToString(" · ") {
+                (if (kind == NoteeAttachmentKind.Gallery) it.name else "'${it.alt}' ${it.name}") + (if (it.hasIgnoredAttributes) "⚠" else "")
+            } + "]"
+        }
         is CompositionItem.Banner -> "Banner[${getString(text)}]"
         is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"

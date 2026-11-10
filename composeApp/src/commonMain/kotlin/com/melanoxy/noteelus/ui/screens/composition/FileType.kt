@@ -9,9 +9,10 @@ enum class FileType {
 
     companion object {
 
-        fun fromExtension(extension: String): FileType = when (extension) {
-            "jpg", "jpeg", "png" -> PICTURE
-            "mp3", "wav" -> AUDIO
+        // The case of the extension does not matter: a phone writes .HEIC and .M4A
+        fun fromExtension(extension: String): FileType = when (extension.lowercase()) {
+            "jpg", "jpeg", "png", "heic", "webp", "gif" -> PICTURE
+            "mp3", "wav", "m4a", "aac" -> AUDIO
             else -> RAW
         }
 

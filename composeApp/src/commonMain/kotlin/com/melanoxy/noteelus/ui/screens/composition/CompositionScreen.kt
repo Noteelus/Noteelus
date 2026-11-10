@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.NoteeDetails
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivider.NoteeDivider
@@ -242,6 +243,11 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
             modifier = Modifier,
             code = item.code,
             hint = item.hint
+        )
+
+        is CompositionItem.Attachment -> NoteeAttachment(
+            modifier = Modifier,
+            uiState = item.uiState
         )
 
         is CompositionItem.Banner -> NoteeBanner(
