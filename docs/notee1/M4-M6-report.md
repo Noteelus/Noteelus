@@ -113,7 +113,21 @@ LC_ALL=C.UTF-8 LANG=C.UTF-8 xvfb-run -a ./gradlew --no-daemon --console=plain :c
   - Computing every cell of a table takes less than 5.5 times as long for 4 times the rows. Before aee3d5d it took 27 times as long, because a table was found by hashing all it holds.
   - `prix / sum(t.prix)` on every row computes the sum once.
   - Test 174 now times `${a` and `$a.` lines: 2.0 to 2.1 times as long for twice the length.
-- **Mutations, M5 and M6** were run by their agents: 9 for M5, all caught after one more test; M6's are in its report in the merge commit's history.
+- **Mutations, M5 and M6** were run by their agents.
+  - M5: 9 mutations, all caught after one more test (bars standing on 0).
+  - M6: 7 mutations, all caught after two more tests (a `{…}` that is no attributes, a text line between two galleries). Among them:
+    - FileType's case;
+    - the guard against `/`, `\`, `.` and `..` in a destination;
+    - the balancing of `(` in a destination;
+    - the ignored-attributes flag;
+    - a missing file ending a gallery.
+
+    Not mutated: the `catch (CancellationException)` the agent added when the item builder became suspend.
+
+## History that cannot be rewritten
+These commits are pushed; they are described here rather than amended.
+- The agents' commits use `feature:` where the others use `feat:`.
+- 44dfa61, on `notee-m2-m3`, ends with `Co-Authored-By: Claude <noreply@anthropic.com>`, without the model name the other commits carry.
 
 ## What I could not check
 - **Android and iOS were not built.** iOS cannot build on Linux, and no Android SDK is installed here.
