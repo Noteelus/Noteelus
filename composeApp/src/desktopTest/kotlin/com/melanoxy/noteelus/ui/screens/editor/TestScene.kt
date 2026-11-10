@@ -97,6 +97,12 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         clickAt(x, y)
     }
 
+    // Composes and draws one frame now, at the clock's time. What a state reached is read by the
+    // modifiers only once it is composed, and the next frame of the thread may come after an event
+    fun renderFrame() {
+        SwingUtilities.invokeAndWait { if (!isFrozen) scene.render(clockMillis * 1_000_000) }
+    }
+
     // A click in the middle of the first element that matches, where the user aims at it
     fun clickOn(matches: (SemanticsNode) -> Boolean) {
         val target = checkNotNull(boundsOf(matches)?.center) { "Nothing on the screen to click" }
