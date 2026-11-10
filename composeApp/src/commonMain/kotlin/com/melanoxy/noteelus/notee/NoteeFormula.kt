@@ -32,6 +32,10 @@ sealed interface NoteeData {
     // An empty cell or field: what is computed of it is empty, and it shows as nothing
     data object Empty : NoteeData
 
+    // The value of an api before its first answer on this device: what is computed of it waits too,
+    // and it shows « … »
+    data object Waiting : NoteeData
+
     // A chip in place of the value: what went wrong, and what it names
     data class Error(val problem: NoteeFormulaProblem, val args: List<String> = emptyList()) : NoteeData
 }
@@ -429,12 +433,12 @@ fun NoteeFormula.valueIn(names: NoteeNames): NoteeData {
                 stack += call(step.function, values, names)
             }
             NoteeStep.Negate -> stack += when (val value = pop()) {
-                is NoteeData.Error, NoteeData.Empty -> value
+                is NoteeData.Error, NoteeData.Empty, NoteeData.Waiting -> value
                 else -> numberOf(value)?.let { NoteeData.Number(-it) } ?: notANumber(value)
             }
             NoteeStep.Not -> stack += when (val value = pop()) {
                 is NoteeData.Bool -> NoteeData.Bool(!value.value)
-                is NoteeData.Error, NoteeData.Empty -> value
+                is NoteeData.Error, NoteeData.Empty, NoteeData.Waiting -> value
                 else -> NoteeData.Error(NoteeFormulaProblem.NotYesOrNo, listOf(argOf(value)))
             }
             is NoteeStep.Binary -> {
@@ -444,7 +448,7 @@ fun NoteeFormula.valueIn(names: NoteeNames): NoteeData {
             is NoteeStep.Decides -> {
                 val left = stack.last()
                 when {
-                    left is NoteeData.Error || left == NoteeData.Empty -> index = step.end - 1
+                    left is NoteeData.Error || left == NoteeData.Empty || left == NoteeData.Waiting -> index = step.end - 1
                     left !is NoteeData.Bool -> {
                         stack[stack.lastIndex] = NoteeData.Error(NoteeFormulaProblem.NotYesOrNo, listOf(argOf(left)))
                         index = step.end - 1
@@ -456,13 +460,13 @@ fun NoteeFormula.valueIn(names: NoteeNames): NoteeData {
             }
             NoteeStep.IsYesOrNo -> {
                 val right = stack.last()
-                if (right !is NoteeData.Bool && right !is NoteeData.Error && right != NoteeData.Empty) {
+                if (right !is NoteeData.Bool && right !is NoteeData.Error && right != NoteeData.Empty && right != NoteeData.Waiting) {
                     stack[stack.lastIndex] = NoteeData.Error(NoteeFormulaProblem.NotYesOrNo, listOf(argOf(right)))
                 }
             }
             is NoteeStep.If -> when (val test = pop()) {
                 is NoteeData.Bool -> if (!test.value) index = step.orElse - 1
-                is NoteeData.Error, NoteeData.Empty -> {
+                is NoteeData.Error, NoteeData.Empty, NoteeData.Waiting -> {
                     stack += test
                     index = step.end - 1
                 }
@@ -479,7 +483,7 @@ fun NoteeFormula.valueIn(names: NoteeNames): NoteeData {
 }
 
 private fun keyOf(value: NoteeData, key: String): NoteeData = when (value) {
-    is NoteeData.Error, NoteeData.Empty -> value
+    is NoteeData.Error, NoteeData.Empty, NoteeData.Waiting -> value
     is NoteeData.Record -> value.fieldOf(key) ?: NoteeData.Error(NoteeFormulaProblem.UnknownName, listOf(key))
     // .key on a list of objects is the list of that key, as a column is
     is NoteeData.Items -> NoteeData.Items(value.items.map { item -> (item as? NoteeData.Record)?.fieldOf(key) ?: NoteeData.Empty })
@@ -488,8 +492,8 @@ private fun keyOf(value: NoteeData, key: String): NoteeData = when (value) {
 
 // a[0] in a list, x["1h"] in an object
 private fun placeOf(value: NoteeData, place: NoteeData): NoteeData = when {
-    value is NoteeData.Error || value == NoteeData.Empty -> value
-    place is NoteeData.Error || place == NoteeData.Empty -> place
+    value is NoteeData.Error || value == NoteeData.Empty || value == NoteeData.Waiting -> value
+    place is NoteeData.Error || place == NoteeData.Empty || place == NoteeData.Waiting -> place
     value is NoteeData.Items && place is NoteeData.Number -> {
         val rank = place.value.toInt()
         value.items.getOrNull(rank).takeIf { rank.toDouble() == place.value }
@@ -525,12 +529,14 @@ internal fun argOf(value: NoteeData): String = when (value) {
     is NoteeData.Items -> "[…]"
     is NoteeData.Record -> "{…}"
     NoteeData.Empty -> ""
+    NoteeData.Waiting -> "…"
     is NoteeData.Error -> value.problem.code
 }
 
 private fun binary(operator: String, left: NoteeData, right: NoteeData): NoteeData {
     if (left is NoteeData.Error) return left
     if (right is NoteeData.Error) return right
+    if (left == NoteeData.Waiting || right == NoteeData.Waiting) return NoteeData.Waiting
     if (left == NoteeData.Empty || right == NoteeData.Empty) return NoteeData.Empty
     if (operator == "==" || operator == "!=") return NoteeData.Bool((operator == "==") == isSame(left, right))
     val a = numberOf(left) ?: return notANumber(left)
@@ -559,6 +565,7 @@ private fun isSame(left: NoteeData, right: NoteeData): Boolean = when {
 
 private fun call(function: NoteeFunction, values: List<NoteeData>, names: NoteeNames): NoteeData {
     values.firstOrNull { it is NoteeData.Error }?.let { return it }
+    values.firstOrNull { it == NoteeData.Waiting }?.let { return it }
     val value = values.first()
     return when (function) {
         NoteeFunction.Sum, NoteeFunction.Avg, NoteeFunction.Min, NoteeFunction.Max, NoteeFunction.Count -> {
@@ -603,7 +610,7 @@ private fun ofItems(function: NoteeFunction, items: List<NoteeData>): NoteeData 
     for (item in items) {
         when (item) {
             NoteeData.Empty -> continue
-            is NoteeData.Error -> return item
+            is NoteeData.Error, NoteeData.Waiting -> return item
             is NoteeData.Number -> numbers += item.value
             else -> if (function != NoteeFunction.Count) return notANumber(item)
         }

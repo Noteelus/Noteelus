@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
@@ -78,6 +79,12 @@ sealed class CompositionItem {
         val isOpen: Boolean,
         val onOpenChange: (Boolean) -> Unit,
         val items: List<CompositionItem>
+    ) : CompositionItem ()
+
+    // A ```api fence: its name, its host and its last answer, with ↻
+    data class Api(
+        override val key: String,
+        val uiState: NoteeApiUiState
     ) : CompositionItem ()
 
     // A ::: container of a newer version of Notee: the items inside it, in a frame named after it,

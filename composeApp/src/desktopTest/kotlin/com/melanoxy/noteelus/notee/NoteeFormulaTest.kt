@@ -29,6 +29,7 @@ class NoteeFormulaTest {
         is NoteeData.Items -> value.items.joinToString(", ", "[", "]") { shown(it) }
         is NoteeData.Record -> "{…}"
         NoteeData.Empty -> ""
+        NoteeData.Waiting -> "…"
         is NoteeData.Error -> "${value.problem.code} ${value.problem}${value.args}"
     }
 

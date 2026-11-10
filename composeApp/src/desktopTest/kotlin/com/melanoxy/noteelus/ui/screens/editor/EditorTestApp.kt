@@ -39,6 +39,11 @@ import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.navigation.NavigatorImpl
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.notee.NoteeApiFetch
+import com.melanoxy.noteelus.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.notee.NoteeApiRequest
+import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.notee.NoteeKeyVault
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +60,7 @@ import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingUtilities
 import kotlin.test.assertTrue
@@ -122,6 +128,18 @@ class ScriptedFilePicker : FilePicker {
 
 // Stands for the share sheet: keeps each text it is given. A test may pass the text on to the
 // Mac's clipboard, the real one, which then says « Copié »
+// An api the pane asks: never the network. It answers by host what a test gives it, nothing for any
+// other host, and keeps every request it was sent
+class RecordingApiFetcher : NoteeApiFetcher {
+    val requests = CopyOnWriteArrayList<NoteeApiRequest>()
+    val answers = ConcurrentHashMap<String, String>()
+
+    override suspend fun get(request: NoteeApiRequest): NoteeApiFetch {
+        requests += request
+        return answers[request.host]?.let { NoteeApiFetch.Answer(it) } ?: NoteeApiFetch.NoAnswer
+    }
+}
+
 class RecordingNoteSharer : NoteSharer {
 
     class SharedText(val subject: String, val text: String)
@@ -195,11 +213,15 @@ class EditorTestApp(
         }
     }
 
+    // What the apis of the pane answer, and the keys of this device: none until a test gives some
+    val apiFetcher = RecordingApiFetcher()
+    val keys = ConcurrentHashMap<String, NoteeKey>()
+
     private val viewModelStore = ViewModelStore()
     private val viewModels = ViewModelProvider.create(viewModelStore, viewModelFactory {
         initializer { EditorViewModel() }
         initializer { SharedComponentViewModel() }
-        initializer { CompositionViewModel(notePaneParser) }
+        initializer { CompositionViewModel(notePaneParser, apiFetcher = apiFetcher, keys = NoteeKeyVault { keys[it] }) }
     })
     val editorViewModel = viewModels[EditorViewModel::class]
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]

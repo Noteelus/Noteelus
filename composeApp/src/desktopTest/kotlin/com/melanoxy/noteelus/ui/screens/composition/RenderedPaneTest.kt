@@ -78,6 +78,7 @@ class RenderedPaneTest {
         when (item) {
             is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title.text}'"
             is CompositionItem.Quote -> "quote '${item.quote.text}'"
+            is CompositionItem.Api -> "api ${item.uiState.name} ${item.uiState.host} ${item.uiState.status}"
             is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
             is CompositionItem.Divider -> "divider"
             is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }

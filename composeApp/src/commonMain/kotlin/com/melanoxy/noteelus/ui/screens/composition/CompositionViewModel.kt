@@ -14,7 +14,19 @@ import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_VERSION
 import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeApiCard
+import com.melanoxy.noteelus.notee.NoteeApiFetch
+import com.melanoxy.noteelus.notee.NoteeApiFetcher
+import com.melanoxy.noteelus.notee.NoteeApiProblem
+import com.melanoxy.noteelus.notee.NoteeApiRequest
 import com.melanoxy.noteelus.notee.NoteeContainerProblem
+import com.melanoxy.noteelus.notee.NoteeJsonResult
+import com.melanoxy.noteelus.notee.NoteeKeyVault
+import com.melanoxy.noteelus.notee.NoteeNoNetwork
+import com.melanoxy.noteelus.notee.readNoteeApiRequest
+import com.melanoxy.noteelus.notee.readNoteeJson
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeField
@@ -82,7 +94,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -135,6 +149,19 @@ import noteelus.composeapp.generated.resources.composition_warning_column_withou
 import noteelus.composeapp.generated.resources.composition_warning_defined_twice
 import noteelus.composeapp.generated.resources.composition_warning_edit_ignored
 import noteelus.composeapp.generated.resources.composition_warning_not_in_options
+import noteelus.composeapp.generated.resources.composition_api_card_name_expected
+import noteelus.composeapp.generated.resources.composition_api_card_get_expected
+import noteelus.composeapp.generated.resources.composition_api_card_https_only
+import noteelus.composeapp.generated.resources.composition_api_card_header_expected
+import noteelus.composeapp.generated.resources.composition_api_card_control_in_header
+import noteelus.composeapp.generated.resources.composition_api_card_no_value
+import noteelus.composeapp.generated.resources.composition_api_card_key_for_another_host
+import noteelus.composeapp.generated.resources.composition_api_card_key_missing
+import noteelus.composeapp.generated.resources.composition_api_answer_too_deep
+import noteelus.composeapp.generated.resources.composition_api_answer_too_large
+import noteelus.composeapp.generated.resources.composition_api_answer_unreadable
+import noteelus.composeapp.generated.resources.composition_api_no_network
+import noteelus.composeapp.generated.resources.composition_api_no_answer
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
@@ -142,7 +169,11 @@ import org.koin.core.component.inject
 
 class CompositionViewModel(
     // How a note is read into its parts, for a test to slow it down
-    private val parseNote: (String) -> List<NoteeBlock> = ::parseNoteeBlocks
+    private val parseNote: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+    // How an api is asked: this version has no network, a test gives its own
+    private val apiFetcher: NoteeApiFetcher = NoteeNoNetwork,
+    // The keys of this device: this version keeps none, a test gives its own
+    private val keys: NoteeKeyVault = NoteeKeyVault { null },
 ) : ViewModel(), KoinComponent {
 
     // ---- DI ----
@@ -196,15 +227,19 @@ class CompositionViewModel(
     // among the sections of that note. Kept on this device only, never written into the note
     private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
+    // The last answer of each api on this device, by note and name, kept while the app runs
+    private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
+            .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
-            .mapLatest { (editorState, sections) ->
+            .mapLatest { (editorState, sections, answers) ->
                 val words = noteeValueWords()
                 withContext(Dispatchers.Default) {
                     compositionItemsOf(
@@ -213,6 +248,7 @@ class CompositionViewModel(
                         note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
                         text = editorState.textFieldValue.text,
                         sections = sections,
+                        answers = answers,
                         words = words
                     )
                 }
@@ -244,11 +280,12 @@ class CompositionViewModel(
     // line, the rest of the note as usual. sections holds the :::details sections opened or closed
     // on this device, by note and rank. The values of the note are computed once, before its items
     private suspend fun compositionItemsOf(
-        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, words: NoteeValueWords
+        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
+        words: NoteeValueWords
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
-        val shown = NoteeShownValues(noteeValuesOf(blocks), words)
+        val shown = NoteeShownValues(noteeValuesOf(blocks) { name -> answers[apiKeyOf(note, name)]?.data }, words)
         // A part of the note with its styles, its $name and ${formula} shown as their values
         fun styled(part: String) = noteeStyledText(part, shown::of)
 
@@ -311,8 +348,10 @@ class CompositionViewModel(
                         key = key, raw = raw, reason = problemTextOf(block.problem), reasonArgs = block.args
                     )
 
-                    // A ```graph fence is a graph, any other a code block
-                    is NoteeBlock.Code -> noteeGraphKindOf(block.language)?.let { kind ->
+                    // A ```api fence is an api, a ```graph fence a graph, any other a code block
+                    is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
+                        apiItemOf(key = key, raw = raw, block = block, note = note, shown = shown, answers = answers)
+                    } else noteeGraphKindOf(block.language)?.let { kind ->
                         CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block, shown))
                     } ?: CompositionItem.Code(
                         key = key, language = block.language, code = coloredCode(block.language, block.code),
@@ -417,6 +456,49 @@ class CompositionViewModel(
                     ?: NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args)
             }
         )
+    }
+
+    // An api: the box of its name and host, with ↻, or the card that says why it asks for nothing.
+    // Its request is read again with the values of the note at each parse
+    private fun apiItemOf(
+        key: String, raw: String, block: NoteeBlock.Code, note: String, shown: NoteeShownValues, answers: Map<String, NoteeApiAnswer>,
+    ): CompositionItem = when (val request = readNoteeApiRequest(block.title, block.code, shown.values::valueOfFormula, keys)) {
+        is NoteeApiCard -> CompositionItem.Error(key = key, raw = raw, reason = apiCardTextOf(request.problem), reasonArgs = request.args)
+        is NoteeApiRequest -> {
+            val answer = answers[apiKeyOf(note, request.name)]
+            CompositionItem.Api(
+                key = key, uiState = NoteeApiUiState(
+                    name = request.name,
+                    host = request.host,
+                    status = when {
+                        answer == null -> NoteeApiStatus.Waiting
+                        answer.problem != null -> NoteeApiStatus.Failed(answer.problem)
+                        else -> NoteeApiStatus.Answered
+                    },
+                    onRefresh = { ask(note, request) }
+                )
+            )
+        }
+    }
+
+    // Asks the api off the main thread, 10 s at most, and keeps its answer for this note: the pane
+    // then shows the values it gives. An answer that gives none keeps the values of the last one
+    private fun ask(note: String, request: NoteeApiRequest) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val fetch = withTimeoutOrNull(10_000) { apiFetcher.get(request) } ?: NoteeApiFetch.NoAnswer
+            val read = when (fetch) {
+                is NoteeApiFetch.Answer -> when (val json = readNoteeJson(fetch.text)) {
+                    is NoteeJsonResult.Value -> NoteeApiAnswer(json.data, null)
+                    NoteeJsonResult.TooDeep -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_deep)
+                    NoteeJsonResult.TooLarge -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_large)
+                    NoteeJsonResult.Unreadable -> NoteeApiAnswer(null, Res.string.composition_api_answer_unreadable)
+                }
+                NoteeApiFetch.NoNetwork -> NoteeApiAnswer(null, Res.string.composition_api_no_network)
+                NoteeApiFetch.NoAnswer -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
+            }
+            val key = apiKeyOf(note, request.name)
+            apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem)) }
+        }
     }
 
     // A table: its caption, its header without the {settings} that may end a cell of it, and its
@@ -622,6 +704,24 @@ private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when
     NoteeDirectiveProblem.NoField -> Res.string.composition_error_field_without_value
 }
 
+// The last answer of an api: the value it gives, and why it gives none when it does not
+internal class NoteeApiAnswer(val data: NoteeData?, val problem: StringResource?)
+
+// An api by its note and its name, in any case
+private fun apiKeyOf(note: String, name: String) = "$note:${name.lowercase()}"
+
+// What the card of an api fence that asks for nothing says
+private fun apiCardTextOf(problem: NoteeApiProblem): StringResource = when (problem) {
+    NoteeApiProblem.NameExpected -> Res.string.composition_api_card_name_expected
+    NoteeApiProblem.GetExpected -> Res.string.composition_api_card_get_expected
+    NoteeApiProblem.HttpsOnly -> Res.string.composition_api_card_https_only
+    NoteeApiProblem.HeaderExpected -> Res.string.composition_api_card_header_expected
+    NoteeApiProblem.ControlInHeader -> Res.string.composition_api_card_control_in_header
+    NoteeApiProblem.NoValue -> Res.string.composition_api_card_no_value
+    NoteeApiProblem.KeyForAnotherHost -> Res.string.composition_api_card_key_for_another_host
+    NoteeApiProblem.KeyMissing -> Res.string.composition_api_card_key_missing
+}
+
 // The words the values of a note are shown with, in the language of the device: yes and no, and
 // the text of each chip, as « %1$s ? » for #NOM?
 internal class NoteeValueWords(
@@ -672,6 +772,7 @@ internal class NoteeShownValues(val values: NoteeNoteValues, private val words: 
         is NoteeData.Items -> value.items.joinToString("; ", "[", "]") { textOf(it) }
         is NoteeData.Record -> "{…}"
         NoteeData.Empty -> ""
+        NoteeData.Waiting -> "…"
         is NoteeData.Error -> chipOf(value)
     }
 
@@ -698,7 +799,7 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
     NoteeGraphChipKind.UnclosedList -> Res.string.composition_graph_chip_unclosed_list
     NoteeGraphChipKind.NotANumber -> Res.string.composition_graph_chip_not_a_number
     NoteeGraphChipKind.ListExpected -> Res.string.composition_graph_chip_list_expected
-    NoteeGraphChipKind.Formula -> Res.string.composition_graph_chip_formula
+    NoteeGraphChipKind.Formula, NoteeGraphChipKind.Waiting -> Res.string.composition_graph_chip_formula
     NoteeGraphChipKind.DifferentLengths -> Res.string.composition_graph_chip_different_lengths
     NoteeGraphChipKind.SecondXLine -> Res.string.composition_graph_chip_second_x_line
     NoteeGraphChipKind.OtherLine -> Res.string.composition_graph_chip_other_line
