@@ -127,7 +127,12 @@ sealed class CompositionItem {
         override val key: String,
         val raw: String,
         val reason: StringResource,
-        val reasonArgs: List<String> = emptyList()
+        val reasonArgs: List<String> = emptyList(),
+        // What can be done about it, as entering the key a note asks for
+        val action: CompositionAction? = null,
     ) : CompositionItem ()
 
 }
+
+// A button under a card: its words, and what a tap on it does
+data class CompositionAction(val label: StringResource, val onClick: () -> Unit)

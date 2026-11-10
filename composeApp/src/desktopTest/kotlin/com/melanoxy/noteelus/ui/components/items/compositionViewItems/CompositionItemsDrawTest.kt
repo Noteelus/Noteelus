@@ -40,7 +40,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
@@ -62,6 +64,10 @@ import noteelus.composeapp.generated.resources.composition_api_answered
 import noteelus.composeapp.generated.resources.composition_api_no_network
 import noteelus.composeapp.generated.resources.composition_api_refresh
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
+import noteelus.composeapp.generated.resources.composition_keys_delete
+import noteelus.composeapp.generated.resources.composition_keys_only_to
+import noteelus.composeapp.generated.resources.composition_keys_sent_to
+import noteelus.composeapp.generated.resources.composition_keys_unavailable
 import noteelus.composeapp.generated.resources.composition_callout_tip
 import noteelus.composeapp.generated.resources.composition_details_title
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -717,6 +723,47 @@ class CompositionItemsDrawTest {
         }
 
         assertEquals(listOf(true, false), asked)
+    }
+
+    // The dialog of the keys lists each name and the one host it goes to, never a secret, and a tap
+    // deletes one. A device without a store for keys says so, with nothing to fill in
+    @Test
+    fun theKeysOfTheDeviceAreDrawnWithTheirHostsOnly() {
+        val deleted = mutableListOf<String>()
+        fun keysOf(canKeepKeys: Boolean) = CompositionUiState(
+            windowControlButtonsStateFlow = MutableStateFlow(emptyList()),
+            compositionItemListStateFlow = MutableStateFlow(emptyList()),
+            isFullScreenStateFlow = MutableStateFlow(false),
+            onLeaveFullScreen = {},
+            keysStateFlow = MutableStateFlow(
+                NoteeKeysUiState(
+                    canKeepKeys = canKeepKeys, keys = listOf(NoteeKeyInfo("github", "api.github.com")), name = "gitlab", host = "gitlab.com",
+                    onSave = { _, _, _ -> }, onDelete = { deleted += it }, onDismiss = {}
+                )
+            )
+        )
+        val (sentTo, onlyTo, delete, unavailable) = runBlocking {
+            listOf(
+                getString(Res.string.composition_keys_sent_to, "github", "api.github.com"), getString(Res.string.composition_keys_only_to, "gitlab.com"),
+                getString(Res.string.composition_keys_delete), getString(Res.string.composition_keys_unavailable),
+            )
+        }
+
+        val texts = assertDraws("the keys", inspect = { scene, _ ->
+            val button = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == delete }
+            val tap = button.boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Move, tap)
+            scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+            scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
+            scene.render()
+        }) { CompositionScreen(compositionUiState = keysOf(canKeepKeys = true)) }
+        val withoutAStore = assertDraws("no store for keys") { CompositionScreen(compositionUiState = keysOf(canKeepKeys = false)) }
+
+        // The form is filled in for gitlab, and says where its key will go
+        assertTrue(sentTo in texts && onlyTo in texts, "$texts")
+        assertEquals(listOf("github"), deleted)
+        assertTrue(unavailable in withoutAStore && sentTo !in withoutAStore, "$withoutAStore")
     }
 
     // An api shows its name, its host and its status, and a tap on ↻ asks it again
