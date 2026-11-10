@@ -102,23 +102,23 @@ private class NoteeJsonReader(private val s: String) {
                     when (c) {
                         ',' -> value = null
                         ']' -> {
-                            lists.removeLast()
-                            objects.removeLast()
+                            lists.removeAt(lists.lastIndex)
+                            objects.removeAt(objects.lastIndex)
                             value = NoteeData.Items(list)
                         }
                         else -> return null
                     }
                 } else {
                     val fields = objects.last()!!
-                    fields[keys.removeLast()] = value
+                    fields[keys.removeAt(keys.lastIndex)] = value
                     when (c) {
                         ',' -> {
                             if (!readKey()) return null
                             value = null
                         }
                         '}' -> {
-                            lists.removeLast()
-                            objects.removeLast()
+                            lists.removeAt(lists.lastIndex)
+                            objects.removeAt(objects.lastIndex)
                             value = NoteeData.Record(fields, ignoresCase = false)
                         }
                         else -> return null

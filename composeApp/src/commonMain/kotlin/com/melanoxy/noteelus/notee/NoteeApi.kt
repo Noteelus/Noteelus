@@ -177,7 +177,9 @@ private fun percentEncoded(text: String): String = buildString {
 }
 
 // How the app asks an api for its answer: one GET of request.url with its headers, 10 s at most.
-// An engine must not follow a redirect to another host with these headers, which can hold a key.
+// An engine connects to request.host and to no other: it refuses a url its own reading gives
+// another host, never follows a redirect to another host with these headers, which can hold a key,
+// and stops reading the answer past 1 MB.
 // This version has no engine: the one of the app answers that it has no network, so no request
 // leaves the device. A test gives its own
 interface NoteeApiFetcher {

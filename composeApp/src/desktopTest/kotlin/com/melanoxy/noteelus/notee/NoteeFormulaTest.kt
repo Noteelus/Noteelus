@@ -156,6 +156,18 @@ class NoteeFormulaTest {
         )
     }
 
+    // What reads an api not answered yet waits for it too, whatever reads it
+    @Test
+    fun aValueThatWaitsMakesWhatReadsItWait() {
+        val names = Names(mapOf("w" to NoteeData.Waiting, "fait" to NoteeData.Bool(true)))
+
+        assertEquals(
+            List(10) { "…" },
+            listOf("w + 1", "-w", "not w", "w and fait", "fait and w", "if(w, 1, 2)", "sum([w, 1])", "round(w)", "w.x", "w[0]").map { shown(it, names) }
+        )
+        assertEquals("1", shown("if(fait, 1, w)", names))
+    }
+
     // 4.7: whole, all decimals from 3 to 6, otherwise 2, and n for round(x, n)
     @Test
     fun aComputedNumberShowsWithADecimalComma() {

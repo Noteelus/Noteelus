@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -78,7 +79,11 @@ class RenderedPaneTest {
         when (item) {
             is CompositionItem.Title -> "title ${item.uiState.size} '${item.uiState.title.text}'"
             is CompositionItem.Quote -> "quote '${item.quote.text}'"
-            is CompositionItem.Api -> "api ${item.uiState.name} ${item.uiState.host} ${item.uiState.status}"
+            is CompositionItem.Api -> "api ${item.uiState.name} ${item.uiState.host} " + when (val status = item.uiState.status) {
+                NoteeApiStatus.Waiting -> "…"
+                NoteeApiStatus.Answered -> "ok"
+                is NoteeApiStatus.Failed -> status.text.key
+            }
             is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
             is CompositionItem.Divider -> "divider"
             is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
@@ -635,6 +640,57 @@ class RenderedPaneTest {
         assertPaneShows("table ? '€' ⚠composition_warning_table_without_name[€] [[a None]]")
         assertEquals("€ gives the table no name", reasonIn(Locale.ENGLISH, Res.string.composition_warning_table_without_name, listOf("€")))
         assertEquals("€ ne donne pas de nom au tableau", reasonIn(Locale.FRANCE, Res.string.composition_warning_table_without_name, listOf("€")))
+    }
+
+    // ---- APIS ----
+
+    private fun ask(name: String) = app.ui {
+        app.renderedItems.filterIsInstance<CompositionItem.Api>().single { it.uiState.name == name }.uiState.onRefresh()
+    }
+
+    // A name already defined names nothing: an api of that name is a card, with no ↻, and asks nothing
+    @Test
+    fun anApiOfANameAlreadyDefinedIsACard() = runBlocking {
+        val text = "::var{meteo=1}\n```api meteo\nGET https://a.com/\n```\n```api x\nGET https://b.com/\n```\n```api X\nGET https://c.com/\n```"
+        openNote(text)
+
+        assertPaneShows(
+            "variable edit-num 'meteo' meteo=1",
+            "error '```api meteo\nGET https://a.com/\n```' composition_warning_defined_twice[meteo]",
+            "api x b.com …",
+            "error '```api X\nGET https://c.com/\n```' composition_warning_defined_twice[X]",
+        )
+    }
+
+    // An answer that gives no value keeps the values of the last one; another note has answers of its own
+    @Test
+    fun anApiKeepsItsLastValuesForItsOwnNote() = runBlocking {
+        val text = "```api m\nGET https://a.com/\n```\n\nv = \$m.v"
+        val (folder, notes) = app.folder("Folder", "A" to text, "B" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        assertPaneShows("api m a.com …", "text 'v = …'")
+
+        app.apiFetcher.answers["a.com"] = "{\"v\": 1}"
+        ask("m")
+        assertPaneShows("api m a.com ok", "text 'v = 1'")
+        app.apiFetcher.answers["a.com"] = "pas du JSON"
+        ask("m")
+        assertPaneShows("api m a.com composition_api_answer_unreadable", "text 'v = 1'")
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        assertPaneShows("api m a.com …", "text 'v = …'")
+    }
+
+    // The engine of this version has no network: an api asked says so
+    @Test
+    fun anApiAskedWithoutNetworkSaysSo() = runBlocking {
+        app.apiFetcher.offline += "a.com"
+        openNote("```api m\nGET https://a.com/\n```")
+
+        ask("m")
+
+        assertPaneShows("api m a.com composition_api_no_network")
     }
 
     // A Table: line that names what a field already names says so, and names nothing

@@ -133,9 +133,12 @@ class ScriptedFilePicker : FilePicker {
 class RecordingApiFetcher : NoteeApiFetcher {
     val requests = CopyOnWriteArrayList<NoteeApiRequest>()
     val answers = ConcurrentHashMap<String, String>()
+    // The hosts this fake device has no network for
+    val offline: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     override suspend fun get(request: NoteeApiRequest): NoteeApiFetch {
         requests += request
+        if (request.host in offline) return NoteeApiFetch.NoNetwork
         return answers[request.host]?.let { NoteeApiFetch.Answer(it) } ?: NoteeApiFetch.NoAnswer
     }
 }

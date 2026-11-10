@@ -148,7 +148,7 @@ private class FormulaReader(private val tokens: List<Token>) {
         if (token.kind == Token.Kind.End) stop(NoteeFormulaProblem.NeverClosed, opener)
         if (!isSymbol(symbol)) stop(NoteeFormulaProblem.Unreadable, token.text)
         at++
-        openers.removeLast()
+        openers.removeAt(openers.lastIndex)
     }
 
     private fun open(opener: String) {
@@ -299,7 +299,7 @@ private class FormulaReader(private val tokens: List<Token>) {
     private fun listedUntil(closing: String, opener: String): Int {
         if (isSymbol(closing)) {
             at++
-            openers.removeLast()
+            openers.removeAt(openers.lastIndex)
             return 0
         }
         var size = 0

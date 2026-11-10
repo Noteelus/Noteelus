@@ -463,6 +463,9 @@ class CompositionViewModel(
     private fun apiItemOf(
         key: String, raw: String, block: NoteeBlock.Code, note: String, shown: NoteeShownValues, answers: Map<String, NoteeApiAnswer>,
     ): CompositionItem = when (val request = readNoteeApiRequest(block.title, block.code, shown.values::valueOfFormula, keys)) {
+        // A name already defined names nothing: this api would answer for another's name
+        is NoteeApiRequest if block.start in shown.values.definedTwice ->
+            CompositionItem.Error(key = key, raw = raw, reason = Res.string.composition_warning_defined_twice, reasonArgs = listOf(request.name))
         is NoteeApiCard -> CompositionItem.Error(key = key, raw = raw, reason = apiCardTextOf(request.problem), reasonArgs = request.args)
         is NoteeApiRequest -> {
             val answer = answers[apiKeyOf(note, request.name)]

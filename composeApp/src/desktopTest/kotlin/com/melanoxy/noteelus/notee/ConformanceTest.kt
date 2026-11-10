@@ -852,8 +852,13 @@ class ConformanceTest {
     }
 
     // A note read as the pane reads it: its parts, then the marks of each
+    // The blocks, the values of the note, then the text of each block with its values
     private fun readAsThePaneDoes(note: String) {
-        parseNoteeBlocks(note).forEach { block -> parseNoteeInline(note.substring(block.start, block.end)) }
+        val blocks = parseNoteeBlocks(note)
+        val values = noteeValuesOf(blocks)
+        blocks.forEach { block ->
+            parseNoteeInline(note.substring(block.start, block.end)) { source -> NoteeShownValue(argOf(values.valueOfFormula(source)), isChip = false) }
+        }
     }
 
     // Each pattern repeated count times, then times as many times: the second takes less than under
