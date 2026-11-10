@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.notee.NoteeKey
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -7,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -36,6 +38,25 @@ class DesktopNoteeKeyStoreTest {
     fun windowsAndTheOthersKeepNoKey() {
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("Windows 11", hasSecretTool = true))
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("FreeBSD", hasSecretTool = true))
+    }
+
+    // Off a Mac the frameworks cannot be loaded: the store of a Mac still throws nothing
+    @Test
+    fun theKeychainStoreThrowsNothingWhenTheFrameworksCannotBeLoaded() {
+        if (System.getProperty("os.name").lowercase().contains("mac")) return
+        val store = MacKeychainNoteeKeyStore()
+        repeat(2) { // the second time, the Keychain object has failed to start
+            assertNull(store.keyOf("github"))
+            assertEquals(emptyList(), store.keys())
+            assertFalse(store.save("github", NoteeKey("api.github.com", "ghp_secret")))
+            store.delete("github")
+        }
+    }
+
+    @Test
+    fun noKeyStoreKeepsNoKey() {
+        assertFalse(NoNoteeKeyStore.save("github", NoteeKey("api.github.com", "s")))
+        assertNull(NoNoteeKeyStore.keyOf("github"))
     }
 
     @Test
