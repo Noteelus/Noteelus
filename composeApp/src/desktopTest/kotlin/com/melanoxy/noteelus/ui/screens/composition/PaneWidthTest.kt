@@ -14,12 +14,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.theme.BigTitleTextSize
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.math.roundToInt
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // The rendered pane at narrow, medium and wide widths: titles shrink only when they would wrap past
@@ -139,6 +141,33 @@ class PaneWidthTest {
                         "At $width dp graph '$graphTitle' draws at the pane's outer right pixel"
                     )
                 }
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    // The reference title fits on two lines at its own size, so these 22-character titles make the pane shrink them
+    @Test
+    fun aLongTitleShrinksToTwoLinesInANarrowPaneOnly() = runBlocking {
+        val titles = listOf("# Réunion hebdomadaire 1", "## Réunion hebdomadaire 2", "### Réunion hebdomadaire 3")
+        openNote(titles.joinToString("\n"))
+
+        listOf(280, 800).forEach { width ->
+            val scene = ImageComposeScene(width = width, height = 1_000, density = Density(1f)) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+            try {
+                scene.render()
+                val layouts = titles.map { textLayoutOf(textNode(scene, it.substringAfter(" "))) }
+                layouts.forEachIndexed { i, layout ->
+                    assertTrue(layout.lineCount <= 2, "At $width dp title ${i + 1} takes ${layout.lineCount} lines")
+                }
+                val firstSize = layouts.first().layoutInput.style.fontSize
+                if (width == 280) assertTrue(firstSize < BigTitleTextSize, "At 280 dp the first title stays at $firstSize")
+                else assertEquals(BigTitleTextSize, firstSize, "At 800 dp the first title is not at its own size")
             } finally {
                 scene.close()
             }
