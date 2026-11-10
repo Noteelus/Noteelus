@@ -30,6 +30,7 @@ import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
 import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -57,6 +58,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -119,6 +121,7 @@ import noteelus.composeapp.generated.resources.dialog_box_title_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
 import noteelus.composeapp.generated.resources.dialog_box_title_edit_explorer_element_name
 import noteelus.composeapp.generated.resources.explorer_tool_collapse_all
+import noteelus.composeapp.generated.resources.explorer_copy_suffix
 import noteelus.composeapp.generated.resources.explorer_tool_copy
 import noteelus.composeapp.generated.resources.explorer_tool_cut
 import noteelus.composeapp.generated.resources.explorer_tool_delete
@@ -144,6 +147,9 @@ import noteelus.composeapp.generated.resources.snackbar_note_copied
 import noteelus.composeapp.generated.resources.snackbar_note_downloaded
 import noteelus.composeapp.generated.resources.snackbar_note_empty
 import noteelus.composeapp.generated.resources.snackbar_notes_imported
+import noteelus.composeapp.generated.resources.snackbar_paste_already_there
+import noteelus.composeapp.generated.resources.snackbar_paste_nothing_copied
+import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -247,6 +253,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val explorerElementSelectedMutableStateFlow = MutableStateFlow<ExplorerElement?>(null)
     private val explorerElementSelectedStateFlow =
         explorerElementSelectedMutableStateFlow.asStateFlow()
+
+    private val explorerClipboardMutableStateFlow = MutableStateFlow<ExplorerClipboard?>(null)
+    val explorerClipboardStateFlow = explorerClipboardMutableStateFlow.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val explorerElementsStateFlow = combine(
@@ -384,6 +393,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             explorerEventSharedFlow = explorerEventSharedFlow,
             explorerElementsStateFlow = explorerElementsStateFlow,
             favouritesOnlyStateFlow = favouritesOnlyStateFlow,
+            explorerClipboardStateFlow = explorerClipboardStateFlow,
             isSettingsOpenStateFlow = isSettingsOpenStateFlow,
             onCloseSettings = ::closeSettings,
             onToggleFavouritesOnly = {
@@ -514,9 +524,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 emitExplorerEvent(ExplorerEvent.CollapseAllExplorerItems)
             }
 
-            ActionBarAction.CopyExplorerSelectedItem -> showComingSoon()
-            ActionBarAction.CutExplorerSelectedItem -> showComingSoon()
-            ActionBarAction.PasteExplorerSelectedItem -> showComingSoon()
+            ActionBarAction.CopyExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = false)
+            ActionBarAction.CutExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = true)
+            ActionBarAction.PasteExplorerSelectedItem -> pasteExplorerItem()
             ActionBarAction.MoveExplorerSelectedItemUp -> moveSelectedExplorerItem(MoveDirection.Up)
             ActionBarAction.MoveExplorerSelectedItemDown -> moveSelectedExplorerItem(MoveDirection.Down)
             ActionBarAction.DeleteExplorerSelectedItem -> {
@@ -784,6 +794,50 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         } catch (e: Throwable) { // gone since it was picked, not UTF-8, too big for memory
             null
         }
+    }
+
+    // Copier and Couper. A new one takes the place of the one before, so a cut row stops fading
+    private fun rememberSelectedExplorerItem(isCut: Boolean) {
+        val selected = explorerElementSelectedStateFlow.value
+        if (selected == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
+            return
+        }
+        explorerClipboardMutableStateFlow.value = ExplorerClipboard(selected, isCut)
+    }
+
+    // Coller: a note goes into the selected folder, or the folder of the selected note. A folder
+    // needs no target, folders do not go into folders. A copy can be pasted again; a cut is pasted
+    // once, as is something deleted since
+    private fun pasteExplorerItem() {
+        val clipboard = explorerClipboardMutableStateFlow.value
+        if (clipboard == null) return showSnackbar(Res.string.snackbar_paste_nothing_copied)
+        val copied = clipboard.element
+        val targetFolderId = explorerElementSelectedStateFlow.value?.folderEntity?.id
+        if (copied !is FolderElement && targetFolderId == null) {
+            return showSnackbar(Res.string.snackbar_no_item_selected_in_explorer)
+        }
+        viewModelScope.launch {
+            val copySuffix = getString(Res.string.explorer_copy_suffix)
+            val outcome = when {
+                copied is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix)
+                targetFolderId != null -> noteRepository.pasteNote(copied.id, targetFolderId, clipboard.isCut, copySuffix)
+                else -> return@launch // said above
+            }
+            val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone)
+            // Unless Copier or Couper changed it in the meantime
+            if (isUsedUp) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
+            when (outcome) {
+                PasteOutcome.Pasted -> Unit
+                PasteOutcome.AlreadyThere -> showSnackbar(Res.string.snackbar_paste_already_there)
+                PasteOutcome.SourceGone -> showSnackbar(Res.string.snackbar_paste_source_gone)
+                PasteOutcome.TargetGone -> showSnackbar(Res.string.snackbar_no_folder_selected)
+            }
+        }
+    }
+
+    private fun showSnackbar(message: StringResource) {
+        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(message))
     }
 
     private fun moveSelectedExplorerItem(direction: MoveDirection) {

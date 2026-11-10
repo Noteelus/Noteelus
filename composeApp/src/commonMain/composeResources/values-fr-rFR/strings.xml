@@ -102,6 +102,9 @@
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
     <string name="snackbar_coming_soon">Bientôt disponible</string>
+    <string name="snackbar_paste_nothing_copied">Copiez ou coupez d'abord une note ou un dossier</string>
+    <string name="snackbar_paste_already_there">Il y est déjà : rien n'a bougé</string>
+    <string name="snackbar_paste_source_gone">Ce qui a été copié n'est plus là</string>
     <string name="snackbar_toolbar_newer_version">Cette note utilise une version plus récente de Noteelus : la barre d'outils la laisse telle quelle</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>
@@ -235,6 +238,7 @@
     <string name="explorer_tool_show_open_note">Montrer la note ouverte</string>
     <string name="explorer_tool_expand_all">Tout déplier</string>
     <string name="explorer_tool_collapse_all">Tout replier</string>
+    <string name="explorer_copy_suffix">(copie)</string>
 
 <!-- EXPLORER SORT -->
     <string name="explorer_sort_by_name">Nom</string>

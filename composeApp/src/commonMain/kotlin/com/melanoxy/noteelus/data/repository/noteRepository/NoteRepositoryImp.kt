@@ -15,6 +15,7 @@ import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipEntriesOfAllFolders
@@ -77,6 +78,30 @@ class NoteRepositoryImp(
 
     override suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
         return explorerOrderDao.moveNote(noteId, direction)
+    }
+
+
+    // ---- COLLER ----
+
+    override suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
+        return noteEditorSession.afterSavingTheOpenNote {
+            if (isCut) {
+                explorerOrderDao.moveNoteTo(noteId, folderId, Clock.System.now()).also {
+                    if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, folderId)
+                }
+            } else {
+                explorerOrderDao.copyNote(noteId, folderId, copySuffix, Clock.System.now())
+            }
+        }
+    }
+
+    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
+        return noteEditorSession.afterSavingTheOpenNote {
+            when {
+                isCut -> if (explorerOrderDao.liveFolder(folderId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
+                else -> explorerOrderDao.copyFolder(folderId, copySuffix, Clock.System.now())
+            }
+        }
     }
 
 

@@ -109,6 +109,9 @@
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
     <string name="snackbar_join_file_failed">A file could not be added</string>
     <string name="snackbar_coming_soon">Coming soon</string>
+    <string name="snackbar_paste_nothing_copied">Copy or cut a note or a folder first</string>
+    <string name="snackbar_paste_already_there">It is already there: nothing moved</string>
+    <string name="snackbar_paste_source_gone">What was copied is no longer there</string>
     <string name="snackbar_toolbar_newer_version">This note uses a newer version of Noteelus: the toolbar leaves it as it is</string>
     <string name="snackbar_note_downloaded">Note saved</string>
     <string name="snackbar_folder_downloaded">Folder saved</string>
@@ -242,6 +245,7 @@
     <string name="explorer_tool_show_open_note">Show the open note</string>
     <string name="explorer_tool_expand_all">Expand all</string>
     <string name="explorer_tool_collapse_all">Collapse all</string>
+    <string name="explorer_copy_suffix">(copy)</string>
 
 <!-- EXPLORER SORT -->
     <string name="explorer_sort_by_name">Name</string>

@@ -247,6 +247,21 @@ class NoteEditorSession(
         }
     }
 
+    // ---- PASTE ----
+
+    // Coller writes after the open note is saved, so that a copy of it has its last keys
+    suspend fun <T> afterSavingTheOpenNote(write: suspend () -> T): T {
+        return inOrder {
+            save(editorStateFlow.value)
+            write()
+        }
+    }
+
+    // A note moved while open stays open, and Nouvelle note then goes to its new folder
+    fun noteMoved(noteId: Long, folderId: Long) {
+        editorStateMutableStateFlow.update { if (it.noteId == noteId) it.copy(folderId = folderId) else it }
+    }
+
     // ---- DELETE ----
 
     // Unsaved text of a deleted note goes with it: it is never saved, so no save can bring it back
