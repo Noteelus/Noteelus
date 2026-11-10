@@ -10,6 +10,8 @@ data class NoteeApiUiState(
     // What its last answer gives: nothing yet, a value, or why it gives none
     val status: NoteeApiStatus,
     val onRefresh: () -> Unit,
+    // Opens the keys of this device, null on a device that keeps none
+    val onKeys: (() -> Unit)? = null,
 )
 
 sealed interface NoteeApiStatus {

@@ -707,7 +707,10 @@ class RenderedPaneTest {
         app.waitUntil("the api is asked") { app.apiFetcher.requests.isNotEmpty() }
         assertEquals(listOf("Authorization" to "Bearer ghp_s3cret"), app.apiFetcher.requests.single().headers)
 
-        app.ui { kept.onDelete("github") }
+        // The box of the api opens the keys again, to delete one
+        app.ui { kept.onDismiss() }
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Api>().single().uiState.onKeys!!() }
+        app.ui { app.compositionViewModel.compositionUiState.keysStateFlow.value!!.onDelete("github") }
         assertPaneShows(card)
         assertEquals(emptyList(), app.compositionViewModel.compositionUiState.keysStateFlow.value!!.keys)
     }

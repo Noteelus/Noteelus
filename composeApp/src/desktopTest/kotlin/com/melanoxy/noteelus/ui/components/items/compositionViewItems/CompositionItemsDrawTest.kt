@@ -770,9 +770,12 @@ class CompositionItemsDrawTest {
     @Test
     fun anApiIsDrawnWithItsStatusAndATapOnItsButtonAsksIt() {
         var asked = 0
+        var keysOpened = 0
         val statuses = listOf(NoteeApiStatus.Waiting, NoteeApiStatus.Answered, NoteeApiStatus.Failed(Res.string.composition_api_no_network))
         val texts = statuses.map { status ->
-            val pane = paneOf(CompositionItem.Api(key = "code 0", uiState = NoteeApiUiState(name = "meteo", host = "api.open-meteo.com", status = status, onRefresh = { asked++ })))
+            val pane = paneOf(
+                CompositionItem.Api(key = "code 0", uiState = NoteeApiUiState(name = "meteo", host = "api.open-meteo.com", status = status, onRefresh = { asked++ }, onKeys = { keysOpened++ }))
+            )
             assertDraws("an api", inspect = { scene, _ ->
                 val button = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
                     .first { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == runBlocking { getString(Res.string.composition_api_refresh) } }
@@ -786,10 +789,14 @@ class CompositionItemsDrawTest {
 
         val (answered, noNetwork) = runBlocking { getString(Res.string.composition_api_answered) to getString(Res.string.composition_api_no_network) }
         assertEquals(
-            listOf(listOf("meteo", "api.open-meteo.com", "…", "↻"), listOf("meteo", "api.open-meteo.com", answered, "↻"), listOf("meteo", "api.open-meteo.com", noNetwork, "↻")),
+            listOf(
+                listOf("meteo", "api.open-meteo.com", "…", "🔑", "↻"), listOf("meteo", "api.open-meteo.com", answered, "🔑", "↻"),
+                listOf("meteo", "api.open-meteo.com", noNetwork, "🔑", "↻")
+            ),
             texts
         )
         assertEquals(3, asked)
+        assertEquals(0, keysOpened)
     }
 
     // A choice shows one chip per item, and a tap on one writes it. A read-only choice writes nothing
