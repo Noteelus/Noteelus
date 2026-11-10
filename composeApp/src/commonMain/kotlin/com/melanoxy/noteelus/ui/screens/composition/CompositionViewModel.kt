@@ -101,6 +101,7 @@ import noteelus.composeapp.generated.resources.composition_error_field_without_v
 import noteelus.composeapp.generated.resources.composition_error_unclosed_fence
 import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_comma
 import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
+import noteelus.composeapp.generated.resources.composition_graph_chip_formula
 import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
 import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_negative_slice
@@ -312,7 +313,7 @@ class CompositionViewModel(
 
                     // A ```graph fence is a graph, any other a code block
                     is NoteeBlock.Code -> noteeGraphKindOf(block.language)?.let { kind ->
-                        CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block))
+                        CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block, shown))
                     } ?: CompositionItem.Code(
                         key = key, language = block.language, code = coloredCode(block.language, block.code),
                         hint = Res.string.composition_hint_unknown_component.takeIf { isUnknownNoteeComponent(block.language) }
@@ -393,24 +394,28 @@ class CompositionViewModel(
 
     // A graph, its series in colours of their own, the labels under its points, and a chip for each
     // line it cannot draw. A pie draws its first series alone, in a colour for each slice. A graph that draws nothing still shows its title and its chips
-    private fun graphUiStateOf(kind: String, block: NoteeBlock.Code): NoteeGraphUiState {
-        val graph = readNoteeGraph(block.code, kind)
+    private fun graphUiStateOf(kind: String, block: NoteeBlock.Code, shown: NoteeShownValues): NoteeGraphUiState {
+        val graph = readNoteeGraph(block.code, kind) { formula -> shown.values.valueOfFormula(formula) }
         val isPie = kind == "pie"
         val series = if (isPie) graph.series.take(1) else graph.series
         val colors = generateDistinctNoteeColors(if (isPie) series.firstOrNull()?.size ?: 0 else series.size)
         return NoteeGraphUiState(
             title = noteeGraphTitleOf(block.title),
             graphType = kind,
-            // A list has no name: the legend shows its colour alone
+            // A series is named after its formula, as total for courses.total. A list has no name:
+            // the legend shows its colour alone
             graphItems = series.mapIndexedNotNull { index, yValues ->
                 if (yValues == null) null else NoteeGraphItem(
-                    label = "", color = if (isPie) Color.Unspecified else colors[index], xUnitLabel = "", yUnitLabel = "",
+                    label = graph.seriesNames.getOrElse(index) { "" }, color = if (isPie) Color.Unspecified else colors[index], xUnitLabel = "", yUnitLabel = "",
                     xValues = graph.xValues.take(yValues.size), yValues = yValues
                 )
             },
             xLabels = graph.xLabels,
             sliceColors = if (isPie) colors else emptyList(),
-            chips = graph.chips.map { chip -> NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args) }
+            chips = graph.chips.map { chip ->
+                chip.error?.let { NoteeGraphChipUiState(Res.string.composition_graph_chip_formula, listOf(shown.chipOf(it))) }
+                    ?: NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args)
+            }
         )
     }
 
@@ -670,7 +675,7 @@ internal class NoteeShownValues(val values: NoteeNoteValues, private val words: 
         is NoteeData.Error -> chipOf(value)
     }
 
-    private fun chipOf(error: NoteeData.Error): String {
+    fun chipOf(error: NoteeData.Error): String {
         val pattern = words.chips[error.problem] ?: return error.problem.code
         val first = error.args.firstOrNull().orEmpty()
         val args = if (error.problem == NoteeFormulaProblem.DecimalComma) listOf(first, first.replace(',', '.'), first.replace(",", ", ")) else error.args
@@ -693,6 +698,7 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
     NoteeGraphChipKind.UnclosedList -> Res.string.composition_graph_chip_unclosed_list
     NoteeGraphChipKind.NotANumber -> Res.string.composition_graph_chip_not_a_number
     NoteeGraphChipKind.ListExpected -> Res.string.composition_graph_chip_list_expected
+    NoteeGraphChipKind.Formula -> Res.string.composition_graph_chip_formula
     NoteeGraphChipKind.DifferentLengths -> Res.string.composition_graph_chip_different_lengths
     NoteeGraphChipKind.SecondXLine -> Res.string.composition_graph_chip_second_x_line
     NoteeGraphChipKind.OtherLine -> Res.string.composition_graph_chip_other_line

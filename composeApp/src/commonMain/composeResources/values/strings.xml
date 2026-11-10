@@ -175,12 +175,14 @@
     <string name="editor_hint_table_cell_counts">%1$s cells in the header, %2$s under it: not a table</string>
     <string name="editor_hint_table_row_after_blank_line">table row kept apart from the table by a blank line</string>
     <string name="editor_hint_table_caption_after_blank_line">Table: line kept apart from the table by a blank line</string>
+    <string name="editor_hint_table_number_for_a_column">%1$s is a number; the column is written %2$s</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
     <string name="composition_graph_chip_unclosed_list">#SYNTAX [ never closed</string>
     <string name="composition_graph_chip_not_a_number">#TYPE %1$s is not a number</string>
     <string name="composition_graph_chip_list_expected">a list expected, like [8, 12, 16]</string>
+    <string name="composition_graph_chip_formula">%1$s</string>
     <string name="composition_graph_chip_different_lengths">x: %1$s items, y: %2$s</string>
     <string name="composition_graph_chip_second_x_line">only one x: line</string>
     <string name="composition_graph_chip_other_line">x: or y: expected: %1$s</string>

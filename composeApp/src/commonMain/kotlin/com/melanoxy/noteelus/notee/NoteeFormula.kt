@@ -131,6 +131,8 @@ private class FormulaReader(private val tokens: List<Token>) {
     val names = mutableListOf<NoteeFormulaName>()
     private var at = 0
     private var depth = 0
+    // The ( and [ open where the formula is read, so that one its end leaves open says so
+    private val openers = ArrayList<String>()
 
     private val token get() = tokens[at]
 
@@ -141,6 +143,12 @@ private class FormulaReader(private val tokens: List<Token>) {
     private fun expect(symbol: String, opener: String) {
         if (token.kind == Token.Kind.End) stop(NoteeFormulaProblem.NeverClosed, opener)
         if (!isSymbol(symbol)) stop(NoteeFormulaProblem.Unreadable, token.text)
+        at++
+        openers.removeLast()
+    }
+
+    private fun open(opener: String) {
+        openers += opener
         at++
     }
 
@@ -224,7 +232,7 @@ private class FormulaReader(private val tokens: List<Token>) {
     private fun primary() {
         val token = token
         when (token.kind) {
-            Token.Kind.End -> stop(NoteeFormulaProblem.Unreadable, "")
+            Token.Kind.End -> if (openers.isEmpty()) stop(NoteeFormulaProblem.Unreadable, "") else stop(NoteeFormulaProblem.NeverClosed, openers.last())
             Token.Kind.Number -> {
                 at++
                 steps += NoteeStep.Push(NoteeData.Number(token.number))
@@ -249,12 +257,12 @@ private class FormulaReader(private val tokens: List<Token>) {
             }
             Token.Kind.Symbol -> when (token.text) {
                 "(" -> {
-                    at++
+                    open("(")
                     deeper { expression(0) }
                     expect(")", "(")
                 }
                 "[" -> {
-                    at++
+                    open("[")
                     deeper { steps += NoteeStep.MakeList(listedUntil("]", "[")) }
                 }
                 else -> stop(NoteeFormulaProblem.Unreadable, token.text)
@@ -273,7 +281,7 @@ private class FormulaReader(private val tokens: List<Token>) {
                     at++
                 }
                 isSymbol("[") -> {
-                    at++
+                    open("[")
                     deeper { expression(0) }
                     expect("]", "[")
                     steps += NoteeStep.Index
@@ -287,6 +295,7 @@ private class FormulaReader(private val tokens: List<Token>) {
     private fun listedUntil(closing: String, opener: String): Int {
         if (isSymbol(closing)) {
             at++
+            openers.removeLast()
             return 0
         }
         var size = 0
@@ -303,7 +312,7 @@ private class FormulaReader(private val tokens: List<Token>) {
     // needs, so if(nb == 0, 0, total / nb) is 0 when nb is 0
     private fun call(typed: String) {
         val function = FUNCTIONS[typed.lowercase()] ?: stop(NoteeFormulaProblem.UnknownFunction, typed)
-        at++
+        open("(")
         deeper {
             if (function != NoteeFunction.If) {
                 val size = listedUntil(")", "(")

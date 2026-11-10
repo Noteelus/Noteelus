@@ -434,7 +434,8 @@ class RenderedPaneTest {
             "graph line 'Temps' [] composition_graph_chip_no_x_line[] composition_graph_chip_no_y_line[]",
             "graph line 'Temps' [ [1.0, 2.0] [3.0, 4.0]] composition_graph_chip_not_a_number[a] " +
                 "composition_graph_chip_other_line[z] composition_graph_chip_different_lengths[2, 3]",
-            "graph bar 'Temps' [] composition_graph_chip_decimal_comma[8, 12] composition_graph_chip_list_expected[] " +
+            // courses names nothing in this note
+            "graph bar 'Temps' [] composition_graph_chip_decimal_comma[8, 12] composition_graph_chip_formula[#NOM? courses ?] " +
                 "composition_graph_chip_unclosed_list[] composition_graph_chip_second_x_line[]",
             "title BIG_TITLE 'End'",
         )

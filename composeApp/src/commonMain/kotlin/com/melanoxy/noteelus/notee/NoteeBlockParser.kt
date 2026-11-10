@@ -265,6 +265,7 @@ private class NoteeBlockParser(private val text: String) {
         }
 
         if (caption == null) hintACaptionAbove(line)
+        rows.forEachIndexed { index, row -> hintANumberForAColumn(line + 2 + index, row, headers, names) }
         val start = if (caption == null) lineStart(line) else lineStart(line - 1)
         blocks += NoteeBlock.Table(start, lineEnd(last), caption, columns, rows)
         return last + 1
@@ -306,6 +307,18 @@ private class NoteeBlockParser(private val text: String) {
     }
 
     private fun startsACaptionedTable(line: Int) = isTableStart(line + 1) && captionAt(line) != null
+
+    // A formula of the row that writes a number a header is: under 2025, =2026 - 2025 subtracts two
+    // numbers, and the column is _2025. The first such number of the row is hinted
+    private fun hintANumberForAColumn(line: Int, row: NoteeTableRow, headers: List<NoteeTableCell>, names: List<String?>) {
+        row.cells.filter { it.isFormula }.forEach { cell ->
+            val number = noteeNumbersOf(cell.text).firstOrNull { number ->
+                headers.indices.any { headers[it].text.withoutNoteeSettings() == number && names[it] == "_$number" }
+            } ?: return@forEach
+            hint(line, line, NoteeEditorHintKind.NumberForAColumn, number, "_$number")
+            return
+        }
+    }
 
     // ---- WHAT THE EDITOR SAYS ----
 

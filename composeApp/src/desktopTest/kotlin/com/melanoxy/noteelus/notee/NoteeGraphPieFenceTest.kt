@@ -40,8 +40,8 @@ class NoteeGraphPieFenceTest {
     }
 
     @Test
-    fun numbersLabelSlicesAsTypedWithADecimalComma() {
-        assertPie("x: [2.5, 3]\ny: [1, 2]", "y1(1,2) x«2,5|3»")
+    fun numbersLabelSlicesAsTheyShowWithADecimalComma() {
+        assertPie("x: [2.5, 3]\ny: [1, 2]", "y1(1,2) x«2,50|3»")
     }
 
     @Test
@@ -79,6 +79,6 @@ class NoteeGraphPieFenceTest {
 
     @Test
     fun aBarGraphLabelsEveryBarEvenWithNumbers() {
-        assertBar("x: [2.4, 3]\ny: [1, 2]", "y1(1,2) x«2,4|3»")
+        assertBar("x: [2.4, 3]\ny: [1, 2]", "y1(1,2) x«2,40|3»")
     }
 }
