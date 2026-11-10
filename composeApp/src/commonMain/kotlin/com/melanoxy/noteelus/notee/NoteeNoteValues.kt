@@ -28,8 +28,12 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
         val cellNodes = HashMap<Int, Int>() // row * width + column -> its node
         val columnNodes = IntArray(names.size) { -1 }
         var tableNode = -1
+        private val columnsByName = HashMap<String, Int>().also { columns ->
+            names.forEachIndexed { index, name -> if (name != null) columns[name.lowercase()] = index }
+        }
 
-        fun columnOf(name: String): Int = names.indexOfFirst { it != null && it.equals(name, ignoreCase = true) }
+        // The column of a name, in any case, or -1
+        fun columnOf(name: String): Int = columnsByName[name.lowercase()] ?: -1
 
         fun cellValueOf(row: Int, column: Int): NoteeData =
             cells[row][column] ?: valueOfNode(cellNodes.getValue(row * names.size + column))
@@ -39,8 +43,9 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
     private val values = ArrayList<NoteeData?>()
     private val fields = HashMap<String, Int>() // a name in small letters -> the node of its field
     private val tables = HashMap<String, TableValues>() // a name in small letters -> its table
-    private val tablesOfBlocks = HashMap<NoteeBlock.Table, TableValues>()
-    private val fieldsOfBlocks = HashMap<NoteeBlock.Directive, Int>()
+    // By where they start in the note: a block is a data class, whose hash would go through all it holds
+    private val tablesOfBlocks = HashMap<Int, TableValues>()
+    private val fieldsOfBlocks = HashMap<Int, Int>()
 
     // Where each definition of a name already defined starts in the note: a ::var or a Table: line
     val definedTwice = mutableSetOf<Int>()
@@ -67,12 +72,12 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
                     val field = readNoteeField(block) as? NoteeField ?: continue
                     val name = field.name.lowercase()
                     nodes += Node.Field(field)
-                    fieldsOfBlocks[block] = nodes.lastIndex
+                    fieldsOfBlocks[block.start] = nodes.lastIndex
                     if (name in fields || name in tables) definedTwice += block.start else fields[name] = nodes.lastIndex
                 }
                 is NoteeBlock.Table -> {
                     val table = TableValues(block)
-                    tablesOfBlocks[block] = table
+                    tablesOfBlocks[block.start] = table
                     addNodesOf(table)
                     val name = block.caption?.name?.lowercase() ?: continue
                     if (name in fields || name in tables) definedTwice += block.start else tables[name] = table
@@ -173,10 +178,10 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>) : NoteeName
     }
 
     // The value of the field of this ::var line
-    fun valueOfField(directive: NoteeBlock.Directive): NoteeData? = fieldsOfBlocks[directive]?.let { valueOfNode(it) }
+    fun valueOfField(directive: NoteeBlock.Directive): NoteeData? = fieldsOfBlocks[directive.start]?.let { valueOfNode(it) }
 
     // The value of a cell of this table: a number, a text, empty, or what its formula gives
-    fun valueOfCell(table: NoteeBlock.Table, row: Int, column: Int): NoteeData? = tablesOfBlocks[table]?.cellValueOf(row, column)
+    fun valueOfCell(table: NoteeBlock.Table, row: Int, column: Int): NoteeData? = tablesOfBlocks[table.start]?.cellValueOf(row, column)
 
     // What a formula of the text gives, as ${reste / 3}, or $reste written as the formula reste
     fun valueOfFormula(source: String): NoteeData = readNoteeFormula(source).valueIn(this)
