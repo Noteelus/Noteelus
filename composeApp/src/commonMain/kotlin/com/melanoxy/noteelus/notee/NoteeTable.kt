@@ -108,6 +108,28 @@ enum class NoteeEditorHintKind {
     CellCounts, // a header over a |---| line of another number of cells: [header cells, delimiter cells]
     RowAfterBlankLine, // a | line kept apart from the table above it by a blank line
     CaptionAfterBlankLine, // a Table: line kept apart from the table below it by a blank line
+    NumberForAColumn, // a number in a cell formula that is a header: [the number, the column name]
+}
+
+// The numbers a formula writes, as 2026 and 2025 in =2026 - 2025, outside its strings and its names:
+// t2025 and 1.5 write none of 2025 and 5
+internal fun noteeNumbersOf(formula: String): List<String> {
+    val numbers = mutableListOf<String>()
+    var index = 0
+    while (index < formula.length) {
+        val char = formula[index]
+        when {
+            char in NOTEE_OPENING_QUOTES -> index = readNoteeString(formula, index)?.second ?: return numbers
+            char.isLetter() || char == '_' -> while (index < formula.length && formula[index].isNoteeNameChar()) index++
+            char in '0'..'9' -> {
+                val start = index
+                while (index < formula.length && (formula[index] in '0'..'9' || formula[index] == '.')) index++
+                numbers += formula.substring(start, index)
+            }
+            else -> index++
+        }
+    }
+    return numbers
 }
 
 // The hints of the editor for this note, in the order of the note

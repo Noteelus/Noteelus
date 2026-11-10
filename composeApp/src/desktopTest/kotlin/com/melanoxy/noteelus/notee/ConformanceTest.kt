@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.NOTEE_CHIP_TAG
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
@@ -35,14 +36,18 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
-// The tests of the milestones built, M1 to M3, that do not hold yet. Whoever makes one hold takes
+// The tests of the milestones built, M1 to M6, that do not hold yet. Whoever makes one hold takes
 // it out of this list: the test fails when a test outside the list fails, and when a test in the
 // list holds
 private val STILL_TO_BUILD = setOf<Int>()
 
-// The tests that M2 and M3 build; every other test built is one of M1
-private val M2_CASES = 21..29
-private val M3_CASES = 49..52
+// The tests that M2 to M6 build; every other test built is one of M1. 143 and 186 are M1 tests that
+// M4 completes or replaces, and 189 and 190 M1 tests that M5 replaces
+private val M2_CASES = (21..29).toSet()
+private val M3_CASES = (49..52).toSet()
+private val M4_CASES = setOf(81, 92, 93, 94, 95, 105, 106, 107, 108, 109, 112, 113, 116, 119, 128, 186) + (134..152) + (155..158)
+private val M5_CASES = setOf(18, 189, 190)
+private val M6_CASES = (67..70).toSet()
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -54,7 +59,7 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 // 13 of docs/notee1/notee-syntax-v1.md lists them. A copy of the file is in the resources of the
 // tests, and line N of it is test N.
 //
-// Each test of M1 to M3 is written below as what the rendered pane shows for a note, in the few
+// Each test of M1 to M6 is written below as what the rendered pane shows for a note, in the few
 // words of shown(), or as what a field or a box writes into the note. The real ViewModels read each
 // note with the real block and inline parsers, as the app does. A test of a later milestone is
 // listed with that milestone, and is not run.
@@ -85,7 +90,8 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 //   Banner[…]                        the banner of a note made for a newer version
 // What the editor says under the text about the lines of its cursor is shown as Hint[…]
 // A text shows its styles as B[bold], I[italic], S[strike], C[code], red[…], green[…], blue[…],
-// hl[…], u[…], dotted[…] (an unknown inline directive) and L(url)[a link]. ⏎ is a line break.
+// hl[…], u[…], dotted[…] (an unknown inline directive), L(url)[a link] and chip[…] (a value that
+// gives none). ⏎ is a line break. A pie shows each series as its numbers, c1[1,2].
 // In what a test expects, ⋯ stands for any text, where the spec gives no words.
 class ConformanceTest {
 
@@ -174,6 +180,23 @@ class ConformanceTest {
 
     private suspend fun editorHint() = "Hint[${app.editorHint?.let { getString(it.text, *it.args.toTypedArray()) } ?: ""}]"
 
+    // The only field of the note is of this type: str, num, int, bool or choice
+    private fun typed(case: Int, note: String, type: String) {
+        checks += Check(case, "'${note.shown()}' is $type") {
+            val field = fieldOf(paneOf(note))
+            assertEquals(type, field.uiState.inputType, "the type of the field")
+        }
+    }
+
+    // The only field of the note is a choice of these items
+    private fun choice(case: Int, note: String, options: List<String>) {
+        checks += Check(case, "'${note.shown()}' offers $options") {
+            val field = fieldOf(paneOf(note))
+            assertEquals("choice", field.uiState.inputType, "the type of the field")
+            assertEquals(options, field.uiState.options, "the items of the choice")
+        }
+    }
+
     private fun times(case: Int, what: String, check: () -> Unit) {
         checks += Check(case, what) { check() }
     }
@@ -208,9 +231,10 @@ class ConformanceTest {
         shows(16, "````kotlin\nx\n```", "Card[````kotlin|$UNCLOSED_FENCE]", "P[x]", "Card[```|$UNCLOSED_FENCE]")
         shows(17, "~~~\nx\n~~~", "P[~~~⏎x⏎~~~]")
         shows(17, "~~~ Fin de la liste ~~~", "P[~~~ Fin de la liste ~~~]")
-        later(18, "M5: bars; until then, test 189")
-        shows(19, "```graph-bar Dépenses {2026}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses {2026}')[c1(1,2)]")
-        shows(19, "```graph-bar Dépenses {height=200}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses')[c1(1,2)]")
+        // A bar graph labels each x item, at equal steps
+        shows(18, "```Graph-bar Dépenses\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses')[c1(0,2) x«1»]")
+        shows(19, "```graph-bar Dépenses {2026}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses {2026}')[c1(0,2) x«1»]")
+        shows(19, "```graph-bar Dépenses {height=200}\nx: [1]\ny: [2]\n```", "Graph(bar 'Dépenses')[c1(0,2) x«1»]")
         shows(20, "```data-csv\na,b\n```", "Code(data-csv|$UNKNOWN_COMPONENT)[a,b]")
         shows(21, ":::details[Titre]\n\n- a\n\n:::\naprès", "Details(closed 'Titre')[List[0:- a]]", "P[après]")
         shows(22, ":::details[Notes]\n- farine\n# Étapes", "Card[:::details[Notes]|:::details jamais fermé]", "List[0:- farine]", "H1[Étapes]")
@@ -231,7 +255,6 @@ class ConformanceTest {
             println("Test 29: 3000 lines ':::a' read in $time")
             assertTrue(time < 1.seconds, "read in $time")
         }
-        // The type of the field, a number, comes with M4
         listOf("::var[Budget]{budget=80}", "::var[Budget] {budget=80}", "::var[Budget]{budget = 80}").forEach {
             shows(30, it, "Field[edit 'Budget' budget=80]")
         }
@@ -306,7 +329,13 @@ class ConformanceTest {
         )
 
         // ---- ATTACHMENTS ----
-        later(67..70, "M6: attachments by extension")
+        // a.jpg, b.jpg, x.M4A and x.pdf are on the device, absent.jpg is not
+        shows(67, "![a](a.jpg)\n![b](b.jpg)", "Attachment(Gallery)[a.jpg · b.jpg]")
+        shows(67, "![a](a.jpg) ![b](b.jpg)", "Attachment(Gallery)[a.jpg · b.jpg]")
+        shows(68, "![son](x.M4A)", "Attachment(Audio)['son' x.M4A]")
+        shows(68, "![t](x.pdf)", "Attachment(File)['t' x.pdf]")
+        shows(69, "![a](a.jpg){width=50%}", "Attachment(Gallery)[a.jpg⚠]")
+        shows(70, "![a](absent.jpg)", "Attachment(Missing)['a' absent.jpg]")
 
         // ---- INLINE ----
         shows(71, "**gras** *ital* ***les deux*** ~~barré~~", "P[B[gras] I[ital] B[I[les deux]] S[barré]]")
@@ -322,7 +351,7 @@ class ConformanceTest {
         listOf("<red::urgent>", "Map<K::V>", "a < b").forEach { shows(79, it, "P[$it]") }
         // The dots and the hint a tap shows are drawn by NoteeInlineText: CompositionItemsDrawTest
         shows(80, ":foo[texte]", "P[dotted[texte]]")
-        later(81, "M4: \${…} formulas")
+        shows(81, ":red[a \${b]} c]", "P[red[a chip[#SYNTAX ⋯] c]]")
         shows(82, "[le site](https://example.com/h)", "P[L(https://example.com/h)[le site]]")
         shows(82, "[voir](a b)", "P[[voir](a b)]")
         shows(83, "[x](https://ex.com/a_(b))", "P[L(https://ex.com/a_(b))[x]]")
@@ -346,7 +375,10 @@ class ConformanceTest {
         shows(91, "\\\$budget", "P[\$budget]")
         shows(91, "\\:red[x]", "P[:red[x]]")
         shows(91, "\\*x\\*", "P[*x*]")
-        later(92..95, "M4: \$ values")
+        shows(92, "5\$, \$5, 5 \$, US\$ 10 et 12,50 €", "P[5\$, \$5, 5 \$, US\$ 10 et 12,50 €]")
+        shows(93, "::var{reste=12}\nil reste \$reste.", "Field[edit 'reste' reste=12]", "P[il reste 12.]")
+        shows(94, "::var{budget=80}\n\$Budget", "Field[edit 'budget' budget=80]", "P[80]")
+        shows(95, "\$inconnu", "P[chip[#NOM? inconnu ?]]")
         listOf("{a, b}", "Un { seul, puis } seul").forEach { shows(96, it, "P[$it]") }
         shows(97, "Super :-) et ;) et :) et :D et <3 et :smile:", "P[Super :-) et ;) et :) et :D et <3 et :smile:]")
         listOf(
@@ -360,7 +392,6 @@ class ConformanceTest {
         )
 
         // ---- FIELDS ----
-        // Their types, text or number, come with M4: a field shows none here
         shows(100, "::var[Lieu]{lieu=l'école}", "Field[edit 'Lieu' lieu=l'école]")
         shows(101, "::var[Lien]{url=https://ex.com/?id=3}", "Field[edit 'Lien' url=https://ex.com/?id=3]")
         listOf("”Jean Paul”", "“Jean Paul“", "\"Jean Paul”", "«Jean Paul»").forEach {
@@ -369,19 +400,32 @@ class ConformanceTest {
         shows(103, "::var[Nom]{nom=Jean Paul}", "Field[edit 'Nom' nom=Jean ⚠Paul ignoré : écrire \"Jean Paul\"]")
         shows(104, "::var[Nom]{nom=}", "Field[edit 'Nom' nom=]")
         shows(104, "::var[Nom]{nom= prenom=Jean}", "Field[edit 'Nom' nom=]")
-        later(105..109, "M4: the type of a field")
+        typed(105, "::var[Code postal]{cp=06000}", "str")
+        typed(105, "::var[Tél]{tel=0612345678}", "str")
+        typed(105, "::var[R]{r=0}", "num")
+        typed(105, "::var[P]{p=0,5}", "num")
+        typed(106, "::var[Budget (€)]{budget=12,50}", "num")
+        shows(106, "::var[Budget (€)]{budget=12,50}", "Field[edit 'Budget (€)' budget=12,50]")
+        typed(107, "::var[Fait]{fait=True}", "bool")
+        typed(108, "::var[Code]{c=\"80\"}", "str")
+        listOf("rdv=2026-11-03", "h=10:30", "tva=20%").forEach { typed(109, "::var[RDV]{$it}", "str") }
         shows(110, "::var[Dossier]{d=D:\\}", "Field[edit 'Dossier' d=D:\\]")
         shows(110, "::var[Dossier]{d=C:\\Users\\Moi}", "Field[edit 'Dossier' d=C:\\Users\\Moi]")
         shows(111, "::var[Dossier]{d=\"D:\\\"}", "Card[::var[Dossier]{d=\"D:\\\"}|guillemet jamais fermé]")
-        later(112..113, "M4: choice fields")
+        choice(112, "::var[Taille]{t=\"1 L\" options=\"0,5 L\",\"1 L\",\"1,5 L\"}", listOf("0,5 L", "1 L", "1,5 L"))
+        choice(113, "::var[Magasin]{m=marché options=marché,l'épicerie}", listOf("marché", "l'épicerie"))
         shows(114, "::var[Nom]{nom=\"Jean\"Paul}", "Card[::var[Nom]{nom=\"Jean\"Paul}|guillemets au milieu de la valeur de nom]")
         shows(115, "::var[Prix]{p=1 200}", "Card[::var[Prix]{p=1 200}|⋯]")
         shows(115, "::var[Prix]{tel=06 12 34 56 78}", "Card[::var[Prix]{tel=06 12 34 56 78}|⋯]")
-        later(116, "M4: \${…} formulas")
+        shows(
+            116, "::var{budget=80}\n::var-edit[Reste]{reste=\${budget - 5}}",
+            "Field[edit 'budget' budget=80]", "Field[ro 'Reste' reste=75 ⚠-edit ignoré : une valeur calculée ne s'écrit pas]"
+        )
         // Section 6 puts the warning in the pane
         shows(117, "::var{options=a,b m=a}", "Field[edit 'options' options=a,b ⚠options est un réglage : écrire le champ en premier]")
         shows(118, "::var[Budget]{\u00A0budget=80}", "Field[edit 'Budget' budget=80]")
-        later(119, "M4: choice fields")
+        shows(119, "::var[M]{m=x options=a,b}", "Field[edit 'M' m=x ⚠x : pas dans la liste]")
+        choice(119, "::var[M]{m=x options=a,b}", listOf("a", "b"))
 
         // ---- WRITING INTO THE NOTE ----
         writesField(120, "::var[Budget]{budget=80}", "95", "::var[Budget]{budget=95}", cursor = 3)
@@ -397,7 +441,7 @@ class ConformanceTest {
         writesField(126, "::var[Nom]{nom=«Jean»}", "a»}b", "::var[Nom]{nom=«a\\»}b»}")
         writesField(126, "::var[Dossier]{d=x}", "D:\\", "::var[Dossier]{d=\"D:\\\\\"}")
         writesField(127, "::var[Adresse]{a=\"x\"}", "12 rue X\n63000 Clermont", "::var[Adresse]{a=\"12 rue X 63000 Clermont\"}")
-        later(128, "M4: \${…} formulas")
+        writesField(128, "::var[R]{r=\${a}}", "5", written = null)
         // The 15 values of NoteDataLossTest.kt:26 when the spec was written, then the 10 of the test
         val values = listOf("\"", "\"\"", ";", "}", "{", "}{", "%", "%%", "%22", "%25", "%2522", "%7D", "%257D", "\\", "\\\"") +
             listOf("\$abc", "\${x}", "a } b", "a”}b", "a»}b", "D:\\", "l'école", "a=b", "n= m=1", "`")
@@ -413,13 +457,70 @@ class ConformanceTest {
         writesField(133, "\uFEFF::var[Budget]{budget=80}", "95", "\uFEFF::var[Budget]{budget=95}")
 
         // ---- TABLES, FORMULAS AND DISPLAY ----
-        later(134..142, "M4: formulas")
-        // Only its graph line holds from M1, its formulas from M4
+        // The reference table of section 10, as the pane shows it
+        val courses = "::var[Budget (€)]{budget=80}\nTable: courses\n| Article | Qté | Prix (€) | Total (€) |\n|---|---:|---:|---:|\n" +
+            "| Pâtes | 2 | 1.20 | =qté * prix |\n| Café | 1 | 6.50 | =qté * prix |\n| Fruits | 3 | 2.10 | =qté * prix |\n\n" +
+            "::var-hide{reste=\${budget - sum(courses.total)}}"
+        val coursesShown = arrayOf(
+            "Field[edit 'Budget (€)' budget=80]",
+            "Table(courses 'courses')[Article ¦ Qté: ¦ Prix (€): ¦ Total (€):⏎Pâtes ¦ 2 ¦ 1,20 ¦ 2,40⏎Café ¦ 1 ¦ 6,50 ¦ 6,50⏎Fruits ¦ 3 ¦ 2,10 ¦ 6,30]"
+        )
+        shows(134, "$courses\n\n\${sum(courses.total)} \$reste \${reste / 3}", *coursesShown, "P[15,20 64,80 21,60]")
+        val qtyAndPrice = "Table: t\n| Qté | Prix | Total |\n|---|---|---|"
+        shows(135, "$qtyAndPrice\n| 2 | 1,20 | =qté * prix |", "Table(t 't')[Qté ¦ Prix ¦ Total⏎2 ¦ 1,20 ¦ 2,40]")
+        shows(
+            136, "$qtyAndPrice\n| 2 | 1.20 € | =qté * prix |",
+            "Table(t 't')[Qté ¦ Prix ¦ Total⏎2 ¦ 1.20 € ¦ chip[#TYPE 1.20 € n'est pas un nombre : mettre € dans l'en-tête]]"
+        )
+        shows(137, "$qtyAndPrice\n| 2 | | =qté * prix |\n| 1 | 3 | =qté * prix |\n\n\${sum(t.total)}", "Table(t 't')[Qté ¦ Prix ¦ Total⏎2 ¦  ¦ ⏎1 ¦ 3 ¦ 3]", "P[3]")
+        val years = "Table: b\n| Poste | 2025 | 2026 | Écart |\n|---|---|---|---|\n| Loyer | 10 | 12 | =_2026 - _2025 |\n| Eau | 1 | 2 | =2026 - 2025 |"
+        shows(138, "$years\n\n\${b.poste} \${b._2025} \${b.écart}", "Table(b 'b')[Poste ¦ 2025 ¦ 2026 ¦ Écart⏎Loyer ¦ 10 ¦ 12 ¦ 2⏎Eau ¦ 1 ¦ 2 ¦ 1]", "P[[Loyer; Eau] [10; 1] [2; 1]]")
+        hints(138, years, "Hint[2026 est un nombre ; la colonne s'écrit _2026]")
+        shows(139, "Table: p\n| Prix (HT) | Prix (TTC) |\n|---|---|\n| 10 | =prix_ht * 1.2 |", "Table(p 'p')[Prix (HT) ¦ Prix (TTC)⏎10 ¦ 12]")
+        shows(139, "Table: q\n| Prix | Prix |\n|---|---|\n| 1 | 2 |", "Table(q 'q' ⚠Prix ne donne pas de nom à la colonne)[Prix ¦ Prix⏎1 ¦ 2]")
+        shows(
+            140, "| Or | Not | % | € |\n|---|---|---|---|\n| 1 | 2 | 3 | 4 |",
+            "Table(" + listOf("Or", "Not", "%", "€").joinToString(" ") { "⚠$it ne donne pas de nom à la colonne" } + ")[Or ¦ Not ¦ % ¦ €⏎1 ¦ 2 ¦ 3 ¦ 4]"
+        )
+        val shares = "Table: t\n| Article | Prix |\n|---|---|\n| a | 2 |\n| b | 6 |\n| **Total** | =sum(t.prix) |"
+        shows(141, "$shares\n\n\${t.prix}", "Table(t 't')[Article ¦ Prix⏎a ¦ 2⏎b ¦ 6⏎B[Total] ¦ 8]", "P[[2; 6]]")
+        shows(
+            142, "Table: t\n| Article | Prix | Part |\n|---|---|---|\n| a | 2 | =prix / sum(t.prix) |\n| b | 6 | =prix / sum(t.prix) |\n| **Total** | =sum(t.prix) | |",
+            "Table(t 't')[Article ¦ Prix ¦ Part⏎a ¦ 2 ¦ 0,25⏎b ¦ 6 ¦ 0,75⏎B[Total] ¦ 8 ¦ ]"
+        )
+        // Its graph line holds from M1, its formulas from M4
         shows(
             143, "```graph-line T\nx: [8,12,16]\ny: [10, 14, 12]\n```",
             "Graph(line 'T')[chip«#SYNTAX 8,12 : virgule décimale ? écrire 8.12, ou 8, 12 pour deux nombres»]"
         )
-        later(144..158, "M4: formulas")
+        shows(
+            143, "::var-hide{total=10}\n\${round(total * 1,2)} \${max([1,5, 2])}",
+            "P[chip[#SYNTAX 1,2 : virgule décimale ? écrire 1.2, ou 1, 2 pour deux nombres] chip[#SYNTAX 1,5 : virgule décimale ? écrire 1.5, ou 1, 5 pour deux nombres]]"
+        )
+        shows(144, "::var-hide{nb=0}\n::var-hide{total=10}\n\${if(nb == 0, 0, total / nb)} \${nb != 0 and total / nb > 1}", "P[0 non]")
+        shows(145, "::var{budget=80}\n\${\$budget * 2}", "Field[edit 'budget' budget=80]", "P[160]")
+        shows(
+            145, "$courses\n\n```graph-bar T\nx: courses.article\ny: \$courses.total\n```",
+            *coursesShown, "Graph(bar 'T')[c1'total'(0,2.4)(1,6.5)(2,6.3⋯) x«Pâtes|Café|Fruits»]"
+        )
+        shows(146, "\${-2^2} \${2^3^2} \${1/0}", "P[-4 512 chip[#DIV/0]]")
+        shows(147, "::var{a=\${b + 1}}\n::var{b=\${a + 1}}", "Field[ro 'a' a=#CYCLE]", "Field[ro 'b' b=#CYCLE]")
+        listOf("(".repeat(3000) + "1" + ")".repeat(3000), "not ".repeat(3000) + "true", "[".repeat(3000), "2^".repeat(3000) + "2").forEach {
+            shows(148, "\${$it}", "P[chip[#SYNTAX trop imbriqué]]")
+        }
+        val chain = (listOf("::var-hide{f0=1}") + (1 until 10_000).map { "::var-hide{f$it=\${f${it - 1} + 1}}" }).joinToString("\n")
+        shows(149, "$chain\n\n\${f9999}", "P[10000]")
+        shows(150, "::var-hide{fait=true}\n\${if(fait, \"}\", \"\")} et \${if(fait, «}», “x”)}", "P[} et }]")
+        shows(151, "::var-hide{fait=false}\n\${if(fait, ”oui”, ”non”)}", "P[non]")
+        shows(152, "$courses\n\n\${SUM(courses.total)} \${TRUE}", *coursesShown, "P[15,20 oui]")
+        later(153..154, "M7: objects come from the answer of an api")
+        shows(155, "\${0.055} \${11.4} \${45.7797} \${1/3} \${0.1+0.2} \${1200} \${2.1*3}", "P[0,055 11,40 45,7797 0,33 0,30 1200 6,30]")
+        shows(156, "\${round(2/3, 3)}", "P[0,667]")
+        shows(
+            157, "::var{budget=80}\n::var{budget=90}",
+            "Field[edit 'budget' budget=80]", "Field[edit 'budget' budget=90 ⚠budget est déjà défini plus haut : celui-ci ne nomme rien]"
+        )
+        shows(158, "\${unknownfn(1)}", "P[chip[#NOM? unknownfn ?]]")
 
         // ---- API ----
         later(159..171, "M7, M8: api and keys")
@@ -433,15 +534,15 @@ class ConformanceTest {
             assertTrue(time < 50.milliseconds, "read in $time")
         }
         // The patterns of final.out and draft_timing.out, which are no longer kept, as 4.5 names
-        // them: never-closed fences and :::, pairs, mismatches, stray closers, nesting. The one of ${
-        // comes with M4
+        // them: never-closed fences and :::, pairs, mismatches, stray closers, nesting. The one of ${,
+        // which is inline, is in test 174
         times(173, "4 times as many lines take less than 4.5 times as long") {
             val patterns = listOf("```kotlin\nx\n", "```\nx\n```\n", "````\nx\n```\n", "````\n```kotlin\nx\n```\n````\n") +
                 listOf(":::a\nx\n", ":::a\nx\n:::\n", "::::a\nx\n:::\n", ":::\n", ":::a\n", "::::a\n:::b\nx\n:::\n::::\n")
             assertScales(173, patterns, count = 2_000, times = 4, under = 4.5) { parseNoteeBlocks(it) }
         }
         times(174, "a line twice as long takes less than 2.5 times as long") {
-            val patterns = listOf("[a](", ":a[", "**", "{“", "[", "*a ", "`a")
+            val patterns = listOf("[a](", ":a[", "**", "{“", "[", "*a ", "`a", "\${a", "\$a.")
             assertScales(174, patterns, count = 20_000, times = 2, under = 2.5) { parseNoteeInline(it) }
         }
 
@@ -481,7 +582,9 @@ class ConformanceTest {
             185, "```graph-line Semaine\nx: [\"lun\", “mar”, «mer»]\ny: [3, 5, 4]\n```",
             "Graph(line 'Semaine')[c1(0,3)(1,5)(2,4) x«lun|mar|mer»]"
         )
-        shows(186, "```graph-line T\nx: [1, 2]\ny: courses.total\n```", "Graph(line 'T')[chip«liste attendue, comme [8, 12, 16]»]")
+        // From M4, the column of the reference table; alone, the chip of its name
+        shows(186, "$courses\n\n```graph-line T\nx: [1, 2, 3]\ny: courses.total\n```", *coursesShown, "Graph(line 'T')[c1'total'(1,2.4)(2,6.5)(3,6.3⋯)]")
+        shows(186, "```graph-line T\nx: [1, 2]\ny: courses.total\n```", "Graph(line 'T')[chip«#NOM? courses ?»]")
         shows(187, "```graph-line T\nx: [1, 2]\ny: [10, 14\n```", "Graph(line 'T')[chip«#SYNTAX [ jamais fermé»]")
         shows(187, "```graph-line T\nx: [1, 2]\ny: [10, \"a\"]\n```", "Graph(line 'T')[chip«#TYPE a n'est pas un nombre»]")
         shows(188, "```graph-line Vide\n```", "Graph(line 'Vide')[chip«aucune ligne x:» chip«aucune ligne y:»]")
@@ -489,8 +592,8 @@ class ConformanceTest {
             189, "```graph-bar Dépenses\nx: [\"Pâtes\", \"Café\"]\ny: [2.4, 6.5]\n```",
             "Graph(bar 'Dépenses')[c1(0,2.4)(1,6.5) x«Pâtes|Café»]"
         )
-        // A plain code block until M5 draws pies
-        shows(190, "```graph-pie Parts\ny: [1, 2]\n```", "Code(graph-pie)[y: [1, 2]]")
+        // From M5, bars and a pie
+        shows(190, "```graph-pie Parts\ny: [1, 2]\n```", "Graph(pie 'Parts')[c1[1,2]]")
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -500,17 +603,17 @@ class ConformanceTest {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
         assertEquals(190, listLines.size)
 
-        // Each test is either one of M1 to M3, written here, or one of a later milestone
+        // Each test is either one of M1 to M6, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
         assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
-        assertTrue(builtCases.containsAll((M2_CASES + M3_CASES).toList()), "M2 and M3 are built")
+        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES), "M2 to M6 are built")
     }
 
-    // ---- THE TESTS OF M1 TO M3 ----
+    // ---- THE TESTS OF M1 TO M6 ----
 
     @Test
-    fun theTestsOfM1ToM3HoldButTheOnesStillToBuild() = runBlocking {
+    fun theTestsOfM1ToM6HoldButTheOnesStillToBuild() = runBlocking {
         // The reasons and the hints are the spec's, in French
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
@@ -518,6 +621,7 @@ class ConformanceTest {
             val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
+            listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
 
             // A test fails at its first part that fails, the next parts are not run
             val failures = mutableMapOf<Int, String>()
@@ -529,8 +633,8 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES.toSet() - M3_CASES.toSet()
-            listOf("M1" to m1Cases, "M2" to M2_CASES.toSet(), "M3" to M3_CASES.toSet()).forEach { (milestone, cases) ->
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES
+            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
             }
@@ -550,11 +654,11 @@ class ConformanceTest {
 
     // ---- THE REFERENCE NOTE ----
 
-    // The note of section 10, as M1 to M3 show it. What a later milestone reads shows as typed: $,
-    // ${…} and the formulas of the cells (M4), the attachments (M6) and ::note (M9). The api fences
-    // are code with the hint until M7, and the graphs of a column show a chip until M4
+    // The note of section 10, as M1 to M6 show it. What a later milestone reads names nothing yet:
+    // the api fences are code with the hint until M7, so $meteo and $gh are #NOM? chips, and so is
+    // $annuel of ::note (M9). The pictures are not on this device
     @Test
-    fun theReferenceNoteShowsWhatM1ToM3Read() = runBlocking {
+    fun theReferenceNoteShowsWhatM1ToM6Read() = runBlocking {
         val locale = Locale.getDefault()
         Locale.setDefault(Locale.FRANCE)
         try {
@@ -562,7 +666,6 @@ class ConformanceTest {
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
             val note = File("../docs/notee1/final-reference-note.md").readText()
-            val aListExpected = "chip«liste attendue, comme [8, 12, 16]»"
 
             assertEquals(
                 listOf(
@@ -572,34 +675,34 @@ class ConformanceTest {
                     "Field[edit 'Budget (€)' budget=80]",
                     "Field[edit 'Courses faites ?' fait=false]",
                     "Field[edit 'Magasin' magasin=marché]",
-                    // Its formulas show as typed until M4 computes them
-                    "Table(courses 'courses')[Article ¦ Qté: ¦ Prix (€): ¦ Total (€):⏎Pâtes ¦ 2 ¦ 1.20 ¦ =qté * prix⏎" +
-                        "Café ¦ 1 ¦ 6.50 ¦ =qté * prix⏎Fruits ¦ 3 ¦ 2.10 ¦ =qté * prix]",
-                    // The ::var-hide field shows nothing
-                    "P[Sur \$budget €, il reste B[\$reste €], soit \${reste / 3} € par personne.]",
-                    "List[0:- [x] Acheter le café | 0:- [ ] Passer au \$magasin]",
+                    "Table(courses 'courses')[Article ¦ Qté: ¦ Prix (€): ¦ Total (€):⏎Pâtes ¦ 2 ¦ 1,20 ¦ 2,40⏎" +
+                        "Café ¦ 1 ¦ 6,50 ¦ 6,50⏎Fruits ¦ 3 ¦ 2,10 ¦ 6,30]",
+                    // The ::var-hide field shows nothing, but its value is read
+                    "P[Sur 80 €, il reste B[64,80 €], soit 21,60 € par personne.]",
+                    "List[0:- [x] Acheter le café | 0:- [ ] Passer au marché]",
                     "Q[Ne jamais faire les courses le ventre vide.]",
                     "HR",
-                    "Graph(bar 'Dépenses (€)')[$aListExpected $aListExpected]",
+                    "Graph(bar 'Dépenses (€)')[c1'total'(0,2.4)(1,6.5)(2,6.300000000000001) x«Pâtes|Café|Fruits»]",
                     "Graph(line 'Températures (°C)')[c1(8,10)(12,14)(16,12)]",
-                    "P[![La plage](3f2a9c1e-5b7d-4c1a-9e0f-2a6b8c4d1e93.jpg) ![Le phare](9b1c07d4-2e6f-4a8b-b1c3-5d7e9f0a2b4c.jpg)]",
+                    "Attachment(Missing)['La plage' 3f2a9c1e-5b7d-4c1a-9e0f-2a6b8c4d1e93.jpg]",
+                    "Attachment(Missing)['Le phare' 9b1c07d4-2e6f-4a8b-b1c3-5d7e9f0a2b4c.jpg]",
                     "Code(api|$UNKNOWN_COMPONENT)[GET https://api.open-meteo.com/v1/forecast?latitude=45.78&longitude=3.08" +
                         "&current=temperature_2m&hourly=temperature_2m]",
-                    "P[Il fait \$meteo.current.temperature_2m °C à Clermont, au plus \${max(meteo.hourly.temperature_2m)} °C.]",
-                    "Graph(line 'Prévisions (°C)')[$aListExpected $aListExpected]",
+                    "P[Il fait chip[#NOM? meteo ?] °C à Clermont, au plus chip[#NOM? meteo ?] °C.]",
+                    "Graph(line 'Prévisions (°C)')[chip«#NOM? meteo ?» chip«#NOM? meteo ?»]",
                     "Code(api|$UNKNOWN_COMPONENT)[GET https://api.github.com/user⏎Authorization: Bearer {{github}}]",
-                    "P[J'ai \$gh.public_repos dépôts publics sur GitHub.]",
+                    "P[J'ai chip[#NOM? gh ?] dépôts publics sur GitHub.]",
                     "Code(kotlin)[fun total(qte: Int, prix: Double) = qte * prix]",
                     "Grey[::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}]",
-                    "P[Épargne prévue cette année : \$annuel.epargne €.]",
+                    "P[Épargne prévue cette année : chip[#NOM? annuel ?] €.]",
                     "H2[En plus]",
-                    "Callout(tip)[Prendre les sacs : il en faut \${ceil(count(courses.article) / 2)}.]",
+                    "Callout(tip)[Prendre les sacs : il en faut 2.]",
                     "Field[edit 'Mot pour le marchand' mot=Pas de sac, merci]",
-                    // The Total row is its footer, and shows as any other row
-                    "Table(sorties 'sorties')[Sortie ¦ Prix:⏎Cinéma ¦ 9,50⏎Musée ¦ 12⏎Concert ¦ ⏎B[Total] ¦ =sum(sorties.prix)]",
+                    // The Total row is its footer: it shows where it is, the total of the column
+                    "Table(sorties 'sorties')[Sortie ¦ Prix:⏎Cinéma ¦ 9,50⏎Musée ¦ 12⏎Concert ¦ ⏎B[Total] ¦ 21,50]",
                     // Closed: a tap opens it
-                    "Details(closed 'Liste dictée et ticket')[P[![Liste dictée](5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a)] · " +
-                        "P[![Ticket de caisse](a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf)]]",
+                    "Details(closed 'Liste dictée et ticket')[Attachment(Missing)['Liste dictée' 5c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f.m4a] · " +
+                        "Attachment(Missing)['Ticket de caisse' a7e2b9c4-1d3f-4e5a-9b6c-7d8e9f0a1b2c.pdf]]",
                 ).joinToString("\n"),
                 paneOf(note).shownAll().joinToString("\n")
             )
@@ -762,8 +865,8 @@ class ConformanceTest {
             val colors = graphItems.map { it.color }.distinct()
             val series = graphItems.map { series ->
                 val label = if (series.label.isEmpty()) "" else "'${series.label}'"
-                "c${colors.indexOf(series.color) + 1}$label" +
-                    series.xValues.zip(series.yValues).joinToString("") { (x, y) -> "(${x.shown()},${y.shown()})" }
+                "c${colors.indexOf(series.color) + 1}$label" + if (graphType == "pie") series.yValues.joinToString(",", "[", "]") { it.shown() }
+                else series.xValues.zip(series.yValues).joinToString("") { (x, y) -> "(${x.shown()},${y.shown()})" }
             }
             val labels = listOfNotNull(xLabels?.joinToString("|", "x«", "»"))
             val chipTexts = chips.map { chip -> "chip«${getString(chip.text, *chip.args.toTypedArray())}»" }
@@ -774,12 +877,15 @@ class ConformanceTest {
     // The text with its styles, each around what it covers: the one that covers more outside
     private fun AnnotatedString.shown(): String {
         class Mark(val start: Int, val end: Int, val name: String)
-        val marks = spanStyles.map { Mark(it.start, it.end, it.item.shown()) } +
+        // A chip is red on a pale red: it is shown as chip[…], not as its colours
+        val chips = getStringAnnotations(NOTEE_CHIP_TAG, 0, length)
+        val marks = spanStyles.filterNot { style -> chips.any { it.start == style.start && it.end == style.end } }.map { Mark(it.start, it.end, it.item.shown()) } +
             getLinkAnnotations(0, length).map { range ->
                 val link = range.item
                 Mark(range.start, range.end, if (link is LinkAnnotation.Url) "L(${link.url})" else "L?")
             } +
-            getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, length).map { Mark(it.start, it.end, "dotted") }
+            getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, length).map { Mark(it.start, it.end, "dotted") } +
+            chips.map { Mark(it.start, it.end, "chip") }
 
         val shown = StringBuilder()
         val open = ArrayDeque<Mark>()

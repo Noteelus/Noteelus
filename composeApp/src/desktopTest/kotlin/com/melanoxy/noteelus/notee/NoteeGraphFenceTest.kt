@@ -131,16 +131,18 @@ class NoteeGraphFenceTest {
     fun aCommaBetweenTwoDigitsIsADecimalComma() {
         assertGraph("x: [8,12,16]\ny: [10, 14, 12]", "y1 - DecimalComma[8, 12]")
         assertGraph("x: [1, 2]\ny: [1,5, 2]", "y1 - DecimalComma[1, 5]")
-        assertGraph("x: [1, 2]\ny: [3, -1,5]", "y1 - DecimalComma[-1, 5]")
+        assertGraph("x: [1, 2]\ny: [3, -1,5]", "y1 - DecimalComma[1, 5]")
         assertGraph("x: [\"a\",5]\ny: [1, 2]", "y1(0,1)(1,2) x«a|5»")
         assertGraph("x: [1 ,2]\ny: [1, 2]", "y1(1,1)(2,2)")
     }
 
     @Test
     fun aListThatItsLineNeverClosesIsSaidSo() {
-        listOf("[10, 14", "[", "[10,", "[10, \"a]", "[10 ").forEach {
+        listOf("[10, 14", "[", "[10,", "[10 ").forEach {
             assertGraph("x: [1, 2]\ny: $it", "y1 - UnclosedList")
         }
+        // A string never closed is the chip of its formula: its quote is never closed
+        assertGraph("x: [1, 2]\ny: [10, \"a]", "y1 - Formula")
     }
 
     @Test
@@ -151,10 +153,14 @@ class NoteeGraphFenceTest {
 
     // Formulas come with M4: until then a y: line holds a literal list or nothing
     @Test
-    fun anythingButALiteralListIsSaidToBeNone() {
-        listOf("courses.total", "\$courses.total", "", "[a, b]", "[1, 2] + 1", "[[1]]", "[1 2]", "[1, 2,]", "[, 1]", "[3e9]", "[1.]", "[.5]", "[+1]", "[−1]", "1, 2").forEach {
-            assertGraph("x: [1, 2]\ny: $it", "y1 - ListExpected")
+    fun aFormulaThatGivesNoListIsSaidSo() {
+        // Without the names of a note, courses names nothing; any formula that cannot be computed
+        // shows its own chip
+        listOf("courses.total", "\$courses.total", "", "[a, b]", "[1, 2] + 1", "[1 2]", "[1, 2,]", "[, 1]", "[3e9]", "[1.]", "[.5]", "[+1]", "[−1]", "1, 2").forEach {
+            assertGraph("x: [1, 2]\ny: $it", "y1 - Formula")
         }
+        listOf("3", "\"a\"", "true").forEach { assertGraph("x: [1, 2]\ny: $it", "y1 - ListExpected") }
+        assertGraph("x: [1]\ny: [[1]]", "y1 - NotANumber[[…]]")
     }
 
     @Test
