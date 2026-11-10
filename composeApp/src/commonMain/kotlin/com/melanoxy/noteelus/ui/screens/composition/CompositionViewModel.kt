@@ -1,11 +1,17 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import kotlin.concurrent.Volatile
+import com.melanoxy.noteelus.ui.theme.codeThemeOf
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
@@ -185,6 +191,13 @@ class CompositionViewModel(
 
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
+    private val appearanceState: AppearanceState by inject()
+
+    // The theme the pane colours with, set at the start of each build: links, inline code, code blocks
+    @Volatile
+    private var paneColors: NoteeColors = lightNoteeColors()
+
+    private fun styled(text: String) = noteeStyledText(text, colors = paneColors)
     private val noteeManager: NoteeManager by inject()
     private val fileStorageManager: FileStorageManager by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
@@ -265,6 +278,8 @@ class CompositionViewModel(
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
             .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
             .combine(listedKeys) { state, _ -> state }
+            // A new theme lays the note out again in its colours
+            .combine(appearanceState.colorsStateFlow) { state, colors -> paneColors = colors; state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -350,7 +365,7 @@ class CompositionViewModel(
         val blocks = parseNote(text)
         val shown = NoteeShownValues(noteeValuesOf(blocks) { name -> answers[apiKeyOf(note, name)]?.data }, words)
         // A part of the note with its styles, its $name and ${formula} shown as their values
-        fun styled(part: String) = noteeStyledText(part, shown::of)
+        fun styled(part: String) = noteeStyledText(part, shown::of, paneColors)
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
         // adding a part of another kind before it, keeps it. The parts inside a container count too
@@ -490,7 +505,7 @@ class CompositionViewModel(
         val name = language.lowercase().let { prettifyNameOf[it] ?: it }
         if (!codeParser.knowsLanguage(name)) return AnnotatedString(code)
         return parseCodeAsAnnotatedString(
-            parser = codeParser, theme = CodeThemeType.NoteeLight.theme, lang = name, code = code
+            parser = codeParser, theme = codeThemeOf(paneColors), lang = name, code = code
         )
     }
 
@@ -735,7 +750,7 @@ class CompositionViewModel(
     // value. Only the value changes, as typed: the rest of the line and of the note stays as it is
     private fun replaceVariableValueInCurrentNote(bufferId: Long, lineStart: Int, lineWithoutValue: String, typed: String) {
 
-        noteEditorSession.edit(bufferId) { textFieldValue ->
+        noteEditorSession.edit(bufferId, EditKind.FieldKeys) { textFieldValue ->
 
             val text = textFieldValue.text
             if (isNoteeOfANewerVersion(text)) return@edit textFieldValue

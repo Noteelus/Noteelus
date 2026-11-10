@@ -28,9 +28,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.keysName
+import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.scroller.DefaultSpaceExploreScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
@@ -46,17 +56,33 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import org.jetbrains.compose.resources.stringResource
 
+private const val DISABLED_ICON_ALPHA = 0.38f // what Material gives a disabled icon
+
 @Composable
 fun ResponsiveToolbar(
     modifier: Modifier = Modifier,
     items: List<ToolbarItem>,
     contentAlignment: Alignment = Alignment.Center,
-    responsiveToolbarStyle: ResponsiveToolbarStyle
+    responsiveToolbarStyle: ResponsiveToolbarStyle,
+    // False leaves the focus where it is on a click, the menus included: a text field that loses it
+    // drops its selection, and the keyboard of a phone would close
+    isFocusable: Boolean = true,
 ) {
 
     // State for dropdown menus
     var toolbarExpandedMenuIndex by remember { mutableStateOf<Int?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+
+    // A menu that leaves the focus where it is does not get Back either: Back closes it here, or
+    // it would take the app away with the menu still open
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = toolbarExpandedMenuIndex != null || showOverflowMenu,
+        onBackCompleted = {
+            toolbarExpandedMenuIndex = null
+            showOverflowMenu = false
+        }
+    )
 
 
     BoxWithConstraints(
@@ -87,7 +113,11 @@ fun ResponsiveToolbar(
                 visibleItems.forEachIndexed { index, item ->
                     ToolbarIcon(
                         item = item,
+                        dotShift = remember(visibleItems, index, responsiveToolbarStyle.iconSize) {
+                            if (item.isSpacer) spacerDotShift(visibleItems, index, responsiveToolbarStyle.iconSize) else 0.dp
+                        },
                         responsiveToolbarStyle = responsiveToolbarStyle,
+                        isFocusable = isFocusable,
                         isExpanded = toolbarExpandedMenuIndex == index,
                         onExpandChange = { expanded ->
                             toolbarExpandedMenuIndex = if (expanded) index else null
@@ -101,7 +131,10 @@ fun ResponsiveToolbar(
                         modifier = Modifier.size(IconSize)
                     ) {
 
-                        IconButton(onClick = { showOverflowMenu = true }) {
+                        IconButton(
+                            modifier = Modifier.focusProperties { canFocus = isFocusable },
+                            onClick = { showOverflowMenu = true }
+                        ) {
                             Icon(
                                 Icons.Default.MoreVert,
                                 "More options",
@@ -112,6 +145,7 @@ fun ResponsiveToolbar(
                         ToolbarDropDownMenu(
                             isExpanded = showOverflowMenu,
                             onExpandChange = { showOverflowMenu = it },
+                            isFocusable = isFocusable,
                             toolbarItems = items.drop((maxItems - 1).coerceAtLeast(1)), // overflow items from the toolbar
                         )
 
@@ -136,7 +170,11 @@ fun ResponsiveToolbar(
                 ) {
                     items.forEachIndexed { index, item ->
                         ToolbarIcon(item = item,
+                            dotShift = remember(items, index, responsiveToolbarStyle.iconSize) {
+                                if (item.isSpacer) spacerDotShift(items, index, responsiveToolbarStyle.iconSize) else 0.dp
+                            },
                             responsiveToolbarStyle = responsiveToolbarStyle,
+                            isFocusable = isFocusable,
                             isExpanded = toolbarExpandedMenuIndex == index,
                             onExpandChange = { expanded ->
                                 toolbarExpandedMenuIndex = if (expanded) index else null
@@ -167,7 +205,9 @@ fun ResponsiveToolbar(
 @Composable
 private fun ToolbarIcon(
     item: ToolbarItem,
+    dotShift: Dp = 0.dp,
     responsiveToolbarStyle: ResponsiveToolbarStyle,
+    isFocusable: Boolean,
     isExpanded: Boolean,
     onExpandChange: (Boolean) -> Unit,
 ) {
@@ -182,14 +222,18 @@ private fun ToolbarIcon(
             responsiveToolbarStyle,
             interactionSource,
             isHovered,
+            isFocusable,
             isExpanded,
-            onExpandChange
+            onExpandChange,
+            dotShift,
         )
 
     }else {
 
+        // Only a desktop names the keys: a phone has its keyboard on the screen
         NoteeTooltip(
             labelResourceId = item.labelResourceId,
+            shortcut = item.shortcut?.takeIf { platformIsDesktop() }?.keysName(getPlatform().platformOs),
         ) {
 
             BoxedIcon(
@@ -197,8 +241,10 @@ private fun ToolbarIcon(
                 responsiveToolbarStyle,
                 interactionSource,
                 isHovered,
+                isFocusable,
                 isExpanded,
-                onExpandChange
+                onExpandChange,
+                dotShift,
             )
 
         }
@@ -216,17 +262,30 @@ fun BoxedIcon(
     responsiveToolbarStyle: ResponsiveToolbarStyle,
     interactionSource: MutableInteractionSource,
     isHovered: Boolean,
+    isFocusable: Boolean,
     isExpanded: Boolean,
-    onExpandChange: (Boolean) -> Unit
+    onExpandChange: (Boolean) -> Unit,
+    dotShift: Dp = 0.dp,
 ) {
+
+    // A button that cannot be clicked now, like Undo with nothing to undo, is faded and does not
+    // light up under the mouse
+    val isLit = item.isEnabled && (isHovered || isExpanded)
 
     Box(
         modifier = Modifier.size(if (item.isSpacer) responsiveToolbarStyle.iconSize * 0.4f else responsiveToolbarStyle.iconSize)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .hoverable(interactionSource = interactionSource).padding(SmallPadding).background(
-                color = if (item.isSpacer) responsiveToolbarStyle.spacerTint else if (isHovered || isExpanded) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
-                shape = RoundedCornerShape(4.dp)
-            ).clickable {
+            .pointerHoverIcon(if (item.isEnabled && !item.isSpacer) PointerIcon.Hand else PointerIcon.Default)
+            .hoverable(interactionSource = interactionSource).padding(SmallPadding).then(
+                // The spacer's dot is drawn shifted, its box stays where the row put it
+                if (item.isSpacer) Modifier.drawBehind {
+                    translate(left = dotShift.toPx()) {
+                        drawRoundRect(color = responsiveToolbarStyle.spacerTint, cornerRadius = CornerRadius(4.dp.toPx()))
+                    }
+                } else Modifier.background(
+                    color = if (isLit) responsiveToolbarStyle.backgroundIconAccentColor else responsiveToolbarStyle.backgroundIconColor,
+                    shape = RoundedCornerShape(4.dp)
+                )
+            ).focusProperties { canFocus = isFocusable }.clickable(enabled = item.isEnabled) {
                 if (item.dropdownItems != null) {
                     onExpandChange(!isExpanded)
                 } else item.action?.invoke()
@@ -238,13 +297,18 @@ fun BoxedIcon(
                 item.icon!!,
                 modifier = Modifier.size(responsiveToolbarStyle.iconSize),
                 contentDescription = if(item.labelResourceId == null) item.icon.name else stringResource(item.labelResourceId),
-                tint = if (isHovered || isExpanded) responsiveToolbarStyle.iconTintAccent else responsiveToolbarStyle.iconTint,
+                tint = when {
+                    !item.isEnabled -> responsiveToolbarStyle.iconTint.copy(alpha = DISABLED_ICON_ALPHA)
+                    isLit -> responsiveToolbarStyle.iconTintAccent
+                    else -> responsiveToolbarStyle.iconTint
+                },
             )
 
             ToolbarDropDownMenu(
                 isExpanded = isExpanded,
                 onExpandChange = onExpandChange,
                 directAccessToSubMenu = true,
+                isFocusable = isFocusable,
                 toolbarItems = listOf(item),
             )
 

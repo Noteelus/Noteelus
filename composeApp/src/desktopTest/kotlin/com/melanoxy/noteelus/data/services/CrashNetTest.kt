@@ -193,7 +193,8 @@ class CrashNetTest {
                     single<FileStorageManager> { fileStorageManager }
                     single { database.folderDao() }
                     single { database.noteDao() }
-                    single { database.hookDao() }
+                    single { database.explorerOrderDao() }
+                    single { database.trashDao() }
                 },
                 repositoryModule
             )

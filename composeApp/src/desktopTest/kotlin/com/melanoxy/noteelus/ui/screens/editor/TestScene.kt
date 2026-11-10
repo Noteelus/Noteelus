@@ -37,6 +37,9 @@ import java.awt.event.KeyEvent as AwtKeyEvent
 private const val LONG_PRESS_MILLIS = 800L
 
 // Real composition and real input events, on the main thread like a window, without a window
+// The size of every test scene, in pixels at density 1
+private const val SCENE_HEIGHT = 600f
+
 class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
     private lateinit var scene: ImageComposeScene
@@ -101,6 +104,26 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     }
 
     // Where the first element that matches is on the screen, or null while there is none
+    // The frame as a PNG, for the theme's snapshots
+    fun png(): ByteArray {
+        var bytes = ByteArray(0)
+        SwingUtilities.invokeAndWait { bytes = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes }
+        return bytes
+    }
+
+    // Every node that matches, each with its own bounds: the tree before rows merge their texts
+    fun allBoundsOf(matches: (SemanticsNode) -> Boolean): List<Rect> {
+        val found = mutableListOf<Rect>()
+        fun collect(node: SemanticsNode) {
+            if (matches(node)) found += node.boundsInRoot
+            node.children.forEach(::collect)
+        }
+        SwingUtilities.invokeAndWait {
+            scene.semanticsOwners.forEach { collect(it.unmergedRootSemanticsNode) }
+        }
+        return found
+    }
+
     fun boundsOf(matches: (SemanticsNode) -> Boolean): Rect? {
         var bounds: Rect? = null
         SwingUtilities.invokeAndWait {
@@ -127,6 +150,11 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
     }
 
+    // The mouse comes over there and stays, as for a tooltip
+    fun hoverAt(x: Float, y: Float) {
+        SwingUtilities.invokeAndWait { scene.sendPointerEvent(PointerEventType.Move, Offset(x, y)) }
+    }
+
     fun longPressAt(x: Float, y: Float) {
         pressAt(x, y)
         Thread.sleep(LONG_PRESS_MILLIS)
@@ -145,6 +173,45 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         }
     }
 
+    // Scrolls the nearest scrolling parent just enough to bring the first match fully on the scene,
+    // as a user would before clicking it. Nothing moves if it is already there or nothing scrolls
+    fun scrollIntoView(matches: (SemanticsNode) -> Boolean) {
+        repeat(20) {
+            var delta = 0f
+            var scroll: ((Float, Float) -> Boolean)? = null
+            SwingUtilities.invokeAndWait {
+                val target = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.unmergedRootSemanticsNode, matches) }
+                    ?: error("Nothing on the screen matches")
+                // Unclipped: a node below the scroller's edge is clipped flat against it otherwise
+                val bounds = Rect(target.positionInRoot, target.size.toSize())
+                delta = when {
+                    bounds.top < 0f -> bounds.top - 16f
+                    bounds.bottom > SCENE_HEIGHT -> bounds.bottom - SCENE_HEIGHT + 16f
+                    else -> 0f
+                }
+                var node: SemanticsNode? = target
+                while (node != null && SemanticsActions.ScrollBy !in node.config) node = node.parent
+                scroll = node?.config?.get(SemanticsActions.ScrollBy)?.action
+            }
+            if (delta == 0f || scroll == null) return
+            SwingUtilities.invokeAndWait { scroll!!(0f, delta) }
+            // The scroll is animated and the clock stands still. The animation starts at the first
+            // frame it meets, so let one frame pass, then move the clock past its end
+            Thread.sleep(150)
+            clockMillis += 5_000
+            Thread.sleep(250)
+        }
+    }
+
+    // Moves the first slider that matches to a value, as a drag of its thumb would
+    fun setProgress(matches: (SemanticsNode) -> Boolean, value: Float) {
+        SwingUtilities.invokeAndWait {
+            val node = scene.semanticsOwners.firstNotNullOfOrNull { firstMatch(it.unmergedRootSemanticsNode, matches) }
+            val setProgress = checkNotNull(node?.config?.getOrNull(SemanticsActions.SetProgress)?.action) { "Nothing there is a slider" }
+            setProgress(value)
+        }
+    }
+
     // Gives the focus to the first element that matches, as a tap gives it to a field, where it is
     fun requestFocus(matches: (SemanticsNode) -> Boolean) {
         SwingUtilities.invokeAndWait {
@@ -154,6 +221,38 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             }
             requestFocus()
         }
+    }
+
+    fun drag(startX: Float, startY: Float, endX: Float, endY: Float, steps: Int = 10) {
+        drag(listOf(Offset(startX, startY), Offset(endX, endY)), steps = steps)
+    }
+
+    fun drag(from: Offset, to: Offset, steps: Int = 10) {
+        drag(listOf(from, to), steps = steps)
+    }
+
+    fun drag(points: List<Offset>, steps: Int = 10) {
+        require(points.size >= 2) { "Drag requires at least start and end points" }
+        val start = points.first()
+        pressAt(start.x, start.y)
+        for (i in 0 until points.size - 1) {
+            val from = points[i]
+            val to = points[i + 1]
+            for (step in 1..steps) {
+                val fraction = step.toFloat() / steps
+                val current = from + (to - from) * fraction
+                SwingUtilities.invokeAndWait {
+                    scene.sendPointerEvent(
+                        PointerEventType.Move,
+                        current,
+                        buttons = PointerButtons(isPrimaryPressed = true)
+                    )
+                    if (!isFrozen) scene.render(clockMillis * 1_000_000)
+                }
+            }
+        }
+        val end = points.last()
+        releaseAt(end.x, end.y)
     }
 
     private fun pressAt(x: Float, y: Float) {
@@ -259,13 +358,16 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return here.orEmpty() + node.children.flatMap { togglesIn(it) }
     }
 
-    fun pressKey(key: Key, withCommandKey: Boolean = false) {
+    // The command key is Cmd on the Mac and Ctrl elsewhere. The control key is Ctrl everywhere
+    fun pressKey(key: Key, withCommandKey: Boolean = false, withControlKey: Boolean = false, withShift: Boolean = false) {
         val isMac = System.getProperty("os.name").contains("Mac")
         val isMetaPressed = withCommandKey && isMac
-        val isCtrlPressed = withCommandKey && !isMac
+        val isCtrlPressed = (withCommandKey && !isMac) || withControlKey
         SwingUtilities.invokeAndWait {
             listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
-                val event = KeyEvent(key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed)
+                val event = KeyEvent(
+                    key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed, isShiftPressed = withShift
+                )
                 val isTaken = scene.sendKeyEvent(event)
                 if (!isTaken && key == Key.Escape && type == KeyEventType.KeyDown) backInput.backCompleted()
             }

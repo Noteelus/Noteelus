@@ -136,8 +136,14 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.melanoxy.noteelus"
+            // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
+            packageName = "Noteelus"
             packageVersion = "1.0.0"
+            macOS {
+                bundleID = "com.melanoxy.noteelus"
+                // Made from branding/icon-macos.svg, the owner's hashtag
+                iconFile.set(project.file("icons/noteelus.icns"))
+            }
         }
     }
 }

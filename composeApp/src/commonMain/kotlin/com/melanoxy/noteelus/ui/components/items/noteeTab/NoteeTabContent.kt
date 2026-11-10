@@ -1,6 +1,22 @@
 package com.melanoxy.noteelus.ui.components.items.noteeTab
 
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
@@ -12,8 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 
 @Composable
@@ -39,7 +57,11 @@ fun NoteeTabContent(
         NoteeTabRow(
             selectedIndex = selectedTabIndex,
             accentColor = MaterialTheme.colorScheme.secondary,
-            modifier = modifier.weight(1f)
+            modifier = modifier.weight(1f),
+            // On the Mac a « + » shows when the mouse comes past the last tab: a click adds a note
+            trailing = if (platformIsDesktop()) {
+                { NewNoteAfterTabs { noteeTabUiState.onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) } }
+            } else null,
         ) {
 
             tabs.forEachIndexed { index, noteTabStateItem ->
@@ -50,13 +72,19 @@ fun NoteeTabContent(
                     selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
 
-                    Text(
-                        text = noteTabStateItem.title,
+                    Row(
                         modifier = Modifier
                             .wrapContentSize()
                             .padding(bottom = SmallPadding)
-                            .padding(horizontal = DefaultPadding)
-                    )
+                            // Room around the title: the Mac has width to spare, the phone keeps it tight
+                            .padding(horizontal = if (platformIsDesktop()) MediumPadding else DefaultPadding),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = noteTabStateItem.title,
+                            modifier = Modifier.wrapContentSize()
+                        )
+                    }
 
                 }
 
@@ -70,4 +98,29 @@ fun NoteeTabContent(
 
     }
 
+}
+
+@Composable
+private fun NewNoteAfterTabs(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    Box(
+        modifier = Modifier
+            .size(width = 32.dp, height = 24.dp)
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            // For the mouse only: an invisible stop would catch Tab
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = interactionSource, indication = null) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isHovered) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = stringResource(Res.string.action_item_new_note),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
 }

@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.data.services.BackupFolder
+import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModelProvider
@@ -19,6 +22,8 @@ import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFile
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
 import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
@@ -114,6 +119,27 @@ class RecordingFileSaver : FileSaver {
 
 // Stands for the open dialog: keeps the extensions it is asked for, and is closed without a
 // choice unless a test gives it files
+// The backups' folder in memory: what each write left, by file name
+class InMemoryBackupFolder(override val isChosenByTheUser: Boolean = true) : BackupFolder {
+    val files = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    val attempts = CopyOnWriteArrayList<String>() // every write asked for, even one refused
+    val writes = CopyOnWriteArrayList<String>()
+
+    override suspend fun write(fileName: String, bytes: ByteArray, folder: String?): Boolean {
+        attempts += fileName
+        if (isChosenByTheUser && folder == null) return false
+        files[fileName] = bytes
+        writes += fileName
+        return true
+    }
+
+    override suspend fun list(folder: String?): List<String> = files.keys.toList()
+
+    override suspend fun delete(fileName: String, folder: String?) {
+        files.remove(fileName)
+    }
+}
+
 class ScriptedFilePicker : FilePicker {
 
     val requests = CopyOnWriteArrayList<List<String>>()
@@ -125,6 +151,11 @@ class ScriptedFilePicker : FilePicker {
         requests += extensions
         return answer()
     }
+
+    @Volatile
+    var folderAnswer: String? = null // the folder the dialog gives back, none by default
+
+    override suspend fun pickFolder(): String? = folderAnswer
 }
 
 // Stands for the share sheet: keeps each text it is given. A test may pass the text on to the
@@ -196,16 +227,19 @@ class EditorTestApp(
     notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
 ) : AutoCloseable {
 
-    private val database = inMemoryNoteeDatabase()
-    private val noteDao = database.noteDao()
-    private val folderDao = database.folderDao()
+    val database = inMemoryNoteeDatabase()
+    val noteDao = database.noteDao()
+    val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val appearanceState = AppearanceState()
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
         repositoryNoteDao(noteDao),
-        database.hookDao(),
+        database.explorerOrderDao(),
+        database.trashDao(),
         applicationScope,
-        autosaveDebounceMillis
+        autosaveDebounceMillis,
+        appearanceState,
     )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
@@ -214,11 +248,15 @@ class EditorTestApp(
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
+    val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
+    val backupFolder = InMemoryBackupFolder()
+    val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
 
     init {
         startKoin {
             modules(module {
                 single<NoteRepository> { noteRepository }
+                single { appearanceState }
                 single<NoteeManager> { noteeManager }
                 single<Navigator> { NavigatorImpl() }
                 single<DocumentFileRepository> { documentFileRepository }
@@ -229,9 +267,11 @@ class EditorTestApp(
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
-                viewModel { EditorViewModel() }
-                viewModel { SharedComponentViewModel() }
-                viewModel { CompositionViewModel() }
+                single<UserPreferencesRepository> { userPreferencesRepository }
+                single { autoBackup }
+                viewModel { editorViewModel }
+                viewModel { sharedComponentViewModel }
+                viewModel { compositionViewModel }
             })
         }
     }
@@ -251,10 +291,11 @@ class EditorTestApp(
     val sharedComponentViewModel = viewModels[SharedComponentViewModel::class]
     val compositionViewModel = viewModels[CompositionViewModel::class]
 
-    private val tabs = editorViewModel.editorUiState.noteeTabUiState
+    val tabs = editorViewModel.editorUiState.noteeTabUiState
     private val search = editorViewModel.editorUiState.searchBarEditorUiState
     private val searchCounterFlow = search.searchBarUiState.trailingHintStateFlow!!
     private val compositionItems = compositionViewModel.compositionUiState.compositionItemListStateFlow
+    private val toolbarItems = editorViewModel.editorUiState.toolbarItemList
     private val editorHintFlow = editorViewModel.editorUiState.editorHintStateFlow
 
     private val screens = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -264,6 +305,7 @@ class EditorTestApp(
             screens.launch { tabs.tabListStateFlow.collect {} }
             screens.launch { compositionItems.collect {} }
             screens.launch { searchCounterFlow.collect {} }
+            screens.launch { toolbarItems.collect {} }
             screens.launch { editorHintFlow.collect {} }
         }
     }
@@ -304,7 +346,7 @@ class EditorTestApp(
 
     suspend fun liveNotes(): List<NoteEntity> {
         return folderDao.getAllFoldersFlow().first().flatMap { folder ->
-            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().map { it.noteEntity }
+            noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
         }
     }
 
@@ -331,7 +373,7 @@ class EditorTestApp(
             noteDao.upsert(NoteEntity(folderId = folderId, title = title, content = content))
         }
         val folder = folderDao.getFolderById(folderId).first()!!
-        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.noteEntity }
+        return folder to noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
     }
 
     suspend fun addNoteToFolder(folderId: Long, title: String, content: String) {
@@ -351,7 +393,7 @@ class EditorTestApp(
 
     fun clickNote(folder: FolderEntity, note: NoteEntity) {
         sharedComponentViewModel.onActionClick(
-            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, emptyList(), folder, note))
+            ActionBarAction.SelectExplorerItem(NoteElement(note.id, note.title, folder, note))
         )
     }
 

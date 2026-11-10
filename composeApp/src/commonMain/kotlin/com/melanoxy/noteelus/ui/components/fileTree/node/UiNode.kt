@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.unit.times
 import com.melanoxy.noteelus.ui.components.fileTree.BonsaiScope
 import com.melanoxy.noteelus.ui.components.utils.clickable
@@ -33,11 +35,12 @@ internal fun <T> BonsaiScope<T>.Node(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .then(if (style.fillRowWidth) Modifier.fillMaxWidth() else Modifier)
             .padding(vertical = 1.dp)
             .padding(start = node.depth * style.toggleIconSize)
     ) {
         ToggleIcon(node)
-        NodeContent(node)
+        NodeContent(node, if (style.fillRowWidth) Modifier.weight(1f) else Modifier)
     }
 }
 
@@ -71,11 +74,12 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
 
 @Composable
 private fun <T> BonsaiScope<T>.NodeContent(
-    node: Node<T>
+    node: Node<T>,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .run {
                 if (node.isSelected.not()) clip(style.nodeShape)
                 else background(style.nodeSelectedBackgroundColor, style.nodeShape)
@@ -101,10 +105,12 @@ private fun <T> BonsaiScope<T>.clickableNode(
     } else if (onLongClick == null && onDoubleClick == null) {
         Modifier.clickable { onClick?.invoke(node) }
     } else {
+        // A double-click handler, even an empty one, makes every click wait out the double-click
+        // timeout (300 ms) before it counts. Without one, a click counts at once
         Modifier.combinedClickable(
             onClick = { onClick?.invoke(node) },
-            onDoubleClick = { onDoubleClick?.invoke(node) },
-            onLongClick = { onLongClick?.invoke(node) }
+            onDoubleClick = onDoubleClick?.let { handler -> { handler(node) } },
+            onLongClick = onLongClick?.let { handler -> { handler(node) } }
         )
     }
 
@@ -121,7 +127,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
             painter = icon,
             modifier = Modifier.size(style.nodeIconSize).padding(end = style.nodeNameStartPadding),
             //colorFilter = colorFilter,
-            contentDescription = node.name,
+            contentDescription = style.nodeIconDescription(node),
         )
     }
 }
@@ -130,7 +136,7 @@ internal fun <T> BonsaiScope<T>.DefaultNodeIcon(node: Node<T>) {
 internal fun <T> BonsaiScope<T>.DefaultNodeName(node: Node<T>) {
     BasicText(
         text = node.name,
-        style = style.nodeNameTextStyle,
+        style = style.nodeNameTextStyle.copy(color = Notee.colors.textDefault),
         modifier = Modifier.padding(start = style.nodeNameStartPadding)
     )
 }

@@ -21,13 +21,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
-import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 
 @Composable
 fun NoteeQuote(
@@ -37,7 +35,7 @@ fun NoteeQuote(
 
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth().background(
-            SteamyGrayColor.copy(0.3f), RoundedCornerShape(CornerShapeInSize)
+            Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize)
         )
     ) {
 
@@ -50,7 +48,7 @@ fun NoteeQuote(
                     .fillMaxHeight()
                     .clip(
                     RoundedCornerShape(1.dp)
-                ), thickness = 8.dp, color = CoralOrangeColor
+                ), thickness = 8.dp, color = Notee.colors.accent
             )
 
             Spacer(
@@ -63,7 +61,7 @@ fun NoteeQuote(
                     .weight(1f),
                 text = quote,
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor,
+                    color = Notee.colors.text,
                     fontSize = MediumTitleTextSize,
                     textAlign = TextAlign.Start,
                     lineHeight = MediumTitleTextSize * 1.2,

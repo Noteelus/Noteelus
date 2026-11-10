@@ -45,3 +45,10 @@ fun filterExplorerFolders(
         }
     }
 }
+
+// Only the favourite notes, under the folders that hold one
+fun favouriteExplorerFolders(folders: List<FolderElement>): List<FolderElement> =
+    folders.mapNotNull { folder ->
+        val favourites = folder.children.filter { it.isFavorite }
+        if (favourites.isEmpty()) null else folder.copy(children = favourites)
+    }

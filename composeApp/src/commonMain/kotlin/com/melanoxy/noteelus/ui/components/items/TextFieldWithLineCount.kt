@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,6 +46,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -55,6 +58,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
+import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.TextMetrics
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
@@ -62,12 +67,17 @@ import com.melanoxy.noteelus.ui.components.scroller.DefaultMaterialScrollbarStyl
 import com.melanoxy.noteelus.ui.components.scroller.VerticalScrollbar
 import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
+import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
+import androidx.compose.runtime.collectAsState
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.compose.currentKoinScope
 
 
 @Composable
@@ -76,8 +86,19 @@ fun TextFieldWithLineCount(
     bufferId: Long,
     textFieldValue: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
-    onKeyShortcutPressed: (KeyShortcut) -> Unit
+    onKeyShortcutPressed: (KeyShortcut) -> Unit,
+    // The field of whichever note is open, for the screen to give it the focus. The field it
+    // focuses is still that of the note before when a note is on its way: the new one then
+    // takes the focus over, as below
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    showLineNumbers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.isEditorShowLineNumber ?: true,
+    editorFont: EditorFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorFont ?: EditorFont.Mono,
+    editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
+    // Réglages' typewriter mode: the line being written stays in the middle of the editor
+    typewriterMode: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.typewriterMode ?: false,
 ) {
+
+    val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
 
     val scrollState = rememberScrollState()
     //var enablePressToScroll by remember { mutableStateOf(false) }
@@ -110,15 +131,21 @@ fun TextFieldWithLineCount(
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFieldFocused by remember { mutableStateOf(false) }
     val isSoftKeyboardOpen = LocalIsSoftKeyboardOpen.current
+    val keyboardInUse = LocalSoftKeyboardInUse.current
+    var keyboardOpenLast by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
     val windowInfo = LocalWindowInfo.current
 
     // Back closes the keyboard of a phone but leaves the field focused: the focus goes too, or
     // the keyboard would come back on its own. Only when it closes: a tap focuses the field
     // a few frames before its keyboard opens. And only with the window focused: leaving the
-    // app closes the keyboard too, and it opens again on the way back
+    // app closes the keyboard too, and it opens again on the way back. And only when the
+    // keyboard is still the one that was open: switching to Google Voice Typing closes Gboard
+    // first, and the caret stays in the note for the words it writes
     LaunchedEffect(isSoftKeyboardOpen) {
-        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused) {
+        if (isSoftKeyboardOpen == true) keyboardOpenLast = keyboardInUse()
+        val isASwitch = keyboardInUse() != keyboardOpenLast
+        if (isSoftKeyboardOpen == false && isFieldFocused && windowInfo.isWindowFocused && !isASwitch) {
             focusManager.clearFocus()
         }
     }
@@ -130,7 +157,7 @@ fun TextFieldWithLineCount(
     val lineNumberMetrics = with(LocalDensity.current) {
         val textLayoutResult = textMeasurer.measure(
             text = AnnotatedString((lineCount).toString()),
-            style = EditorStyle()
+            style = editorStyle
         )
 
         TextMetrics(
@@ -173,6 +200,9 @@ fun TextFieldWithLineCount(
             }
         }
     }*/
+    // The text the last scroll saw: typewriter mode centres the line only when the text changes,
+    // so a click or an arrow key moves the caret without moving the page
+    var textAtLastScroll by remember { mutableStateOf(textFieldValue.text) }
     LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
         textLayoutResultState.value?.let { textLayoutResult ->
             val cursorPosition = textFieldValue.selection.start
@@ -181,6 +211,15 @@ fun TextFieldWithLineCount(
             // Get the pixel position of the current line
             val lineTop = textLayoutResult.getLineTop(cursorLine)
             val lineBottom = textLayoutResult.getLineBottom(cursorLine)
+
+            val textChanged = textFieldValue.text != textAtLastScroll
+            textAtLastScroll = textFieldValue.text
+            if (typewriterMode && textChanged) {
+                val target = ((lineTop + lineBottom) / 2 - scrollState.viewportSize / 2f).toInt()
+                    .coerceIn(0, scrollState.maxValue)
+                if (target != scrollState.value) scope.launch { scrollState.animateScrollTo(target) }
+                return@let
+            }
 
             // Get viewport dimensions
             val viewportHeight = scrollState.maxValue + scrollState.viewportSize
@@ -205,39 +244,50 @@ fun TextFieldWithLineCount(
         }
     }
 
+    val takeShortcut: (KeyEvent) -> Boolean = { keyEvent ->
+        val shortcut = keyEvent.toShortcut()
+        if (shortcut != null) {
+            onKeyShortcutPressed(shortcut)
+            true
+        } else {
+            false
+        }
+    }
+
+    // Before the field: Cmd+Z and the others go to the session's history and never reach the
+    // field's own, so that the two cannot both act on one key. On Android a key reaches the soft
+    // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
+    // taken before it there. A desktop has no such step and takes it in the preview
     Box(
         modifier = modifier
-            .onPreviewKeyEvent { keyEvent ->
-                val shortcut = keyEvent.toShortcut()
-                if (shortcut != null) {
-                    onKeyShortcutPressed(shortcut)
-                    true
-                } else {
-                    false
-                }
-            }
+            .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
+            .onPreviewKeyEvent(takeShortcut)
     ) {
         Box(
             modifier = Modifier
                 .padding(end = DefaultPadding)
                 .fillMaxSize()
                 .verticalScroll(scrollState)
+                // In typewriter mode the last lines can come up to the middle too
+                .padding(bottom = if (typewriterMode) with(LocalDensity.current) { (scrollState.viewportSize / 2).toDp() } else 0.dp)
         ) {
             // Line numbers
-            repeat(lineCount) { line ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(lineNumberMetrics.height)
-                        .offset(y = totalLineSpacing * line),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = " ${line + 1}",
-                        color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                        style = EditorStyle()
-                    )
+            if (showLineNumbers) {
+                repeat(lineCount) { line ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(lineNumberMetrics.height)
+                            .offset(y = totalLineSpacing * line),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = " ${line + 1}",
+                            color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
+                            style = editorStyle
+                        )
+                    }
                 }
             }
 
@@ -251,18 +301,20 @@ fun TextFieldWithLineCount(
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
 
-                // The undo history lives in the field: a new one for each note, undo stays in its note
+                // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
                     // The new field takes the focus if the one it replaces had it, so the keyboard
                     // stays open. A keyboard that is closed stays closed. Read now: once the old
                     // field is gone, its focus is gone with it
-                    val focusRequester = remember { FocusRequester() }
+                    val fieldFocusRequester = remember { FocusRequester() }
                     val takesTheFocus = remember { isFieldFocused && isSoftKeyboardOpen != false }
                     LaunchedEffect(Unit) {
-                        if (takesTheFocus) focusRequester.requestFocus()
+                        if (takesTheFocus) fieldFocusRequester.requestFocus()
                     }
+                    val linePadding = if (showLineNumbers) lineNumberMetrics.width + MaxPadding else MediumPadding
                     BasicTextField(
                         modifier = Modifier
+                            .focusRequester(fieldFocusRequester)
                             .focusRequester(focusRequester)
                             .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {
@@ -280,17 +332,17 @@ fun TextFieldWithLineCount(
                                 )
                                 drawRoundRect(
                                     color = surfaceColor,
-                                    topLeft = Offset((lineNumberMetrics.width + MaxPadding).toPx(), yOffset),
-                                    size = Size(size.width -(lineNumberMetrics.width + MaxPadding).toPx(), lineHeight),
+                                    topLeft = Offset(linePadding.toPx(), yOffset),
+                                    size = Size(size.width - linePadding.toPx(), lineHeight),
                                     style = Stroke(width = 1f),
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
                             }
                             .fillMaxSize()
-                            .padding(start = lineNumberMetrics.width + MaxPadding),
+                            .padding(start = linePadding),
                         value = textFieldValue,
                         onValueChange = onValueChange,
-                        textStyle = EditorStyle(),
+                        textStyle = editorStyle,
                         onTextLayout = { result ->
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)

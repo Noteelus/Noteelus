@@ -60,10 +60,9 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SnowWhiteColor
-import com.melanoxy.noteelus.ui.theme.SteelGrayColor
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -113,14 +112,14 @@ fun CompositionScreen(
             defaultElevation = if (platformIsDesktop() && !isFullScreen) DefaultElevation else 0.dp
         ),
         colors = CardDefaults.cardColors(
-            containerColor = SnowWhiteColor
+            containerColor = Notee.colors.cardBg
         )
     ) {
 
         if (platformIsDesktop()) Column(
             modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
                 elevation = if (isFullScreen) 0.dp else DefaultElevation,
-            ).background(if (isFullScreen) SnowWhiteColor else SteelGrayColor),
+            ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
             verticalArrangement = Arrangement.Bottom,
 
             ) {

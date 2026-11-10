@@ -25,11 +25,10 @@ import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.RoyalPurpleColor
-import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_callout_caution
@@ -52,7 +51,7 @@ fun NoteeCallout(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(SteamyGrayColor.copy(0.3f), RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
             .height(IntrinsicSize.Min)
     ) {
 
@@ -79,7 +78,7 @@ fun NoteeCallout(
 
             if (text.isNotEmpty()) NoteeInlineText(
                 text = text,
-                style = NoteeStyle().copy(color = RavenBlackColor, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
+                style = NoteeStyle().copy(color = Notee.colors.text, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
             )
 
         }

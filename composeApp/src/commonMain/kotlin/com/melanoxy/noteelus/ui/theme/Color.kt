@@ -45,7 +45,8 @@ val md_theme_light_tertiaryContainer = SteelGrayColor
 val md_theme_light_onTertiaryContainer = EternalDark
 val md_theme_light_error = Color(0xFFBA1A1A)
 val md_theme_light_errorContainer = Color(0xFFFFDAD6)
-val md_theme_light_onError = PhoenixRedColor
+// White: the destructive buttons wrote their label in red on red until now
+val md_theme_light_onError = PureWhiteColor
 val md_theme_light_onErrorContainer = Color(0xFF410002)
 val md_theme_light_background = RavenBlackColor
 val md_theme_light_onBackground = SteelGrayColor
