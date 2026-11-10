@@ -24,6 +24,19 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
+    override suspend fun saveFileNamed(fileName: String, data: ByteArray): String {
+        requirePlainFileName(fileName)
+        return withContext(Dispatchers.IO) {
+            try {
+                val file = File(fileDir, fileName)
+                file.writeBytes(data)
+                file.absolutePath
+            } catch (e: Exception) {
+                throw Exception("Failed to save file: ${e.message}")
+            }
+        }
+    }
+
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val file = File(filePath)
