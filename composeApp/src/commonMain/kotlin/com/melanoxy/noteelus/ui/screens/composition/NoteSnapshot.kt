@@ -67,12 +67,12 @@ private const val SNAPSHOT_TIMEOUT_MILLIS = 30_000L
 private const val PAGE_BREAK_CLIMB = 5
 private const val JPEG_QUALITY = 90
 
-// The rendered pane of a whole note as pixels, ARGB, one Int per pixel and row after row. The rows
-// at which a table row ends, where a page may end without cutting through it
-class NoteRaster(val width: Int, val height: Int, val pixels: IntArray, val tableRowEnds: Set<Int>)
+// The rendered pane of a whole note as pixels, ARGB, one Int per pixel and row after row, and the
+// rows of pixels each table row covers, from its top to its bottom, where a page may not end
+class NoteRaster(val width: Int, val height: Int, val pixels: IntArray, val tableRows: List<IntRange>)
 
-// What the rendered pane needs to report where a page may end: the bottom of each row of a table.
-// Null in the pane on the screen, where nothing is cut into pages
+// What the rendered pane needs to report where a page may not end: each row of a table. Null in
+// the pane on the screen, where nothing is cut into pages
 internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> Unit)?> { null }
 
 // Asks the screen for the picture of a note, which only a composition can draw: the screen hosts
@@ -148,10 +148,11 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
         try {
             repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
             val placed = checkNotNull(host) { "The note was not laid out" }
-            val rowEnds = tableRows.filter { it.isAttached }.mapTo(mutableSetOf()) {
-                placed.localPositionOf(it, Offset(0f, it.size.height.toFloat())).y.roundToInt()
+            val rows = tableRows.filter { it.isAttached }.map {
+                val top = placed.localPositionOf(it, Offset.Zero).y.roundToInt()
+                top..top + it.size.height
             }
-            request.result.complete(rasterOf(content, graphicsContext, density, rowEnds))
+            request.result.complete(rasterOf(content, graphicsContext, density, rows))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -168,7 +169,7 @@ private fun Modifier.outOfSight(width: Int) = layout { measurable, _ ->
 }
 
 // The pixels of what the layer holds, read back one slice after the other
-private suspend fun rasterOf(content: GraphicsLayer, context: GraphicsContext, density: Density, tableRowEnds: Set<Int>): NoteRaster {
+private suspend fun rasterOf(content: GraphicsLayer, context: GraphicsContext, density: Density, tableRows: List<IntRange>): NoteRaster {
     val (width, height) = content.size
     check(width > 0 && height > 0) { "The note drew nothing" }
     check(height <= NOTE_SNAPSHOT_MAX_HEIGHT) { "The note is too long for one picture" }
@@ -187,7 +188,7 @@ private suspend fun rasterOf(content: GraphicsLayer, context: GraphicsContext, d
         }
         top += sliceHeight
     }
-    return NoteRaster(width, height, pixels, tableRowEnds)
+    return NoteRaster(width, height, pixels, tableRows)
 }
 
 // The note as one JPEG
@@ -206,16 +207,18 @@ fun pdfOfNote(raster: NoteRaster): ByteArray {
 }
 
 // Where each page ends, the last at the bottom of the note. A page ends higher than it could, by a
-// fifth of a page at most, where it cuts neither a line of text nor a table row: above a row of
-// pixels all of the background, or at the bottom of a table row. With none so near, it ends full
+// fifth of a page at most, where it cuts neither a line of text nor a table row. With none so near,
+// it ends full. A line of text, of code or of a quote changes from one row of pixels to the next;
+// between two lines, the rows are the same, blank or crossed only by the sides of their block. The
+// borders of a table cross all its rows, so that it says where its rows are
 internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
-    val background = raster.pixels[0] // the top left corner is the pane's margin
-    fun isBlank(y: Int): Boolean {
-        val start = y * raster.width
-        for (x in start until start + raster.width) if (raster.pixels[x] != background) return false
+    val width = raster.width
+    fun isSameAsTheRowAbove(y: Int): Boolean {
+        for (x in y * width until (y + 1) * width) if (raster.pixels[x] != raster.pixels[x - width]) return false
         return true
     }
-    fun canEndAt(y: Int) = y in raster.tableRowEnds || isBlank(y)
+    fun canEndAt(y: Int) = raster.tableRows.none { y > it.first && y < it.last } &&
+            (raster.tableRows.any { y == it.first || y == it.last } || isSameAsTheRowAbove(y))
 
     val ends = mutableListOf<Int>()
     var top = 0
