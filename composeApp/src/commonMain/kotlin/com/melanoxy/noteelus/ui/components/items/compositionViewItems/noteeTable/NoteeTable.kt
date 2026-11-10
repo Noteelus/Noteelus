@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -81,9 +83,19 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
     Layout(
         modifier = Modifier.clip(shape).border(1.dp, Notee.colors.borderSoft, shape),
         content = {
-            uiState.columns.forEach { column -> NoteeTableCell(text = column.header, alignment = column.alignment, isHeader = true) }
+            // The first cell of a row ends where the row ends: a page of an export may end there
+            val reportRowEnd = LocalPageBreaks.current
+            val rowEnd = if (reportRowEnd == null) Modifier else Modifier.onGloballyPositioned(reportRowEnd)
+            uiState.columns.forEachIndexed { index, column ->
+                NoteeTableCell(modifier = if (index == 0) rowEnd else Modifier, text = column.header, alignment = column.alignment, isHeader = true)
+            }
             uiState.rows.forEach { row ->
-                row.forEachIndexed { index, cell -> NoteeTableCell(text = cell, alignment = uiState.columns[index].alignment, isHeader = false) }
+                row.forEachIndexed { index, cell ->
+                    NoteeTableCell(
+                        modifier = if (index == 0) rowEnd else Modifier,
+                        text = cell, alignment = uiState.columns[index].alignment, isHeader = false
+                    )
+                }
             }
         }
     ) { cells, constraints ->
@@ -120,7 +132,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
 // One cell: its text as the note writes it, where its column lines it up. The cells of the header
 // are bold on a grey background
 @Composable
-private fun NoteeTableCell(text: AnnotatedString, alignment: NoteeTableAlignment, isHeader: Boolean) {
+private fun NoteeTableCell(modifier: Modifier, text: AnnotatedString, alignment: NoteeTableAlignment, isHeader: Boolean) {
     val (boxAlignment, textAlign) = when (alignment) {
         NoteeTableAlignment.Center -> Alignment.TopCenter to TextAlign.Center
         NoteeTableAlignment.Right -> Alignment.TopEnd to TextAlign.End
@@ -128,7 +140,7 @@ private fun NoteeTableCell(text: AnnotatedString, alignment: NoteeTableAlignment
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
             .border(0.5.dp, Notee.colors.borderSoft)
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),

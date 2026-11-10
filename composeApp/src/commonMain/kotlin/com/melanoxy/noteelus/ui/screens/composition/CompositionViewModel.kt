@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import kotlin.concurrent.Volatile
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
@@ -344,7 +345,8 @@ class CompositionViewModel(
                         text = editorState.textFieldValue.text,
                         sections = sections,
                         answers = answers,
-                        words = words
+                        words = words,
+                        colors = paneColors,
                     )
                 }
             }
@@ -371,6 +373,23 @@ class CompositionViewModel(
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
     )
+
+    // The items of a note as the pane shows them, its sections opened or closed as they are, but in
+    // the light colours whatever the theme: an image or a PDF of a note is printed on white
+    suspend fun lightItemsOf(open: NoteEditorState): List<CompositionItem> {
+        val words = noteeValueWords()
+        return withContext(Dispatchers.Default) {
+            compositionItemsOf(
+                bufferId = open.bufferId,
+                note = open.noteId?.toString() ?: "draft ${open.bufferId}",
+                text = open.textFieldValue.text,
+                sections = sectionsOpenedOrClosed.value,
+                answers = apiAnswers.value,
+                words = words,
+                colors = lightNoteeColors(),
+            )
+        }
+    }
 
     // Opens the dialog of the keys, its form filled in with the key a note asks for when there is one.
     // The store is asked off the main thread: a store can take seconds, as a keyring to unlock does
@@ -411,13 +430,13 @@ class CompositionViewModel(
     // on this device, by note and rank. The values of the note are computed once, before its items
     private suspend fun compositionItemsOf(
         bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
-        words: NoteeValueWords
+        words: NoteeValueWords, colors: NoteeColors,
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
         val shown = NoteeShownValues(noteeValuesOf(blocks) { name -> answers[apiKeyOf(note, name)]?.data }, words)
         // A part of the note with its styles, its $name and ${formula} shown as their values
-        fun styled(part: String) = noteeStyledText(part, shown::of, paneColors)
+        fun styled(part: String) = noteeStyledText(part, shown::of, colors)
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
         // adding a part of another kind before it, keeps it. The parts inside a container count too
@@ -484,7 +503,7 @@ class CompositionViewModel(
                     } else noteeGraphKindOf(block.language)?.let { kind ->
                         CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block, shown))
                     } ?: CompositionItem.Code(
-                        key = key, language = block.language, code = coloredCode(block.language, block.code),
+                        key = key, language = block.language, code = coloredCode(block.language, block.code, colors),
                         hint = Res.string.composition_hint_unknown_component.takeIf { isUnknownNoteeComponent(block.language) }
                     )
 
@@ -553,11 +572,11 @@ class CompositionViewModel(
 
     // A ``` block coloured by the prettify language its fence names, plain when it names none
     // prettify knows
-    private fun coloredCode(language: String, code: String): AnnotatedString {
+    private fun coloredCode(language: String, code: String, colors: NoteeColors): AnnotatedString {
         val name = language.lowercase().let { prettifyNameOf[it] ?: it }
         if (!codeParser.knowsLanguage(name)) return AnnotatedString(code)
         return parseCodeAsAnnotatedString(
-            parser = codeParser, theme = codeThemeOf(paneColors), lang = name, code = code
+            parser = codeParser, theme = codeThemeOf(colors), lang = name, code = code
         )
     }
 

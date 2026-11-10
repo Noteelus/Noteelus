@@ -28,6 +28,10 @@ import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
+import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
+import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
@@ -133,7 +137,6 @@ import noteelus.composeapp.generated.resources.explorer_tool_paste
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.explorer_tool_show_open_note
 import noteelus.composeapp.generated.resources.file_name_untitled
-import noteelus.composeapp.generated.resources.snackbar_coming_soon
 import noteelus.composeapp.generated.resources.snackbar_download_failed
 import noteelus.composeapp.generated.resources.snackbar_field_empty
 import noteelus.composeapp.generated.resources.snackbar_files_not_imported
@@ -169,6 +172,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val userPreferencesRepository: UserPreferencesRepository by inject()
     private val autoBackup: AutoBackup by inject()
     private val fileSaver: FileSaver by inject()
+    private val noteSnapshotter: NoteSnapshotter by inject()
     private val filePicker: FilePicker by inject()
     private val noteSharer: NoteSharer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
@@ -454,8 +458,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote -> importNotes()
-            ActionBarAction.ExportCurrentNoteAsImage,
-            ActionBarAction.ExportCurrentNoteAsPdf -> showComingSoon()
+            ActionBarAction.ExportCurrentNoteAsImage -> exportCurrentNote("jpg", ::jpegOfNote)
+            ActionBarAction.ExportCurrentNoteAsPdf -> exportCurrentNote("pdf", ::pdfOfNote)
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
 
             // ---- EXPLORER ----
@@ -618,11 +622,6 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     }
 
-    // For an action that is not built yet: a sentence, not a crash or the name of its class
-    private fun showComingSoon() {
-        noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
-    }
-
     // Importer and Télécharger, from the click to their message, one at a time: the system shows
     // one dialog at a time, and iOS loses the first one under a second. A click while one is up
     // does nothing. Read and written on the main thread only
@@ -644,6 +643,34 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 bytes = { open.textFieldValue.text.encodeToByteArray() },
                 baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
                 extension = "md",
+                savedMessage = Res.string.snackbar_note_downloaded,
+            )
+        }
+    }
+
+    // The open note as the rendered pane shows it, whole, as « <titre>.jpg » or « <titre>.pdf », saved
+    // as Télécharger saves it. A note with nothing in it is not exported: its picture would be blank
+    private fun exportCurrentNote(extension: String, bytesOf: (NoteRaster) -> ByteArray) {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
+            if (open.textFieldValue.text.isBlank()) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_empty))
+                return@launchWithFileDialog
+            }
+            val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
+            val raster = try {
+                noteSnapshotter.snapshot(open)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) { // a note too long for one picture, a screen that never drew it
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_download_failed))
+                return@launchWithFileDialog
+            }
+            saveFile(
+                bytes = { bytesOf(raster) },
+                baseName = fileNameFor(title, getString(Res.string.file_name_untitled), extension),
+                extension = extension,
                 savedMessage = Res.string.snackbar_note_downloaded,
             )
         }

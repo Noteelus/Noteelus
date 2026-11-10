@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.ui.theme.AppearanceState
@@ -253,6 +254,7 @@ class EditorTestApp(
     val noteSharer = RecordingNoteSharer() // and for the share sheet
     val fileOpener = RecordingFileOpener() // and for the app that opens a file
     val soundPlayer = FakeSoundPlayer() // sounds that play silently
+    val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
     val backupFolder = InMemoryBackupFolder()
@@ -272,6 +274,7 @@ class EditorTestApp(
                 single<NoteSharer> { noteSharer }
                 single<FileOpener> { fileOpener }
                 single<SoundPlayer> { soundPlayer }
+                single { noteSnapshotter }
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
