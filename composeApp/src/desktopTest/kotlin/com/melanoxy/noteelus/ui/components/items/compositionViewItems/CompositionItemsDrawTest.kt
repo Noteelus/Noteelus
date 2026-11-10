@@ -40,6 +40,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
@@ -56,6 +58,9 @@ import com.melanoxy.noteelus.ui.screens.composition.noteeStyledText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_api_answered
+import noteelus.composeapp.generated.resources.composition_api_no_network
+import noteelus.composeapp.generated.resources.composition_api_refresh
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
 import noteelus.composeapp.generated.resources.composition_callout_tip
 import noteelus.composeapp.generated.resources.composition_details_title
@@ -712,6 +717,32 @@ class CompositionItemsDrawTest {
         }
 
         assertEquals(listOf(true, false), asked)
+    }
+
+    // An api shows its name, its host and its status, and a tap on ↻ asks it again
+    @Test
+    fun anApiIsDrawnWithItsStatusAndATapOnItsButtonAsksIt() {
+        var asked = 0
+        val statuses = listOf(NoteeApiStatus.Waiting, NoteeApiStatus.Answered, NoteeApiStatus.Failed(Res.string.composition_api_no_network))
+        val texts = statuses.map { status ->
+            val pane = paneOf(CompositionItem.Api(key = "code 0", uiState = NoteeApiUiState(name = "meteo", host = "api.open-meteo.com", status = status, onRefresh = { asked++ })))
+            assertDraws("an api", inspect = { scene, _ ->
+                val button = scene.semanticsOwners.flatMap { nodesOf(it.unmergedRootSemanticsNode) }
+                    .first { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == runBlocking { getString(Res.string.composition_api_refresh) } }
+                val tap = button.boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Move, tap)
+                scene.sendPointerEvent(PointerEventType.Press, tap, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release, tap, button = PointerButton.Primary)
+                scene.render()
+            }) { CompositionScreen(compositionUiState = pane) }
+        }
+
+        val (answered, noNetwork) = runBlocking { getString(Res.string.composition_api_answered) to getString(Res.string.composition_api_no_network) }
+        assertEquals(
+            listOf(listOf("meteo", "api.open-meteo.com", "…", "↻"), listOf("meteo", "api.open-meteo.com", answered, "↻"), listOf("meteo", "api.open-meteo.com", noNetwork, "↻")),
+            texts
+        )
+        assertEquals(3, asked)
     }
 
     // A choice shows one chip per item, and a tap on one writes it. A read-only choice writes nothing
