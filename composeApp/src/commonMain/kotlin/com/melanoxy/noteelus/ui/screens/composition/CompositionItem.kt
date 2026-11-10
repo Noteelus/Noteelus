@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
@@ -51,6 +52,12 @@ sealed class CompositionItem {
     data class Table(
         override val key: String,
         val uiState: NoteeTableUiState
+    ) : CompositionItem ()
+
+    // A gallery of pictures, a sound, a file chip, or a file that is not on this device
+    data class Attachment(
+        override val key: String,
+        val uiState: NoteeAttachmentUiState
     ) : CompositionItem ()
 
     data class Graph(

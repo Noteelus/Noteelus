@@ -144,6 +144,8 @@
     <string name="composition_callout_caution">Caution</string>
     <string name="composition_warning_word_ignored">%1$s ignored: write "%2$s"</string>
     <string name="composition_warning_setting_first">%1$s is a setting: write the field first</string>
+    <string name="composition_warning_attributes_ignored">{…} ignored in this version</string>
+    <string name="composition_attachment_missing">file not on this device</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
     <string name="composition_error_container_never_closed">%1$s never closed</string>
