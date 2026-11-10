@@ -1,0 +1,157 @@
+@file:OptIn(InternalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphItem
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_slice
+import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+// The bars of a graph-bar and the slices of a graph-pie are drawn: seen in the pixels of their colours
+class GraphBarPieDrawTest {
+
+    private val green = Color(0xFF00AA00)
+    private val blue = Color(0xFF0000EE)
+    private val red = Color(0xFFEE0000)
+
+    private class Drawn(val pixels: PixelMap, val texts: List<String>) {
+        // The pixels near a colour in the graph, as (x, y). The legend under it, its last 30 px, is left out
+        fun inkOf(color: Color): List<Pair<Int, Int>> = (0 until legendTop).flatMap { y ->
+            (0 until pixels.width).filter { x -> pixels[x, y].isNear(color) }.map { x -> x to y }
+        }
+
+        private val legendTop = (0 until pixels.height).last { y -> (0 until pixels.width).any { x -> pixels[x, y].alpha > 0f } } - 30
+
+        private fun Color.isNear(other: Color) = alpha > 0.5f && abs(red - other.red) < 0.1f && abs(green - other.green) < 0.1f && abs(blue - other.blue) < 0.1f
+    }
+
+    private fun draw(uiState: NoteeGraphUiState): Drawn {
+        val scene = ImageComposeScene(width = 800, height = 700) { NoteeGraph(noteeGraphUiState = uiState) }
+        try {
+            val pixels = scene.render().toComposeImageBitmap().toPixelMap()
+            return Drawn(pixels, scene.semanticsOwners.flatMap { textsOf(it.unmergedRootSemanticsNode) })
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun textsOf(node: SemanticsNode): List<String> =
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.children.flatMap { textsOf(it) }
+
+    private fun series(color: Color, vararg y: Double) =
+        NoteeGraphItem("", color, "", "", xValues = y.indices.map { it.toDouble() }, yValues = y.toList())
+
+    private fun bars(vararg items: NoteeGraphItem, xLabels: List<String>? = null) =
+        draw(NoteeGraphUiState("Bars", "bar", items.toList(), xLabels))
+
+    private fun pie(vararg y: Double, colors: List<Color>, labels: List<String>? = null, chips: List<NoteeGraphChipUiState> = emptyList()) =
+        draw(NoteeGraphUiState("Pie", "pie", listOf(series(Color.Unspecified, *y)), labels, colors, chips))
+
+    // The rows of ink of a colour, by columns: the tallest column of it, in pixels
+    private fun Drawn.tallestColumn(color: Color) = inkOf(color).groupBy { it.first }.maxOfOrNull { it.value.size } ?: 0
+
+    // A bar is a block of its colour, where a line is a few pixels thick
+    @Test
+    fun aBarGraphDrawsABlockForEachNumber() {
+        val drawn = bars(series(green, 2.0, 6.0), xLabels = listOf("Pâtes", "Café"))
+
+        val columns = drawn.inkOf(green).map { it.first }.distinct().sorted()
+        assertTrue(drawn.tallestColumn(green) >= 60, "The tallest column of the bars is ${drawn.tallestColumn(green)} px")
+        // Two bars with a gap between them
+        val gap = columns.zipWithNext().maxOf { (a, b) -> b - a }
+        assertTrue(gap > 100, "Bars are $gap px apart")
+    }
+
+    // The bars stand on the 0 line: a bar of a higher number is a taller block
+    @Test
+    fun aHigherNumberDrawsATallerBar() {
+        val drawn = bars(series(green, 2.0), series(blue, 6.0), xLabels = listOf("a"))
+
+        assertTrue(drawn.tallestColumn(blue) > 2 * drawn.tallestColumn(green), "Heights ${drawn.tallestColumn(blue)} and ${drawn.tallestColumn(green)}")
+    }
+
+    // Several series stand side by side in one group, each in its colour, the first on the left
+    @Test
+    fun severalSeriesStandSideBySideInAGroup() {
+        val drawn = bars(series(green, 3.0, 4.0), series(blue, 5.0, 1.0), xLabels = listOf("a", "b"))
+
+        val greenColumns = drawn.inkOf(green).map { it.first }
+        val blueColumns = drawn.inkOf(blue).map { it.first }
+        val firstGroupGreen = greenColumns.filter { it < 400 }
+        val firstGroupBlue = blueColumns.filter { it < 400 }
+        assertTrue(firstGroupGreen.isNotEmpty() && firstGroupBlue.isNotEmpty(), "Both colours in the first group")
+        assertTrue(firstGroupGreen.max() <= firstGroupBlue.min(), "Green ends at ${firstGroupGreen.max()}, blue starts at ${firstGroupBlue.min()}")
+    }
+
+    // A negative number hangs below the line of 0, where a positive one rises above it
+    @Test
+    fun aNegativeBarHangsBelowTheZeroLine() {
+        val drawn = bars(series(green, 4.0), series(red, -4.0), xLabels = listOf("a"))
+
+        val greenBottom = drawn.inkOf(green).maxOf { it.second }
+        val redTop = drawn.inkOf(red).minOf { it.second }
+        assertTrue(abs(greenBottom - redTop) <= 2, "Green ends at $greenBottom, red starts at $redTop")
+    }
+
+    // Slices share the disc as their numbers share the total
+    @Test
+    fun aPieDrawsEachSliceInProportionToItsNumber() {
+        val drawn = pie(1.0, 3.0, colors = listOf(green, blue))
+
+        val small = drawn.inkOf(green).size.toDouble()
+        val big = drawn.inkOf(blue).size.toDouble()
+        assertTrue(abs(small / big - 1.0 / 3) < 0.05, "Slices of $small and $big px")
+        // A disc: as wide as it is high, give or take the edge the legend cut
+        val ink = drawn.inkOf(green) + drawn.inkOf(blue)
+        val width = ink.maxOf { it.first } - ink.minOf { it.first }
+        val height = ink.maxOf { it.second } - ink.minOf { it.second }
+        assertTrue(abs(width - height) <= 10 && width > 200, "The pie is $width by $height px")
+    }
+
+    // A negative number or a zero draws no slice, and the others share the whole disc
+    @Test
+    fun aNumberBelowOneDrawsNoSliceAndLeavesTheOthersTheDisc() {
+        val drawn = pie(2.0, -1.0, 0.0, 2.0, colors = listOf(green, red, blue, Color(0xFFEE00EE)))
+
+        assertEquals(0, drawn.inkOf(red).size, "A negative number has a slice")
+        assertEquals(0, drawn.inkOf(blue).size, "A zero has a slice")
+        val first = drawn.inkOf(green).size.toDouble()
+        val last = drawn.inkOf(Color(0xFFEE00EE)).size.toDouble()
+        assertTrue(abs(first / last - 1) < 0.05, "Slices of $first and $last px")
+    }
+
+    // The legend of a pie names its slices with their colours
+    @Test
+    fun theLegendOfAPieNamesTheSlicesThatAreDrawn() {
+        val drawn = pie(1.0, -1.0, 2.0, colors = listOf(green, red, blue), labels = listOf("Pâtes", "Riz", "Café"))
+
+        assertTrue("Pâtes" in drawn.texts && "Café" in drawn.texts, "Texts ${drawn.texts}")
+        assertTrue("Riz" !in drawn.texts, "A slice not drawn is in the legend: ${drawn.texts}")
+    }
+
+    // A pie of nothing to draw is its title and its chip, never a crash
+    @Test
+    fun aPieWithNoSliceShowsItsChipAndNoDisc() = runBlocking {
+        val drawn = pie(0.0, 0.0, colors = listOf(green, blue), chips = listOf(NoteeGraphChipUiState(Res.string.composition_graph_chip_no_slice)))
+
+        assertEquals(0, drawn.inkOf(green).size + drawn.inkOf(blue).size)
+        assertTrue(getString(Res.string.composition_graph_chip_no_slice) in drawn.texts, "Texts ${drawn.texts}")
+    }
+}

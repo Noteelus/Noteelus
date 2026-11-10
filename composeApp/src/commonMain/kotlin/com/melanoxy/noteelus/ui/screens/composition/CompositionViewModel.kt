@@ -92,6 +92,8 @@ import noteelus.composeapp.generated.resources.composition_graph_chip_decimal_co
 import noteelus.composeapp.generated.resources.composition_graph_chip_different_lengths
 import noteelus.composeapp.generated.resources.composition_graph_chip_list_expected
 import noteelus.composeapp.generated.resources.composition_graph_chip_no_x_line
+import noteelus.composeapp.generated.resources.composition_graph_chip_negative_slice
+import noteelus.composeapp.generated.resources.composition_graph_chip_no_slice
 import noteelus.composeapp.generated.resources.composition_graph_chip_no_y_line
 import noteelus.composeapp.generated.resources.composition_graph_chip_not_a_number
 import noteelus.composeapp.generated.resources.composition_graph_chip_other_line
@@ -341,21 +343,24 @@ class CompositionViewModel(
     }
 
     // A graph, its series in colours of their own, the labels under its points, and a chip for each
-    // line it cannot draw. A graph that draws nothing still shows its title and its chips
+    // line it cannot draw. A pie draws its first series alone, in a colour for each slice. A graph that draws nothing still shows its title and its chips
     private fun graphUiStateOf(kind: String, block: NoteeBlock.Code): NoteeGraphUiState {
-        val graph = readNoteeGraph(block.code)
-        val colors = generateDistinctNoteeColors(graph.series.size)
+        val graph = readNoteeGraph(block.code, kind)
+        val isPie = kind == "pie"
+        val series = if (isPie) graph.series.take(1) else graph.series
+        val colors = generateDistinctNoteeColors(if (isPie) series.firstOrNull()?.size ?: 0 else series.size)
         return NoteeGraphUiState(
             title = noteeGraphTitleOf(block.title),
             graphType = kind,
             // A list has no name: the legend shows its colour alone
-            graphItems = graph.series.mapIndexedNotNull { index, yValues ->
+            graphItems = series.mapIndexedNotNull { index, yValues ->
                 if (yValues == null) null else NoteeGraphItem(
-                    label = "", color = colors[index], xUnitLabel = "", yUnitLabel = "",
+                    label = "", color = if (isPie) Color.Unspecified else colors[index], xUnitLabel = "", yUnitLabel = "",
                     xValues = graph.xValues.take(yValues.size), yValues = yValues
                 )
             },
             xLabels = graph.xLabels,
+            sliceColors = if (isPie) colors else emptyList(),
             chips = graph.chips.map { chip -> NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args) }
         )
     }
@@ -555,6 +560,8 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
     NoteeGraphChipKind.OtherLine -> Res.string.composition_graph_chip_other_line
     NoteeGraphChipKind.NoXLine -> Res.string.composition_graph_chip_no_x_line
     NoteeGraphChipKind.NoYLine -> Res.string.composition_graph_chip_no_y_line
+    NoteeGraphChipKind.NegativeSlice -> Res.string.composition_graph_chip_negative_slice
+    NoteeGraphChipKind.NoSlice -> Res.string.composition_graph_chip_no_slice
 }
 
 // Kotlin is no language of its own in prettify: its words are in the one it uses by default

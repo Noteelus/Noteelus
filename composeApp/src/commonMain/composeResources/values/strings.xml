@@ -169,6 +169,8 @@
     <string name="composition_graph_chip_other_line">x: or y: expected: %1$s</string>
     <string name="composition_graph_chip_no_x_line">no x: line</string>
     <string name="composition_graph_chip_no_y_line">no y: line</string>
+    <string name="composition_graph_chip_negative_slice">negative number, no slice: %1$s</string>
+    <string name="composition_graph_chip_no_slice">no slice to draw</string>
 <!-- EXPLORER TOOLBAR ITEMS -->
     <string name="explorer_tool_new_folder">New folder</string>
     <string name="explorer_tool_copy">Copy</string>

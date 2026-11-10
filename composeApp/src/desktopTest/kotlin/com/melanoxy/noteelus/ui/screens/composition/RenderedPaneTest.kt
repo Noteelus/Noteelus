@@ -364,7 +364,7 @@ class RenderedPaneTest {
         )
     }
 
-    // A graph-bar is drawn as a line until bars come with M5, and a graph-pie is code until pies do
+    // A graph-bar is a bar graph and a graph-pie a pie, in any case
     @Test
     fun theFenceWordOfAGraphInAnyCaseSaysItsKind() = runBlocking {
         openNote(
@@ -375,17 +375,29 @@ class RenderedPaneTest {
         assertPaneShows(
             "graph line 'A' [ [1.0] [2.0]]",
             "graph bar 'B' [ [0.0] [2.0]] x[a]",
-            "code graph-pie 'y: [1, 2]'",
+            "graph pie 'C' [ [] [1.0, 2.0]]",
+            "title BIG_TITLE 'End'",
+        )
+    }
+
+    // A pie needs no x: line, the x: items label its slices, and a number below 0 is named, not drawn
+    @Test
+    fun aPieIsDrawnFromItsFirstYLineAndNamesWhatItCannotDraw() = runBlocking {
+        openNote("```graph-pie Parts\nx: [\"a\", \"b\"]\ny: [1, -2]\ny: [5, 5]\n```\n```graph-pie Zero\ny: [0]\n```\n# End")
+
+        assertPaneShows(
+            "graph pie 'Parts' [ [0.0, 1.0] [1.0, -2.0]] x[a, b] composition_graph_chip_negative_slice[-2]",
+            "graph pie 'Zero' [ [] [0.0]] composition_graph_chip_no_slice[]",
             "title BIG_TITLE 'End'",
         )
     }
 
     // A fence word under a root Notee keeps for itself names a component of a newer version, unless
-    // it is a graph of Notee 1 that is not drawn yet. An api comes with M7
+    // it is a graph of Notee 1. An api comes with M7
     @Test
     fun aFenceOfAnUnknownComponentIsCodeWithAHint() = runBlocking {
         openNote(
-            "```data-csv\na,b\n```\n```Form\nx\n```\n```graph-xy T\nx\n```\n```graph-pie P\ny: [1]\n```\n" +
+            "```data-csv\na,b\n```\n```Form\nx\n```\n```graph-xy T\nx\n```\n" +
                 "```api\nGET x\n```\n```graphql\n{ a }\n```\n# End"
         )
 
@@ -393,7 +405,6 @@ class RenderedPaneTest {
             "code data-csv 'a,b' composition_hint_unknown_component",
             "code form 'x' composition_hint_unknown_component",
             "code graph-xy 'x' composition_hint_unknown_component",
-            "code graph-pie 'y: [1]'",
             "code api 'GET x' composition_hint_unknown_component",
             "code graphql '{ a }'",
             "title BIG_TITLE 'End'",
