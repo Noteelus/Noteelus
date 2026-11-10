@@ -12,6 +12,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlin.time.Clock
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -175,6 +180,62 @@ class ApiCacheTest {
 
         assertPaneShows(restarted, "api gh api.github.com ok", "text 'login = ada'")
         assertEquals(0, app.keyStore.secretsRead.get())
+    }
+
+    // The time is not shown yet, so only the file can tell that it is kept, even through a rewrite
+    @Test
+    fun theFileKeepsTheTextAndTheTimeOfEachAnswer() = runBlocking {
+        val id = openNote("```api m\nGET https://a.com/\n```\n```api n\nGET https://b.com/\n```\n\n\${m.v} \${n.w}")
+        val path = "${app.fileStorageManager.getStoragePath()}/api-answers-$id.json"
+        fun saved(name: String) = Json.parseToJsonElement(app.fileStorageManager.files.getValue(path).decodeToString())
+            .jsonObject.getValue(name).jsonObject
+
+        app.apiFetcher.answers["a.com"] = "{\"v\": 42}"
+        val before = Clock.System.now().toEpochMilliseconds()
+        ask("m")
+        assertPaneShows(expected = arrayOf("api m a.com ok", "api n b.com …", "text '42 …'"))
+        val after = Clock.System.now().toEpochMilliseconds()
+        val at = saved("m").getValue("at").jsonPrimitive.long
+        assertTrue(at in before..after, "$at not in $before..$after")
+        assertEquals("{\"v\": 42}", saved("m").getValue("json").jsonPrimitive.content)
+
+        // A new run that saves another api writes the first one back with its own time
+        val restarted = newViewModel()
+        assertPaneShows(restarted, "api m a.com ok", "api n b.com …", "text '42 …'")
+        app.apiFetcher.answers["b.com"] = "{\"w\": 7}"
+        ask("n", restarted)
+        assertPaneShows(restarted, "api m a.com ok", "api n b.com ok", "text '42 7'")
+        assertEquals(at, saved("m").getValue("at").jsonPrimitive.long)
+    }
+
+    // Opening a note again must not put back an older answer from the file over one of this run
+    @Test
+    fun openingANoteAgainKeepsTheAnswerOfThisRun() = runBlocking {
+        val text = "```api m\nGET https://a.com/\n```\n\nv = \${m.v}"
+        val (folder, notes) = app.folder("Folder", "A" to text, "B" to "other")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        app.apiFetcher.answers["a.com"] = "{\"v\": 42}"
+        ask("m")
+        assertPaneShows(expected = arrayOf("api m a.com ok", "text 'v = 42'"))
+
+        // The file keeps 42 while the pane shows 50
+        app.fileStorageManager.writeFailure = IllegalStateException("disk full")
+        app.apiFetcher.answers["a.com"] = "{\"v\": 50}"
+        ask("m")
+        assertPaneShows(expected = arrayOf("api m a.com ok", "text 'v = 50'"))
+        app.fileStorageManager.writeFailure = null
+
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitForEditorText("other")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+        // The file is read off the main thread: the pane must still say 50 a second later
+        assertPaneShows(expected = arrayOf("api m a.com ok", "text 'v = 50'"))
+        repeat(50) {
+            delay(20)
+            assertEquals(listOf("api m a.com ok", "text 'v = 50'"), app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value.shown())
+        }
     }
 
     @Test
