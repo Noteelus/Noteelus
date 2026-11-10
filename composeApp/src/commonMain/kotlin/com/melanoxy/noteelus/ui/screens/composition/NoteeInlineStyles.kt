@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.parseNoteeInline
 import com.melanoxy.noteelus.ui.theme.CanaryYellowColor
@@ -52,10 +53,13 @@ internal val NoteeHighlightColor = CanaryYellowColor.copy(alpha = 0.4f)
 // shown plain, underlined with dots by NoteeInlineText
 internal const val NOTEE_UNKNOWN_DIRECTIVE_TAG = "notee-unknown-directive"
 
+// The tag over a chip in place of a value, as #NOM? budjet ?
+internal const val NOTEE_CHIP_TAG = "notee-chip"
+
 // A part of the note as the rendered pane shows it: its marks read into styles. A tap on a link
 // opens it through the LocalUriHandler of the pane
-internal fun noteeStyledText(text: String): AnnotatedString {
-    val inline = parseNoteeInline(text)
+internal fun noteeStyledText(text: String, valueOf: ((String) -> NoteeShownValue)? = null): AnnotatedString {
+    val inline = parseNoteeInline(text, valueOf)
     return buildAnnotatedString {
         append(inline.text)
         inline.spans.forEach { span ->
@@ -71,9 +75,22 @@ internal fun noteeStyledText(text: String): AnnotatedString {
                 is NoteeSpan.Underline -> addStyle(SpanStyle(textDecoration = TextDecoration.Underline), span.start, span.end)
                 is NoteeSpan.UnknownDirective -> addStringAnnotation(NOTEE_UNKNOWN_DIRECTIVE_TAG, span.name, span.start, span.end)
                 is NoteeSpan.Link -> addLink(LinkAnnotation.Url(span.url, linkStyles), span.start, span.end)
+                is NoteeSpan.Value -> if (span.isChip) addChipStyle(span.start, span.end)
             }
         }
     }
+}
+
+// A chip in place of a value, red on a pale red: #NOM? budjet ?
+private fun AnnotatedString.Builder.addChipStyle(start: Int, end: Int) {
+    addStyle(SpanStyle(color = PhoenixRedColor, background = PhoenixRedColor.copy(alpha = 0.12f)), start, end)
+    addStringAnnotation(NOTEE_CHIP_TAG, "", start, end)
+}
+
+// A chip on its own, as a cell shows it
+internal fun noteeChipText(text: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    addChipStyle(0, text.length)
 }
 
 // The tint the toolbar shows for each colour

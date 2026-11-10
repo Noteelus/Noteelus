@@ -101,7 +101,7 @@ class RenderedPaneTest {
             is CompositionItem.Frame -> "frame ${item.name}" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "") + " ${item.items.shown()}"
             // Its name and caption, then its header with the alignment of each column, then its rows
             is CompositionItem.Table -> with(item.uiState) {
-                "table" + (caption?.let { " ${name ?: "?"} '${it.text}'" } ?: "") + (warning?.let { " ⚠${it.text.key}${it.args}" } ?: "") + " " +
+                "table" + (caption?.let { " ${name ?: "?"} '${it.text}'" } ?: "") + warnings.joinToString("") { " ⚠${it.text.key}${it.args}" } + " " +
                     (listOf(columns.map { "${it.header.text} ${it.alignment}" }) + rows.map { row -> row.map { it.text } })
             }
         }
@@ -278,19 +278,19 @@ class RenderedPaneTest {
 
         assertPaneShows(
             "variable edit-str 'options' options=a,b ⚠composition_warning_setting_first[options]",
-            "variable edit-str 'Options' Options=x ⚠composition_warning_setting_first[Options]",
+            "variable edit-str 'Options' Options=x ⚠composition_warning_setting_first[Options] ⚠composition_warning_defined_twice[Options]",
             "variable edit-choice 'm' m=a",
         )
     }
 
     @Test
     fun aWordAfterAValueWithoutQuotesIsIgnoredWithAWarning() = runBlocking {
-        openNote("::var[Nom]{nom=Jean Paul}\n::var[Nom]{nom=Jean Paul Marie x=1}\n::var[Nom]{nom=\"Jean\" open}")
+        openNote("::var[Nom]{nom=Jean Paul}\n::var[Nom]{nom2=Jean Paul Marie x=1}\n::var[Nom]{nom3=\"Jean\" open}")
 
         assertPaneShows(
             "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul, Jean Paul]",
-            "variable edit-str 'Nom' nom=Jean ⚠composition_warning_word_ignored[Paul Marie, Jean Paul Marie]",
-            "variable edit-str 'Nom' nom=Jean",
+            "variable edit-str 'Nom' nom2=Jean ⚠composition_warning_word_ignored[Paul Marie, Jean Paul Marie]",
+            "variable edit-str 'Nom' nom3=Jean",
         )
     }
 
@@ -595,13 +595,19 @@ class RenderedPaneTest {
         )
     }
 
-    // A Table: line just above it names it. Formulas come with M4: a cell that starts with = shows
-    // as typed, its \ included, and so does the row of the totals, where it is
+    // A Table: line just above it names it. A cell that starts with = shows what its formula gives,
+    // and the row of the totals, where it is, the total of the rows above and below it. A number
+    // typed shows as typed, with a decimal comma
     @Test
-    fun aTableShowsItsCaptionAndItsFormulasAsTyped() = runBlocking {
-        openNote("Table : sorties {sort=prix}\n| Sortie | Prix |\n|---|---:|\n| Cinéma | 9,50 |\n| **Total** | =sum(sorties.prix) |\n| Part | =if(a, \"\\\"x\\\"\", \"-\") |")
+    fun aTableShowsItsCaptionAndWhatItsFormulasGive() = runBlocking {
+        openNote(
+            "Table : sorties {sort=prix}\n| Sortie | Prix | Note |\n|---|---:|---|\n| Cinéma | 9.50 | =if(prix > 10, \"cher\", \"-\") |\n" +
+                "| **Total** | =sum(sorties.prix) | |\n| Musée | 12 | =if(prix > 10, \"cher\", \"-\") |"
+        )
 
-        assertPaneShows("table sorties 'sorties' [[Sortie None, Prix Right], [Cinéma, 9,50], [Total, =sum(sorties.prix)], [Part, =if(a, \"\\\"x\\\"\", \"-\")]]")
+        assertPaneShows(
+            "table sorties 'sorties' [[Sortie None, Prix Right, Note None], [Cinéma, 9,50, -], [Total, 21,50, ], [Musée, 12, cher]]"
+        )
         val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
         assertEquals(listOf("'Total' weight 700"), table.rows[1][0].styles())
         assertEquals(emptyList(), table.rows[1][1].styles())
@@ -705,7 +711,8 @@ class RenderedPaneTest {
         openNote("---\n---\nsame\n\nsame\n::var[A]{a=1}\n::var[A]{a=1}\n# T\n# T")
         assertPaneShows(
             "divider", "divider", "text 'same'", "text 'same'",
-            "variable edit-num 'A' a=1", "variable edit-num 'A' a=1", "title BIG_TITLE 'T'", "title BIG_TITLE 'T'",
+            // The second a defines a name already defined, and says so
+            "variable edit-num 'A' a=1", "variable edit-num 'A' a=1 ⚠composition_warning_defined_twice[a]", "title BIG_TITLE 'T'", "title BIG_TITLE 'T'",
         )
 
         // Two items with one key would stop the LazyColumn of the pane

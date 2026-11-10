@@ -40,7 +40,13 @@ sealed class NoteeSpan {
     // [label](https://...) or a bare https://...
     data class Link(override val start: Int, override val end: Int, val url: String) : NoteeSpan()
 
+    // The value of a $name or of a ${formula}, or the chip that says why it has none
+    data class Value(override val start: Int, override val end: Int, val isChip: Boolean) : NoteeSpan()
+
 }
+
+// What a $name or a ${formula} of the text shows: its value, or a chip
+data class NoteeShownValue(val text: String, val isChip: Boolean)
 
 // The colours of :red[text], :green[text] and :blue[text], the ones the toolbar offers
 enum class NoteeColor(val code: String) {
@@ -50,15 +56,17 @@ enum class NoteeColor(val code: String) {
 }
 
 // Reads the marks of a paragraph, a title, a quote or an item of a list. A mark that is not closed
-// is shown as typed, and each line is read on its own: no mark runs over the end of its line
-fun parseNoteeInline(text: String): NoteeInline {
+// is shown as typed, and each line is read on its own: no mark runs over the end of its line.
+// valueOf gives what a $name or a ${formula} shows, from its source: budget for $budget, reste / 3
+// for ${reste / 3}. Without it, they show as typed
+fun parseNoteeInline(text: String, valueOf: ((String) -> NoteeShownValue)? = null): NoteeInline {
     val shown = StringBuilder()
     val spans = mutableListOf<NoteeSpan>()
     var start = 0
     while (true) {
         var end = start
         while (!isNoteeLineEnd(text, end)) end++
-        NoteeLineReader(text.substring(start, end), shown, spans).read()
+        NoteeLineReader(text.substring(start, end), shown, spans, valueOf).read()
         if (end == text.length) break
         // \n, \r\n and \r all end a line, and are shown as typed
         val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
@@ -92,6 +100,7 @@ private class NoteeLineReader(
     private val line: String,
     private val shown: StringBuilder,
     private val spans: MutableList<NoteeSpan>,
+    private val valueOf: ((String) -> NoteeShownValue)?,
 ) {
 
     // Whether the character at an offset is a \ that shows the next one as typed
@@ -222,7 +231,8 @@ private class NoteeLineReader(
     }
 
     // Pairs each [ with the ] that closes it, and each ( with its ), outside code and escapes, and
-    // outside the {attributes} just after a ], whose strings may hold any bracket
+    // outside the {attributes} just after a ] and the ${formula} after a $, whose strings may hold any
+    // bracket
     private fun pairBrackets() {
         val brackets = ArrayList<Int>()
         val parentheses = ArrayList<Int>()
@@ -231,7 +241,7 @@ private class NoteeLineReader(
             when {
                 isEscape[at] -> at += 2
                 codeEnd[at] >= 0 -> at = codeEnd[at]
-                line[at] == '{' && closer[at] >= 0 && line.getOrNull(at - 1) == ']' -> at = closer[at] + 1
+                line[at] == '{' && closer[at] >= 0 && (line.getOrNull(at - 1) == ']' || line.getOrNull(at - 1) == '$') -> at = closer[at] + 1
                 else -> {
                     when (line[at]) {
                         '[' -> brackets += at
@@ -257,6 +267,8 @@ private class NoteeLineReader(
         // A bare address, shown as typed
         class Address(end: Int, val address: String) : Construct(end)
         class Arrow(end: Int) : Construct(end)
+        // $name or ${formula}: source is name or formula
+        class Value(end: Int, val source: String) : Construct(end)
     }
 
     // Reads from until to, a scope inside depth labels: what starts in it, then its marks, then what it
@@ -292,6 +304,7 @@ private class NoteeLineReader(
         line[at] == '[' && canLink && depth < MAX_LABEL_DEPTH -> linkAt(at, to)
         (line[at] == 'h' || line[at] == 'H') && canLink -> addressAt(at, to)
         line[at] == '-' -> arrowAt(at, to)
+        line[at] == '$' -> valueAt(at, to)
         else -> null
     }
 
@@ -332,7 +345,46 @@ private class NoteeLineReader(
                 shown.append(line, at, construct.end)
             }
             is Construct.Arrow -> shown.append('→')
+            is Construct.Value -> if (valueOf == null) shown.append(line, at, construct.end) else {
+                val value = valueOf.invoke(construct.source)
+                styled({ start, end -> NoteeSpan.Value(start, end, value.isChip) }) { shown.append(value.text) }
+            }
         }
+    }
+
+    // ---- VALUES ----
+
+    // ${formula}, its braces paired, or $name with the keys after it, as $meteo.current.temperature_2m
+    // or $a[0]. A . goes on only before a letter or a _: in « il reste $reste. » the point is text.
+    // A $ before anything else, as in 5$ or $5, is text
+    private fun valueAt(at: Int, to: Int): Construct.Value? {
+        val next = at + 1
+        if (next < to && line[next] == '{') {
+            val close = closer[next]
+            return if (close in next + 1 until to) Construct.Value(close + 1, line.substring(next + 1, close)) else null
+        }
+        if (next >= to || !line[next].isNameStart()) return null
+        var end = nameEnd(next, to)
+        while (end < to) {
+            end = when {
+                line[end] == '.' && end + 1 < to && line[end + 1].isNameStart() -> nameEnd(end + 1, to)
+                line[end] == '[' && end + 1 < to && line[end + 1] in '0'..'9' -> {
+                    var digits = end + 1
+                    while (digits < to && line[digits] in '0'..'9') digits++
+                    if (digits < to && line[digits] == ']') digits + 1 else break
+                }
+                else -> break
+            }
+        }
+        return Construct.Value(end, line.substring(next, end))
+    }
+
+    private fun Char.isNameStart() = isLetter() || this == '_'
+
+    private fun nameEnd(from: Int, to: Int): Int {
+        var end = from
+        while (end < to && (line[end].isLetterOrDigit() || line[end] == '_')) end++
+        return end
     }
 
     // Shows what write adds with a style over it

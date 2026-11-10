@@ -17,6 +17,10 @@ data class NoteeField(
     // The flags just after a value written without quotes, as Paul in {nom=Jean Paul}: a space ends
     // a value
     val ignoredWords: List<String>,
+    // The items of options=, for a choice: options=marché,supérette or options="0,5 L","1 L"
+    val options: List<String> = emptyList(),
+    // Whether the line says -edit for a computed value, which is never written
+    val isEditIgnored: Boolean = false,
 ) : NoteeFieldOrCard
 
 data class NoteeFieldCard(val problem: NoteeDirectiveProblem, val args: List<String> = emptyList()) : NoteeFieldOrCard
@@ -34,6 +38,7 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     if (value.kind == NoteeValueKind.Mixed) return NoteeFieldCard(NoteeDirectiveProblem.QuotesInsideValue, listOf(name))
     val settings = directive.attributes.drop(fieldIndex + 1)
     val mode = levels.firstOrNull { it in MODES } ?: "edit"
+    val options = settings.firstOrNull { it.isOptions() }?.value?.let(::optionsOf).orEmpty()
 
     return NoteeField(
         name = name,
@@ -43,10 +48,31 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
         type = levels.firstOrNull { it in TYPES } ?: typeOf(value, hasOptions = settings.any { it.isOptions() }),
         value = value,
         ignoredWords = if (value.kind == NoteeValueKind.Bare) settings.takeWhile { it.value == null }.map { it.name } else emptyList(),
+        options = options,
+        isEditIgnored = value.kind == NoteeValueKind.Computed && levels.any { it.equals("edit", ignoreCase = true) },
     )
 }
 
 private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)
+
+// The items of a comma list, each trimmed, an item with a space or a comma in quotes of its own:
+// marché,l'épicerie or "Super U","Marché bio" or "0,5 L","1 L","1,5 L"
+private fun optionsOf(value: NoteeValue): List<String> {
+    val typed = value.typed
+    val items = mutableListOf<String>()
+    var index = 0
+    while (index <= typed.length) {
+        while (index < typed.length && typed[index].isNoteeSpace()) index++
+        val string = if (index < typed.length && typed[index] in NOTEE_OPENING_QUOTES) readNoteeString(typed, index) else null
+        val end = string?.second ?: typed.indexOf(',', index).let { if (it < 0) typed.length else it }
+        val item = string?.first ?: typed.substring(index, end).trimNoteeSpaces()
+        if (item.isNotEmpty()) items += item
+        val comma = typed.indexOf(',', end)
+        if (comma < 0) break
+        index = comma + 1
+    }
+    return items
+}
 
 // Whether the field is named as a setting of Notee 1, as in ::var{options=a,b m=a}: the setting was
 // written first, where the field goes

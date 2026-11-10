@@ -14,14 +14,20 @@ import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_VERSION
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeContainerProblem
+import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
+import com.melanoxy.noteelus.notee.NoteeFormulaProblem
 import com.melanoxy.noteelus.notee.NoteeGraphChipKind
+import com.melanoxy.noteelus.notee.NoteeNoteValues
+import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.NoteeValueKind
 import com.melanoxy.noteelus.notee.isNamedAsASetting
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeDirectiveAt
@@ -29,6 +35,9 @@ import com.melanoxy.noteelus.notee.noteeFieldValueOf
 import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
+import com.melanoxy.noteelus.notee.noteeColumnNamesOf
+import com.melanoxy.noteelus.notee.noteeShownNumber
+import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
@@ -106,7 +115,23 @@ import noteelus.composeapp.generated.resources.composition_warning_table_without
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
+import noteelus.composeapp.generated.resources.composition_value_yes
+import noteelus.composeapp.generated.resources.composition_value_no
+import noteelus.composeapp.generated.resources.composition_chip_empty_formula
+import noteelus.composeapp.generated.resources.composition_chip_unknown_name
+import noteelus.composeapp.generated.resources.composition_chip_not_a_number
+import noteelus.composeapp.generated.resources.composition_chip_not_a_number_with_a_unit
+import noteelus.composeapp.generated.resources.composition_chip_not_yes_or_no
+import noteelus.composeapp.generated.resources.composition_chip_not_a_list
+import noteelus.composeapp.generated.resources.composition_chip_decimal_comma
+import noteelus.composeapp.generated.resources.composition_chip_never_closed
+import noteelus.composeapp.generated.resources.composition_chip_unreadable
+import noteelus.composeapp.generated.resources.composition_warning_column_without_name
+import noteelus.composeapp.generated.resources.composition_warning_defined_twice
+import noteelus.composeapp.generated.resources.composition_warning_edit_ignored
+import noteelus.composeapp.generated.resources.composition_warning_not_in_options
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -174,13 +199,15 @@ class CompositionViewModel(
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections) ->
+                val words = noteeValueWords()
                 withContext(Dispatchers.Default) {
                     compositionItemsOf(
                         bufferId = editorState.bufferId,
                         // A draft has no id yet: its sections are known by its buffer
                         note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
                         text = editorState.textFieldValue.text,
-                        sections = sections
+                        sections = sections,
+                        words = words
                     )
                 }
             }
@@ -209,10 +236,15 @@ class CompositionViewModel(
 
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
     // line, the rest of the note as usual. sections holds the :::details sections opened or closed
-    // on this device, by note and rank
+    // on this device, by note and rank. The values of the note are computed once, before its items
     private fun compositionItemsOf(
-        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>
+        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, words: NoteeValueWords
     ): List<CompositionItem> = try {
+
+        val blocks = parseNote(text)
+        val shown = NoteeShownValues(noteeValuesOf(blocks), words)
+        // A part of the note with its styles, its $name and ${formula} shown as their values
+        fun styled(part: String) = noteeStyledText(part, shown::of)
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
         // adding a part of another kind before it, keeps it. The parts inside a container count too
@@ -236,7 +268,7 @@ class CompositionViewModel(
 
                     is NoteeBlock.Title -> CompositionItem.Title(
                         key = key, uiState = NoteeTitleUiState(
-                            title = noteeStyledText(block.text),
+                            title = styled(block.text),
                             // #### and more take the smallest size there is
                             size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
                         )
@@ -247,14 +279,14 @@ class CompositionViewModel(
                     // A quote whose first line is [!tip] is a callout
                     is NoteeBlock.Quote -> readNoteeCallout(block.text)?.let { callout ->
                         CompositionItem.Callout(
-                            key = key, type = callout.type, title = callout.title?.let(::noteeStyledText),
-                            text = noteeStyledText(callout.text)
+                            key = key, type = callout.type, title = callout.title?.let(::styled),
+                            text = styled(callout.text)
                         )
-                    } ?: CompositionItem.Quote(key = key, quote = noteeStyledText(block.text))
+                    } ?: CompositionItem.Quote(key = key, quote = styled(block.text))
 
                     is NoteeBlock.Directive -> directiveItemOf(
                         bufferId = bufferId, key = key, directive = block, raw = raw,
-                        isOnTheFirstLine = block.start == noteeFirstLineStart(text)
+                        isOnTheFirstLine = block.start == noteeFirstLineStart(text), shown = shown, styled = ::styled
                     )
 
                     is NoteeBlock.DirectiveError -> CompositionItem.Error(
@@ -279,7 +311,7 @@ class CompositionViewModel(
                         val section = "$note:${sectionRank++}"
                         CompositionItem.Details(
                             key = key,
-                            title = block.label?.takeIf { it.isNotBlank() }?.let(::noteeStyledText),
+                            title = block.label?.takeIf { it.isNotBlank() }?.let(::styled),
                             isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
                             onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                             items = itemsOf(block.blocks)
@@ -300,7 +332,7 @@ class CompositionViewModel(
                                     level = item.level,
                                     number = item.number,
                                     isChecked = item.isChecked.takeIf { item.box != null },
-                                    text = noteeStyledText(item.text),
+                                    text = styled(item.text),
                                     onCheckedChange = { isChecked ->
                                         item.box?.let { box ->
                                             replaceTaskBoxInCurrentNote(bufferId, item.start, line, box, isChecked)
@@ -311,9 +343,9 @@ class CompositionViewModel(
                         )
                     )
 
-                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = noteeStyledText(raw))
+                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = styled(raw))
 
-                    is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block))
+                    is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block, shown, ::styled))
 
                     is NoteeBlock.Blank -> CompositionItem.Text(key = key, text = AnnotatedString(raw))
 
@@ -323,7 +355,7 @@ class CompositionViewModel(
 
         }
 
-        itemsOf(parseNote(text))
+        itemsOf(blocks)
 
     } catch (e: Exception) {
         // Only a note that cannot be parsed at all gets here: it is shown as one error line
@@ -361,20 +393,34 @@ class CompositionViewModel(
     }
 
     // A table: its caption, its header without the {settings} that may end a cell of it, and its
-    // rows, each cell read for its marks. A cell that starts with = holds a formula, shown as typed
-    // until formulas come with M4. A footer, the row of the totals, shows as any other row
-    private fun tableUiStateOf(table: NoteeBlock.Table): NoteeTableUiState {
+    // rows. A cell that starts with = shows what its formula gives, a number as typed with a decimal
+    // comma, and any other cell its text read for its marks. A footer, the row of the totals, shows
+    // as any other row, computed after the column it totals
+    private fun tableUiStateOf(table: NoteeBlock.Table, shown: NoteeShownValues, styled: (String) -> AnnotatedString): NoteeTableUiState {
         val caption = table.caption
+        val headers = table.columns.map { it.header.text.withoutNoteeSettings() }
+        val names = noteeColumnNamesOf(table.columns.map { it.header.text })
         return NoteeTableUiState(
-            caption = caption?.let { noteeStyledText(it.text) },
+            caption = caption?.let { styled(it.text) },
             name = caption?.name,
-            // Table: € names nothing
-            warning = caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
-            columns = table.columns.map { column ->
-                NoteeTableColumnUiState(header = noteeStyledText(column.header.text.withoutNoteeSettings()), alignment = column.alignment)
+            warnings = listOfNotNull(
+                // Table: € names nothing
+                caption?.takeIf { it.name == null }?.let { NoteeTableWarning(Res.string.composition_warning_table_without_name, listOf(it.text)) },
+                caption?.takeIf { table.start in shown.values.definedTwice }?.let { NoteeTableWarning(Res.string.composition_warning_defined_twice, listOf(it.text)) },
+            ) + headers.indices.mapNotNull { column ->
+                // A second Prix, Or or €: that column has no name
+                NoteeTableWarning(Res.string.composition_warning_column_without_name, listOf(headers[column]))
+                    .takeIf { names[column] == null && headers[column].isNotBlank() }
             },
-            rows = table.rows.map { row ->
-                row.cells.map { cell -> if (cell.isFormula) AnnotatedString(cell.text) else noteeStyledText(cell.text) }
+            columns = table.columns.mapIndexed { column, it -> NoteeTableColumnUiState(header = styled(headers[column]), alignment = it.alignment) },
+            rows = table.rows.mapIndexed { row, cells ->
+                cells.cells.mapIndexed { column, cell ->
+                    when {
+                        cell.isFormula -> shown.styledOf(shown.values.valueOfCell(table, row, column) ?: NoteeData.Empty)
+                        isNoteeNumber(cell.text) -> AnnotatedString(cell.text.replace('.', ','))
+                        else -> styled(cell.text)
+                    }
+                }
             }
         )
     }
@@ -398,10 +444,11 @@ class CompositionViewModel(
     // note is written for, and any other name one of a newer version, shown as typed. A directive
     // Notee 1 writes inside a line says so
     private fun directiveItemOf(
-        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, isOnTheFirstLine: Boolean
+        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, isOnTheFirstLine: Boolean,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString,
     ): CompositionItem? =
         when (val name = directive.name.substringBefore('-')) {
-            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw)
+            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw, shown = shown, styled = styled)
             "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
@@ -435,7 +482,9 @@ class CompositionViewModel(
 
     // A field writes what is typed in it into its ::var line. A line that holds no field is a card
     // that says why, and a hidden field shows nothing
-    private fun fieldItemOf(bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String): CompositionItem? {
+    private fun fieldItemOf(
+        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues, styled: (String) -> AnnotatedString,
+    ): CompositionItem? {
         val field = when (val reading = readNoteeField(directive)) {
             is NoteeFieldCard -> return CompositionItem.Error(
                 key = key, raw = raw, reason = problemTextOf(reading.problem), reasonArgs = reading.args
@@ -455,8 +504,10 @@ class CompositionViewModel(
                 },
                 accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
-                label = noteeStyledText(field.label),
-                value = field.value.text,
+                label = styled(field.label),
+                // A computed value shows what it gives, a chip when it gives none
+                value = if (field.value.kind == NoteeValueKind.Computed) shown.of(field.value.text.removePrefix("\${").removeSuffix("}")).text else field.value.text,
+                options = field.options,
                 warnings = listOfNotNull(
                     // {nom=Jean Paul} is Jean, then a flag Paul
                     NoteeVariableWarning(
@@ -466,6 +517,11 @@ class CompositionViewModel(
                     // ::var{options=a,b m=a} is a field named options
                     NoteeVariableWarning(Res.string.composition_warning_setting_first, listOf(field.name))
                         .takeIf { field.isNamedAsASetting() },
+                    NoteeVariableWarning(Res.string.composition_warning_edit_ignored).takeIf { field.isEditIgnored },
+                    NoteeVariableWarning(Res.string.composition_warning_not_in_options, listOf(field.value.text))
+                        .takeIf { field.options.isNotEmpty() && field.value.text !in field.options },
+                    NoteeVariableWarning(Res.string.composition_warning_defined_twice, listOf(field.name))
+                        .takeIf { directive.start in shown.values.definedTwice },
                 )
             )
         )
@@ -535,6 +591,69 @@ private fun problemTextOf(problem: NoteeDirectiveProblem): StringResource = when
     NoteeDirectiveProblem.NotInAValue -> Res.string.composition_error_directive_not_in_a_value
     NoteeDirectiveProblem.QuotesInsideValue -> Res.string.composition_error_field_quotes_inside_value
     NoteeDirectiveProblem.NoField -> Res.string.composition_error_field_without_value
+}
+
+// The words the values of a note are shown with, in the language of the device: yes and no, and
+// the text of each chip, as « %1$s ? » for #NOM?
+internal class NoteeValueWords(
+    val yes: String,
+    val no: String,
+    val chips: Map<NoteeFormulaProblem, String>,
+    val emptyFormula: String,
+)
+
+internal suspend fun noteeValueWords() = NoteeValueWords(
+    yes = getString(Res.string.composition_value_yes),
+    no = getString(Res.string.composition_value_no),
+    chips = NoteeFormulaProblem.entries.mapNotNull { problem -> chipTextOf(problem)?.let { problem to getString(it) } }.toMap(),
+    emptyFormula = getString(Res.string.composition_chip_empty_formula),
+)
+
+// The words of a chip after its code: none for #CYCLE and #DIV/0, whose code says it all
+private fun chipTextOf(problem: NoteeFormulaProblem): StringResource? = when (problem) {
+    NoteeFormulaProblem.UnknownName, NoteeFormulaProblem.UnknownFunction -> Res.string.composition_chip_unknown_name
+    NoteeFormulaProblem.Cycle, NoteeFormulaProblem.DivisionByZero -> null
+    NoteeFormulaProblem.NotANumber -> Res.string.composition_chip_not_a_number
+    NoteeFormulaProblem.NotANumberWithAUnit -> Res.string.composition_chip_not_a_number_with_a_unit
+    NoteeFormulaProblem.NotYesOrNo -> Res.string.composition_chip_not_yes_or_no
+    NoteeFormulaProblem.NotAList -> Res.string.composition_chip_not_a_list
+    NoteeFormulaProblem.DecimalComma -> Res.string.composition_chip_decimal_comma
+    NoteeFormulaProblem.TooDeep -> Res.string.composition_error_container_too_deep
+    NoteeFormulaProblem.NeverClosed -> Res.string.composition_chip_never_closed
+    NoteeFormulaProblem.Unreadable -> Res.string.composition_chip_unreadable
+}
+
+// What the values of a note show in the pane: a number as 4.7 says, a text as it is, yes or no, a
+// list between [ ] with ; between its items, nothing for empty, or a chip, its code then its words
+internal class NoteeShownValues(val values: NoteeNoteValues, private val words: NoteeValueWords) {
+
+    // A $name or a ${formula} of the text, from its source
+    fun of(source: String): NoteeShownValue = shownOf(values.valueOfFormula(source))
+
+    fun shownOf(value: NoteeData): NoteeShownValue =
+        if (value is NoteeData.Error) NoteeShownValue(chipOf(value), isChip = true) else NoteeShownValue(textOf(value), isChip = false)
+
+    // As a cell shows it, a chip in red
+    fun styledOf(value: NoteeData): AnnotatedString = shownOf(value).let { if (it.isChip) noteeChipText(it.text) else AnnotatedString(it.text) }
+
+    private fun textOf(value: NoteeData): String = when (value) {
+        is NoteeData.Number -> noteeShownNumber(value)
+        is NoteeData.Text -> value.text
+        is NoteeData.Bool -> if (value.value) words.yes else words.no
+        is NoteeData.Items -> value.items.joinToString("; ", "[", "]") { textOf(it) }
+        is NoteeData.Record -> "{…}"
+        NoteeData.Empty -> ""
+        is NoteeData.Error -> chipOf(value)
+    }
+
+    private fun chipOf(error: NoteeData.Error): String {
+        val pattern = words.chips[error.problem] ?: return error.problem.code
+        val first = error.args.firstOrNull().orEmpty()
+        val args = if (error.problem == NoteeFormulaProblem.DecimalComma) listOf(first, first.replace(',', '.'), first.replace(",", ", ")) else error.args
+        val text = if (error.problem == NoteeFormulaProblem.Unreadable && first.isEmpty()) words.emptyFormula
+        else args.foldIndexed(pattern) { index, text, arg -> text.replace("%${index + 1}\$s", arg) }
+        return "${error.problem.code} $text"
+    }
 }
 
 // The reason a card gives for a ::: line that opens or closes nothing
