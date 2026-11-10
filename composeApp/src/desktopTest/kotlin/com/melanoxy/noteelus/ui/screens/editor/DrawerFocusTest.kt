@@ -172,7 +172,10 @@ class DrawerFocusTest {
         app.ui { drawerScope.launch { drawerState.open() } }
         app.settle()
         screen.clockMillis = 1_000
-        app.waitUntil("the drawer is open") { drawerState.isOpen }
+        // The drawer is open at its anchor a moment before its slide ends. Until a frame has
+        // composed that end, a press on it catches the moving drawer instead of reaching the field
+        app.waitUntil("the drawer is open and still") { drawerState.isOpen && !drawerState.isAnimationRunning }
+        screen.renderFrame()
 
         val hint = getString(Res.string.searchbar_search_hint)
         screen.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == hint } == true }

@@ -401,6 +401,9 @@ class ExplorerSortTest {
         waitForRows("F1", "F2")
         clickRow("F1")
         app.waitUntil("x is open") { app.openNoteId == x.id }
+        // The editor opens x before the tree shows it under F1: a click aimed at F2 before then
+        // ends on the row x pushes in its place, and is no click
+        waitForRows("F1", "x", "F2")
 
         clickNom()
         // Nom is saved in the background: the folder reads the order when it is clicked
