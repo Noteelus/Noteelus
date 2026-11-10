@@ -636,6 +636,22 @@ class RenderedPaneTest {
         assertEquals("€ ne donne pas de nom au tableau", reasonIn(Locale.FRANCE, Res.string.composition_warning_table_without_name, listOf("€")))
     }
 
+    // A Table: line that names what a field already names says so, and names nothing
+    @Test
+    fun aTableNamedAsAFieldSaysSo() = runBlocking {
+        openNote("::var{t=1}\nTable: t\n| a |\n|---|\n| 1 |")
+
+        assertPaneShows("variable edit-num 't' t=1", "table t 't' ⚠composition_warning_defined_twice[t] [[a None], [1]]")
+    }
+
+    // The lines of text around an attachment show their values, as any text does
+    @Test
+    fun theTextAroundAnAttachmentShowsItsValues() = runBlocking {
+        openNote("::var{x=5}\n\n![a](absent.jpg)\nreste \$x")
+
+        assertPaneShows("variable edit-num 'x' x=5", "attachment Missing [absent.jpg]", "text 'reste 5'")
+    }
+
     // \| is a | inside its cell, and \= at the start of a cell an = of its text
     @Test
     fun theCellsOfATableShowTheirMarksAndTheirEscapes() = runBlocking {
