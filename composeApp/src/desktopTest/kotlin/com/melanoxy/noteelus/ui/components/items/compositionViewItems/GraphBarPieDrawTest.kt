@@ -87,6 +87,14 @@ class GraphBarPieDrawTest {
         assertTrue(drawn.tallestColumn(blue) > 2 * drawn.tallestColumn(green), "Heights ${drawn.tallestColumn(blue)} and ${drawn.tallestColumn(green)}")
     }
 
+    // The axis of bars holds 0, so that 5 and 6 are bars of nearly the same height
+    @Test
+    fun theAxisOfBarsStartsAtZero() {
+        val drawn = bars(series(green, 5.0), series(blue, 6.0), xLabels = listOf("a"))
+
+        assertTrue(drawn.tallestColumn(green) > 0.7 * drawn.tallestColumn(blue), "Heights ${drawn.tallestColumn(green)} and ${drawn.tallestColumn(blue)}")
+    }
+
     // Several series stand side by side in one group, each in its colour, the first on the left
     @Test
     fun severalSeriesStandSideBySideInAGroup() {
