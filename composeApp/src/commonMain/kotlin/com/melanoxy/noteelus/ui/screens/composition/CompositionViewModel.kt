@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.notee.NoteeApiRequest
 import com.melanoxy.noteelus.notee.NoteeContainerProblem
 import com.melanoxy.noteelus.notee.NoteeJsonResult
 import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.notee.NoteeKeyVault
 import com.melanoxy.noteelus.data.services.NoNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
@@ -236,8 +237,22 @@ class CompositionViewModel(
     // The last answer of each api on this device, by note and name, kept while the app runs
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
 
-    // Counts the changes to the keys of this device: the note is read again with them
-    private val keysChanged = MutableStateFlow(0)
+    // The name and the host of each key of this device, never a secret: a note is read with them, and
+    // the secret of a key is read only when an api is asked. Read again when the keys change
+    private val listedKeys = MutableStateFlow<Map<String, String>?>(null)
+
+    init {
+        refreshKeys()
+    }
+
+    // Reads the list of the keys again, as when they may have changed outside the app
+    fun refreshKeys() {
+        viewModelScope.launch(Dispatchers.Default) { listedKeys.value = listedKeysOf() }
+    }
+
+    // A store that fails lists nothing, and the note says its keys are missing
+    private fun listedKeysOf(): Map<String, String> =
+        try { keys.keys().associate { it.name.lowercase() to it.host } } catch (e: Exception) { emptyMap() }
 
     // The dialog of the keys, while it is open
     private val keysDialog = MutableStateFlow<NoteeKeysUiState?>(null)
@@ -249,7 +264,7 @@ class CompositionViewModel(
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
             .combine(sectionsOpenedOrClosed) { editorState, sections -> editorState to sections }
             .combine(apiAnswers) { (editorState, sections), answers -> Triple(editorState, sections, answers) }
-            .combine(keysChanged) { state, _ -> state }
+            .combine(listedKeys) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -294,7 +309,8 @@ class CompositionViewModel(
     // The store is asked off the main thread: a store can take seconds, as a keyring to unlock does
     fun openKeys(name: String = "", host: String = "") {
         viewModelScope.launch(Dispatchers.Default) {
-            val listed = keys.keys()
+            val listed = try { keys.keys() } catch (e: Exception) { emptyList() }
+            listedKeys.value = listed.associate { it.name.lowercase() to it.host }
             keysDialog.value = NoteeKeysUiState(
                 canKeepKeys = keys.canKeepKeys,
                 keys = listed,
@@ -313,10 +329,10 @@ class CompositionViewModel(
     // the note is read again with them
     private fun changeKeys(change: () -> Unit) {
         viewModelScope.launch(Dispatchers.Default) {
-            change()
-            val listed = keys.keys()
+            try { change() } catch (e: Exception) {}
+            val listed = try { keys.keys() } catch (e: Exception) { emptyList() }
             keysDialog.update { it?.copy(keys = listed, name = "", host = "") }
-            keysChanged.update { it + 1 }
+            listedKeys.value = listed.associate { it.name.lowercase() to it.host }
         }
     }
 
@@ -503,10 +519,11 @@ class CompositionViewModel(
     }
 
     // An api: the box of its name and host, with ↻, or the card that says why it asks for nothing.
-    // Its request is read again with the values of the note at each parse
+    // Its request is read again with the values of the note at each parse, and the keys it names are
+    // checked against the names and hosts of the keys of this device: no secret is read here
     private fun apiItemOf(
         key: String, raw: String, block: NoteeBlock.Code, note: String, shown: NoteeShownValues, answers: Map<String, NoteeApiAnswer>,
-    ): CompositionItem = when (val request = readNoteeApiRequest(block.title, block.code, shown.values::valueOfFormula, keys)) {
+    ): CompositionItem = when (val request = readNoteeApiRequest(block.title, block.code, shown.values::valueOfFormula, listedKeysVault())) {
         // A name already defined names nothing: this api would answer for another's name
         is NoteeApiRequest if block.start in shown.values.definedTwice ->
             CompositionItem.Error(key = key, raw = raw, reason = Res.string.composition_warning_defined_twice, reasonArgs = listOf(request.name))
@@ -528,32 +545,51 @@ class CompositionViewModel(
                         answer.problem != null -> NoteeApiStatus.Failed(answer.problem, answer.problemArgs)
                         else -> NoteeApiStatus.Answered
                     },
-                    onRefresh = { ask(note, request) },
+                    onRefresh = { ask(note, request.name, block, shown.values) },
                     onKeys = if (keys.canKeepKeys) ({ openKeys() }) else null
                 )
             )
         }
     }
 
+    // The keys of this device as a note is read with them: each with its host and no secret
+    private fun listedKeysVault(): NoteeKeyVault {
+        val listed = listedKeys.value.orEmpty()
+        return NoteeKeyVault { name -> listed[name.lowercase()]?.let { host -> NoteeKey(host, "") } }
+    }
+
     // Asks the api off the main thread, 10 s at most, and keeps its answer for this note: the pane
-    // then shows the values it gives. An answer that gives none keeps the values of the last one
-    private fun ask(note: String, request: NoteeApiRequest) {
+    // then shows the values it gives. An answer that gives none keeps the values of the last one.
+    // Only here is the request filled in with its keys, from the store, whose host is the one sealed
+    // with the secret: a key that goes elsewhere is the card it gives, and nothing is sent
+    private fun ask(note: String, name: String, block: NoteeBlock.Code, values: NoteeNoteValues) {
         viewModelScope.launch(Dispatchers.Default) {
-            val fetch = withTimeoutOrNull(10_000) { apiFetcher.get(request) } ?: NoteeApiFetch.NoAnswer
-            val read = when (fetch) {
-                is NoteeApiFetch.Answer -> when (val json = readNoteeJson(fetch.text)) {
-                    is NoteeJsonResult.Value -> NoteeApiAnswer(json.data, null)
-                    NoteeJsonResult.TooDeep -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_deep)
-                    NoteeJsonResult.TooLarge -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_large)
-                    NoteeJsonResult.Unreadable -> NoteeApiAnswer(null, Res.string.composition_api_answer_unreadable)
+            val read = try {
+                when (val request = readNoteeApiRequest(block.title, block.code, values::valueOfFormula, keys)) {
+                    is NoteeApiCard -> NoteeApiAnswer(null, apiCardTextOf(request.problem), request.args)
+                    is NoteeApiRequest -> answerOf(withTimeoutOrNull(10_000) { apiFetcher.get(request) } ?: NoteeApiFetch.NoAnswer)
                 }
-                NoteeApiFetch.NoNetwork -> NoteeApiAnswer(null, Res.string.composition_api_no_network)
-                NoteeApiFetch.NoAnswer -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
-                is NoteeApiFetch.HttpError -> NoteeApiAnswer(null, Res.string.composition_api_http_error, listOf("${fetch.code}"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NoteeApiAnswer(null, Res.string.composition_api_no_answer)
             }
-            val key = apiKeyOf(note, request.name)
+            val key = apiKeyOf(note, name)
             apiAnswers.update { answers -> answers + (key to NoteeApiAnswer(read.data ?: answers[key]?.data, read.problem, read.problemArgs)) }
         }
+    }
+
+    // What asking an api gave, read: its JSON, or why it gives no value
+    private fun answerOf(fetch: NoteeApiFetch): NoteeApiAnswer = when (fetch) {
+        is NoteeApiFetch.Answer -> when (val json = readNoteeJson(fetch.text)) {
+            is NoteeJsonResult.Value -> NoteeApiAnswer(json.data, null)
+            NoteeJsonResult.TooDeep -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_deep)
+            NoteeJsonResult.TooLarge -> NoteeApiAnswer(null, Res.string.composition_api_answer_too_large)
+            NoteeJsonResult.Unreadable -> NoteeApiAnswer(null, Res.string.composition_api_answer_unreadable)
+        }
+        NoteeApiFetch.NoNetwork -> NoteeApiAnswer(null, Res.string.composition_api_no_network)
+        NoteeApiFetch.NoAnswer -> NoteeApiAnswer(null, Res.string.composition_api_no_answer)
+        is NoteeApiFetch.HttpError -> NoteeApiAnswer(null, Res.string.composition_api_http_error, listOf("${fetch.code}"))
     }
 
     // A table: its caption, its header without the {settings} that may end a cell of it, and its
