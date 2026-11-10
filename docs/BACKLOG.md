@@ -36,12 +36,31 @@ Two batches were launched on 10 November. Tick each line when it is merged into 
 
 ## To do next
 
-| Batch | Content | Waiting on the owner |
+The order puts first what needs the owner's hands, so that his part is never what the week waits for.
+
+| Batch | Content | What the owner does |
 |---|---|---|
-| 3–4 | Editable rendered pane: type text, add table rows and columns, fill and copy cells. Links between notes (`::note`, then `$annuel.epargne`). | approval of the two designs |
-| 5–6 | Google Drive sync, optional, on the user's own Drive, in a visible « Noteelus » folder of `.md` files. The Drive section of Réglages. | sign-in tests on his account, a release signing key, the iOS team id |
-| 7 | Installers: a `.pkg` for the Mac, an installer for Windows, a release script. | Apple Developer account, Windows certificate |
-| 8 | A pass on real devices, and the small findings below. | his yes before any install on his Pixel 6a |
+| 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane, first lots. | runs the Windows installer on his PC and says what happens |
+| 4 | Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download. | signs in to Google once on the Mac and once on the phone |
+| 5 | Editable pane, the remaining lots. Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
+| 6 | Drive sync, part 2: conflicts, the Drive section of Réglages, sync on both devices together. | tries a note on both devices |
+| 7 | Installers again with everything in, on the Mac, Android and Windows. | installs them |
+| 8 | A pass on the real Pixel 6a and the small findings below. | nothing |
+
+## Decisions of the owner, 10 November
+
+- **Devices that must work at the end of the week:** the Mac, the Android phone and a Windows PC. The iPhone is not in this week: iOS must keep compiling, and gets no device work and no Drive sign-in.
+- **Installers are unsigned.** No Apple Developer account and no Windows certificate: the Mac asks to confirm at the first launch, Windows shows a warning once.
+- **The Pixel 6a may be used:** installing the new app on it is allowed, and nothing on it needs to be kept.
+- **The editable pane and the links between notes are built from their designs' recommended answers**, and reviewed by the owner once he can try them. Every choice goes in « Choices made without asking the owner ».
+- **Windows is tested on the owner's own PC**, not in a VM: each Windows build is a file he runs, so Windows work comes early.
+- **Build tools may be downloaded without asking**, from their vendors' official sites only, each one listed under « Downloads ».
+- **Drive on the phone uses the existing debug key** and its Google client this week. A release key is for publishing to others, later.
+- **`main` is pushed to GitHub after each batch** that is merged and tested. Never a force push.
+
+## Downloads
+
+None yet.
 
 ## Never checked on a device
 
@@ -95,4 +114,5 @@ Change any of them by saying so.
 
 - A copied note is titled « <titre> (copie) ».
 - Copier and Couper in the explorer are remembered by the app only, not by the system clipboard, and a cut item is drawn faded.
+- When the same note changed on two devices before a sync, Drive sync keeps both: the other device's version becomes a second note, so nothing is ever lost.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
