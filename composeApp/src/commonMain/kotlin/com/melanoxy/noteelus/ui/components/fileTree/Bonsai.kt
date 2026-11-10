@@ -134,7 +134,8 @@ fun <T> Bonsai(
     }
 
 
-    val scope = remember(tree) {
+    // A new style, as a row cut in the explorer, reaches the rows
+    val scope = remember(tree, style) {
         BonsaiScope(
             expandableManager = tree,
             selectableManager = tree,

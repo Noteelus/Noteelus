@@ -9,6 +9,16 @@ import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.fades
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
@@ -216,6 +226,49 @@ class ExplorerClipboardTest {
 
         assertEquals(listOf("Work", "Other"), app.liveFolders().map { it.name })
         assertEquals(listOf("It is already there: nothing moved"), snackbars())
+    }
+
+    // The darkest pixel of a row's name: its text, lighter while the row is faded
+    private fun darkestOf(screen: TestScene, name: String): Int {
+        val bounds = checkNotNull(screen.boundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == name } == true
+        })
+        val image = ImageIO.read(ByteArrayInputStream(screen.png()))
+        var darkest = Int.MAX_VALUE
+        for (x in bounds.left.toInt() until bounds.right.toInt()) {
+            for (y in bounds.top.toInt() until bounds.bottom.toInt()) {
+                val rgb = image.getRGB(x, y)
+                darkest = minOf(darkest, (rgb shr 16 and 0xFF) + (rgb shr 8 and 0xFF) + (rgb and 0xFF))
+            }
+        }
+        return darkest
+    }
+
+    @Test
+    fun theCutRowIsDrawnFadedUntilAnotherItemIsCopied() = runBlocking {
+        val (work, _) = app.folder("Work", "Plan" to "a")
+        val (other, _) = app.folder("Other")
+        TestScene {
+            NoteeTheme {
+                Column(Modifier.fillMaxSize()) { ExplorerContent(viewModel.actionBarUiState) }
+            }
+        }.use { screen ->
+            app.waitUntil("the folders show") {
+                screen.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Other" } == true } != null
+            }
+            app.settle()
+            val plain = darkestOf(screen, "Work")
+            assertEquals(plain, darkestOf(screen, "Other"))
+
+            highlight(folderElement(work))
+            couper()
+            assertTrue(darkestOf(screen, "Work") > plain, "the cut folder is faded")
+            assertEquals(plain, darkestOf(screen, "Other"))
+
+            highlight(folderElement(other))
+            copier()
+            assertEquals(plain, darkestOf(screen, "Work"))
+        }
     }
 
     // A note and a folder can have the same id: only the one cut fades
