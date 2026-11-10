@@ -31,3 +31,20 @@ object NoteeVariableTextFieldDefaults {
         )
 
 }
+
+// On the keys dialog's cardBg, the labels and typed text use text so they reach readable contrast in both themes
+@Immutable
+object NoteeKeysTextFieldDefaults {
+
+    @Composable
+    fun colors(): TextFieldColors =
+        OutlinedTextFieldDefaults.colors().copy(
+            focusedTextColor = Notee.colors.text,
+            unfocusedTextColor = Notee.colors.text,
+            focusedLabelColor = Notee.colors.text,
+            unfocusedLabelColor = Notee.colors.text,
+            focusedPlaceholderColor = Notee.colors.textMuted,
+            unfocusedPlaceholderColor = Notee.colors.textMuted,
+        )
+
+}
