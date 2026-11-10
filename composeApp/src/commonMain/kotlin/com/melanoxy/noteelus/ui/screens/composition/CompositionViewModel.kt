@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
@@ -223,7 +224,8 @@ class CompositionViewModel(
         if (item !is CompositionItem.Attachment) item else item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
-                playsItself = item.uiState.files.all { attachments.playsItself(it.name) },
+                // Only a sound asks the player, so that a picture or a chip never needs one
+                playsItself = item.uiState.kind != NoteeAttachmentKind.Audio || item.uiState.files.all { attachments.playsItself(it.name) },
                 onOpen = attachments::open,
                 onPlayOrPause = attachments::playOrPause,
             )
