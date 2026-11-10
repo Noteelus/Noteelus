@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.SteamyGrayColor
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_api_answered
 import noteelus.composeapp.generated.resources.composition_api_refresh
+import noteelus.composeapp.generated.resources.composition_keys_title
 import org.jetbrains.compose.resources.stringResource
 
 // An api of the note: its name, the host it asks and how its last answer went, in a thin frame,
@@ -59,6 +60,13 @@ fun NoteeApi(
                     color = RavenBlackColor.copy(alpha = 0.6f), fontSize = SmallTextSize, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal
                 )
             )
+        }
+
+        uiState.onKeys?.let { onKeys ->
+            val keys = stringResource(Res.string.composition_keys_title)
+            TextButton(modifier = Modifier.semantics { contentDescription = keys }, onClick = onKeys) {
+                Text(text = "🔑", style = NoteeStyle().copy(color = RavenBlackColor))
+            }
         }
 
         val refresh = stringResource(Res.string.composition_api_refresh)

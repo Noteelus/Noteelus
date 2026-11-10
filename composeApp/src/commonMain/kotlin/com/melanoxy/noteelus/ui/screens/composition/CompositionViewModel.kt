@@ -522,7 +522,8 @@ class CompositionViewModel(
                         answer.problem != null -> NoteeApiStatus.Failed(answer.problem)
                         else -> NoteeApiStatus.Answered
                     },
-                    onRefresh = { ask(note, request) }
+                    onRefresh = { ask(note, request) },
+                    onKeys = if (keys.canKeepKeys) ({ openKeys() }) else null
                 )
             )
         }
