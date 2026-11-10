@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.ui.theme.AppearanceState
@@ -247,6 +248,7 @@ class EditorTestApp(
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
+    val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
     val backupFolder = InMemoryBackupFolder()
@@ -264,6 +266,7 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
+                single { noteSnapshotter }
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }

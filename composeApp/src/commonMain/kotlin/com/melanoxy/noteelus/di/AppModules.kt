@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.getString
@@ -95,6 +96,7 @@ val repositoryModule = module {
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
     single { AppearanceState() }
+    single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), appearanceState = get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
