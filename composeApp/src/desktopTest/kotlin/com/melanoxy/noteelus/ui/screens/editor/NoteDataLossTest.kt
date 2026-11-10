@@ -15,6 +15,7 @@ import noteelus.composeapp.generated.resources.dialog_box_text_delete_folder
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_item_selected_in_explorer
+import noteelus.composeapp.generated.resources.toolbar_undo
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -534,6 +535,49 @@ class NoteDataLossTest {
         val storedName = app.joinedFiles().single().filePath.substringAfterLast('/')
         app.waitForEditorText("![My photo]($storedName)")
         app.waitUntil("the failure is shown") { app.noteeManager.snackbars == joinFailed }
+    }
+
+    // Annuler takes back every file joined together at once, as the user chose them at once
+    @Test
+    fun filesJoinedTogetherAreOneUndoStep() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "Note" to "text")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("text")
+
+        app.ui { app.joinFiles(fileNamed("a.png", "x"), fileNamed("b.pdf", "y")) }
+        app.waitUntil("both files are written") { app.editorText.count { it == '!' } == 2 }
+
+        app.ui {
+            app.editorViewModel.editorUiState.toolbarItemList.value
+                .single { it.labelResourceId == Res.string.toolbar_undo }.action!!()
+        }
+        app.waitForEditorText("text")
+    }
+
+    // The files are written into the note the user joined them to: another one opened while they
+    // were saved is left as it is
+    @Test
+    fun aJoinThatEndsAfterAnotherNoteOpenedLeavesThatNoteAlone() = runBlocking {
+        val (folder, notes) = app.folder("Folder", "One" to "first", "Two" to "second")
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText("first")
+        val saving = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            saving.complete(Unit)
+            release.await()
+        }
+
+        app.ui { app.joinFiles(fileNamed("a.png", "x")) }
+        saving.await()
+        app.ui { app.clickNote(folder, notes[1]) }
+        app.waitForEditorText("second")
+        release.complete(Unit)
+
+        app.waitUntil("the file is joined") { app.joinedFiles().size == 1 }
+        app.settle()
+        assertEquals("second", app.editorText)
+        assertEquals("second", app.databaseText(notes[1].id))
     }
 
     @Test
