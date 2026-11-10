@@ -7,6 +7,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
@@ -60,6 +61,7 @@ import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
 import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -118,6 +120,7 @@ class CompositionViewModel(
     // ---- DI ----
     private val noteRepository: NoteRepository by inject()
     private val noteeManager: NoteeManager by inject()
+    private val fileStorageManager: FileStorageManager by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
@@ -210,7 +213,7 @@ class CompositionViewModel(
     // One item per part of the note, but for a hidden field. A part that fails is shown as an error
     // line, the rest of the note as usual. sections holds the :::details sections opened or closed
     // on this device, by note and rank
-    private fun compositionItemsOf(
+    private suspend fun compositionItemsOf(
         bufferId: Long, note: String, text: String, sections: Map<String, Boolean>
     ): List<CompositionItem> = try {
 
@@ -223,14 +226,26 @@ class CompositionViewModel(
         // The items of these parts. Blank lines keep the other parts apart, they are not shown. A
         // container holds the items of its own parts: the parser puts 8 containers at most one inside
         // the other, so that this calls itself 8 times deep at most
-        fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.mapNotNull { block ->
+        suspend fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.flatMap { block ->
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
             val key = "$bufferId:$kind:${partsOfKind[kind] ?: 0}"
             partsOfKind[kind] = (partsOfKind[kind] ?: 0) + 1
 
-            compositionItemOrError(key = key, raw = raw) {
+            // A paragraph with lines of embeds gives the text around them and the attachments
+            if (block is NoteeBlock.Paragraph) {
+                val parts = try {
+                    attachmentItemsOf(key, raw, fileStorageManager)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                if (parts != null) return@flatMap parts
+            }
+
+            listOfNotNull(compositionItemOrError(key = key, raw = raw) {
 
                 when (block) {
 
@@ -319,12 +334,14 @@ class CompositionViewModel(
 
                 }
 
-            }
+            })
 
         }
 
         itemsOf(parseNote(text))
 
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         // Only a note that cannot be parsed at all gets here: it is shown as one error line
         listOf(CompositionItem.Error(key = "$bufferId:note", raw = text, reason = Res.string.composition_error_cannot_show))
@@ -519,6 +536,8 @@ class CompositionViewModel(
 internal inline fun compositionItemOrError(key: String, raw: String, build: () -> CompositionItem?): CompositionItem? {
     return try {
         build()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         CompositionItem.Error(key = key, raw = raw, reason = Res.string.composition_error_cannot_show)
     }
