@@ -95,22 +95,4 @@ class ActionBarActionTest {
             .forEach { failures += "a snackbar shows '$it'" }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
     }
-
-    @Test
-    fun eachActionNotBuiltYetSaysItIsComingSoon() = runBlocking {
-        listOf(
-            ActionBarAction.ExportCurrentNoteAsImage,
-            ActionBarAction.ExportCurrentNoteAsPdf,
-        ).forEach { action ->
-            app.noteeManager.snackbars.clear()
-
-            app.ui { app.sharedComponentViewModel.onActionClick(action) }
-
-            assertEquals(
-                listOf("Coming soon"),
-                app.noteeManager.snackbars.map { it.toTextString() },
-                action.javaClass.simpleName
-            )
-        }
-    }
 }

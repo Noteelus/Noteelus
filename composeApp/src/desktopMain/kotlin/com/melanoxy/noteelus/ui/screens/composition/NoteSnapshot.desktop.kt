@@ -1,0 +1,32 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.ui.graphics.ImageBitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+
+// Skia draws a layer on the CPU here, so that its pixels read as they are
+internal actual fun ImageBitmap.readArgb(into: IntArray, offset: Int) {
+    readPixels(into, bufferOffset = offset)
+}
+
+// Written by Skia, as on iOS
+internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: Int): ByteArray {
+    // Each ARGB Int as the bytes B, G, R, A that Skia reads
+    val bytes = ByteArray(pixels.size * 4)
+    for (index in pixels.indices) {
+        val pixel = pixels[index]
+        bytes[4 * index] = pixel.toByte()
+        bytes[4 * index + 1] = (pixel shr 8).toByte()
+        bytes[4 * index + 2] = (pixel shr 16).toByte()
+        bytes[4 * index + 3] = -1
+    }
+    val image = Image.makeRaster(ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), bytes, width * 4)
+    try {
+        return checkNotNull(image.encodeToData(EncodedImageFormat.JPEG, quality)) { "Skia wrote no JPEG" }.bytes
+    } finally {
+        image.close()
+    }
+}

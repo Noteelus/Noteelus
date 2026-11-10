@@ -80,6 +80,8 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
@@ -121,6 +123,7 @@ fun NoteeMainScreen(
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
 
+    val noteSnapshotter = currentKoinScope().get<NoteSnapshotter>()
     val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
     val userPreferences by remember(userPreferencesRepository) {
         userPreferencesRepository.userPreferencesFlow
@@ -223,6 +226,9 @@ fun NoteeMainScreen(
                 CompositionScreen(compositionUiState = compositionUiState)
             }
         }
+
+        // Where Exporter en image and en PDF draw the open note, out of sight
+        NoteSnapshotHost(snapshotter = noteSnapshotter, itemsOf = compositionViewModel::lightItemsOf)
 
         // The phones keep Réglages over the whole screen; the Mac shows them in its left panel
         if (isSettingsOpen && !platformIsDesktop()) {
