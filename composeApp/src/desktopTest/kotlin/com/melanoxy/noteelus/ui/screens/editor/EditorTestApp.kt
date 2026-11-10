@@ -24,7 +24,11 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
+import com.melanoxy.noteelus.data.services.FakeSoundPlayer
+import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FilePicker
+import com.melanoxy.noteelus.data.services.RecordingFileOpener
+import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
@@ -247,6 +251,8 @@ class EditorTestApp(
     val fileSaver = RecordingFileSaver() // never the real dialog, which would open on the screen
     val filePicker = ScriptedFilePicker() // the same for the open dialog
     val noteSharer = RecordingNoteSharer() // and for the share sheet
+    val fileOpener = RecordingFileOpener() // and for the app that opens a file
+    val soundPlayer = FakeSoundPlayer() // sounds that play silently
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
     val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
     val backupFolder = InMemoryBackupFolder()
@@ -264,6 +270,8 @@ class EditorTestApp(
                 single<FileSaver> { fileSaver }
                 single<FilePicker> { filePicker }
                 single<NoteSharer> { noteSharer }
+                single<FileOpener> { fileOpener }
+                single<SoundPlayer> { soundPlayer }
                 // Only for the whole App, whose screens have ViewModels of their own
                 single { GetUserPreferencesUseCase(database.userPreferencesDao()) }
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
