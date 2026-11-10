@@ -4,6 +4,7 @@ import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
@@ -24,6 +25,11 @@ interface NoteRepository {
     // Monter and Descendre. false at the top, at the bottom, or for a row deleted meanwhile
     suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean
     suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean
+    // ---- COLLER ----
+    // Each in one transaction. A copy is named « <nom> <copySuffix> »; a cut note moves, a cut
+    // folder stays where it is, since folders do not go into folders
+    suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
+    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
