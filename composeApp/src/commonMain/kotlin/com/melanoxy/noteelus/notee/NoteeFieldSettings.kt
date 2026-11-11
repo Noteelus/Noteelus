@@ -10,8 +10,6 @@ data class NoteeFieldSettings(
     val options: List<String> = emptyList(), // the items of options=, for a choice only
 )
 
-val NOTEE_FIELD_TYPES = listOf("str", "num", "int", "bool", "choice")
-
 // The settings the ::var line holds now, or null when it holds no field. line is the directive from its ::
 fun noteeFieldSettingsOf(line: String): NoteeFieldSettings? {
     val directive = readNoteeDirective(line, 0, line.length) as? NoteeBlock.Directive ?: return null
