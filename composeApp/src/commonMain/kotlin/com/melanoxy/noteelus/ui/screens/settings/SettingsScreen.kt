@@ -677,7 +677,7 @@ private fun TrashedNoteRow(
     ) {
         Text(note.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text))
-        Text("${note.folderName} · $dateStr", maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text("${note.cameFrom} · $dateStr", maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
             SettingsAction(stringResource(Res.string.settings_trash_restore), onClick = onRestore)

@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
@@ -16,17 +17,17 @@ interface FolderDao {
     @Upsert // update or insert
     suspend fun upsert(folderEntity : FolderEntity) : Long
 
-    // See NoteDao.insertLast
-    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME")
-    suspend fun nextPosition(): Int
+    // See NoteDao.insertLast. Among the folders of its level: the root, or one container
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $FOLDER_TABLE_NAME WHERE containerId IS :containerId")
+    suspend fun nextPosition(containerId: Long?): Int
 
     @Transaction
     suspend fun insertLast(folderEntity: FolderEntity): Long {
-        return upsert(folderEntity.copy(position = nextPosition()))
+        return upsert(folderEntity.copy(position = nextPosition(folderEntity.containerId)))
     }
 
-    // In their manual order, see NoteDao.getNotesAssociatedWithAFolderFlow
-    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL ORDER BY position, id")
+    // Those of every level, each level in its manual order, see NoteDao.getNotesAssociatedWithAFolderFlow
+    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE deletedAt IS NULL ORDER BY containerId IS NOT NULL, containerId, position, id")
     fun getAllFoldersFlow(): Flow<List<FolderEntity>>
 
     @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
@@ -49,6 +50,34 @@ interface FolderDao {
     suspend fun softDelete(folderId: Long, deletedInstant: Long) {
         softDeleteNotesOfFolder(folderId, deletedInstant)
         softDeleteFolder(folderId, deletedInstant)
+    }
+
+    // ---- CONTAINER ----
+
+    // Here rather than in ContainerDao: the editor's session deletes and fills containers as it
+    // does folders, and it works with these two DAOs alone
+    @Query("SELECT EXISTS(SELECT 1 FROM $CONTAINER_TABLE_NAME WHERE id = :containerId AND deletedAt IS NULL)")
+    suspend fun isContainerLive(containerId: Long): Boolean
+
+    @Query(
+        "UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE deletedAt IS NULL AND " +
+            "(containerId = :containerId OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId))"
+    )
+    suspend fun softDeleteNotesOfContainer(containerId: Long, deletedInstant: Long)
+
+    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE containerId = :containerId AND deletedAt IS NULL")
+    suspend fun softDeleteFoldersOfContainer(containerId: Long, deletedInstant: Long)
+
+    @Query("UPDATE $CONTAINER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :containerId AND deletedAt IS NULL")
+    suspend fun softDeleteContainerRow(containerId: Long, deletedInstant: Long)
+
+    // Its notes go to the Corbeille, each still naming its folder or its container, so that a
+    // restore puts it back; its folders and itself are marked with them, as a folder deleted is
+    @Transaction
+    suspend fun softDeleteContainer(containerId: Long, deletedInstant: Long) {
+        softDeleteNotesOfContainer(containerId, deletedInstant)
+        softDeleteFoldersOfContainer(containerId, deletedInstant)
+        softDeleteContainerRow(containerId, deletedInstant)
     }
 
 

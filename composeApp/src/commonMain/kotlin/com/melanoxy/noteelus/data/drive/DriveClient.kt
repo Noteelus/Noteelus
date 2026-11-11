@@ -44,6 +44,7 @@ private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 const val DRIVE_KIND = "noteelus"
 const val DRIVE_KIND_ROOT = "root"
 const val DRIVE_KIND_FOLDER = "folder"
+const val DRIVE_KIND_CONTAINER = "container" // a folder of « Noteelus » that holds folders and notes
 const val DRIVE_KIND_NOTE = "note"
 const val DRIVE_UUID = "uuid"
 
@@ -101,10 +102,11 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false").firstOrNull()
     }
 
-    // Every folder and note sync made, in the Corbeille or not, all pages. modifiedAfter only
+    // Every container, folder and note sync made, in the Corbeille or not, all pages. modifiedAfter only
     // lists what changed since: a deletion does not show there
     suspend fun listItems(modifiedAfter: Instant? = null): List<DriveFile> {
-        val kinds = "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_FOLDER' } or " +
+        val kinds = "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_CONTAINER' } or " +
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_FOLDER' } or " +
             "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_NOTE' })"
         return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
     }

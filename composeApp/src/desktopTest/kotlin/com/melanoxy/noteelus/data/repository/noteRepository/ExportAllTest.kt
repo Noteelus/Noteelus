@@ -31,7 +31,7 @@ class ExportAllTest {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     // A save waits for the export's own flush, never for the autosave
     private val repository = NoteRepositoryImp(
-        folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), applicationScope,
+        folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope,
         autosaveDebounceMillis = 60_000,
     )
     private val directory = createTempDirectory().toFile()
