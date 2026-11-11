@@ -13,8 +13,10 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
@@ -32,6 +34,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.Ole32
+import com.sun.jna.platform.win32.WinCrypt
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -51,6 +54,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
+import kotlin.io.encoding.Base64
+import kotlin.io.path.createTempDirectory
 import java.util.zip.ZipInputStream
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -82,6 +87,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("api box against a local server") { app().apiBox() },
     Check("HTTPS without a network") { httpsWithoutNetwork() },
     Check("key store") { keyStore() },
+    Check("Windows data protection") { windowsDataProtection() },
     Check("JNA and the file picker") { jna() },
     Check("sound") { app().sound() },
     Check("French date") { frenchDate() },
@@ -351,6 +357,32 @@ private fun keyStore(): String {
     val name = "noteelus-self-test-${UUID.randomUUID()}"
     check(store.keyOf(name) == null) { "the store has a key named $name" }
     return "${store::class.simpleName} has no key named $name"
+}
+
+// On Windows, a random key kept through the real CryptProtectData and read back through
+// CryptUnprotectData, in a file of its own in a temporary folder that is removed after. The file
+// must hold neither the secret nor its Base64. Elsewhere, only the DATA_BLOB the calls take is
+// built, as JNA builds it from the field order the shrunk jar must keep
+private fun windowsDataProtection(): String {
+    if (PlatformUtil.current != Platform.Windows) {
+        val bytes = UUID.randomUUID().toString().encodeToByteArray()
+        check(WinCrypt.DATA_BLOB(bytes).data.contentEquals(bytes)) { "a DATA_BLOB does not hold its bytes" }
+        return "not this system's store, its DATA_BLOB built"
+    }
+    val folder = createTempDirectory("noteelus-dpapi").toFile()
+    try {
+        val store = WindowsNoteeKeyStore("noteelus-self-test") { folder }
+        val secret = UUID.randomUUID().toString()
+        check(store.save("self-test", NoteeKey("self-test.example", secret))) { "the key was not kept" }
+        val text = store.file.readBytes().decodeToString()
+        check(secret !in text && Base64.encode(secret.encodeToByteArray()).trimEnd('=') !in text) { "the file holds the secret readable" }
+        check(store.keyOf("self-test")?.secret == secret) { "the key read back is not the one kept" }
+        store.delete("self-test")
+        check(!store.file.exists()) { "the file is still there once its last key is deleted" }
+        return "a key of ${secret.length} characters kept and read back, its file removed"
+    } finally {
+        folder.deleteRecursively()
+    }
 }
 
 // JNA's native library, and the platform's file picker with the native parts it calls, loaded

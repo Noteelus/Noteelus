@@ -22,7 +22,7 @@ It was put together on the Mac from: the app's jars with the Windows drawing lib
 1. Run the installer by a double click. It should show only a progress bar, ask nothing, need no administrator password, then start Noteelus.
 2. **The self-test, before anything else.** Close the Noteelus window the installer opened, then in PowerShell:
    `& "$env:LOCALAPPDATA\Programs\Noteelus\Noteelus.exe" --self-test "$env:TEMP\noteelus-self-test.txt"`
-   It opens no window and never touches `%APPDATA%\Noteelus`: it works in a temporary folder it deletes at the end. `Noteelus.exe` is a windowed program, so PowerShell gives the prompt back at once: wait for the process to end (`Wait-Process -Name Noteelus`, well under a minute), then paste the whole file `$env:TEMP\noteelus-self-test.txt` into `docs/windows-report.md`. Its last line is `SELF-TEST PASSED` or `SELF-TEST FAILED (n of m)`; each `FAIL` line names the exception, and the lines under it where it came from. `OK   key store: none on this system` is expected on Windows. If the file is not written at all, run the command of step 4 with `--self-test "$env:TEMP\noteelus-self-test.txt"` added after `MainKt`, and paste what it prints.
+   It opens no window and never touches `%APPDATA%\Noteelus`: it works in a temporary folder it deletes at the end. `Noteelus.exe` is a windowed program, so PowerShell gives the prompt back at once: wait for the process to end (`Wait-Process -Name Noteelus`, well under a minute), then paste the whole file `$env:TEMP\noteelus-self-test.txt` into `docs/windows-report.md`. Its last line is `SELF-TEST PASSED` or `SELF-TEST FAILED (n of m)`; each `FAIL` line names the exception, and the lines under it where it came from. On Windows both `key store` and `Windows data protection` must be `OK`: the second keeps a random key through Windows's data protection, reads it back and removes its file. If the file is not written at all, run the command of step 4 with `--self-test "$env:TEMP\noteelus-self-test.txt"` added after `MainKt`, and paste what it prints.
 3. Check and report each line:
    - the app window opens, with the Noteelus icon (a coral and blue hashtag) in the title bar and the taskbar, not Java's cup;
    - `%LOCALAPPDATA%\Programs\Noteelus` holds `Noteelus.exe`, `app\`, `runtime\`, `Uninstall.exe`;
@@ -55,7 +55,9 @@ Try each and write what works, what does not, and what looks wrong (a screenshot
 - The file dialogs: import a `.md`, Télécharger a note, export as JPG and as PDF, the Média button with a picture.
 - A file chip opens its file; the audio player plays a `.wav`.
 - Réglages: language, theme (light, dark, system), accent colour, font size.
-- **Keys of this device** (the api keys dialog): on Windows there is no key store yet (`DesktopNoteeKeyStore` only knows the Mac keychain and `secret-tool`). Report exactly what the dialog says and does.
+- **Keys of this device** (the api keys dialog, kept with Windows's data protection): save a key under a name and a host, close the app, start it again: the dialog still lists it and an api box of that host uses it. Delete it: it is gone after a restart too.
+- **The Drive sign-in** (Réglages, Google Drive): sign in, close the app, start it again: it is still signed in and asks nothing.
+- **Nothing readable on disk**: the files under `%APPDATA%\Noteelus` that end in `.dpapi` (`com.melanoxy.noteelus.keys.dpapi` for the api keys, `com.melanoxy.noteelus.drive.dpapi` for Drive) must not show the key's secret, its host, its name or the Google address: open them in Notepad, or search them with `Select-String -Path "$env:APPDATA\Noteelus\*.dpapi" -Pattern <the secret>`, which must find nothing. Report the size of each.
 - Close the app with the cross, with Alt+F4, and by signing out of Windows while a note has unsaved typing: after a restart the text is there.
 - Start time from the double click to a usable window, and the memory Noteelus.exe uses once a note is open (Task Manager).
 

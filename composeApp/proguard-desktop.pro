@@ -24,8 +24,8 @@
 -keep class **_Impl { *; }
 -keep class **DatabaseConstructor { *; }
 
-# JNA (the file dialogs, the Mac title bar): it reads the fields of structures and the methods
-# of library interfaces by reflection.
+# JNA (the file dialogs, the Mac title bar, the Mac keychain, Windows's data protection and its
+# DATA_BLOB): it reads the fields of structures and the methods of library interfaces by reflection.
 -keep class com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.** { *; }
 -dontwarn java.awt.**
