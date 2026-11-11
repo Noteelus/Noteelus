@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.graphics.isSpecified
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableAction
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -67,6 +69,8 @@ private val PICTURE_CASES = (209..219).toSet()
 private val VIDEO_CASES = (220..224).toSet()
 // The settings of a graph (4.12) and what its settings panel writes, lot 6h
 private val GRAPH_SETTINGS_CASES = (225..228).toSet()
+// The colours of a table's cells (4.11), lot T
+private val CELL_COLOUR_CASES = (229..237).toSet()
 
 // The notes the tests of M9 link to, by uuid. ABSENT_UUID is on no device
 private const val BUDGET_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
@@ -205,6 +209,20 @@ class ConformanceTest {
             val settings = paneOf(note).filterIsInstance<CompositionItem.Graph>().single().uiState.settings ?: fail("no settings panel")
             app.ui { settings.change() }
             assertWritten(note, written)
+        }
+    }
+
+    // A write of the pane into the only table of the note writes this into the note; with undoes, one
+    // Annuler then gives the note back
+    private fun writesTable(case: Int, note: String, written: String, undoes: Boolean = false, change: NoteeTableUiState.() -> Unit) {
+        checks += Check(case, "'${note.shown()}' + a write of its table") {
+            val table = paneOf(note).filterIsInstance<CompositionItem.Table>().single().uiState
+            app.ui { table.change() }
+            assertWritten(note, written)
+            if (undoes) {
+                app.ui { table.onUndo() }
+                assertWritten(written, note)
+            }
         }
     }
 
@@ -878,6 +896,40 @@ class ConformanceTest {
         writesGraph(228, withSettings, { onHeight(260, Any()) }, withSettings.replace("height=200", "height=260"))
         writesGraph(228, withSettings, { onKind("bar") }, withSettings.replace("graph-line", "graph-bar"))
         writesGraph(228, "```graph T\nx: [1]\ny: [2]\ny: [3]\n```", { onColor(1, "violet") }, "```graph T {colors=orange,violet}\nx: [1]\ny: [2]\ny: [3]\n```")
+
+        // ---- CELL COLOURS (lot T) ----
+        val ignored = "⚠{…} ignoré dans cette version"
+        shows(229, "| Quoi | Prix |\n|---|---|\n| Musée {bg=red} | 12 {BG=Green} |\n| {bg=blue} | 3 |", "Table[Quoi ¦ Prix⏎Musée@red ¦ 12@green⏎@blue ¦ 3]")
+        shows(230, "| Prix {bg=blue} |\n|---|\n| =2 * 3 {bg=red} |", "Table[Prix@blue⏎6@red]")
+        checks += Check(230, "the column of a coloured header is named prix") {
+            val table = paneOf("| Prix {bg=blue} |\n|---|\n| =2 * 3 {bg=red} |").filterIsInstance<CompositionItem.Table>().single()
+            assertEquals(listOf("prix"), table.uiState.columnNames)
+        }
+        shows(231, "| a |\n|---|\n| \${1 + 1} |\n| a{bg=red} |\n| total {2026} |", "Table[a⏎2⏎a{bg=red}⏎total {2026}]")
+        shows(232, "| a |\n|---|\n| 1 {bg=yellow} |", "Table($ignored)[a⏎1]")
+        shows(232, "| a |\n|---|\n| 1 {bg=red w=2} |", "Table($ignored)[a⏎1@red]")
+        shows(232, "| a |\n|---|\n| 1 {bg} |", "Table($ignored)[a⏎1]")
+        shows(232, "| a |\n|---|\n| 1 {bg=red bg=blue} |", "Table($ignored)[a⏎1@red]")
+        shows(232, "| a |\n|---|\n| 1 {#x} |", "Table($ignored)[a⏎1]")
+        shows(233, "Table: t\n| Qté | Prix |\n|---|---|\n| 2 | 3 {bg=green} |\n| Total | =sum(t.prix) {bg=green} |", "Table(t 't')[Qté ¦ Prix⏎2 ¦ 3@green⏎Total ¦ 3@green]")
+        val pair = "| a | b |\n|---|---|\n| x |  y |"
+        val red = "| a | b |\n|---|---|\n| x {bg=red} |  y {bg=red} |"
+        writesTable(234, pair, red, undoes = true) { onAction!!(NoteeTableAction.ColourCells(NoteeCellRect(0, 0, 0, 1), NoteeColor.Red)) }
+        writesTable(234, red, pair) { onAction!!(NoteeTableAction.ColourCells(NoteeCellRect(0, 0, 0, 1), null)) }
+        val short = "| a | b | c |\n|---|---|---|\n| 1 |"
+        writesTable(235, short, "| a | b | c |\n|---|---|---|\n| 1 {bg=blue} | {bg=blue} | {bg=blue} |") { onAction!!(NoteeTableAction.ColourRow(0, NoteeColor.Blue)) }
+        writesTable(235, short, "| a {bg=green} | b | c |\n|---|---|---|\n| 1 {bg=green} |") { onAction!!(NoteeTableAction.ColourColumn(0, NoteeColor.Green)) }
+        writesTable(236, "| a |\n|---|\n| {bg=red} |", "| a |\n|---|\n| x {bg=red} |") { onCellChange!!(0, 0, "", "x") }
+        checks += Check(236, "the cell with the focus shows x, without the group") {
+            val table = paneOf("| a |\n|---|\n| x {bg=red} |").filterIsInstance<CompositionItem.Table>().single()
+            assertEquals(listOf(listOf("x")), table.uiState.sources)
+        }
+        writesTable(236, "| a |\n|---|\n| x {bg=red} |", "| a |\n|---|\n| {bg=red} |") { onCellChange!!(0, 0, "x", "") }
+        writesTable(236, "| a |\n|---|\n| x {bg=red} |", "| a |\n|---|\n| {bg=red} |") { onAction!!(NoteeTableAction.Clear(NoteeCellRect(0, 0, 0, 0))) }
+        val target = "| a | b |\n|---|---|\n| 1 | 2 {bg=green} |"
+        val copied = listOf(listOf("x", "y"))
+        writesTable(237, target, "| a | b |\n|---|---|\n| x {bg=red} | y |") { onAction!!(NoteeTableAction.Paste(0, 0, copied, listOf(listOf(NoteeColor.Red, null)))) }
+        writesTable(237, target, "| a | b |\n|---|---|\n| x | y {bg=green} |") { onAction!!(NoteeTableAction.Paste(0, 0, copied)) }
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -885,15 +937,15 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(228, listLines.size)
+        assertEquals(237, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..228).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..237).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
         assertTrue(
-            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES + GRAPH_SETTINGS_CASES),
-            "M2 to M9, the pictures, the videos and the graph settings are built"
+            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES + GRAPH_SETTINGS_CASES + CELL_COLOUR_CASES),
+            "M2 to M9, the pictures, the videos, the graph settings and the cell colours are built"
         )
     }
 
@@ -921,10 +973,10 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES - GRAPH_SETTINGS_CASES
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES - GRAPH_SETTINGS_CASES - CELL_COLOUR_CASES
             listOf(
                 "M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES,
-                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES, "6h" to GRAPH_SETTINGS_CASES,
+                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES, "6h" to GRAPH_SETTINGS_CASES, "T" to CELL_COLOUR_CASES,
             ).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
@@ -1137,8 +1189,10 @@ class ConformanceTest {
         is CompositionItem.Table -> with(uiState) {
             val named = listOfNotNull(name ?: "?".takeIf { caption != null }, caption?.let { "'${it.shown()}'" }) +
                 warnings.map { "⚠" + getString(it.text, *it.args.toTypedArray()) }
-            val header = columns.map { column ->
-                val text = column.header.shown()
+            // A coloured cell shows its colour after an @, as 12@green
+            fun coloured(text: String, colour: NoteeColor?) = if (colour == null) text else "$text@${colour.code}"
+            val header = columns.mapIndexed { index, column ->
+                val text = coloured(column.header.shown(), headerBackgrounds.getOrNull(index))
                 when (column.alignment) {
                     NoteeTableAlignment.None -> text
                     NoteeTableAlignment.Left -> ":$text"
@@ -1146,7 +1200,9 @@ class ConformanceTest {
                     NoteeTableAlignment.Right -> "$text:"
                 }
             }
-            val lines = listOf(header) + rows.map { row -> row.map { it.shown() } }
+            val lines = listOf(header) + rows.mapIndexed { row, cells ->
+                cells.mapIndexed { column, cell -> coloured(cell.shown(), backgrounds.getOrNull(row)?.getOrNull(column)) }
+            }
             "Table${if (named.isEmpty()) "" else named.joinToString(" ", "(", ")")}[${lines.joinToString("⏎") { it.joinToString(" ¦ ") }}]"
         }
         is CompositionItem.Quote -> "Q[${quote.shown()}]"

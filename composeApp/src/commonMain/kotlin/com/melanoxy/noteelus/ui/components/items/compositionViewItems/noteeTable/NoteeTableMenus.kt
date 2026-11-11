@@ -22,7 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorSwatch
+import com.melanoxy.noteelus.ui.screens.composition.tint
+import noteelus.composeapp.generated.resources.composition_graph_color_blue
+import noteelus.composeapp.generated.resources.composition_graph_color_green
+import noteelus.composeapp.generated.resources.composition_graph_color_red
+import noteelus.composeapp.generated.resources.composition_table_colour
+import noteelus.composeapp.generated.resources.composition_table_colour_none
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -69,32 +78,65 @@ import noteelus.composeapp.generated.resources.composition_table_row_move_up
 import org.jetbrains.compose.resources.stringResource
 
 // The menu entries of a cell of the body: « Ligne » and « Colonne », each with what it can do. A
-// cell belongs to both alike, so neither is laid flat with the other tucked in a corner
+// cell belongs to both alike, so neither is laid flat with the other tucked in a corner. The
+// colours are the backgrounds of the row's cells and of the column's, its header first
 @Composable
 internal fun tableRowMenuEntries(
     row: Int,
     rowCount: Int,
     column: Int,
     columnCount: Int,
+    rowColours: List<NoteeColor?>,
+    columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_row),
         icon = ActionbarIconPack.RowInsertBottom,
-        entries = tableRowEntries(row, rowCount, onAction),
+        entries = tableRowEntries(row, rowCount, rowColours, onAction),
     ),
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_column),
         icon = ActionbarIconPack.ColumnInsertRight,
-        entries = tableHeaderMenuEntries(column, columnCount, onAction),
+        entries = tableHeaderMenuEntries(column, columnCount, columnColours, onAction),
     ),
 )
+
+// « Couleur »: the colours of the text as dots, the one every cell has ringed, then « Aucune »,
+// which only acts when a cell has one
+@Composable
+internal fun tableColourEntry(colours: List<NoteeColor?>, onColour: (NoteeColor?) -> Unit): NoteeMenuEntry {
+    val shared = colours.distinct().singleOrNull()
+    return NoteeMenuEntry.SubMenu(
+        label = stringResource(Res.string.composition_table_colour),
+        icon = ToolbarIconPack.ColorSwatch,
+        entries = listOf(
+            NoteeMenuEntry.Swatches(
+                swatches = NoteeColor.entries.map { it.tint() to stringResource(colourNameOf(it)) },
+                selectedIndex = shared?.let { NoteeColor.entries.indexOf(it) },
+                onSelect = { index -> onColour(NoteeColor.entries[index]) },
+            ),
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_colour_none),
+                isEnabled = colours.any { it != null },
+                onClick = { onColour(null) },
+            ),
+        ),
+    )
+}
+
+private fun colourNameOf(colour: NoteeColor) = when (colour) {
+    NoteeColor.Red -> Res.string.composition_graph_color_red
+    NoteeColor.Green -> Res.string.composition_graph_color_green
+    NoteeColor.Blue -> Res.string.composition_graph_color_blue
+}
 
 // What a row can do
 @Composable
 private fun tableRowEntries(
     row: Int,
     rowCount: Int,
+    rowColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.Action(
@@ -126,6 +168,8 @@ private fun tableRowEntries(
         onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
     ),
     NoteeMenuEntry.Divider,
+    tableColourEntry(rowColours) { colour -> onAction(NoteeTableAction.ColourRow(row, colour)) },
+    NoteeMenuEntry.Divider,
     NoteeMenuEntry.Action(
         label = stringResource(Res.string.composition_table_row_delete),
         icon = ActionbarIconPack.Trash,
@@ -134,11 +178,13 @@ private fun tableRowEntries(
     ),
 )
 
-// The menu entries of a column header of the table
+// The menu entries of a column header of the table. The colours are the backgrounds of the column's
+// cells, its header first
 @Composable
 internal fun tableHeaderMenuEntries(
     column: Int,
     columnCount: Int,
+    columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.Action(
@@ -185,6 +231,7 @@ internal fun tableHeaderMenuEntries(
             ),
         ),
     ),
+    tableColourEntry(columnColours) { colour -> onAction(NoteeTableAction.ColourColumn(column, colour)) },
     NoteeMenuEntry.Divider,
     NoteeMenuEntry.Action(
         label = stringResource(Res.string.composition_table_column_delete),

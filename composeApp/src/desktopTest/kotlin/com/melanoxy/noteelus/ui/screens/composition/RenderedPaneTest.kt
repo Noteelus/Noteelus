@@ -795,7 +795,8 @@ class RenderedPaneTest {
     fun theCellsOfATableShowTheirMarksAndTheirEscapes() = runBlocking {
         openNote("| **A** {w=1} | B |\n|---|---|\n| a \\| `b|c` | \\=x |\n| [lien](https://ex.com/a) | :red[r] |")
 
-        assertPaneShows("table [[A None, B None], [a | b|c, =x], [lien, r]]")
+        // The header's {w=1} is its settings, not its text: w is no key of a cell, so it is ignored with the warning dot
+        assertPaneShows("table ⚠composition_warning_attributes_ignored[] [[A None, B None], [a | b|c, =x], [lien, r]]")
         val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
         assertEquals(listOf("'A' weight 700"), table.columns[0].header.styles())
         assertEquals(listOf("'lien' link https://ex.com/a styled true"), table.rows[1][0].styles())

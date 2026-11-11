@@ -255,6 +255,27 @@ class NoteExportTest {
         assertTrue(pages.single().lines().any { it.trim() == "Dépenses du mois" }, "the title in ${pages.single()}")
     }
 
+    // A cell's colour (4.11) is drawn by both exports, as the pane draws it: a soft red under the text
+    @Test
+    fun theExportsDrawTheColoursOfTheCells(): Unit = runBlocking {
+        openNote("Couleurs", "| Article | Prix |\n|---|---|\n| Pâtes {bg=red} | 1,20 {bg=red} |\n| Crème | 3,50 |")
+        // A pixel of the soft red: far more red than green or blue, but not the full red of a text
+        fun softReds(pixel: (Int, Int) -> Int, width: Int, height: Int) = (0 until height).sumOf { y ->
+            (0 until width).count { x ->
+                val p = pixel(x, y)
+                val (r, g, b) = Triple(p shr 16 and 0xFF, p shr 8 and 0xFF, p and 0xFF)
+                r > 220 && r - g in 20..60 && r - b in 20..60
+            }
+        }
+        val image = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+        assertTrue(softReds(image::getRGB, image.width, image.height) > 1_000, "the two red cells in the image")
+
+        val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+        val raster = capture.raster
+        val page = pageOneOf(checkNotNull(capture.pdf), raster.width, pageEndsOf(raster, PDF_BAND_HEIGHT).first()) ?: return@runBlocking
+        assertTrue(softReds(page::getRGB, page.width, page.height) > 1_000, "the two red cells in the PDF")
+    }
+
     // Each page draws its band of the note as the pane does: text in its fonts, italic slanted,
     // each glyph where the pane puts it. Every run is real text, none an outline over unseen text
     @Test
