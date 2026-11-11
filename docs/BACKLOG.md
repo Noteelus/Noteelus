@@ -185,6 +185,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+- **Rows and columns of a table still need a visible control** (the owner, 11 November: deleting a row or a column « semble difficile »). Since then a cell's menu has a « Colonne » sub-menu and the entries read « Supprimer la ligne » and « Supprimer la colonne », but everything is still behind a right click. To build once lot 6d is merged (it edits the same file): a small grip on the left border of the hovered or focused row and on the top border of the hovered or focused column, which opens that menu by a plain click; on a phone, for the focused cell's row and column.
 - **From batch 5a's checks:**
   - In the dark theme a menu is nearly the colour of what is behind it and stands out by its shadow only; a thin border would have to go on the toolbar's menu too.
   - In a table, a right click on another cell than the focused one can offer Coller, which then pastes into the focused cell. A cell's menu is its row's menu, so « Modifier dans l'éditeur » is only on the caption and the item's edge.

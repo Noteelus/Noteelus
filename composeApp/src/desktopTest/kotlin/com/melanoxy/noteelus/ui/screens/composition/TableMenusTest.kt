@@ -19,6 +19,7 @@ import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_align_left
 import noteelus.composeapp.generated.resources.composition_table_align_right
 import noteelus.composeapp.generated.resources.composition_table_column_align
+import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_column_delete
 import noteelus.composeapp.generated.resources.composition_table_column_insert_left
 import noteelus.composeapp.generated.resources.composition_table_column_insert_right
@@ -126,6 +127,7 @@ class TableMenusTest {
     private val colMoveLeft = runBlocking { getString(Res.string.composition_table_column_move_left) }
     private val colMoveRight = runBlocking { getString(Res.string.composition_table_column_move_right) }
     private val colAlign = runBlocking { getString(Res.string.composition_table_column_align) }
+    private val cellColumn = runBlocking { getString(Res.string.composition_table_column) }
     private val alignLeft = runBlocking { getString(Res.string.composition_table_align_left) }
     private val alignCenter = runBlocking { getString(Res.string.composition_table_align_center) }
     private val alignRight = runBlocking { getString(Res.string.composition_table_align_right) }
@@ -140,7 +142,7 @@ class TableMenusTest {
         openNote(note)
         val cell = scene.texts.first { it.first == "Musée" }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, rowDelete)
+        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, cellColumn, rowDelete)
 
         scene.clickOn(isText(rowInsertBelow))
         val expectedWithEmpty = "| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n|  |  |\n| Café | 3 |"
@@ -171,6 +173,22 @@ class TableMenusTest {
         scene.clickOn(isText(entry))
     }
 
+    // A column is also reached from any of its cells: the cell's menu has « Colonne », with what the
+    // header's menu has. The owner found a column hard to delete when only the header could do it
+    @Test
+    fun aCellsMenuDeletesItsColumnThroughTheColumnSubMenu() = runBlocking {
+        openNote(twoRows)
+        val cell = scene.texts.first { it.first == "12" }.second
+        scene.rightClickAt(cell.center.x, cell.center.y)
+        app.waitUntil("the cell's menu is open") { scene.menuLabels().contains(cellColumn) }
+        scene.clickOn(isText(cellColumn))
+        app.waitUntil("the column's entries are open") { scene.menuLabels().contains(colDelete) }
+        scene.clickOn(isText(colDelete))
+        app.waitForEditorText("| Quoi |\n|---|\n| Musée |\n| Café |")
+        app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
+        app.waitForEditorText(twoRows)
+    }
+
     @Test
     fun insertAboveTheFocusedCellGivesTheFocusToTheNewRow() = runBlocking {
         actOnTheFocusedCell("Musée", rowInsertAbove)
@@ -198,7 +216,7 @@ class TableMenusTest {
         openNote(twoRows)
         val cell = scene.texts.first { it.first == cellText }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, rowDelete)
+        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, cellColumn, rowDelete)
         scene.clickOn(isText(entry))
         app.settle()
         assertEquals(twoRows, app.editorText)
