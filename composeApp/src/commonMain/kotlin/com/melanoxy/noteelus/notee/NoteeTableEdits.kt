@@ -14,6 +14,7 @@ class NoteeCellWrite(val edits: List<NoteeEdit>, val text: String)
 // is written then
 fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCellWrite? {
     val read = tableOf(table) ?: return null
+    if (row == NOTEE_HEADER_ROW) return noteeHeaderWrite(table, read, column, typed)
     if (column !in read.rows.getOrNull(row)?.cells?.indices ?: return null) return null
     val plain = typed.withLineEndsAsSpaces()
     // As typed first, so that a | inside `code` stays as it is, then with each | escaped
@@ -29,17 +30,77 @@ fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCe
 
 // What the cell at row and column of the table that is this text holds, as the parser reads it: \|
 // and \= in, without the spaces around it. Null when there is no such cell
-fun noteeCellText(table: String, row: Int, column: Int): String? =
-    tableOf(table)?.rows?.getOrNull(row)?.cells?.getOrNull(column)?.text
+fun noteeCellText(table: String, row: Int, column: Int): String? {
+    val read = tableOf(table) ?: return null
+    return if (row == NOTEE_HEADER_ROW) read.columns.getOrNull(column)?.header?.text else read.rows.getOrNull(row)?.cells?.getOrNull(column)?.text
+}
+
+// The row number of the header, which is written as a cell: the rows under it count from 0
+const val NOTEE_HEADER_ROW = -1
+
+// A header cell is written as a body cell is. An empty header is fine: the column has no name then
+private fun noteeHeaderWrite(table: String, read: NoteeBlock.Table, column: Int, typed: String): NoteeCellWrite? {
+    val header = read.columns.getOrNull(column)?.header ?: return null
+    val plain = typed.withLineEndsAsSpaces()
+    for (shown in listOf(plain, plain.withEscapedPipes()).distinct()) {
+        val text = shown.trimNoteeSpaces()
+        val edits = if (header.text == text) emptyList() else listOf(NoteeEdit(header.start, header.end, text))
+        if (edits.isEmpty() || headerReadsBack(tableOf(table.withNoteeEdits(edits)), read, column, text)) return NoteeCellWrite(edits, shown)
+    }
+    return null
+}
+
+// Whether the table, written, is the one it was but for the header of this column
+private fun headerReadsBack(written: NoteeBlock.Table?, before: NoteeBlock.Table, column: Int, text: String): Boolean {
+    if (written == null || written.caption != before.caption || written.rows.size != before.rows.size) return false
+    if (written.columns.size != before.columns.size) return false
+    val headers = before.columns.mapIndexed { at, it -> if (at == column) text else it.header.text }
+    if (written.columns.map { it.header.text } != headers) return false
+    if (written.columns.map { it.alignment } != before.columns.map { it.alignment }) return false
+    return written.rows.indices.all { index -> written.rows[index].cells.map { it.text } == before.rows[index].cells.map { it.text } }
+}
+
+// Writes typed as the text of the Table: line, its {settings} included, as the line holds it. Null
+// when the table has no caption, when nothing is typed (the line would stop being a caption), or
+// when the table would not read as it did
+fun noteeCaptionWrite(table: String, typed: String): NoteeCellWrite? {
+    val read = tableOf(table) ?: return null
+    val range = captionRangeOf(table) ?: return null
+    val shown = typed.withLineEndsAsSpaces()
+    val text = shown.trimNoteeSpaces()
+    if (text.isEmpty()) return null
+    if (table.substring(range.first, range.last + 1) == text) return NoteeCellWrite(emptyList(), shown)
+    val edit = NoteeEdit(range.first, range.last + 1, text)
+    val written = tableOf(table.withNoteeEdits(listOf(edit))) ?: return null
+    val isSame = written.caption?.text == text.withoutNoteeSettings() && written.columns.size == read.columns.size &&
+        written.rows.size == read.rows.size &&
+        written.columns.map { it.header.text to it.alignment } == read.columns.map { it.header.text to it.alignment } &&
+        written.rows.indices.all { row -> written.rows[row].cells.map { it.text } == read.rows[row].cells.map { it.text } }
+    return if (isSame) NoteeCellWrite(listOf(edit), shown) else null
+}
+
+// What the Table: line holds after its colon, as typed, without the spaces around it
+fun noteeCaptionText(table: String): String? = captionRangeOf(table)?.let { table.substring(it.first, it.last + 1) }
+
+// Where the text of the Table: line is, null when the table has no such line
+private fun captionRangeOf(table: String): IntRange? {
+    if (tableOf(table)?.caption == null) return null
+    var end = 0
+    while (end < table.length && table[end] != '\n' && table[end] != '\r') end++
+    var start = table.indexOf(':').takeIf { it in 0 until end }?.plus(1) ?: return null
+    while (start < end && table[start].isNoteeSpace()) start++
+    while (end > start && table[end - 1].isNoteeSpace()) end--
+    return start until end
+}
 
 // The table this text is, alone
-private fun tableOf(text: String): NoteeBlock.Table? =
+internal fun tableOf(text: String): NoteeBlock.Table? =
     parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.singleOrNull() as? NoteeBlock.Table
 
 // The cell's range replaced. A cell past the ones its line writes gets the missing cells first, at
 // the end of the line, where the parser puts them, in the row's own style: | a | + x in the third
 // column is | a |  | x |, and a | b + x in the third column is a | b | x
-private fun cellEditsOf(table: String, row: NoteeTableRow, column: Int, text: String): List<NoteeEdit> {
+internal fun cellEditsOf(table: String, row: NoteeTableRow, column: Int, text: String): List<NoteeEdit> {
     val cell = row.cells[column]
     if (column < row.writtenCells) {
         return if (cell.text == text) emptyList() else listOf(NoteeEdit(cell.start, cell.end, text))
