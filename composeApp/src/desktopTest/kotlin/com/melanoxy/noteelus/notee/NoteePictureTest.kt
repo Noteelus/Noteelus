@@ -1,0 +1,168 @@
+package com.melanoxy.noteelus.notee
+
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteePictureDecodeSize
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// What the {…} after a picture says of it, and the edits that write one key of it (4.14)
+class NoteePictureTest {
+
+    private fun lookOf(line: String) = readNoteeEmbeds(line)!!.single().look
+
+    // ---- READING ----
+
+    @Test
+    fun eachKeyIsReadAlone() {
+        assertEquals(NoteePictureLook(width = 0.6f), lookOf("![a](a.jpg){w=60%}"))
+        assertEquals(NoteePictureLook(width = 0.625f), lookOf("![a](a.jpg){w=62.5%}"))
+        assertEquals(NoteePictureLook(width = 0.6f), lookOf("![a](a.jpg){w=60}"))
+        assertEquals(NoteePictureLook(width = 0.05f), lookOf("![a](a.jpg){w=5%}"))
+        assertEquals(NoteePictureLook(width = 1f), lookOf("![a](a.jpg){w=100%}"))
+        assertEquals(NoteePictureLook(align = NoteePictureAlign.Left), lookOf("![a](a.jpg){align=left}"))
+        assertEquals(NoteePictureLook(align = NoteePictureAlign.Center), lookOf("![a](a.jpg){align=center}"))
+        assertEquals(NoteePictureLook(align = NoteePictureAlign.Right), lookOf("![a](a.jpg){align=right}"))
+        assertEquals(NoteePictureLook(crop = NoteePictureCrop(0.1f, 0.05f, 0.8f, 0.9f)), lookOf("![a](a.jpg){crop=10,5,80,90}"))
+        listOf(90, 180, 270).forEach { assertEquals(NoteePictureLook(rotation = it), lookOf("![a](a.jpg){rot=$it}")) }
+        assertEquals(NoteePictureLook(), lookOf("![a](a.jpg){rot=0}"))
+        assertTrue(lookOf("![a](a.jpg){rot=0}").isPlain)
+        assertEquals(NoteePictureLook(), lookOf("![a](a.jpg)"))
+    }
+
+    @Test
+    fun theKeysAreReadTogetherInAnyOrderAndAnyCase() {
+        val all = NoteePictureLook(0.6f, NoteePictureAlign.Center, NoteePictureCrop(0.1f, 0.05f, 0.8f, 0.9f), 90)
+        assertEquals(all, lookOf("![Reçu](a7e2.jpg){w=60% align=center crop=10,5,80,90 rot=90}"))
+        assertEquals(all, lookOf("![Reçu](a7e2.jpg){ rot=90  crop=10,5,80,90 align=center w=60% }"))
+        assertEquals(all, lookOf("![Reçu](a7e2.jpg){W=60% Align=Center CROP=10,5,80,90 Rot=90}"))
+        assertEquals(all, lookOf("![Reçu](a7e2.jpg){w=\"60%\" align=«center» crop=10,5,80,90 rot=90}"))
+        assertFalse(all.isPlain)
+    }
+
+    @Test
+    fun aValueThatDoesNotReadIsIgnoredWithTheWarningDot() {
+        listOf(
+            "w=3%", "w=120%", "w=abc", "w=-10%", "w=60%%", "w=60,5%", "w=", "w",
+            "align=middle", "align=",
+            "crop=10,5,80", "crop=50,0,60,100", "crop=0,0,0,100", "crop=a,b,c,d", "crop=0,0,100,100,1", "crop=\"0\",0,50,50",
+            "rot=45", "rot=360", "rot=-90", "rot=90.0",
+        ).forEach { group ->
+            assertEquals(NoteePictureLook(hasIgnoredKeys = true), lookOf("![a](a.jpg){$group}"), group)
+        }
+        // The others still read
+        assertEquals(NoteePictureLook(width = 0.5f, rotation = 90, hasIgnoredKeys = true), lookOf("![a](a.jpg){w=50% align=middle rot=90}"))
+    }
+
+    @Test
+    fun aKeyNotKnownAKeyWrittenTwiceAndAReservedWordAreIgnoredWithTheDot() {
+        assertEquals(NoteePictureLook(hasIgnoredKeys = true), lookOf("![a](a.jpg){width=50%}"))
+        assertEquals(NoteePictureLook(width = 0.5f, hasIgnoredKeys = true), lookOf("![a](a.jpg){w=50% zoom=2}"))
+        // The first of two is the one read
+        assertEquals(NoteePictureLook(width = 0.5f, hasIgnoredKeys = true), lookOf("![a](a.jpg){w=50% w=80%}"))
+        assertEquals(NoteePictureLook(width = 0.5f, hasIgnoredKeys = true), lookOf("![a](a.jpg){w=50% #grand}"))
+        assertEquals(NoteePictureLook(width = 0.5f, hasIgnoredKeys = true), lookOf("![a](a.jpg){.photo w=50%}"))
+        assertEquals(NoteePictureLook(), lookOf("![a](a.jpg){}"))
+    }
+
+    @Test
+    fun eachPictureOfALineHasItsOwnLookAndItsPlaceInTheLine() {
+        val line = "![a](a.jpg){rot=90} ![b](b.jpg) ![c](c.jpg){crop=0,0,50,50}"
+        val embeds = readNoteeEmbeds(line)!!
+        assertEquals(listOf(90, 0, 0), embeds.map { it.look.rotation })
+        assertEquals(listOf(null, null, NoteePictureCrop(0f, 0f, 0.5f, 0.5f)), embeds.map { it.look.crop })
+        assertEquals(listOf("![a](a.jpg){rot=90}", "![b](b.jpg)", "![c](c.jpg){crop=0,0,50,50}"), embeds.map { line.substring(it.start, it.end) })
+    }
+
+    // ---- WRITING ONE KEY ----
+
+    private fun written(text: String, embed: Int, key: String, value: String) =
+        text.withNoteeEdits(listOfNotNull(noteePictureKeyEdit(text, embed, key, value)))
+
+    @Test
+    fun aKeyIsWrittenIntoANewGroupWhenThePictureHasNone() {
+        assertEquals("![a](a.jpg){w=60%}", written("![a](a.jpg)", 0, "w", "60%"))
+        assertEquals("![a](a.jpg) ![b](b.jpg){rot=90}", written("![a](a.jpg) ![b](b.jpg)", 12, "rot", "90"))
+    }
+
+    @Test
+    fun aKeyHeldIsWrittenOverItsValueOnlyAndTheOthersStayAsTyped() {
+        val text = "![a](a.jpg){ rot=90  #x zoom=2 Align=\"left\" w=10% w=20% }"
+        assertEquals("![a](a.jpg){ rot=180  #x zoom=2 Align=\"left\" w=10% w=20% }", written(text, 0, "rot", "180"))
+        assertEquals("![a](a.jpg){ rot=90  #x zoom=2 Align=center w=10% w=20% }", written(text, 0, "align", "center"))
+        // The first of two
+        assertEquals("![a](a.jpg){ rot=90  #x zoom=2 Align=\"left\" w=60% w=20% }", written(text, 0, "w", "60%"))
+        // The smallest edit: the value alone
+        assertEquals(NoteeEdit(17, 19, "180"), noteePictureKeyEdit(text, 0, "rot", "180"))
+    }
+
+    @Test
+    fun aKeyNotHeldIsAddedAfterTheLastOneKeepingTheSpaces() {
+        assertEquals("![a](a.jpg){rot=90 w=60%}", written("![a](a.jpg){rot=90}", 0, "w", "60%"))
+        assertEquals("![a](a.jpg){ rot=90 w=60% }", written("![a](a.jpg){ rot=90 }", 0, "w", "60%"))
+        assertEquals("![a](a.jpg){w=60%}", written("![a](a.jpg){}", 0, "w", "60%"))
+        assertEquals("![a](a.jpg){w=60% }", written("![a](a.jpg){ }", 0, "w", "60%"))
+    }
+
+    @Test
+    fun anEmptyValueOrAFlagIsWrittenOver() {
+        assertEquals("![a](a.jpg){w=60% rot=90}", written("![a](a.jpg){w= rot=90}", 0, "w", "60%"))
+        assertEquals("![a](a.jpg){rot=90 w=60%}", written("![a](a.jpg){rot=90 w}", 0, "w", "60%"))
+    }
+
+    @Test
+    fun theEditsAreInTheOffsetsOfTheBlockAndFindThePictureOnItsLine() {
+        val block = "Avant\r\n![a](a.jpg){w=50%} ![b](b.jpg)\nAprès"
+        assertEquals("Avant\r\n![a](a.jpg){w=50%} ![b](b.jpg){crop=0,0,50,50}\nAprès", written(block, 26, "crop", "0,0,50,50"))
+        assertEquals("Avant\r\n![a](a.jpg){w=75%} ![b](b.jpg)\nAprès", written(block, 7, "w", "75%"))
+        // No picture starts there
+        assertNull(noteePictureKeyEdit(block, 8, "w", "60%"))
+        assertNull(noteePictureKeyEdit(block, 0, "w", "60%"))
+        assertNull(noteePictureKeyEdit("texte ![a](a.jpg)", 6, "w", "60%"))
+    }
+
+    @Test
+    fun resetTakesTheWholeGroupAway() {
+        assertEquals("![a](a.jpg) ![b](b.jpg)", "![a](a.jpg){w=60% zoom=2} ![b](b.jpg)".withNoteeEdits(listOf(noteePictureReset("![a](a.jpg){w=60% zoom=2} ![b](b.jpg)", 0)!!)))
+        assertNull(noteePictureReset("![a](a.jpg)", 0))
+    }
+
+    @Test
+    fun removingAKeyTakesItAndItsSpacesAway() {
+        fun removed(text: String, key: String) = text.withNoteeEdits(listOfNotNull(noteePictureKeyRemoval(text, 0, key)))
+        assertEquals("![a](a.jpg){w=60%}", removed("![a](a.jpg){w=60% rot=270}", "rot"))
+        assertEquals("![a](a.jpg){w=60%}", removed("![a](a.jpg){rot=270 w=60%}", "rot"))
+        assertEquals("![a](a.jpg){ w=60% }", removed("![a](a.jpg){ w=60%  rot=270 }", "rot"))
+        assertEquals("![a](a.jpg)", removed("![a](a.jpg){rot=270}", "rot"))
+        assertEquals("![a](a.jpg){#x}", removed("![a](a.jpg){#x rot=270}", "rot"))
+        assertNull(noteePictureKeyRemoval("![a](a.jpg){w=60%}", 0, "rot"))
+    }
+
+    @Test
+    fun theValuesAreWrittenAsTheReaderReadsThem() {
+        assertEquals("60%", noteePictureWidthValue(0.6f))
+        assertEquals("62.5%", noteePictureWidthValue(0.625f))
+        assertEquals("10,5,80,90", noteePictureCropValue(NoteePictureCrop(0.1f, 0.05f, 0.8f, 0.9f)))
+        assertEquals("33.3,0,66.7,100", noteePictureCropValue(NoteePictureCrop(1 / 3f, 0f, 2 / 3f, 1f)))
+        val look = lookOf("![a](a.jpg){w=${noteePictureWidthValue(0.625f)} crop=${noteePictureCropValue(NoteePictureCrop(1 / 3f, 0f, 2 / 3f, 1f))}}")
+        assertFalse(look.hasIgnoredKeys)
+    }
+
+    // ---- DECODING NEAR THE SIZE SHOWN ----
+
+    @Test
+    fun aPictureIsDecodedAtTheSizeItShowsAtOverItsCrop() {
+        // At its own proportions, its width is enough
+        assertEquals(400 to null, noteePictureDecodeSize(400, null, null, 0))
+        assertEquals(800 to null, noteePictureDecodeSize(400, null, NoteePictureCrop(0f, 0f, 0.5f, 1f), 0))
+        // A quarter turn: the width shown is the file's height
+        assertEquals(null to 800, noteePictureDecodeSize(400, null, NoteePictureCrop(0f, 0f, 0.5f, 1f), 90))
+        assertEquals(800 to null, noteePictureDecodeSize(400, null, NoteePictureCrop(0f, 0f, 0.5f, 1f), 180))
+        // A tile fills both
+        assertEquals(400 to 450, noteePictureDecodeSize(200, 450, NoteePictureCrop(0f, 0f, 0.5f, 1f), 0))
+        assertEquals(450 to 400, noteePictureDecodeSize(200, 450, NoteePictureCrop(0f, 0f, 0.5f, 1f), 270))
+        // Never a huge bitmap for a tiny crop
+        assertEquals(4_096 to null, noteePictureDecodeSize(800, null, NoteePictureCrop(0f, 0f, 0.01f, 1f), 0))
+    }
+}

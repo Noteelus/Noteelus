@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -51,11 +52,14 @@ fun NoteeAttachment(
 
         when (uiState.kind) {
 
-            NoteeAttachmentKind.Gallery -> NoteePictureCollage(
-                modifier = Modifier.fillMaxWidth(),
-                photos = uiState.files.map { it.path },
-                onPhotoClicked = {}
-            )
+            // The first picture's size and side are the whole gallery's
+            NoteeAttachmentKind.Gallery -> NoteePictureFrame(look = uiState.files.first().look) {
+                NoteePictureCollage(
+                    modifier = Modifier.fillMaxWidth(),
+                    pictures = uiState.files,
+                    onPhotoClicked = {}
+                )
+            }
 
             NoteeAttachmentKind.Audio -> uiState.files.forEach { file ->
                 NoteeAudioPlayer(file = file, uiState = uiState)

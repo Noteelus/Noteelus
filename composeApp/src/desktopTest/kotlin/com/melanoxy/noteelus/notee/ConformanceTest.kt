@@ -51,6 +51,8 @@ private val M5_CASES = setOf(18, 189, 190)
 private val M6_CASES = (67..70).toSet()
 // The keys of 166 and 167 are in a vault of the test: M8's store of this device is not built
 private val M7_CASES = setOf(153, 154) + (159..171)
+// The size, alignment, crop and rotation of a picture, lot 6g-1
+private val PICTURE_CASES = (191..201).toSet()
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -683,6 +685,38 @@ class ConformanceTest {
         )
         // From M5, bars and a pie
         shows(190, "```graph-pie Parts\ny: [1, 2]\n```", "Graph(pie 'Parts')[c1[1,2]]")
+
+        // ---- PICTURES: SIZE, ALIGNMENT, CROP AND ROTATION ----
+        // What the pane reads; PicturePaneTest checks how it draws it, on a phone's width too
+        shows(191, "![p](p.jpg){w=50%}", "Attachment(Gallery w=50%)[p.jpg]")
+        shows(192, "![p](p.jpg){w=50% align=center}", "Attachment(Gallery w=50% align=center)[p.jpg]")
+        shows(192, "![p](p.jpg){w=50% align=right}", "Attachment(Gallery w=50% align=right)[p.jpg]")
+        shows(192, "![p](p.jpg){W=50% Align=Center}", "Attachment(Gallery w=50% align=center)[p.jpg]")
+        shows(193, "![p](p.jpg){w=50% crop=50,0,50,100}", "Attachment(Gallery w=50%)[p.jpg crop=50,0,50,100]")
+        shows(194, "![p](p.jpg){w=25% rot=90}", "Attachment(Gallery w=25%)[p.jpg rot=90]")
+        shows(194, "![p](p.jpg){w=50% rot=180}", "Attachment(Gallery w=50%)[p.jpg rot=180]")
+        shows(194, "![p](p.jpg){w=25% rot=270}", "Attachment(Gallery w=25%)[p.jpg rot=270]")
+        shows(195, "![p](p.jpg){w=50% align=center crop=0,0,100,50 rot=90}", "Attachment(Gallery w=50% align=center)[p.jpg crop=0,0,100,50 rot=90]")
+        listOf("w=3%", "w=120%", "w=abc", "w", "align=middle", "crop=10,5,80", "crop=50,0,60,100", "rot=45", "rot=360").forEach {
+            shows(196, "![p](p.jpg){$it}", "Attachment(Gallery)[p.jpg⚠]")
+        }
+        listOf("w=50% zoom=2", "w=50% w=80%", "w=50% #grand").forEach { shows(197, "![p](p.jpg){$it}", "Attachment(Gallery w=50%)[p.jpg⚠]") }
+        shows(
+            198, "![a](p.jpg){w=50% align=right rot=180}\n![b](p.jpg){crop=0,0,50,50 w=10%}",
+            "Attachment(Gallery w=50% align=right)[p.jpg rot=180 · p.jpg crop=0,0,50,50]"
+        )
+        shows(199, "![son](s.mp3){w=50%}", "Attachment(Audio)['son' s.mp3⚠]")
+        shows(199, "![t](t.pdf){rot=90}", "Attachment(File)['t' t.pdf⚠]")
+        shows(200, "![a](absent.jpg){w=50%}", "Attachment(Missing)['a' absent.jpg]")
+        shows(200, "![b](absent.jpg){w=2%}", "Attachment(Missing)['b' absent.jpg⚠]")
+        times(201, "the writers of one key") {
+            fun set(text: String, key: String, value: String) = text.withNoteeEdits(listOf(noteePictureKeyEdit(text, 0, key, value)!!))
+            val sized = set("![p](p.jpg){ rot=90  #x zoom=2 }", "w", "60%")
+            assertEquals("![p](p.jpg){ rot=90  #x zoom=2 w=60% }", sized)
+            assertEquals("![p](p.jpg){ rot=180  #x zoom=2 w=60% }", set(sized, "rot", "180"))
+            assertEquals("![p](p.jpg){w=60%}", set("![p](p.jpg)", "w", "60%"))
+            assertEquals("![p](p.jpg)", "![p](p.jpg){w=60%}".withNoteeEdits(listOf(noteePictureReset("![p](p.jpg){w=60%}", 0)!!)))
+        }
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -690,13 +724,13 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(190, listLines.size)
+        assertEquals(201, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..201).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
-        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES), "M2 to M7 are built")
+        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + PICTURE_CASES), "M2 to M7 and the pictures are built")
     }
 
     // ---- THE TESTS OF M1 TO M7 ----
@@ -710,7 +744,7 @@ class ConformanceTest {
             val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
-            listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
+            listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf", "p.jpg", "s.mp3", "t.pdf").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
 
             // A test fails at its first part that fails, the next parts are not run
             val failures = mutableMapOf<Int, String>()
@@ -722,8 +756,11 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES
-            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES).forEach { (milestone, cases) ->
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - PICTURE_CASES
+            listOf(
+                "M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES,
+                "6g-1" to PICTURE_CASES,
+            ).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
             }
@@ -955,9 +992,16 @@ class ConformanceTest {
         } + "]"
         is CompositionItem.Code -> "Code($language${hint?.let { "|" + getString(it) } ?: ""})[${code.text.shown()}]"
         // A gallery lists its files, a sound or a file its alt text and name. ⚠ after a file stands for a {…} it keeps and ignores
+        // A gallery shows the w and align of its first picture, then each picture's crop and rot
         is CompositionItem.Attachment -> with(uiState) {
-            "Attachment($kind)[" + files.joinToString(" · ") {
-                (if (kind == NoteeAttachmentKind.Gallery) it.name else "'${it.alt}' ${it.name}") + (if (it.hasIgnoredAttributes) "⚠" else "")
+            val isGallery = kind == NoteeAttachmentKind.Gallery
+            val frame = files.first().look.takeIf { isGallery }?.let { look ->
+                listOfNotNull(look.width?.let { " w=" + noteePictureWidthValue(it) }, look.align?.let { " align=" + it.name.lowercase() }).joinToString("")
+            } ?: ""
+            "Attachment($kind$frame)[" + files.joinToString(" · ") { file ->
+                val look = file.look.takeIf { isGallery }
+                val turned = listOfNotNull(look?.crop?.let { " crop=" + noteePictureCropValue(it) }, look?.rotation?.takeIf { it != 0 }?.let { " rot=$it" })
+                (if (isGallery) file.name else "'${file.alt}' ${file.name}") + turned.joinToString("") + (if (file.hasIgnoredAttributes) "⚠" else "")
             } + "]"
         }
         is CompositionItem.Banner -> "Banner[${getString(text)}]"

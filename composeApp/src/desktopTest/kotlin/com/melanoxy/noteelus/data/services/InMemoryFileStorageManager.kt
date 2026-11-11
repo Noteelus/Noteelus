@@ -14,7 +14,10 @@ class InMemoryFileStorageManager : FileStorageManager {
     // As a disk slow to answer whether a file is there
     var beforeExists: suspend () -> Unit = {}
 
-    override fun getStoragePath(): String = "/memory"
+    // A folder on the disk instead, for a test whose pictures must decode: Coil reads them there
+    var folder = "/memory"
+
+    override fun getStoragePath(): String = folder
 
     override suspend fun saveFile(fileName: String, data: ByteArray): String {
         beforeWrite()
