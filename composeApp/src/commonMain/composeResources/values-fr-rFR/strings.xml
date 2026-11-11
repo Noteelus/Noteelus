@@ -379,6 +379,7 @@
     <string name="lock_settings_no_password">Aucun pour l'instant : le cadenas en demande un</string>
     <string name="lock_settings_set">Définir…</string>
     <string name="lock_settings_change">Changer…</string>
+    <string name="lock_settings_lock_now">Verrouiller maintenant</string>
     <string name="lock_settings_remove">Retirer le verrouillage…</string>
     <string name="lock_settings_at_launch">Verrouiller au lancement</string>
     <string name="lock_settings_away">Verrouiller après une absence</string>

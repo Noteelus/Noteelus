@@ -53,7 +53,11 @@ data class AppLockState(
     val isAskingForPassword: Boolean = false,
     // Asked by the padlock: the app locks once the password is set
     val locksOnceSet: Boolean = false,
+    // The dialog of Réglages that is open. App shows it, out of Réglages' scrolling list
+    val settingsDialog: LockSettingsDialog? = null,
 )
+
+enum class LockSettingsDialog { Change, Remove }
 
 sealed interface PasswordCheck {
     data object Right : PasswordCheck
@@ -141,8 +145,10 @@ class AppLock(
     fun lock() {
         if (hash == null || stateFlow.value.isLocked) return
         cancelAway()
-        change { it.copy(isLocked = true) }
+        change { it.copy(isLocked = true, settingsDialog = null) }
     }
+
+    fun openSettingsDialog(dialog: LockSettingsDialog?) = stateFlow.update { it.copy(settingsDialog = dialog) }
 
     // The first password, or a new one after a reset. False when the key store did not keep it
     suspend fun setPassword(password: String, lockNow: Boolean): Boolean {
