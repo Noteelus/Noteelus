@@ -136,6 +136,10 @@ class AppLock(
     // Réglages ask for the first password without locking after it
     fun askForPassword() = stateFlow.update { it.copy(isAskingForPassword = true, locksOnceSet = false) }
 
+    // Drive does not sync while the lock waits for the account that resets it: any account that
+    // signs in at the lock screen is held back until it is known to be that one
+    val holdsSync: Boolean get() = stateFlow.value.resetEmail != null
+
     // The account a forgotten password would be reset with, if one is known
     val resetAccount: String? get() = stateFlow.value.accountEmail ?: driveAuth?.account?.value?.email
 

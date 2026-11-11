@@ -10,6 +10,11 @@ import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.isActive
+import org.koin.core.module.dsl.viewModel
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +54,9 @@ private const val WAIT = 10_000L
 
 class AppLockScreenTest {
 
-    private val app = EditorTestApp()
+    // Autosave waits long: only the lock's own save can write the note in the time of a test
+    private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+    private var noteId = 0L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val secret = "lait-secret-4242"
 
@@ -63,7 +70,8 @@ class AppLockScreenTest {
         val lock = AppLock(InMemoryLockStore(), auth, scope, iterations = 1_000)
         loadKoinModules(module { single { lock } })
         val (_, notes) = app.folder("Projets", "Courses" to "$secret et du pain")
-        app.noteRepository.noteEditorSession.openNote(notes.single().id)
+        noteId = notes.single().id
+        app.noteRepository.noteEditorSession.openNote(noteId)
         app.settle()
         return lock
     }
@@ -233,6 +241,41 @@ class AppLockScreenTest {
             app.waitUntil("the dialog closes", WAIT) { !screen.shows(button) }
             lock.lock()
             assertEquals(com.melanoxy.noteelus.data.lock.PasswordCheck.Right, lock.unlock("neuf"))
+        }
+    }
+
+    @Test
+    fun theScreensKeepTheirViewModelsAcrossALock() = runBlocking {
+        // The app's own way: a new ViewModel for each screen that asks, not the test app's single one
+        val made = java.util.concurrent.CopyOnWriteArrayList<CompositionViewModel>()
+        loadKoinModules(module { viewModel { CompositionViewModel().also { made += it } } })
+        val lock = appWithLock()
+        lock.setPassword("bon", lockNow = false)
+        scene().use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            repeat(2) {
+                lock.lock()
+                app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+                assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+                app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            }
+            // Made again under the lock, the old one would never be cleared and would keep working
+            assertEquals(1, made.size, "the pane's ViewModel was made again")
+            assertTrue(made.single().viewModelScope.isActive)
+        }
+    }
+
+    @Test
+    fun whatWasTypedIsSavedAsTheLockComesOn() = runBlocking {
+        val lock = appWithLock()
+        lock.setPassword("bon", lockNow = false)
+        scene().use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            val typed = "$secret et du pain, du lait"
+            app.type(typed)
+            app.waitForEditorText(typed)
+            lock.lock()
+            app.waitForDatabaseText(noteId, typed)
         }
     }
 }

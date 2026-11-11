@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.melanoxy.noteelus.data.drive.DriveSync
+import androidx.navigation.compose.rememberNavController
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
@@ -145,6 +146,9 @@ fun App(
             noteeManager.setSnackbarHostState(snackbarHostState)
 
             val driveConflictQueue = remember { DriveConflictQueue() }
+            // Above the lock: made again under it, the screens would come back with new ViewModels
+            // while the old ones, never cleared, kept working on the note
+            val navController = rememberNavController()
             // Locked, the window shows the lock screen alone: the screens, the dialogs and the
             // conflicts, which hold the notes' text, are not composed at all
             if (appLock != null && lockState.isLocked) {
@@ -169,7 +173,8 @@ fun App(
                 AppNavigation(
                     modifier = Modifier.padding(contentPadding)
                         .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
-                    navigator = navigator
+                    navigator = navigator,
+                    navController = navController,
                 )
 
                 noteeDialogBoxState.value?.let {

@@ -1,7 +1,12 @@
 package com.melanoxy.noteelus.data.lock
 
 import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.FakeDrive
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.drive.SyncDevice
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -262,5 +267,34 @@ class AppLockTest {
         lock.lock()
         auth.accountState.value = DriveAccount.SignedIn("intruder@example.com")
         assertEquals("new@example.com", lock.state.value.accountEmail)
+    }
+
+    @Test
+    fun anotherAccountSigningInAtTheLockScreenNeverSyncsTheNotes() = runBlocking {
+        val drive = FakeDrive()
+        var held: AppLock? = null
+        // As the app's graph does it (di/AppModules.kt)
+        SyncDevice(drive, syncHeld = { held?.holdsSync == true }).use { device ->
+            device.note(device.folder("Projets"), "Courses", "du pain")
+            val lock = AppLock(InMemoryLockStore(), device.auth, scope, iterations = 1_000, now = { clock })
+            held = lock
+            lock.setPassword("forgotten", lockNow = true)
+            device.sync.start()
+            withTimeout(10_000) { while (device.sync.state.value !is DriveSyncState.Synced) delay(20) }
+            // As Google's revoke does, the sign-out takes a while
+            device.auth.signOutDelayMillis = 300
+            lock.signOutToReset()
+            val before = drive.requests.size
+
+            device.auth.signInEmail = "intruder@example.com"
+            assertIs<ResetOutcome.OtherAccount>(lock.signInToReset())
+            delay(500)
+            assertEquals(before, drive.requests.size, "the notes went to another account's Drive")
+
+            // The same account lifts the lock, and Drive syncs again
+            device.auth.signInEmail = "owner@example.com"
+            assertEquals(ResetOutcome.Reset, lock.signInToReset())
+            device.synced()
+        }
     }
 }
