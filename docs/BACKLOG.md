@@ -68,13 +68,14 @@ Last updated: 11 November 2026, late evening. This file is the one place that sa
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
 - **Tests:** 2,223 desktop tests; the language has 237 conformance cases.
 
+- **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
+
 ## In progress
 
 Launched on 11 November at 22:40, each in its own worktree, to be merged into `main` together:
 
 - **Batch P + 6g** (workflow run `wf_61cafd70-6ba`, script `noteelus-finish-batch-p-6g.js`): a faster app with the same look (row « P », Opus, measure first); the holes of the app lock (the Mac's title band live under the lock, the Android Recents picture; Sonnet); a picture's crop mode and move (6g-3, 6g-4; Opus); a pass of the merged app on the Android emulator with a report in `docs/android-emulator-report.md` (Sonnet). Each build is checked by an Opus agent, except the emulator pass.
 - **Elegant menus** (one Opus agent, launched at 23:10): the owner finds the app's context menus lacking elegance. The shared menu (`NoteeMenu.kt`) is redesigned in the app's own style so that every menu gains; before and after pictures in `docs/design/menus/`, rules in `docs/design/menus.md`. Show him the pictures.
-- **Demo content** (one Opus agent): a tree of containers, folders and about 15 notes in French that shows every kind of the language, created by the app itself with `Noteelus --demo` and by Réglages > « Notes de démonstration ». Asked by the owner on 11 November; once merged, run `--demo` on his data.
 
 ## To do next
 
@@ -229,6 +230,15 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 
 ## Small findings, to fix in one sweep
+
+Found while writing the demo notes (11 November):
+- A gallery of two pictures is stacked top and bottom; the spec (4.2) says side by side. To settle in lot G's mosaic.
+- « +N more » in `NoteePictureCollage` is hard-coded English, and hides pictures: lot G removes it.
+- A list's bullet is centred on a wrapped item instead of on its first line.
+- A graph whose series have no name shows a lone colour square as legend: hide the legend then.
+- Y-axis labels crowd at `height=200`.
+- Title level 3 is the same size as levels 4 to 6.
+- No date field exists in the language (`-date`): the demo could not show one.
 
 - A bar graph drew its first bars over the y axis and its labels and cut the last one, most visibly in a narrow pane (the owner, 11 November). Fixed: the x axis of bars has half a step of room on each side. Other things to check at narrow widths: the legend, long x labels, a pie's labels.
 - **From batch 5a's checks:**
