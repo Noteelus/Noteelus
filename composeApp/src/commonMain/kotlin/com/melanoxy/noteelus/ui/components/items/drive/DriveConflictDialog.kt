@@ -84,7 +84,9 @@ fun DriveConflictDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Notee.colors.cardBg,
+        // The app's own dialog (NoteeDialogBox) has these corners and this background
+        shape = RoundedCornerShape(CornerShapeInSize),
+        containerColor = Notee.colors.dialogBg,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
