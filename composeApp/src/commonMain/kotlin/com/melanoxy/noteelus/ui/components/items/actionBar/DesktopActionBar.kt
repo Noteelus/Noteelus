@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -187,15 +188,15 @@ fun DesktopActionBar(
                     val appLock = currentKoinScope().getOrNull<AppLock>()
                     if (!isMac && appLock != null && appLock.canLock) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
-                            NoteeTooltip(labelResourceId = Res.string.lock_padlock, isWithCaret = false) {
-                                HoverAccentIcon(
-                                    modifier = Modifier.size(SmallIconSize),
-                                    imageVector = ActionbarIconPack.Lock,
-                                    tint = MaterialTheme.colorScheme.outline,
-                                    accentColor = Notee.colors.accent,
-                                    onClick = appLock::onPadlock,
-                                )
-                            }
+                            // The bars' icon button, as the Mac's padlock in its title band
+                            NoteeIconButton(
+                                icon = ActionbarIconPack.Lock,
+                                onClick = appLock::onPadlock,
+                                tooltip = Res.string.lock_padlock,
+                                size = SmallIconSize + 6.dp,
+                                iconSize = SmallIconSize,
+                                tint = MaterialTheme.colorScheme.outline,
+                            )
                             gear()
                         }
                     } else {
