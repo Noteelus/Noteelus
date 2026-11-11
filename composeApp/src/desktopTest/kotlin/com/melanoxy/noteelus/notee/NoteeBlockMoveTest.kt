@@ -128,6 +128,22 @@ class NoteeBlockMoveTest {
     }
 
     @Test
+    fun aFenceOrASectionMarkThatOpensNothingNeverMoves() {
+        // Moved above A, the stray ``` would turn A and what follows into code
+        val fence = "A\n\n```\n\nB"
+        val (_, unclosed, _) = parts(fence)
+        assertNull(noteeBlockMoveEdits(fence, unclosed, parts(fence).first(), after = false))
+        val closer = "A\n\n:::\n\nB"
+        val (_, card, b) = parts(closer)
+        assertNull(noteeBlockMoveEdits(closer, card, b, after = true))
+        // The blocks around them still move
+        assertEquals("B\n\nA\n\n:::", moved(closer, b, parts(closer).first(), after = false))
+        // And nothing new is written under them: a new fence would pair with the stray one
+        assertNull(noteeBlockInsertEdit(fence, unclosed, "```graph-line T\n```"))
+        assertNull(noteeBlockInsertEdit(closer, card, "---"))
+    }
+
+    @Test
     fun rangesThatTheTextNoLongerHoldsWriteNothing() {
         val note = "A\n\nB"
         assertNull(noteeBlockMoveEdits(note, 0..1, 3..3, after = true))

@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -99,6 +101,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
     val bounds = HashMap<String, Rect>()
 
     var hovered by mutableStateOf<String?>(null)
+    var hoveredGap by mutableStateOf<String?>(null)
     var selected by mutableStateOf<String?>(null)
 
     // Set by a press on the selected block, so that a press anywhere else unselects it
@@ -183,12 +186,17 @@ internal fun PaneBlockFrame(
     val isDragged = drag?.key == key
     var isInsertMenuOpen by remember { mutableStateOf(false) }
     var isPlusHovered by remember { mutableStateOf(false) }
-    var isGapHovered by remember { mutableStateOf(false) }
     val isPointedAt = if (blocks.isTouch) blocks.selected == key else blocks.hovered == key
-    // The handle shows beside the block the pointer is over, and the + in the gap under it while
-    // the pointer is in that gap. A phone shows both on the block a long press selected
-    val showsHandle = isDragged || (drag == null && isPointedAt)
-    val showsPlus = isInsertMenuOpen || drag == null && (if (blocks.isTouch) isPointedAt else isGapHovered || isPlusHovered)
+    // The gap under a section's last block is the gap under the section too: the section's gap
+    // shows both +, the block's indented as the block is
+    val isLastInSection = groupId.isNotEmpty() && index == group.lastIndex
+    val isGapPointedAt = blocks.hoveredGap == key || isLastInSection && blocks.hoveredGap == groupId
+    // The handle shows beside the block the pointer is over, and the + in the margin of the gap
+    // under it, instead of the handle, while the pointer is in that gap. A phone shows both on the
+    // block a long press selected, the + in the middle of the gap
+    val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
+    val showsHandle = isDragged || (drag == null && isPointedAt && !isAtThePlus)
+    val showsPlus = isInsertMenuOpen || drag == null && (if (blocks.isTouch) isPointedAt else isAtThePlus)
     val handleAlpha by animateFloatAsState(if (showsHandle) 1f else 0f)
     val plusAlpha by animateFloatAsState(if (showsPlus) 1f else 0f)
     val contentAlpha by animateFloatAsState(if (isDragged) 0.35f else 1f)
@@ -203,6 +211,9 @@ internal fun PaneBlockFrame(
         onDispose {
             blocks.bounds.remove(key)
             if (blocks.hovered == key) blocks.hovered = null
+            if (blocks.hoveredGap == key) blocks.hoveredGap = null
+            // A block that leaves the pane while it is dragged lands nowhere
+            if (blocks.drag?.key == key) blocks.cancelDrag()
         }
     }
 
@@ -249,6 +260,38 @@ internal fun PaneBlockFrame(
                 }
             }
     ) {
+        // The gap under the block, where its + shows. It holds nothing else, so it takes no click
+        // from the blocks around it, and the block's own parts come before it: the + of a section's
+        // last block is in that part
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .inGapBelow(BlockSpacing, Gutter)
+                .then(if (isLastInSection) Modifier else Modifier.pointerInput(blocks, key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent().type) {
+                                PointerEventType.Enter -> blocks.hoveredGap = key
+                                PointerEventType.Exit -> if (blocks.hoveredGap == key) blocks.hoveredGap = null
+                            }
+                        }
+                    }
+                })
+        ) {
+            if (showsPlus || plusAlpha > 0f) {
+                PaneBlockPlus(
+                    isMenuOpen = isInsertMenuOpen,
+                    onMenuOpenChange = { isInsertMenuOpen = it },
+                    onHoverChange = { isPlusHovered = it },
+                    onInsert = { kind -> blocks.onInsert(key, kind) },
+                    modifier = Modifier
+                        .align(if (blocks.isTouch) Alignment.Center else Alignment.CenterStart)
+                        .wrapContentSize(unbounded = true)
+                        .alpha(plusAlpha),
+                )
+            }
+        }
+
         Box(Modifier.graphicsLayer { alpha = contentAlpha }) {
             CompositionLocalProvider(LocalPaneBlockMoves provides moves) {
                 content()
@@ -256,12 +299,22 @@ internal fun PaneBlockFrame(
         }
 
         // The margin beside the block: the pointer stays over the block there, on its way to the
-        // handle. It draws nothing until the block is pointed at
+        // handle. The block is told apart by its own bounds, so the margin says it too. It draws
+        // nothing until the block is pointed at
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .inGutter(Gutter)
-                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+                .pointerInput(blocks, key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent().type) {
+                                PointerEventType.Enter, PointerEventType.Move -> if (!blocks.isTouch) blocks.hovered = key
+                                PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                            }
+                        }
+                    }
+                }
         ) {
             if (showsHandle || handleAlpha > 0f) {
                 PaneBlockHandle(
@@ -271,34 +324,6 @@ internal fun PaneBlockFrame(
                     group = group,
                     index = index,
                     modifier = Modifier.align(Alignment.TopCenter).alpha(handleAlpha),
-                )
-            }
-        }
-
-        // The gap under the block, where its + shows. It holds nothing else, so it takes no click
-        // from the blocks around it
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .inGapBelow(BlockSpacing)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            when (awaitPointerEvent().type) {
-                                PointerEventType.Enter -> isGapHovered = true
-                                PointerEventType.Exit -> isGapHovered = false
-                            }
-                        }
-                    }
-                }
-        ) {
-            if (showsPlus || plusAlpha > 0f) {
-                PaneBlockPlus(
-                    isMenuOpen = isInsertMenuOpen,
-                    onMenuOpenChange = { isInsertMenuOpen = it },
-                    onHoverChange = { isPlusHovered = it },
-                    onInsert = { kind -> blocks.onInsert(key, kind) },
-                    modifier = Modifier.align(Alignment.Center).wrapContentSize(unbounded = true).alpha(plusAlpha),
                 )
             }
         }
@@ -327,10 +352,11 @@ private fun Modifier.besideTheFirstLine() = layout { measurable, constraints ->
     layout(placeable.width, placeable.height) { placeable.place(0, top) }
 }
 
-// Lays this out in the gap under its parent, as wide as the parent
-private fun Modifier.inGapBelow(gap: Dp) = layout { measurable, constraints ->
-    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, gap.roundToPx()))
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, constraints.maxHeight) }
+// Lays this out in the gap under its parent, from the margin left of it to its right edge
+private fun Modifier.inGapBelow(gap: Dp, margin: Dp) = layout { measurable, constraints ->
+    val left = margin.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + left, gap.roundToPx()))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, constraints.maxHeight) }
 }
 
 // Six dots, which a drag moves the block by
@@ -354,6 +380,16 @@ private fun PaneBlockHandle(
     // A dragged block stays composed while the list scrolls it out of sight, so the drag goes on
     val pinnable = LocalPinnableContainer.current
     val pins = remember { mutableListOf<PinnableContainer.PinnedHandle>() }
+    // Read when a drag starts: a new list of the pane must not restart a drag that goes on
+    val currentGroupId by rememberUpdatedState(groupId)
+    val currentGroup by rememberUpdatedState(group)
+    val currentIndex by rememberUpdatedState(index)
+
+    fun endDrag() {
+        if (blocks.drag?.key == key) blocks.cancelDrag()
+        pins.forEach { it.release() }
+        pins.clear()
+    }
 
     fun yInList(position: Offset): Float? {
         val list = blocks.listCoordinates ?: return null
@@ -371,28 +407,28 @@ private fun PaneBlockHandle(
             .pointerHoverIcon(PointerIcon.Hand)
             .onGloballyPositioned { coordinates = it }
             .semantics { contentDescription = label }
-            .pointerInput(blocks, key, groupId, group, index) {
-                detectDragGestures(
-                    onDragStart = { start ->
-                        val y = yInList(start) ?: return@detectDragGestures
-                        pinnable?.pin()?.let(pins::add)
-                        blocks.startDrag(key, groupId, group, index, y)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        yInList(change.position)?.let(blocks::dragTo)
-                    },
-                    onDragEnd = {
-                        blocks.drop()
-                        pins.forEach { it.release() }
-                        pins.clear()
-                    },
-                    onDragCancel = {
-                        blocks.cancelDrag()
-                        pins.forEach { it.release() }
-                        pins.clear()
-                    },
-                )
+            .pointerInput(blocks, key) {
+                try {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val y = yInList(start) ?: return@detectDragGestures
+                            pinnable?.pin()?.let(pins::add)
+                            blocks.startDrag(key, currentGroupId, currentGroup, currentIndex, y)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            yInList(change.position)?.let(blocks::dragTo)
+                        },
+                        onDragEnd = {
+                            blocks.drop()
+                            endDrag()
+                        },
+                        onDragCancel = ::endDrag,
+                    )
+                } finally {
+                    // The handle went away during a drag
+                    endDrag()
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -415,13 +451,12 @@ private fun PaneBlockPlus(
     modifier: Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    var isHovered by remember { mutableStateOf(false) }
     val isLit = isHovered || isMenuOpen
     val background by animateColorAsState(if (isLit) Notee.colors.accent else Notee.colors.cardBg)
     val tint by animateColorAsState(if (isLit) Notee.colors.onAccent else Notee.colors.textMuted)
     val label = stringResource(Res.string.composition_insert_block)
-    DisposableEffect(isLit) {
-        onHoverChange(isLit)
+    DisposableEffect(Unit) {
         onDispose { onHoverChange(false) }
     }
     val entries = PaneInsertKind.entries.map { kind ->
@@ -431,16 +466,26 @@ private fun PaneBlockPlus(
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
-                .size(16.dp)
+                .size(14.dp)
                 .clip(CircleShape)
                 .background(background)
                 .border(1.dp, if (isLit) Color.Transparent else Notee.colors.borderSoft, CircleShape)
                 .pointerHoverIcon(PointerIcon.Hand)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent(PointerEventPass.Initial).type) {
+                                PointerEventType.Enter -> { isHovered = true; onHoverChange(true) }
+                                PointerEventType.Exit -> { isHovered = false; onHoverChange(false) }
+                            }
+                        }
+                    }
+                }
                 .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onMenuOpenChange(true) }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(ToolbarIconPack.Plus, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+            Icon(ToolbarIconPack.Plus, contentDescription = null, tint = tint, modifier = Modifier.size(10.dp))
         }
         NoteeMenu(
             expanded = isMenuOpen,
