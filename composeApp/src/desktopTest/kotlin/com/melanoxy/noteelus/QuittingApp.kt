@@ -43,7 +43,7 @@ object QuittingApp {
         }
         println("DATABASE ${databaseFile().absolutePath}")
 
-        thread(name = "app") { com.melanoxy.noteelus.main() }
+        thread(name = "app") { com.melanoxy.noteelus.main(emptyArray()) }
         waitUntil("the window shows") { Window.getWindows().any { it.isShowing } }
         val koin = KoinPlatform.getKoin()
         val noteEditorSession = koin.get<NoteRepository>().noteEditorSession
