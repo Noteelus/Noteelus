@@ -27,7 +27,8 @@ import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertAttachments
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
-import com.melanoxy.noteelus.notee.format.insertLink
+import com.melanoxy.noteelus.notee.format.linkEdit
+import com.melanoxy.noteelus.notee.format.withLinkField
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleBold
@@ -350,6 +351,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // ---- EDITOR
     private val editorStateFlow = noteEditorSession.editorStateFlow
 
+    // The link field open on the editor's selection, or null
+    private val linkFieldMutableStateFlow = MutableStateFlow<EditorLinkField?>(null)
+
     // ---- WHAT THE EDITOR SAYS ABOUT A TABLE TYPED NEARLY RIGHT ----
 
     // The hints of the text the editor shows, found off the main thread. A newer text cancels the
@@ -555,7 +559,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         ToolbarItem(
             icon = ToolbarIconPack.Link,
             labelResourceId = Res.string.toolbar_link,
-            action = { onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked) }
+            action = { onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked) },
+            shortcut = KeyShortcut.LINK
         ),
         ToolbarItem(
             icon = ToolbarIconPack.NoteLink,
@@ -635,6 +640,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote,
         suggestionNamesOf = ::suggestionNamesOf,
         onSuggestionTaken = ::onSuggestionTaken,
+        linkFieldStateFlow = linkFieldMutableStateFlow.asStateFlow(),
+        onLinkFieldConfirm = ::onLinkFieldConfirm,
+        onLinkFieldDismiss = { linkFieldMutableStateFlow.value = null },
         )
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
@@ -1065,7 +1073,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             ToolbarItemAction.OnCheckBoxButtonClicked -> formatBlock { it.toggleCheckbox() }
 
             ToolbarItemAction.OnCodeButtonClicked -> formatBlock { it.toggleCode() }
-            ToolbarItemAction.OnLinkButtonClicked -> formatBlock { it.insertLink() }
+            // In the pane, the field opens on the text that has the focus
+            ToolbarItemAction.OnLinkButtonClicked -> paneFocus().let { pane -> if (pane != null) pane.link() else openLinkField() }
             ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker()
             ToolbarItemAction.OnGraphButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
@@ -1146,6 +1155,34 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // Where the pane's + asked for a picture, until its files are chosen
     private var pictureBlockPlace: PanePlace? = null
 
+    // The link button and Cmd+K in the editor: the link field opens on the selection, or on the link
+    // the cursor is in. A selection no link can be made of opens nothing
+    private fun openLinkField() {
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        val selection = open.textFieldValue.selection
+        val edit = TextAndSelection(open.textFieldValue.text, selection).linkEdit() ?: return
+        linkFieldMutableStateFlow.value = EditorLinkField(open.bufferId, open.textFieldValue.text, selection, edit)
+    }
+
+    // Enter in the link field: the link is written as one step, into the note it was opened on, the
+    // cursor after it. A field whose link would not read as one stays open
+    private fun onLinkFieldConfirm(label: String, address: String) {
+        val field = linkFieldMutableStateFlow.value ?: return
+        var isWritten = false
+        noteEditorSession.edit(field.bufferId) { value ->
+            // The text it was opened on, else nothing: a sync may have changed it meanwhile
+            val written = if (value.text != field.text) null else TextAndSelection(value.text, field.selection).withLinkField(field.edit, label, address)
+            isWritten = written != null
+            if (written == null) value else TextFieldValue(written.text, written.selection)
+        }
+        val isUnchanged = field.edit.link != null && label == field.edit.label && address == field.edit.address
+        if (isWritten || isUnchanged || editorStateFlow.value.bufferId != field.bufferId) linkFieldMutableStateFlow.value = null
+    }
+
     // The pane's + for a picture: the toolbar's file dialog, and the files go at that place
     fun joinFilesAsABlock(place: PanePlace) {
         pictureBlockPlace = place
@@ -1219,6 +1256,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.BOLD -> onToolbarItemAction(ToolbarItemAction.OnBoldButtonClicked)
             KeyShortcut.ITALIC -> onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked)
             KeyShortcut.UNDERLINE -> onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked)
+            KeyShortcut.LINK -> onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked)
         }
     }
 }

@@ -34,7 +34,9 @@ fun noteeFormatRangeOf(text: String, shown: TextRange, valueOf: ((String) -> Not
 // The function runs on that text alone, so that it never touches the marks of the block, as the # of
 // a title or the > of a quote. The pane must show the same text once written, its styles only
 // changed, and the note must read the same around it: else nothing is written. Code is never
-// formatted. kind is null for a paragraph, whose block is all its text
+// formatted. kind is null for a paragraph, whose block is all its text. A function that writes text,
+// as a link with its text typed, gets the caret as it is at any place, and may change what is shown:
+// it checks that itself. The caret it gives back is told as an offset of the shown text
 fun noteePaneFormatEditOf(
     note: String,
     start: Int,
@@ -44,13 +46,15 @@ fun noteePaneFormatEditOf(
     format: (TextAndSelection) -> TextAndSelection,
     valueOf: ((String) -> NoteeShownValue)? = null,
     blocksOf: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
-): Pair<String, String>? {
+    writesText: Boolean = false,
+): NoteePaneFormatted? {
     if (kind?.isPlain == true) return null
     val lines = if (kind == null) NoteeTextLines(listOf(NoteeTextRange(0, block.length)), newLinePrefix = "") else kind.linesOf(block) ?: return null
     val text = lines.textOf(block)
-    val range = noteeFormatRangeOf(text, shown, valueOf) ?: return null
-    val formatted = format(TextAndSelection(text, range)).text
-    if (formatted == text || parseNoteeInline(formatted, valueOf).text != parseNoteeInline(text, valueOf).text) return null
+    val range = (if (writesText) noteeCaretRangeOf(text, shown, valueOf) else noteeFormatRangeOf(text, shown, valueOf)) ?: return null
+    val result = format(TextAndSelection(text, range))
+    val formatted = result.text
+    if (formatted == text || !writesText && parseNoteeInline(formatted, valueOf).text != parseNoteeInline(text, valueOf).text) return null
     val edit = lines.blockEditOf(block, noteeChangeOf(text, formatted)) ?: return null
     val newBlock = block.replaceRange(edit.start, edit.end, edit.text)
     val newNote = note.substring(0, start) + newBlock + note.substring(start + block.length)
@@ -61,7 +65,30 @@ fun noteePaneFormatEditOf(
     val keeps = if (kind == null) noteeKeepsItsBlocks(before, after, start, oldEnd, newEnd) else
         kind.linesOf(newBlock)?.textOf(newBlock) == formatted && noteeKeepsTheBlocksAround(before, after, start, oldEnd, newEnd) &&
             kind.keepsKind(noteeBlockAt(before, start), noteeBlockAt(after, start))
-    return if (keeps) newBlock to formatted else null
+    if (!keeps) return null
+    val (_, map) = parseNoteeInlineWithMap(formatted, valueOf)
+    val caret = (0 until map.size).count { map.sourceEnd(it) <= result.selection.max }
+    return NoteePaneFormatted(newBlock, formatted, caret)
+}
+
+// What a toolbar function wrote into a block of the pane: the block, its text, and the caret it gave
+// as an offset of the text shown
+data class NoteePaneFormatted(val block: String, val text: String, val caret: Int)
+
+// The range a function that writes text acts on: a selection as for a mark, a value it cuts taken
+// whole, and a caret where it is, just after the character before it
+private fun noteeCaretRangeOf(text: String, shown: TextRange, valueOf: ((String) -> NoteeShownValue)?): TextRange? {
+    if (!shown.collapsed) return noteeFormatRangeOf(text, shown, valueOf)
+    val (inline, map) = parseNoteeInlineWithMap(text, valueOf)
+    val size = minOf(inline.text.length, map.size)
+    val at = shown.min.coerceIn(0, size)
+    return TextRange(
+        when {
+            at > 0 -> map.sourceEnd(at - 1)
+            size > 0 -> map.sourceStart(0)
+            else -> text.length
+        }
+    )
 }
 
 // What a toolbar function makes of the text of a cell, which the cell shows as typed while it has the
