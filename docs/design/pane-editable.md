@@ -109,6 +109,10 @@ Examples, in section 13's form (shown text in « »):
 | 6e | The shown-to-source map, and paragraphs | 8 | Opus |
 | 6f | Titles, list items, quotes, callouts, details titles, code bodies, the attachment and divider menus | 7 | Opus, with Gemini for the menus |
 | 6g | Pictures: size, align, crop, rotate and move (its own design: `pane-pictures.md`) | 20 | see that file |
+| 6h | Graph settings panel: type, title, size, colours | 6 | Opus for the spec and the writes, Gemini for the panel |
+| 6i | Field settings dialog: label, type, choices, with a warning before a rename that formulas read | 5 | Gemini for the dialog, Opus for the writes |
+| 6j | A + between blocks to insert one, and any block dragged up or down | 8 | Opus (the drag is shared with the pictures' move, 6g-4) |
+| 6k | Formatting on the pane's selection: the toolbar buttons, Cmd+B and Cmd+I | 3 | Opus, after 6e |
 
 The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a and the iPhone.
 
@@ -123,6 +127,17 @@ The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a 
   - **The IME.** French accents, dead keys on the Mac, and Gboard's or iOS's composing text: a re-render from the note must never reset a field while it composes. Writing only committed text (composition empty) and on focus loss avoids this.
   - **Performance.** Each keystroke re-parses the whole note, as fields already do. Time it on a long note on the Pixel 6a.
 - **6f.** It reuses 6e's map. Risk: Enter and Backspace at item edges, and the focus moving to a new item whose key does not exist yet.
+
+## The owner's answers of 11 November
+
+Asked which other elements should do more than this design said, he chose:
+
+- **Graph: a settings panel.** A click on a graph opens a small panel: type (line, bar, pie), title, size, colours. Each change rewrites only that option in the graph's fence, in one undo step. The data stays what the text says: which table and columns are drawn is still chosen in the editor. This replaces « Graph. Read-only » above. Lot 6h.
+- **Field: a settings dialog.** A field's menu opens a dialog: label, type (text, number, yes/no, choice) and the list of choices. A rename of a name that formulas or `$name` read warns first, with the count, and never rewrites them. This replaces « the label and the name stay read-only » above. Lot 6i.
+- **Blocks: a + menu and drag to move.** A + shows between two blocks (on hover on the desktop, on the selected block's edge on a phone) and offers what the toolbar inserts: text, title, list, table, graph, field, picture, section, divider. Any block can be dragged up or down by a handle; a line shows where it lands; the block's lines move with the blank lines of principle 8, in one undo step. Pictures move the same way. Lot 6j.
+- **Formatting comes with the pane**, not later: the toolbar's bold, italic, underline, strike, colours, highlight and clear act on the text selected in the pane, as do Cmd+B and Cmd+I, through the shown-to-source map. This replaces question 4's « later ». Lot 6k.
+
+Kept as designed, said to him the same day: the api box stays read-only in the pane (a wrong edit could send a key to another host); a table gets Monter and Descendre for a row and Déplacer à gauche and à droite for a column in its menus, no sorting and no column widths; a click on a link opens it and its menu edits it; a section's open or closed state stays on the device; a numbered list is not renumbered; an audio player and a file chip only get their caption and Supprimer.
 
 ## Questions for the owner
 

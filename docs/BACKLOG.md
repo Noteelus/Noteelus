@@ -43,10 +43,11 @@ The order puts first what needs the owner's hands, so that his part is never wha
 |---|---|---|
 | 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane: lots 6a, 6b, 6c and the text map of 6e. | runs the Windows installer on his PC and says what happens |
 | 4 | A PDF with real text. Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download, a conflict set aside and asked about. | signs in to Google once on the Mac and once on the phone |
-| 5 | Editable pane, the remaining lots (6d, 6e paragraphs, 6f) and the pictures (6g: size, align, crop, rotate, move). Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
-| 6 | Drive sync, part 2: the merge screen of a conflict, attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
-| 7 | Installers again with everything in, on the Mac, Android and Windows. | installs them |
-| 8 | A pass on the real Pixel 6a and the small findings below. | nothing |
+| 5 | Editable pane: 6d (table selection, copy, paste), 6e paragraphs, 6f (titles, lists, quotes, callouts, code), 6j (+ between blocks, drag a block), 6k (formatting on the pane's selection). | tries them and says what to change |
+| 6 | Editable pane: pictures (6g), the graph panel (6h), the field dialog (6i). Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
+| 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
+| 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
+| 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
 
 ## Decisions of the owner, 10 November
 
@@ -65,6 +66,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
 - **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
 - **Pictures in the pane must be flexible:** moving, cropping, sizing and so on. Designed in `docs/design/pane-pictures.md` (lot 6g, about 20 h), built from its recommended answers in batch 5.
+- **More of the pane is editable than first designed** (his four answers, in `docs/design/pane-editable.md`): a settings panel on a graph, a settings dialog on a field, a + between blocks with any block dragged to move, and formatting on the pane's selection built with the pane, not later.
 - **Checks must not need him:** before asking for his eyes or his screen, a check that runs alone is built (the app's `--self-test`, the Android emulator).
 - **Installers** (his choice of 3 November, applied on 11 November): a `.pkg` on the Mac and an NSIS installer on Windows. No `.dmg`, no `.msi`.
 - **The Windows installer is built on the Mac, not on GitHub.**
