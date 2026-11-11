@@ -209,6 +209,14 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return node.children.firstNotNullOfOrNull { firstMatch(it, matches) }
     }
 
+    // One turn of the mouse wheel there, of so many pixels: what is under the mouse sees the wheel
+    fun wheelAt(x: Float, y: Float, deltaY: Float = 0f) {
+        SwingUtilities.invokeAndWait {
+            scene.sendPointerEvent(PointerEventType.Move, Offset(x, y))
+            scene.sendPointerEvent(PointerEventType.Scroll, Offset(x, y), scrollDelta = Offset(0f, deltaY))
+        }
+    }
+
     // The mouse comes over there and stays, as for a tooltip
     fun hoverAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait { scene.sendPointerEvent(PointerEventType.Move, Offset(x, y)) }

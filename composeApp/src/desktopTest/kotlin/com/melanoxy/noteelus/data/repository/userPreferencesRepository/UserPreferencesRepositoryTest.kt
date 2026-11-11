@@ -143,6 +143,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(EditorFont.Mono, fresh.editorFont)
         assertEquals(1.0f, fresh.editorLineSpacing)
         assertEquals(false, fresh.typewriterMode)
+        assertEquals(true, fresh.scrollSync)
         assertEquals(false, fresh.autoBackupEnabled)
         assertEquals("", fresh.explorerOpenFolderIds)
 
@@ -154,6 +155,7 @@ class UserPreferencesRepositoryTest {
         repository.setEditorFont(EditorFont.Inter)
         repository.setEditorLineSpacing(1.5f)
         repository.setTypewriterMode(true)
+        repository.setScrollSync(false)
         repository.setAutoBackup(true, "/Users/me/Backups")
         repository.setLastAutoBackupMillis(1234L)
         repository.setExplorerFavouritesOnly(true)
@@ -168,6 +170,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(EditorFont.Inter, written.editorFont)
         assertEquals(1.5f, written.editorLineSpacing)
         assertEquals(true, written.typewriterMode)
+        assertEquals(false, written.scrollSync)
         assertEquals(true, written.autoBackupEnabled)
         assertEquals("/Users/me/Backups", written.autoBackupFolder)
         assertEquals(1234L, written.lastAutoBackupMillis)

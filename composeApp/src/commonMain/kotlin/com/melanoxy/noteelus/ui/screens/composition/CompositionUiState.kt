@@ -28,4 +28,10 @@ data class CompositionUiState(
     // A click below the last block: an empty paragraph there, that onLeave closes when it loses the
     // focus. Null in a note that is read-only
     val newParagraphAtTheEnd: (onLeave: () -> Unit) -> CompositionItem.Text? = { null },
+    // The text the pane was last built from, and where each item of the pane is in it, for the
+    // editor and the pane to scroll together
+    val builtTextStateFlow: StateFlow<PaneBuiltText?> = MutableStateFlow(null),
 )
+
+// A build of the pane: its note, its text, and the range of the text each item of the pane shows
+class PaneBuiltText(val bufferId: Long, val text: String, val rangeOf: (itemKey: String) -> IntRange?)

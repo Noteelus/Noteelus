@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "8f47d1d1b6a58d6dd1e8dabe3c402c7c",
+    "identityHash": "6b0af4c4bcda4f12fde5d3864f933ced",
     "entities": [
       {
         "tableName": "userPreferences",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteeIsAlwaysOnTop` INTEGER NOT NULL, `isEditorStartInMinimalistMode` INTEGER NOT NULL, `isEditorShowLineNumber` INTEGER NOT NULL, `grantRecordingPermissionTimeAsked` INTEGER NOT NULL, `platform` TEXT, `appVersionName` TEXT, `appVersionCode` INTEGER NOT NULL, `uniqueId` TEXT, `sortMode` TEXT NOT NULL DEFAULT 'Manual', `reopenLastNoteAtLaunch` INTEGER NOT NULL DEFAULT 1, `lastOpenNoteId` INTEGER, `textScale` REAL NOT NULL DEFAULT 1.0, `themeMode` TEXT NOT NULL DEFAULT 'Light', `darkBackground` TEXT NOT NULL DEFAULT 'Graphite', `accentColor` TEXT NOT NULL DEFAULT 'Coral', `language` TEXT NOT NULL DEFAULT 'System', `trashAutoEmpty` INTEGER NOT NULL DEFAULT 0, `editorFont` TEXT NOT NULL DEFAULT 'Mono', `editorLineSpacing` REAL NOT NULL DEFAULT 1.0, `typewriterMode` INTEGER NOT NULL DEFAULT 0, `autoBackupEnabled` INTEGER NOT NULL DEFAULT 0, `autoBackupFolder` TEXT, `lastAutoBackupMillis` INTEGER, `explorerFavouritesOnly` INTEGER NOT NULL DEFAULT 0, `explorerOpenFolderIds` TEXT NOT NULL DEFAULT '')",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteeIsAlwaysOnTop` INTEGER NOT NULL, `isEditorStartInMinimalistMode` INTEGER NOT NULL, `isEditorShowLineNumber` INTEGER NOT NULL, `grantRecordingPermissionTimeAsked` INTEGER NOT NULL, `platform` TEXT, `appVersionName` TEXT, `appVersionCode` INTEGER NOT NULL, `uniqueId` TEXT, `sortMode` TEXT NOT NULL DEFAULT 'Manual', `reopenLastNoteAtLaunch` INTEGER NOT NULL DEFAULT 1, `lastOpenNoteId` INTEGER, `textScale` REAL NOT NULL DEFAULT 1.0, `themeMode` TEXT NOT NULL DEFAULT 'Light', `darkBackground` TEXT NOT NULL DEFAULT 'Graphite', `accentColor` TEXT NOT NULL DEFAULT 'Coral', `language` TEXT NOT NULL DEFAULT 'System', `trashAutoEmpty` INTEGER NOT NULL DEFAULT 0, `editorFont` TEXT NOT NULL DEFAULT 'Mono', `editorLineSpacing` REAL NOT NULL DEFAULT 1.0, `typewriterMode` INTEGER NOT NULL DEFAULT 0, `scrollSync` INTEGER NOT NULL DEFAULT 1, `autoBackupEnabled` INTEGER NOT NULL DEFAULT 0, `autoBackupFolder` TEXT, `lastAutoBackupMillis` INTEGER, `explorerFavouritesOnly` INTEGER NOT NULL DEFAULT 0, `explorerOpenFolderIds` TEXT NOT NULL DEFAULT '')",
         "fields": [
           {
             "fieldPath": "id",
@@ -140,6 +140,13 @@
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
+          },
+          {
+            "fieldPath": "scrollSync",
+            "columnName": "scrollSync",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
           },
           {
             "fieldPath": "autoBackupEnabled",
@@ -777,7 +784,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8f47d1d1b6a58d6dd1e8dabe3c402c7c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6b0af4c4bcda4f12fde5d3864f933ced')"
     ]
   }
 }

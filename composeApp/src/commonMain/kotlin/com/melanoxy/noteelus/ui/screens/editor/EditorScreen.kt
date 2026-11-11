@@ -2,6 +2,11 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
+import com.melanoxy.noteelus.ui.components.scroller.SyncSide
+import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
+import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +48,7 @@ fun EditorScreen(
     onEditorTextFieldValueChange: (Long, TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() }, // gives the note the focus
+    scrollSync: ScrollSync? = null, // the split's editor scrolls with the pane beside it
 ) {
 
     // ---- FILE PICKER / SAVER ----
@@ -77,8 +83,11 @@ fun EditorScreen(
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
 
+    val textScrollState = rememberScrollState()
+    if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
+
     Column(
-        modifier = Modifier.padding(top = SmallPadding).fillMaxSize()
+        modifier = Modifier.leadsTheScroll(scrollSync, SyncSide.Editor).padding(top = SmallPadding).fillMaxSize()
             .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
 
@@ -111,7 +120,9 @@ fun EditorScreen(
             textFieldValue = editorState.textFieldValue,
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed,
-            focusRequester = focusRequester
+            focusRequester = focusRequester,
+            scrollState = textScrollState,
+            onTextLayout = { scrollSync?.onEditorLayout(it) },
         )
 
         // ---- HINT ABOUT THE LINES OF THE CURSOR ----

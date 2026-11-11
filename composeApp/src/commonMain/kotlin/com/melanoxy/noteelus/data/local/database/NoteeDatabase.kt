@@ -36,7 +36,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         ContainerEntity::class,
         ContainerSyncEntity::class,
     ],
-    // 7: the containers. Everything kept until then was test data: older files start empty
+    // 7: the containers and the scroll sync. Everything kept until then was test data: older files start empty
     version = 7,
     //exportSchema = false
 )
