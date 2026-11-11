@@ -29,6 +29,7 @@ interface UserPreferencesRepository {
     suspend fun setEditorFont(editorFont: EditorFont)
     suspend fun setEditorLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
     suspend fun setTypewriterMode(enabled: Boolean)
+    suspend fun setScrollSync(enabled: Boolean)
     suspend fun setAutoBackup(enabled: Boolean, folder: String?)
     suspend fun setLastAutoBackupMillis(millis: Long)
     suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean)

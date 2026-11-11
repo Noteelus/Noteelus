@@ -186,6 +186,8 @@ import noteelus.composeapp.generated.resources.settings_trash_empty_message
 import noteelus.composeapp.generated.resources.settings_trash_restore
 import noteelus.composeapp.generated.resources.settings_trash_title
 import noteelus.composeapp.generated.resources.settings_typewriter_mode
+import noteelus.composeapp.generated.resources.settings_scroll_sync
+import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
@@ -385,6 +387,14 @@ fun SettingsScreen(
                             description = stringResource(Res.string.settings_typewriter_mode_detail),
                             checked = preferences.typewriterMode,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) } },
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_scroll_sync),
+                            description = stringResource(Res.string.settings_scroll_sync_detail),
+                            checked = preferences.scrollSync,
+                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setScrollSync(checked) } },
                         )
                     },
                     {
