@@ -86,7 +86,7 @@ class SecretToolNoteeKeyStoreTest {
 
     @Test
     fun noStoreThrowsWhateverTheRunnerDoes() {
-        val store = SecretToolNoteeKeyStore { _, _ -> throw SecurityException("no") }
+        val store = SecretToolNoteeKeyStore(runner = { _, _ -> throw SecurityException("no") })
         assertNull(store.keyOf("github"))
         assertEquals(emptyList(), store.keys())
         assertFalse(store.save("github", github))
@@ -123,6 +123,24 @@ class SecretToolNoteeKeyStoreTest {
         val tool = FakeSecretTool()
         SecretToolNoteeKeyStore(tool).delete("GitHub")
         assertEquals(listOf(listOf("secret-tool", "clear", "--", "service", service, "name", "github")), tool.commands)
+    }
+
+    // The Drive sign-in keeps its token under a service of its own: no command of its store reaches
+    // the api keys' service, so the list of keys never shows it and no note can ask for it
+    @Test
+    fun aStoreOfAnotherServiceNeverTouchesTheApiKeys() {
+        val tool = FakeSecretTool(CommandResult(1, "", ""))
+        val drive = SecretToolNoteeKeyStore(tool, service = "com.melanoxy.noteelus.drive")
+        drive.save("google", github)
+        drive.keyOf("google")
+        drive.keys()
+        drive.delete("google")
+
+        assertEquals(5, tool.commands.size)
+        tool.commands.forEach { command ->
+            assertEquals("com.melanoxy.noteelus.drive", command[command.indexOf("service") + 1])
+            assertFalse(service in command, command.toString())
+        }
     }
 
     // A name is typed in a note: it stays one argument, after the --, so even -h is no option

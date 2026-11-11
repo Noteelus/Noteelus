@@ -40,3 +40,6 @@
 -keep class * implements io.ktor.client.HttpClientEngineContainer
 -keep class io.ktor.serialization.** { *; }
 -dontwarn org.slf4j.**
+
+# ProGuard 9.2 fails to optimize the long suspending syncNote of Drive sync: its code is kept as it is
+-keep,includecode class com.melanoxy.noteelus.data.drive.DriveSyncEngine { *; }
