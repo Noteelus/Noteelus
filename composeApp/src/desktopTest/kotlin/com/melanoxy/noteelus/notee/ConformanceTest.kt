@@ -784,6 +784,11 @@ class ConformanceTest {
             assertWritten(note, "$note\n\n::note[Budget annuel]{budget_annuel_2=$BUDGET_ANNUEL_UUID}\n\n")
             app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
             assertWritten(note, note)
+            // or is a reserved word: a link named so would be read by no formula
+            app.ui { app.editorViewModel.linkNote(app.bufferId, choice.copy(title = "Or")) }
+            assertWritten(note, "$note\n\n::note[Or]{or_2=$BUDGET_ANNUEL_UUID}\n\n")
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
+            assertWritten(note, note)
         }
         ticksBox(207, "::note[B]{b=$B_UUID}\n\n- [ ] pain", "::note[B]{b=$B_UUID}\n\n- [x] pain")
         shows(208, linkB + "```graph-line T\nx: [1, 2]\ny: [b.epargne, b.part]\n```", "Link[↗ B]", "Graph(line 'T')[c1(1,1200)(2,100)]")

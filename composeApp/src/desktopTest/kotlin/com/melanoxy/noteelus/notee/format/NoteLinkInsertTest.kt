@@ -45,6 +45,8 @@ class NoteLinkInsertTest {
     fun aNameTheNoteDefinesGetsARank() {
         assertEquals("::note[Budget annuel]{budget_annuel_3=$uuid}\n\n", linked("", defined = setOf("budget_annuel", "budget_annuel_2")).text)
         assertEquals("::note[!!]{note=$uuid}\n\n", linked("", title = "!!").text)
+        // A word formulas keep for themselves would name a link no formula reads
+        assertEquals("::note[Or]{or_2=$uuid}\n\n", linked("", title = "Or").text)
     }
 
     @Test

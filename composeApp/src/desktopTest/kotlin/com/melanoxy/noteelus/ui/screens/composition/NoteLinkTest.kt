@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
@@ -169,6 +170,53 @@ class NoteLinkTest {
 
         app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
         app.waitForEditorText(text)
+    }
+
+    // Each link reads its own note, and a change in the second one shows too
+    @Test
+    fun twoLinkedNotesAreBothReadAndEachChangeShows() = runBlocking {
+        note(B, "B", "::var{x=1}")
+        val c = note(C, "C", "::var{y=2}")
+        openA("::note[B]{b=$B}\n::note[C]{c=$C}\n\n\$b.x · \$c.y")
+        waitForPane("↗ B", "↗ C", "1 · 2")
+
+        app.noteDao.updateContentNote(c.id, "::var{y=3}", Clock.System.now().toEpochMilliseconds())
+        waitForPane("↗ B", "↗ C", "1 · 3")
+    }
+
+    // The picker offers neither the open note nor a note of the Corbeille, even when they come first
+    @Test
+    fun thePickerLeavesOutTheOpenNoteAndTheCorbeille() = runBlocking {
+        val a = note(A, "A", "début")
+        note(C, "C", "")
+        app.noteRepository.deleteNote(app.liveNotes().single { it.uuid == C }.id)
+        note(B, "B", "")
+        val folder = app.liveFolders().single { it.id == folderId }
+        app.ui { app.clickNote(folder, a) }
+        app.waitForEditorText("début")
+
+        val button = app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_note_link }
+        val dialogs = app.noteeManager.dialogs.size
+        app.ui { button.action!!() }
+        app.waitUntil("the picker opens") { app.noteeManager.dialogs.size > dialogs }
+        app.confirmDialog()
+        app.waitForEditorText("début\n\n::note[B]{b=$B}\n\n")
+    }
+
+    // The name the picker writes is one a formula reads: an accented title keeps its letters, and a
+    // title that is a word formulas keep for themselves gets a rank
+    @Test
+    fun aPickedTitleGivesANameThatAFormulaReads() = runBlocking {
+        note(B, "Dépenses été", "::var{x=5}")
+        note(C, "Or", "::var{x=7}")
+        openA("début")
+        app.ui { app.editorViewModel.linkNote(app.bufferId, NoteLinkChoice(0, B, "Dépenses été", "Notes")) }
+        app.waitUntil("B is linked") { "{dépenses_été=$B}" in app.editorText }
+        app.ui { app.editorViewModel.linkNote(app.bufferId, NoteLinkChoice(0, C, "Or", "Notes")) }
+        app.waitUntil("C is linked") { "::note[Or]{" in app.editorText }
+        assertTrue("::note[Or]{or_2=$C}" in app.editorText, app.editorText)
+        app.type(app.editorText + "\$dépenses_été.x · \$or_2.x")
+        waitForPane("début", "↗ Dépenses été", "↗ Or", "5 · 7")
     }
 
     private companion object {

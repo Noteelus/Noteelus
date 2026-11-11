@@ -203,6 +203,6 @@ LINKED NOTES | B in the Corbeille -> the chip « ↗ B · dans la corbeille », 
 LINKED NOTES | a field `b` and `::note[B]{b=…}` in one note -> the warning « b est déjà défini plus haut : celui-ci ne nomme rien » on the second one
 LINKED NOTES | 17 `::note` lines -> 16 chips, then the card « 16 notes liées au plus »
 LINKED NOTES | B's field changes from 1200 to 1300 while A is open -> A shows « 1300 € » without being edited
-LINKED NOTES | the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back
+LINKED NOTES | the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back; the picker on « Or » writes `::note[Or]{or_2=<uuid>}`, since `or` is a reserved word
 LINKED NOTES | a box ticked in a note holding `::note[…]{…}` -> every byte but the box's is identical (as test 132)
 LINKED NOTES | `x: [1, 2]` and `y: [b.epargne, b.part]` in a graph-line -> two points, 1200 and 100

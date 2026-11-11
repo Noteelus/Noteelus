@@ -74,10 +74,11 @@ fun noteeNoteLinkLine(title: String, name: String, uuid: String): String {
 }
 
 // The name a link to a note of this title takes: slug(title), then _2, _3 and so on while the note
-// already defines it. A title with no letter or digit gives note
+// already defines it. A title with no letter or digit gives note. A word formulas keep for
+// themselves would name a link no formula reads: « Or » gives or_2
 fun noteeNoteLinkName(title: String, isDefined: (String) -> Boolean): String {
     val base = noteeSlugOf(title).ifEmpty { "note" }
-    if (!isDefined(base)) return base
+    if (base !in NOTEE_RESERVED_WORDS && !isDefined(base)) return base
     var rank = 2
     while (isDefined("${base}_$rank")) rank++
     return "${base}_$rank"
