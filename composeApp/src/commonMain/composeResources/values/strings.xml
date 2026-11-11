@@ -451,6 +451,8 @@
     <string name="composition_table_fill_down">Fill down</string>
     <string name="composition_table_clear">Clear</string>
     <string name="composition_table_clear_keys">Del</string>
+    <string name="composition_table_colour">Colour</string>
+    <string name="composition_table_colour_none">None</string>
     <plurals name="composition_warning_formulas_read">
         <item quantity="one">%1$d formula still reads %2$s</item>
         <item quantity="other">%1$d formulas still read %2$s</item>

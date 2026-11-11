@@ -602,7 +602,7 @@ These backslash escapes replace the percent escapes of CompositionViewModel.kt:4
 - A caption whose slug is empty gives an unnamed table and a warning. A trailing `{attrs}` is parsed and kept; v1 defines none.
 
 **Column names**
-- Each column is named slug(header text without a trailing `{attrs}`). `Qté` gives `qté`, `Prix (€)` gives `prix`, `2025` gives `_2025`.
+- Each column is named slug(header text without its trailing `{attrs}`, see Colours below). `Qté` gives `qté`, `Prix (€)` gives `prix`, `2025` gives `_2025`.
 - When two headers of one table would get the same name, both keep their `(…)` part: `Prix (HT)` and `Prix (TTC)` give `prix_ht` and `prix_ttc`.
 - A name that is still repeated, empty (`%`, `€`) or reserved (`Or`, `Not`) gives a warning on that header and no name.
 - The editor hints when a number in a cell formula equals one of the table's headers: « 2025 est un nombre ; la colonne s'écrit _2025 ».
@@ -614,6 +614,15 @@ These backslash escapes replace the percent escapes of CompositionViewModel.kt:4
 - An empty cell is empty (4.7).
 - Any other cell is inline content, and text in arithmetic gives #TYPE naming the cell.
 - `\|` is a pipe inside a cell, and `\=` at the start of a cell is a literal `=`.
+
+**Colours**
+- A cell may end with a `{…}` group, after a space, or be that group alone: `| Musée {bg=green} |`, `| {bg=red} |`. A header cell too.
+- `bg` names the cell's background, with the names of the text colours (4.8): `red`, `green` and `blue`. Names and keys are read in any case.
+- The group is the cell's own part, not its text. A formula, a column list, a column's name, a copy of the values and the cell with the focus never see it: `=sum(t.prix) {bg=green}` is a formula, and `Prix {bg=blue}` names `prix`.
+- A `{` right after a character starts no group: `${x}`, `a{bg=red}` and `:red[x]{}` are text. A `{…}` that is not attributes, as `{2026}`, is text too.
+- What does not read is kept and ignored, with the warning dot: a name not known (`bg=yellow`), a key not known, a flag (`{bg}`), a second `bg` (the first is read), a `#word` or a `.word`.
+- The pane draws a soft tint of the colour under the cell's own text, a header and a formula cell included, in both themes. The JPG and PDF exports draw it too.
+- **Writing.** « Couleur » in the selection's menu, and in the « Ligne » and « Colonne » sub-menus (the column with its header), offers the colours as dots and « Aucune ». Each is one step that Annuler takes back, and rewrites only the `bg` key of each cell, its text, its spaces and its other keys as typed. « Aucune » takes the key out, and the group when nothing is left in it. Typing, clearing or cutting a cell writes its text and keeps its group. Cells copied and pasted inside the app take their colours with them; a paste of text from another app keeps the colours of the cells it lands on.
 
 **Column lists.** `courses.total` is the list of the Total column, computed cells included, footer rows excluded.
 
@@ -918,9 +927,9 @@ The block parser, the inline parser, the pre-pass, the escaping and the fallback
 - block: `:::columns`;
 - fence: `api-post`, `data-csv`, `form-…`.
 
-**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys and a video's two (4.14):
+**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys, a video's two (4.14) and a cell's `bg` (4.11):
 - a caption's trailing `{attrs}`;
-- a header cell's trailing `{attrs}`;
+- a cell's trailing `{attrs}`, a header's included;
 - `{…}` right after an image or a link.
 
 **Fence-name rule.**
@@ -1404,7 +1413,7 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 228 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 237 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
@@ -1412,6 +1421,7 @@ Each line is one test: the input, then what the pane must show or the app must w
 - 209 to 219 pin the size, alignment, crop and rotation of a picture (4.14, lot 6g-1 of docs/design/pane-pictures.md).
 - 220 to 224 pin the videos (4.14, docs/design/video.md).
 - 225 to 228 pin the settings of a graph and what the settings panel writes (4.12), from lot 6h.
+- 229 to 237 pin the colours of a table's cells (4.11), lot T.
 
 ### Blocks
 
@@ -1695,6 +1705,18 @@ In these tests v.mp4, v.MOV, v.m4v, w.webm, k.MKV and x.avi are videos on the de
 226. ```` ```graph Temps {colors=violet,Blue}⏎x: [1, 2]⏎y: [1, 2]⏎y: [3, 4]⏎y: [5, 6]⏎``` ```` -> the first series violet, the second blue, the third gold (the colour of its rank); with `{colors=mauve}` the first series orange
 227. ```` ```graph-pie Parts {colors=green,orange}⏎y: [1, 2, 3]⏎``` ```` -> slices green, orange, then gold (the colour of the third rank)
 228. ```` ```graph-line T {sort=up height=200 #id}⏎x: [1]⏎y: [2]⏎``` ```` + height 260 in the settings panel -> `{sort=up height=260 #id}`; + kind bar -> ```` ```graph-bar T {sort=up height=200 #id} ````; ```` ```graph T⏎x: [1]⏎y: [2]⏎y: [3]⏎``` ```` + colour violet for series 2 -> ```` ```graph T {colors=orange,violet} ````
+
+### Cell colours (4.11, lot T)
+
+229. `| Quoi | Prix |⏎|---|---|⏎| Musée {bg=red} | 12 {BG=Green} |⏎| {bg=blue} | 3 |` -> cells « Musée » on a soft red, « 12 » on a soft green, an empty cell on a soft blue, no warning dot
+230. `| Prix {bg=blue} |⏎|---|⏎| =2 * 3 {bg=red} |` -> the column named prix, its header on a soft blue; the formula gives 6 on a soft red
+231. `| a |⏎|---|⏎| ${1 + 1} |`, `| a{bg=red} |` and `| total {2026} |` -> cells « 2 », « a{bg=red} » and « total {2026} », no colour
+232. `| a |⏎|---|⏎| 1 {bg=yellow} |`, `{bg=red w=2}`, `{bg}`, `{bg=red bg=blue}` and `{#x}` -> « 1 » with the warning dot; red where a first `bg=red` reads, no colour otherwise; the group is kept as typed
+233. `Table: t⏎| Qté | Prix |⏎|---|---|⏎| 2 | 3 {bg=green} |⏎| Total | =sum(t.prix) {bg=green} |` -> a footer that shows 3, on a soft green
+234. « Couleur » > red on the selection of the two cells of row 1 in `| a | b |⏎|---|---|⏎| x |  y |` -> `| x {bg=red} |  y {bg=red} |`, as one step that Annuler takes back; « Aucune » -> `| x |  y |`
+235. « Ligne » > « Couleur » > blue in `| a | b | c |⏎|---|---|---|⏎| 1 |` -> `| 1 {bg=blue} | {bg=blue} | {bg=blue} |`; « Colonne » > « Couleur » > green on column a -> `| a {bg=green} | b | c |` and `| 1 {bg=green} |`
+236. typing x in the empty cell of `| {bg=red} |` -> `| x {bg=red} |`; emptying `| x {bg=red} |` or clearing it -> `| {bg=red} |`; the cell with the focus shows « x », without the group
+237. cells copied in the app from `| x {bg=red} | y |` and pasted over `| 1 | 2 {bg=green} |` -> `| x {bg=red} | y |`; the same text pasted from another app -> `| x | y {bg=green} |`
 
 ---
 

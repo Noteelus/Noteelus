@@ -91,8 +91,15 @@ fun noteeCopiedCells(cells: List<List<String>>): String =
 // table's are added, empty but for what is pasted, before its footer when it has one, so that the
 // totals stay last: a paste that starts above the footer never writes into it. A pasted cell holds
 // one line: its line ends and tabs are spaces, and a | is written \|. Null when the table would not
-// read as the paste means: nothing is written then, not part of it
-fun noteeCellsPasted(table: String, row: Int, column: Int, cells: List<List<String>>): List<NoteeEdit>? {
+// read as the paste means: nothing is written then, not part of it. With colours, the cells copied
+// inside the app, each pasted cell takes its colour, and without them it keeps its own
+fun noteeCellsPasted(
+    table: String,
+    row: Int,
+    column: Int,
+    cells: List<List<String>>,
+    colours: List<List<NoteeColor?>>? = null,
+): List<NoteeEdit>? {
     val read = tableOf(table) ?: return null
     if (row !in read.rows.indices || column !in read.columns.indices) return null
     val width = read.columns.size - column
@@ -102,11 +109,16 @@ fun noteeCellsPasted(table: String, row: Int, column: Int, cells: List<List<Stri
     val end = if (row < footer) footer else read.rows.size
     val existing = minOf(lines.size, end - row)
     val writes = mutableMapOf<Pair<Int, Int>, String>()
+    val pastedColours = mutableMapOf<Pair<Int, Int>, NoteeColor?>()
     for (line in 0 until existing) {
-        lines[line].forEachIndexed { at, text -> writes[row + line to column + at] = text }
+        lines[line].forEachIndexed { at, text ->
+            writes[row + line to column + at] = text
+            if (colours != null) pastedColours[row + line to column + at] = colours.getOrNull(line)?.getOrNull(at)
+        }
     }
     val added = lines.drop(existing).map { line -> List(read.columns.size) { at -> line.getOrNull(at - column) ?: "" } }
-    return cellsWritten(table, read, writes, added, addedAt = end)
+    val addedColours = (existing until lines.size).map { line -> List(read.columns.size) { at -> colours?.getOrNull(line)?.getOrNull(at - column) } }
+    return noteeCellsWritten(table, read, writes, added, addedAt = end, colours = pastedColours, addedColours = addedColours)
 }
 
 // The rows under the rectangle's top one get its text, column by column, as it is typed: a formula
@@ -119,7 +131,7 @@ fun noteeCellsFilledDown(table: String, rect: NoteeCellRect): List<NoteeEdit>? {
         val top = read.rows[area.top].cells[column].text
         for (row in area.top + 1..area.bottom) writes[row to column] = top
     }
-    return cellsWritten(table, read, writes)
+    return noteeCellsWritten(table, read, writes)
 }
 
 // The rectangle's cells emptied
@@ -128,7 +140,7 @@ fun noteeCellsCleared(table: String, rect: NoteeCellRect): List<NoteeEdit>? {
     val area = rect.within(read) ?: return null
     val writes = mutableMapOf<Pair<Int, Int>, String>()
     for (row in area.top..area.bottom) for (column in area.left..area.right) writes[row to column] = ""
-    return cellsWritten(table, read, writes)
+    return noteeCellsWritten(table, read, writes)
 }
 
 // The part of the rectangle the table has, null when it has none of it: an Annuler can take rows
@@ -145,35 +157,46 @@ private fun String.asPastedCell(): String =
         .withEscapedNoteePipes().trimNoteeSpaces()
 
 // The edits that write each cell its text, row and column, and add the rows after the row at addedAt
-// (its number once added), each as many cells as there are columns. One edit per cell the lines
-// already write, as typing in it does; the cells a short row lacks are added at the end of its line,
-// in its style, up to its last one that is not empty; the added rows are one edit. Null when the
-// table, written, would not read as these cells: its caption, its columns and every other cell as
-// they were. Empty when every cell already holds its text
-private fun cellsWritten(
+// (its number once added), each as many cells as there are columns. colours gives the cells whose
+// background changes, null for none, the header's as row -1; addedColours the added rows' ones. One
+// edit per cell the lines already write, as typing in it does; the cells a short row lacks are added
+// at the end of its line, in its style, up to its last one that is not empty; the added rows are one
+// edit. Null when the table, written, would not read as these cells: its caption, its columns and
+// every other cell as they were. Empty when every cell already holds its text and its colour
+internal fun noteeCellsWritten(
     table: String,
     read: NoteeBlock.Table,
     writes: Map<Pair<Int, Int>, String>,
     added: List<List<String>> = emptyList(),
     addedAt: Int = read.rows.size,
+    colours: Map<Pair<Int, Int>, NoteeColor?> = emptyMap(),
+    addedColours: List<List<NoteeColor?>> = emptyList(),
 ): List<NoteeEdit>? {
     val edits = mutableListOf<NoteeEdit>()
-    writes.keys.map { it.first }.distinct().sorted().forEach { row ->
+    colours.filterKeys { it.first == NOTEE_HEADER_ROW }.forEach { (cell, colour) ->
+        val header = read.columns[cell.second].header
+        if (header.background != colour) edits += cellRewritten(table, header, header.text, groupOf(table, header, colour))
+    }
+    (writes.keys + colours.keys).filter { it.first >= 0 }.map { it.first }.distinct().sorted().forEach { row ->
         val line = read.rows[row]
         val beyond = mutableMapOf<Int, String>()
-        writes.filterKeys { it.first == row }.forEach { (cell, text) ->
-            val column = cell.second
+        (writes.keys + colours.keys).filter { it.first == row }.map { it.second }.distinct().forEach { column ->
+            val cell = row to column
+            val written = line.cells[column]
+            val text = writes[cell] ?: written.text
+            val isRecoloured = cell in colours && colours[cell] != written.background
             if (column < line.writtenCells) {
-                val written = line.cells[column]
-                if (written.text != text) edits += cellEdit(table, written, text)
-            } else if (text.isNotEmpty()) {
-                beyond[column] = text
+                if (isRecoloured) edits += cellRewritten(table, written, text, groupOf(table, written, colours[cell]))
+                else if (written.text != text) edits += cellEdit(table, written, text)
+            } else {
+                val raw = withGroup(text, noteeCellGroupWith(null, colours[cell]))
+                if (raw.isNotEmpty()) beyond[column] = raw
             }
         }
         if (beyond.isNotEmpty()) {
             val missing = (line.writtenCells..beyond.keys.max()).map { beyond[it] ?: "" }
             // After the last cell its line writes, spaces apart, a | closes the row or nothing does
-            var after = line.cells[line.writtenCells - 1].end
+            var after = line.cells[line.writtenCells - 1].writtenEnd
             while (after < line.end && table[after].isNoteeSpace()) after++
             val isClosed = after < line.end && table[after] == '|'
             val cells = missing.map { if (it.isEmpty()) " " else " $it" }
@@ -182,7 +205,10 @@ private fun cellsWritten(
     }
     if (added.isNotEmpty()) {
         val eol = lineEndOf(table)
-        val lines = added.joinToString(eol) { cells -> "|" + cells.joinToString("|") { if (it.isEmpty()) "  " else " $it " } + "|" }
+        val raws = added.mapIndexed { row, cells ->
+            cells.mapIndexed { column, text -> withGroup(text, noteeCellGroupWith(null, addedColours.getOrNull(row)?.getOrNull(column))) }
+        }
+        val lines = raws.joinToString(eol) { cells -> "|" + cells.joinToString("|") { if (it.isEmpty()) "  " else " $it " } + "|" }
         edits += if (addedAt < read.rows.size) {
             NoteeEdit(read.rows[addedAt].start, read.rows[addedAt].start, lines + eol)
         } else {
@@ -202,18 +228,48 @@ private fun cellsWritten(
     if (merged.isEmpty()) return merged
     if (!merged.areApartWithin(table.length)) return null
     val written = tableOf(table.withNoteeEdits(merged)) ?: return null
+    fun colourOf(cell: Pair<Int, Int>, current: NoteeColor?) = if (cell in colours) colours[cell] else current
     val expected = read.rows.mapIndexed { row, line ->
-        line.cells.mapIndexed { column, cell -> writes[row to column] ?: cell.text }
-    }.toMutableList().apply { addAll(addedAt, added) }
+        line.cells.mapIndexed { column, cell -> (writes[row to column] ?: cell.text) to colourOf(row to column, cell.background) }
+    }.toMutableList().apply {
+        addAll(addedAt, added.mapIndexed { row, cells -> cells.mapIndexed { column, text -> text to addedColours.getOrNull(row)?.getOrNull(column) } })
+    }
+    val headers = read.columns.mapIndexed { column, it -> Triple(it.header.text, it.alignment, colourOf(NOTEE_HEADER_ROW to column, it.header.background)) }
     val isAsMeant = written.caption?.text == read.caption?.text &&
-        written.columns.map { it.header.text to it.alignment } == read.columns.map { it.header.text to it.alignment } &&
-        written.rows.map { line -> line.cells.map { it.text } } == expected
+        written.columns.map { Triple(it.header.text, it.alignment, it.header.background) } == headers &&
+        written.rows.map { line -> line.cells.map { it.text to it.background } } == expected
     return merged.takeIf { isAsMeant }
 }
 
-// The cell's text replaced. An empty cell, as |  |, gets its text between its two spaces, as | x |,
-// and not after them
-private fun cellEdit(table: String, cell: NoteeTableCell, text: String): NoteeEdit {
+// The cell's own group with its background changed
+private fun groupOf(table: String, cell: NoteeTableCell, colour: NoteeColor?): String =
+    noteeCellGroupWith(cell.settings?.let { table.substring(it.start, it.end) }, colour)
+
+// A cell's text and its group, a space apart when it has both
+private fun withGroup(text: String, group: String) = when {
+    group.isEmpty() -> text
+    text.isEmpty() -> group
+    else -> "$text $group"
+}
+
+// The cell written again from its text to the end of its group, with this text and this group. An
+// empty cell, as |  |, gets them between its two spaces, as | x |, and not after them
+private fun cellRewritten(table: String, cell: NoteeTableCell, text: String, group: String): NoteeEdit {
+    val raw = withGroup(text, group)
+    val isBetweenSpaces = cell.settings == null && cell.start == cell.end && cell.start >= 2 && table[cell.start - 1] == ' ' && table[cell.start - 2] == ' '
+    return if (isBetweenSpaces && raw.isNotEmpty()) NoteeEdit(cell.start - 1, cell.end, "$raw ") else NoteeEdit(cell.start, cell.writtenEnd, raw)
+}
+
+// The cell's text replaced, its settings kept. An empty cell, as |  |, gets its text between its two
+// spaces, as | x |, and not after them. Text typed in front of settings is a space apart from them,
+// and emptying the cell takes that space with its text
+internal fun cellEdit(table: String, cell: NoteeTableCell, text: String): NoteeEdit {
+    val settings = cell.settings
+    if (settings != null) return when {
+        cell.text.isEmpty() && text.isNotEmpty() -> NoteeEdit(cell.start, cell.end, "$text ")
+        text.isEmpty() -> NoteeEdit(cell.start, settings.start, "")
+        else -> NoteeEdit(cell.start, cell.end, text)
+    }
     val isBetweenSpaces = cell.start == cell.end && cell.start >= 2 && table[cell.start - 1] == ' ' && table[cell.start - 2] == ' '
     return if (isBetweenSpaces && text.isNotEmpty()) NoteeEdit(cell.start - 1, cell.end, "$text ") else NoteeEdit(cell.start, cell.end, text)
 }

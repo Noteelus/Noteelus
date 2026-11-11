@@ -276,11 +276,14 @@ private class NoteeBlockParser(private val text: String) {
         return last + 1
     }
 
-    // A cell without the spaces around it
+    // A cell without the spaces around it, and without the {settings} that may end it after a space
     private fun cellOf(start: Int, end: Int): NoteeTableCell {
         val textStart = indexAfterSpaces(start, end)
         val textEnd = indexBeforeSpaces(textStart, end)
-        return NoteeTableCell(textStart, textEnd, text.substring(textStart, textEnd))
+        val settings = noteeCellSettingsOf(text, textStart, textEnd)
+            ?: return NoteeTableCell(textStart, textEnd, text.substring(textStart, textEnd))
+        val contentEnd = indexBeforeSpaces(textStart, settings.start)
+        return NoteeTableCell(textStart, contentEnd, text.substring(textStart, contentEnd), settings)
     }
 
     // How a column lines up, from its cell of the |---| line: a : on the left, on the right, or both

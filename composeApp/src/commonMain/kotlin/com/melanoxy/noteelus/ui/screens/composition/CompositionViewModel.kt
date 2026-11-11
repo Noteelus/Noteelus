@@ -89,6 +89,9 @@ import com.melanoxy.noteelus.notee.noteeColumnNamesOf
 import com.melanoxy.noteelus.notee.noteeFormulasReadingColumn
 import com.melanoxy.noteelus.notee.noteeFormulasReadingTable
 import com.melanoxy.noteelus.notee.noteeCellsCleared
+import com.melanoxy.noteelus.notee.noteeCellsColoured
+import com.melanoxy.noteelus.notee.noteeColumnColoured
+import com.melanoxy.noteelus.notee.noteeRowColoured
 import com.melanoxy.noteelus.notee.noteeCellsFilledDown
 import com.melanoxy.noteelus.notee.noteeCellsPasted
 import com.melanoxy.noteelus.notee.noteeRowAdded
@@ -1164,9 +1167,16 @@ class CompositionViewModel(
                 // A second Prix, Or or €: that column has no name
                 NoteeTableWarning(Res.string.composition_warning_column_without_name, listOf(headers[column]))
                     .takeIf { names[column] == null && headers[column].isNotBlank() }
-            },
+            } + listOfNotNull(
+                // A {…} of a cell that holds more than a bg it reads: kept and ignored
+                NoteeTableWarning(Res.string.composition_warning_attributes_ignored, isDot = true).takeIf {
+                    (table.columns.map { it.header } + table.rows.flatMap { it.cells }).any { it.settings?.hasIgnoredKeys == true }
+                }
+            ),
             columns = table.columns.mapIndexed { column, it -> NoteeTableColumnUiState(header = styled(headers[column]), alignment = it.alignment) },
             sources = table.rows.map { row -> row.cells.map { it.text } },
+            backgrounds = table.rows.map { row -> row.cells.map { it.background } },
+            headerBackgrounds = table.columns.map { it.header.background },
             rows = table.rows.mapIndexed { row, cells ->
                 cells.cells.mapIndexed { column, cell ->
                     when {
@@ -1344,9 +1354,12 @@ class CompositionViewModel(
                 is NoteeTableAction.DeleteColumn -> noteeColumnDeleted(table, action.column)
                 is NoteeTableAction.MoveColumn -> noteeColumnMoved(table, action.column, action.right)
                 is NoteeTableAction.AlignColumn -> noteeColumnAligned(table, action.column, action.alignment)
-                is NoteeTableAction.Paste -> noteeCellsPasted(table, action.row, action.column, action.cells)
+                is NoteeTableAction.Paste -> noteeCellsPasted(table, action.row, action.column, action.cells, action.colours)
                 is NoteeTableAction.FillDown -> noteeCellsFilledDown(table, action.rect)
                 is NoteeTableAction.Clear -> noteeCellsCleared(table, action.rect)
+                is NoteeTableAction.ColourCells -> noteeCellsColoured(table, action.rect, action.colour)
+                is NoteeTableAction.ColourRow -> noteeRowColoured(table, action.row, action.colour)
+                is NoteeTableAction.ColourColumn -> noteeColumnColoured(table, action.column, action.colour)
             }
             focus = when (action) {
                 is NoteeTableAction.InsertRow -> (if (action.below) action.row + 1 else action.row) to 0
@@ -1356,6 +1369,7 @@ class CompositionViewModel(
                 is NoteeTableAction.Paste -> action.row to action.column
                 is NoteeTableAction.FillDown -> action.rect.top to action.rect.left
                 is NoteeTableAction.Clear -> action.rect.top to action.rect.left
+                is NoteeTableAction.ColourCells -> action.rect.top to action.rect.left
                 else -> null
             }
             edits?.takeIf { it.isNotEmpty() }
