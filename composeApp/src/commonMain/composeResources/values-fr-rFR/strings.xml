@@ -348,4 +348,26 @@
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
     <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
     <string name="settings_export_action">Exporter…</string>
+
+<!-- TABLE MENUS AND CONTROLS -->
+    <string name="composition_table_row_insert_above">Insérer au-dessus</string>
+    <string name="composition_table_row_insert_below">Insérer au-dessous</string>
+    <string name="composition_table_row_duplicate">Dupliquer</string>
+    <string name="composition_table_row_move_up">Monter</string>
+    <string name="composition_table_row_move_down">Descendre</string>
+    <string name="composition_table_row_delete">Supprimer</string>
+    <string name="composition_table_column_insert_left">Insérer à gauche</string>
+    <string name="composition_table_column_insert_right">Insérer à droite</string>
+    <string name="composition_table_column_move_left">Déplacer à gauche</string>
+    <string name="composition_table_column_move_right">Déplacer à droite</string>
+    <string name="composition_table_column_align">Aligner</string>
+    <string name="composition_table_align_left">Gauche</string>
+    <string name="composition_table_align_center">Centre</string>
+    <string name="composition_table_align_right">Droite</string>
+    <string name="composition_table_column_delete">Supprimer</string>
+    <string name="composition_table_add_row">ligne</string>
+    <plurals name="composition_warning_formulas_read">
+        <item quantity="one">%1$d formule lit encore %2$s</item>
+        <item quantity="other">%1$d formules lisent encore %2$s</item>
+    </plurals>
 </resources>
