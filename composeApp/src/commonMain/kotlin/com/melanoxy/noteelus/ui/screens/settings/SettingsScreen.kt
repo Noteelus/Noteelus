@@ -677,8 +677,12 @@ private fun TrashedNoteRow(
     ) {
         Text(note.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text))
-        Text("${note.cameFrom} · $dateStr", maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted))
+        // A long « conteneur / dossier » is cut, never the date after it, on a phone's width too
+        val detailStyle = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted)
+        Row {
+            Text(note.cameFrom, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
+            Text(" · $dateStr", maxLines = 1, softWrap = false, style = detailStyle)
+        }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
             SettingsAction(stringResource(Res.string.settings_trash_restore), onClick = onRestore)
             SettingsAction(stringResource(Res.string.settings_trash_delete_forever), color = MaterialTheme.colorScheme.error, onClick = onDeleteForever)
