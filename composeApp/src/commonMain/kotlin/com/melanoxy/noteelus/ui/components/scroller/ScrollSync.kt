@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.KeyEventType
@@ -77,6 +79,10 @@ class PaneSources(val bufferId: Long, val text: String, ranges: List<IntRange?>)
 // Where a view is, as the other one reads it: a block, and the share of the way through it
 internal class SyncPoint(val block: PaneSources.Block, val share: Float)
 
+// Where a view was when it left the screen: the block of the text at its top, and the share of the
+// way through it, for the other view to open there
+internal class ScrollAnchor(val bufferId: Long, val text: String, val start: Int, val end: Int, val share: Float)
+
 class ScrollSync {
 
     var isOn by mutableStateOf(true)
@@ -96,6 +102,10 @@ class ScrollSync {
     internal var paneList by mutableStateOf<LazyListState?>(null)
     internal var paneSources by mutableStateOf<PaneSources?>(null)
     internal var isPaneComposed by mutableStateOf(false)
+
+    // Where each view was as it left the screen
+    internal var editorAnchor: ScrollAnchor? = null
+    internal var paneAnchor: ScrollAnchor? = null
 
     // The view the user's hand was last in, what it did there, and the caret and the text before
     // its last press or key
@@ -140,7 +150,10 @@ fun SyncedEditor(sync: ScrollSync, scrollState: ScrollState, bufferId: Long, val
     }
     DisposableEffect(sync, scrollState) {
         sync.isEditorComposed = true
-        onDispose { sync.isEditorComposed = false }
+        onDispose {
+            sync.editorAnchor = sync.editorAnchorNow()
+            sync.isEditorComposed = false
+        }
     }
 }
 
@@ -153,7 +166,10 @@ fun SyncedPane(sync: ScrollSync, listState: LazyListState, sources: PaneSources?
     }
     DisposableEffect(sync, listState) {
         sync.isPaneComposed = true
-        onDispose { sync.isPaneComposed = false }
+        onDispose {
+            sync.paneAnchor = sync.paneAnchorNow()
+            sync.isPaneComposed = false
+        }
     }
 }
 
@@ -270,8 +286,8 @@ private fun ScrollSync.step(): SyncStep {
 private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
     if (!now.isOn || before == null) return
     // A view that comes on the screen, as on a phone, opens at the block the one the hand was in shows
-    if (now.isPaneReady && !before.isPaneReady && hand == SyncSide.Editor) return paneFollowsEditor(animate = false)
-    if (now.isEditorReady && !before.isEditorReady && hand == SyncSide.Pane) return editorFollowsPane(animate = false)
+    if (now.isPaneReady && !before.isPaneReady && hand == SyncSide.Editor) return paneOpensAtTheEditor()
+    if (now.isEditorReady && !before.isEditorReady && hand == SyncSide.Pane) return editorOpensAtThePane()
     if (!now.isEditorReady || !now.isPaneReady || !before.isEditorReady || !before.isPaneReady) return
 
     val isBuilt = now.sources !== before.sources
@@ -327,6 +343,58 @@ private suspend fun ScrollSync.editorFollowsPane(animate: Boolean) {
     val top = layout.topOf(point.block.start)
     val bottom = layout.bottomOf(point.block.end - 1, point.block.start)
     scroll.followTo((top + point.share * (bottom - top)).toInt(), animate)
+}
+
+private fun ScrollSync.editorAnchorNow(): ScrollAnchor? {
+    val scroll = editorScroll ?: return null
+    val layout = currentLayout() ?: return null
+    val sources = currentSources()
+    if (sources == null) {
+        // No build of this text: the line at the top stands for its block
+        val start = layout.getLineStart(layout.getLineForVerticalPosition(scroll.value.toFloat()))
+        return ScrollAnchor(editorBufferId, editorText, start, start, 0f)
+    }
+    val point = editorPoint(layout, scroll.value.toFloat(), sources)
+    return ScrollAnchor(editorBufferId, editorText, point.block.start, point.block.end, point.share)
+}
+
+private fun ScrollSync.paneAnchorNow(): ScrollAnchor? {
+    val list = paneList ?: return null
+    val sources = paneSources ?: return null
+    val point = panePoint(list, sources) ?: return null
+    return ScrollAnchor(sources.bufferId, sources.text, point.block.start, point.block.end, point.share)
+}
+
+// The pane comes on the screen: it opens at the editor's block, the editor still there or gone
+private suspend fun ScrollSync.paneOpensAtTheEditor() {
+    if (isEditorComposed) return paneFollowsEditor(animate = false)
+    val anchor = editorAnchor ?: return
+    val list = paneList ?: return
+    val sources = currentSources()?.takeIf { anchor.bufferId == it.bufferId && anchor.text == it.text } ?: return
+    val block = sources.blockAt(anchor.start) ?: return
+    val share = if (block.start == anchor.start && block.end == anchor.end) anchor.share else 0f
+    val (index, itemShare) = SyncPoint(block, share).itemAndShare()
+    list.followTo(index, itemShare, animate = false)
+}
+
+// The editor comes on the screen: it brings its caret into view by itself after each of its first
+// layouts (its line numbers widen it once), then it opens at the pane's block
+private suspend fun ScrollSync.editorOpensAtThePane() {
+    val scroll = editorScroll ?: return
+    var isSettled = false
+    var tries = 0
+    while (!isSettled && tries++ < 10) {
+        val layoutVersion = editorLayoutVersion
+        repeat(2) { withFrameNanos { } }
+        snapshotFlow { scroll.isScrollInProgress }.first { !it }
+        isSettled = editorLayoutVersion == layoutVersion
+    }
+    if (isPaneComposed) return editorFollowsPane(animate = false)
+    val anchor = paneAnchor?.takeIf { it.bufferId == editorBufferId && it.text == editorText } ?: return
+    val layout = currentLayout() ?: return
+    val top = layout.topOf(anchor.start)
+    val bottom = layout.bottomOf(anchor.end - 1, anchor.start)
+    scroll.followTo((top + anchor.share * (bottom - top)).toInt(), animate = false)
 }
 
 // A click, an arrow key, a search or a letter typed: the caret's block comes into the pane if it is

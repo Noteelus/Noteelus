@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
@@ -37,6 +39,10 @@ class ScrollSyncTest {
 
     private val app = EditorTestApp()
 
+    // One view at a time, as on a phone: true the editor alone, false the pane alone, null both.
+    // Each keeps its half of the scene
+    private var shownAlone by mutableStateOf<Boolean?>(null)
+
     // The editor on the left half of the scene, the pane on the right, as the split puts them
     private val screen = TestScene {
         CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(800.dp, 600.dp)) {
@@ -45,7 +51,7 @@ class ScrollSyncTest {
             ScrollSyncEffect(sync)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    EditorScreen(
+                    if (shownAlone != false) EditorScreen(
                         editorUiState = app.editorViewModel.editorUiState,
                         onEditorTextFieldValueChange = app.editorViewModel::onEditorTextFieldValueChange,
                         onKeyShortcutPressed = app.editorViewModel::onKeyShortcutPressed,
@@ -53,7 +59,7 @@ class ScrollSyncTest {
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    CompositionScreen(app.compositionViewModel.compositionUiState, scrollSync = sync)
+                    if (shownAlone != true) CompositionScreen(app.compositionViewModel.compositionUiState, scrollSync = sync)
                 }
             }
         }
@@ -269,6 +275,32 @@ class ScrollSyncTest {
         repeat(3) { letItMove() }
         assertEquals(still, paneText("Fin du texte"))
         assertEquals(lastLine, lineBounds(finLine))
+    }
+
+    @Test
+    fun aViewSwitchedToOpensAtTheBlockTheOtherShowed() = runBlocking {
+        shownAlone = false
+        openTheNote()
+        repeat(20) {
+            val title = paneText("Bloc 10")
+            val delta = if (title == null) 500f else title.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+
+        // The caret stays in the first block: the editor opens where the pane was all the same
+        shownAlone = true
+        app.waitUntil("the editor is shown") { lineBounds(1) != null }
+        letItMove()
+        assertTrue(abs(editorTopLine() - lineOf("# Bloc 10")) <= 1, "the editor opens on line ${editorTopLine()}")
+
+        scrollTheEditorTo(lineOf("# Bloc 7"))
+        shownAlone = false
+        app.waitUntil("the pane is shown") { paneText("Bloc 7") != null }
+        letItMove()
+        assertNearThePaneTop("Bloc 7")
     }
 
     @Test
