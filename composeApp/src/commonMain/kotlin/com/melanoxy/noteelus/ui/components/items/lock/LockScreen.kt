@@ -91,6 +91,8 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
     var isForgotOpen by remember { mutableStateOf(false) }
     var otherAccount by remember { mutableStateOf<String?>(null) }
 
+    val fieldFocus = remember { FocusRequester() }
+
     // The seconds a wrong password still waits, counted down on the screen
     var secondsLeft by remember { mutableStateOf(0L) }
     LaunchedEffect(state.retryAtMillis) {
@@ -113,10 +115,10 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
             password = ""
             isChecking = false
             wasWrong = result !is PasswordCheck.Right
+            // The next try is typed at once, without a click back in the field
+            if (wasWrong) runCatching { fieldFocus.requestFocus() }
         }
     }
-
-    val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         try {
             fieldFocus.requestFocus()
@@ -189,6 +191,10 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
             Button(
                 onClick = { tryToUnlock() },
                 enabled = canTry(),
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = Notee.colors.controlRestBg,
+                    disabledContentColor = Notee.colors.textHint,
+                ),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(CornerShapeInSize),
             ) {

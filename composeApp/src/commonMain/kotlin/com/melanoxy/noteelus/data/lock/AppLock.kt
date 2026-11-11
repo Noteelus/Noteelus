@@ -27,8 +27,9 @@ const val LOCK_KEYCHAIN_SERVICE = "com.melanoxy.noteelus.lock"
 // for the self-test and the tests, so a lock set on the owner's machine never meets them
 const val LOCK_STORE_SWITCH = "noteelus.lock"
 
-// The delays Réglages offers to lock after the app was left, in minutes; 0 never locks
-val LOCK_AWAY_MINUTES = listOf(0, 1, 5, 15, 60)
+// The delays Réglages offers to lock after the app was left, in minutes; 0 never locks. Four, so
+// that each fits its segment in the Mac's narrow left panel
+val LOCK_AWAY_MINUTES = listOf(0, 1, 5, 15)
 
 // The one item of the lock's service: all it keeps, read at once when the app starts
 private const val ITEM = "lock"

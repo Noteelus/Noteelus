@@ -366,7 +366,7 @@
     <string name="lock_password">Password</string>
     <string name="lock_confirm_password">Confirm the password</string>
     <string name="lock_set_password">Set the password</string>
-    <string name="lock_set_password_title">A password for Noteelus</string>
+    <string name="lock_set_password_title">Lock Noteelus</string>
     <string name="lock_set_password_text">It is asked to open the app again once the padlock has locked it.</string>
     <string name="lock_passwords_differ">The two passwords are not the same.</string>
     <string name="lock_no_account_warning">Without a Google account connected, a forgotten password cannot be reset.</string>
@@ -392,13 +392,14 @@
     <string name="lock_settings_away">Lock after being away</string>
     <string name="lock_settings_away_never">Never</string>
     <string name="lock_settings_away_minutes">%1$s min</string>
-    <string name="lock_settings_away_hour">1 h</string>
     <string name="lock_settings_privacy">A privacy lock, not encryption: the notes' files on the disk and on Drive stay readable outside the app.</string>
     <string name="lock_settings_unavailable">This device has no key store to keep a password: the app cannot be locked.</string>
-    <string name="lock_change_title">Change the password</string>
+    <string name="lock_change_title">New password</string>
+    <string name="lock_change_button">Change the password</string>
     <string name="lock_current_password">Current password</string>
     <string name="lock_new_password">New password</string>
     <string name="lock_remove_title">Remove the lock</string>
+    <string name="lock_remove_button">Remove the lock</string>
     <string name="lock_remove_text">The app will open without a password, and the padlock will ask for a new one.</string>
 
     <!-- RÉGLAGES V2: ÉDITEUR -->

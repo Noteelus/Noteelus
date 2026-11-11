@@ -25,6 +25,8 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_change_title
+import noteelus.composeapp.generated.resources.lock_change_button
+import noteelus.composeapp.generated.resources.lock_remove_button
 import noteelus.composeapp.generated.resources.lock_confirm_password
 import noteelus.composeapp.generated.resources.lock_current_password
 import noteelus.composeapp.generated.resources.lock_new_password
@@ -32,7 +34,6 @@ import noteelus.composeapp.generated.resources.lock_remove_text
 import noteelus.composeapp.generated.resources.lock_remove_title
 import noteelus.composeapp.generated.resources.lock_settings_at_launch
 import noteelus.composeapp.generated.resources.lock_settings_away
-import noteelus.composeapp.generated.resources.lock_settings_away_hour
 import noteelus.composeapp.generated.resources.lock_settings_away_minutes
 import noteelus.composeapp.generated.resources.lock_settings_away_never
 import noteelus.composeapp.generated.resources.lock_settings_change
@@ -83,7 +84,6 @@ fun LockSection(appLock: AppLock) {
                         options = LOCK_AWAY_MINUTES.map { minutes ->
                             when (minutes) {
                                 0 -> stringResource(Res.string.lock_settings_away_never)
-                                60 -> stringResource(Res.string.lock_settings_away_hour)
                                 else -> stringResource(Res.string.lock_settings_away_minutes, minutes.toString())
                             }
                         },
@@ -115,7 +115,7 @@ fun LockSection(appLock: AppLock) {
             title = Res.string.lock_change_title,
             text = null,
             labels = listOf(Res.string.lock_current_password, Res.string.lock_new_password, Res.string.lock_confirm_password),
-            confirmText = Res.string.lock_change_title,
+            confirmText = Res.string.lock_change_button,
             lastTwoMustMatch = true,
             onDismiss = { isChanging = false },
             onConfirm = { values ->
@@ -130,7 +130,7 @@ fun LockSection(appLock: AppLock) {
             title = Res.string.lock_remove_title,
             text = Res.string.lock_remove_text,
             labels = listOf(Res.string.lock_current_password),
-            confirmText = Res.string.lock_remove_title,
+            confirmText = Res.string.lock_remove_button,
             lastTwoMustMatch = false,
             onDismiss = { isRemoving = false },
             onConfirm = { values ->

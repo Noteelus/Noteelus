@@ -358,7 +358,7 @@
     <string name="lock_password">Mot de passe</string>
     <string name="lock_confirm_password">Confirmer le mot de passe</string>
     <string name="lock_set_password">Définir le mot de passe</string>
-    <string name="lock_set_password_title">Un mot de passe pour Noteelus</string>
+    <string name="lock_set_password_title">Verrouiller Noteelus</string>
     <string name="lock_set_password_text">Il est demandé pour rouvrir l'app une fois que le cadenas l'a verrouillée.</string>
     <string name="lock_passwords_differ">Les deux mots de passe ne sont pas les mêmes.</string>
     <string name="lock_no_account_warning">Sans compte Google connecté, un mot de passe oublié ne peut pas être réinitialisé.</string>
@@ -384,13 +384,14 @@
     <string name="lock_settings_away">Verrouiller après une absence</string>
     <string name="lock_settings_away_never">Jamais</string>
     <string name="lock_settings_away_minutes">%1$s min</string>
-    <string name="lock_settings_away_hour">1 h</string>
     <string name="lock_settings_privacy">Un verrou de confidentialité, pas un chiffrement : les fichiers des notes sur le disque et sur Drive restent lisibles hors de l'app.</string>
     <string name="lock_settings_unavailable">Cet appareil n'a pas de trousseau pour garder un mot de passe : l'app ne peut pas être verrouillée.</string>
-    <string name="lock_change_title">Changer le mot de passe</string>
+    <string name="lock_change_title">Nouveau mot de passe</string>
+    <string name="lock_change_button">Changer le mot de passe</string>
     <string name="lock_current_password">Mot de passe actuel</string>
     <string name="lock_new_password">Nouveau mot de passe</string>
-    <string name="lock_remove_title">Retirer le verrouillage</string>
+    <string name="lock_remove_title">Retirer le verrou</string>
+    <string name="lock_remove_button">Retirer le verrouillage</string>
     <string name="lock_remove_text">L'app s'ouvrira sans mot de passe, et le cadenas en demandera un nouveau.</string>
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
