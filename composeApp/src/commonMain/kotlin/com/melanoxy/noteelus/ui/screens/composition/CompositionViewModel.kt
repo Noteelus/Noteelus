@@ -101,6 +101,11 @@ import com.melanoxy.noteelus.notee.noteeCellWrite
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
+import com.melanoxy.noteelus.notee.NoteeFieldSettings
+import com.melanoxy.noteelus.notee.noteeFieldSettingsEdits
+import com.melanoxy.noteelus.notee.noteeFieldSettingsOf
+import com.melanoxy.noteelus.notee.noteeFormulasReadingField
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeFieldSettingsUiState
 import com.melanoxy.noteelus.notee.NoteeFormulaProblem
 import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.NoteeNoteValues
@@ -778,7 +783,8 @@ class CompositionViewModel(
 
                     is NoteeBlock.Directive -> directiveItemOf(
                         bufferId = bufferId, key = key, directive = block, raw = raw, block = noteePaneBlockOf(text, block.start, block.end),
-                        isOnTheFirstLine = block.start == noteeFirstLineStart(text), shown = shown, styled = ::styled
+                        isOnTheFirstLine = block.start == noteeFirstLineStart(text), shown = shown, styled = ::styled,
+                        note = text, isTooNew = isTooNew,
                     )
 
                     is NoteeBlock.DirectiveError -> CompositionItem.Error(
@@ -1199,10 +1205,13 @@ class CompositionViewModel(
     // Notee 1 writes inside a line says so
     private fun directiveItemOf(
         bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock, isOnTheFirstLine: Boolean,
-        shown: NoteeShownValues, styled: (String) -> AnnotatedString,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean,
     ): CompositionItem? =
         when (val name = directive.name.substringBefore('-')) {
-            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw, block = block, shown = shown, styled = styled)
+            "var" -> fieldItemOf(
+                bufferId = bufferId, key = key, directive = directive, raw = raw, block = block, shown = shown, styled = styled,
+                note = note, isTooNew = isTooNew,
+            )
             "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
             // ::note-x has levels, which v1 keeps for later: a line as typed
             "note" -> if (isNoteeNoteLink(directive)) noteLinkItemOf(key = key, directive = directive, raw = raw, shown = shown) else CompositionItem.Unknown(key = key, raw = raw)
@@ -1240,7 +1249,7 @@ class CompositionViewModel(
     // that says why, and a hidden field shows nothing
     private fun fieldItemOf(
         bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock,
-        shown: NoteeShownValues, styled: (String) -> AnnotatedString,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean,
     ): CompositionItem? {
         val field = when (val reading = readNoteeField(directive)) {
             is NoteeFieldCard -> return CompositionItem.Error(
@@ -1263,6 +1272,16 @@ class CompositionViewModel(
                 // A computed value shows what it gives, a chip when it gives none
                 value = if (field.value.kind == NoteeValueKind.Computed) shown.of(field.value.text.removePrefix("\${").removeSuffix("}")).text else field.value.text,
                 options = field.options,
+                // Only a field that is for editing, in a note the pane can write into, takes settings
+                settings = if (field.mode != "edit" || isTooNew) null else noteeFieldSettingsOf(raw)?.let { initial ->
+                    NoteeFieldSettingsUiState(
+                        initial = initial,
+                        value = field.value.text,
+                        readers = { noteeFormulasReadingField(note, field.name) },
+                        accepts = { to -> noteeFieldSettingsEdits(raw, to) != null },
+                        onValidate = { to -> writeFieldSettings(bufferId, block, to) },
+                    )
+                },
                 warnings = listOfNotNull(
                     // {nom=Jean Paul} is Jean, then a flag Paul
                     NoteeVariableWarning(
@@ -1290,6 +1309,14 @@ class CompositionViewModel(
             val field = readNoteeField(directive) as? NoteeField ?: return@writeIntoBlock null
             val value = noteeFieldValueOf(line.substring(directive.start, directive.end), typed) ?: return@writeIntoBlock null
             listOf(NoteeEdit(field.value.start, field.value.end, value))
+        }
+    }
+
+    // The settings dialog of a field writes only what differs in its line, in one step of Annuler:
+    // its value stays as it is, and the formulas that read its name are never rewritten
+    private fun writeFieldSettings(bufferId: Long, block: NoteePaneBlock, to: NoteeFieldSettings) {
+        noteEditorSession.writeIntoBlock(bufferId, block) { line ->
+            noteeFieldSettingsEdits(line, to)?.takeIf { it.isNotEmpty() }
         }
     }
 

@@ -450,6 +450,18 @@
     </plurals>
     <!-- The settings panel of a graph in the rendered pane -->
     <string name="composition_field_settings">Réglages du champ</string>
+    <string name="composition_field_settings_apply">Valider</string>
+    <string name="composition_field_settings_name">Nom</string>
+    <string name="composition_field_settings_label">Étiquette</string>
+    <string name="composition_field_settings_type">Type</string>
+    <string name="composition_field_settings_type_str">Texte</string>
+    <string name="composition_field_settings_type_num">Nombre</string>
+    <string name="composition_field_settings_type_int">Nombre entier</string>
+    <string name="composition_field_settings_type_bool">Oui / Non</string>
+    <string name="composition_field_settings_type_choice">Choix</string>
+    <string name="composition_field_settings_value_unfit_hint">La valeur « %1$s » ne convient pas à ce type : elle est gardée telle quelle.</string>
+    <string name="composition_field_settings_choices">Choix</string>
+    <string name="composition_field_settings_add_choice">Ajouter un choix</string>
     <string name="composition_graph_settings">Réglages du graphique</string>
     <string name="composition_graph_type">Type</string>
     <string name="composition_graph_kind_line">Courbe</string>

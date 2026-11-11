@@ -67,6 +67,7 @@ fun NoteeDialogBox(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
+    isConfirmEnabled: Boolean = true,
     additionalContent: (@Composable () -> Unit)?
 ) {
 
@@ -183,6 +184,7 @@ fun NoteeDialogBox(
                     // Confirm Button
                     Button(
                         onClick = { onConfirmation() },
+                        enabled = isConfirmEnabled,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(CornerShapeInSize)
                     ) {
