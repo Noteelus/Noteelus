@@ -65,8 +65,9 @@ private val DriveFile.editedAt: Long
 private val DriveFile.folderState get() = FolderState(name, trashed || appProperties[FOLDER_DELETED] == "1")
 
 // What sync can see of Drive in one listing: the folders of the « Noteelus » folder and the notes
-// in them, by uuid. A note sync made that sits elsewhere (moved by hand on Drive) is left alone on
-// both sides: from there it could only look deleted
+// in them, by uuid. A note whose synced file sits elsewhere (moved by hand on Drive) is left alone
+// on both sides: from there it could only look deleted. A file sync no longer knows, as in an old
+// « Noteelus » folder, counts for nothing, so that the note goes to the new one
 private class DriveTree(rootId: String, files: List<DriveFile>, noteFileIds: Map<String, String>, folderFileIds: Map<String, String>) {
     val folders: Map<String, DriveFile>
     val folderUuidOfFile: Map<String, String>
@@ -80,7 +81,7 @@ private class DriveTree(rootId: String, files: List<DriveFile>, noteFileIds: Map
         folderUuidOfFile = folders.entries.associate { (uuid, file) -> file.id to uuid }
         val noteFiles = files.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
         notes = noteFiles.filter { file -> file.parents.any { it in folderUuidOfFile } }.byUuid(noteFileIds)
-        elsewhere = noteFiles.mapNotNull { it.uuid }.toSet() - notes.keys
+        elsewhere = noteFiles.filter { it.uuid != null && noteFileIds[it.uuid] == it.id }.mapNotNull { it.uuid }.toSet() - notes.keys
     }
 
     fun folderUuidOf(note: DriveFile): String = note.parents.firstNotNullOf { folderUuidOfFile[it] }
@@ -495,8 +496,12 @@ internal class DriveSyncEngine(
     private suspend fun keepDrive(conflict: DriveConflictEntity, local: SyncedNoteRow?) {
         if (local == null) {
             dao.deleteNoteSyncRow(conflict.noteUuid) // gone here: Drive's comes back as a new note
-        } else if (conflict.driveFileId == null) {
+        } else if (conflict.driveFileId == null && conflict.driveMillis == null) {
             dropLocal(local) // Drive's side is a deletion for good
+        } else if (conflict.driveFileId == null) {
+            // Its file went with an old « Noteelus » folder: Drive's text is only in the conflict
+            if (!writeDriveSide(conflict)) return
+            dao.deleteNoteSyncRow(conflict.noteUuid)
         } else {
             dao.upsertNoteSyncRow(
                 NoteSyncEntity(
@@ -508,12 +513,25 @@ internal class DriveSyncEngine(
         dao.deleteConflict(conflict.noteUuid)
     }
 
+    // Drive's side of the conflict into the note, as a download is. false when keys typed since win
+    private suspend fun writeDriveSide(conflict: DriveConflictEntity): Boolean {
+        val folderIds = dao.allFolders().associate { it.uuid to it.id }
+        val target = NoteState(conflict.driveTitle, conflict.driveText, conflict.driveFolderUuid, conflict.driveDeleted)
+        val written = session.holdForDrive {
+            val read = dao.note(conflict.noteUuid) ?: return@holdForDrive false
+            writeNote(read, target, folderIds[target.folderUuid] ?: read.folderId, conflict.driveMillis ?: now())
+        }
+        if (written) dao.restoreFoldersOfLiveNotes(now())
+        return written
+    }
+
     // Both texts in the note, out of the Corbeille, as one step that Annuler takes back. The
     // conflict stays, and sync leaves the note alone while a marker line is left
     private suspend fun mergeByHand(conflict: DriveConflictEntity, local: SyncedNoteRow) {
-        val text = mergeWithMarkers(local.content, conflict.driveText)
         val written = session.holdForDrive {
             val read = dao.note(local.uuid) ?: return@holdForDrive false
+            // From the text as it is now, saved keys included: none is lost to the merge
+            val text = mergeWithMarkers(read.content, conflict.driveText)
             var content = read.content
             if (session.openNoteId == read.id && text != read.content) {
                 if (!session.replaceOpenText(read.id, read.content, text)) return@holdForDrive false

@@ -636,4 +636,149 @@ class DriveSyncTest {
         assertIs<DriveSyncState.Off>(sync.state.value)
         assertTrue(requests.isEmpty())
     }
+
+    // ---- FOUND BY THE REVIEW ----
+
+    // Drive's site trashes a folder with what it holds: the old notes are still listed, and they
+    // must not keep the notes out of the new « Noteelus » folder
+    @Test
+    fun aNoteelusFolderTrashedOnDriveStartsOverAndEveryNoteGoesToTheNewOne() = runBlocking {
+        val (onA, _) = aSyncedNote()
+        val old = drive.root()!!
+        old.explicitlyTrashed = true
+        a.synced()
+        val root = assertNotNull(drive.root())
+        assertTrue(root.id != old.id)
+        val live = drive.noteFiles().filter { !drive.isTrashed(it) }
+        assertEquals(1, live.size)
+        assertEquals(root.id, drive.files.getValue(live.single().parents.single()).parents.single())
+
+        b.synced()
+        assertEquals(listOf("Plan"), b.liveNotes().map { it.title })
+        a.edit(onA, "after the new folder")
+        a.synced()
+        b.synced()
+        assertEquals("after the new folder", b.note("Plan").content)
+        assertTrue(a.conflicts().isEmpty() && b.conflicts().isEmpty())
+    }
+
+    @Test
+    fun aNoteMovedOutOfTheNoteelusFoldersByHandIsLeftAloneOnBothSides() = runBlocking {
+        val (onA, _) = aSyncedNote()
+        val file = drive.noteFile("Plan")
+        file.parents.clear()
+        file.parents += "my-drive"
+        a.edit(onA, "edited on A")
+        a.synced()
+        b.synced()
+        assertEquals(1, drive.noteFiles().size)
+        assertEquals("one\ntwo\nthree", file.content)
+        assertEquals("edited on A", a.note("Plan").content)
+        assertNull(b.note("Plan").deletedAt)
+        assertEquals("one\ntwo\nthree", b.note("Plan").content)
+    }
+
+    // A conflict outlives the « Noteelus » folder: Drive's text is in the conflict, not in a file
+    @Test
+    fun keepingDrivesSideAfterTheNoteelusFolderWentKeepsItsText() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        b.edit(onB, "older, on B")
+        Thread.sleep(5)
+        a.edit(onA, "newer, on A")
+        a.synced()
+        b.synced()
+        drive.deleteForGoodByHand(drive.root()!!)
+        b.synced()
+        val conflict = b.conflicts().single()
+        assertFalse(conflict.driveDeletedForGood)
+
+        b.sync.resolve(conflict, ConflictChoice.MostRecent)
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals("newer, on A", b.note("Plan").content)
+        assertNull(b.note("Plan").deletedAt)
+        assertEquals(listOf("newer, on A"), drive.noteFiles().map { it.content })
+    }
+
+    // Keys typed while a sync waits on Drive, after it read the notes: a download never takes them
+    @Test
+    fun keysTypedWhileASyncWaitsOnDriveWinOverADownload() = runBlocking {
+        val (onA, onB) = aSyncedNote(content = "before")
+        a.edit(onA, "from A")
+        a.synced()
+        b.session.openNote(onB)
+        val bufferId = b.session.editorStateFlow.value.bufferId
+        typeOnceDuringTheDownload(b, drive.noteFile("Plan").id, bufferId, "typed during the sync")
+
+        b.syncNow()
+        assertEquals("typed during the sync", b.session.editorStateFlow.value.textFieldValue.text)
+        assertEquals("typed during the sync", b.note("Plan").content)
+        b.synced()
+        assertEquals("typed during the sync", b.note("Plan").content)
+        assertEquals("from A", drive.noteFile("Plan").content)
+        assertEquals(1, b.conflicts().size)
+    }
+
+    @Test
+    fun keysTypedWhileASyncWaitsOnDriveKeepTheOpenNoteOutOfTheCorbeille() = runBlocking {
+        val (onA, onB) = aSyncedNote(content = "before")
+        a.repository.deleteNote(onA)
+        a.synced()
+        b.session.openNote(onB)
+        val bufferId = b.session.editorStateFlow.value.bufferId
+        var typed = false
+        drive.beforeAnswer = { method, path ->
+            // The listing: the notes are read right after it
+            if (!typed && method == "GET" && path.endsWith("/files")) {
+                typed = true
+                b.session.edit(bufferId) { TextFieldValue("typed during the sync", TextRange(21)) }
+            }
+        }
+
+        b.syncNow()
+        assertEquals(onB, b.session.editorStateFlow.value.noteId)
+        assertEquals("typed during the sync", b.session.editorStateFlow.value.textFieldValue.text)
+        assertNull(b.note("Plan").deletedAt)
+    }
+
+    private fun typeOnceDuringTheDownload(device: SyncDevice, fileId: String, bufferId: Long, text: String) {
+        var typed = false
+        drive.beforeAnswer = { method, path ->
+            if (!typed && method == "GET" && path.endsWith("/files/$fileId")) {
+                typed = true
+                device.session.edit(bufferId) { TextFieldValue(text, TextRange(text.length)) }
+            }
+        }
+    }
+
+    // A folder emptied from the Corbeille on A, a note of it edited on B: the note stays on B
+    @Test
+    fun aNoteEditedInAFolderDeletedForGoodElsewhereStays() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "Kept", "1")
+        a.note(folder, "Other", "2")
+        a.synced()
+        b.synced()
+        a.repository.deleteFolder(folder)
+        a.repository.emptyTrash()
+        a.synced()
+
+        b.edit(b.note("Kept").id, "edited on B")
+        b.synced()
+        assertEquals("edited on B", b.note("Kept").content)
+        assertTrue(b.conflicts().single().driveDeletedForGood)
+        assertEquals(1, b.folders().size)
+    }
+
+    @Test
+    fun syncWritesNothingIntoANoteThatChangedSinceItWasRead() = runBlocking {
+        val folder = a.folder("Work")
+        val id = a.note(folder, "Plan", "read")
+        val read = a.note("Plan")
+        a.edit(id, "edited since")
+        assertEquals(
+            0,
+            a.dao.updateNoteIfUnchanged(id, "Plan", "from Drive", read.folderId, null, 1, read.title, read.content, read.folderId, null),
+        )
+        assertEquals("edited since", a.note("Plan").content)
+    }
 }
