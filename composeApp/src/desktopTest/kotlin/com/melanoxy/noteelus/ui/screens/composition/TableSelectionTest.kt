@@ -17,7 +17,8 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_table_clear
 import noteelus.composeapp.generated.resources.composition_table_fill_down
-import noteelus.composeapp.generated.resources.composition_table_row_insert_above
+import noteelus.composeapp.generated.resources.composition_table_row
+import noteelus.composeapp.generated.resources.composition_table_row_delete
 import noteelus.composeapp.generated.resources.menu_text_copy
 import noteelus.composeapp.generated.resources.menu_text_cut
 import noteelus.composeapp.generated.resources.menu_text_paste
@@ -82,6 +83,14 @@ class TableSelectionTest {
     private suspend fun waitForTheFieldToComeBack(text: String) {
         app.settle()
         app.waitUntil("the anchor's field is back with '$text', the focus shows '${scene.focusedFieldText}'") { scene.focusedFieldText == text }
+    }
+
+    // The menu fades out with the scene's clock, which only moves when a check moves it
+    private suspend fun waitForTheMenuToGo() {
+        app.waitUntil("the menu is gone") {
+            scene.clockMillis += 100
+            scene.popupCount == 0
+        }
     }
 
     private fun isText(label: String) = { node: SemanticsNode ->
@@ -245,16 +254,17 @@ class TableSelectionTest {
         val paste = getString(Res.string.menu_text_paste)
         val fillDown = getString(Res.string.composition_table_fill_down)
         val clear = getString(Res.string.composition_table_clear)
-        val insertAbove = getString(Res.string.composition_table_row_insert_above)
+        // The row's entries are in its « Ligne » sub-menu, after the selection's
+        val row = getString(Res.string.composition_table_row)
         clipboard.text = "z"
         // On the anchor, whose field would offer its own Coller too
         val anchor = scene.textFields.first { it.first == "Musée" }.second
         scene.rightClickAt(anchor.x, anchor.y)
         app.waitUntil("the selection's menu is open") { scene.popupTexts.any { it.first == fillDown } }
         val labels = scene.popupTexts.map { it.first }
-        assertEquals(listOf(copy, cut, paste, fillDown, clear, insertAbove), labels.filter { it in setOf(copy, cut, paste, fillDown, clear, insertAbove) })
+        assertEquals(listOf(copy, cut, paste, fillDown, clear, row), labels.filter { it in setOf(copy, cut, paste, fillDown, clear, row) })
         assertEquals(1, labels.count { it == paste }, "one Coller: $labels")
-        assertTrue(labels.indexOf(clear) < labels.indexOf(insertAbove))
+        assertTrue(labels.indexOf(clear) < labels.indexOf(row))
         scene.clickOn(isText(fillDown))
         app.waitForEditorText("| Quoi | Prix | Double |\n|---|---|---|\n| Musée | 12 | =prix * 2 |\n| Musée | 12 |  |\n| Thé | 1 | 0 |")
     }
@@ -339,5 +349,51 @@ class TableSelectionTest {
         val paragraph = scene.texts.first { it.first.startsWith("Un paragraphe") }.second
         scene.clickAt(paragraph.center.x, paragraph.center.y)
         app.waitUntil("a click on the paragraph ends the selection") { scene.colorAt(inside.x.toInt(), inside.y.toInt()) == before }
+    }
+
+    // A real sequence, where each step must read the table the one before left: a key typed in a
+    // cell, « Ligne » > « Supprimer la ligne » on another row, two cells cleared from the selection's
+    // menu, then two undos. The functions the menus hold on to once read the table of their first
+    // drawing, and the writer refused what they wrote
+    @Test
+    fun aKeyThenARowDeletedThenTwoCellsClearedThenTwoUndos() = runBlocking {
+        openNote(note)
+        scene.clickAt(cell("Musée").center.x, cell("Musée").center.y)
+        waitForField("Musée")
+        scene.typeText("s")
+        val typed = note.replace("| Musée |", "| Musées |")
+        app.waitForEditorText(typed)
+        waitForField("Musées")
+
+        val row = getString(Res.string.composition_table_row)
+        val rowDelete = getString(Res.string.composition_table_row_delete)
+        scene.rightClickAt(cell("Café").center.x, cell("Café").center.y)
+        app.waitUntil("the cell's menu is open") { scene.popupTexts.any { it.first == row } }
+        scene.clickOn(isText(row))
+        app.waitUntil("the row's entries are open") { scene.popupTexts.any { it.first == rowDelete } }
+        scene.clickOn(isText(rowDelete))
+        val deleted = "| Quoi | Prix | Double |\n|---|---|---|\n| Musées | 12 | =prix * 2 |\n| Thé | 1 | 0 |"
+        app.waitForEditorText(deleted)
+        waitForTheMenuToGo()
+
+        selectByDrag("Thé", cell("1").center)
+        val clear = getString(Res.string.composition_table_clear)
+        val anchor = scene.textFields.first { it.first == "Thé" }.second
+        scene.rightClickAt(anchor.x, anchor.y)
+        app.waitUntil("the selection's menu is open") { scene.popupTexts.any { it.first == clear } }
+        scene.clickOn(isText(clear))
+        val cleared = "| Quoi | Prix | Double |\n|---|---|---|\n| Musées | 12 | =prix * 2 |\n|  |  | 0 |"
+        app.waitForEditorText(cleared)
+        waitForTheMenuToGo()
+
+        // Annuler from a cell with the focus
+        scene.clickAt(cell("Musées").center.x, cell("Musées").center.y)
+        app.waitUntil("the cell has the focus, the focus shows '${scene.focusedFieldText}'") { scene.focusedFieldText == "Musées" }
+        scene.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText(deleted)
+        scene.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText(typed)
+        app.settle()
+        assertEquals(typed, app.editorText)
     }
 }
