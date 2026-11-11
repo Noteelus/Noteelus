@@ -85,6 +85,15 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **A Claude agent on the owner's Windows PC** does the Windows checks: its instructions are `docs/WINDOWS-AGENT.md`, its findings come back in `docs/windows-report.md`.
 - The Mac's `makensis` only works with `LC_ALL=en_US.UTF-8`. Packaging the `.pkg` needs a JDK 21 that is not Homebrew's (Corretto 21 is used).
 
+### How Conveyor does it (read on 11 November, not used)
+
+Hydraulic Conveyor builds Windows apps from a Mac the same way this script does: a JDK of the target system is fetched, `jlink` is run on the Mac against that JDK's modules, a native launcher starts the Java runtime, and the icon is written into the `.exe` by Conveyor's own code, with no Windows tool. Its documentation does not describe the code itself. Where it differs:
+
+- It only bundles the Java modules the app needs (found by `jdeps`), where this build bundles all of them. That would take the installer from about 122 MB to about 80 MB. To do once the full build has run on the PC, with the modules `jdeps` cannot see added by hand (`jdk.crypto.ec` and `jdk.crypto.mscapi` for HTTPS, `jdk.localedata`, `jdk.charsets`).
+- It removes from the jars the native libraries of the other systems (here: the Mac and Linux builds of SQLite and JNA, a few MB).
+- It packages as MSIX with its own updater; the owner chose NSIS, which has no automatic update.
+- Its own launcher shows an error box when the app fails at start; jpackage's only says that the Java runtime could not be started.
+
 ## Google Drive, what is already set up
 
 - The Google Cloud project, its consent screen (in production, `drive.file` only) and the three clients were made on 4 November: `docs/design/google-oauth-ids.md`. The research is `docs/design/drive-recherche.md`.
