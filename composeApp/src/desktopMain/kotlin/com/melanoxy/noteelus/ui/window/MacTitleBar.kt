@@ -32,9 +32,16 @@ import org.jetbrains.compose.resources.stringResource
 import java.awt.Cursor
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.services.NoteeManager
 
 // The height of the Mac's title bar, which the window's content now draws under
 val MacTitleBarHeight = 28.dp
+
+// Réglages asked from the Mac's app menu (Cmd+,): nothing opens while the app is locked
+fun requestSettingsUnlessLocked(lock: AppLock?, manager: NoteeManager) {
+    if (lock?.state?.value?.isLocked != true) manager.requestSettings()
+}
 
 fun isMac(): Boolean = System.getProperty("os.name").lowercase().contains("mac")
 
@@ -55,6 +62,9 @@ fun MacTitleBar(
     // Before the padlock and the pin, at the right end: Drive's warning, when there is one
     beforePin: @Composable () -> Unit = {},
     onLock: (() -> Unit)? = null, // null where the app cannot be locked
+    // Locked, the band is outside the lock screen and must offer nothing: no Drive warning, which
+    // opens Réglages, no padlock, no pin. It stays an empty band, so the window does not move
+    isLocked: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().height(MacTitleBarHeight)
@@ -62,6 +72,7 @@ fun MacTitleBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.weight(1f))
+        if (isLocked) return@Row
         beforePin()
         if (onLock != null) {
             TitleBarPadlock(onLock)

@@ -73,6 +73,7 @@ import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.scroller.PaneSources
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
+import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptLazyListState
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
@@ -88,7 +89,7 @@ fun CompositionScreen(
     scrollSync: ScrollSync? = null,
 ) {
 
-    val scrollState = rememberLazyListState()
+    val scrollState = rememberKeptLazyListState("pane")
     val interactionSource = remember { MutableInteractionSource() }
     val scrollbarAlpha = remember { Animatable(0f) }
     var isScrollInProgress by remember { mutableStateOf(false) }

@@ -22,6 +22,8 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import androidx.navigation.compose.rememberNavController
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.ui.components.items.lock.KeptScroll
+import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
 import com.melanoxy.noteelus.ui.components.items.lock.SetPasswordDialog
 import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
@@ -124,7 +126,21 @@ fun App(
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { appLock?.wentAway() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appLock?.cameBack() }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
-        LaunchedEffect(lockState.isLocked) { if (lockState.isLocked) flushOpenNote() }
+        // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
+        // dialog or a message of the note must not be waiting behind it when the password is typed
+        LaunchedEffect(lockState.isLocked) {
+            if (lockState.isLocked) {
+                flushOpenNote()
+                noteeDialogBoxState.value = null
+                snackbarHostState.currentSnackbarData?.dismiss()
+            }
+        }
+        // Where the screens were scrolled, kept above the lock for the same note to come back to.
+        // Set while composing, before the lock takes the screens out
+        val keptScroll = remember { KeptScroll() }
+        keptScroll.isLocking = lockState.isLocked
+        // The screens read what was kept while they compose, before this runs: what is left is stale
+        LaunchedEffect(lockState.isLocked) { if (!lockState.isLocked) keptScroll.clear() }
 
         ObserveAsEvents(
             flow = noteeManager.eventFlow, snackbarHostState
@@ -161,6 +177,7 @@ fun App(
             if (appLock != null && lockState.isLocked) {
                 LockScreen(appLock, Modifier.safeDrawingPadding())
             } else {
+            CompositionLocalProvider(LocalKeptScroll provides keptScroll) {
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,
@@ -223,6 +240,7 @@ fun App(
 
             }
             } // ProvideDriveConflictQueue
+            } // LocalKeptScroll
             } // the lock
 
             if (appLock != null && lockState.isAskingForPassword && !lockState.isLocked) SetPasswordDialog(appLock)
