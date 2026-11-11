@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.Ole32
+import com.sun.jna.platform.win32.WinCrypt
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_error_cannot_show
@@ -360,9 +361,14 @@ private fun keyStore(): String {
 
 // On Windows, a random key kept through the real CryptProtectData and read back through
 // CryptUnprotectData, in a file of its own in a temporary folder that is removed after. The file
-// must hold neither the secret nor its Base64
+// must hold neither the secret nor its Base64. Elsewhere, only the DATA_BLOB the calls take is
+// built, as JNA builds it from the field order the shrunk jar must keep
 private fun windowsDataProtection(): String {
-    if (PlatformUtil.current != Platform.Windows) return "not this system's store"
+    if (PlatformUtil.current != Platform.Windows) {
+        val bytes = UUID.randomUUID().toString().encodeToByteArray()
+        check(WinCrypt.DATA_BLOB(bytes).data.contentEquals(bytes)) { "a DATA_BLOB does not hold its bytes" }
+        return "not this system's store, its DATA_BLOB built"
+    }
     val folder = createTempDirectory("noteelus-dpapi").toFile()
     try {
         val store = WindowsNoteeKeyStore("noteelus-self-test") { folder }

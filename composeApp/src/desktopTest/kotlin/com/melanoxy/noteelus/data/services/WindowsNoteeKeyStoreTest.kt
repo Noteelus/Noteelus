@@ -42,6 +42,7 @@ class WindowsNoteeKeyStoreTest {
         assertTrue(store().save("weather", NoteeKey("api.weather.com", "w")))
         val again = store()
         assertEquals("api.github.com" to "ghp_secret é", again.keyOf("github")?.let { it.host to it.secret })
+        assertEquals("ghp_secret é", again.keyOf("GITHUB")?.secret)
         assertEquals(listOf(NoteeKeyInfo("github", "api.github.com"), NoteeKeyInfo("weather", "api.weather.com")), again.keys())
     }
 
@@ -136,6 +137,35 @@ class WindowsNoteeKeyStoreTest {
         protector.refuses = false
         assertContentEquals(bytes, store.file.readBytes())
         assertEquals("api.github.com" to "old", store.keyOf("github")?.let { it.host to it.secret })
+    }
+
+    // The bytes that held the keys readable are cleared once protected or read, so that no copy of
+    // a secret waits in memory for the collector
+    @Test
+    fun theReadableBytesAreClearedAfterUse() {
+        val given = mutableListOf<ByteArray>()
+        val returned = mutableListOf<ByteArray>()
+        val recording = object : DataProtector {
+            override fun protect(plain: ByteArray) = protector.protect(plain).also { given += plain }
+            override fun unprotect(data: ByteArray) = protector.unprotect(data)?.also { returned += it }
+        }
+        val store = store(protector = recording)
+        assertTrue(store.save("github", NoteeKey("api.github.com", "ghp_secret")))
+        assertEquals("ghp_secret", store.keyOf("github")?.secret)
+        assertTrue(given.isNotEmpty() && returned.isNotEmpty())
+        (given + returned).forEach { bytes -> assertTrue(bytes.all { it == 0.toByte() }) }
+    }
+
+    // The new file is written beside the old one: when that write fails, the old one is untouched
+    @Test
+    fun aWriteThatFailsLeavesTheOldFile() {
+        val store = store()
+        store.save("github", NoteeKey("api.github.com", "old"))
+        val bytes = store.file.readBytes()
+        File(folder, store.file.name + ".new").apply { mkdirs(); File(this, "in the way").writeText("") }
+        assertFalse(store.save("github", NoteeKey("api.github.com", "new")))
+        assertContentEquals(bytes, store.file.readBytes())
+        assertEquals("old", store().keyOf("github")?.secret)
     }
 
     @Test
