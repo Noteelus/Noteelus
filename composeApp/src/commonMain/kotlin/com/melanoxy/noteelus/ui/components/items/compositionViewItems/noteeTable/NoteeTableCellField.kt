@@ -46,7 +46,7 @@ internal enum class NoteeCellMove { Next, Previous, Down }
 internal fun NoteeTableCellField(
     source: String,
     style: TextStyle,
-    onWrite: (String) -> String?,
+    onWrite: (expected: String, text: String) -> NoteeCellWritten,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onMove: (NoteeCellMove) -> Unit,
@@ -55,7 +55,9 @@ internal fun NoteeTableCellField(
     // What the cell shows while it has the focus, ahead of the parse. Null after an undo: it shows the
     // note's text, as it comes back from the parse
     var typed by remember { mutableStateOf<TextFieldValue?>(TextFieldValue(source, TextRange(source.length))) }
-    val atFocus = remember { source }
+    // The text Esc gives back. The note's text once the cell's text changed underneath, so that Esc
+    // never writes the text of another cell into this one
+    var atFocus by remember { mutableStateOf<String?>(source) }
     var isRefused by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -64,14 +66,29 @@ internal fun NoteeTableCellField(
     val latestSource by rememberUpdatedState(source)
     val latestWrite by rememberUpdatedState(onWrite)
     val shownNow = { typed?.text ?: latestSource }
+    // The note's text of the cell that what it shows is typed on: the one at the focus, then the one
+    // it last wrote. Null while it shows the note's text, as after an undo
+    var base by remember { mutableStateOf<String?>(source) }
 
-    fun write(text: String): String? = latestWrite(text).also { isRefused = it == null }
+    // Writes text, and gives what the cell then shows, or null when it shows the note's text again:
+    // the note's cell changed underneath, and what was typed on the old text is not written
+    fun write(text: String, refused: TextFieldValue): TextFieldValue? =
+        when (val result = latestWrite(base ?: latestSource, text)) {
+            is NoteeCellWritten.Written -> {
+                isRefused = false
+                base = result.text
+                if (result.text == refused.text) refused
+                else TextFieldValue(result.text, TextRange(caretIn(result.text, text, refused.selection.end)))
+            }
+            NoteeCellWritten.Refused -> { isRefused = true; base = base ?: latestSource; refused }
+            NoteeCellWritten.Stale -> { isRefused = false; base = null; atFocus = null; null }
+        }
 
     val keys: (KeyEvent) -> Boolean = { event ->
         val isDown = event.type == KeyEventType.KeyDown
         when {
-            event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; isRefused = false; true }
-            event.toShortcut() == KeyShortcut.REDO -> { onRedo(); typed = null; isRefused = false; true }
+            event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; base = null; isRefused = false; true }
+            event.toShortcut() == KeyShortcut.REDO -> { onRedo(); typed = null; base = null; isRefused = false; true }
             // The typed character of these keys too, so that no tab or line end reaches the text
             event.key == Key.Tab || event.utf16CodePoint == '\t'.code -> {
                 if (isDown && event.key == Key.Tab) onMove(if (event.isShiftPressed) NoteeCellMove.Previous else NoteeCellMove.Next)
@@ -83,8 +100,9 @@ internal fun NoteeTableCellField(
             }
             event.key == Key.Escape -> {
                 if (isDown) {
-                    if (shownNow() != atFocus) {
-                        typed = TextFieldValue(write(atFocus) ?: atFocus, TextRange(atFocus.length))
+                    val restored = atFocus ?: latestSource
+                    if (shownNow() != restored) {
+                        typed = write(restored, TextFieldValue(restored, TextRange(restored.length)))
                     } else {
                         onLeave()
                     }
@@ -98,10 +116,11 @@ internal fun NoteeTableCellField(
     BasicTextField(
         value = value,
         onValueChange = { changed ->
-            typed = if (changed.text == shownNow()) changed else {
-                val written = write(changed.text)
-                if (written == null || written == changed.text) changed
-                else TextFieldValue(written, TextRange(caretIn(written, changed.text, changed.selection.end)))
+            if (changed.text == shownNow()) {
+                if (typed == null) base = latestSource
+                typed = changed
+            } else {
+                typed = write(changed.text, changed)
             }
         },
         modifier = Modifier
