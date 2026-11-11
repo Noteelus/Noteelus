@@ -99,7 +99,7 @@ fun noteeSuggestionTriggerAt(text: String, caret: Int): NoteeSuggestionTrigger? 
     // x: and y: of a graph hold formulas
     if (trimmed.length >= 2 && trimmed[0] in "xXyY") {
         val colon = trimmed.indexOfFirst { !it.isNoteeSpace() && it !in "xXyY" }
-        if (colon > 0 && trimmed[colon] == ':' && fence.kind?.startsWith("graph") == true) {
+        if (colon > 0 && trimmed[colon] == ':' && fence.openKind?.startsWith("graph") == true) {
             val formulaAt = line.length - trimmed.length + colon + 1
             return formulaTrigger(NoteeSuggestionPlace.GraphAxis, line.substring(formulaAt), lineStart + formulaAt, lineStart, caret)
         }
@@ -257,12 +257,14 @@ private fun isInCode(line: String, at: Int): Boolean = line.substring(0, at).cou
 
 // The ``` block a line is in, read only when a trigger asks: its kind in small letters, "" for a
 // block that names none, null outside one. An opener with no closer below opens nothing, as the
-// editor colours it
+// editor colours it. openKind is the block being written, closer or not: a graph's x: line is
+// typed before its closing ```
 private class Fences(private val text: String, private val lineStart: Int) {
-    val kind: String? by lazy { kindOfTheBlock() }
+    private var openTicks = 0
+    val openKind: String? by lazy { openKindAbove() }
+    val kind: String? by lazy { openKind?.takeIf { hasACloserBelow() } }
 
-    private fun kindOfTheBlock(): String? {
-        var openTicks = 0
+    private fun openKindAbove(): String? {
         var kind: String? = null
         var at = 0
         while (at < lineStart) {
@@ -277,17 +279,19 @@ private class Fences(private val text: String, private val lineStart: Int) {
             }
             at = end + 1
         }
-        if (openTicks == 0) return null
-        // Is there a closer below
-        at = lineStart
+        return kind
+    }
+
+    private fun hasACloserBelow(): Boolean {
+        var at = lineStart
         while (at <= text.length) {
             val end = text.indexOf('\n', at).let { if (it < 0) text.length else it }
             val ticks = ticksAt(at, end)
-            if (ticks >= openTicks && text.substring(at + ticks, end).isBlank()) return kind
+            if (ticks >= openTicks && text.substring(at + ticks, end).isBlank()) return true
             if (end >= text.length) break
             at = end + 1
         }
-        return null
+        return false
     }
 
     private fun ticksAt(from: Int, to: Int): Int {
@@ -383,10 +387,11 @@ private fun graphPathsOf(names: List<NoteeDefinedName>): List<NoteeSuggestion> =
     }
 }
 
-// ::var with each of its modes, and each mode with each type, as the toolbar writes them, then
+// ::var with each of its modes, each of its types, and each mode with each type, as the toolbar
+// writes them, then
 // ::note. The caret goes in the label
 private fun directiveChoices(): List<NoteeSuggestion> {
-    val fields = listOf("var") + NOTEE_FIELD_MODES.map { "var-$it" } +
+    val fields = listOf("var") + NOTEE_FIELD_MODES.map { "var-$it" } + NOTEE_FIELD_TYPES.map { "var-$it" } +
         NOTEE_FIELD_MODES.flatMap { mode -> NOTEE_FIELD_TYPES.map { "var-$mode-$it" } }
     return fields.map { NoteeSuggestion(it, "$it[]{}", it.length + 1, NoteeSuggestionKind.Directive) } +
         NoteeSuggestion("note", "note[]{}", 5, NoteeSuggestionKind.NoteLink)

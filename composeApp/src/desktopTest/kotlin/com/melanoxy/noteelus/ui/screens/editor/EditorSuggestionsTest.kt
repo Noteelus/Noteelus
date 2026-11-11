@@ -123,6 +123,17 @@ class EditorSuggestionsTest {
     }
 
     @Test
+    fun aClickElsewhereInTheNoteMovesTheCaretAndClosesTheList() = runBlocking {
+        openNote("Reste ")
+        screen.typeText("\${bu")
+        waitForTheList("budget", "bureau")
+        // The second line, at its end
+        screen.clickAt(EDITOR_FIRST_LINE_X + 200f, EDITOR_FIRST_LINE_Y + 17f)
+        app.waitUntil("the caret is on the second line, it is at ${app.selection}") { app.selection.start > "Reste \${bu".length }
+        waitForNoList()
+    }
+
+    @Test
     fun escClosesTheListUntilTheCaretLeavesIt() = runBlocking {
         openNote("Reste ")
         screen.typeText("\${b")

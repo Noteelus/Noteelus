@@ -253,6 +253,15 @@ fun TextFieldWithLineCount(
         }
     }
 
+    // The choices as a menu, at the word being typed, while its line is in sight: scrolled away, the
+    // menu goes with it until it comes back, and its keys go to the note meanwhile
+    val menuWord = suggestions?.takeIf { !it.asChips }?.let { shown ->
+        textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+            ?.getCursorRect(shown.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length))
+            ?.takeIf { it.bottom > scrollState.value && it.top < scrollState.value + scrollState.viewportSize }
+    }
+    val menu = suggestions?.takeIf { menuWord != null }
+
     val takeShortcut: (KeyEvent) -> Boolean = { keyEvent ->
         val shortcut = keyEvent.toShortcut()
         if (shortcut != null) {
@@ -271,7 +280,7 @@ fun TextFieldWithLineCount(
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent { suggestions?.onKey(it) == true || takeShortcut(it) }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) }
     ) {
         Box(
             modifier = Modifier
@@ -399,16 +408,12 @@ fun TextFieldWithLineCount(
                     // The menu of choices opens under the word being typed, or above its line near the
                     // bottom: its anchor is the word's line. It is in the text that scrolls, so that
                     // it follows that line
-                    val layout = textLayoutResultState.value
-                    if (suggestions != null && !suggestions.asChips && layout != null && layout.layoutInput.text.text == textFieldValue.text) {
-                        val word = layout.getCursorRect(suggestions.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length))
-                        Box(
-                            Modifier
-                                .offset { IntOffset((linePadding.toPx() + word.left).roundToInt(), word.top.roundToInt()) }
-                                .size(width = 0.dp, height = with(LocalDensity.current) { word.height.toDp() })
-                        ) {
-                            EditorSuggestionMenu(suggestions)
-                        }
+                    if (menu != null && menuWord != null) Box(
+                        Modifier
+                            .offset { IntOffset((linePadding.toPx() + menuWord.left).roundToInt(), menuWord.top.roundToInt()) }
+                            .size(width = 0.dp, height = with(LocalDensity.current) { menuWord.height.toDp() })
+                    ) {
+                        EditorSuggestionMenu(menu)
                     }
                 }
             }

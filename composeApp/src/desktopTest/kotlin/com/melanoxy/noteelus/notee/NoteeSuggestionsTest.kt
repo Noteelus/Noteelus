@@ -130,7 +130,7 @@ class NoteeSuggestionsTest {
     fun twoColonsAtTheStartOfALineOfferTheDirectives() {
         val all = line("::‸")!!
         assertEquals("var", all.first())
-        assertTrue("var-ro-num" in all && "var-hide" in all && "var-edit-choice" in all)
+        assertTrue("var-ro-num" in all && "var-hide" in all && "var-edit-choice" in all && "var-num" in all)
         assertEquals("note", all.last())
         assertEquals(listOf("var-ro", "var-ro-str", "var-ro-num", "var-ro-int", "var-ro-bool", "var-ro-choice"), line("::var-r‸"))
         val note = at("::no‸", "‸")!!
@@ -187,6 +187,8 @@ class NoteeSuggestionsTest {
             labels("x: ‸", graph),
         )
         assertEquals(listOf("courses.total"), labels("y: courses.t‸", graph))
+        // While the graph is written, before its closing ```
+        assertEquals(listOf("courses.total"), labels("y: courses.t‸", "$noteAlone\n\n```graph-bar Dépenses\n‸"))
         // The same line outside a graph is prose
         assertNull(line("x: cou‸"))
     }
