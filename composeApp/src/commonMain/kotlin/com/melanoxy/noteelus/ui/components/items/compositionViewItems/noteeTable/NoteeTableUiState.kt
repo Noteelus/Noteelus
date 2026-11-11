@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.NoteeCellRect
+import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import org.jetbrains.compose.resources.StringResource
 
@@ -18,6 +19,9 @@ data class NoteeTableUiState(
     val rows: List<List<AnnotatedString>>,
     // What each cell of the rows holds as typed, its formula and its marks in: a cell with the focus shows it
     val sources: List<List<String>> = emptyList(),
+    // The background colour of each cell of the rows, and of each header, null for none
+    val backgrounds: List<List<NoteeColor?>> = emptyList(),
+    val headerBackgrounds: List<NoteeColor?> = emptyList(),
     // Writes what is typed into the cell at row and column, if the cell still holds expected in the
     // note, and says what it did. Null when the table is read-only
     val onCellChange: ((row: Int, column: Int, expected: String, text: String) -> NoteeCellWritten)? = null,
@@ -60,10 +64,11 @@ data class NoteeTableColumnUiState(
     val alignment: NoteeTableAlignment,
 )
 
-// What the pane says under the caption, with what it names
+// What the pane says under the caption, with what it names. A warning dot comes before what it says
 data class NoteeTableWarning(
     val text: StringResource,
     val args: List<String> = emptyList(),
+    val isDot: Boolean = false,
 )
 
 // What a cell's write did: Written with the text the cell then shows, Refused when that text would
@@ -88,7 +93,12 @@ sealed interface NoteeTableAction {
     data class AlignColumn(val column: Int, val alignment: NoteeTableAlignment) : NoteeTableAction
     // The rectangle's writes. The cell said to take the focus is its top left one, given only when
     // something was written
-    data class Paste(val row: Int, val column: Int, val cells: List<List<String>>) : NoteeTableAction
+    // With colours when the cells were copied inside the app: each pasted cell takes its own
+    data class Paste(val row: Int, val column: Int, val cells: List<List<String>>, val colours: List<List<NoteeColor?>>? = null) : NoteeTableAction
     data class FillDown(val rect: NoteeCellRect) : NoteeTableAction
     data class Clear(val rect: NoteeCellRect) : NoteeTableAction
+    // A background colour for the rectangle's cells, a row, or a column with its header; null takes it away
+    data class ColourCells(val rect: NoteeCellRect, val colour: NoteeColor?) : NoteeTableAction
+    data class ColourRow(val row: Int, val colour: NoteeColor?) : NoteeTableAction
+    data class ColourColumn(val column: Int, val colour: NoteeColor?) : NoteeTableAction
 }

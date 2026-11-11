@@ -14,6 +14,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
@@ -33,6 +34,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -62,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.notee.NoteeCellRect
+import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.ui.screens.composition.tint
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.notee.noteeCopiedCells
 import com.melanoxy.noteelus.notee.noteePastedCells
@@ -87,6 +95,20 @@ import org.jetbrains.compose.resources.stringResource
 
 // How wide a column grows at most: past it, the text of its cells goes on over several lines
 private val MaxCellWidth = 240.dp
+
+// The cells last copied from a table of the app: the text put on the clipboard, and the colours of
+// its cells. A paste of that very text gives the cells their colours back; any other text, as one
+// copied from a spreadsheet, keeps the colours of the cells it lands on
+internal object NoteeCopiedCellColours {
+    var text: String? = null
+    var colours: List<List<NoteeColor?>> = emptyList()
+}
+
+// The soft wash of a cell's background colour, under the cell's own text colour: light enough on
+// white for dark text, and deep enough on a dark background to show under light text
+@Composable
+private fun cellTintOf(colour: NoteeColor?): Color? =
+    colour?.tint()?.copy(alpha = if (Notee.colors.isDark) 0.26f else 0.16f)
 
 // The formula reader info kept when a header or the caption takes the focus
 private data class ReaderWarning(
@@ -118,11 +140,13 @@ fun NoteeTable(
     var selection by remember { mutableStateOf<CellSelection?>(null) }
     val onFocusChange by rememberUpdatedState(uiState.onFocusChange)
 
-    // The focus target waiting for the new table state after an action
-    var pendingFocus by remember { mutableStateOf<Pair<Pair<Int, Int>, Pair<List<List<String>>, List<String>>>?>(null) }
+    // The focus target waiting for the new table state after an action, with the state it waits to
+    // change from
+    var pendingFocus by remember { mutableStateOf<Pair<Pair<Int, Int>, List<Any>>?>(null) }
 
-    // When the note's sources change after an action, the targeted cell takes the focus
-    val currentSources = uiState.sources to uiState.headerSources
+    // When the note's cells change after an action, the targeted cell takes the focus. Their colours
+    // count: a colour changes no text, and the cell must still get the focus back
+    val currentSources = sourcesOf(uiState)
     LaunchedEffect(pendingFocus, currentSources) {
         val pending = pendingFocus
         if (pending != null && pending.second != currentSources) {
@@ -183,7 +207,7 @@ fun NoteeTable(
         editing = null
         val targetCell = latest.onAction?.invoke(action)
         if (targetCell != null) {
-            pendingFocus = targetCell to (latest.sources to latest.headerSources)
+            pendingFocus = targetCell to sourcesOf(latest)
         }
     }
 
@@ -224,16 +248,22 @@ fun NoteeTable(
         val written = latest.onAction?.invoke(action) ?: return
         val hadField = editing != null
         editing = null
-        pendingFocus = if (hadField) (after?.anchor ?: written) to (latest.sources to latest.headerSources) else null
+        pendingFocus = if (hadField) (after?.anchor ?: written) to sourcesOf(latest) else null
         selection = after
     }
 
-    // What the selected cells show, as tab-separated lines: their values, never their formulas
+    // What the selected cells show, as tab-separated lines: their values, never their formulas. The
+    // app keeps their colours for a paste of the same text
     fun copy(rect: NoteeCellRect) {
         val shown = (rect.top..rect.bottom).map { row ->
             (rect.left..rect.right).map { column -> latest.rows.getOrNull(row)?.getOrNull(column)?.text.orEmpty() }
         }
-        runCatching { clipboard.setText(AnnotatedString(noteeCopiedCells(shown))) }
+        val text = noteeCopiedCells(shown)
+        NoteeCopiedCellColours.text = text
+        NoteeCopiedCellColours.colours = (rect.top..rect.bottom).map { row ->
+            (rect.left..rect.right).map { column -> latest.backgrounds.getOrNull(row)?.getOrNull(column) }
+        }
+        runCatching { clipboard.setText(AnnotatedString(text)) }
     }
 
     fun paste(at: Pair<Int, Int>, text: String) {
@@ -241,8 +271,11 @@ fun NoteeTable(
         if (cells.isEmpty()) return
         val width = cells.maxOf { it.size }.coerceAtLeast(1)
         val end = at.first + cells.size - 1 to (at.second + width - 1).coerceAtMost(latest.columns.size - 1)
-        writeCells(NoteeTableAction.Paste(at.first, at.second, cells), CellSelection(at, end))
+        val colours = NoteeCopiedCellColours.colours.takeIf { NoteeCopiedCellColours.text == text }
+        writeCells(NoteeTableAction.Paste(at.first, at.second, cells, colours), CellSelection(at, end))
     }
+
+    fun colour(rect: NoteeCellRect, colour: NoteeColor?) = writeCells(NoteeTableAction.ColourCells(rect, colour), selection)
 
     fun clear(rect: NoteeCellRect) = writeCells(NoteeTableAction.Clear(rect), selection)
 
@@ -303,6 +336,16 @@ fun NoteeTable(
     // « + ligne » only shows while the pointer is on the table or one of its cells has the focus
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
+
+    // The grips of rows and columns: the cell the mouse is on, the one grip hovered or with its menu
+    // open (false for a column), and the grid's lines, which place them
+    val lines = remember { GridLines() }
+    val scroll = rememberScrollState()
+    var pointerCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var activeGrip by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    val isTouch = LocalPaneBlocks.current?.isTouch == true
+    val focusedRow = editing?.first?.takeIf { it >= 0 }
+    val focusedColumn = editing?.takeIf { it.first >= NOTEE_HEADER_ROW }?.second
 
     Column(
         modifier = modifier
@@ -367,7 +410,7 @@ fun NoteeTable(
         uiState.warnings.forEach { warning ->
             Text(
                 modifier = Modifier.padding(bottom = MediumPadding),
-                text = stringResource(warning.text, *warning.args.toTypedArray()),
+                text = (if (warning.isDot) "● " else "") + stringResource(warning.text, *warning.args.toTypedArray()),
                 style = NoteeStyle().copy(
                     color = Notee.colors.textFaded,
                     fontSize = SmallTextSize,
@@ -377,6 +420,28 @@ fun NoteeTable(
             )
         }
 
+        // The pointer is followed over the grid and its grips alike, so that the pointer reaching a grip
+        // still is on its row or column and the grip stays shown
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(lines) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            // A finger has no hover: a phone shows the grips of the focused cell
+                            if (event.changes.firstOrNull()?.type != PointerType.Mouse) continue
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    val at = event.changes.first().position
+                                    pointerCell = lines.cellAt(Offset(at.x + scroll.value, at.y))
+                                }
+                                PointerEventType.Exit -> pointerCell = null
+                            }
+                        }
+                    }
+                }
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -391,9 +456,10 @@ fun NoteeTable(
                     }
                 }
                 .focusTarget()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
         ) {
             NoteeTableCells(
+                lines = lines,
                 uiState = uiState,
                 editing = editing,
                 onSelectCell = ::onSelectCell,
@@ -429,9 +495,37 @@ fun NoteeTable(
                         onPaste = { at -> clipboardText()?.let { paste(at, it) } },
                         onFillDown = ::fillDown,
                         onClear = ::clear,
+                        colours = (current.rect.top..current.rect.bottom).flatMap { row ->
+                            (current.rect.left..current.rect.right).map { column -> latest.backgrounds.getOrNull(row)?.getOrNull(column) }
+                        },
+                        onColour = ::colour,
                     )
                 },
             )
+        }
+        if (isInPane) {
+            TableGrips(
+                modifier = Modifier.matchParentSize(),
+                lines = lines,
+                scroll = scroll,
+                rowCount = rowCount,
+                columnCount = columnCount,
+                rowShown = { row -> tableGripIsShown(row, focusedRow, pointerCell?.first, isTouch) },
+                columnShown = { column -> tableGripIsShown(column, focusedColumn, pointerCell?.second, isTouch) },
+                active = activeGrip,
+                onActiveChange = { grip, isActive -> activeGrip = if (isActive) grip else activeGrip?.takeIf { it != grip } },
+                rowEntries = { row ->
+                    tableRowEntries(row, rowCount, List(columnCount) { latest.backgrounds.getOrNull(row)?.getOrNull(it) }, ::onAction)
+                },
+                columnEntries = { column ->
+                    tableHeaderMenuEntries(
+                        column, columnCount,
+                        listOf(latest.headerBackgrounds.getOrNull(column)) + latest.backgrounds.map { it.getOrNull(column) },
+                        ::onAction,
+                    )
+                },
+            )
+        }
         }
 
         // Under the cells, so that the cell being typed in does not move when the warning comes
@@ -465,6 +559,7 @@ fun NoteeTable(
 // the focus, unless the table is read-only
 @Composable
 private fun NoteeTableCells(
+    lines: GridLines,
     uiState: NoteeTableUiState,
     editing: Pair<Int, Int>?,
     onSelectCell: (Pair<Int, Int>) -> Unit,
@@ -482,12 +577,12 @@ private fun NoteeTableCells(
     val columnCount = uiState.columns.size
     val rowCount = uiState.rows.size
     val shape = RoundedCornerShape(CornerShapeInSize)
-    val lines = remember { GridLines() }
     val latestSelection by rememberUpdatedState(selection)
     val latestEditing by rememberUpdatedState(editing)
     // The selection's menu comes above the menu of each row it covers
     val selected = selection?.within(rowCount, columnCount)
     val selectedEntries = selected?.let { selectionEntries(it) }
+    fun columnColours(column: Int) = listOf(uiState.headerBackgrounds.getOrNull(column)) + uiState.backgrounds.map { it.getOrNull(column) }
 
     Layout(
         modifier = Modifier
@@ -512,7 +607,8 @@ private fun NoteeTableCells(
                 TableGridCell(
                     uiState = uiState, row = NOTEE_HEADER_ROW, column = index, text = column.header, isHeader = true,
                     source = uiState.headerSources.getOrNull(index), editing = editing, isInPane = isInPane,
-                    menuKey = "${uiState.menuKey} column $index", entries = { tableHeaderMenuEntries(index, columnCount, onAction) },
+                    menuKey = "${uiState.menuKey} column $index", entries = { tableHeaderMenuEntries(index, columnCount, columnColours(index), onAction) },
+                    background = uiState.headerBackgrounds.getOrNull(index),
                     outer = if (index == 0) rowEnd else Modifier,
                     onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
                 )
@@ -526,14 +622,22 @@ private fun NoteeTableCells(
                         source = uiState.sources.getOrNull(row)?.getOrNull(index), editing = editing, isInPane = isInPane,
                         menuKey = "${uiState.menuKey} row $row cell $index",
                         entries = {
-                            val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, onAction)
-                            if (isSelected && selectedEntries != null) selectedEntries + NoteeMenuEntry.Divider + rowEntries else rowEntries
+                            val rowColours = List(columnCount) { uiState.backgrounds.getOrNull(row)?.getOrNull(it) }
+                            val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, rowColours, columnColours(index), onAction)
+                            // A cell outside the selection has its own « Couleur », as the selection has
+                            val ownEntries = if (isSelected && selectedEntries != null) selectedEntries else listOf(
+                                tableColourEntry(listOf(rowColours[index])) { colour ->
+                                    onAction(NoteeTableAction.ColourCells(NoteeCellRect(row, index, row, index), colour))
+                                }
+                            )
+                            ownEntries + NoteeMenuEntry.Divider + rowEntries
                         },
                         outer = if (index == 0) rowEnd else Modifier,
                         onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
                         onExtend = { rows, columns -> onExtend(row to index, rows, columns) },
                         // The selection's menu has its own Copier and Coller: the anchor's text gives none
                         hasTextMenu = !isSelected || selected?.isOneCell != false,
+                        background = uiState.backgrounds.getOrNull(row)?.getOrNull(index),
                     )
                 }
             }
@@ -580,6 +684,7 @@ private fun TableGridCell(
     editing: Pair<Int, Int>?, isInPane: Boolean, menuKey: String, entries: @Composable () -> List<NoteeMenuEntry>, outer: Modifier,
     onSelectCell: (Pair<Int, Int>) -> Unit, onMoveCell: (Pair<Int, Int>, NoteeCellMove) -> Unit, onLeaveCell: (Pair<Int, Int>) -> Unit,
     onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false }, hasTextMenu: Boolean = true,
+    background: NoteeColor? = null,
 ) {
     val here = row to column
     val onCellChange = uiState.onCellChange
@@ -601,6 +706,7 @@ private fun TableGridCell(
     fun cell(modifier: Modifier) = NoteeTableCell(
         modifier = modifier.then(if (canEdit) Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } } else Modifier),
         text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader, ringShape = ringShape,
+        tint = cellTintOf(background),
         field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
             val ownTextMenus = remember { PaneTextMenus() }
             CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
@@ -625,7 +731,8 @@ private fun TableGridCell(
 }
 
 // One cell: its text as the note writes it, where its column lines it up, or the field that edits it
-// while it has the focus. The cells of the header are bold on a grey background
+// while it has the focus. The cells of the header are bold on a grey background, and a cell's own
+// colour washes over it
 @Composable
 private fun NoteeTableCell(
     modifier: Modifier,
@@ -633,6 +740,7 @@ private fun NoteeTableCell(
     alignment: NoteeTableAlignment,
     isHeader: Boolean,
     ringShape: Shape = RectangleShape,
+    tint: Color? = null,
     field: (@Composable (style: TextStyle, onRefusedChange: (Boolean) -> Unit) -> Unit)? = null,
 ) {
     val (boxAlignment, textAlign) = when (alignment) {
@@ -653,6 +761,7 @@ private fun NoteeTableCell(
     Box(
         modifier = modifier
             .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
+            .then(if (tint != null) Modifier.background(tint) else Modifier)
             .then(if (field != null && isRefused) Modifier.background(Notee.colors.error.copy(alpha = 0.12f)) else Modifier)
             .border(0.5.dp, Notee.colors.borderSoft)
             .then(if (ring != null) Modifier.border(DefaultBorderSize, ring, ringShape) else Modifier)
@@ -666,4 +775,16 @@ private fun NoteeTableCell(
         )
         if (field != null) field(style) { isRefused = it } else NoteeInlineText(text = text, style = style)
     }
+}
+
+// What the cells hold, as typed, and their colours: an action that changed the table changed it
+private fun sourcesOf(table: NoteeTableUiState): List<Any> =
+    listOf(table.sources, table.headerSources, table.backgrounds, table.headerBackgrounds)
+
+// The cell under a point of the grid: its row (-1 is the header) and its column
+private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {
+    val row = rows.indexOfLast { it <= point.y }
+    val column = columns.indexOfLast { it <= point.x }
+    if (row < 0 || row >= rows.size - 1 || column < 0 || column >= columns.size - 1) return null
+    return row - 1 to column
 }

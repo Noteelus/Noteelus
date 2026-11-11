@@ -47,7 +47,7 @@ private fun noteeHeaderWrite(table: String, read: NoteeBlock.Table, column: Int,
     val plain = typed.withLineEndsAsSpaces()
     for (shown in listOf(plain, plain.withEscapedNoteePipes()).distinct()) {
         val text = shown.trimNoteeSpaces()
-        val edits = if (header.text == text) emptyList() else listOf(NoteeEdit(header.start, header.end, text))
+        val edits = if (header.text == text) emptyList() else listOf(contentEditOf(table, header, text))
         if (edits.isEmpty() || headerReadsBack(tableOf(table.withNoteeEdits(edits)), read, column, text)) return NoteeCellWrite(edits, shown)
     }
     return null
@@ -106,17 +106,21 @@ internal fun tableOf(text: String): NoteeBlock.Table? =
 internal fun cellEditsOf(table: String, row: NoteeTableRow, column: Int, text: String): List<NoteeEdit> {
     val cell = row.cells[column]
     if (column < row.writtenCells) {
-        return if (cell.text == text) emptyList() else listOf(NoteeEdit(cell.start, cell.end, text))
+        return if (cell.text == text) emptyList() else listOf(contentEditOf(table, cell, text))
     }
     if (text.isEmpty()) return emptyList()
     val missing = column - row.writtenCells // the empty cells before this one
     // After the last cell its line writes, spaces apart, a | closes the row or nothing does
-    var after = row.cells[row.writtenCells - 1].end
+    var after = row.cells[row.writtenCells - 1].writtenEnd
     while (after < row.end && table[after].isNoteeSpace()) after++
     val isClosed = after < row.end && table[after] == '|'
     val added = if (isClosed) "  |".repeat(missing) + " $text |" else " |" + "  |".repeat(missing) + " $text"
     return listOf(NoteeEdit(row.end, row.end, added))
 }
+
+// The cell's text replaced. A cell with settings keeps them, a space apart from its text
+private fun contentEditOf(table: String, cell: NoteeTableCell, text: String): NoteeEdit =
+    if (cell.settings != null) cellEdit(table, cell, text) else NoteeEdit(cell.start, cell.end, text)
 
 // Whether the table, written, still has its caption, its columns and its rows, every cell as it
 // was but this one, which holds text without the spaces around it

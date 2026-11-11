@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.notee.NoteeCellRect
+import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.commandKeysName
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -200,6 +201,8 @@ internal fun cellSelectionMenuEntries(
     onPaste: (Pair<Int, Int>) -> Unit,
     onFillDown: (NoteeCellRect) -> Unit,
     onClear: (NoteeCellRect) -> Unit,
+    colours: List<NoteeColor?>,
+    onColour: (NoteeCellRect, NoteeColor?) -> Unit,
 ): List<NoteeMenuEntry> {
     val rect = selection.rect
     val clearKeys = if (getPlatform().platformOs == PlatformOs.MAC) "⌫" else stringResource(Res.string.composition_table_clear_keys)
@@ -216,5 +219,6 @@ internal fun cellSelectionMenuEntries(
             isEnabled = rect.bottom > rect.top,
         ) { onFillDown(rect) },
         NoteeMenuEntry.Action(stringResource(Res.string.composition_table_clear), ToolbarIconPack.Eraser, clearKeys) { onClear(rect) },
+        tableColourEntry(colours) { colour -> onColour(rect, colour) },
     )
 }

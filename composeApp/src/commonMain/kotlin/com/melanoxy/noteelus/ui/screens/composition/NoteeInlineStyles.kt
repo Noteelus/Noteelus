@@ -112,8 +112,8 @@ internal fun noteeChipText(text: String): AnnotatedString = buildAnnotatedString
     addChipStyle(0, text.length)
 }
 
-// The tint the toolbar shows for each colour
-private fun NoteeColor.tint() = when (this) {
+// The tint the toolbar shows for each colour, which a cell's background is a soft wash of
+internal fun NoteeColor.tint() = when (this) {
     NoteeColor.Red -> PhoenixRedColor
     NoteeColor.Green -> ForestGreenColor
     NoteeColor.Blue -> ElectricBlueColor
