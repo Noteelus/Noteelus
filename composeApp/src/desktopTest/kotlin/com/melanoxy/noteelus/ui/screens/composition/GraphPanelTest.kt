@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // The settings panel of a graph: each control writes only its part of the fence line, in one step
 // of Annuler, and the graph is drawn again with it. The data under the fence line is never touched
@@ -178,6 +179,43 @@ class GraphPanelTest {
         app.waitForEditorText(note.replace("height=200", "height=330"))
         undo()
         app.waitForEditorText(note)
+    }
+
+    // A drag of the slider's knob writes at each step it passes, and the whole drag is one step of
+    // Annuler: a second drag is a step of its own
+    @Test
+    fun eachDragOfTheSliderIsOneStepOfAnnuler() = runBlocking {
+        openNote(note)
+        val title = scene.texts.first { it.first == "Températures" }.second
+        scene.clickAt(title.center.x, title.center.y + 60f)
+        opens()
+        val slider = scene.boundsOf { SemanticsProperties.ProgressBarRangeInfo in it.config }!!
+        // The knob of 200 sits a sixth of the way along the track, 300 at a third, 400 past a half
+        fun at(fraction: Float) = slider.left + slider.width * fraction
+        scene.drag(at(1f / 6), slider.center.y, at(0.35f), slider.center.y)
+        app.waitUntil("the first drag is written") { !app.editorText.contains("height=200") }
+        val afterFirst = app.editorText
+        scene.drag(at(0.35f), slider.center.y, at(0.6f), slider.center.y)
+        app.waitUntil("the second drag is written") { app.editorText != afterFirst }
+        undo()
+        app.waitForEditorText(afterFirst)
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    // A long press on a graph opens the item's menu alone: the panel waits for a click
+    @Test
+    fun aLongPressOpensTheMenuAndNotThePanel() = runBlocking {
+        openNote(note)
+        val title = scene.texts.first { it.first == "Températures" }.second
+        scene.longPressAt(title.center.x, title.center.y + 60f)
+        app.waitUntil("the item's menu is open") {
+            scene.clockMillis += 500
+            scene.renderFrame()
+            scene.popupTexts.any { it.first == settingsLabel }
+        }
+        assertEquals(1, scene.popupCount)
+        assertTrue(scene.popupTexts.none { it.first == settingsLabel.uppercase() }, "no panel")
     }
 
     @Test
