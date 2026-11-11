@@ -47,7 +47,25 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
+import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
+import com.melanoxy.noteelus.notee.noteeCaptionRange
+import com.melanoxy.noteelus.notee.noteeCaptionText
+import com.melanoxy.noteelus.notee.noteeCaptionWrite
 import com.melanoxy.noteelus.notee.noteeCellText
+import com.melanoxy.noteelus.notee.noteeColumnAligned
+import com.melanoxy.noteelus.notee.noteeColumnDeleted
+import com.melanoxy.noteelus.notee.noteeColumnInserted
+import com.melanoxy.noteelus.notee.noteeColumnMoved
+import com.melanoxy.noteelus.notee.noteeColumnNamesOf
+import com.melanoxy.noteelus.notee.noteeFormulasReadingColumn
+import com.melanoxy.noteelus.notee.noteeFormulasReadingTable
+import com.melanoxy.noteelus.notee.noteeRowAdded
+import com.melanoxy.noteelus.notee.noteeRowAddedIndex
+import com.melanoxy.noteelus.notee.noteeRowDeleted
+import com.melanoxy.noteelus.notee.noteeRowDuplicated
+import com.melanoxy.noteelus.notee.noteeRowInserted
+import com.melanoxy.noteelus.notee.noteeRowMoved
 import com.melanoxy.noteelus.notee.noteeCellWrite
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.notee.NoteeField
@@ -67,7 +85,6 @@ import com.melanoxy.noteelus.notee.noteeFieldValueOf
 import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
-import com.melanoxy.noteelus.notee.noteeColumnNamesOf
 import com.melanoxy.noteelus.notee.noteeShownNumber
 import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.noteeVersionOf
@@ -85,6 +102,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableAction
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
@@ -596,6 +614,12 @@ class CompositionViewModel(
                                 onCellChange = if (isTooNew) null else { row, column, expected, typed ->
                                     writeCell(bufferId, key, lines, block, row, column, expected, typed)
                                 },
+                                onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
+                                menuKey = key,
+                                headerSources = block.columns.map { it.header.text },
+                                captionSource = noteeCaptionText(lines.text),
+                                columnNames = noteeColumnNamesOf(block.columns.map { it.header.text }),
+                                readers = { row, column -> formulasReadingNameOf(text, block, row, column) },
                                 onUndo = { noteEditorSession.undo(bufferId) },
                                 onRedo = { noteEditorSession.redo(bufferId) },
                                 onFocusChange = { hasFocus -> onTableFocusChange(key, lines, hasFocus) },
@@ -891,25 +915,67 @@ class CompositionViewModel(
     // A cell writes only its own range, and only while the note's cell still holds expected, the text
     // the cell showed before this key: a row written above it, or an Annuler, must not get what was
     // typed on another text. The table whose cell has the focus follows what it writes, so that it
-    // keeps its key
+    // keeps its key. The header is row -1 and the Table: line row -2
     private fun writeCell(
         bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
     ): NoteeCellWritten {
-        val cell = table.rows.getOrNull(row)?.cells?.getOrNull(column) ?: return NoteeCellWritten.Stale
+        val isCaption = row == NOTEE_CAPTION_ROW
+        val cell = if (row == NOTEE_HEADER_ROW) table.columns.getOrNull(column)?.header else table.rows.getOrNull(row)?.cells?.getOrNull(column)
+        val owned = if (isCaption) noteeCaptionRange(block.text) else cell?.let { (it.start - block.start) until (it.end - block.start) }
+        if (owned == null) return NoteeCellWritten.Stale
         // Stale unless the change runs on the block as seen: it may not run at all
         var result: NoteeCellWritten = NoteeCellWritten.Stale
-        val written = noteEditorSession.writeIntoBlock(bufferId, block, (cell.start - block.start) until (cell.end - block.start), EditKind.FieldKeys) { lines ->
-            if (noteeCellText(lines, row, column) != expected.trimNoteeSpaces()) {
+        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, EditKind.FieldKeys) { lines ->
+            val now = if (isCaption) noteeCaptionText(lines) else noteeCellText(lines, row, column)
+            if (now != expected.trimNoteeSpaces()) {
                 result = NoteeCellWritten.Stale
                 return@writeIntoBlock null
             }
-            val write = noteeCellWrite(lines, row, column, typed)
+            val write = if (isCaption) noteeCaptionWrite(lines, typed) else noteeCellWrite(lines, row, column, typed)
             result = write?.let { NoteeCellWritten.Written(it.text) } ?: NoteeCellWritten.Refused
             write?.edits
         }
         if (written == null) return if (result is NoteeCellWritten.Written) NoteeCellWritten.Stale else result
         if (pinnedTable?.key == key) pinnedTable = PinnedTable(key, written)
         return result
+    }
+
+    // A row or column action of a table's menus: one step of Annuler, written only if the table is
+    // still what the pane showed. Says which cell takes the focus, if the action puts it somewhere
+    private fun writeTableAction(bufferId: Long, key: String, block: NoteePaneBlock, action: NoteeTableAction): Pair<Int, Int>? {
+        var focus: Pair<Int, Int>? = null
+        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned = null, kind = EditKind.Step) { table ->
+            val edits = when (action) {
+                is NoteeTableAction.InsertRow -> noteeRowInserted(table, action.row, action.below)
+                is NoteeTableAction.DuplicateRow -> noteeRowDuplicated(table, action.row)
+                is NoteeTableAction.DeleteRow -> noteeRowDeleted(table, action.row)
+                is NoteeTableAction.MoveRow -> noteeRowMoved(table, action.row, action.down)
+                NoteeTableAction.AddRow -> noteeRowAdded(table)
+                is NoteeTableAction.InsertColumn -> noteeColumnInserted(table, action.column, action.right)
+                is NoteeTableAction.DeleteColumn -> noteeColumnDeleted(table, action.column)
+                is NoteeTableAction.MoveColumn -> noteeColumnMoved(table, action.column, action.right)
+                is NoteeTableAction.AlignColumn -> noteeColumnAligned(table, action.column, action.alignment)
+            }
+            focus = when (action) {
+                is NoteeTableAction.InsertRow -> (if (action.below) action.row + 1 else action.row) to 0
+                is NoteeTableAction.DuplicateRow -> action.row + 1 to 0
+                NoteeTableAction.AddRow -> noteeRowAddedIndex(table)?.let { it to 0 }
+                is NoteeTableAction.InsertColumn -> NOTEE_HEADER_ROW to (if (action.right) action.column + 1 else action.column)
+                else -> null
+            }
+            edits?.takeIf { it.isNotEmpty() }
+        }
+        if (written == null) return null
+        if (pinnedTable?.key == key) pinnedTable = PinnedTable(key, written)
+        return focus
+    }
+
+    // How many formulas of the note read the name of a header (row -1) or of the Table: line (row -2)
+    private fun formulasReadingNameOf(note: String, table: NoteeBlock.Table, row: Int, column: Int): Int {
+        val tableName = table.caption?.name ?: return 0
+        if (row == NOTEE_CAPTION_ROW) return noteeFormulasReadingTable(note, tableName)
+        val columnName = noteeColumnNamesOf(table.columns.map { it.header.text }).getOrNull(column) ?: return 0
+        return noteeFormulasReadingColumn(note, tableName, columnName)
     }
 
     // While a cell of a table has the focus, that table keeps its key whatever is written above it,
