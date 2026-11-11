@@ -449,6 +449,7 @@
         <item quantity="other">%1$d formules lisent encore %2$s</item>
     </plurals>
     <!-- The settings panel of a graph in the rendered pane -->
+    <string name="composition_field_settings">Réglages du champ</string>
     <string name="composition_graph_settings">Réglages du graphique</string>
     <string name="composition_graph_type">Type</string>
     <string name="composition_graph_kind_line">Courbe</string>

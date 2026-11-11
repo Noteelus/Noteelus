@@ -141,7 +141,7 @@ fun noteeFieldValueOf(line: String, typed: String): String? {
 }
 
 // Between these quotes, with a \ before a \ and before each quote that would close it
-private fun String.quoted(open: Char, close: Char): String {
+internal fun String.quoted(open: Char, close: Char): String {
     val closing = if (open == '«') "»" else "\"“”"
     return buildString {
         append(open)

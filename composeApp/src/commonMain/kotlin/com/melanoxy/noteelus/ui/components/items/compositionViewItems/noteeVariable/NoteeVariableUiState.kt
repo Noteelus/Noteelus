@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.notee.NoteeFieldSettings
 import org.jetbrains.compose.resources.StringResource
 
 data class NoteeVariableUiState (
@@ -15,6 +16,22 @@ data class NoteeVariableUiState (
     val accepts: (String) -> Boolean = { true },
     // The items of a choice, from its options=: picking one writes it
     val options: List<String> = emptyList(),
+    // The settings dialog of the field, null when the pane cannot write them: a field that is not for
+    // editing, a note of a newer version of Notee
+    val settings: NoteeFieldSettingsUiState? = null,
+)
+
+// What the settings dialog of a field shows and does
+data class NoteeFieldSettingsUiState(
+    val initial: NoteeFieldSettings,
+    // The value as the note holds it, which stays as it is whatever the type becomes
+    val value: String,
+    // How many formulas read the field's name, asked when the dialog opens
+    val readers: () -> Int,
+    // Whether the pane can write these settings: a name that does not read, or a label with a lone ], is not
+    val accepts: (NoteeFieldSettings) -> Boolean,
+    // Writes what changed, in one step of Annuler
+    val onValidate: (NoteeFieldSettings) -> Unit,
 )
 
 // What the field says of how it is written, under it: its text and what the text names

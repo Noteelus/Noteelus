@@ -75,3 +75,8 @@ fun noteeFormulasReadingTable(note: String, tableStart: Int): Int {
     val tableName = formulas.tables.firstOrNull { it.start == tableStart }?.caption?.name ?: return 0
     return formulas.places.count { place -> place.names.any { it.name.equals(tableName, ignoreCase = true) } }
 }
+
+// How many formulas read the field of this name, as budget in sum(courses.total) - budget or $budget in
+// a text. Names are compared in any case
+fun noteeFormulasReadingField(note: String, name: String): Int =
+    formulasOf(note).places.count { place -> place.names.any { it.name.equals(name, ignoreCase = true) && it.key == null } }
