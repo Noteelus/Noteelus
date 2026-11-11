@@ -24,6 +24,10 @@ data class ActionBarUiState(
     val explorerContent: @Composable (ActionBarUiState) -> Unit = { }, // need to be implemented in the screen composable with .copy(...)
     // Réglages, which the Mac's left panel shows in the explorer's place while they are open
     val isSettingsOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    // The keys down to a note the explorer is asked to show, from a tab's menu: the panel opens,
+    // the rows open, the note is highlighted, then onNoteRevealed
+    val noteToRevealStateFlow: StateFlow<List<String>?> = MutableStateFlow(null),
+    val onNoteRevealed: () -> Unit = {},
     val onCloseSettings: () -> Unit = {},
     val settingsContent: @Composable () -> Unit = { },
 )

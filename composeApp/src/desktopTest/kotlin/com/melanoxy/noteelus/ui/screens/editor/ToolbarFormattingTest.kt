@@ -329,7 +329,8 @@ class ToolbarFormattingTest {
             val name = getString(label)
             val button = checkNotNull(screen.boundsOf { it.isLabelled(name) })
             screen.hoverAt(button.center.x, button.center.y)
-            val tooltip = "$name (${shortcut.keysName(getPlatform().platformOs)})"
+            // The keys follow the name, muted (docs/design/menus.md)
+            val tooltip = "$name  ${shortcut.keysName(getPlatform().platformOs)}"
             app.waitUntil("the tooltip says '$tooltip'") { screen.texts.any { it.first == tooltip } }
             screen.hoverAt(0f, 0f)
         }

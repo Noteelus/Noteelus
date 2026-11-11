@@ -192,9 +192,14 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
             ),
         )
     }.orEmpty()
-    return listOf(own, moves, listOf(editInEditor)).filter { it.isNotEmpty() }
-        .reduce { above, below -> above + NoteeMenuEntry.Divider + below }
+    // What destroys, as a divider's or a file's Supprimer, comes last, in a group of its own
+    val (destroys, keeps) = own.partition { it is NoteeMenuEntry.Action && it.isDestructive }
+    return groupedMenuEntries(keeps, moves, listOf(editInEditor), destroys)
 }
+
+// Groups of entries, the empty ones left out, a divider between two
+internal fun groupedMenuEntries(vararg groups: List<NoteeMenuEntry>): List<NoteeMenuEntry> =
+    groups.filter { it.isNotEmpty() }.reduceOrNull { above, below -> above + NoteeMenuEntry.Divider + below }.orEmpty()
 
 // What an item's own menu does, by its kind: a title's level, a callout's type, a divider's Supprimer
 @Composable

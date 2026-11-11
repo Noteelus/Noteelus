@@ -1,0 +1,127 @@
+package com.melanoxy.noteelus.ui.components.items.noteeTab
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeColors
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.darkNoteeColors
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_item_new_note
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
+import org.jetbrains.compose.resources.getString
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+// The tab bar's buttons: the « + » after the last tab, a square as high as a tab, lit around the
+// pointer so that the hand does not hide it
+class TabBarButtonsTest {
+
+    private val newNote = runBlocking { getString(Res.string.action_item_new_note) }
+    private val actions = mutableListOf<AdditionalTabAction>()
+
+    private fun scene(themeMode: ThemeMode) = TestScene {
+        NoteeTheme(themeMode = themeMode, darkBackground = DarkBackground.Graphite) {
+            NoteeTabContent(
+                noteeTabUiState = NoteeTabUiState(
+                    tabListStateFlow = MutableStateFlow(listOf("Courses", "Idées").mapIndexed { index, title -> NoteTabStateItem(index, index + 1L, title, index == 0) }),
+                    onTabClick = {},
+                    onAdditionalTabAction = { actions += it },
+                ),
+                withDriveWarning = false,
+            )
+        }
+    }
+
+    private fun isNewNote(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(newNote) == true
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        repeat(100) {
+            if (condition()) return
+            Thread.sleep(30)
+        }
+        error("Timed out waiting until $what")
+    }
+
+    private fun near(a: Color, b: Color) = abs(a.red - b.red) < 0.02f && abs(a.green - b.green) < 0.02f && abs(a.blue - b.blue) < 0.02f
+
+    private fun over(top: Color, under: Color) = Color(
+        red = top.red * top.alpha + under.red * (1 - top.alpha),
+        green = top.green * top.alpha + under.green * (1 - top.alpha),
+        blue = top.blue * top.alpha + under.blue * (1 - top.alpha),
+    )
+
+    private fun checkTheNewNoteButton(themeMode: ThemeMode, colors: NoteeColors) {
+        val scene = scene(themeMode)
+        try {
+            // Nothing is there at rest: the pointer comes past the last tab
+            fun isTab(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Idées" } == true
+            waitFor("the tabs are there") { scene.renderFrame(); scene.boundsOf(::isTab)?.isEmpty == false }
+            assertTrue(scene.boundsOf(::isNewNote) == null, "the « + » waits for the pointer")
+            val lastTab = scene.boundsOf(::isTab)!!
+            val corner = Pair(lastTab.right.toInt() + 8 + 3, lastTab.top.toInt() + 3)
+            assertTrue(near(scene.colorAt(corner.first, corner.second), colors.windowBg), "nothing at rest")
+            scene.hoverAt(lastTab.right + 20f, lastTab.center.y)
+            waitFor("the « + » shows") { scene.renderFrame(); scene.boundsOf(::isNewNote)?.isEmpty == false }
+            val button = scene.boundsOf(::isNewNote)!!
+            assertEquals(NewNoteButtonSize.value, button.width, "a square as high as a tab")
+            assertEquals(NewNoteButtonSize.value, button.height, "a square as high as a tab")
+
+            // Under the pointer the band shows around it, the plus in its middle
+            val lit = over(colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.3f), colors.windowBg)
+            waitFor("the band shows around the pointer") {
+                scene.clockMillis += 100
+                near(scene.colorAt(button.left.toInt() + 3, button.top.toInt() + 3), lit)
+            }
+            val accent = (button.left.toInt()..button.right.toInt()).any { x ->
+                scene.colorAt(x, button.center.y.toInt()).let { it.red - it.blue > 0.25f }
+            }
+            assertTrue(accent, "the plus shows in the accent")
+
+            scene.clickAt(button.center.x, button.center.y)
+            waitFor("a click asks for a new note") { actions == listOf(AdditionalTabAction.OnNewNoteClicked) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    // The two chevrons go to the note of the tab before and after the open one, and say so
+    @Test
+    fun theChevronsGoToThePreviousAndTheNextNote() {
+        val previous = runBlocking { getString(Res.string.tab_bar_previous_note) }
+        val next = runBlocking { getString(Res.string.tab_bar_next_note) }
+        val scene = scene(ThemeMode.Light)
+        try {
+            fun named(words: String) = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(words) == true }
+            waitFor("the chevrons are there") { scene.renderFrame(); scene.boundsOf(named(next))?.isEmpty == false }
+            val left = scene.boundsOf(named(previous))!!
+            val right = scene.boundsOf(named(next))!!
+            assertTrue(left.right <= right.left, "the previous note's chevron comes first")
+            assertEquals(left.height, right.height, "the same size")
+            scene.clickAt(left.center.x, left.center.y)
+            waitFor("a click on ‹ goes to the previous note") { actions == listOf(AdditionalTabAction.OnPreviousNoteClicked) }
+            scene.clickAt(right.center.x, right.center.y)
+            waitFor("a click on › goes to the next note") {
+                actions == listOf(AdditionalTabAction.OnPreviousNoteClicked, AdditionalTabAction.OnNextNoteClicked)
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun theNewNoteButtonInTheLightTheme() = checkTheNewNoteButton(ThemeMode.Light, lightNoteeColors())
+
+    @Test
+    fun theNewNoteButtonInTheDarkTheme() = checkTheNewNoteButton(ThemeMode.Dark, darkNoteeColors(DarkBackground.Graphite))
+}

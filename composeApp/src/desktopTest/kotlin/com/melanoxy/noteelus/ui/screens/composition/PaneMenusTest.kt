@@ -191,13 +191,18 @@ class PaneMenusTest {
         val paragraph = boundsOfText("Un paragraphe simple")
         scene.rightClickAt(paragraph.center.x, paragraph.center.y)
         openMenuLabels(up, down, editInEditor)
-        // The entry carries its pencil, drawn in the accent (coral) left of the label: its thin
-        // strokes are smoothed, so the warm hue is looked for rather than the exact colour. The
-        // menu fades in, so the clock moves while it waits
+        // The entry carries its pencil left of the label, muted at rest and in the accent (coral)
+        // under the pointer (docs/design/menus.md): its thin strokes are smoothed, so the warm hue
+        // is looked for rather than the exact colour. The menu fades in, so the clock moves while
+        // it waits
+        // The fade starts at the first frame that meets the popup: let it, then move past its end
+        repeat(3) { scene.renderFrame(); scene.clockMillis += 2_000 }
         app.waitUntil("Modifier dans l'éditeur has its pencil in the accent") {
             scene.clockMillis += 500
             scene.renderFrame()
             val label = scene.popupTexts.first { it.first == editInEditor }.second
+            scene.hoverAt(label.center.x, label.center.y)
+            scene.renderFrame()
             (label.left.toInt() - 40 until label.left.toInt()).any { x ->
                 (label.top.toInt() - 4 until label.bottom.toInt() + 4).any { y ->
                     scene.colorAt(x, y).let { it.red - it.blue > 0.25f }

@@ -592,4 +592,17 @@
     <string name="editor_suggestion_key_rotation">90, 180, 270</string>
     <string name="editor_suggestion_key_options">the choices</string>
     <string name="editor_suggestion_key_open">shown open</string>
+
+<!-- TAB BAR -->
+    <string name="tab_bar_to_minimal">Switch to minimal</string>
+    <string name="tab_bar_to_advanced">Switch to advanced</string>
+
+<!-- TAB BAR: PREVIOUS AND NEXT NOTE -->
+    <string name="tab_bar_previous_note">Previous note</string>
+    <string name="tab_bar_next_note">Next note</string>
+
+<!-- TAB BAR: A TAB'S MENU -->
+    <string name="tab_menu_add_favourite">Add to favourites</string>
+    <string name="tab_menu_remove_favourite">Remove from favourites</string>
+    <string name="tab_menu_reveal">Show in the explorer</string>
 </resources>

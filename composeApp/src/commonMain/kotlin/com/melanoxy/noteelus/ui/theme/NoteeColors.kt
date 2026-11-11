@@ -52,6 +52,11 @@ data class NoteeColors(
     val scrollThumb: Color, // the explorer's scrollbar (RavenBlack)
     val chartGrid: Color, // a graph's grid (LightGray)
     val chartLabel: Color, // a graph's axis labels (black)
+    // A menu floats over the cards: raised in the dark theme, where the card's colour would hide
+    // it, and edged with a hairline in both (docs/design/menus.md)
+    val menuBg: Color,
+    val menuBorder: Color,
+    val menuLit: Color, // the entry under the pointer or the keys, laid over menuBg
 )
 
 fun accentColorOf(accent: AccentColor): Color = when (accent) {
@@ -109,6 +114,9 @@ fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(
     scrollThumb = RavenBlackColor,
     chartGrid = Color.LightGray,
     chartLabel = Color.Black,
+    menuBg = PureWhiteColor,
+    menuBorder = RavenBlackColor.copy(alpha = 0.12f),
+    menuLit = RavenBlackColor.copy(alpha = 0.06f),
 )
 
 // The owner's three dark backgrounds, from the mockup he approved (2026-11-05)
@@ -174,6 +182,9 @@ fun darkNoteeColors(background: DarkBackground, accent: AccentColor = AccentColo
         scrollThumb = Color(p.hint),
         chartGrid = Color(p.line),
         chartLabel = Color(p.text),
+        menuBg = Color(p.raised),
+        menuBorder = Color(p.line),
+        menuLit = Color.White.copy(alpha = 0.07f),
     )
 }
 

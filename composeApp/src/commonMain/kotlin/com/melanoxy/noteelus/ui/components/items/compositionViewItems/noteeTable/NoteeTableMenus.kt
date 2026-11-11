@@ -179,6 +179,8 @@ internal fun tableHeaderMenuEntries(
         isEnabled = column < columnCount - 1,
         onClick = { onAction(NoteeTableAction.MoveColumn(column, right = true)) },
     ),
+    // How the column looks, in a group of its own as a row's « Couleur »
+    NoteeMenuEntry.Divider,
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_column_align),
         icon = ActionbarIconPack.AlignLeft,

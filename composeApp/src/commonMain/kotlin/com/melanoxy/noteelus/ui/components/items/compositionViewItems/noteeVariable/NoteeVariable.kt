@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -197,18 +197,10 @@ private fun NoteeVariableInput(
                 NoteeDropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     uiState.options.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = option,
-                                    style = NoteeStyle().copy(
-                                        fontSize = MediumTextSize
-                                    )
-                                )
-                            },
+                        NoteeMenuItem(
+                            label = option,
                             onClick = {
                                 expanded = false
                                 uiState.onValueChange(option)

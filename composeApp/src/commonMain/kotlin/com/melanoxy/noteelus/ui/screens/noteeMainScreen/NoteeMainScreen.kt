@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.noteeTab.forNote
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBar
 import com.melanoxy.noteelus.ui.components.items.searchBar.NoteeSearchBarUiState
@@ -244,6 +246,7 @@ fun NoteeMainScreen(
                         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
                         focusRequester = editorFocusRequester,
                         scrollSync = scrollSync,
+                        onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
                     )
                 }
 
@@ -402,6 +405,24 @@ fun ExplorerContent(
 
     // Read by the events below, which are collected once for all
     val currentElements by rememberUpdatedState(displayedElements)
+
+    // Each row from the root down is opened in turn: what a row holds joins the tree once it is
+    // open. A row the filters hide stops the way there. The last row reached is highlighted
+    suspend fun focus(keys: List<String>) {
+        var target: Node<ExplorerElement>? = null
+        for (key in keys) {
+            if (!currentElements.holdsKey(key)) break
+            val node = snapshotFlow { explorerTree.nodes.firstOrNull { it.content.key == key } }.first { it != null }!!
+            explorerTree.expandNode(node)
+            target = node
+        }
+        if (target == null) return
+        explorerTree.clearSelection()
+        explorerTree.selectNode(target)
+        val index = explorerTree.nodes.indexOf(target)
+        if (index >= 0) listState.scrollToItem(index)
+    }
+
     LaunchedEffect(true) {
 
         actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
@@ -409,25 +430,20 @@ fun ExplorerContent(
                 ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
                 ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
-                is ExplorerEvent.FocusElement -> {
-                    // Each row from the root down is opened in turn: what a row holds joins the
-                    // tree once it is open. A row the filters hide stops the way there
-                    var target: Node<ExplorerElement>? = null
-                    for (key in event.keys) {
-                        if (!currentElements.holdsKey(key)) break
-                        val node = snapshotFlow { explorerTree.nodes.firstOrNull { it.content.key == key } }.first { it != null }!!
-                        explorerTree.expandNode(node)
-                        target = node
-                    }
-                    if (target == null) return@collectLatest
-                    explorerTree.clearSelection()
-                    explorerTree.selectNode(target)
-                    val index = explorerTree.nodes.indexOf(target)
-                    if (index >= 0) listState.scrollToItem(index)
-                }
+                is ExplorerEvent.FocusElement -> focus(event.keys)
             }
         }
 
+    }
+
+    // A note a tab's menu asked to show: the explorer may have just opened for it, so its tree
+    // is waited for, a moment at most
+    val noteToReveal by actionBarUiState.noteToRevealStateFlow.collectAsState()
+    LaunchedEffect(noteToReveal) {
+        val keys = noteToReveal ?: return@LaunchedEffect
+        withTimeoutOrNull(2_000) { snapshotFlow { currentElements }.first { it.holdsKey(keys.first()) } }
+        focus(keys)
+        actionBarUiState.onNoteRevealed()
     }
 
     Row(
