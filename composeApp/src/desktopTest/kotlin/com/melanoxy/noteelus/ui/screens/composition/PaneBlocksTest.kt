@@ -280,4 +280,78 @@ class PaneBlocksTest {
         repeat(5) { scene.clockMillis += 100; scene.renderFrame(); app.settle() }
         assertEquals(0, scene.allBoundsOf(isDescribed(handle)).size)
     }
+
+    private suspend fun moveFromItsMenu(text: String, label: String) {
+        val bounds = boundsOfText(text)
+        scene.rightClickAt(bounds.center.x, bounds.center.y)
+        app.waitUntil("the menu of '$text' shows $label, it shows ${scene.menuLabels()}") {
+            scene.clockMillis += 100
+            scene.popupCount == 1 && scene.menuLabels().contains(label)
+        }
+        scene.clickOn(isText(label))
+        app.waitUntil("the menu is closed") { scene.clockMillis += 100; scene.popupCount == 0 }
+    }
+
+    // A block's Monter and Descendre follow its neighbours: the block under the title moved away,
+    // the title's Descendre goes under the block that came there, not under the one that left
+    @Test
+    fun aBlocksMenuMovesFollowItsNewNeighbours() = runBlocking {
+        openNote()
+        moveFromItsMenu("Un paragraphe", down)
+        val once = note.replace("Un paragraphe\n\n- [ ] pain\n\n", "- [ ] pain\n\nUn paragraphe\n\n")
+        app.waitForEditorText(once)
+        app.waitUntil("the pane shows the list above the paragraph") {
+            boundsOfText("pain").top < boundsOfText("Un paragraphe").top
+        }
+        moveFromItsMenu("Courses", down)
+        app.waitForEditorText(once.replace("# Courses\n\n- [ ] pain\n\n", "- [ ] pain\n\n# Courses\n\n"))
+    }
+
+    // The gap under a section's last block shows the section's + after a move made another block
+    // the last one: under the new last block, not under the one that moved up
+    @Test
+    fun theSectionsPlusFollowsItsNewLastBlock() = runBlocking {
+        val mixed = "Avant\n\n:::details[Section]{open}\n\nDedans un\n\n- [ ] dedans\n\n:::\n"
+        val (folder, notes) = app.folder("Folder", "Mixed" to mixed)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(mixed)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "dedans" } }
+        moveFromItsMenu("dedans", up)
+        app.waitForEditorText(mixed.replace("Dedans un\n\n- [ ] dedans\n\n", "- [ ] dedans\n\nDedans un\n\n"))
+        app.waitUntil("the pane shows the list above the paragraph") {
+            boundsOfText("dedans").top < boundsOfText("Dedans un").top
+        }
+        val last = boundsOfText("Dedans un")
+        scene.hoverAt(last.center.x, last.bottom + 4f)
+        app.waitUntil("two + show under 'Dedans un', ${scene.allBoundsOf(isDescribed(plus))} do") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            val pluses = scene.allBoundsOf(isDescribed(plus))
+            pluses.size == 2 && pluses.all { it.center.y > last.bottom }
+        }
+    }
+
+    // The handle and the + fade out as they faded in, instead of going at once
+    @Test
+    fun theHandleAndThePlusFadeOut() = runBlocking {
+        openNote()
+        suspend fun pointerLeavesAndFadesOut(label: String) {
+            repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
+            // Below the last block, where no block is
+            scene.hoverAt(400f, 590f)
+            scene.renderFrame()
+            scene.clockMillis += 60
+            scene.renderFrame()
+            assertEquals(1, scene.allBoundsOf(isDescribed(label)).size, "'$label' is still there in the middle of its fade")
+            app.waitUntil("'$label' is gone") {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                scene.allBoundsOf(isDescribed(label)).isEmpty()
+            }
+        }
+        pointAt("Un paragraphe")
+        pointerLeavesAndFadesOut(handle)
+        pointUnder("Un paragraphe")
+        pointerLeavesAndFadesOut(plus)
+    }
 }

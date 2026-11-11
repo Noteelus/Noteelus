@@ -30,6 +30,8 @@ class PaneFadeTest {
             Box(Modifier.offset(100.dp, 100.dp).size(60.dp, 30.dp).wrapContentSize(unbounded = true).then(modifier)) {
                 Box(Modifier.size(120.dp, 50.dp).shadow(4.dp, CircleShape).background(Color(0xFFFF7A59), CircleShape))
                 Box(Modifier.align(Alignment.Center).size(10.dp).background(Color(0xFF3B82F6)))
+                // Out of the faded box, which Modifier.alpha clips while it is not opaque
+                Box(Modifier.offset(110.dp, 10.dp).size(30.dp).background(Color(0xFF10B981)))
             }
         }
     }
