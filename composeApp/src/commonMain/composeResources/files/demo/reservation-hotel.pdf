@@ -1,0 +1,40 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 493 >>
+stream
+BT 56 760 Td
+/F1 18 Tf (Hotel Alfama - confirmation de r\351servation) Tj 0 -28 Td
+/F1 11 Tf (Exemple de d\351monstration de Noteelus : aucune r\351servation r\351elle.) Tj 0 -21 Td
+/F1 11 Tf () Tj 0 -21 Td
+/F1 11 Tf (Arriv\351e : vendredi 12 mars 2027, \340 partir de 15 h) Tj 0 -21 Td
+/F1 11 Tf (D\351part : lundi 15 mars 2027, avant 11 h) Tj 0 -21 Td
+/F1 11 Tf (Chambre double, 3 nuits, petit d\351jeuner compris) Tj 0 -21 Td
+/F1 11 Tf (Total : 285,00 EUR, payable sur place) Tj 0 -21 Td
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000785 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+882
+%%EOF

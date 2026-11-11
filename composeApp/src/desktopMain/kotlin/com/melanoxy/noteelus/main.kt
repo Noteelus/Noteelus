@@ -52,6 +52,9 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.selftest.SELF_TEST_ARGUMENT
 import com.melanoxy.noteelus.selftest.runSelfTest
+import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
+import com.melanoxy.noteelus.demo.holdTheDataFolder
+import com.melanoxy.noteelus.demo.runDemo
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -61,6 +64,12 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == SELF_TEST_ARGUMENT) {
         exitProcess(runSelfTest(args.getOrNull(1)?.let(::File)))
     }
+    // Noteelus --demo [report]: the demonstration notes in the real notes, with no window
+    if (args.firstOrNull() == DEMO_ARGUMENT) {
+        exitProcess(runDemo(args.getOrNull(1)?.let(::File)))
+    }
+    // Held while the window runs, so that a --demo run can tell the app is open
+    holdTheDataFolder()
 
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()

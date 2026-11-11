@@ -6,6 +6,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.demo.DEMO_FILES
+import com.melanoxy.noteelus.data.demo.DEMO_NOTES
+import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
@@ -101,7 +104,40 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("Drive kept out") { app(); driveKeptOut() },
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
+    // Last: its containers and notes would change what the explorer and the zip checks see
+    Check("demo content") { app().demoContent() },
 )
+
+// The demonstration notes made in the self-test's data, as Réglages makes them: their files read
+// from the shrunk build's resources, their attachments in the data folder, and the reference note
+// drawn whole, with no part the pane cannot show
+private suspend fun SelfTestApp.demoContent(): String {
+    val outcome = DemoContent.create(noteRepository, koin.get())
+    check(outcome is DemoContent.Outcome.Created) { "the demo was not made: $outcome" }
+    val missing = DEMO_FILES.filterNot { File(dataFolder, it.storageName).isFile }
+    check(missing.isEmpty()) { "not in the data folder: ${missing.joinToString { it.resource }}" }
+    // The demo's video, as the note shows it before it plays: this system's player reads it
+    val video = File(dataFolder, DEMO_FILES.single { it.resource.endsWith(".mp4") }.storageName)
+    val poster = checkNotNull(koin.get<VideoPlayer>().posterOf(video.path, 320)) { "no first picture of the demo's video" }
+    check(poster.picture != null && poster.durationMillis in 2_500..3_500) { "the demo's video gives ${poster.width} by ${poster.height}, ${poster.durationMillis} ms" }
+    val reference = DEMO_NOTES.single { it.file == "syntaxe.md" }
+    open(noteRepository.getNotesByUuidsFlow(listOf(reference.uuid)).first().single().id)
+    val items = paneItems("the pane shows « ${reference.title} »") { items -> items.everyItem().any { it is CompositionItem.Graph } }
+    val wrong = items.everyItem().filter { it is CompositionItem.Error || it is CompositionItem.Unknown }
+    check(wrong.isEmpty()) { "the pane shows ${wrong.joinToString { it.kind() }}" }
+    OffScreenScene(800, 9_000) {
+        NoteeTheme { CompositionScreen(compositionUiState = compositionViewModel.compositionUiState) }
+    }.use { scene ->
+        // A graph's title is drawn as a text of its own, as the pane's titles are not
+        val graph = items.everyItem().filterIsInstance<CompositionItem.Graph>().first().uiState.title
+        waitUntil("the pane draws the graph « $graph »", { scene.texts }) { graph in scene.texts }
+        val picture = scene.picture()
+        check(picture.colourCount() > 32) { "the picture is blank" }
+        return "${outcome.containers} containers, ${outcome.folders} folders, ${outcome.notes} notes, ${outcome.files} files, " +
+            "a video of ${poster.width} by ${poster.height}; « ${reference.title} » in ${items.everyItem().size} parts of " +
+            "${items.everyItem().map { it.kind() }.distinct().size} kinds"
+    }
+}
 
 // A lock set on the owner's machine must never block the self-test, and the self-test's must never
 // reach his keychain: the graph's lock keeps its password in memory and starts unlocked. The hash

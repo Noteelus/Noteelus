@@ -125,6 +125,19 @@ import kotlin.math.roundToInt
 import noteelus.composeapp.generated.resources.settings_export_action
 import kotlin.time.Instant
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import com.melanoxy.noteelus.data.demo.DemoContent
+import com.melanoxy.noteelus.utils.NativeText
+import org.jetbrains.compose.resources.getString
+import noteelus.composeapp.generated.resources.settings_demo_notes
+import noteelus.composeapp.generated.resources.settings_demo_notes_action
+import noteelus.composeapp.generated.resources.settings_demo_notes_detail
+import noteelus.composeapp.generated.resources.snackbar_demo_notes_already_there
+import noteelus.composeapp.generated.resources.snackbar_demo_notes_created
+import noteelus.composeapp.generated.resources.snackbar_demo_notes_failed
+import noteelus.composeapp.generated.resources.snackbar_demo_notes_in_trash
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
 import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
@@ -589,6 +602,22 @@ fun SettingsScreen(
                             trailing = { SettingsAction(stringResource(Res.string.settings_export_action)) { sharedComponentViewModel?.exportAllNotes() } },
                         )
                     },
+                    {
+                        // Notes de démonstration: the demo's tree, then its first note opens. Closing
+                        // Réglages meanwhile must not leave half a tree
+                        val createDemoNotes = {
+                            coroutineScope.launch {
+                                val message = withContext(NonCancellable) { createDemoNotes(noteRepository, fileStorageManager) }
+                                noteeManager?.triggerNoteeSnackBar(NativeText.StringText(message))
+                            }
+                            Unit
+                        }
+                        SettingsRow(
+                            label = stringResource(Res.string.settings_demo_notes),
+                            description = stringResource(Res.string.settings_demo_notes_detail),
+                            trailing = { SettingsAction(stringResource(Res.string.settings_demo_notes_action), onClick = createDemoNotes) },
+                        )
+                    },
                 )
 
                 // RACCOURCIS
@@ -737,6 +766,22 @@ private fun TrashedNoteRow(
             SettingsAction(stringResource(Res.string.settings_trash_delete_forever), color = MaterialTheme.colorScheme.error, onClick = onDeleteForever)
         }
     }
+}
+
+// Makes the demo notes and opens « Bienvenue », or says why it added nothing: what the snackbar says
+private suspend fun createDemoNotes(noteRepository: NoteRepository, storage: FileStorageManager): String = try {
+    when (val outcome = DemoContent.create(noteRepository, storage)) {
+        is DemoContent.Outcome.Created -> {
+            noteRepository.noteEditorSession.openNote(outcome.welcomeNoteId)
+            getString(Res.string.snackbar_demo_notes_created, outcome.notes)
+        }
+        is DemoContent.Outcome.AlreadyThere ->
+            getString(if (outcome.inTrash) Res.string.snackbar_demo_notes_in_trash else Res.string.snackbar_demo_notes_already_there)
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    getString(Res.string.snackbar_demo_notes_failed)
 }
 
 private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {

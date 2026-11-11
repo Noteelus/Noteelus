@@ -455,6 +455,13 @@
     <string name="settings_scroll_sync">Synchronised scrolling</string>
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_export_action">Export…</string>
+    <string name="settings_demo_notes">Demo notes</string>
+    <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>
+    <string name="settings_demo_notes_action">Create</string>
+    <string name="snackbar_demo_notes_created">%1$d demo notes created: start with “Bienvenue”</string>
+    <string name="snackbar_demo_notes_already_there">The demo notes are already here</string>
+    <string name="snackbar_demo_notes_in_trash">The demo notes are in the Trash: restore them, or empty the Trash to create them again</string>
+    <string name="snackbar_demo_notes_failed">The demo notes could not be created</string>
 
 <!-- GOOGLE DRIVE -->
     <string name="drive_not_set_up">Drive is not set up in this build</string>

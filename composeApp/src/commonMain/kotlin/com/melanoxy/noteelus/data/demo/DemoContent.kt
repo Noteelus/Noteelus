@@ -1,0 +1,148 @@
+package com.melanoxy.noteelus.data.demo
+
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import noteelus.composeapp.generated.resources.Res
+
+// The notes that show what the app can do, in French: Réglages > Notes de démonstration, and
+// Noteelus --demo on the desktop. Their texts and attachments are files of files/demo, written
+// through the app's own repository. The notes keep the uuids written in their ::note lines, so that
+// they find each other, and so that a second run, here or on a device Drive gave them to, sees them
+// and adds nothing. Containers and folders get new uuids: a row of an earlier demo may still hold
+// the old ones in the Corbeille
+object DemoContent {
+
+    sealed interface Outcome {
+        data class Created(val containers: Int, val folders: Int, val notes: Int, val files: Int, val welcomeNoteId: Long) : Outcome
+
+        // On this device already: nothing was added. inTrash when every one of them is in the Corbeille
+        data class AlreadyThere(val inTrash: Boolean) : Outcome
+    }
+
+    // Two clicks on Créer must not both find the demo missing
+    private val mutex = Mutex()
+
+    suspend fun create(
+        noteRepository: NoteRepository,
+        storage: FileStorageManager,
+        read: suspend (String) -> ByteArray = { Res.readBytes(it) },
+    ): Outcome = mutex.withLock {
+        val there = noteRepository.getNotesByUuidsFlow(DEMO_NOTES.map { it.uuid }).first()
+        if (there.isNotEmpty()) return@withLock Outcome.AlreadyThere(inTrash = there.all { it.deletedAt != null })
+
+        // Everything is read before anything is written: a file missing from the build writes nothing
+        val texts = DEMO_NOTES.associate { it.uuid to read("$DEMO_FOLDER/${it.file}").decodeToString() }
+        val files = DEMO_FILES.map { it to read("$DEMO_FOLDER/${it.resource}") }
+
+        files.forEach { (file, bytes) -> storage.saveFileNamed(file.storageName, bytes) }
+        var welcomeNoteId = 0L
+        suspend fun write(note: DemoNote, place: NotePlace) {
+            val id = noteRepository.createNote(place, note.title, texts.getValue(note.uuid), note.uuid, note.isFavorite)
+            if (note == DEMO_WELCOME) welcomeNoteId = id
+        }
+        DEMO_CONTAINERS.forEach { container ->
+            val containerId = noteRepository.createContainer(container.name, container.color)
+            container.folders.forEach { folder ->
+                val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, containerId = containerId))
+                folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
+            }
+            container.notes.forEach { write(it, NotePlace.Container(containerId)) }
+        }
+        DEMO_ROOT_FOLDERS.forEach { folder ->
+            val folderId = noteRepository.createFolder(FolderEntity(name = folder.name))
+            folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
+        }
+        Outcome.Created(
+            containers = DEMO_CONTAINERS.size,
+            folders = DEMO_CONTAINERS.sumOf { it.folders.size } + DEMO_ROOT_FOLDERS.size,
+            notes = DEMO_NOTES.size,
+            files = DEMO_FILES.size,
+            welcomeNoteId = welcomeNoteId,
+        )
+    }
+}
+
+// ---- THE TREE ----
+
+internal const val DEMO_FOLDER = "files/demo"
+
+// file is the note's text in DEMO_FOLDER; uuid is the one other demo notes link to
+internal data class DemoNote(val file: String, val title: String, val uuid: String, val isFavorite: Boolean = false)
+
+internal data class DemoFolder(val name: String, val notes: List<DemoNote>)
+
+internal data class DemoContainer(val name: String, val color: ContainerColor, val folders: List<DemoFolder>, val notes: List<DemoNote> = emptyList())
+
+// An attachment: its file in DEMO_FOLDER, and the name the notes give it in the app's storage
+internal data class DemoFile(val resource: String, val storageName: String)
+
+internal val DEMO_WELCOME = DemoNote("bienvenue.md", "Bienvenue", "9d589599-f801-4186-9c2a-660621359295", isFavorite = true)
+
+internal val DEMO_CONTAINERS = listOf(
+    DemoContainer(
+        name = "Maison", color = ContainerColor.Coral,
+        folders = listOf(
+            DemoFolder("Cuisine", listOf(
+                DemoNote("tarte-aux-pommes.md", "Tarte aux pommes", "3c0caee1-352f-49a4-9a84-602d3abd64f6"),
+                DemoNote("menu-de-la-semaine.md", "Menu de la semaine", "287061e5-230e-4bff-bea2-07e61bf36cf5"),
+            )),
+            DemoFolder("Lectures", listOf(
+                DemoNote("liste-de-lecture.md", "Liste de lecture", "02b3e3ac-0f09-4ac5-b438-3566fc663d9b"),
+                DemoNote("monte-cristo.md", "Notes sur « Le Comte de Monte-Cristo »", "042ff068-4af2-4364-85aa-ef0882d400e4"),
+            )),
+            DemoFolder("Comptes", listOf(
+                DemoNote("budget-du-mois.md", "Budget du mois", "c436986d-64b8-4c57-91d0-789b124f22ba"),
+            )),
+        ),
+        notes = listOf(DemoNote("idees-en-vrac.md", "Idées en vrac", "06726a0b-80de-4719-89f6-a7a0392305ca")),
+    ),
+    DemoContainer(
+        name = "Voyages", color = ContainerColor.Blue,
+        folders = listOf(
+            DemoFolder("Lisbonne, mars 2027", listOf(
+                DemoNote("lisbonne-programme.md", "Lisbonne : le programme", "5aa42d76-eed1-4a1a-b486-3589d8396fc1", isFavorite = true),
+                DemoNote("lisbonne-valise.md", "La valise", "421f3be8-6db7-4ea1-8da1-b183f9f20180"),
+                DemoNote("lisbonne-budget.md", "Budget du voyage", "86363948-8cea-48f0-9d0b-00a5369324cb"),
+            )),
+        ),
+    ),
+    DemoContainer(
+        name = "Travail", color = ContainerColor.Violet,
+        folders = listOf(
+            DemoFolder("Projet Atlas", listOf(
+                DemoNote("atlas-suivi.md", "Projet Atlas : suivi", "e7f2880a-6950-4820-8328-3d3663528768"),
+                DemoNote("atlas-reunion.md", "Réunion du 10 novembre", "555d2965-36c6-4af9-bfca-b686df505346"),
+                DemoNote("atlas-notes-techniques.md", "Notes techniques", "1c917f11-2fdf-4845-a1a0-c1f5bd83020d"),
+            )),
+        ),
+    ),
+)
+
+// Outside every container: a note is never at the root, so the first notes to read are in a folder
+// of their own
+internal val DEMO_ROOT_FOLDERS = listOf(
+    DemoFolder("Démarrer ici", listOf(
+        DEMO_WELCOME,
+        DemoNote("syntaxe.md", "Syntaxe en un coup d'œil", "4bd29b46-b411-4263-820b-efa55a1beced", isFavorite = true),
+    )),
+)
+
+internal val DEMO_NOTES: List<DemoNote> =
+    DEMO_CONTAINERS.flatMap { container -> container.folders.flatMap { it.notes } + container.notes } +
+        DEMO_ROOT_FOLDERS.flatMap { it.notes }
+
+// Named as the Média button names a file, a uuid and the extension
+internal val DEMO_FILES = listOf(
+    DemoFile("lisbonne.png", "49920eb6-6357-4d78-baa9-cfd32945879a.png"),
+    DemoFile("tarte.png", "93593688-7f1b-45eb-b03d-639ba4ec1cee.png"),
+    DemoFile("tram.png", "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"),
+    DemoFile("minuteur.wav", "b8f9dcfb-1f1a-46f7-b39c-866c07b572a4.wav"),
+    DemoFile("chargement.mp4", "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"),
+    DemoFile("reservation-hotel.pdf", "c14a2b08-3f47-4683-96b3-c897c396430f.pdf"),
+)
