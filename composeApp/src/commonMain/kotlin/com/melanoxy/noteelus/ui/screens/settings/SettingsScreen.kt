@@ -68,6 +68,14 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.ui.components.items.drive.LocalDriveConflictQueue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import noteelus.composeapp.generated.resources.drive_title
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
@@ -192,6 +200,8 @@ fun SettingsScreen(
     fileStorageManager: FileStorageManager = currentKoinScope().get(),
     filePicker: FilePicker = currentKoinScope().get(),
     backupFolder: BackupFolder? = currentKoinScope().getOrNull(),
+    driveAuth: DriveAuth? = currentKoinScope().getOrNull(),
+    driveSync: DriveSync? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -200,6 +210,12 @@ fun SettingsScreen(
 
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
+
+    // Without Drive in the container the section says it is not set up
+    val driveAccount by remember(driveAuth) { driveAuth?.account ?: MutableStateFlow<DriveAccount>(DriveAccount.NotSetUp) }.collectAsState()
+    val driveState by remember(driveSync) { driveSync?.state ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off) }.collectAsState()
+    val driveConflicts by remember(driveSync) { driveSync?.conflicts ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val driveConflictQueue = LocalDriveConflictQueue.current
 
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -285,6 +301,18 @@ fun SettingsScreen(
                         })
                     },
                 )
+
+                // GOOGLE DRIVE
+                SettingsSectionHeader(stringResource(Res.string.drive_title))
+                SettingsCard(*driveSettingsRows(
+                    account = driveAccount,
+                    state = driveState,
+                    conflicts = driveConflicts,
+                    onSignIn = { coroutineScope.launch { driveAuth?.signIn() } },
+                    onSyncNow = { coroutineScope.launch { driveSync?.syncNow() } },
+                    onSignOut = { coroutineScope.launch { driveAuth?.signOut() } },
+                    onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
+                ))
 
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
