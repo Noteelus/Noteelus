@@ -1,0 +1,83 @@
+#!/bin/bash
+# Builds the Windows installer on the Mac, with nothing from a Windows machine:
+#   1. the app's jars, with the Windows build of the drawing library (Gradle);
+#   2. a Windows Java runtime, linked here by jlink from the Windows JDK's modules;
+#   3. Noteelus.exe: the launcher jpackage itself uses, taken out of the Windows JDK;
+#   4. the installer, made by NSIS from tools/installer/noteelus.nsi.
+#
+#   tools/installer/build-windows.sh [output.exe]
+#
+# The Windows JDK (192 MB, Amazon Corretto) is downloaded once into tools/installer/cache.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+version=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.kts)
+out="${1:-dist/Noteelus-$version-windows.exe}"
+cache=tools/installer/cache
+image=composeApp/build/windows/Noteelus
+
+# jlink only links a runtime of its own version: the Mac's JDK and the Windows JDK are the same
+# Corretto release. To move to another release, change the three lines together
+jdk_release=21.0.6.7.1
+jdk_sha256=d67abba221a54dbc29df3c0383bfaf0b8fc7128bf4f0e9898d42fc79610a098d
+mac_jdk="$HOME/Library/Java/JavaVirtualMachines/corretto-21.0.6/Contents/Home"
+
+jdk_zip="$cache/corretto-$jdk_release-windows-x64-jdk.zip"
+win_jdk="$cache/jdk21.0.6_7"
+
+grep -q "Corretto-$jdk_release" "$mac_jdk/release" 2>/dev/null || {
+    echo "Corretto $jdk_release is needed on the Mac, in $mac_jdk"; exit 1; }
+
+mkdir -p "$cache"
+if [ ! -d "$win_jdk/jmods" ]; then
+    [ -f "$jdk_zip" ] || curl -fL --retry 2 -o "$jdk_zip" \
+        "https://corretto.aws/downloads/resources/$jdk_release/amazon-corretto-$jdk_release-windows-x64-jdk.zip"
+    echo "$jdk_sha256  $jdk_zip" | shasum -a 256 -c - || { echo "The Windows JDK is not the expected file"; exit 1; }
+    unzip -q -o "$jdk_zip" -d "$cache"
+fi
+
+./gradlew :composeApp:windowsAppJars
+
+rm -rf "$image"
+mkdir -p "$image/app"
+cp composeApp/build/windows/jars/*.jar "$image/app/"
+
+# java.exe stays in the runtime: with it a start that fails can be run from a terminal to read
+# the error (docs/WINDOWS-AGENT.md)
+"$mac_jdk/bin/jlink" --module-path "$win_jdk/jmods" --add-modules ALL-MODULE-PATH \
+    --strip-debug --no-man-pages --no-header-files --compress zip-6 \
+    --output "$image/runtime" 2>&1 | grep -v "incubator modules" || true
+
+# The launcher reads app\Noteelus.cfg and starts the Java runtime of the folder runtime
+rm -rf "$cache/jpackage"
+"$mac_jdk/bin/jmod" extract --dir "$cache/jpackage" "$win_jdk/jmods/jdk.jpackage.jmod"
+cp "$cache/jpackage/classes/jdk/jpackage/internal/resources/jpackageapplauncherw.exe" "$image/Noteelus.exe"
+cp composeApp/icons/noteelus.ico "$image/Noteelus.ico"
+
+# The drawing library is put next to the jars, as Compose's own packaging does, so that nothing
+# has to be unpacked into the user's folder at the first start
+unzip -q -o "$image"/app/org.jetbrains.skiko.skiko-awt-runtime-windows-x64-*.jar \
+    skiko-windows-x64.dll icudtl.dat -d "$image/app"
+
+{
+    printf '[Application]\r\n'
+    printf 'app.classpath=$APPDIR\\composeApp-desktop.jar\r\n'
+    for jar in "$image"/app/*.jar; do
+        name=$(basename "$jar")
+        [ "$name" = composeApp-desktop.jar ] || printf 'app.classpath=$APPDIR\\%s\r\n' "$name"
+    done
+    printf 'app.mainclass=com.melanoxy.noteelus.MainKt\r\n\r\n'
+    printf '[JavaOptions]\r\n'
+    printf 'java-options=-Djpackage.app-version=%s\r\n' "$version"
+    printf 'java-options=-Dcompose.application.resources.dir=$APPDIR\\resources\r\n'
+    printf 'java-options=-Dcompose.application.configure.swing.globals=true\r\n'
+    printf 'java-options=-Dskiko.library.path=$APPDIR\r\n'
+} > "$image/app/Noteelus.cfg"
+
+mkdir -p "$(dirname "$out")"
+out_abs="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+image_abs="$(cd "$image" && pwd)"
+# The Mac's makensis stops with an error under any locale that is not UTF-8
+LC_ALL=en_US.UTF-8 makensis -V2 "-DAPPDIR=$image_abs" "-DVERSION=$version" "-DOUTFILE=$out_abs" tools/installer/noteelus.nsi
+
+ls -lh "$out"

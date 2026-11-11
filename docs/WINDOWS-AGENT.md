@@ -1,0 +1,58 @@
+# For the Claude agent on the Windows PC
+
+You are on the owner's Windows PC, in a clone of Noteelus. The app is built and released from his Mac; nothing can be run on Windows there. **Your job is to be the hands and eyes on Windows**: install what the Mac built, try it, and write down what you see. Read `docs/BACKLOG.md` first for where the app stands.
+
+## Rules
+
+- **Write your findings in `docs/windows-report.md`**, commit and push to `main` (the only branch; pull with rebase first, never force-push). The Mac agent reads that file. Put the date, the Windows version and the installer's file name at the top of each round.
+- **Do not fix app code on your own** unless the owner asks: the Mac agent builds in batches and a second writer would collide. A fix that only Windows can prove (a path, a DLL, the launcher) is welcome as a small commit, said in the report.
+- The installer is not signed. SmartScreen says "Windows a protégé votre ordinateur": Informations complémentaires, Exécuter quand même. Report the exact wording you get.
+- Never delete `%APPDATA%\Noteelus` without the owner's yes: it holds his notes.
+
+## Where the installer comes from
+
+`dist/Noteelus-<version>-windows.exe` is built on the Mac by `tools/installer/build-windows.sh` and is not in git. The owner brings the file over (USB key, his Drive, a share). If you do not have it, ask him.
+
+It was put together on the Mac from: the app's jars with the Windows drawing library, a Windows Java runtime linked by `jlink` from Corretto 21.0.6 for Windows, the launcher `jpackageapplauncherw.exe` taken out of that JDK and renamed `Noteelus.exe`, and `app\Noteelus.cfg` written by hand. NSIS (`tools/installer/noteelus.nsi`) makes the installer.
+
+**What is already known:** on 11 November a build made *on* Windows (by `gradlew createDistributable`) was installed with this same NSIS script on a clean Windows machine: silent install, start menu shortcut, uninstall entry, the app alive after 25 seconds with its database created, uninstall clean with the notes kept. **What has never run anywhere: the app folder built on the Mac.** That is the first thing to check.
+
+## Round 1: does the Mac-built installer work?
+
+1. Run the installer by a double click. It should show only a progress bar, ask nothing, need no administrator password, then start Noteelus.
+2. Check and report each line:
+   - the app window opens, with the Noteelus icon (a coral and blue hashtag) in the title bar and the taskbar, not Java's cup;
+   - `%LOCALAPPDATA%\Programs\Noteelus` holds `Noteelus.exe`, `app\`, `runtime\`, `Uninstall.exe`;
+   - a Noteelus shortcut is in the start menu and on the desktop, with the right icon;
+   - Noteelus is listed in Paramètres > Applications installées, with its version;
+   - `%APPDATA%\Noteelus\database\notee_database.db` exists.
+3. **If the app does not start:** get the Java error by starting it from a terminal, in PowerShell:
+   `cd "$env:LOCALAPPDATA\Programs\Noteelus"; .\runtime\bin\java.exe "-Dskiko.library.path=$PWD\app" -cp "app\*" com.melanoxy.noteelus.MainKt`
+   and paste what it prints. If that starts the app, the fault is in the launcher or in `app\Noteelus.cfg`; if it does not, it is in the jars or the runtime. Then build the reference folder on this PC and compare:
+   - `.\gradlew.bat :composeApp:createDistributable` (needs a JDK 21 that is not required to be Corretto);
+   - compare `composeApp\build\compose\binaries\main\app\Noteelus\` with `%LOCALAPPDATA%\Programs\Noteelus\`: the list of files at the root and in `app\`, and above all `app\Noteelus.cfg` line by line. Paste both `.cfg` files (without the long `app.classpath` list if it is the same) in the report.
+4. Run the installer a second time while Noteelus is open: it must say that Noteelus is open and offer Réessayer. Close the app, Réessayer: it updates and starts again, the notes still there.
+5. Uninstall from Paramètres. It asks « Garder vos notes et vos réglages sur cet ordinateur ? »:
+   - Oui: the program is gone, `%APPDATA%\Noteelus` is still there;
+   - install again, uninstall, answer Non, then Oui to the second question **only with the owner's yes or on test notes**: `%APPDATA%\Noteelus` is gone;
+   - Non then Non: the notes are kept.
+
+## Round 2: the app itself on Windows
+
+Try each and write what works, what does not, and what looks wrong (a screenshot helps the owner, not the Mac agent: describe it in words too).
+
+- Create a folder and a note; type text with accents (é, œ, ç) and with an AltGr key (@, #, €); undo and redo with Ctrl+Z and Ctrl+Y or Ctrl+Shift+Z.
+- Paste `docs/notee1/final-reference-note.md` into a note: fields, tables with totals, graphs, api boxes and the keys dialog show in the rendered pane.
+- The window: resize it narrow and wide, maximise, move the split between the editor and the pane, a second screen or a 150 % display scale if there is one (blurry text is a finding).
+- The file dialogs: import a `.md`, Télécharger a note, export as JPG and as PDF, the Média button with a picture.
+- A file chip opens its file; the audio player plays a `.wav`.
+- Réglages: language, theme (light, dark, system), accent colour, font size.
+- **Keys of this device** (the api keys dialog): on Windows there is no key store yet (`DesktopNoteeKeyStore` only knows the Mac keychain and `secret-tool`). Report exactly what the dialog says and does.
+- Close the app with the cross, with Alt+F4, and by signing out of Windows while a note has unsaved typing: after a restart the text is there.
+- Start time from the double click to a usable window, and the memory Noteelus.exe uses once a note is open (Task Manager).
+
+## What the Mac agent would like to know back
+
+- The Windows version and whether the machine is x64 or ARM (the build is x64 only).
+- Every error text, word for word.
+- Anything where Windows habits differ from what the app does (a shortcut, a menu, a font).
