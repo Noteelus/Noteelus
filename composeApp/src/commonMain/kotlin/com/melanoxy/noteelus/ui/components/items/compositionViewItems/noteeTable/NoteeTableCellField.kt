@@ -1,11 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +29,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -51,6 +50,7 @@ internal fun NoteeTableCellField(
     onRedo: () -> Unit,
     onMove: (NoteeCellMove) -> Unit,
     onLeave: () -> Unit,
+    onRefusedChange: (Boolean) -> Unit,
 ) {
     // What the cell shows while it has the focus, ahead of the parse. Null after an undo: it shows the
     // note's text, as it comes back from the parse
@@ -127,15 +127,16 @@ internal fun NoteeTableCellField(
             .focusRequester(focusRequester)
             .onFocusChanged { state -> if (state.isFocused) hadFocus = true else if (hadFocus) onLeave() }
             .onInterceptKeyBeforeSoftKeyboard(keys)
-            .onPreviewKeyEvent(keys)
-            // A text that would break the row is not written: the cell says so
-            .then(if (isRefused) Modifier.border(1.dp, Notee.colors.error) else Modifier),
+            .onPreviewKeyEvent(keys),
         textStyle = style,
         singleLine = true,
         cursorBrush = SolidColor(Notee.colors.text),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { onMove(NoteeCellMove.Next) }),
     )
+
+    // A text that would break the row is not written: the cell says so with its ring
+    SideEffect { onRefusedChange(isRefused) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }

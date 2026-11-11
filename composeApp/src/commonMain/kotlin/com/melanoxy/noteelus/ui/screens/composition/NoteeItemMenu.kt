@@ -2,51 +2,58 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.DpOffset
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import org.jetbrains.compose.resources.stringResource
 
-// Holds the item of the rendered pane whose menu is currently open
+// The area of the rendered pane whose menu is open, where the pointer was, and the entries the text
+// under the pointer gave at that moment: a press can clear a selection before the menu is drawn
 internal data class OpenItemMenu(
     val key: String,
     val depth: Int,
     val downUptimeMillis: Long,
     val offset: Offset,
+    val textEntries: List<NoteeMenuEntry> = emptyList(),
 )
 
-// Coordinates open menus across nested containers so only the innermost menu opens
+// Coordinates open menus across nested areas so only the innermost menu opens
 internal class ItemMenuState {
     var openMenu by mutableStateOf<OpenItemMenu?>(null)
         private set
 
-    // Opens a menu unless a deeper item from the same gesture already opened its menu
-    fun requestOpen(key: String, depth: Int, downUptimeMillis: Long, offset: Offset) {
+    // Opens a menu unless a deeper area from the same gesture already opened its menu
+    fun requestOpen(
+        key: String,
+        depth: Int,
+        downUptimeMillis: Long,
+        offset: Offset,
+        textEntries: List<NoteeMenuEntry> = emptyList(),
+    ) {
         val current = openMenu
         if (current != null && current.downUptimeMillis == downUptimeMillis && current.depth > depth) {
             return
         }
-        openMenu = OpenItemMenu(key, depth, downUptimeMillis, offset)
+        openMenu = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries)
     }
 
     // Closes the menu when an entry is selected or dismissed
@@ -55,7 +62,33 @@ internal class ItemMenuState {
     }
 }
 
-// Wraps a rendered pane item in a Box that detects secondary clicks and long presses without consuming events
+// The text menus inside one area of the pane give their entries to the area's menu, so that a right
+// click shows one menu. The desktop's text menu fills it (Copier when text is selected); nothing does
+// on a phone, where the system's selection toolbar stays
+class PaneTextMenus {
+    private val sources = mutableListOf<() -> List<NoteeMenuEntry>>()
+
+    fun add(source: () -> List<NoteeMenuEntry>) {
+        sources += source
+    }
+
+    fun remove(source: () -> List<NoteeMenuEntry>) {
+        sources -= source
+    }
+
+    // The entries of the first text that has something to offer now
+    fun entriesNow(): List<NoteeMenuEntry> =
+        sources.firstNotNullOfOrNull { source -> source().takeIf { it.isNotEmpty() } }.orEmpty()
+}
+
+val LocalPaneTextMenus = staticCompositionLocalOf<PaneTextMenus?> { null }
+
+// The pane's menus and how deep the current area is, for an element that opens a menu of its own
+internal class PaneMenuScope(val menus: ItemMenuState, val depth: Int)
+
+internal val LocalPaneMenuScope = staticCompositionLocalOf<PaneMenuScope?> { null }
+
+// Wraps a rendered pane item: its menu opens on a right click or a long press
 @Composable
 internal fun NoteeItemMenu(
     item: CompositionItem,
@@ -64,50 +97,99 @@ internal fun NoteeItemMenu(
     depth: Int,
     content: @Composable () -> Unit,
 ) {
-    val isOpen = menus.openMenu?.key == item.key
-    val menuOffset = menus.openMenu?.offset ?: Offset.Zero
-    val density = LocalDensity.current
-    // A menu opens under its anchor, which is the whole item: go back up by the item's height so
-    // that it opens at the pointer, also on a tall item
-    var itemHeight by remember { mutableIntStateOf(0) }
-    val dpOffset = remember(menuOffset, itemHeight, density) {
-        with(density) { DpOffset(menuOffset.x.toDp(), (menuOffset.y - itemHeight).toDp()) }
+    PaneMenuBox(
+        menus = menus,
+        key = item.key,
+        depth = depth,
+        entries = paneItemMenuEntries(item, onEditInEditor),
+        modifier = Modifier.fillMaxWidth(),
+        content = content,
+    )
+}
+
+// The entries of an item's menu. A lot that gives an item more to do adds them here, by the item's
+// kind, above Modifier dans l'éditeur, which every item has
+@Composable
+internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String) -> Unit): List<NoteeMenuEntry> {
+    val editInEditor = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_menu_edit_in_editor),
+        icon = ActionbarIconPack.Pencil,
+        onClick = { onEditInEditor(item.key) },
+    )
+    val own = emptyList<NoteeMenuEntry>()
+    return if (own.isEmpty()) listOf(editInEditor) else own + NoteeMenuEntry.Divider + editInEditor
+}
+
+// A part of an item with a menu of its own, as a table's row or a title's level: a right click on it
+// opens its menu and not the item's. The key names it in the whole pane, as "table 0 row 2". Outside
+// the pane's menus, as in an export, it is only its content
+@Composable
+internal fun PaneMenuArea(
+    key: String,
+    entries: List<NoteeMenuEntry>,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val scope = LocalPaneMenuScope.current
+    if (scope == null) {
+        Box(modifier) { content() }
+    } else {
+        PaneMenuBox(scope.menus, key, scope.depth + 1, entries, modifier, content)
     }
+}
+
+// What the last open menu showed: the menu fades out with its entries, where it was
+private class LastMenu(var value: OpenItemMenu? = null)
+
+@Composable
+private fun PaneMenuBox(
+    menus: ItemMenuState,
+    key: String,
+    depth: Int,
+    entries: List<NoteeMenuEntry>,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val textMenus = remember { PaneTextMenus() }
+    val scope = remember(menus, depth) { PaneMenuScope(menus, depth) }
+    val open = menus.openMenu?.takeIf { it.key == key }
+    val last = remember { LastMenu() }
+    if (open != null) last.value = open
+    val shown = open ?: last.value
+    val textEntries = shown?.textEntries.orEmpty()
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onSizeChanged { itemHeight = it.height }
-            .pointerInput(item.key) {
+        modifier = modifier
+            .pointerInput(key) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type != PointerEventType.Press) continue
                         val down = event.changes.firstOrNull { it.pressed } ?: continue
-                        if (event.buttons.isSecondaryPressed || staysDownAndStill(down)) {
-                            menus.requestOpen(item.key, depth, down.uptimeMillis, down.position)
+                        if (event.buttons.isSecondaryPressed) {
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow())
+                            // The text inside opens no menu of its own: this one holds its entries
+                            event.changes.forEach { it.consume() }
+                        } else if (staysDownAndStill(down)) {
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow())
                         }
                     }
                 }
             }
     ) {
-        content()
-
-        DropdownMenu(
-            expanded = isOpen,
-            onDismissRequest = { menus.close() },
-            offset = dpOffset,
+        CompositionLocalProvider(
+            LocalPaneTextMenus provides textMenus,
+            LocalPaneMenuScope provides scope,
         ) {
-            DropdownMenuItem(
-                text = {
-                    Text(text = stringResource(Res.string.composition_menu_edit_in_editor))
-                },
-                onClick = {
-                    menus.close()
-                    onEditInEditor(item.key)
-                }
-            )
+            content()
         }
+
+        NoteeMenu(
+            expanded = open != null,
+            onDismissRequest = { menus.close() },
+            entries = if (textEntries.isEmpty()) entries else textEntries + NoteeMenuEntry.Divider + entries,
+            at = shown?.offset ?: Offset.Zero,
+        )
     }
 }
 
