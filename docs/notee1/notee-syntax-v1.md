@@ -123,7 +123,7 @@ C1 to C19 come from the merged draft. C20 to C30 are new, from the second attack
 | C10 | `-> ` at a line start | `->` with a space or the line edge on both sides, anywhere | arrows mid-sentence are common; `a->b` stays code-like |
 | C11 | (none) | `> [!tip]` callouts: note, tip, important, warning, caution | GitHub and Obsidian write them so; about 2 h, optional in v1 |
 | C12 | (none) | `:::details[Titre]` … `:::`, a collapsible section; open or closed is device state | the toolbar's collapsed-section button; about 1 day (M2) |
-| C13 | images only | `![légende](nom.ext)` embeds a picture, an audio player or a file chip by extension | FileType.fromExtension already sorts by extension; M6 widens it (4.14) |
+| C13 | images only | `![légende](nom.ext)` embeds a picture, an audio player, a video player or a file chip by extension | FileType.fromExtension already sorts by extension; M6 widens it (4.14) |
 | C14 | (none) | `::notee{v=N}` on the first line; an older app turns its write-backs off | Mac and phone may run different versions |
 | C15 | (none) | `"`, `“` and `”` all open and close one kind of string; `«…»` is another; `—-` is a divider | iOS smart punctuation, which may also type `”` to open |
 | C16 | names exact | **every name ignores case**: values, columns, directive names and levels, fence words, callout types, `Table:`, functions, `true`/`false` and keywords. Accents still count. JSON keys stay exact. | iOS capitalises the first word; one rule for everything |
@@ -329,7 +329,7 @@ ref      = "$" name { "." name | "[" digit {digit} "]" }   (* "." continues only
 idir     = ":" dname label [ attrs ]                        (* the label is required inline *)
 label    = "[" inline "]"        (* same line; balanced [ ] inside; \] escapes; nothing between the name and "[" *)
 attrs    = "{" ws* [ attr { ws+ attr } ] ws* "}"           (* same line; nothing between "]" and "{" inline *)
-image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); the attrs are kept and ignored in v1 *)
+image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); a picture reads w, align, crop and rot in its attrs, a video w and align, a sound or a file keeps them and ignores them *)
 link     = "[" inline "](" dest ")" [ attrs ]               (* no link inside a link; attrs kept and ignored in v1 *)
 dest     = no whitespace, parentheses balanced: a storage name, https://…, mailto:…, later note:<uuid>
 autolink = ( "https://" | "http://" ) { non-ws, not "<" }  (* not right after a letter or digit *)
@@ -381,7 +381,7 @@ bchar  = any character except ws, " “ ” « » { } `
 - **This list is frozen forever.** `2026-11-03`, `10:30` and `20%` are text in v1 and stay text in every later version. A date field needs `-date`.
 
 **Backslashes and characters:**
-- In the braces of a line directive, a fence line or a caption, a `\` outside strings is a plain character: `{d=D:\}` and `{d=C:\Users\Moi}` work. Inline attributes, none defined in v1, follow the inline escape rule.
+- In the braces of a line directive, a fence line or a caption, a `\` outside strings is a plain character: `{d=D:\}` and `{d=C:\Users\Moi}` work. Inline attributes follow the inline escape rule; the only ones defined in v1 are a picture's and a video's (4.14), whose values never hold a `\`.
 - `'`, `=` (after the first character), `<`, `>`, `:`, `/`, `?`, `&` and `%` are ordinary characters in a bare value: `{lieu=l'école}` and `{url=https://ex.com/?id=3}` work (checked, F5 and final.out).
 
 **Malformed or extra:**
@@ -685,12 +685,37 @@ header    = hname ":" ws* hvalue                     hname = aletter { aletter |
 - **By extension**, in any case:
   - jpg, jpeg, png, heic, webp and gif show a picture;
   - mp3, wav, m4a and aac show an audio player;
+  - mp4, m4v, mov, webm, mkv and avi show a video player;
   - anything else shows a file chip that opens the file.
-- **In the code.** FileType.fromExtension (TagCode.kt:93-97 at 1d3863c) knows jpg, jpeg and png (a picture) and mp3 and wav (audio), compared exactly. M6 adds heic, webp, gif, m4a and aac, and makes it ignore case. It moves to a file of its own when TagCode.kt is deleted in M1.
+- **In the code.** FileType.fromExtension (TagCode.kt:93-97 at 1d3863c) knows jpg, jpeg and png (a picture) and mp3 and wav (audio), compared exactly. M6 adds heic, webp, gif, m4a and aac, and makes it ignore case; the video lot adds the six of a video (docs/design/video.md). It moves to a file of its own when TagCode.kt is deleted in M1.
 - Consecutive picture-only lines form one gallery (4.2).
 - A file not yet on this device shows « fichier absent de cet appareil » with the alt text.
 - An `https://` image shows as a link in v1, because Coil's network module was removed (31de040).
-- A `{…}` right after an image or a link (`{width=50%}`) is parsed, kept and ignored in v1, with a warning dot. That reserves it for later without changing a note written in v1.
+- A `{…}` right after a link, a sound or a file is parsed, kept and ignored in v1, with a warning dot. That reserves it for later without changing a note written in v1.
+
+**A picture's size, alignment, crop and rotation.** The `{…}` right after a picture says how it shows. The stored file is never changed: another device shows the same, because it is in the text.
+
+```
+![Reçu](a7e2….jpg){w=60% align=center crop=10,5,80,90 rot=90}
+```
+
+- `w`: the width, in percent of the pane's width, 5 to 100, as `60%`, `62.5%` or `60`. A percentage, not pixels, so that the same note fits a phone and a wide window.
+- `align`: `left`, `center` or `right`, in any case.
+- `crop`: the left, top, width and height of the part that shows, in percent of the whole picture, four numbers apart by commas, as `10,5,80,90`. The part is not empty and stays inside the picture.
+- `rot`: `90`, `180` or `270`, a quarter turn clockwise each, applied before the crop: the crop is of the turned picture. `0` is the picture as it is.
+- A number is digits, with a point before decimals. Names are compared in any case (4.4); a string value, `w="60%"`, reads as the same text.
+- **Without a key** the picture shows as before: in a frame of 16:9 across the pane, filled from its middle. **With one that reads**, a picture alone on its line shows whole at the proportions of its part, `w` of the pane wide (all of it without `w`), on the side `align` says (the left without it).
+- **What does not read** is kept and ignored, with the warning dot: a key not known (`width=50%`), a value that does not read or is out of range (`w=3%`, `rot=45`, `crop=50,0,60,100`), a name alone (`{w}`), a key written again (the first is read), a `#word` or a `.word`. The keys that read still apply. The order of the keys as written is kept: the app only ever rewrites the one key it changes, or removes the whole `{…}` (« Réinitialiser »).
+- **In a gallery** (4.2), `crop` and `rot` apply to each picture, each filling its tile from the middle of its part; `w` and `align` are read on the first picture and apply to the whole gallery. On another picture they are ignored, without a dot.
+- **A sound or a file** ignores the group, with the warning dot. **A picture not on this device** shows as such, its keys kept; only a key that does not read gives the dot.
+- **The JPG and PDF exports** draw each picture as the pane does.
+- **Decoding.** A picture is decoded near the size it shows at: its width, or its tile, over the share its crop keeps, never the whole file of a large photo.
+
+**A video** shows as a player: a frame at the video's proportions with its first picture where the device can give one, a play button, the position and the length, and a button that shows it full window. One video or sound plays at a time, and it stops when its note is left. A video is never part of a gallery: it ends the one before it.
+
+- It reads `w` and `align` as a picture alone on its line does. `crop` and `rot` are kept and ignored, with the warning dot, as is any key that does not read.
+- A video not on this device shows « fichier absent de cet appareil » with the alt text, as a picture does.
+- The JPG and PDF exports draw a video as its first picture, with a play mark and its caption.
 
 ### 4.15 Callouts and collapsible sections
 
@@ -883,7 +908,7 @@ The block parser, the inline parser, the pre-pass, the escaping and the fallback
 - block: `:::columns`;
 - fence: `api-post`, `data-csv`, `form-…`.
 
-**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1:
+**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys and a video's two (4.14):
 - a caption's trailing `{attrs}`;
 - a header cell's trailing `{attrs}`;
 - `{…}` right after an image or a link.
@@ -1369,11 +1394,13 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 208 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 224 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
 - 191 to 208 are the linked notes of M9 (4.18).
+- 209 to 219 pin the size, alignment, crop and rotation of a picture (4.14, lot 6g-1 of docs/design/pane-pictures.md).
+- 220 to 224 pin the videos (4.14, docs/design/video.md).
 
 ### Blocks
 
@@ -1624,6 +1651,32 @@ Each line is one test: the input, then what the pane must show or the app must w
 206. the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back; the picker on « Or » writes `::note[Or]{or_2=<uuid>}`, since `or` is a reserved word
 207. a box ticked in a note holding `::note[…]{…}` -> every byte but the box's is identical (as test 132)
 208. `x: [1, 2]` and `y: [b.epargne, b.part]` in a graph-line -> two points, 1200 and 100
+
+### Pictures: size, alignment, crop and rotation (4.14)
+
+In these tests p.jpg is a picture on the device, 400 by 200, its four quarters red, green, blue and yellow from the top left; s.mp3 and t.pdf are on the device; absent.jpg is not.
+
+209. `![p](p.jpg){w=50%}` -> the whole picture at its proportions, half the pane wide, on the left, no warning dot; at a phone's width, half of its pane
+210. `![p](p.jpg){w=50% align=center}` and `{w=50% align=right}` -> half the pane wide, in its middle, then on its right; `{W=50% Align=Center}` -> as `{w=50% align=center}`
+211. `![p](p.jpg){w=50% crop=50,0,50,100}` -> the right half only, green over yellow, square, half the pane wide; the file is not changed
+212. `![p](p.jpg){w=25% rot=90}`, `{w=50% rot=180}`, `{w=25% rot=270}` -> turned clockwise: blue at the top left, then yellow, then green
+213. `![p](p.jpg){w=50% align=center crop=0,0,100,50 rot=90}` -> the top half of the turned picture, blue then red, square, in the middle of the pane, no warning dot
+214. `![p](p.jpg){w=3%}`, `{w=120%}`, `{w=abc}`, `{w}`, `{align=middle}`, `{crop=10,5,80}`, `{crop=50,0,60,100}`, `{rot=45}`, `{rot=360}` -> the picture as without the group, with the warning dot; the group is kept as typed
+215. `![p](p.jpg){w=50% zoom=2}`, `{w=50% w=80%}` and `{w=50% #grand}` -> half the pane wide, with the warning dot
+216. `![a](p.jpg){w=50% align=right rot=180}⏎![b](p.jpg){crop=0,0,50,50 w=10%}` -> one gallery half the pane wide on its right, a turned, b only red; no warning dot
+217. `![son](s.mp3){w=50%}` and `![t](t.pdf){rot=90}` -> an audio player and a file chip, as without the group, each with the warning dot
+218. `![a](absent.jpg){w=50%}` -> « fichier absent de cet appareil » and « a », no warning dot; `![b](absent.jpg){w=2%}` -> the same with the warning dot
+219. setting w to 60 % in `![p](p.jpg){ rot=90  #x zoom=2 }` -> `![p](p.jpg){ rot=90  #x zoom=2 w=60% }`; then rot to 180 -> only « 90 » becomes « 180 »; `![p](p.jpg)` -> `![p](p.jpg){w=60%}`; Réinitialiser -> `![p](p.jpg)`
+
+### Videos (4.14)
+
+In these tests v.mp4, v.MOV, v.m4v, w.webm, k.MKV and x.avi are videos on the device, and a.jpg and b.jpg pictures; absent.mp4 is not.
+
+220. `![v](v.mp4)`, `![v](v.MOV)`, `![v](v.m4v)`, `![w](w.webm)`, `![k](k.MKV)` and `![x](x.avi)` -> a video player each, no warning dot
+221. `![v](v.mp4){w=50% align=center}` -> a video player half the pane wide, in its middle, no warning dot
+222. `![v](v.mp4){w=50% rot=90}` -> a video player half the pane wide, not turned, with the warning dot; `![v](v.mp4){crop=0,0,50,50}` -> a video player across the pane, whole, with the warning dot
+223. `![a](a.jpg)⏎![v](v.mp4)⏎![b](b.jpg)` and `![a](a.jpg) ![v](v.mp4) ![b](b.jpg)` -> a gallery of a, a video player, a gallery of b
+224. `![v](absent.mp4){w=50%}` -> « fichier absent de cet appareil » and « v », no warning dot
 
 ---
 

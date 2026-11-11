@@ -43,3 +43,22 @@
 
 # ProGuard 9.2 fails to optimize the long suspending syncNote of Drive sync: its code is kept as it is
 -keep,includecode class com.melanoxy.noteelus.data.drive.DriveSyncEngine { *; }
+
+# JavaFX Media, which plays the videos: JavaFX picks its graphics pipeline, its windowing toolkit
+# and its media player by class name, and its native code calls back into its classes. It is kept
+# whole, and the Windows app ships JavaFX's Windows jars as they are (windowsAppJars).
+-keep class javafx.** { *; }
+-keep class com.sun.javafx.** { *; }
+-keep class com.sun.glass.** { *; }
+-keep class com.sun.prism.** { *; }
+-keep class com.sun.scenario.** { *; }
+-keep class com.sun.media.** { *; }
+-keep class com.sun.marlin.** { *; }
+-keep class com.sun.pisces.** { *; }
+-keep class com.sun.openpisces.** { *; }
+-keep class com.sun.util.** { *; }
+-dontwarn javafx.**
+-dontwarn com.sun.javafx.**
+-dontwarn com.sun.glass.**
+-dontwarn com.sun.prism.**
+-dontwarn com.sun.media.**
