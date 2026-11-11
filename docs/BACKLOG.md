@@ -25,15 +25,21 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
   - A tap on a file chip opens the file in the system's application. The audio player plays, pauses and shows the position; one sound at a time, stopped when the note is left.
   - The last good answer of each api box is kept across restarts, in a file per note on this device.
   - The two tests that failed under load are fixed: both clicked one frame too early. The app had no race.
+- **Batch 3, merged on 11 November (1c5ee42), the editable pane's first lots:**
+  - Text in the pane's read-only items (a code block, an unknown line, a red card, the version banner) can be selected and copied. Every item has a menu (right click, long press) with « Modifier dans l'éditeur », which puts the editor's cursor on that block and shows the editor.
+  - **A table cell is edited in the pane.** With the focus it shows its own text, formula included; Tab, Shift+Tab and Enter move between cells, Esc restores, Cmd+Z goes to the note's undo. A typed `|` is written `\|`. Every write of the pane now goes through one writer (`NoteePaneWriter.kt`) that writes nothing when the block changed underneath.
+  - The map from the shown text back to the note's text, and the function that turns a change of a paragraph's shown text into a change of the note (`notee/NoteeShownEdit.kt`). No screen uses it yet: paragraphs are batch 5.
+  - The installers: see « Installers ».
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 1,478 desktop tests.
+- **Tests:** 1,562 desktop tests.
 
 ## In progress
 
-Started on 11 November, both building at the same time:
+Building on 11 November:
 
-- **Batch 3:** editable pane lots 6a, 6b, 6c and the text map of 6e (no UI yet); the installers (see « Installers » below).
 - **Batch 4:** a PDF with real text, and Google Drive sync part 1.
+- **Batch 5a:** the pane's menus in the app's style (one menu per click everywhere, the focus ring of a cell), table rows and columns with headers and captions (lot 6c and what 6b left out), the + between blocks and the drag of a block (6j), paragraphs edited in the pane (6e).
+- **The self-test** of the shrunk desktop app (`Noteelus --self-test`).
 
 ## To do next
 
@@ -41,9 +47,9 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane: lots 6a, 6b, 6c and the text map of 6e. | runs the Windows installer on his PC and says what happens |
 | 4 | A PDF with real text. Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download, a conflict set aside and asked about. | signs in to Google once on the Mac and once on the phone |
-| 5 | Editable pane: 6d (table selection, copy, paste), 6e paragraphs, 6f (titles, lists, quotes, callouts, code), 6j (+ between blocks, drag a block), 6k (formatting on the pane's selection). | tries them and says what to change |
+| 5a | Editable pane: the menus, 6c with headers and captions, 6j (+ between blocks, drag a block), 6e paragraphs. | tries them and says what to change |
+| 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection). | tries them and says what to change |
 | 6 | Editable pane: pictures (6g), the graph panel (6h), the field dialog (6i). Videos (V1, V2). Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
@@ -122,6 +128,8 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Never checked on a device
 
+- **The editable pane on a phone:** the long press and the selection toolbar, the tap that focuses a cell, the keyboard's Suivant key, the switch to the editor from « Modifier dans l'éditeur » and its focus, accents and composing text (Gboard, the Mac's dead keys).
+- **The editable pane in a real window:** Tab and Enter in a cell, a mouse drag selection, the real clipboard, the menu near the window's edge.
 - The language milestones M4 to M8 on a phone or an iPhone: they only compile there.
 - The key stores of Android and iOS, and the Mac keychain, against a real keychain.
 - An api box against a real server (the tests use a fake one).
@@ -135,7 +143,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Known problems
 
-- **One timing test can fail when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length, and failed once (4.66 against a limit of 4.5) while Android and iOS were building beside the suite. It passes alone. Run the suite on its own, not together with the other builds.
+- **One timing test fails when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length (4.65 against a limit of 4.5 on 11 November, with six agents building beside the suite). It passes alone, every time. After a full run that fails only there, run `ConformanceTest` alone before believing it.
 - **The PDF has no selectable text.** Each page is an image. Batch 4 replaces it by a PDF with real text.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Windows has no key store:** the keys of the api boxes, and soon the Drive sign-in, have nowhere safe to be kept there (`DesktopNoteeKeyStore` knows the Mac keychain and Linux's `secret-tool` only). To build with Windows's own data protection.
@@ -144,6 +152,13 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+- **From batch 3's checks:**
+  - A ::var field keeps its own text after the toolbar's Annuler, so the next key writes the undone value back (a table cell no longer does).
+  - In a cell, a trailing `\` or a lone backtick is refused with an error outline instead of being escaped; Esc in a cell that was missing from its row leaves an empty `|  |`.
+  - Two identical tables can confuse which one keeps the focus; a table inside a section loses the focus when the section's key changes.
+  - Text being composed by an input method in a cell is written as it goes.
+  - A mouse press held still on an item opens its menu, as a long press does.
+  - Pasting a sentence into a paragraph can write more `\` than needed.
 - The api box does not show the time of its answer, though the time is saved. Showing it is one line of UI.
 - Deleting a note for good leaves its small api answers file behind.
 - The api answers file sits in the attachments folder under a plain name (`api-answers-<id>.json`).
@@ -203,6 +218,8 @@ Change any of them by saying so.
 - In a narrow pane the title shrinks only as far as needed to fit on two lines (steps of 1, 0.75 and 0.6), never below 16 sp.
 - An attachment is written at the cursor, on a line of its own; its label is the file's original name without its extension.
 - **Editable pane, the design's recommended answers** (`docs/design/pane-editable.md`): typing happens in the laid-out look, except a focused table cell, which shows its own text and formula as a spreadsheet does; captions and headers can be renamed in the pane with a warning when formulas still read the old name, field names and labels cannot; copying cells copies the shown values; Cmd+B and Cmd+I in the pane come later; with the focus in the pane, a toolbar button inserts after the focused block.
+- **Table cells:** if the same cell was changed in the editor underneath, the pane's key writes nothing and the cell takes the note's text. Esc restores the text if it changed, otherwise leaves the cell. Tab on the last cell and Enter on the last row stay where they are. A `|` typed inside backticks is written as typed.
+- **Typing in a paragraph (the rules behind it):** typing over a whole styled word gives plain text; text typed at the very start goes inside the first character's style; a delete that would change what is shown elsewhere is refused; deleting an escaped character deletes its backslash too.
 - **Pictures, the design's recommended answers** (`docs/design/pane-pictures.md`): moving means another place in the note, the order in a gallery, or left, centre, right, not a free place on the page; no text beside a picture yet; a crop never changes the stored file; a width is a percentage of the pane.
 - **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
