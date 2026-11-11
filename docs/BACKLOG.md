@@ -39,7 +39,6 @@ Building on 11 November:
 
 - **Batch 4:** a PDF with real text, and Google Drive sync part 1.
 - **Batch 5a:** the pane's menus in the app's style (one menu per click everywhere, the focus ring of a cell), table rows and columns with headers and captions (lot 6c and what 6b left out), the + between blocks and the drag of a block (6j), paragraphs edited in the pane (6e).
-- **The self-test** of the shrunk desktop app (`Noteelus --self-test`).
 
 ## To do next
 
@@ -84,12 +83,19 @@ The order puts first what needs the owner's hands, so that his part is never wha
 ## Installers
 
 - `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
-- **Sizes on 11 November, after shrinking** (the owner asked for a smaller installer and for minification): Windows 52 MB (was 122), Mac 81 MB (was 115), Android 8.7 MB (was 26).
+- **Sizes on 11 November, after shrinking** (the owner asked for a smaller installer and for minification): Windows 54 MB (was 122), Mac 83 MB (was 115), Android 8.7 MB (was 26).
 - **What makes them smaller:**
   - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
   - the Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`, which says why each one is there. **A feature that needs a module missing from that file fails only when it is used: add the module there**;
   - on Windows the runtime is left uncompressed for the installer to compress, and the Mac and Linux native libraries are taken out of the jars.
-- **How the shrunk builds were checked:** the Mac app starts on a copy of the owner's notes with nothing in its log (not clicked through: the owner declined the screen access that day). The Android app, on an emulator, shows a typed note (title, box, bold, field, table) exactly as the unshrunk build does, pixel for pixel. The Windows app has not run.
+- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 21 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
+  - `tools/self-test.sh` builds the shrunk Mac app and runs it (6 seconds after the build). `tools/release.sh mac` runs it first and stops when it fails.
+  - On Windows the agent runs it on the installed app (`docs/WINDOWS-AGENT.md`, round 1).
+  - **It found a real bug on its first run:** ProGuard's optimizer wrote code Java refuses, and no note with a graph could be shown or exported in the shrunk build. The optimizer is now off (`-dontoptimize`), shrinking stays; the installers grew by 2 MB.
+  - Proven on purpose: with the database's keep rules removed 13 checks fail, with the network module removed 7 fail, with the French locale module removed the date check fails.
+  - **What it cannot see:** a real window and its title bar, real mouse and keyboard input, the system's file dialogs actually opening, the clipboard, a sound heard, a real network; and Windows-only code when it runs on the Mac. On the Mac the key store check cannot fail (that store swallows its errors).
+  - It ships a test certificate and its key (`selftest/localhost.p12`, for 127.0.0.1) in the app; they are trusted only while the self-test's api check runs.
+- **The Android app**, on an emulator, shows a typed note (title, box, bold, field, table) exactly as the unshrunk build does, pixel for pixel. Nothing else of it was exercised.
 - **Compose 1.12.2 cannot start ProGuard under Gradle 9.7** (its own bug): `composeApp/build.gradle.kts` starts it instead, from the configuration the plugin writes. Remove that block when the plugin is fixed.
 - **Mac:** `Noteelus-<version>-mac.pkg`, unsigned. At the first opening the Mac refuses a double click: right-click the file, Ouvrir, or allow it in Réglages Système > Confidentialité et sécurité.
 - **Windows:** `Noteelus-<version>-windows.exe`, built on the Mac by `tools/installer/build-windows.sh`, with nothing from a Windows machine and nothing from GitHub (the owner's decision of 11 November):
