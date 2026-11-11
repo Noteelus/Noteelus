@@ -1,13 +1,16 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeEdit
 import com.melanoxy.noteelus.notee.NoteePaneText
 import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.noteeChangeOf
+import com.melanoxy.noteelus.notee.noteePaneFormatEditOf
 import com.melanoxy.noteelus.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.parseNoteeInline
@@ -57,6 +60,39 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
             }
             val (block, newText) = edit
             result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block), styled(newText))
+            listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
+        }
+        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+    }
+
+    // Writes what a toolbar function makes of the selection of shown, the text the block expected
+    // shows, if the note still holds that block: one step of Annuler (lot 6k). kind is null for a
+    // paragraph, which gives writing its lines before the note is written, as it does for a key
+    fun format(
+        bufferId: Long,
+        kind: NoteePaneText?,
+        expected: NoteePaneBlock,
+        shown: String,
+        selection: TextRange,
+        function: (TextAndSelection) -> TextAndSelection,
+        valueOf: (String) -> NoteeShownValue,
+        styled: (String) -> AnnotatedString,
+        writing: (NoteePaneBlock) -> Unit = {},
+    ): NoteeShownWritten {
+        // Code is typed as it is: a mark there would be text
+        if (kind?.isPlain == true) return NoteeShownWritten.Refused
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.Step) { note, current ->
+            val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
+            // What the field shows is not what the note shows: it takes the note's text again
+            if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoBlockOfNote null
+            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, ::blocksOf)
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@writeIntoBlockOfNote null
+            }
+            val (block, newText) = edit
+            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block).also(writing), styled(newText))
             listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
         }
         return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result

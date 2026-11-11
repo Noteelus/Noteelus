@@ -341,6 +341,27 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             return selection
         }
 
+    // What the text field that has the focus shows, with its styles
+    val focusedFieldStyledText: androidx.compose.ui.text.AnnotatedString?
+        get() {
+            var text: androidx.compose.ui.text.AnnotatedString? = null
+            SwingUtilities.invokeAndWait {
+                text = scene.semanticsOwners.firstNotNullOfOrNull { focusedNode(it.unmergedRootSemanticsNode) }
+                    ?.config?.getOrNull(SemanticsProperties.EditableText)
+            }
+            return text
+        }
+
+    // Selects from start until end in the text field that has the focus, as a drag of the mouse
+    // would: the field gets the selection through its own onValueChange
+    fun selectInFocusedField(start: Int, end: Int) {
+        SwingUtilities.invokeAndWait {
+            val node = scene.semanticsOwners.firstNotNullOfOrNull { focusedNode(it.unmergedRootSemanticsNode) }
+            val setSelection = checkNotNull(node?.config?.getOrNull(SemanticsActions.SetSelection)?.action) { "No field has the focus" }
+            setSelection(start, end, false)
+        }
+    }
+
     private fun focusedFieldSelection(node: SemanticsNode): TextRange? {
         if (node.config.getOrNull(SemanticsProperties.Focused) == true) {
             node.config.getOrNull(SemanticsProperties.TextSelectionRange)?.let { return it }

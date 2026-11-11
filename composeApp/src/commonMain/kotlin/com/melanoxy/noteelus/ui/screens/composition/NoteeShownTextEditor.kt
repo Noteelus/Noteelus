@@ -7,6 +7,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.notee.format.TextAndSelection
 
 // The tag over each group of a shown text the caret steps over as one character: a value, a chip,
 // the → of ->, the label of a directive Notee 1 does not know
@@ -40,6 +42,20 @@ data class NoteeShownEditing(
     // The focus a key of this text sent to another text that has not taken it yet, or null: what is
     // typed here meanwhile is held for that text, so that a fast key after Enter lands in the new item
     val focusSentElsewhere: () -> NoteeFocusRequest? = { null },
+    // What the toolbar's buttons and Cmd+B, Cmd+I and Cmd+U do in this text while it has the focus
+    val toolbar: NoteeShownToolbar? = null,
+)
+
+// What the toolbar does in a text of the pane (lot 6k), as the view model writes it into the note
+class NoteeShownToolbar(
+    val bufferId: Long,
+    // Writes what a toolbar function makes of the selection of shown, the text the field shows of the
+    // block expected, as one step of Annuler
+    val format: (expected: NoteePaneBlock, shown: String, selection: TextRange, function: (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
+    // Writes the block a toolbar function writes on an empty line, after the block expected
+    val insertAfter: (expected: NoteePaneBlock, function: (TextAndSelection) -> TextAndSelection) -> Unit,
+    // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
+    val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
 
 // The keys a kind of text may give a rule of its own: Enter, Backspace at the very start, Tab and
@@ -161,6 +177,37 @@ internal class NoteeShownTextEditor(
 
     fun onUndoOrRedo() {
         burst = null
+    }
+
+    // What the toolbar acts on while this text has the focus: one object, so that a text that lost
+    // the focus never clears what another one took
+    val toolbarFocus: NoteePaneFocus = object : NoteePaneFocus {
+        override val bufferId get() = editing.toolbar?.bufferId ?: -1L
+        override fun format(function: (TextAndSelection) -> TextAndSelection) = formatSelection(function)
+        override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
+            val block = expected ?: return
+            editing.toolbar?.insertAfter?.invoke(block, function)
+        }
+    }
+
+    // A toolbar function on the selection, or on the word at the caret. The text shows the same once
+    // written, in its new styles at once, and the selection stays on the same words. The next key
+    // starts a new burst, so that it is written on the formatted text
+    fun formatSelection(function: (TextAndSelection) -> TextAndSelection) {
+        val toolbar = editing.toolbar ?: return
+        val block = expected ?: return
+        if (isComposing) return
+        when (val result = toolbar.format(block, committed.text, committed.selection, function)) {
+            is NoteeShownWritten.Written -> {
+                expected = result.block
+                editingAtLastWrite = editing
+                burst = null
+                committed = TextFieldValue(result.shown, committed.selection)
+                value = committed
+            }
+            NoteeShownWritten.Refused -> Unit
+            NoteeShownWritten.Stale -> takeTheNote()
+        }
     }
 
     // The focus went: what was being composed is written as it is

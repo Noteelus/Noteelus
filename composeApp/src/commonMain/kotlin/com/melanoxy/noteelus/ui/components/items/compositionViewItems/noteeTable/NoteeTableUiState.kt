@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import org.jetbrains.compose.resources.StringResource
 
@@ -36,6 +38,20 @@ data class NoteeTableUiState(
     // Writes a row or column action of the table's menus, and says which cell takes the focus after
     // it as its row and column (row -1 is the header). Null when the table is read-only
     val onAction: ((NoteeTableAction) -> Pair<Int, Int>?)? = null,
+    // What the toolbar does in a cell of the table while it has the focus. Null when read-only
+    val toolbar: NoteeCellToolbar? = null,
+)
+
+// What the toolbar's buttons and Cmd+B, Cmd+I and Cmd+U do in a cell of a table (lot 6k)
+class NoteeCellToolbar(
+    val bufferId: Long,
+    // Writes the formatted text into the cell at row and column, if the cell still holds expected in
+    // the note, as one step of Annuler
+    val onFormat: (row: Int, column: Int, expected: String, text: String) -> NoteeCellWritten,
+    // Writes the block a toolbar function writes on an empty line, after the table
+    val insertAfter: (function: (TextAndSelection) -> TextAndSelection) -> Unit,
+    // A cell has taken the focus, or lost it: the toolbar acts on it meanwhile
+    val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
 
 data class NoteeTableColumnUiState(

@@ -59,6 +59,8 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.screens.composition.PanePlace
 import com.melanoxy.noteelus.ui.screens.composition.writePaneInsert
+import com.melanoxy.noteelus.ui.screens.composition.typed
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
@@ -988,20 +990,27 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnRedoButtonClicked -> noteEditorSession.redo(editorStateFlow.value.bufferId)
 
-            ToolbarItemAction.OnBoldButtonClicked -> format { it.toggleBold() }
-            ToolbarItemAction.OnItalicButtonClicked -> format { it.toggleItalic() }
-            ToolbarItemAction.OnUnderlineButtonClicked -> format { it.toggleUnderline() }
-            ToolbarItemAction.OnStrikethroughButtonClicked -> format { it.toggleStrikethrough() }
-            is ToolbarItemAction.OnColorTextButtonClicked -> format { it.toggleTextColor(toolbarItemAction.color) }
-            ToolbarItemAction.OnHighlightTextButtonClicked -> format { it.toggleHighlight() }
-            ToolbarItemAction.OnRemoveSyntaxClicked -> format { it.clearFormatting() }
+            ToolbarItemAction.OnBoldButtonClicked -> formatMarks { it.toggleBold() }
+            ToolbarItemAction.OnItalicButtonClicked -> formatMarks { it.toggleItalic() }
+            ToolbarItemAction.OnUnderlineButtonClicked -> formatMarks { it.toggleUnderline() }
+            ToolbarItemAction.OnStrikethroughButtonClicked -> formatMarks { it.toggleStrikethrough() }
+            is ToolbarItemAction.OnColorTextButtonClicked -> formatMarks { it.toggleTextColor(toolbarItemAction.color) }
+            ToolbarItemAction.OnHighlightTextButtonClicked -> formatMarks { it.toggleHighlight() }
+            ToolbarItemAction.OnRemoveSyntaxClicked -> formatMarks { it.clearFormatting() }
 
-            is ToolbarItemAction.OnHeadingButtonClicked -> format { it.setHeading(toolbarItemAction.level) }
-            ToolbarItemAction.OnBlockquoteButtonClicked -> format { it.toggleQuote() }
-            ToolbarItemAction.OnCheckBoxButtonClicked -> format { it.toggleCheckbox() }
+            // In the pane, a new title after the block that has the focus, its word to type over as
+            // the pane's + writes it. Normal text has nothing to insert there
+            is ToolbarItemAction.OnHeadingButtonClicked -> when {
+                paneFocus() == null -> format { it.setHeading(toolbarItemAction.level) }
+                toolbarItemAction.level in 1..3 -> formatWithWords(Res.string.toolbar_word_title) { (title) ->
+                    typed(title).setHeading(toolbarItemAction.level)
+                }
+            }
+            ToolbarItemAction.OnBlockquoteButtonClicked -> formatBlock { it.toggleQuote() }
+            ToolbarItemAction.OnCheckBoxButtonClicked -> formatBlock { it.toggleCheckbox() }
 
-            ToolbarItemAction.OnCodeButtonClicked -> format { it.toggleCode() }
-            ToolbarItemAction.OnLinkButtonClicked -> format { it.insertLink() }
+            ToolbarItemAction.OnCodeButtonClicked -> formatBlock { it.toggleCode() }
+            ToolbarItemAction.OnLinkButtonClicked -> formatBlock { it.insertLink() }
             ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker()
             ToolbarItemAction.OnGraphButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
@@ -1046,16 +1055,37 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     // The same for a button that writes words for the user to type over, as the Titre of a graph,
-    // in the language of the app. They are read first, for the note the click was on
+    // in the language of the app. They are read first, for the note the click was on. With the focus
+    // in the pane, the block goes after the block that has it
     private fun formatWithWords(
         vararg words: StringResource,
         function: TextAndSelection.(List<String>) -> TextAndSelection,
     ) {
         val bufferId = editorStateFlow.value.bufferId
+        val pane = paneFocus()
         viewModelScope.launch {
             val texts = words.map { getString(it) }
-            format(bufferId) { it.function(texts) }
+            if (pane != null) pane.insertAfter { it.function(texts) } else format(bufferId) { it.function(texts) }
         }
+    }
+
+    // The text of the rendered pane that has the focus, in the open note: the toolbar acts there in
+    // place of the editor (docs/design/pane-editable.md, lot 6k)
+    private fun paneFocus(): NoteePaneFocus? =
+        noteEditorSession.paneFocus?.takeIf { it.bufferId == editorStateFlow.value.bufferId }
+
+    // A mark of the toolbar: on the text selected in the pane while the pane has the focus, else on
+    // the editor's selection
+    private fun formatMarks(function: (TextAndSelection) -> TextAndSelection) {
+        val pane = paneFocus()
+        if (pane != null) pane.format(function) else format(function = function)
+    }
+
+    // A block of the toolbar: after the block that has the focus in the pane, else at the editor's
+    // cursor
+    private fun formatBlock(function: (TextAndSelection) -> TextAndSelection) {
+        val pane = paneFocus()
+        if (pane != null) pane.insertAfter(function) else format(function = function)
     }
 
     // Where the pane's + asked for a picture, until its files are chosen
