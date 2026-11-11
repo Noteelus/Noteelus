@@ -84,6 +84,7 @@ fun EditorScreen(
     val toolbarItemList by editorUiState.toolbarItemList.collectAsStateWithLifecycle()
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
+    val linkField by editorUiState.linkFieldStateFlow.collectAsState()
 
     val textScrollState = rememberScrollState()
     if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
@@ -133,6 +134,9 @@ fun EditorScreen(
             scrollState = textScrollState,
             onTextLayout = { scrollSync?.onEditorLayout(it) },
             suggestions = suggestions,
+            linkField = linkField?.takeIf { it.bufferId == editorState.bufferId },
+            onLinkFieldConfirm = editorUiState.onLinkFieldConfirm,
+            onLinkFieldDismiss = editorUiState.onLinkFieldDismiss,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

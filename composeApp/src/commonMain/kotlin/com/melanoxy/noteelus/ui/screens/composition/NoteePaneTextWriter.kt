@@ -78,6 +78,7 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
         valueOf: (String) -> NoteeShownValue,
         styled: (String) -> AnnotatedString,
         writing: (NoteePaneBlock) -> Unit = {},
+        writesText: Boolean = false,
     ): NoteeShownWritten {
         // Code is typed as it is: a mark there would be text
         if (kind?.isPlain == true) return NoteeShownWritten.Refused
@@ -86,13 +87,13 @@ internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
             val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
             // What the field shows is not what the note shows: it takes the note's text again
             if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoBlockOfNote null
-            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, ::blocksOf)
+            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, ::blocksOf, writesText)
             if (edit == null) {
                 result = NoteeShownWritten.Refused
                 return@writeIntoBlockOfNote null
             }
-            val (block, newText) = edit
-            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block).also(writing), styled(newText))
+            val (block, newText, caret) = edit
+            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block).also(writing), styled(newText), caret)
             listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
         }
         return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result

@@ -49,6 +49,25 @@ import com.melanoxy.noteelus.notee.format.toggleItalic
 import com.melanoxy.noteelus.notee.format.toggleUnderline
 import com.melanoxy.noteelus.ui.theme.Notee
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.key
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_edit_link
+import noteelus.composeapp.generated.resources.composition_menu_remove_link
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 // A text of the pane that can be typed in, in its laid-out look. At rest it is the text the pane
 // shows, its links working; a tap puts a caret where it fell, and the same text, in the same place
@@ -97,19 +116,49 @@ internal fun NoteeShownTextField(
         }
     }
 
+    // A link's own entries in the pane's menu, for the link under the pointer: Modifier le lien,
+    // and Retirer le lien, which keeps its text. A bare address is a link by itself: it can only be
+    // given a text
+    val linkMenu = remember { LinkMenuTarget() }
+    val editLabel = stringResource(Res.string.composition_menu_edit_link)
+    val removeLabel = stringResource(Res.string.composition_menu_remove_link)
+    val latestLabels by rememberUpdatedState(editLabel to removeLabel)
+    val paneMenus = LocalPaneTextMenus.current
+    val linkEntries: (Offset) -> List<NoteeMenuEntry> = remember(editor) {
+        { at ->
+            val range = linkMenu.linkAt(at)
+            val edit = range?.let(editor::linkEditAt)?.takeIf { it.link != null }
+            if (range == null || edit == null) emptyList() else listOfNotNull(
+                NoteeMenuEntry.Action(latestLabels.first, ToolbarIconPack.Link, onClick = {
+                    editor.editLinkAt(range)
+                    isEditing = true
+                }),
+                if (edit.link?.isBare == true) null else NoteeMenuEntry.Action(latestLabels.second, ToolbarIconPack.Eraser, onClick = {
+                    editor.removeLink(range)
+                }),
+            )
+        }
+    }
+    DisposableEffect(paneMenus, linkEntries) {
+        paneMenus?.addAtPoint(linkEntries)
+        onDispose { paneMenus?.removeAtPoint(linkEntries) }
+    }
+
     if (!isEditing) {
         val rest = editor.restText(text, editing)
         if (rest.isEmpty() && showsNothingWhenEmpty) return
         // A title of spaces shows its placeholder too, as it did before it could be typed in
         val showsPlaceholder = rest.isBlank() && placeholder != null
+        linkMenu.text = rest
         NoteeInlineText(
-            modifier = modifier,
+            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
                 editor.startAt(if (showsPlaceholder) rest.length else at)
                 isEditing = true
             },
+            onTextLayout = { linkMenu.layout = it },
         )
         return
     }
@@ -135,6 +184,11 @@ internal fun NoteeShownTextField(
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             format != null -> {
                 if (event.type == KeyEventType.KeyDown) editor.formatSelection(format)
+                true
+            }
+            // Cmd+K opens the link field, as the toolbar's button does
+            event.toShortcut() == KeyShortcut.LINK -> {
+                if (event.type == KeyEventType.KeyDown) editor.openLinkField()
                 true
             }
             event.toShortcut() == KeyShortcut.UNDO -> {
@@ -183,10 +237,12 @@ internal fun NoteeShownTextField(
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
                     editor.onFocusLost()
                     editor.editing.onFocusChange(false, null)
-                    isEditing = false
+                    // The link field took the focus: the text stays as it is, and takes it back
+                    if (editor.linkField == null) isEditing = false
                 }
             }
             .onPreviewKeyEvent(keys)
+            .onGloballyPositioned { linkMenu.coordinates = it }
             // After the item's menu asked to open on this press, before anything is drawn
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -204,17 +260,19 @@ internal fun NoteeShownTextField(
         textStyle = fieldStyle,
         cursorBrush = SolidColor(Notee.colors.text),
         visualTransformation = NoteeShownTransformation,
-        onTextLayout = { layout = it },
+        onTextLayout = { layout = it; linkMenu.layout = it },
         decorationBox = { field ->
             // The placeholder where it was at rest, under the caret
             Box {
                 if (placeholder != null && editor.value.text.isEmpty()) Text(text = placeholder, style = fieldStyle)
                 field()
+                editor.linkField?.let { linkField -> LinkFieldAtTheSelection(linkField, layout, editor, focusRequester) }
             }
         },
     )
+    linkMenu.text = editor.value.annotatedString
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { if (editor.linkField == null) focusRequester.requestFocus() }
     // A text that goes from the screen with the focus tells no focus change: the toolbar goes back
     // to the editor
     DisposableEffect(Unit) { onDispose { editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false) } }
@@ -228,6 +286,51 @@ internal fun NoteeShownTextField(
     }
     // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
     LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
+}
+
+// The link field open on a text of the pane, under the start of the selection it was opened on.
+// Once it closes, the text takes the focus back: the caret after the link it wrote, or the
+// selection as it was
+@Composable
+private fun LinkFieldAtTheSelection(linkField: NoteeShownLinkField, layout: TextLayoutResult?, editor: NoteeShownTextEditor, focusRequester: FocusRequester) {
+    val at = layout?.takeIf { it.layoutInput.text.length == editor.value.text.length }
+        ?.getCursorRect(linkField.selection.min.coerceIn(0, editor.value.text.length))
+    Box(
+        Modifier
+            .offset { IntOffset((at?.left ?: 0f).roundToInt(), (at?.top ?: 0f).roundToInt()) }
+            .size(width = 0.dp, height = with(LocalDensity.current) { (at?.height ?: 0f).toDp() })
+    ) {
+        key(linkField) {
+            NoteeLinkField(
+                label = linkField.edit.label,
+                address = linkField.edit.address,
+                asksText = linkField.edit.asksText,
+                onConfirm = { label, address -> editor.writeLink(label, address) },
+                onDismiss = editor::closeLinkField,
+            )
+        }
+    }
+    DisposableEffect(linkField) { onDispose { runCatching { focusRequester.requestFocus() } } }
+}
+
+// Where a text of the pane is and what it shows, as last laid out, for its menu to find the link
+// under the pointer
+private class LinkMenuTarget {
+    var coordinates: LayoutCoordinates? = null
+    var layout: TextLayoutResult? = null
+    var text: AnnotatedString = AnnotatedString("")
+
+    // The range of the shown text of the link at this point of the window, or null
+    fun linkAt(at: Offset): TextRange? {
+        val placed = coordinates?.takeIf { it.isAttached } ?: return null
+        val laidOut = layout?.takeIf { it.layoutInput.text.text == text.text } ?: return null
+        val local = placed.windowToLocal(at)
+        if (local.x < 0 || local.y < 0 || local.x > placed.size.width || local.y > placed.size.height) return null
+        val offset = laidOut.getOffsetForPosition(local)
+        val link = text.getLinkAnnotations(offset, offset + 1).firstOrNull { it.item is LinkAnnotation.Url } ?: return null
+        if (!laidOut.getPathForRange(link.start, link.end).getBounds().contains(local)) return null
+        return TextRange(link.start, link.end)
+    }
 }
 
 // The toolbar function the keys of a button stand for: Cmd+B, Cmd+I, Cmd+U, Ctrl elsewhere

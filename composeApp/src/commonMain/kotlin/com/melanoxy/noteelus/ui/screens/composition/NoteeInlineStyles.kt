@@ -129,6 +129,7 @@ internal fun NoteeInlineText(
     style: TextStyle,
     modifier: Modifier = Modifier,
     onTapAt: ((Int) -> Unit)? = null,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val unknown = remember(text) { text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length) }
     // The name of the directive whose hint is shown, after a tap on its text. A second tap hides it
@@ -170,7 +171,7 @@ internal fun NoteeInlineText(
             modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown, dotsColor) } },
             text = shown,
             style = style,
-            onTextLayout = { layout = it },
+            onTextLayout = { layout = it; onTextLayout(it) },
         )
         tapped?.let { name ->
             Text(

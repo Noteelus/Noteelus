@@ -60,6 +60,9 @@ interface NoteePaneFocus {
 
     // Writes the block a toolbar function writes on an empty line, after the block that text is in
     fun insertAfter(function: (TextAndSelection) -> TextAndSelection)
+
+    // Opens the link field on the selection of that text. A cell of a table has none yet
+    fun link() {}
 }
 
 // The open note. All its text goes through here and it alone writes that text to the database

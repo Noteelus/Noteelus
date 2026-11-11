@@ -8,7 +8,11 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.notee.format.LinkEdit
 import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.linkEdit
+import com.melanoxy.noteelus.notee.format.withLinkField
+import com.melanoxy.noteelus.notee.format.withoutLink
 
 // The tag over each group of a shown text the caret steps over as one character: a value, a chip,
 // the → of ->, the label of a directive Notee 1 does not know
@@ -50,14 +54,19 @@ data class NoteeShownEditing(
 class NoteeShownToolbar(
     val bufferId: Long,
     // Writes what a toolbar function makes of the selection of shown, the text the field shows of the
-    // block expected, as one step of Annuler
-    val format: (expected: NoteePaneBlock, shown: String, selection: TextRange, function: (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
+    // block expected, as one step of Annuler. A function that writes text, as a link, says so: it
+    // gets a caret anywhere, and may change what is shown
+    val format: (expected: NoteePaneBlock, shown: String, selection: TextRange, writesText: Boolean, function: (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
     // Writes the block a toolbar function writes on an empty line, after the block expected. Null
     // for a new paragraph that is not in the note yet
     val insertAfter: (expected: NoteePaneBlock?, function: (TextAndSelection) -> TextAndSelection) -> Unit,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
+
+// The link field open on a text of the pane: what it edits, and the selection of the shown text it
+// was opened on, which the write acts on again
+class NoteeShownLinkField(val edit: LinkEdit, val selection: TextRange)
 
 // The keys a kind of text may give a rule of its own: Enter, Backspace at the very start, Tab and
 // Shift+Tab
@@ -74,7 +83,8 @@ class NoteeFocusRequest(val caret: Int) {
 // What a write did: Written with the block and the shown text once written, Refused when the note
 // would read otherwise than what is seen, Stale when the block is no longer where it was seen
 sealed interface NoteeShownWritten {
-    class Written(val block: NoteePaneBlock, val shown: AnnotatedString) : NoteeShownWritten
+    // caret is where a function that writes text left it in shown, null for one that keeps the selection
+    class Written(val block: NoteePaneBlock, val shown: AnnotatedString, val caret: Int? = null) : NoteeShownWritten
     data object Refused : NoteeShownWritten
     data object Stale : NoteeShownWritten
 }
@@ -188,6 +198,76 @@ internal class NoteeShownTextEditor(
         override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
             editing.toolbar?.insertAfter?.invoke(expected, function)
         }
+        override fun link() = openLinkField()
+    }
+
+    // ---- THE LINK FIELD ----
+
+    // The link field open on this text, or null: what it edits, and the selection it was opened on
+    var linkField by mutableStateOf<NoteeShownLinkField?>(null)
+        private set
+
+    // Opens the link field on the selection, or on the link the caret is in, unless no link can be
+    // made of it. What it edits is read as the write will read it, from the block's own text: the
+    // function writes nothing and only looks
+    fun openLinkField(selection: TextRange = committed.selection) {
+        if (isComposing) onValueChange(value.copy(composition = null))
+        linkField = linkEditAt(selection)?.let { NoteeShownLinkField(it, selection) }
+        burst = null
+    }
+
+    // What the link field would edit at this selection of the shown text, or null
+    fun linkEditAt(selection: TextRange): LinkEdit? {
+        val toolbar = editing.toolbar ?: return null
+        val block = expected ?: return null
+        var edit: LinkEdit? = null
+        toolbar.format(block, committed.text, selection, true) { text -> edit = text.linkEdit(); text }
+        return edit
+    }
+
+    // The link's menu, Modifier le lien: the field opens on that link, its text selected
+    fun editLinkAt(selection: TextRange) {
+        committed = committed.copy(selection = selection)
+        value = committed
+        openLinkField(selection)
+    }
+
+    fun closeLinkField() {
+        linkField = null
+    }
+
+    // Writes the link of the open field, one step of Annuler, the caret after it. False when it
+    // would not read as a link, and the field stays open
+    fun writeLink(label: String, address: String): Boolean {
+        val field = linkField ?: return false
+        val written = writeWithFunction(field.selection, writesText = true) { text ->
+            text.linkEdit()?.let { text.withLinkField(it, label, address) } ?: text
+        }
+        if (written || field.edit.link != null && field.edit.label == label && field.edit.address == address) linkField = null
+        return linkField == null
+    }
+
+    // Takes the link at this selection of the shown text away, its text kept
+    fun removeLink(selection: TextRange) {
+        writeWithFunction(selection, writesText = false) { text -> text.linkEdit()?.let { text.withoutLink(it) } ?: text }
+    }
+
+    private fun writeWithFunction(selection: TextRange, writesText: Boolean, function: (TextAndSelection) -> TextAndSelection): Boolean {
+        val toolbar = editing.toolbar ?: return false
+        val block = expected ?: return false
+        return when (val result = toolbar.format(block, committed.text, selection, writesText, function)) {
+            is NoteeShownWritten.Written -> {
+                expected = result.block
+                editingAtLastWrite = editing
+                burst = null
+                val caret = result.caret?.coerceIn(0, result.shown.length)
+                committed = TextFieldValue(result.shown, if (writesText && caret != null) TextRange(caret) else selection)
+                value = committed
+                true
+            }
+            NoteeShownWritten.Refused -> false
+            NoteeShownWritten.Stale -> { takeTheNote(); false }
+        }
     }
 
     // A toolbar function on the selection, or on the word at the caret. The text shows the same once
@@ -198,7 +278,7 @@ internal class NoteeShownTextEditor(
         // A phone's keyboard composes the word under a tapped caret: it is written as it is first
         if (isComposing) onValueChange(value.copy(composition = null))
         val block = expected ?: return
-        when (val result = toolbar.format(block, committed.text, committed.selection, function)) {
+        when (val result = toolbar.format(block, committed.text, committed.selection, false, function)) {
             is NoteeShownWritten.Written -> {
                 expected = result.block
                 editingAtLastWrite = editing

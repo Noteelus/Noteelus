@@ -6,7 +6,6 @@ import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
-import com.melanoxy.noteelus.notee.format.insertLink
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleBold
@@ -137,7 +136,6 @@ class EditorToolbarTest {
             Res.string.toolbar_graph to Case("alpha beta", word) { it.insertGraph("Title") },
             Res.string.toolbar_table to Case("alpha beta", word) { it.insertTableOrRow("Column 1", "Column 2") },
             Res.string.toolbar_field to Case("alpha beta", word) { it.insertField("Label", "field") },
-            Res.string.toolbar_link to Case("alpha beta", word, TextAndSelection::insertLink),
         )
         val toolbarItems = app.editorViewModel.editorUiState.toolbarItemList.value
         val actions = toolbarItems.filter { it.action != null }.associate { it.labelResourceId!! to it.action!! } +
@@ -146,6 +144,8 @@ class EditorToolbarTest {
             Res.string.toolbar_undo, Res.string.toolbar_redo, Res.string.toolbar_media, Res.string.toolbar_join_file,
             // Its picker and the line it writes are NoteLinkTest's
             Res.string.toolbar_note_link,
+            // It opens the link field, which LinkFieldTest types in
+            Res.string.toolbar_link,
         )
         assertEquals(actions.keys - notFormatting, cases.keys, "A button has no case, or a case no button")
 

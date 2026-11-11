@@ -1452,11 +1452,12 @@ class CompositionViewModel(
             focus = focusOf(key),
             toolbar = NoteeShownToolbar(
                 bufferId = bufferId,
-                format = { expected, shownText, selection, function ->
+                format = { expected, shownText, selection, writesText, function ->
                     paneTextWriter.format(
                         bufferId, kind = null, expected, shownText, selection, function, shown::of,
                         styled = { source -> noteeEditableText(source, shown::of, colors) },
                         writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                        writesText = writesText,
                     )
                 },
                 insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
@@ -1524,8 +1525,8 @@ class CompositionViewModel(
         focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
         toolbar = NoteeShownToolbar(
             bufferId = bufferId,
-            format = { expected, shownText, selection, function ->
-                paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled)
+            format = { expected, shownText, selection, writesText, function ->
+                paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled, writesText = writesText)
             },
             insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
             onFocus = ::onToolbarFocus,

@@ -298,97 +298,6 @@ class InsertsTest {
     }
 
     // =========================================================================
-    // 4. insertLink
-    // =========================================================================
-
-    @Test
-    fun insertLink_withSelection() {
-        val initial = s("click «here» now")
-        val first = initial.insertLink()
-        assertEquals("click [here](https://‸) now", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("click «here» now", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_cursorInWord() {
-        val initial = s("click he‸re now")
-        val first = initial.insertLink()
-        assertEquals("click [here](https://‸) now", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("click «here» now", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_cursorOutsideWord() {
-        val initial = s("click  ‸ now")
-        val first = initial.insertLink()
-        assertEquals("click  [‸](https://) now", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("click  ‸ now", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_onSeveralLines() {
-        val initial = s("«alpha\nbeta»")
-        val first = initial.insertLink()
-        assertEquals("«[alpha](https://)\n[beta](https://)»", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("«alpha\nbeta»", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_crlfPreserved() {
-        val initial = s("«alpha\r\nbeta»")
-        val first = initial.insertLink()
-        assertEquals("«[alpha](https://)\r\n[beta](https://)»", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("«alpha\r\nbeta»", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_reversedSelection() {
-        val initial = s("click »here« now")
-        val first = initial.insertLink()
-        assertEquals("click [here](https://‸) now", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("click «here» now", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_emojiNextToWord() {
-        val beforeEmoji = s("😀he‸re")
-        val firstBefore = beforeEmoji.insertLink()
-        assertEquals("😀[here](https://‸)", firstBefore.toMarked())
-        assertEquals("😀«here»", firstBefore.insertLink().toMarked())
-
-        val afterEmoji = s("he‸re😀")
-        val firstAfter = afterEmoji.insertLink()
-        assertEquals("[here](https://‸)😀", firstAfter.toMarked())
-        assertEquals("«here»😀", firstAfter.insertLink().toMarked())
-    }
-
-    @Test
-    fun insertLink_emptyNote() {
-        val initial = s("‸")
-        val first = initial.insertLink()
-        assertEquals("[‸](https://)", first.toMarked())
-        val second = first.insertLink()
-        assertEquals("‸", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_cursorAtVeryStartAndEnd() {
-        val start = s("‸hello")
-        val firstStart = start.insertLink()
-        assertEquals("[hello](https://‸)", firstStart.toMarked())
-
-        val end = s("hello‸")
-        val firstEnd = end.insertLink()
-        assertEquals("[hello](https://‸)", firstEnd.toMarked())
-    }
-
-    // =========================================================================
     // 5. toggleDetailsSection
     // =========================================================================
 
@@ -618,28 +527,6 @@ class InsertsTest {
         assertEquals(":::details[Title]\none\ntwo\n:::\nthree", result.text)
     }
 
-    // 4. insertLink: removal only when URL is https:// and [ matches ]; non-link [ ignored
-    @Test
-    fun insertLink_checkboxNotTouched() {
-        val initial = s("- [ ] s‸ee [doc](https://x)")
-        val result = initial.insertLink()
-        assertEquals("- [ ] [see](https://‸) [doc](https://x)", result.toMarked())
-    }
-
-    @Test
-    fun insertLink_realUrlUnchanged() {
-        val initial = s("[Do‸cs](https://real.url)")
-        val result = initial.insertLink()
-        assertEquals("[Do‸cs](https://real.url)", result.toMarked())
-    }
-
-    @Test
-    fun insertLink_untouchedTemplateRemoved() {
-        val initial = s("[Docs](https://‸)")
-        val result = initial.insertLink()
-        assertEquals("«Docs»", result.toMarked())
-    }
-
     // 5. insertGraph and insertField: second press strict template check
     @Test
     fun insertGraph_differentTitleOrEditedBody_doesNotDelete() {
@@ -757,23 +644,5 @@ class InsertsTest {
         val onFirstLine = s(":::details[Title]‸\na\nb\n:::\nrest")
         val second = onFirstLine.toggleDetailsSection("Title")
         assertEquals("a\nb\nrest", second.text)
-    }
-
-    // 3. Link trims the selection
-    @Test
-    fun insertLink_onlySpacesSelection_behavesLikeCursorAtStart() {
-        val initial = s("« »")
-        val first = initial.insertLink()
-        assertEquals("[‸](https://) ", first.toMarked())
-        val second = first.insertLink()
-        assertEquals(" ", second.text)
-        assertEquals("‸ ", second.toMarked())
-    }
-
-    @Test
-    fun insertLink_selectionWithSpacesAtEnds_trimsSelection() {
-        val initial = TextAndSelection("a b c", TextRange(1, 4))
-        val result = initial.insertLink()
-        assertEquals("a [b](https://‸) c", result.toMarked())
     }
 }
