@@ -34,15 +34,20 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
   - **The PDF of a note holds real text on the Mac and Windows**: it can be selected, copied and searched, and stays sharp at any zoom; tables, rules and graphs are drawn as shapes, photos are embedded, fonts too. Pages are A4 with margins and never end inside a line or a table row. Android and iOS still make the PDF of pictures.
   - **Google Drive sync, part 1.** The engine (`data/drive/`): notes and folders go both ways by their uuid, into a visible « Noteelus » folder, at launch, 5 seconds after an edit, every 5 minutes and when the app comes back. The sign-in on the Mac (in the browser, the token kept in the keychain) and on Android (Google's own screen). A « Google Drive » section in Réglages, a quiet sign in the explorer, and the conflict dialog with its three choices: « Garder la plus récente », « Garder celle de cet appareil », « Fusionner à la main » (both versions in the note between `<<<<<<<`, `=======`, `>>>>>>>`).
   - **Nothing of Drive has run against Google yet**: it is all tested against a fake Drive. See « The owner's sign-in » below.
+- **Batch 5a, merged on 11 November (83a931ed), more of the editable pane:**
+  - **One menu in the app's style, everywhere.** A right click (a long press on a phone) opens a single menu with icons in the accent, shortcut hints, a red Supprimer and sub-menus, in the pane, the editor, the fields and the cells; on the desktop it replaces the toolkit's own white menu. A cell with the focus has a ring in the accent.
+  - **Table rows and columns:** a row's menu (Insérer au-dessus, au-dessous, Dupliquer, Monter, Descendre, Supprimer), a header's menu (Insérer à gauche, à droite, Déplacer, Aligner, Supprimer), and « + ligne » under the table. **Headers and the caption are edited as cells**; renaming one that formulas read shows « 2 formules lisent encore prix » and never rewrites them.
+  - **A + between blocks** inserts what the toolbar inserts at that place, and **any block is dragged up or down** by a handle that shows on hover (a long press on a phone), with a line where it will land; the item's menu has Monter and Descendre.
+  - **A paragraph is edited in the pane**, in its laid-out look: a click puts a caret, typing writes the note, a value is stepped over as one character, a burst of keys is one undo step, and a click below the last block starts a new paragraph. One keystroke on a note of 2,000 lines takes about 12 ms on the Mac.
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 1,672 desktop tests.
+- **Tests:** 1,796 desktop tests.
 
 ## In progress
 
 Building on 11 November:
 
 - **Batch 6a:** pictures read and drawn with their size, alignment, crop and rotation (6g-1), then videos; links between notes (`::note`); a key store for Windows.
-- **Batch 5a:** the pane's menus in the app's style (one menu per click everywhere, the focus ring of a cell), table rows and columns with headers and captions (lot 6c and what 6b left out), the + between blocks and the drag of a block (6j), paragraphs edited in the pane (6e).
+- **Batch 5b:** table selection, copy, paste and fill (6d); titles, lists, quotes, callouts and code edited in the pane (6f), then formatting on the pane's selection (6k); the graph's settings panel (6h).
 
 ## To do next
 
@@ -50,10 +55,9 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 5a | Editable pane: the menus, 6c with headers and captions, 6j (+ between blocks, drag a block), 6e paragraphs. | tries them and says what to change |
-| 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection). | tries them and says what to change |
+| 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection), 6h (the graph panel). | tries them and says what to change |
 | 6a | Pictures drawn with size, alignment, crop and rotation (6g-1). Videos. Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
-| 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the graph panel (6h), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
+| 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
@@ -157,8 +161,8 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 - **Drive against Google itself:** everything (see « The owner's sign-in »). Also: that a rename or a move keeps Drive's revision, that deleting is allowed under `drive.file`, that two devices choose the same « Noteelus » folder, that names with « / » and accents come back as sent.
 - **The real-text PDF on Windows** (its system fonts and its emoji font), in Acrobat and in Chrome (only the Mac's reader was tried), and with a real photo attachment.
-- **The editable pane on a phone:** the long press and the selection toolbar, the tap that focuses a cell, the keyboard's Suivant key, the switch to the editor from « Modifier dans l'éditeur » and its focus, accents and composing text (Gboard, the Mac's dead keys).
-- **The editable pane in a real window:** Tab and Enter in a cell, a mouse drag selection, the real clipboard, the menu near the window's edge.
+- **The editable pane on a phone:** the drag of a block by its handle and the + with a finger, the row and header menus by long press, the paragraph's field with Gboard, the long press and the selection toolbar, the tap that focuses a cell, the keyboard's Suivant key, the switch to the editor from « Modifier dans l'éditeur » and its focus, accents and composing text (Gboard, the Mac's dead keys).
+- **The editable pane in a real window:** the menus by right click and by Ctrl+click on the Mac, on Windows, Coller with the real clipboard, the focus after a menu closes, dead keys in a paragraph, Tab and Enter in a cell, a mouse drag selection, the real clipboard, the menu near the window's edge.
 - The language milestones M4 to M8 on a phone or an iPhone: they only compile there.
 - The key stores of Android and iOS, and the Mac keychain, against a real keychain.
 - An api box against a real server (the tests use a fake one).
@@ -181,6 +185,13 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+- **From batch 5a's checks:**
+  - In the dark theme a menu is nearly the colour of what is behind it and stands out by its shadow only; a thin border would have to go on the toolbar's menu too.
+  - In a table, a right click on another cell than the focused one can offer Coller, which then pastes into the focused cell. A cell's menu is its row's menu, so « Modifier dans l'éditeur » is only on the caption and the item's edge.
+  - A focused cell at a corner of the table, and the caption's ring, are slightly cut or square against the table's rounded corners.
+  - Typing in a paragraph: once one mark of a burst needs a `\`, every punctuation mark typed in that burst gets one (`\- à voir\, puis \(demain\)\.`), which reads the same in the pane and is noisier in the editor. A key typed right after Annuler can be lost. After Enter twice, the two paragraphs share one field until the focus leaves, then the text below moves up by about 8 px.
+  - If the note changes during a drag (a Drive sync), another block may move; nothing is lost and Annuler works. The + and the handle are small for a finger.
+  - « Texte » in the + menu writes an empty line and opens the editor there, since it was built before paragraphs were editable in the pane: it should now put the caret in the pane.
 - **From batch 4's checks:**
   - On a phone, the Drive row of Réglages squeezes its description into three lines beside the button: below a narrow width the button should go under the text.
   - PDF: a page can break inside a graph; the pane's near-white background shows as a faint box on the white page; links cannot be clicked; icons are small pictures; a colon between digits is not raised as on screen (so that the text copies right).
@@ -256,6 +267,9 @@ Change any of them by saying so.
 - **Typing in a paragraph (the rules behind it):** typing over a whole styled word gives plain text; text typed at the very start goes inside the first character's style; a delete that would change what is shown elsewhere is refused; deleting an escaped character deletes its backslash too.
 - **The sign in the explorer always shows while Drive is on** (« Drive : à jour », « hors connexion »), so that the list does not jump at each sync. It could be a badge on the Réglages gear instead.
 - **PDF:** drawn 700 dp wide (body text at about 10.8 pt), margins of 40 pt above and below; code is written without ligatures so that it copies exactly.
+- **The pane's menus:** Tout sélectionner is left out of a pane item's menu to keep it short; an entry that cannot act is hidden rather than greyed.
+- **The + and the handle:** the + takes the handle's place in the margin while the pointer is in the gap below a block; under a section's last block there are two +, one inside the section and one after it.
+- **A new row** in a table written without outer `|` gets them.
 - **Pictures, the design's recommended answers** (`docs/design/pane-pictures.md`): moving means another place in the note, the order in a gallery, or left, centre, right, not a free place on the page; no text beside a picture yet; a crop never changes the stored file; a width is a percentage of the pane.
 - **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
