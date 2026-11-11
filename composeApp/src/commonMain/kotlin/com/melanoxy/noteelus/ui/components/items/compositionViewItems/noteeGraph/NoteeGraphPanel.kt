@@ -121,7 +121,8 @@ fun NoteeGraphPanel(
 
     val density = LocalDensity.current
     val isSheet = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } < SheetWindowWidth
-    val gap = with(density) { 6.dp.roundToPx() }
+    // Clear of the ring drawn around the graph while its panel is open
+    val gap = with(density) { 12.dp.roundToPx() }
     Popup(
         popupPositionProvider = if (isSheet) SheetPosition else BelowOrAbove(gap),
         onDismissRequest = onClose,

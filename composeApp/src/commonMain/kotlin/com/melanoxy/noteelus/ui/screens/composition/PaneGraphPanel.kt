@@ -1,14 +1,11 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -36,6 +39,9 @@ import org.jetbrains.compose.resources.stringResource
 internal class PaneGraphPanels {
     var openKey by mutableStateOf<String?>(null)
 }
+
+// How far above and below the graph its hover ground and the ring of its open panel are drawn
+private val GraphRingOutset = 6.dp
 
 internal val LocalPaneGraphPanels = staticCompositionLocalOf<PaneGraphPanels?> { null }
 
@@ -67,14 +73,25 @@ internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) ->
     val isOpen = panels.openKey == item.key
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(CornerShapeInSize)
     val ground by animateColorAsState(if (isHovered || isOpen) Notee.colors.insetBgSoft else Color.Transparent)
     val ring by animateColorAsState(if (isOpen) Notee.colors.focus else Color.Transparent)
 
     Box(
         Modifier
-            .background(ground, shape)
-            .border(DefaultBorderSize, ring, shape)
+            // The graph's title and legend reach its top and bottom edges: the ground and the ring are
+            // drawn a little above and below them, so that they frame the graph without moving it
+            .drawBehind {
+                val outset = GraphRingOutset.toPx()
+                val radius = CornerRadius(CornerShapeInSize.toPx())
+                val stroke = DefaultBorderSize.toPx()
+                val topLeft = Offset(0f, -outset)
+                val framed = Size(size.width, size.height + 2 * outset)
+                drawRoundRect(ground, topLeft, framed, radius)
+                drawRoundRect(
+                    ring, topLeft + Offset(stroke / 2, stroke / 2), Size(framed.width - stroke, framed.height - stroke),
+                    CornerRadius(radius.x - stroke / 2), style = Stroke(stroke),
+                )
+            }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             // A long press opens the item's menu, and not the panel as well
