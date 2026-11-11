@@ -486,7 +486,7 @@ private fun NoteeTableCells(
             )
             .clip(shape)
             .border(1.dp, Notee.colors.borderSoft, shape)
-            .cellSelectionDrawn(lines, { latestSelection }, Notee.colors.accent, DefaultBorderSize),
+            .cellSelectionDrawn(lines, { latestSelection }, Notee.colors.accent, DefaultBorderSize, CornerShapeInSize),
         content = {
             // The first cell of a row ends where the row ends: a page of an export may end there
             val reportRowEnd = LocalPageBreaks.current

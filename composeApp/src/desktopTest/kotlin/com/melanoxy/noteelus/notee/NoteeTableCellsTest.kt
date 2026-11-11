@@ -149,4 +149,11 @@ class NoteeTableCellsTest {
         assertEquals("| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n|  |  |", edit(t1, noteeCellsCleared(t1, NoteeCellRect(1, 0, 5, 7))))
         assertNull(noteeCellsCleared(t1, NoteeCellRect(4, 0, 5, 1)))
     }
+
+    // A paste the table would not read back as meant writes nothing, not a broken row
+    @Test
+    fun aPasteThatWouldNotReadBackWritesNothing() {
+        val tight = "|a|b|\n|-|-|\n|x|y|"
+        assertNull(noteeCellsPasted(tight, 0, 0, listOf(listOf("z\\"))))
+    }
 }

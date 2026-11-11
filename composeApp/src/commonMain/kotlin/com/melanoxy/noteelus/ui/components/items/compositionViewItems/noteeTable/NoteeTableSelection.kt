@@ -5,9 +5,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -150,8 +153,9 @@ internal fun Modifier.cellSelection(
 }
 
 // The selection over the cells, as a spreadsheet draws it: a tint of the accent and one outline
-// around the whole rectangle, inside the grid's rounded edge. Nothing is drawn without one
-internal fun Modifier.cellSelectionDrawn(lines: GridLines, selection: () -> CellSelection?, accent: Color, width: Dp): Modifier =
+// around the whole rectangle, inside the grid's rounded edge. The outline follows a corner of the
+// grid where it meets one, or the grid's cut would take a piece of it. Nothing is drawn without one
+internal fun Modifier.cellSelectionDrawn(lines: GridLines, selection: () -> CellSelection?, accent: Color, width: Dp, corner: Dp): Modifier =
     drawWithContent {
         drawContent()
         val rect = selection()?.rect ?: return@drawWithContent
@@ -162,12 +166,15 @@ internal fun Modifier.cellSelectionDrawn(lines: GridLines, selection: () -> Cell
         val bottom = lines.rows[rect.bottom + 2].toFloat()
         val stroke = width.toPx()
         drawRect(accent.copy(alpha = 0.12f), Offset(left, top), Size(right - left, bottom - top))
-        drawRect(
-            accent,
-            Offset(left + stroke / 2, top + stroke / 2),
-            Size(right - left - stroke, bottom - top - stroke),
-            style = Stroke(stroke),
+        // The header is the grid's top row, so only its bottom corners can be reached
+        val isBottom = rect.bottom + 2 == lines.rows.lastIndex
+        val round = CornerRadius((corner.toPx() - stroke / 2).coerceAtLeast(0f))
+        val outline = RoundRect(
+            left = left + stroke / 2, top = top + stroke / 2, right = right - stroke / 2, bottom = bottom - stroke / 2,
+            bottomLeftCornerRadius = if (isBottom && rect.left == 0) round else CornerRadius.Zero,
+            bottomRightCornerRadius = if (isBottom && rect.right + 1 == lines.columns.lastIndex) round else CornerRadius.Zero,
         )
+        drawPath(Path().apply { addRoundRect(outline) }, accent, style = Stroke(stroke))
     }
 
 // Cmd on the Mac, where Ctrl+D deletes the next letter, Ctrl elsewhere, as for the format keys
