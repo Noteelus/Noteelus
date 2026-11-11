@@ -900,6 +900,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         )
     }
 
+    // A phone shows one view at a time: the editor is the first
+    fun showEditor() {
+        indexTwoPaneViewMutableStateFlow.value = 0
+    }
+
     private fun togglePane() {
         if (indexTwoPaneViewStateFlow.value == 0) indexTwoPaneViewMutableStateFlow.value = 1
         else indexTwoPaneViewMutableStateFlow.value = 0

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,23 +35,27 @@ fun NoteeUnknown(
             .padding(MediumPadding)
     ) {
 
-        Text(
-            text = raw,
-            style = EditorStyle().copy(
-                color = Notee.colors.textFaded,
-                fontWeight = FontWeight.Normal
-            )
-        )
+        SelectionContainer {
+            Column {
+                Text(
+                    text = raw,
+                    style = EditorStyle().copy(
+                        color = Notee.colors.textFaded,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
 
-        if (hint != null) Text(
-            text = stringResource(hint, *hintArgs.toTypedArray()),
-            style = NoteeStyle().copy(
-                color = Notee.colors.textFaded,
-                fontSize = SmallTextSize,
-                fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.Normal
-            )
-        )
+                if (hint != null) Text(
+                    text = stringResource(hint, *hintArgs.toTypedArray()),
+                    style = NoteeStyle().copy(
+                        color = Notee.colors.textFaded,
+                        fontSize = SmallTextSize,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
+        }
 
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.melanoxy.noteelus.ui.screens.composition.CompositionAction
@@ -37,22 +38,26 @@ fun NoteeError(
             .padding(MediumPadding)
     ) {
 
-        Text(
-            text = raw,
-            style = NoteeStyle().copy(
-                color = PhoenixRedColor,
-                fontWeight = FontWeight.Normal
-            )
-        )
+        SelectionContainer {
+            Column {
+                Text(
+                    text = raw,
+                    style = NoteeStyle().copy(
+                        color = PhoenixRedColor,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
 
-        Text(
-            text = stringResource(reason, *reasonArgs.toTypedArray()),
-            style = NoteeStyle().copy(
-                color = PhoenixRedColor.copy(alpha = 0.8f),
-                fontSize = SmallTextSize,
-                fontStyle = FontStyle.Italic
-            )
-        )
+                Text(
+                    text = stringResource(reason, *reasonArgs.toTypedArray()),
+                    style = NoteeStyle().copy(
+                        color = PhoenixRedColor.copy(alpha = 0.8f),
+                        fontSize = SmallTextSize,
+                        fontStyle = FontStyle.Italic
+                    )
+                )
+            }
+        }
 
         if (action != null) TextButton(onClick = action.onClick) {
             Text(text = stringResource(action.label), style = NoteeStyle().copy(color = PhoenixRedColor))

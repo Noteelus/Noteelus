@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -119,8 +120,8 @@ fun NoteeMainScreen(
 
     val isOpenNoteFavorite by sharedComponentViewModel.isOpenNoteFavoriteStateFlow.collectAsStateWithLifecycle()
     val actionBarUiState = sharedComponentViewModel.actionBarUiState
-    val compositionUiState = compositionViewModel.compositionUiState
-    val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+    val paneUiState = compositionViewModel.compositionUiState
+    val isFullScreen by paneUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
     val isSettingsOpen by sharedComponentViewModel.isSettingsOpenStateFlow.collectAsStateWithLifecycle()
 
     val noteSnapshotter = currentKoinScope().get<NoteSnapshotter>()
@@ -148,6 +149,30 @@ fun NoteeMainScreen(
         { editorFocusRequester.requestFocus() }
     } else {
         null
+    }
+
+    // « Modifier dans l'éditeur » from the pane: the cursor moves, the editor is shown where only one
+    // view is, and it takes the focus once it is on the screen (a phone composes it a frame later)
+    var editorFocusRequests by remember { mutableStateOf(0) }
+    val compositionUiState = remember(paneUiState) {
+        paneUiState.copy(onEditInEditor = { itemKey ->
+            paneUiState.onEditInEditor(itemKey)
+            sharedComponentViewModel.showEditor()
+            paneUiState.onLeaveFullScreen()
+            editorFocusRequests++
+        })
+    }
+    LaunchedEffect(editorFocusRequests) {
+        if (editorFocusRequests == 0) return@LaunchedEffect
+        repeat(20) {
+            try {
+                editorFocusRequester.requestFocus()
+                return@LaunchedEffect
+            } catch (e: IllegalStateException) {
+                // The editor is not composed yet
+                delay(50)
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
