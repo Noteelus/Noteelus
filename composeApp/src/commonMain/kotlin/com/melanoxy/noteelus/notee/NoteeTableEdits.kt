@@ -38,6 +38,9 @@ fun noteeCellText(table: String, row: Int, column: Int): String? {
 // The row number of the header, which is written as a cell: the rows under it count from 0
 const val NOTEE_HEADER_ROW = -1
 
+// The row number the pane gives the Table: line, which is written as a cell too
+const val NOTEE_CAPTION_ROW = -2
+
 // A header cell is written as a body cell is. An empty header is fine: the column has no name then
 private fun noteeHeaderWrite(table: String, read: NoteeBlock.Table, column: Int, typed: String): NoteeCellWrite? {
     val header = read.columns.getOrNull(column)?.header ?: return null
@@ -65,7 +68,7 @@ private fun headerReadsBack(written: NoteeBlock.Table?, before: NoteeBlock.Table
 // when the table would not read as it did
 fun noteeCaptionWrite(table: String, typed: String): NoteeCellWrite? {
     val read = tableOf(table) ?: return null
-    val range = captionRangeOf(table) ?: return null
+    val range = noteeCaptionRange(table) ?: return null
     val shown = typed.withLineEndsAsSpaces()
     val text = shown.trimNoteeSpaces()
     if (text.isEmpty()) return null
@@ -80,10 +83,10 @@ fun noteeCaptionWrite(table: String, typed: String): NoteeCellWrite? {
 }
 
 // What the Table: line holds after its colon, as typed, without the spaces around it
-fun noteeCaptionText(table: String): String? = captionRangeOf(table)?.let { table.substring(it.first, it.last + 1) }
+fun noteeCaptionText(table: String): String? = noteeCaptionRange(table)?.let { table.substring(it.first, it.last + 1) }
 
 // Where the text of the Table: line is, null when the table has no such line
-private fun captionRangeOf(table: String): IntRange? {
+fun noteeCaptionRange(table: String): IntRange? {
     if (tableOf(table)?.caption == null) return null
     var end = 0
     while (end < table.length && table[end] != '\n' && table[end] != '\r') end++

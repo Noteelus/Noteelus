@@ -23,6 +23,19 @@ data class NoteeTableUiState(
     val onRedo: () -> Unit = {},
     // Whether a cell of the table has the focus
     val onFocusChange: (Boolean) -> Unit = {},
+    // The names of the pane's menus for this table: unique among the tables of the pane
+    val menuKey: String = "",
+    // What the header cells and the Table: line hold as typed, for the cell that has the focus
+    val headerSources: List<String> = emptyList(),
+    val captionSource: String? = null,
+    // The name each column is read by, null when it has none
+    val columnNames: List<String?> = emptyList(),
+    // How many formulas of the note read the name of the header at that column (row -1) or of the
+    // Table: line (row -2). Asked when such a cell takes the focus, not for every parse
+    val readers: (row: Int, column: Int) -> Int = { _, _ -> 0 },
+    // Writes a row or column action of the table's menus, and says which cell takes the focus after
+    // it as its row and column (row -1 is the header). Null when the table is read-only
+    val onAction: ((NoteeTableAction) -> Pair<Int, Int>?)? = null,
 )
 
 data class NoteeTableColumnUiState(
@@ -43,4 +56,17 @@ sealed interface NoteeCellWritten {
     class Written(val text: String) : NoteeCellWritten
     data object Refused : NoteeCellWritten
     data object Stale : NoteeCellWritten
+}
+
+// What the menus of a table's rows and columns, and its « + ligne », ask for. Rows and columns count from 0
+sealed interface NoteeTableAction {
+    data class InsertRow(val row: Int, val below: Boolean) : NoteeTableAction
+    data class DuplicateRow(val row: Int) : NoteeTableAction
+    data class DeleteRow(val row: Int) : NoteeTableAction
+    data class MoveRow(val row: Int, val down: Boolean) : NoteeTableAction
+    data object AddRow : NoteeTableAction
+    data class InsertColumn(val column: Int, val right: Boolean) : NoteeTableAction
+    data class DeleteColumn(val column: Int) : NoteeTableAction
+    data class MoveColumn(val column: Int, val right: Boolean) : NoteeTableAction
+    data class AlignColumn(val column: Int, val alignment: NoteeTableAlignment) : NoteeTableAction
 }
