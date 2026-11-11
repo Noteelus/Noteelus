@@ -68,16 +68,20 @@ fun NoteeDetails(
     val outline = Notee.colors.borderSoft.let { if (depth == 0) it else it.copy(alpha = it.alpha * 0.6f) }
     val headerFill = if (depth == 0) Notee.colors.insetBg else Notee.colors.insetBgSoft
 
+    // Only the header is cut to the shape: what the body holds may draw past it, as the pane's
+    // « + » under a section's last block does
+    val headerShape = if (isOpen) RoundedCornerShape(topStart = CornerShapeInSize, topEnd = CornerShapeInSize) else shape
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
             .border(DetailsOutline, outline, shape)
     ) {
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(headerShape)
                 .background(headerFill)
                 .clickable(
                     onClickLabel = stringResource(if (isOpen) Res.string.composition_details_close else Res.string.composition_details_open),
@@ -124,7 +128,7 @@ fun NoteeDetails(
                 start = MediumPadding + SmallIconSize + MediumPadding,
                 end = DetailsBodyEnd,
                 top = MediumPadding,
-                bottom = DetailsBodyEnd,
+                bottom = DetailsBodyBottom,
             )
         ) {
             CompositionLocalProvider(LocalDetailsDepth provides depth + 1) { content() }
@@ -137,3 +141,6 @@ fun NoteeDetails(
 // The section's outline, and the room after its body's words and under them
 internal val DetailsOutline = 1.dp
 private val DetailsBodyEnd = 12.dp
+// As much as above the body, so that it sits in the middle; the gap under the section, where the
+// pane shows its « + », starts under the outline
+internal val DetailsBodyBottom = 8.dp

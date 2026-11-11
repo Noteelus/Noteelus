@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.DetailsBodyBottom
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.DetailsOutline
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -168,7 +170,8 @@ class PaneBlocksTest {
         val inner = boundsOfText("Dedans deux")
         val divider = getString(PaneInsertKind.Divider.label)
         suspend fun insertWith(choose: (List<Rect>) -> Rect) {
-            scene.hoverAt(inner.center.x, inner.bottom + 4f)
+            // Under the section's outline, which runs the body's padding under its last block
+            scene.hoverAt(inner.center.x, inner.bottom + DetailsBodyBottom.value + DetailsOutline.value + 4f)
             app.waitUntil("two + show, ${scene.allBoundsOf(isDescribed(plus)).size} do") {
                 scene.clockMillis += 100
                 scene.renderFrame()
