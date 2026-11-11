@@ -44,15 +44,19 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
   - **A video shows as a video player**: mp4, m4v, mov, webm, mkv, avi. On the Mac and Windows an H.264 mp4, m4v or mov plays inside the note (JavaFX Media, about 7 MB more per installer); the others, and the full-window button, open the system's player. Android plays all of them in the note.
   - **A note reads another note's values**: `::note[Budget annuel]{annuel=<uuid>}` then `$annuel.epargne`, one note deep, with « Lier une note » in the toolbar and its picker.
   - **Windows keeps keys**: the api keys and the Drive sign-in, with Windows's own data protection. Never run on Windows.
+- **Batch 5b, merged on 11 November (bbdf7bae), the editable pane goes on:**
+  - **Table cells are selected as in a spreadsheet** (6d): a drag, Shift+click, Shift+arrows or a long press on a phone selects a rectangle; Cmd+C copies its shown values, Cmd+X cuts, Cmd+V pastes a spreadsheet's cells (adding the rows it needs), Cmd+D fills down and Delete clears, each one step of Annuler. The selection's menu sits above « Ligne » and « Colonne ».
+  - **Titles, list items, quotes, callouts, section titles and code are typed in the pane** (6f): Enter makes the next item or ends the list or quote, Tab indents an item, a title's menu gives its level and a callout's its type; an attachment's caption is changed and an attachment or a divider deleted from its menu.
+  - **Formatting acts on the pane's selection** (6k): bold, italic, underline, strike, colours, highlight and clear, from the toolbar or Cmd+B, Cmd+I and Cmd+U, in any text of the pane and in a cell. With the focus in the pane, the toolbar's block buttons write after the focused block.
+  - **A click on a graph opens its settings panel** (6h): its type, title, height and colours, each change one step of Annuler, and « Modifier les données dans l'éditeur ». The language gets `height` and `colors` (4.12) and conformance cases 225 to 228.
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 1,885 desktop tests; the language has 224 conformance cases.
+- **Tests:** 2,009 desktop tests; the language has 228 conformance cases.
 
 ## In progress
 
 Building on 11 November:
 
 - **Batch C + 6c:** containers (the data, then the explorer); the raw editor reading better, then suggestions while typing; the editor and the pane scrolling together.
-- **Batch 5b:** table selection, copy, paste and fill (6d); titles, lists, quotes, callouts and code edited in the pane (6f), then formatting on the pane's selection (6k); the graph's settings panel (6h).
 
 ## To do next
 
@@ -60,7 +64,6 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection), 6h (the graph panel). | tries them and says what to change |
 | 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
 | 6c | **The editor helps while typing** (the owner, 11 November): when a formula or a recognised syntax is being typed in the raw editor, it shows the choices and lets one be picked. After `=` in a cell and inside `${…}`: the functions with their arguments, and the names of the columns, tables and fields of the note. After `$`: the fields and values of the note. After `::`: the directives (`var` with its modes and types, `note`, `notee`). After a fence's ` ``` `: `graph-line`, `graph-bar`, `graph-pie`, `api`, the code languages. After `:` in a text: the colours and highlights. After `[!`: the callout types. Inside `{…}`: the keys the element knows. In the app's menu style, with the arrow keys, Enter or Tab to take one, Esc to close; also on a phone, above the keyboard. | tries it and says what to change |
 | 6c (more) | **The raw editor must read better** (the owner, 11 November, with a screenshot): a graph or an api block, and maybe others, do not stand out. To build: a soft band behind a fenced block with its kind (`graph-line`, `api`, a code language) in the accent, its title, the `x:` and `y:` keys, the HTTP method, the address and the `{{key}}` each in a colour of their own; the same care for `::var`, `::note`, `Table:` lines and callouts; no stray colours (the digits inside a file's name were blue, one address was coloured and the next was not). **The two views scroll together**: moving in the editor brings the same block into view in the rendered pane, and the other way round, without fighting the hand that scrolls. **Rows and columns get a visible grip** (see « Small findings »). | tries it and says what to change |
