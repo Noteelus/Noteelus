@@ -68,8 +68,9 @@ internal class AttachmentActions(
             videos().posterOf(file.path, width)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            // A video the device cannot read still shows, at the proportions of most videos
+        } catch (e: Throwable) {
+            // A video the device cannot read still shows, at the proportions of most videos, and
+            // so it does when the player's native code does not load, an Error on the JVM
             null
         }
         posters[key] = poster
@@ -103,9 +104,13 @@ internal class AttachmentActions(
                 if (isVideo(file.name)) videos().load(file.path) else player().load(file.path)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                // A sound or a video the app cannot read may still play in the system's player
-                return@launch openOutside(file.path)
+            } catch (e: Throwable) {
+                // A sound or a video the app cannot read may still play in the system's player,
+                // unless the note was left or another file tapped while it tried. A player whose
+                // native code does not load, as JavaFX's might on a computer it was never tried
+                // on, throws an Error: the pane must not go down with it
+                if (mine == request) openOutside(file.path)
+                return@launch
             }
             if (mine != request) return@launch loaded.release()
             sound = loaded

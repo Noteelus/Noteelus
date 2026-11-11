@@ -152,7 +152,7 @@ class VideoPaneTest {
     // A video whose first picture the device cannot read still shows, at the proportions of most
     // videos, and still plays
     @Test
-    fun aVideoWhoseFirstPictureCannotBeReadStillShowsAndPlays() = runBlocking {
+    fun aVideoWhoseFirstPictureCannotBeReadStillShowsAndPlays(): Unit = runBlocking {
         app.videoPlayer.posterFails = true
         onTheDevice("v.mp4")
         openNote("![Vacances](v.mp4)")
@@ -171,9 +171,11 @@ class VideoPaneTest {
             // 16 by 9 across the 800 pixels: 450 high
             assertTrue(isNear(frame.getRGB(10, 10), bar) && isNear(frame.getRGB(790, 440), bar), "the frame shows")
             assertFalse(isNear(frame.getRGB(10, 470), bar), "16 by 9")
+            app.ui { state.onPlayOrPause(state.files.single()) }
+            waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
+            // The pane still draws: what failed did not stop it
+            assertNotNull(boxOf(frameOnce(scene) { boxOf(it, PLAYING) != null }, PLAYING), "its pictures show")
         }
-        app.ui { state.onPlayOrPause(state.files.single()) }
-        waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
     }
 
     // ---- HOW IT PLAYS ----
@@ -227,6 +229,24 @@ class VideoPaneTest {
         waitUntil("v plays again, and a was let go") { app.videoPlayer.playing == listOf("$storage/v.mp4") && app.soundPlayer.loaded.single().isReleased }
     }
 
+    // A second video tapped while the first still opens: the first is let go once it has opened,
+    // and only the second plays
+    @Test
+    fun aVideoThatOpensTooLateIsLetGo() = runBlocking {
+        app.videoPlayer.loadMillis = 300
+        onTheDevice("v.mp4", "w.mov")
+        openNote("![v](v.mp4)\n![w](w.mov)")
+        val v = attachmentOf("v.mp4")
+        val w = attachmentOf("w.mov")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        delay(50)
+        app.ui { w.onPlayOrPause(w.files.single()) }
+        waitUntil("both opened") { app.videoPlayer.loaded.size == 2 }
+        waitUntil("only w plays, and v was let go") {
+            app.videoPlayer.playing == listOf("$storage/w.mov") && app.videoPlayer.loaded.single { it.path.endsWith("v.mp4") }.isReleased
+        }
+    }
+
     @Test
     fun leavingItsNoteStopsTheVideo() = runBlocking {
         onTheDevice("v.mp4")
@@ -237,6 +257,33 @@ class VideoPaneTest {
 
         openNote("another note", inFolder = "Other")
         waitUntil("v is let go, and no player shows it") { app.videoPlayer.loaded.single().isReleased && v.playback.value == null }
+    }
+
+    // JavaFX's native code might not load on a computer it was never tried on: that is an Error,
+    // and the pane neither goes down nor stops, the video opens in the system's player
+    @Test
+    fun aPlayerWhoseNativeCodeDoesNotLoadOpensTheVideoOutside() = runBlocking {
+        app.videoPlayer.fails = UnsatisfiedLinkError("no jfxmedia in java.library.path")
+        onTheDevice("v.mp4")
+        openNote("![v](v.mp4)")
+        val v = attachmentOf("v.mp4")
+        assertEquals(null, v.posterOf(v.files.single(), 800), "no first picture, and no Error")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("The system's player opens v") { app.fileOpener.opened.toList() == listOf("$storage/v.mp4") }
+    }
+
+    // A video that fails to open once its note is left does not open in the system's player then
+    @Test
+    fun aVideoThatFailsOnceItsNoteIsLeftDoesNotOpenOutside() = runBlocking {
+        app.videoPlayer.loadMillis = 400
+        app.videoPlayer.fails = IllegalStateException("The video did not open")
+        onTheDevice("v.mp4")
+        openNote("![v](v.mp4)")
+        val v = attachmentOf("v.mp4")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        openNote("another note", inFolder = "Other")
+        delay(800)
+        assertTrue(app.fileOpener.opened.isEmpty(), "nothing opened: ${app.fileOpener.opened}")
     }
 
     @Test

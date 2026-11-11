@@ -79,6 +79,23 @@ class JavaFxVideoPlayerTest {
         assertTrue(picture[18, 62].toArgb().let { (it and 0xFF) > 190 && (it shr 16 and 0xFF) > 190 }, "white at the bottom")
     }
 
+    // A track of sound asks for no turn, even when it comes before the pictures' track
+    @Test
+    fun theTurnIsTheOneOfThePicturesTrack() {
+        fun box(type: String, body: ByteArray): ByteArray =
+            java.nio.ByteBuffer.allocate(8 + body.size).putInt(8 + body.size).put(type.toByteArray()).put(body).array()
+        fun tkhd(a: Int, b: Int, width: Int): ByteArray = java.nio.ByteBuffer.allocate(4 + 20 + 16 + 36 + 8).apply {
+            position(4 + 20 + 16)
+            putInt(a).putInt(b)
+            position(4 + 20 + 16 + 36)
+            putInt(width).putInt(width)
+        }.array()
+        val sound = box("trak", box("tkhd", tkhd(0x10000, 0, 0)))
+        val pictures = box("trak", box("tkhd", tkhd(0, 0x10000, 1280 shl 16)))
+        val file = File(folder, "sound-first.mp4").apply { writeBytes(box("ftyp", "isom".toByteArray()) + box("moov", sound + pictures)) }
+        assertEquals(90, mp4QuarterTurnOf(file))
+    }
+
     // A file of sound only has no first picture, and says so at once: it never waits for one
     @Test
     fun anMp4OfSoundOnlyHasNoFirstPicture() = runBlocking {
