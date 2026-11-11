@@ -152,7 +152,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 **On the phone**: install `dist/Noteelus-<version>-android.apk` (built on this Mac: its key is the one Google knows), then the same button. Google's account screen shows once; later launches need nothing.
 
-**On Windows** the sign-in works for the session only and is asked again at each launch, until Windows has a key store (batch 6).
+**On Windows** the sign-in is kept with Windows's own data protection (`WindowsNoteeKeyStore`, built on 11 November) and is not asked again at each launch. That store has never run on Windows yet: `docs/WINDOWS-AGENT.md` asks for it.
 
 **What to report:** the e-mail shown or not on each device; whether a note written on the Mac appears on the phone and back; whether Drive shows one « Noteelus » folder or two.
 
@@ -185,7 +185,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 - **One timing test fails when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length (4.65 against a limit of 4.5 on 11 November, with six agents building beside the suite). It passes alone, every time. After a full run that fails only there, run `ConformanceTest` alone before believing it.
 - **On Android and iOS the PDF is still pictures of pages**, with no selectable text: the route tried on Android cannot work as written (Compose refuses to draw the note again on the PDF's page after its frame). It needs the note recorded while it is drawn, tried on the Pixel.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
-- **Windows has no key store:** the keys of the api boxes, and soon the Drive sign-in, have nowhere safe to be kept there (`DesktopNoteeKeyStore` knows the Mac keychain and Linux's `secret-tool` only). To build with Windows's own data protection.
+- **Windows's key store has never run on Windows:** the keys of the api boxes and the Drive sign-in are kept there with Windows's own data protection (`WindowsNoteeKeyStore`, built on 11 November, and the self-test's « Windows data protection » check), tried on the Mac against a fake only. `docs/WINDOWS-AGENT.md` asks for it.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 
 ## Small findings, to fix in one sweep
