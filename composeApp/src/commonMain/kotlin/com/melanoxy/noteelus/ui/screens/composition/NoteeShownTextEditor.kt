@@ -1,0 +1,261 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
+
+// The tag over each group of a shown text the caret steps over as one character: a value, a chip,
+// the → of ->, the label of a directive Notee 1 does not know
+internal const val NOTEE_ATOMIC_TAG = "notee-atomic"
+
+// What a text of the pane that is typed in can write into the note: a paragraph in lot 6e, a title,
+// an item of a list or a quote in 6f. The shown text and the block come from the same parse
+data class NoteeShownEditing(
+    // Its lines as the parse saw them, null for a paragraph that is not written yet
+    val block: NoteePaneBlock?,
+    // Writes what replaces from until to of baseShown, the shown text of base, the block's text when
+    // the burst began. expected is what the block holds now, as the last write left it, null for a
+    // paragraph not written yet. burst is the token of the burst: its writes are one step of Annuler
+    val write: (expected: NoteePaneBlock?, base: String, baseShown: String, from: Int, to: Int, typed: String, burst: Any) -> NoteeShownWritten,
+    // Whether the note holds this block now, where it was: a write of the pane that the parse has not
+    // read yet, rather than a change made underneath by Annuler, the editor or Drive
+    val isInNote: (NoteePaneBlock) -> Boolean,
+    val onUndo: () -> Unit,
+    val onRedo: () -> Unit,
+    // The text has the focus, or has lost it: the item keeps its key while it has it
+    val onFocusChange: (hasFocus: Boolean, block: NoteePaneBlock?) -> Unit,
+)
+
+// What a write did: Written with the block and the shown text once written, Refused when the note
+// would read otherwise than what is seen, Stale when the block is no longer where it was seen
+sealed interface NoteeShownWritten {
+    class Written(val block: NoteePaneBlock, val shown: AnnotatedString) : NoteeShownWritten
+    data object Refused : NoteeShownWritten
+    data object Stale : NoteeShownWritten
+}
+
+// The keys typed at one caret: the block when they began, its shown text then, and what replaces
+// from until to of it. They are written again against that start at each key, as one change, so
+// that a $ typed then a letter gets its \ and a burst is one step of Annuler
+internal class NoteeShownBurst(
+    val base: NoteePaneBlock?,
+    val baseShown: String,
+    val from: Int,
+    val to: Int,
+    val typed: String,
+    val token: Any,
+)
+
+// What a text of the pane holds while it is typed in, apart from Compose: what it shows, what it
+// last wrote, the burst being typed and the text being composed by an input method
+internal class NoteeShownTextEditor(
+    private var shown: AnnotatedString,
+    private var block: NoteePaneBlock?,
+    var editing: NoteeShownEditing,
+) {
+    // What the field shows, composing text in
+    var value by mutableStateOf(TextFieldValue(shown, TextRange(shown.length)))
+        private set
+
+    // The text as written, without what is being composed
+    private var committed = value
+
+    // The block the note holds for what committed shows, as the last write or read left it
+    private var expected: NoteePaneBlock? = block
+
+    val expectedBlock: NoteePaneBlock? get() = expected
+
+    private var burst: NoteeShownBurst? = null
+
+    private val isComposing get() = value.composition != null
+
+    // The text as the pane shows it once it has no focus: what was last written until the parse
+    // has read it, so that nothing flashes back when the focus goes. shown and editing are those of
+    // the reading being composed, which the editor may not have been told of yet. Once the pane has read
+    // the note again, it shows it as it reads it, two paragraphs typed in one as two items
+    fun restText(shown: AnnotatedString, editing: NoteeShownEditing): AnnotatedString {
+        val written = expected
+        val isAhead = editing === editingAtLastWrite && written != null && committed.text != shown.text && editing.isInNote(written)
+        return if (isAhead) committed.annotatedString else shown
+    }
+
+    // The reading of the note the last write was made on
+    private var editingAtLastWrite: NoteeShownEditing? = null
+
+    // A click put the caret there, out of any value it falls in
+    fun startAt(offset: Int) {
+        val caret = offset.coerceIn(0, committed.text.length)
+        committed = committed.copy(selection = TextRange(snapped(caret, caret)))
+        value = committed
+        burst = null
+    }
+
+    // A new parse of the note. While a text is composed, nothing it shows changes
+    fun onRead(shown: AnnotatedString, block: NoteePaneBlock?, editing: NoteeShownEditing) {
+        this.shown = shown
+        this.block = block
+        this.editing = editing
+        if (!isComposing) followTheNote()
+    }
+
+    private fun followTheNote() {
+        val written = expected
+        when {
+            // The note holds what is shown: the item may have moved, and its values may have changed
+            block != null && written != null && block!!.text == written.text -> {
+                expected = block
+                if (shown.text == committed.text) {
+                    committed = committed.copy(annotatedString = shown)
+                    value = committed
+                } else {
+                    takeTheNote()
+                }
+            }
+            // The parse is behind the pane's own writes
+            written != null && editing.isInNote(written) -> Unit
+            // The block changed underneath: Annuler, the editor, Drive
+            else -> takeTheNote()
+        }
+    }
+
+    // Shows the note's text again, the caret where it was
+    private fun takeTheNote() {
+        expected = block
+        burst = null
+        val selection = committed.selection
+        committed = TextFieldValue(shown, TextRange(selection.start.coerceAtMost(shown.length), selection.end.coerceAtMost(shown.length)))
+        value = committed
+    }
+
+    fun onUndoOrRedo() {
+        burst = null
+    }
+
+    // The focus went: what was being composed is written as it is
+    fun onFocusLost() {
+        if (isComposing) onValueChange(value.copy(composition = null))
+        burst = null
+    }
+
+    fun onValueChange(changed: TextFieldValue) {
+        if (changed.composition != null) {
+            // Shown in the styles around it, never written until it is committed
+            value = changed.copy(annotatedString = restyled(changed.text, changed.selection.min))
+            return
+        }
+        if (changed.text == committed.text) {
+            val selection = snappedSelection(committed.selection, changed.selection)
+            if (selection != committed.selection) burst = null
+            committed = committed.copy(selection = selection)
+            value = committed
+            if (!isComposing) followTheNote()
+            return
+        }
+        write(changed)
+    }
+
+    private fun write(changed: TextFieldValue) {
+        val old = committed.text
+        val (editStart, editEnd, typed) = editOf(old, changed.text, changed.selection.min)
+        // A value is deleted whole: a key that cuts into one takes all of it
+        var a = editStart
+        var b = editEnd
+        if (a < b) atomics().forEach { range ->
+            if (a > range.first && a <= range.last) a = range.first
+            if (b > range.first && b <= range.last) b = range.last + 1
+        }
+        val current = burst
+        val burstEnd = current?.let { it.from + it.typed.length }
+        val next = if (current != null && burstEnd != null && a <= burstEnd && b >= current.from) {
+            val from = minOf(current.from, a)
+            val to = current.to + maxOf(0, b - burstEnd)
+            val newText = old.substring(0, a) + typed + old.substring(b)
+            val end = maxOf(burstEnd, b) - (b - a) + typed.length
+            NoteeShownBurst(current.base, current.baseShown, from, to, newText.substring(from, end), current.token)
+        } else {
+            NoteeShownBurst(expected, old, a, b, typed, Any())
+        }
+        when (val result = editing.write(expected, next.base?.text ?: "", next.baseShown, next.from, next.to, next.typed, next.token)) {
+            is NoteeShownWritten.Written -> {
+                val shownTyped = result.shown.length - (next.baseShown.length - (next.to - next.from))
+                // The caret just after what was typed: what follows it is as it was. A line end
+                // typed in a note of \r\n is two characters there
+                val caret = result.shown.length - (old.length - b)
+                expected = result.block
+                editingAtLastWrite = editing
+                burst = NoteeShownBurst(next.base, next.baseShown, next.from, next.to, result.shown.substring(next.from, next.from + shownTyped), next.token)
+                committed = TextFieldValue(result.shown, TextRange(caret.coerceIn(0, result.shown.length)))
+                value = committed
+            }
+            // Nothing is written: the text stays as it was, and the next key starts a new burst
+            NoteeShownWritten.Refused -> {
+                burst = null
+                value = committed
+            }
+            NoteeShownWritten.Stale -> takeTheNote()
+        }
+    }
+
+    // The groups the caret steps over, in the text as written
+    private fun atomics(): List<IntRange> =
+        committed.annotatedString.getStringAnnotations(NOTEE_ATOMIC_TAG, 0, committed.text.length).map { it.start until it.end }
+
+    // A caret out of the value it falls in, on the side it came from, or the nearest one after a click
+    private fun snapped(caret: Int, from: Int): Int {
+        val range = atomics().firstOrNull { caret > it.first && caret <= it.last } ?: return caret
+        val start = range.first
+        val end = range.last + 1
+        return when {
+            from <= start -> end
+            from >= end -> start
+            caret - start <= end - caret -> start
+            else -> end
+        }
+    }
+
+    private fun snappedSelection(old: TextRange, new: TextRange): TextRange {
+        if (new.collapsed) return TextRange(snapped(new.start, old.end))
+        // Each end of a selection goes out of a value away from the other end
+        fun out(end: Int, other: Int): Int {
+            val range = atomics().firstOrNull { end > it.first && end <= it.last } ?: return end
+            return if (end > other) range.last + 1 else range.first
+        }
+        return TextRange(out(new.start, new.end), out(new.end, new.start))
+    }
+
+    // Composing text in the styles of the character before it, the rest as written
+    private fun restyled(text: String, caret: Int): AnnotatedString {
+        val old = committed.annotatedString
+        val (a, b, typed) = editOf(old.text, text, caret)
+        if (b - a == old.length && typed.length == text.length) return AnnotatedString(text)
+        return buildAnnotatedString {
+            append(old.subSequence(0, a))
+            val start = length
+            append(typed)
+            if (a > 0) old.spanStyles.filter { it.start < a && it.end >= a }.forEach { addStyle(it.item, start, length) }
+            append(old.subSequence(b, old.length))
+        }
+    }
+}
+
+// The one change from old to new: from until to of old replaced by the text typed. caret is where the
+// field put the caret in new, at the end of what was typed, so that a letter typed among the same
+// letters is placed where it was typed
+internal fun editOf(old: String, new: String, caret: Int): Triple<Int, Int, String> {
+    val after = new.length - caret
+    if (caret in 0..new.length && after <= old.length && old.endsWith(new.substring(caret))) {
+        val to = old.length - after
+        var from = 0
+        while (from < to && from < caret && old[from] == new[from]) from++
+        return Triple(from, to, new.substring(from, caret))
+    }
+    var from = 0
+    while (from < old.length && from < new.length && old[from] == new[from]) from++
+    var end = 0
+    while (end < old.length - from && end < new.length - from && old[old.length - 1 - end] == new[new.length - 1 - end]) end++
+    return Triple(from, old.length - end, new.substring(from, new.length - end))
+}

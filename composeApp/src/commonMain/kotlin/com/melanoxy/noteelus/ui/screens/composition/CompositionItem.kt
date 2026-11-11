@@ -38,9 +38,13 @@ sealed class CompositionItem {
         override val key: String,
     ) : CompositionItem ()
 
+    // A paragraph. editing is null when it is read-only, as in a note of a newer version
     data class Text(
         override val key: String,
-        val text: AnnotatedString
+        val text: AnnotatedString,
+        val editing: NoteeShownEditing? = null,
+        // A paragraph opened below the last block, empty until a key is typed: it takes the focus
+        val isNew: Boolean = false,
     ) : CompositionItem ()
 
     // The lines of a list, with their bullets, numbers or boxes

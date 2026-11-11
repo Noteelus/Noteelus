@@ -93,15 +93,16 @@ class NoteEditorSession(
 
     // Every text change comes here. bufferId is the one the caller read the text from: if another
     // note has been opened since, the edit was meant for that other note and is dropped. kind says
-    // what the change is to Annuler: unless it is keys, it is a step of its own
-    fun edit(bufferId: Long, kind: EditKind = EditKind.Step, change: (TextFieldValue) -> TextFieldValue) {
+    // what the change is to Annuler: unless it is keys, it is a step of its own. The changes made
+    // with one burst token, which the pane keeps while it types at one caret, are one step together
+    fun edit(bufferId: Long, kind: EditKind = EditKind.Step, burst: Any? = null, change: (TextFieldValue) -> TextFieldValue) {
         val now = timeSource.markNow()
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) {
                 val changed = change(current.textFieldValue)
                 current.copy(
                     textFieldValue = changed.copy(annotatedString = highlight(changed.text)),
-                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now),
+                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, kind, now, burst),
                 )
             } else {
                 current
