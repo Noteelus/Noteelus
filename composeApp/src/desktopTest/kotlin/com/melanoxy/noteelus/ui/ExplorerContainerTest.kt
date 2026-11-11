@@ -485,4 +485,72 @@ class ExplorerContainerTest {
             assertEquals(listOf(true, true, true, true, false, false), faded)
         }
     }
+
+    // ---- ONE STORY, ROW BY ROW ----
+
+    // A right click on the row, a choice in its menu, then the menu fades out before the next one
+    private suspend fun TestScene.choose(row: String, choice: (SemanticsNode) -> Boolean) {
+        val bounds = checkNotNull(boundsOf(text(row))) { "no row $row" }
+        rightClickAt(bounds.center.x, bounds.center.y)
+        app.waitUntil("the menu of $row opens") { popupCount == 1 }
+        clickOn(choice)
+        app.settle() // the fade starts at the time of the frames, which stands still until moved
+        clockMillis += 1_000
+        app.waitUntil("the menu of $row is gone") { popupCount == 0 }
+    }
+
+    // A container made, coloured and filled, a note cut out of it, the container deleted, then a
+    // note back from the Corbeille: the rows shown are right after each step. A note is never at
+    // the root itself, so « the root » is a folder there
+    @Test
+    fun aContainerMadeFilledEmptiedDeletedAndRestoredShowsTheRightRowsAtEachStep() = runBlocking {
+        val inbox = folderIn(null, "Inbox")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { screen ->
+            suspend fun assertRows(step: String, vararg rows: String) =
+                app.waitUntil("$step: the rows are ${rows.toList()}, they are ${rowsOf(tree)}") { rowsOf(tree) == rows.toList() }
+            assertRows("at first", "Inbox")
+            app.settle() // the open rows of last time are put back first
+
+            click(ActionBarAction.CreateNewContainer)
+            fillTheDialog("Work")
+            assertRows("a new container comes before the root's folders", "Work", "Inbox")
+            val work = liveContainers().single()
+
+            screen.choose("Work", described("Violet"))
+            app.waitUntil("the colour is stored") { repository.getContainerById(work.id).first()!!.color == ContainerColor.Violet }
+
+            screen.choose("Work", text("New folder"))
+            fillTheDialog("Plans")
+            screen.clickOn(text("Work"))
+            assertRows("the container opens on its folder", "Work", "Plans", "Inbox")
+
+            screen.choose("Plans", text("New note"))
+            screen.choose("Plans", text("New note"))
+            screen.clickOn(text("Plans"))
+            assertRows("the folder opens on its two notes", "Work", "Plans", "Note 1", "Note 2", "Inbox")
+            val (first, second) = repository.getNotesTreeFlow().first().containers.single().folders.single().notes
+
+            screen.choose("Note 1", text("Cut"))
+            screen.choose("Inbox", text("Paste"))
+            app.waitUntil("the note is in Inbox") { repository.getNoteById(first.id).first()!!.folderId == inbox.id }
+            screen.clickOn(text("Inbox"))
+            assertRows("the note left Plans for Inbox", "Work", "Plans", "Note 2", "Inbox", "Note 1")
+
+            screen.choose("Work", text("Delete"))
+            app.waitUntil("the question is asked") { app.noteeManager.dialogs.isNotEmpty() }
+            app.confirmDialog()
+            app.noteeManager.dialogs.clear()
+            assertRows("the container went with all it held", "Inbox", "Note 1")
+            assertEquals(listOf(second.id), repository.getTrashFlow().first().map { it.noteId })
+
+            // As « Restaurer » in Réglages' Corbeille does
+            assertTrue(repository.restoreNote(second.id))
+            app.waitUntil("the container is back, rows are ${rowsOf(tree)}") { "Work" in rowsOf(tree) }
+            click(ActionBarAction.ExpandAllExplorerItems)
+            assertRows("the note is back in its folder and container", "Work", "Plans", "Note 2", "Inbox", "Note 1")
+            assertEquals(ContainerColor.Violet, liveContainers().single().color, "the container is the same one, its colour kept")
+            assertEquals(emptyList(), repository.getTrashFlow().first())
+        }
+    }
 }
