@@ -206,7 +206,7 @@ fun NoteeTable(
     var gridHadFocus by remember { mutableStateOf(false) }
     val gridFocus = remember { FocusRequester() }
     // Only this table's own menus: one opened on another block is somewhere else
-    fun isOwnMenuOpen() = menus?.openMenu?.key?.let { it == uiState.menuKey || it.startsWith("${uiState.menuKey} ") } == true
+    fun isOwnMenuOpen() = menus?.openMenu?.key?.let { it == latest.menuKey || it.startsWith("${latest.menuKey} ") } == true
     val isMenuOpen = isOwnMenuOpen()
     LaunchedEffect(selection == null) { if (selection == null) isTouchSelection = false }
     LaunchedEffect(isTouchSelection, isMenuOpen) {
@@ -218,19 +218,20 @@ fun NoteeTable(
 
     // A write of the selection's cells. The field of its anchor had the text it typed: it goes, and
     // comes back once the note holds the cells, with their text, on the same anchor, as a spreadsheet
-    // keeps its active cell. Nothing written keeps it as it is
+    // keeps its active cell. Nothing written keeps it as it is. Like the functions above, these read
+    // the table through latest: the menus and the key handler hold on to them
     fun writeCells(action: NoteeTableAction, after: CellSelection?) {
-        val written = uiState.onAction?.invoke(action) ?: return
+        val written = latest.onAction?.invoke(action) ?: return
         val hadField = editing != null
         editing = null
-        pendingFocus = if (hadField) (after?.anchor ?: written) to (uiState.sources to uiState.headerSources) else null
+        pendingFocus = if (hadField) (after?.anchor ?: written) to (latest.sources to latest.headerSources) else null
         selection = after
     }
 
     // What the selected cells show, as tab-separated lines: their values, never their formulas
     fun copy(rect: NoteeCellRect) {
         val shown = (rect.top..rect.bottom).map { row ->
-            (rect.left..rect.right).map { column -> uiState.rows.getOrNull(row)?.getOrNull(column)?.text.orEmpty() }
+            (rect.left..rect.right).map { column -> latest.rows.getOrNull(row)?.getOrNull(column)?.text.orEmpty() }
         }
         runCatching { clipboard.setText(AnnotatedString(noteeCopiedCells(shown))) }
     }
@@ -239,7 +240,7 @@ fun NoteeTable(
         val cells = noteePastedCells(text)
         if (cells.isEmpty()) return
         val width = cells.maxOf { it.size }.coerceAtLeast(1)
-        val end = at.first + cells.size - 1 to (at.second + width - 1).coerceAtMost(columnCount - 1)
+        val end = at.first + cells.size - 1 to (at.second + width - 1).coerceAtMost(latest.columns.size - 1)
         writeCells(NoteeTableAction.Paste(at.first, at.second, cells), CellSelection(at, end))
     }
 
@@ -253,6 +254,8 @@ fun NoteeTable(
     // of a spreadsheet's cells into a cell writes them all
     fun onSelectionKey(event: KeyEvent): Boolean {
         if (event.type != KeyEventType.KeyDown || event.key in MODIFIER_KEYS) return false
+        val rowCount = latest.rows.size
+        val columnCount = latest.columns.size
         val current = selection?.within(rowCount, columnCount)
         val focused = editing?.takeIf { it.first >= 0 }
         if (current == null) {
@@ -290,6 +293,8 @@ fun NoteeTable(
 
     // Shift and an arrow at the edge of the anchor's text starts a selection from it
     fun onExtend(from: Pair<Int, Int>, rows: Int, columns: Int): Boolean {
+        val rowCount = latest.rows.size
+        val columnCount = latest.columns.size
         if (from.first < 0 || rowCount == 0) return false
         selection = CellSelection(from, (from.first + rows).coerceIn(0, rowCount - 1) to (from.second + columns).coerceIn(0, columnCount - 1))
         return true
