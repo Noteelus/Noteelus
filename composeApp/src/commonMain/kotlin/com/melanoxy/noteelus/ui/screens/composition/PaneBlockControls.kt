@@ -1,0 +1,590 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Plus
+import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import kotlinx.coroutines.withTimeoutOrNull
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_insert_block
+import noteelus.composeapp.generated.resources.composition_move_block
+import org.jetbrains.compose.resources.stringResource
+
+// The width of the pane's margin, where a block's handle and its + show
+private val Gutter = BigPadding
+
+// The gap between two blocks of the pane: its middle is where a + inserts and a block lands
+private val BlockSpacing = MediumPadding
+
+// The handles, the + and the landing line of the rendered pane, shared by all its blocks. A desktop
+// shows a block's handle and + while the pointer is over it; a phone, on the block a long press
+// selected. Nothing is written while a block is dragged, and only on a drop somewhere else
+internal class PaneBlocks(val isTouch: Boolean) {
+
+    var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
+    var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
+    var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
+
+    // The items of the list that show the block of the item at index: more than one for a paragraph
+    // with pictures, whose text and pictures are items of their own
+    fun spanOf(group: List<String>, index: Int): IntRange {
+        var first = index
+        while (first > 0 && isOneBlock(group[first - 1], group[index])) first--
+        var last = index
+        while (last < group.lastIndex && isOneBlock(group[last + 1], group[index])) last++
+        return first..last
+    }
+
+    // The pane's list, which every position below is in: it never moves while its blocks scroll
+    var listCoordinates: LayoutCoordinates? = null
+
+    // Where each block is laid out now. Only the drag reads it, so it is no state
+    val bounds = HashMap<String, Rect>()
+
+    var hovered by mutableStateOf<String?>(null)
+    var hoveredGap by mutableStateOf<String?>(null)
+    var selected by mutableStateOf<String?>(null)
+
+    // Set by a press on the selected block, so that a press anywhere else unselects it
+    var isPressOnTheSelected = false
+
+    var drag by mutableStateOf<PaneDrag?>(null)
+        private set
+
+    fun startDrag(key: String, groupId: String, group: List<String>, index: Int, pointerY: Float) {
+        drag = PaneDrag(key, groupId, group, index).also { it.pointerY = pointerY }
+    }
+
+    fun dragTo(pointerY: Float) {
+        val current = drag ?: return
+        current.pointerY = pointerY
+        current.landing = landingOf(current)
+    }
+
+    // The block moves to where its line shows, if it shows one
+    fun drop() {
+        val current = drag ?: return
+        drag = null
+        val gap = landingOf(current) ?: return
+        if (gap < current.group.size) onMove(current.key, current.group[gap], false)
+        else onMove(current.key, current.group.last(), true)
+    }
+
+    fun cancelDrag() {
+        drag = null
+    }
+
+    // The gap of its list the pointer is nearest: 0 above the first block, the list's size under the
+    // last. Null where the block already is. Blocks scrolled away are not laid out: the pointer is
+    // never near them
+    fun landingOf(drag: PaneDrag): Int? {
+        var lastLaidOut = -1
+        var gap: Int? = null
+        for ((index, key) in drag.group.withIndex()) {
+            val block = bounds[key] ?: continue
+            lastLaidOut = index
+            if (drag.pointerY < block.center.y) {
+                gap = index
+                break
+            }
+        }
+        val nearest = gap ?: (lastLaidOut + 1).takeIf { lastLaidOut >= 0 } ?: return null
+        // A gap between two parts of one paragraph is the gap above that paragraph
+        val landing = if (nearest < drag.group.size) spanOf(drag.group, nearest).first else nearest
+        val own = spanOf(drag.group, drag.index)
+        return landing.takeIf { it < own.first || it > own.last + 1 }
+    }
+}
+
+// A block being dragged by its handle, in its list of blocks, and the gap it would land in
+internal class PaneDrag(val key: String, val groupId: String, val group: List<String>, val index: Int) {
+    var pointerY by mutableFloatStateOf(0f)
+    var landing by mutableStateOf<Int?>(null)
+}
+
+internal val LocalPaneBlocks = staticCompositionLocalOf<PaneBlocks?> { null }
+
+// Monter and Descendre for the item's menu: null at the top or the bottom of its list
+internal class PaneBlockMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
+
+internal val LocalPaneBlockMoves = staticCompositionLocalOf<PaneBlockMoves?> { null }
+
+// One block of the pane, in its list: groupId names the list, the section that holds it or empty,
+// and group is the keys of its blocks in order. Outside the pane, as in an export, it is only its
+// content
+@Composable
+internal fun PaneBlockFrame(
+    key: String,
+    groupId: String,
+    group: List<String>,
+    index: Int,
+    content: @Composable () -> Unit,
+) {
+    val blocks = LocalPaneBlocks.current
+    if (blocks == null) {
+        content()
+        return
+    }
+
+    val drag = blocks.drag
+    val isDragged = drag?.key == key
+    // The parts of one paragraph move as one block, and nothing goes between them
+    val span = blocks.spanOf(group, index)
+    val joinsNext = index < span.last
+    val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
+    var isInsertMenuOpen by remember { mutableStateOf(false) }
+    var firstBaseline by remember { mutableIntStateOf(-1) }
+    var isPlusHovered by remember { mutableStateOf(false) }
+    val isPointedAt = if (blocks.isTouch) blocks.selected == key else blocks.hovered == key
+    // The gap under a section's last block is the gap under the section too: the section's gap
+    // shows both +, the block's indented as the block is
+    val isLastInSection = groupId.isNotEmpty() && index == group.lastIndex
+    val isGapPointedAt = blocks.hoveredGap == key || isLastInSection && blocks.hoveredGap == groupId
+    // The handle shows beside the block the pointer is over, and the + in the margin of the gap
+    // under it, instead of the handle, while the pointer is in that gap. A phone shows both on the
+    // block a long press selected, the + in the middle of the gap
+    val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
+    val showsHandle = isDragged || (drag == null && isPointedAt && !isAtThePlus)
+    val showsPlus = isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus)
+    val handleAlpha by animateFloatAsState(if (showsHandle) 1f else 0f)
+    val plusAlpha by animateFloatAsState(if (showsPlus) 1f else 0f)
+    val contentAlpha by animateFloatAsState(if (isMoving) 0.35f else 1f)
+    val accent = Notee.colors.accent
+
+    val moves = PaneBlockMoves(
+        up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
+        down = if (span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
+    )
+
+    DisposableEffect(blocks, key) {
+        onDispose {
+            blocks.bounds.remove(key)
+            if (blocks.hovered == key) blocks.hovered = null
+            if (blocks.hoveredGap == key) blocks.hoveredGap = null
+            // A block that leaves the pane while it is dragged lands nowhere
+            if (blocks.drag?.key == key) blocks.cancelDrag()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            // Over the block under it while its + shows, which reaches into that block
+            .zIndex(if (showsPlus || isDragged) 1f else 0f)
+            .onGloballyPositioned { coordinates ->
+                val list = blocks.listCoordinates
+                if (list != null && list.isAttached && coordinates.isAttached) {
+                    blocks.bounds[key] = list.localBoundingBoxOf(coordinates, clipBounds = false)
+                }
+            }
+            .pointerInput(blocks, key) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (blocks.isTouch) {
+                            if (event.type != PointerEventType.Press) continue
+                            if (blocks.selected == key) blocks.isPressOnTheSelected = true
+                            val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            // The long press that opens the item's menu selects the block too. The
+                            // innermost block reads it last, so it is the one selected
+                            if (staysDownAndStill(down)) blocks.selected = key
+                        } else when (event.type) {
+                            // The parents read a move first, so the innermost block wins
+                            PointerEventType.Enter, PointerEventType.Move -> blocks.hovered = key
+                            PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                        }
+                    }
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                val current = blocks.drag
+                if (current != null && current.groupId == groupId) {
+                    val landing = current.landing
+                    if (landing == index) landingLine(accent, -BlockSpacing.toPx() / 2)
+                    if (landing == group.size && index == group.lastIndex) landingLine(accent, size.height + BlockSpacing.toPx() / 2)
+                } else if (isPlusHovered || isInsertMenuOpen) {
+                    // Where the + inserts, faintly
+                    landingLine(accent.copy(alpha = 0.4f), size.height + BlockSpacing.toPx() / 2)
+                }
+            }
+    ) {
+        // The gap under the block, where its + shows. It holds nothing else, so it takes no click
+        // from the blocks around it, and the block's own parts come before it: the + of a section's
+        // last block is in that part. A paragraph has none between its text and its pictures
+        if (!joinsNext) Box(
+            modifier = Modifier
+                .matchParentSize()
+                .inGapBelow(BlockSpacing, Gutter)
+                .then(if (isLastInSection) Modifier else Modifier.pointerInput(blocks, key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent().type) {
+                                PointerEventType.Enter -> blocks.hoveredGap = key
+                                PointerEventType.Exit -> if (blocks.hoveredGap == key) blocks.hoveredGap = null
+                            }
+                        }
+                    }
+                })
+        ) {
+            if (showsPlus || plusAlpha > 0f) {
+                PaneBlockPlus(
+                    isMenuOpen = isInsertMenuOpen,
+                    onMenuOpenChange = { isInsertMenuOpen = it },
+                    onHoverChange = { isPlusHovered = it },
+                    onInsert = { kind -> blocks.onInsert(key, kind) },
+                    modifier = Modifier
+                        .align(if (blocks.isTouch) Alignment.Center else Alignment.CenterStart)
+                        .wrapContentSize(unbounded = true)
+                        .alpha(plusAlpha),
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .graphicsLayer { alpha = contentAlpha }
+                // The baseline of the block's first line of text, which its handle stands level with
+                .onGloballyPositioned { coordinates ->
+                    firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                }
+        ) {
+            CompositionLocalProvider(LocalPaneBlockMoves provides moves) {
+                content()
+            }
+        }
+
+        // The margin beside the block: the pointer stays over the block there, on its way to the
+        // handle. The block is told apart by its own bounds, so the margin says it too. It draws
+        // nothing until the block is pointed at
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .inGutter(Gutter)
+                .pointerInput(blocks, key) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent().type) {
+                                PointerEventType.Enter, PointerEventType.Move -> if (!blocks.isTouch) blocks.hovered = key
+                                PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
+                            }
+                        }
+                    }
+                }
+        ) {
+            if (showsHandle || handleAlpha > 0f) {
+                PaneBlockHandle(
+                    blocks = blocks,
+                    key = key,
+                    groupId = groupId,
+                    group = group,
+                    index = index,
+                    firstBaseline = { firstBaseline },
+                    modifier = Modifier.align(Alignment.TopCenter).alpha(handleAlpha),
+                )
+            }
+        }
+    }
+}
+
+// A thin line in the accent across the block, at y from its top, with a dot where it starts
+private fun DrawScope.landingLine(color: Color, y: Float) {
+    val stroke = 2.dp.toPx()
+    val dot = 3.dp.toPx()
+    drawCircle(color, radius = dot, center = Offset(dot, y))
+    drawLine(color, Offset(dot * 2, y), Offset(size.width, y), strokeWidth = stroke, cap = StrokeCap.Round)
+}
+
+// Lays this out in the margin left of its parent, as tall as the parent
+private fun Modifier.inGutter(width: Dp) = layout { measurable, constraints ->
+    val gutter = width.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(gutter, constraints.maxHeight))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-gutter, 0) }
+}
+
+// Level with the block's first line of text: its middle is about two thirds of the way down to the
+// baseline, for a line of text as for a title. A block without text, as a picture, has it in its
+// middle when it is short and at its top when it is taller. The baseline is read while laid out, so
+// that it moves the handle without composing it again
+private fun Modifier.besideTheFirstLine(firstBaseline: () -> Int) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    val baseline = firstBaseline()
+    val top = when {
+        baseline > 0 -> (baseline * 0.65f - placeable.height / 2f).toInt().coerceAtLeast(0)
+        constraints.maxHeight < 48.dp.roundToPx() -> (constraints.maxHeight - placeable.height) / 2
+        else -> 2.dp.roundToPx()
+    }
+    layout(placeable.width, placeable.height) { placeable.place(0, top) }
+}
+
+// Lays this out in the gap under its parent, from the margin left of it to its right edge
+private fun Modifier.inGapBelow(gap: Dp, margin: Dp) = layout { measurable, constraints ->
+    val left = margin.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + left, gap.roundToPx()))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, constraints.maxHeight) }
+}
+
+// Six dots, which a drag moves the block by
+@Composable
+private fun PaneBlockHandle(
+    blocks: PaneBlocks,
+    key: String,
+    groupId: String,
+    group: List<String>,
+    index: Int,
+    firstBaseline: () -> Int,
+    modifier: Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isDragged = blocks.drag?.key == key
+    val isLit = isHovered || isDragged
+    val background by animateColorAsState(if (isLit) Notee.colors.insetBg else Color.Transparent)
+    val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
+    val label = stringResource(Res.string.composition_move_block)
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // A dragged block stays composed while the list scrolls it out of sight, so the drag goes on
+    val pinnable = LocalPinnableContainer.current
+    val pins = remember { mutableListOf<PinnableContainer.PinnedHandle>() }
+    // Read when a drag starts: a new list of the pane must not restart a drag that goes on
+    val currentGroupId by rememberUpdatedState(groupId)
+    val currentGroup by rememberUpdatedState(group)
+    val currentIndex by rememberUpdatedState(index)
+
+    fun endDrag() {
+        if (blocks.drag?.key == key) blocks.cancelDrag()
+        pins.forEach { it.release() }
+        pins.clear()
+    }
+
+    fun yInList(position: Offset): Float? {
+        val list = blocks.listCoordinates ?: return null
+        val here = coordinates?.takeIf { it.isAttached } ?: return null
+        return list.localPositionOf(here, position).y
+    }
+
+    Box(
+        modifier = modifier
+            .besideTheFirstLine(firstBaseline)
+            .size(width = Gutter, height = 20.dp)
+            .clip(RoundedCornerShape(CornerShapeMinSize))
+            .background(background)
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .onGloballyPositioned { coordinates = it }
+            .semantics { contentDescription = label }
+            .pointerInput(blocks, key) {
+                try {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val y = yInList(start) ?: return@detectDragGestures
+                            pinnable?.pin()?.let(pins::add)
+                            blocks.startDrag(key, currentGroupId, currentGroup, currentIndex, y)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            yInList(change.position)?.let(blocks::dragTo)
+                        },
+                        onDragEnd = {
+                            blocks.drop()
+                            endDrag()
+                        },
+                        onDragCancel = ::endDrag,
+                    )
+                } finally {
+                    // The handle went away during a drag
+                    endDrag()
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(width = 8.dp, height = 12.dp)) {
+            val radius = 1.25.dp.toPx()
+            for (column in 0..1) for (row in 0..2) {
+                drawCircle(dots, radius, Offset(radius + column * (size.width - 2 * radius), radius + row * (size.height - 2 * radius) / 2))
+            }
+        }
+    }
+}
+
+// The + in the gap under a block: it opens what the toolbar inserts, written under the block
+@Composable
+private fun PaneBlockPlus(
+    isMenuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onHoverChange: (Boolean) -> Unit,
+    onInsert: (PaneInsertKind) -> Unit,
+    modifier: Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    var isHovered by remember { mutableStateOf(false) }
+    val isLit = isHovered || isMenuOpen
+    val background by animateColorAsState(if (isLit) Notee.colors.accent else Notee.colors.cardBg)
+    val tint by animateColorAsState(if (isLit) Notee.colors.onAccent else Notee.colors.textMuted)
+    val label = stringResource(Res.string.composition_insert_block)
+    DisposableEffect(Unit) {
+        onDispose { onHoverChange(false) }
+    }
+    val entries = PaneInsertKind.entries.map { kind ->
+        NoteeMenuEntry.Action(label = stringResource(kind.label), icon = kind.icon, onClick = { onInsert(kind) })
+    }
+
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(CircleShape)
+                .background(background)
+                .border(1.dp, if (isLit) Color.Transparent else Notee.colors.borderSoft, CircleShape)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            when (awaitPointerEvent(PointerEventPass.Initial).type) {
+                                PointerEventType.Enter -> { isHovered = true; onHoverChange(true) }
+                                PointerEventType.Exit -> { isHovered = false; onHoverChange(false) }
+                            }
+                        }
+                    }
+                }
+                .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onMenuOpenChange(true) }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(ToolbarIconPack.Plus, contentDescription = null, tint = tint, modifier = Modifier.size(10.dp))
+        }
+        NoteeMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { onMenuOpenChange(false) },
+            entries = entries,
+            at = null,
+        )
+    }
+}
+
+// True when the pointer stays down and does not move past the touch slop for the long-press delay,
+// read without consuming, so that a tap or a scroll goes on as without it
+private suspend fun AwaitPointerEventScope.staysDownAndStill(down: PointerInputChange): Boolean =
+    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        var staysDown = true
+        while (staysDown) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            staysDown = change != null && change.pressed &&
+                (change.position - down.position).getDistance() <= viewConfiguration.touchSlop
+        }
+        false
+    } == null
+
+// The pane's list of blocks: what their places are measured from. On a phone a press outside the
+// selected block unselects it, once the blocks under the press have read it
+internal fun Modifier.paneBlocksList(blocks: PaneBlocks): Modifier = this
+    .onGloballyPositioned { blocks.listCoordinates = it }
+    .pointerInput(blocks) {
+        if (!blocks.isTouch) return@pointerInput
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Press) continue
+                blocks.isPressOnTheSelected = false
+                awaitPointerEvent(PointerEventPass.Main)
+                if (!blocks.isPressOnTheSelected) blocks.selected = null
+            }
+        }
+    }
+
+// While a block is dragged near the top or the bottom of the pane, the pane scrolls, faster nearer
+// the edge, and the landing line follows the blocks that come
+@Composable
+internal fun PaneBlocksAutoScroll(blocks: PaneBlocks, state: LazyListState) {
+    val drag = blocks.drag ?: return
+    val density = LocalDensity.current
+    LaunchedEffect(drag) {
+        val edge = with(density) { 56.dp.toPx() }
+        val fastest = with(density) { 16.dp.toPx() }
+        while (true) {
+            withFrameNanos { }
+            val height = state.layoutInfo.viewportSize.height.toFloat()
+            val y = drag.pointerY
+            val step = when {
+                y < edge -> -fastest * ((edge - y) / edge).coerceAtMost(1f)
+                y > height - edge -> fastest * ((y - height + edge) / edge).coerceAtMost(1f)
+                else -> 0f
+            }
+            if (step != 0f) state.scrollBy(step)
+            drag.landing = blocks.landingOf(drag)
+        }
+    }
+}

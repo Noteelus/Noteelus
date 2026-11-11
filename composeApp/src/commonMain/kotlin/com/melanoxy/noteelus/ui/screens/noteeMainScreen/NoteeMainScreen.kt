@@ -86,6 +86,7 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
@@ -164,6 +165,27 @@ fun NoteeMainScreen(
             sharedComponentViewModel.showEditor()
             paneUiState.onLeaveFullScreen()
             editorFocusRequests++
+        }, onInsertBlock = { itemKey, kind ->
+            when (kind) {
+                // The toolbar's file dialog, and its picker, which the editor holds
+                PaneInsertKind.Picture -> compositionViewModel.placeAfter(itemKey)?.let { place ->
+                    sharedComponentViewModel.showEditor()
+                    editorViewModel.joinFilesAsABlock(place)
+                }
+                // A text is typed in the editor until the pane writes paragraphs
+                PaneInsertKind.Text -> {
+                    paneUiState.onInsertBlock(itemKey, kind)
+                    sharedComponentViewModel.showEditor()
+                    paneUiState.onLeaveFullScreen()
+                    editorFocusRequests++
+                }
+                // The new block shows in the pane, and the editor beside it selects what the toolbar
+                // would, ready to be typed over. A phone stays on the pane
+                else -> {
+                    paneUiState.onInsertBlock(itemKey, kind)
+                    if (platformIsDesktop() && !paneUiState.isFullScreenStateFlow.value) editorFocusRequests++
+                }
+            }
         })
     }
     LaunchedEffect(editorFocusRequests) {

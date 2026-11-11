@@ -59,11 +59,12 @@ class PaneSelectionTest {
         onLeaveFullScreen = {}
     )
 
+    // Drawn once before each test reads it: the frames of the scene come on their own a little later
     private val scene = TestScene {
         NoteeTheme {
             CompositionScreen(compositionUiState = uiState)
         }
-    }
+    }.also { it.renderFrame() }
 
     @AfterTest
     fun close() = scene.close()

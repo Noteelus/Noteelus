@@ -358,7 +358,7 @@ class CompositionViewModel(
             .mapLatest { (editorState, sections, answers) ->
                 val words = noteeValueWords()
                 withContext(Dispatchers.Default) {
-                    val starts = mutableMapOf<String, Int>()
+                    val starts = mutableMapOf<String, PaneItemSource>()
                     compositionItemsOf(
                         bufferId = editorState.bufferId,
                         // A draft has no id yet: its sections are known by its buffer
@@ -395,10 +395,17 @@ class CompositionViewModel(
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,
+        onMoveBlock = ::moveItem,
+        onInsertBlock = ::insertAfterItem,
+        isOneBlock = ::isOneBlock,
+        canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
+            .map { !isNoteeOfANewerVersion(it.textFieldValue.text) }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
     )
 
     // Where each item of the pane starts in the text it was built from. Replaced whole by each build
-    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, Int>)
+    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, PaneItemSource>)
 
     @Volatile
     private var sourceStarts = ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap())
@@ -408,9 +415,42 @@ class CompositionViewModel(
     // offset would point at other text, so the cursor stays where it is
     private fun moveEditorCursorToItem(itemKey: String) {
         val built = sourceStarts
-        val offset = built.starts[itemKey] ?: return
+        val offset = built.starts[itemKey]?.start ?: return
         noteEditorSession.edit(built.bufferId) { current ->
             if (current.text == built.text) current.copy(selection = TextRange(offset)) else current
+        }
+    }
+
+    // The handle, Monter and Descendre. Up and down are the parts before and after it in its list;
+    // nothing moves if the note moved on since the pane was built
+    private fun moveItem(itemKey: String, targetKey: String, after: Boolean) {
+        val built = sourceStarts
+        val moved = built.starts[itemKey] ?: return
+        val target = built.starts[targetKey] ?: return
+        if (moved.group != target.group || moved.start == target.start) return
+        noteEditorSession.writePaneMove(built.bufferId, built.text, moved.range, target.range, after)
+    }
+
+    // The parts of one paragraph share its range
+    private fun isOneBlock(itemKey: String, otherKey: String): Boolean {
+        val starts = sourceStarts.starts
+        return starts[itemKey] != null && starts[itemKey] == starts[otherKey]
+    }
+
+    // Where the + under this item writes, in the text the pane was built from
+    fun placeAfter(itemKey: String): PanePlace? {
+        val built = sourceStarts
+        return built.starts[itemKey]?.let { PanePlace(built.bufferId, built.text, it.range) }
+    }
+
+    // The + under an item: what the toolbar writes for this kind, after the item's part. The words
+    // to type over are read first, in the app's language
+    private fun insertAfterItem(itemKey: String, kind: PaneInsertKind) {
+        val place = placeAfter(itemKey) ?: return
+        viewModelScope.launch {
+            val words = kind.words.map { getString(it) }
+            val write = kind.toolbarWrite(words) ?: return@launch
+            noteEditorSession.writePaneInsert(place, write)
         }
     }
 
@@ -470,7 +510,7 @@ class CompositionViewModel(
     // on this device, by note and rank. The values of the note are computed once, before its items
     private suspend fun compositionItemsOf(
         bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
-        words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, Int>? = null,
+        words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, PaneItemSource>? = null,
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
@@ -496,7 +536,7 @@ class CompositionViewModel(
         // The items of these parts. Blank lines keep the other parts apart, they are not shown. A
         // container holds the items of its own parts: the parser puts 8 containers at most one inside
         // the other, so that this calls itself 8 times deep at most
-        suspend fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.flatMap { block ->
+        suspend fun itemsOf(blocks: List<NoteeBlock>, group: String = ""): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.flatMap { block ->
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
@@ -510,7 +550,8 @@ class CompositionViewModel(
                 natural == pinned.key -> "$natural~"
                 else -> natural
             }
-            starts?.put(key, block.start)
+            val source = PaneItemSource(block.start, block.end, group)
+            starts?.put(key, source)
 
             // A paragraph with lines of embeds gives the text around them and the attachments
             if (block is NoteeBlock.Paragraph) {
@@ -521,7 +562,7 @@ class CompositionViewModel(
                 } catch (e: Exception) {
                     null
                 }
-                if (parts != null) return@flatMap parts.map { part -> starts?.put(part.key, block.start); withActions(part) }
+                if (parts != null) return@flatMap parts.map { part -> starts?.put(part.key, source); withActions(part) }
             }
 
             listOfNotNull(compositionItemOrError(key = key, raw = raw) {
@@ -578,10 +619,10 @@ class CompositionViewModel(
                             title = block.label?.takeIf { it.isNotBlank() }?.let(::styled),
                             isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
                             onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
-                            items = itemsOf(block.blocks)
+                            items = itemsOf(block.blocks, group = key)
                         )
                     } else {
-                        frameItemOf(key = key, container = block, items = itemsOf(block.blocks))
+                        frameItemOf(key = key, container = block, items = itemsOf(block.blocks, group = key))
                     }
 
                     is NoteeBlock.ContainerCard -> CompositionItem.Error(
