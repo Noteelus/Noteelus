@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +43,10 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.toggleBold
+import com.melanoxy.noteelus.notee.format.toggleItalic
+import com.melanoxy.noteelus.notee.format.toggleUnderline
 import com.melanoxy.noteelus.ui.theme.Notee
 import kotlinx.coroutines.delay
 
@@ -125,7 +130,13 @@ internal fun NoteeShownTextField(
         val current = editor.editing
         val onKey = current.onKey
         val isTab = event.key == Key.Tab || event.utf16CodePoint == 9
+        val format = formatOf(event.toShortcut())
         when {
+            // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
+            format != null -> {
+                if (event.type == KeyEventType.KeyDown) editor.formatSelection(format)
+                true
+            }
             event.toShortcut() == KeyShortcut.UNDO -> {
                 if (event.type == KeyEventType.KeyDown) { current.onUndo(); editor.onUndoOrRedo() }
                 true
@@ -164,10 +175,12 @@ internal fun NoteeShownTextField(
                 if (state.isFocused) {
                     hadFocus = true
                     editor.editing.onFocusChange(true, editor.expectedBlock)
+                    editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, true)
                     // What was typed before the focus came here, as just after Enter
                     editor.editing.focus?.let(editor::typeHeld)
                 } else if (hadFocus) {
                     hadFocus = false
+                    editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
                     editor.onFocusLost()
                     editor.editing.onFocusChange(false, null)
                     isEditing = false
@@ -202,6 +215,9 @@ internal fun NoteeShownTextField(
     )
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // A text that goes from the screen with the focus tells no focus change: the toolbar goes back
+    // to the editor
+    DisposableEffect(Unit) { onDispose { editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false) } }
     // The text the focus was sent to never took it: what was held for it is typed here after all
     val holdsFor = editor.holdsFor
     LaunchedEffect(holdsFor) {
@@ -212,6 +228,14 @@ internal fun NoteeShownTextField(
     }
     // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
     LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
+}
+
+// The toolbar function the keys of a button stand for: Cmd+B, Cmd+I, Cmd+U, Ctrl elsewhere
+internal fun formatOf(shortcut: KeyShortcut?): ((TextAndSelection) -> TextAndSelection)? = when (shortcut) {
+    KeyShortcut.BOLD -> TextAndSelection::toggleBold
+    KeyShortcut.ITALIC -> TextAndSelection::toggleItalic
+    KeyShortcut.UNDERLINE -> TextAndSelection::toggleUnderline
+    else -> null
 }
 
 // How long a text holds what is typed for the text a key sent the focus to, which takes it once the

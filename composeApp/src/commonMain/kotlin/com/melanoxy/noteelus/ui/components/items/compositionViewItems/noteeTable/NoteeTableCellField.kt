@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +32,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.noteeFormattedCellOf
+import com.melanoxy.noteelus.ui.screens.composition.formatOf
 import com.melanoxy.noteelus.ui.theme.Notee
 
 // Where a key sends the focus from a cell: Tab to the next one, Shift+Tab to the one before, Enter
@@ -51,6 +56,9 @@ internal fun NoteeTableCellField(
     onMove: (NoteeCellMove) -> Unit,
     onLeave: () -> Unit,
     onRefusedChange: (Boolean) -> Unit,
+    // What the toolbar does in this cell, and how it writes a formatted text. Null when read-only
+    toolbar: NoteeCellToolbar? = null,
+    onFormat: ((expected: String, text: String) -> NoteeCellWritten)? = null,
 ) {
     // What the cell shows while it has the focus, ahead of the parse. Null after an undo: it shows the
     // note's text, as it comes back from the parse
@@ -84,9 +92,41 @@ internal fun NoteeTableCellField(
             NoteeCellWritten.Stale -> { isRefused = false; base = null; atFocus = null; null }
         }
 
+    // A toolbar function on the cell's selection, or on the word at its caret, as one step of
+    // Annuler: the cell shows the text written, the selection the function gives
+    val latestFormat by rememberUpdatedState(onFormat)
+    fun formatCell(function: (TextAndSelection) -> TextAndSelection) {
+        val write = latestFormat ?: return
+        val shown = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
+        if (shown.composition != null) return
+        val formatted = noteeFormattedCellOf(shown.text, shown.selection, function) ?: return
+        when (val result = write(base ?: latestSource, formatted.text)) {
+            is NoteeCellWritten.Written -> {
+                isRefused = false
+                base = result.text
+                typed = if (result.text == formatted.text) TextFieldValue(formatted.text, formatted.selection)
+                else TextFieldValue(result.text, TextRange(caretIn(result.text, formatted.text, formatted.selection.end)))
+            }
+            NoteeCellWritten.Refused -> Unit
+            NoteeCellWritten.Stale -> { isRefused = false; base = null; atFocus = null; typed = null }
+        }
+    }
+    val latestToolbar by rememberUpdatedState(toolbar)
+    // What the toolbar acts on while the cell has the focus
+    val toolbarFocus = remember {
+        object : NoteePaneFocus {
+            override val bufferId get() = latestToolbar?.bufferId ?: -1L
+            override fun format(function: (TextAndSelection) -> TextAndSelection) = formatCell(function)
+            override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) { latestToolbar?.insertAfter?.invoke(function) }
+        }
+    }
+
     val keys: (KeyEvent) -> Boolean = { event ->
         val isDown = event.type == KeyEventType.KeyDown
+        val formatting = formatOf(event.toShortcut())
         when {
+            // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
+            formatting != null -> { if (isDown) formatCell(formatting); true }
             event.toShortcut() == KeyShortcut.UNDO -> { onUndo(); typed = null; base = null; isRefused = false; true }
             event.toShortcut() == KeyShortcut.REDO -> { onRedo(); typed = null; base = null; isRefused = false; true }
             // The typed character of these keys too, so that no tab or line end reaches the text
@@ -125,7 +165,15 @@ internal fun NoteeTableCellField(
         },
         modifier = Modifier
             .focusRequester(focusRequester)
-            .onFocusChanged { state -> if (state.isFocused) hadFocus = true else if (hadFocus) onLeave() }
+            .onFocusChanged { state ->
+                if (state.isFocused) {
+                    hadFocus = true
+                    latestToolbar?.onFocus?.invoke(toolbarFocus, true)
+                } else if (hadFocus) {
+                    latestToolbar?.onFocus?.invoke(toolbarFocus, false)
+                    onLeave()
+                }
+            }
             .onInterceptKeyBeforeSoftKeyboard(keys)
             .onPreviewKeyEvent(keys),
         textStyle = style,
@@ -139,6 +187,9 @@ internal fun NoteeTableCellField(
     SideEffect { onRefusedChange(isRefused) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // A cell that goes from the screen with the focus tells no focus change: the toolbar goes back to
+    // the editor
+    DisposableEffect(Unit) { onDispose { latestToolbar?.onFocus?.invoke(toolbarFocus, false) } }
 }
 
 // Where the caret goes in what the cell wrote, from where it was in what was typed: the written text

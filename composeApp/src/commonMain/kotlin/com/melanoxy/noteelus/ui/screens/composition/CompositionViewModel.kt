@@ -120,6 +120,10 @@ import com.melanoxy.noteelus.notee.isNamedAsASetting
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
+import com.melanoxy.noteelus.notee.noteeBlockAt
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellToolbar
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeDirectiveAt
 import com.melanoxy.noteelus.notee.noteeFieldValueOf
@@ -857,6 +861,14 @@ class CompositionViewModel(
                                     writeCell(bufferId, key, lines, block, row, column, expected, typed)
                                 },
                                 onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
+                                toolbar = if (isTooNew) null else NoteeCellToolbar(
+                                    bufferId = bufferId,
+                                    onFormat = { row, column, expected, typed ->
+                                        writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
+                                    },
+                                    insertAfter = { function -> insertAfterPart(bufferId, block.start, function) },
+                                    onFocus = ::onToolbarFocus,
+                                ),
                                 menuKey = key,
                                 headerSources = block.columns.map { it.header.text },
                                 captionSource = noteeCaptionText(lines.text),
@@ -1235,6 +1247,7 @@ class CompositionViewModel(
     // keeps its key. The header is row -1 and the Table: line row -2
     private fun writeCell(
         bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
+        kind: EditKind = EditKind.FieldKeys,
     ): NoteeCellWritten {
         val isCaption = row == NOTEE_CAPTION_ROW
         val cell = if (row == NOTEE_HEADER_ROW) table.columns.getOrNull(column)?.header else table.rows.getOrNull(row)?.cells?.getOrNull(column)
@@ -1242,7 +1255,7 @@ class CompositionViewModel(
         if (owned == null) return NoteeCellWritten.Stale
         // Stale unless the change runs on the block as seen: it may not run at all
         var result: NoteeCellWritten = NoteeCellWritten.Stale
-        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, EditKind.FieldKeys) { lines ->
+        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, kind) { lines ->
             val now = if (isCaption) noteeCaptionText(lines) else noteeCellText(lines, row, column)
             if (now != expected.trimNoteeSpaces()) {
                 result = NoteeCellWritten.Stale
@@ -1366,6 +1379,18 @@ class CompositionViewModel(
             onUndo = { noteEditorSession.undo(bufferId) },
             onRedo = { noteEditorSession.redo(bufferId) },
             focus = focusOf(key),
+            toolbar = NoteeShownToolbar(
+                bufferId = bufferId,
+                format = { expected, shownText, selection, function ->
+                    paneTextWriter.format(
+                        bufferId, kind = null, expected, shownText, selection, function, shown::of,
+                        styled = { source -> noteeEditableText(source, shown::of, colors) },
+                        writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                    )
+                },
+                insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+                onFocus = ::onToolbarFocus,
+            ),
             onFocusChange = { hasFocus, lines ->
                 if (hasFocus) {
                     if (pendingFocus?.key == key) pendingFocus = null
@@ -1426,7 +1451,43 @@ class CompositionViewModel(
         tabText = tabText,
         focus = focusOf(key),
         focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
+        toolbar = NoteeShownToolbar(
+            bufferId = bufferId,
+            format = { expected, shownText, selection, function ->
+                paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled)
+            },
+            insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+            onFocus = ::onToolbarFocus,
+        ),
     )
+
+    // ---- THE TOOLBAR IN THE PANE (lot 6k) ----
+
+    // While a text of the pane has the focus, the toolbar acts on it. A text that lost the focus
+    // clears only its own, since the next one can take it first
+    private fun onToolbarFocus(focus: NoteePaneFocus, hasFocus: Boolean) {
+        if (hasFocus) noteEditorSession.paneFocus = focus
+        else if (noteEditorSession.paneFocus === focus) noteEditorSession.paneFocus = null
+    }
+
+    // A block button of the toolbar with the focus in the pane: what it writes on an empty line goes
+    // after the block that has the focus, with the blank lines around it, as the pane's + does
+    private fun insertAfterBlock(bufferId: Long, block: NoteePaneBlock, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || currentBlockOf(text, block, owned = null) == null) return
+        insertAfterPart(bufferId, block.start, write)
+    }
+
+    // The same after the part that starts there, the outermost one: a list for one of its items, a
+    // section for its title. A table's cells write ahead of the parse, so only its start is known
+    private fun insertAfterPart(bufferId: Long, start: Int, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId) return
+        val part = noteeBlockAt(parseNoteeBlocks(text), start) ?: return
+        noteEditorSession.writePaneInsert(PanePlace(bufferId, text, part.start until part.end), write)
+    }
 
     // Writes one change of the note made from a block as the pane saw it, as one step of Annuler.
     // change gets the note and the block as it holds it, and gives the edit in the note's offsets, or

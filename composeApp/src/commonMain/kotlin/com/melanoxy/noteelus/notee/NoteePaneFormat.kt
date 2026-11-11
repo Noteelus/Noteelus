@@ -1,0 +1,98 @@
+package com.melanoxy.noteelus.notee
+
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+
+// Formatting on the text selected in the pane (docs/design/pane-editable.md, lot 6k): the toolbar's
+// own functions run on the text a block shows, and the pane writes what they change into the block
+
+// The range of a text of the pane that a toolbar function acts on, for a selection of what it shows.
+// A selection runs from the source of its first character until the source of its last, inside the
+// marks around them, and a value or a chip it cuts is taken whole, since each of its characters comes
+// from the whole of it. A caret goes next to the letter it touches, so that the function finds the
+// word, or takes the value it touches. Null at a caret that touches neither: the editor would write an
+// empty pair of marks there, which the pane never shows
+fun noteeFormatRangeOf(text: String, shown: TextRange, valueOf: ((String) -> NoteeShownValue)?): TextRange? {
+    val (inline, map) = parseNoteeInlineWithMap(text, valueOf)
+    val size = minOf(inline.text.length, map.size)
+    val from = shown.min.coerceIn(0, size)
+    val to = shown.max.coerceIn(0, size)
+    if (from < to) return TextRange(map.sourceStart(from), map.sourceEnd(to - 1))
+    fun isLetter(index: Int) = index in 0 until size && !map.isAtomic(index) && inline.text[index].isLetterOrDigit()
+    fun isValue(index: Int) = index in 0 until size && map.isAtomic(index)
+    return when {
+        isLetter(from - 1) -> TextRange(map.sourceEnd(from - 1))
+        isLetter(from) -> TextRange(map.sourceStart(from))
+        isValue(from - 1) -> TextRange(map.sourceStart(from - 1), map.sourceEnd(from - 1))
+        isValue(from) -> TextRange(map.sourceStart(from), map.sourceEnd(from))
+        else -> null
+    }
+}
+
+// What a toolbar function writes into the block of note from start, for a selection of the text of
+// that kind it shows: the block once written and its text then, or null when nothing may be written.
+// The function runs on that text alone, so that it never touches the marks of the block, as the # of
+// a title or the > of a quote. The pane must show the same text once written, its styles only
+// changed, and the note must read the same around it: else nothing is written. Code is never
+// formatted. kind is null for a paragraph, whose block is all its text
+fun noteePaneFormatEditOf(
+    note: String,
+    start: Int,
+    block: String,
+    kind: NoteePaneText?,
+    shown: TextRange,
+    format: (TextAndSelection) -> TextAndSelection,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+    blocksOf: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+): Pair<String, String>? {
+    if (kind?.isPlain == true) return null
+    val lines = if (kind == null) NoteeTextLines(listOf(NoteeTextRange(0, block.length)), newLinePrefix = "") else kind.linesOf(block) ?: return null
+    val text = lines.textOf(block)
+    val range = noteeFormatRangeOf(text, shown, valueOf) ?: return null
+    val formatted = format(TextAndSelection(text, range)).text
+    if (formatted == text || parseNoteeInline(formatted, valueOf).text != parseNoteeInline(text, valueOf).text) return null
+    val edit = lines.blockEditOf(block, noteeChangeOf(text, formatted)) ?: return null
+    val newBlock = block.replaceRange(edit.start, edit.end, edit.text)
+    val newNote = note.substring(0, start) + newBlock + note.substring(start + block.length)
+    val before = blocksOf(note)
+    val after = blocksOf(newNote)
+    val oldEnd = start + block.length
+    val newEnd = start + newBlock.length
+    val keeps = if (kind == null) noteeKeepsItsBlocks(before, after, start, oldEnd, newEnd) else
+        kind.linesOf(newBlock)?.textOf(newBlock) == formatted && noteeKeepsTheBlocksAround(before, after, start, oldEnd, newEnd) &&
+            kind.keepsKind(noteeBlockAt(before, start), noteeBlockAt(after, start))
+    return if (keeps) newBlock to formatted else null
+}
+
+// What a toolbar function makes of the text of a cell, which the cell shows as typed while it has the
+// focus, and the selection it gives: the same rules as in the other texts of the pane, a value cut
+// taken whole, a caret by no letter or value refused, and the same text shown once written. A
+// formula is never formatted, since its marks would be read as part of it. Null when nothing changes
+fun noteeFormattedCellOf(cell: String, selection: TextRange, format: (TextAndSelection) -> TextAndSelection): TextAndSelection? {
+    if (cell.trimStart().startsWith('=')) return null
+    val (inline, map) = parseNoteeInlineWithMap(cell, ::anyValue)
+    val values = (0 until map.size).filter(map::isAtomic).map { map.sourceStart(it) until map.sourceEnd(it) }.distinct()
+    var from = selection.min.coerceIn(0, cell.length)
+    var to = selection.max.coerceIn(0, cell.length)
+    if (from == to) {
+        val value = values.firstOrNull { from in it.first..it.last + 1 }
+        when {
+            value != null -> { from = value.first; to = value.last + 1 }
+            cell.getOrNull(from - 1)?.isLetterOrDigit() != true && cell.getOrNull(from)?.isLetterOrDigit() != true -> return null
+        }
+    } else {
+        values.forEach { value ->
+            if (from in value.first + 1..value.last) from = value.first
+            if (to in value.first + 1..value.last) to = value.last + 1
+        }
+    }
+    val formatted = format(TextAndSelection(cell, TextRange(from, to)))
+    if (formatted.text == cell || parseNoteeInline(formatted.text, ::anyValue).text != inline.text) return null
+    // A number in marks is a text, and the formulas that add it up would read it no more
+    if (noteeCellValueOf(cell.trim()) is NoteeData.Number && noteeCellValueOf(formatted.text.trim()) !is NoteeData.Number) return null
+    return formatted
+}
+
+// Any value: only where the values of a cell are matters, not what they show
+@Suppress("UNUSED_PARAMETER")
+private fun anyValue(source: String) = NoteeShownValue("0", isChip = false)

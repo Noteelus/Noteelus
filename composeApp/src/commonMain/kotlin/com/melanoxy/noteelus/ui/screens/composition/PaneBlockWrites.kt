@@ -82,7 +82,7 @@ internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>)
 }
 
 // The text with a word typed at the cursor, selected
-private fun TextAndSelection.typed(word: String): TextAndSelection {
+internal fun TextAndSelection.typed(word: String): TextAndSelection {
     val at = selection.min
     return TextAndSelection(text.substring(0, at) + word + text.substring(at), TextRange(at, at + word.length))
 }
