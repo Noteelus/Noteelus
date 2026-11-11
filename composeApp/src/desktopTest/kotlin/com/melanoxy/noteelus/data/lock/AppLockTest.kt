@@ -59,6 +59,40 @@ class AppLockTest {
     }
 
     @Test
+    fun aHashThatDiffersInItsLastByteDoesNotMatch() {
+        val kept = PasswordHash.of("secret", iterations = 1_000)
+        val lastByteOff = kept.hash.copyOf().also { it[it.lastIndex] = (it[it.lastIndex].toInt() xor 1).toByte() }
+        assertTrue(kept.matches("secret"))
+        assertFalse(PasswordHash(kept.iterations, kept.salt, lastByteOff).matches("secret"), "only part of the hash is compared")
+    }
+
+    @Test
+    fun theRightPasswordAfterASignOutToResetLetsDriveSyncAgain() = runBlocking {
+        val auth = FakeDriveAuth()
+        val store = InMemoryLockStore()
+        val lock = lockOn(store, auth)
+        lock.setPassword("remembered", lockNow = true)
+        lock.signOutToReset()
+        assertTrue(lock.holdsSync)
+
+        // The owner remembers it after all: Drive must not stay held for good
+        assertEquals(PasswordCheck.Right, lock.unlock("remembered"))
+        assertNull(lock.state.value.resetEmail)
+        assertFalse(lock.holdsSync, "Drive would never sync again")
+        assertNull(lockOn(store, auth).state.value.resetEmail, "the wait for the account came back at the next launch")
+    }
+
+    @Test
+    fun aDialogOfReglagesOpenWhenTheAppLocksIsClosed() = runBlocking {
+        val lock = lockOn()
+        lock.setPassword("secret", lockNow = false)
+        lock.openSettingsDialog(LockSettingsDialog.Change)
+        lock.lock()
+        assertEquals(PasswordCheck.Right, lock.unlock("secret"))
+        assertNull(lock.state.value.settingsDialog, "the password dialog came back over the notes after the unlock")
+    }
+
+    @Test
     fun thePadlockAsksForAPasswordTheFirstTimeThenLocksAtOnce() = runBlocking {
         val lock = lockOn()
         lock.onPadlock()
