@@ -141,6 +141,9 @@ fun NoteeTable(
     }
 
     fun onAction(action: NoteeTableAction) {
+        // The cells are laid out by place: a field left where it was would show the text of a row
+        // or a column that moved away, so it goes, and the cell the action names takes the focus
+        editing = null
         val targetCell = uiState.onAction?.invoke(action)
         if (targetCell != null) {
             pendingFocus = targetCell to (uiState.sources to uiState.headerSources)
@@ -223,24 +226,6 @@ fun NoteeTable(
             )
         }
 
-        if (renameWarning != null) {
-            Text(
-                modifier = Modifier.padding(bottom = MediumPadding),
-                text = pluralStringResource(
-                    Res.plurals.composition_warning_formulas_read,
-                    renameWarning.count,
-                    renameWarning.count,
-                    renameWarning.name
-                ),
-                style = NoteeStyle().copy(
-                    color = Notee.colors.textFaded,
-                    fontSize = SmallTextSize,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-        }
-
         Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             NoteeTableCells(
                 uiState = uiState,
@@ -255,6 +240,25 @@ fun NoteeTable(
                 },
                 onAction = ::onAction,
                 isInPane = isInPane,
+            )
+        }
+
+        // Under the cells, so that the cell being typed in does not move when the warning comes
+        if (renameWarning != null) {
+            Text(
+                modifier = Modifier.padding(top = MediumPadding),
+                text = pluralStringResource(
+                    Res.plurals.composition_warning_formulas_read,
+                    renameWarning.count,
+                    renameWarning.count,
+                    renameWarning.name
+                ),
+                style = NoteeStyle().copy(
+                    color = Notee.colors.textFaded,
+                    fontSize = SmallTextSize,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Normal
+                )
             )
         }
 

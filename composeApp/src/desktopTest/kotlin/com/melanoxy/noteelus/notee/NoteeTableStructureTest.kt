@@ -123,6 +123,23 @@ class NoteeTableStructureTest {
     }
 
     @Test
+    fun columnActionsKeepWindowsLineEndsEscapedPipesCodeAFooterAndTheCaption() {
+        val crlf = t1.replace("\n", "\r\n")
+        assertEquals("| Quoi |  | Prix |\r\n|---|---|---|\r\n| Musée |  | 12 |\r\n| Café |  | 3 |", edit(crlf, noteeColumnInserted(crlf, 0, right = true)))
+        assertEquals("| Quoi |\r\n|---|\r\n| Musée |\r\n| Café |", edit(crlf, noteeColumnDeleted(crlf, 1)))
+        assertEquals("| Prix | Quoi |\r\n|---|---|\r\n| 12 | Musée |\r\n| 3 | Café |", edit(crlf, noteeColumnMoved(crlf, 0, right = true)))
+        val escaped = "| a \\| b | c |\n|---|---|\n| x | y \\| z |"
+        assertEquals("| c | a \\| b |\n|---|---|\n| y \\| z | x |", edit(escaped, noteeColumnMoved(escaped, 0, right = true)))
+        assertEquals("| a \\| b |\n|---|\n| x |", edit(escaped, noteeColumnDeleted(escaped, 1)))
+        val code = "| `a|b` | c |\n|---|---|\n| 1 | 2 |"
+        assertEquals("| `a|b` |  | c |\n|---|---|---|\n| 1 |  | 2 |", edit(code, noteeColumnInserted(code, 0, right = true)))
+        val footer = "Table: t\n| qté | prix |\n|---|---|\n| 2 | 3 |\n| Total | =sum(t.prix) |"
+        assertEquals("Table: t\n| prix |\n|---|\n| 3 |\n| =sum(t.prix) |", edit(footer, noteeColumnDeleted(footer, 0)))
+        val lone = "a | b\r--- | ---\rc | d\re | f"
+        assertEquals("a | b\r--- | ---\rc | d", edit(lone, noteeRowDeleted(lone, 1)))
+    }
+
+    @Test
     fun aColumnIsAlignedByItsDelimiterCellOnly() {
         assertEquals("| Quoi | Prix |\n|---|---:|\n| Musée | 12 |\n| Café | 3 |", edit(t1, noteeColumnAligned(t1, 1, NoteeTableAlignment.Right)))
         assertEquals("| Quoi | Prix |\n|:---:|---|\n| Musée | 12 |\n| Café | 3 |", edit(t1, noteeColumnAligned(t1, 0, NoteeTableAlignment.Center)))

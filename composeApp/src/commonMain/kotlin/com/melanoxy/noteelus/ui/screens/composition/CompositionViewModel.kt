@@ -971,11 +971,11 @@ class CompositionViewModel(
     }
 
     // How many formulas of the note read the name of a header (row -1) or of the Table: line (row -2)
+    // A table with no Table: line still has its own cells, which read its columns by their names
     private fun formulasReadingNameOf(note: String, table: NoteeBlock.Table, row: Int, column: Int): Int {
-        val tableName = table.caption?.name ?: return 0
-        if (row == NOTEE_CAPTION_ROW) return noteeFormulasReadingTable(note, tableName)
+        if (row == NOTEE_CAPTION_ROW) return noteeFormulasReadingTable(note, table.start)
         val columnName = noteeColumnNamesOf(table.columns.map { it.header.text }).getOrNull(column) ?: return 0
-        return noteeFormulasReadingColumn(note, tableName, columnName)
+        return noteeFormulasReadingColumn(note, table.start, columnName)
     }
 
     // While a cell of a table has the focus, that table keeps its key whatever is written above it,

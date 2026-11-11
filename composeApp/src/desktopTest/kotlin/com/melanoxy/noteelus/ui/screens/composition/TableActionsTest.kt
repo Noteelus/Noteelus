@@ -92,6 +92,37 @@ class TableActionsTest {
     }
 
     @Test
+    fun anActionRightAfterTypingInACellIsAStepOfItsOwn() = runBlocking {
+        openNote(table)
+        app.ui { tables.single().uiState.onCellChange!!(0, 1, "12", "14") }
+        val typed = table.replace("| 12 |", "| 14 |")
+        app.waitForEditorText(typed)
+        app.waitUntil("the pane reads the typed cell") { tables.single().uiState.sources.getOrNull(0)?.getOrNull(1) == "14" }
+        // Aligner adds one character, which a burst of keys would take in
+        app.ui { tables.single().uiState.onAction!!(NoteeTableAction.AlignColumn(1, NoteeTableAlignment.Right)) }
+        app.waitForEditorText(typed.replace("|---|---|", "|---|---:|"))
+        app.ui { tables.single().uiState.onUndo() }
+        app.waitForEditorText(typed)
+    }
+
+    @Test
+    fun anActionOnATableInsideASectionWritesAtItsPlace() = runBlocking {
+        val inSection = ":::details[Voir]{open}\nAvant\n\n| a | b |\n|---|---|\n| 1 | 2 |\n:::\nAprès"
+        val (folder, notes) = app.folder("Folder ${opened++}", "Note" to inSection)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(inSection)
+        val nested = {
+            app.renderedItems.filterIsInstance<CompositionItem.Details>().singleOrNull()?.items?.filterIsInstance<CompositionItem.Table>()?.singleOrNull()
+        }
+        app.waitUntil("the table in the section is rendered") { nested()?.key?.startsWith("${app.bufferId}:") == true }
+        val state = nested()!!.uiState
+        app.ui { state.onAction!!(NoteeTableAction.DeleteColumn(0)) }
+        app.waitForEditorText(":::details[Voir]{open}\nAvant\n\n| b |\n|---|\n| 2 |\n:::\nAprès")
+        app.ui { state.onUndo() }
+        app.waitForEditorText(inSection)
+    }
+
+    @Test
     fun aNoteOfANewerVersionHasNoActions() = runBlocking {
         openNote("::notee{v=99}\n| a |\n|---|\n| 1 |")
         assertNull(tables.single().uiState.onAction)
