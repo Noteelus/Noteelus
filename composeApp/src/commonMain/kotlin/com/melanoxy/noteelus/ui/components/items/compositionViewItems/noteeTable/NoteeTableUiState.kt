@@ -15,9 +15,9 @@ data class NoteeTableUiState(
     val rows: List<List<AnnotatedString>>,
     // What each cell of the rows holds as typed, its formula and its marks in: a cell with the focus shows it
     val sources: List<List<String>> = emptyList(),
-    // Writes what is typed into the cell at row and column, and gives the text the cell then holds, or
-    // null when it writes nothing. Null when the table is read-only
-    val onCellChange: ((row: Int, column: Int, text: String) -> String?)? = null,
+    // Writes what is typed into the cell at row and column, if the cell still holds expected in the
+    // note, and says what it did. Null when the table is read-only
+    val onCellChange: ((row: Int, column: Int, expected: String, text: String) -> NoteeCellWritten)? = null,
     // Annuler and Rétablir of the note, from a cell
     val onUndo: () -> Unit = {},
     val onRedo: () -> Unit = {},
@@ -35,3 +35,12 @@ data class NoteeTableWarning(
     val text: StringResource,
     val args: List<String> = emptyList(),
 )
+
+// What a cell's write did: Written with the text the cell then shows, Refused when that text would
+// break the row, Stale when the cell no longer holds in the note what it showed, as after a row
+// written above it or an Annuler: nothing is written then, and the cell takes the note's text
+sealed interface NoteeCellWritten {
+    class Written(val text: String) : NoteeCellWritten
+    data object Refused : NoteeCellWritten
+    data object Stale : NoteeCellWritten
+}

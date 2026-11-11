@@ -8,6 +8,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -196,6 +197,25 @@ class TableCellTest {
     }
 
     @Test
+    fun aCellKeepsItsCaretInsideItsTextOnceThePaneHasReadTheNoteAgain() = runBlocking {
+        openNote("| a |\n|---|\n| 12 |")
+        clickCell("12")
+        waitForField("12")
+        scene.pressKey(Key.DirectionLeft)
+        scene.renderFrame()
+        scene.pressKey(Key.DirectionLeft)
+        app.waitUntil("the caret is at the start of the cell") { scene.focusedFieldSelection == TextRange(0) }
+        scene.typeText("3")
+        app.waitForEditorText("| a |\n|---|\n| 312 |")
+        app.waitUntil("the pane reads the cell again") { tables.single().uiState.sources.single() == listOf("312") }
+        scene.renderFrame()
+
+        assertEquals(TextRange(1), scene.focusedFieldSelection)
+        scene.typeText("4")
+        app.waitForEditorText("| a |\n|---|\n| 3412 |")
+    }
+
+    @Test
     fun aCellKeepsTheFocusAndItsCaretWhenItsColumnWidens() = runBlocking {
         openNote("| a | b |\n|---|---|\n| 1 | 2 |")
         clickCell("1")
@@ -208,6 +228,49 @@ class TableCellTest {
         assertEquals(TextRange(1 + long.length), scene.focusedFieldSelection)
         assertNotNull(scene.focusedBounds)
         Unit
+    }
+
+    @Test
+    fun aCellWhoseRowMovedUnderneathWritesNothingIntoTheRowThatTookItsPlace() = runBlocking {
+        openNote("| a |\n|---|\n| x |\n| b |")
+        clickCell("b")
+        waitForField("b")
+
+        // A row written above it from elsewhere, as Drive would: the cell's place now holds z
+        app.ui { session.edit(app.bufferId) { value -> TextFieldValue(value.text.replace("| x |\n", "| x |\n| z |\n"), TextRange.Zero) } }
+        app.waitUntil("the pane reads the new row") { tables.singleOrNull()?.uiState?.sources?.getOrNull(1) == listOf("z") }
+        scene.renderFrame()
+        scene.typeText("y")
+
+        // The key typed on b is not written over z: the cell shows the note's text again
+        waitForField("z")
+        assertEquals("| a |\n|---|\n| x |\n| z |\n| b |", app.editorText)
+
+        // Nor does Esc give z the text b had when the cell took the focus
+        scene.pressKey(Key.Escape)
+        app.settle()
+        assertEquals("| a |\n|---|\n| x |\n| z |\n| b |", app.editorText)
+    }
+
+    @Test
+    fun aKeyAfterTheToolbarsAnnulerDoesNotWriteTheUndoneTextBack() = runBlocking {
+        openNote("| a |\n|---|\n| 12 |")
+        clickCell("12")
+        waitForField("12")
+        scene.typeText("3")
+        app.waitForEditorText("| a |\n|---|\n| 123 |")
+
+        // Annuler from the toolbar, while the cell keeps the focus
+        app.ui { session.undo(app.bufferId) }
+        app.waitForEditorText("| a |\n|---|\n| 12 |")
+        scene.renderFrame()
+        scene.typeText("4")
+        waitForField("12")
+        assertEquals("| a |\n|---|\n| 12 |", app.editorText)
+
+        // The cell now types on the note's text
+        scene.typeText("5")
+        app.waitForEditorText("| a |\n|---|\n| 125 |")
     }
 
     // ---- READ-ONLY ----
@@ -232,10 +295,10 @@ class TableCellTest {
 
         // Another cell typed in the editor before the pane has read the note again
         app.type("| a | b |\n|---|---|\n| 1 | 5 |")
-        var written: String? = "?"
-        app.ui { written = ofTheOldPane.onCellChange!!(0, 0, "9") }
+        var written: NoteeCellWritten? = null
+        app.ui { written = ofTheOldPane.onCellChange!!(0, 0, "1", "9") }
 
-        assertNull(written)
+        assertEquals(NoteeCellWritten.Stale, written)
         app.settle()
         assertEquals("| a | b |\n|---|---|\n| 1 | 5 |", app.editorText)
     }
@@ -261,8 +324,8 @@ class TableCellTest {
 
         // Before the pane has read the note again: the block follows its own writes
         app.ui {
-            table.onCellChange!!(0, 0, "12")
-            table.onCellChange!!(0, 0, "123")
+            table.onCellChange!!(0, 0, "1", "12")
+            table.onCellChange!!(0, 0, "12", "123")
         }
 
         app.waitForEditorText("| a |\n|---|\n| 123 |")
@@ -290,6 +353,27 @@ class TableCellTest {
         assertEquals(TextRange(note.length + 2), app.selection)
         app.ui { session.undo(app.bufferId) }
         app.waitForEditorText(note)
+    }
+
+    @Test
+    fun theWriterWritesNothingWhenTheBlockChangedAnywhereOrTheEditsOverlap() = runBlocking {
+        val note = "| a | b |\n|---|---|\n| 1 | 2 |"
+        openNote(note)
+        val block = noteePaneBlockOf(note, 0, note.length)
+        app.type("| a | b |\n|---|---|\n| 1 | 5 |")
+        app.waitForEditorText("| a | b |\n|---|---|\n| 1 | 5 |")
+
+        var written: String? = "?"
+        // Without a range of its own, the whole block must be as seen
+        app.ui { written = session.writeIntoBlock(app.bufferId, block) { listOf(NoteeEdit(2, 3, "x")) } }
+        assertNull(written)
+
+        // Two edits over one range are never written
+        val now = noteePaneBlockOf(app.editorText, 0, app.editorText.length)
+        app.ui { written = session.writeIntoBlock(app.bufferId, now) { listOf(NoteeEdit(2, 5, "x"), NoteeEdit(3, 4, "y")) } }
+        assertNull(written)
+        app.settle()
+        assertEquals("| a | b |\n|---|---|\n| 1 | 5 |", app.editorText)
     }
 
     @Test

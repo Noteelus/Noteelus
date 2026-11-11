@@ -129,7 +129,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
                             NoteeTableCellField(
                                 source = source!!,
                                 style = style,
-                                onWrite = { typed -> onCellChange!!(row, index, typed) },
+                                onWrite = { expected, typed -> onCellChange!!(row, index, expected, typed) },
                                 onUndo = uiState.onUndo,
                                 onRedo = uiState.onRedo,
                                 onMove = { move -> editing = moved(editing ?: here, move) },

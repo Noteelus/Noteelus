@@ -46,7 +46,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.noteeCellText
 import com.melanoxy.noteelus.notee.noteeCellWrite
+import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
 import com.melanoxy.noteelus.notee.NoteeFormulaProblem
@@ -81,6 +83,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableWarning
@@ -568,7 +571,9 @@ class CompositionViewModel(
                         val lines = noteePaneBlockOf(text, block.start, block.end)
                         CompositionItem.Table(
                             key = key, uiState = tableUiStateOf(block, shown, ::styled).copy(
-                                onCellChange = if (isTooNew) null else { row, column, typed -> writeCell(bufferId, key, lines, block, row, column, typed) },
+                                onCellChange = if (isTooNew) null else { row, column, expected, typed ->
+                                    writeCell(bufferId, key, lines, block, row, column, expected, typed)
+                                },
                                 onUndo = { noteEditorSession.undo(bufferId) },
                                 onRedo = { noteEditorSession.redo(bufferId) },
                                 onFocusChange = { hasFocus -> onTableFocusChange(key, lines, hasFocus) },
@@ -861,16 +866,28 @@ class CompositionViewModel(
         }
     }
 
-    // A cell writes only its own range, and gives the text it then holds, or null when it wrote
-    // nothing. The table whose cell has the focus follows what it writes, so that it keeps its key
-    private fun writeCell(bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, typed: String): String? {
-        val cell = table.rows.getOrNull(row)?.cells?.getOrNull(column) ?: return null
-        var text: String? = null
+    // A cell writes only its own range, and only while the note's cell still holds expected, the text
+    // the cell showed before this key: a row written above it, or an Annuler, must not get what was
+    // typed on another text. The table whose cell has the focus follows what it writes, so that it
+    // keeps its key
+    private fun writeCell(
+        bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
+    ): NoteeCellWritten {
+        val cell = table.rows.getOrNull(row)?.cells?.getOrNull(column) ?: return NoteeCellWritten.Stale
+        // Stale unless the change runs on the block as seen: it may not run at all
+        var result: NoteeCellWritten = NoteeCellWritten.Stale
         val written = noteEditorSession.writeIntoBlock(bufferId, block, (cell.start - block.start) until (cell.end - block.start), EditKind.FieldKeys) { lines ->
-            noteeCellWrite(lines, row, column, typed)?.also { text = it.text }?.edits
-        } ?: return null
+            if (noteeCellText(lines, row, column) != expected.trimNoteeSpaces()) {
+                result = NoteeCellWritten.Stale
+                return@writeIntoBlock null
+            }
+            val write = noteeCellWrite(lines, row, column, typed)
+            result = write?.let { NoteeCellWritten.Written(it.text) } ?: NoteeCellWritten.Refused
+            write?.edits
+        }
+        if (written == null) return if (result is NoteeCellWritten.Written) NoteeCellWritten.Stale else result
         if (pinnedTable?.key == key) pinnedTable = PinnedTable(key, written)
-        return text
+        return result
     }
 
     // While a cell of a table has the focus, that table keeps its key whatever is written above it,

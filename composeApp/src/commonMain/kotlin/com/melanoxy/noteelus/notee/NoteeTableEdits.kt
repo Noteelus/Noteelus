@@ -27,6 +27,11 @@ fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCe
     return null
 }
 
+// What the cell at row and column of the table that is this text holds, as the parser reads it: \|
+// and \= in, without the spaces around it. Null when there is no such cell
+fun noteeCellText(table: String, row: Int, column: Int): String? =
+    tableOf(table)?.rows?.getOrNull(row)?.cells?.getOrNull(column)?.text
+
 // The table this text is, alone
 private fun tableOf(text: String): NoteeBlock.Table? =
     parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }.singleOrNull() as? NoteeBlock.Table
