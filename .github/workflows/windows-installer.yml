@@ -1,12 +1,14 @@
-# Builds the Windows installer. jpackage only makes an .msi on Windows, so it cannot be built on
-# the Mac. Started by hand, or by tools/release.sh; the .msi is the run's artifact.
+# Builds the Windows installer. The app folder (Noteelus.exe and its Java runtime) can only be
+# made on Windows, so this runs on GitHub's Windows machine; NSIS then makes the installer from
+# tools/installer/noteelus.nsi. Started by hand, or by tools/release.sh; the installer is the
+# run's artifact.
 name: Windows installer
 
 on:
   workflow_dispatch:
 
 jobs:
-  msi:
+  installer:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -18,26 +20,57 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Build the installer
-        run: .\gradlew.bat :composeApp:packageMsi --no-daemon
+      - name: Build the app folder
+        run: .\gradlew.bat :composeApp:createDistributable --no-daemon
 
-      # A first sign of life before the owner installs it: the app is started for 25 seconds and
-      # must still be running, with its database created. It never fails the build
-      - name: Start the app once
+      - name: Make the installer with NSIS
+        shell: pwsh
+        run: |
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $makensis) { $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          if (-not (Test-Path $makensis)) {
+            choco install nsis -y --no-progress
+            $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          }
+          $version = (Select-String -Path composeApp\build.gradle.kts -Pattern 'packageVersion = "(.*)"').Matches[0].Groups[1].Value
+          $appDir = (Resolve-Path "composeApp\build\compose\binaries\main\app\Noteelus").Path
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $out = Join-Path (Resolve-Path dist).Path "Noteelus-$version-windows.exe"
+          & $makensis /V2 "/DAPPDIR=$appDir" "/DVERSION=$version" "/DOUTFILE=$out" tools\installer\noteelus.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist | Select-Object Name, Length
+
+      # A first sign of life before the owner installs it: a silent install, the app started for
+      # 25 seconds from where it was installed, then a silent uninstall. Each line starting with
+      # SMOKE says what was seen. It never fails the build
+      - name: Install, start and uninstall once
         continue-on-error: true
         shell: pwsh
         run: |
-          $exe = "composeApp\build\compose\binaries\main\app\Noteelus\Noteelus.exe"
-          $app = Start-Process -FilePath $exe -PassThru
+          $installer = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Noteelus"
+          $install = Start-Process -FilePath $installer -ArgumentList "/S" -PassThru -Wait
+          Write-Output "SMOKE: installer exit code $($install.ExitCode)"
+          Write-Output "SMOKE: Noteelus.exe installed: $(Test-Path "$dir\Noteelus.exe")"
+          Write-Output "SMOKE: start menu shortcut: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Noteelus.lnk")"
+          Write-Output "SMOKE: uninstall entry: $(Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Noteelus")"
+          $app = Start-Process -FilePath "$dir\Noteelus.exe" -PassThru
           Start-Sleep -Seconds 25
           $db = Join-Path $env:APPDATA "Noteelus\database"
-          if ($app.HasExited) { Write-Output "SMOKE: the app stopped, exit code $($app.ExitCode)" } else { Write-Output "SMOKE: the app is still running" }
-          if (Test-Path $db) { Write-Output "SMOKE: database folder created"; Get-ChildItem $db | Select-Object Name, Length } else { Write-Output "SMOKE: no database folder at $db" }
-          if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+          if ($app.HasExited) { Write-Output "SMOKE: the app stopped, exit code $($app.ExitCode)" } else { Write-Output "SMOKE: the app is still running after 25 s" }
+          Write-Output "SMOKE: database folder created: $(Test-Path $db)"
+          if (Test-Path $db) { Get-ChildItem $db | Select-Object Name, Length }
+          Get-Process | Where-Object { $_.Path -like "$dir\*" } | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          # The uninstaller copies itself to a temp folder and goes on from there: _?= keeps it in place so that -Wait waits for it
+          $uninstall = Start-Process -FilePath "$dir\Uninstall.exe" -ArgumentList "/S", "_?=$dir" -PassThru -Wait
+          Write-Output "SMOKE: uninstaller exit code $($uninstall.ExitCode)"
+          Write-Output "SMOKE: app files left after uninstall: $(Test-Path "$dir\app")"
+          Write-Output "SMOKE: notes still there after uninstall: $(Test-Path $db)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: Noteelus-windows
-          path: composeApp/build/compose/binaries/main/msi/*.msi
+          path: dist/*.exe
           if-no-files-found: error
           retention-days: 30

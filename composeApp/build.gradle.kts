@@ -135,7 +135,9 @@ compose.desktop {
         mainClass = "com.melanoxy.noteelus.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            // The owner's choice of 3 November: a .pkg on the Mac. The Windows installer is made by
+            // NSIS from the app folder (tools/installer/noteelus.nsi), not by jpackage
+            targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
             packageVersion = "1.0.0"
@@ -150,12 +152,6 @@ compose.desktop {
             windows {
                 // Made from branding/icon-square.svg
                 iconFile.set(project.file("icons/noteelus.ico"))
-                menuGroup = "Noteelus"
-                shortcut = true
-                // Installed for the current user, so that no administrator password is asked
-                perUserInstall = true
-                // Never change it: Windows reads it to replace an older Noteelus by a newer one
-                upgradeUuid = "9E126FA7-BA31-47BD-A54F-86314AD5F7F0"
             }
         }
     }
