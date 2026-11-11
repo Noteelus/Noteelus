@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
+import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -39,6 +40,8 @@ fun runSelfTest(reportFile: File? = null): Int {
     appDataDirectoryOverride = dataFolder
     // The self-test's notes must never go to the owner's Drive, signed in or not
     System.setProperty(DRIVE_SWITCH, "off")
+    // Nor meet the lock the owner set: its password stays in memory, out of his keychain
+    System.setProperty(LOCK_STORE_SWITCH, "memory")
 
     report.printWriter().use { out ->
         fun say(line: String) {

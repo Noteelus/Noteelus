@@ -67,6 +67,7 @@ fun NoteeDialogBox(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
+    // Off while what the dialog asks for is not filled in yet, as two passwords that differ
     isConfirmEnabled: Boolean = true,
     additionalContent: (@Composable () -> Unit)?
 ) {
@@ -185,6 +186,11 @@ fun NoteeDialogBox(
                     Button(
                         onClick = { onConfirmation() },
                         enabled = isConfirmEnabled,
+                        colors = ButtonDefaults.buttonColors(
+                            // The grey of a selector's track: on a white dialog the rest colour of a control does not show
+                            disabledContainerColor = Notee.colors.insetBg,
+                            disabledContentColor = Notee.colors.textHint,
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(CornerShapeInSize)
                     ) {

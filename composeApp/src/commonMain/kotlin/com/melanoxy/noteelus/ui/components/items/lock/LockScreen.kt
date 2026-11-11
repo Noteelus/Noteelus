@@ -1,0 +1,271 @@
+package com.melanoxy.noteelus.ui.components.items.lock
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.data.lock.ResetOutcome
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeKeysTextFieldDefaults
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_confirm_button
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.lock_forgot
+import noteelus.composeapp.generated.resources.lock_forgot_text
+import noteelus.composeapp.generated.resources.lock_forgot_title
+import noteelus.composeapp.generated.resources.lock_no_account_warning
+import noteelus.composeapp.generated.resources.lock_other_account
+import noteelus.composeapp.generated.resources.lock_password
+import noteelus.composeapp.generated.resources.lock_reset_sign_in
+import noteelus.composeapp.generated.resources.lock_reset_sign_in_text
+import noteelus.composeapp.generated.resources.lock_sign_out
+import noteelus.composeapp.generated.resources.lock_title
+import noteelus.composeapp.generated.resources.lock_unlock
+import noteelus.composeapp.generated.resources.lock_wait
+import noteelus.composeapp.generated.resources.lock_wrong_password
+import org.jetbrains.compose.resources.stringResource
+
+// The whole window while the app is locked: the padlock, one password field, « Déverrouiller » and
+// « Mot de passe oublié ? ». Nothing of the notes is composed under it
+@Composable
+fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
+    val state by appLock.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var wasWrong by remember { mutableStateOf(false) }
+    var isChecking by remember { mutableStateOf(false) }
+    var isForgotOpen by remember { mutableStateOf(false) }
+    var otherAccount by remember { mutableStateOf<String?>(null) }
+
+    val fieldFocus = remember { FocusRequester() }
+
+    // The seconds a wrong password still waits, counted down on the screen
+    var secondsLeft by remember { mutableStateOf(0L) }
+    LaunchedEffect(state.retryAtMillis) {
+        while (true) {
+            secondsLeft = (appLock.millisUntilRetry() + 999) / 1000
+            if (secondsLeft == 0L) break
+            delay(250)
+        }
+    }
+
+    // Read when it acts, not when it was composed: Enter can come before the next frame
+    fun canTry() = password.isNotEmpty() && secondsLeft == 0L && !isChecking
+    fun tryToUnlock() {
+        if (!canTry()) return
+        val typed = password
+        isChecking = true
+        scope.launch {
+            val result = appLock.unlock(typed)
+            // The field never keeps a password that was tried
+            password = ""
+            isChecking = false
+            wasWrong = result !is PasswordCheck.Right
+            // The next try is typed at once, without a click back in the field
+            if (wasWrong) runCatching { fieldFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(Unit) {
+        try {
+            fieldFocus.requestFocus()
+        } catch (_: IllegalStateException) {
+            // Not placed yet: the owner clicks in the field
+        }
+    }
+
+    Box(
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 340.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier.size(72.dp)
+                    .background(Notee.colors.cardBg, CircleShape)
+                    .border(0.5.dp, Notee.colors.border, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Lock,
+                    contentDescription = null,
+                    tint = Notee.colors.icon,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(Res.string.lock_title),
+                style = NoteeStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it; wasWrong = false },
+                label = { Text(stringResource(Res.string.lock_password)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { tryToUnlock() }),
+                colors = NoteeKeysTextFieldDefaults.colors(),
+                modifier = Modifier.fillMaxWidth()
+                    .focusRequester(fieldFocus)
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
+                            tryToUnlock()
+                            true
+                        } else {
+                            false
+                        }
+                    },
+            )
+            if (wasWrong) {
+                Text(
+                    text = if (secondsLeft > 0) stringResource(Res.string.lock_wait, secondsLeft.toString())
+                    else stringResource(Res.string.lock_wrong_password),
+                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = { tryToUnlock() },
+                enabled = canTry(),
+                colors = ButtonDefaults.buttonColors(
+                    // The grey of a selector's track, as the dialogs' button
+                    disabledContainerColor = Notee.colors.insetBg,
+                    disabledContentColor = Notee.colors.textHint,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CornerShapeInSize),
+            ) {
+                Text(stringResource(Res.string.lock_unlock))
+            }
+            TextButton(
+                onClick = { isForgotOpen = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            ) {
+                Text(stringResource(Res.string.lock_forgot), style = NoteeStyle())
+            }
+
+            // Signed out to reset the password: the way back in is the same account's sign-in
+            state.resetEmail?.let { email ->
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Notee.colors.cardBg, RoundedCornerShape(10.dp))
+                        .border(0.5.dp, Notee.colors.border, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.lock_reset_sign_in_text, email),
+                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+                        textAlign = TextAlign.Center,
+                    )
+                    otherAccount?.let { other ->
+                        Text(
+                            text = stringResource(Res.string.lock_other_account, other),
+                            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                val outcome = appLock.signInToReset()
+                                otherAccount = (outcome as? ResetOutcome.OtherAccount)?.email
+                            }
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Notee.colors.accent),
+                    ) {
+                        Text(stringResource(Res.string.lock_reset_sign_in), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = Notee.colors.accent))
+                    }
+                }
+            }
+        }
+    }
+
+    if (isForgotOpen) {
+        val account = state.accountEmail
+        NoteeDialogBox(
+            topCenterImageVector = ActionbarIconPack.Lock,
+            dialogTitleResourceId = Res.string.lock_forgot_title,
+            // With no account there is nothing to sign in to: the dialog only says so
+            dialogTextResourceId = if (account != null) Res.string.lock_forgot_text else Res.string.lock_no_account_warning,
+            dialogTextArgument = account,
+            dismissTextResourceId = if (account != null) Res.string.dialog_box_dismiss_button else null,
+            onDismissRequest = { isForgotOpen = false },
+            confirmTextResourceId = if (account != null) Res.string.lock_sign_out else Res.string.dialog_box_confirm_button,
+            onConfirmation = {
+                isForgotOpen = false
+                if (account != null) scope.launch { appLock.signOutToReset() }
+            },
+            additionalButtonTextResourceId = null,
+            onAdditionalButtonClicked = {},
+            additionalContent = null,
+        )
+    }
+}

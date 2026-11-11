@@ -70,6 +70,10 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drawer_button_close
 import noteelus.composeapp.generated.resources.drawer_button_settings
 import org.jetbrains.compose.resources.stringResource
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import noteelus.composeapp.generated.resources.lock_padlock
+import org.koin.compose.currentKoinScope
 
 @Composable
 actual fun TwoPaneLayout(
@@ -208,9 +212,19 @@ fun ActionBarDrawerContent(
             )
 
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Drive's warning, then the padlock beside the gear, in its colour and size: locks the app at once
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
                 // Only when Drive has a problem, beside the way to Réglages
-                DriveWarning(size = IconSize, modifier = Modifier.padding(end = DefaultPadding))
+                DriveWarning(size = IconSize)
+                val appLock = currentKoinScope().getOrNull<AppLock>()
+                if (appLock != null && appLock.canLock) {
+                    Icon(imageVector = ActionbarIconPack.Lock,
+                        contentDescription = stringResource(Res.string.lock_padlock),
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier
+                            .size(IconSize)
+                            .clickable { appLock.onPadlock() })
+                }
                 Icon(imageVector = ActionbarIconPack.Settings,
                     contentDescription = stringResource(Res.string.drawer_button_settings),
                     tint = MaterialTheme.colorScheme.outline,
