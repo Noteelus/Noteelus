@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.services.MacKeychainNoteeKeyStore
+import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.SecretToolNoteeKeyStore
 import com.melanoxy.noteelus.notee.NoteeKey
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -172,6 +175,14 @@ class DesktopDriveAuthTest {
             assertTrue(receiver.boundAddress.isLoopbackAddress)
             assertTrue(receiver.redirectUri.startsWith("http://127.0.0.1:"))
         }
+    }
+
+    // The refresh token is never among the api keys: Réglages would list it and a note could ask for it
+    @Test
+    fun theDriveKeyStoreIsApartFromTheApiKeys() {
+        assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<MacKeychainNoteeKeyStore>(driveKeyStore("Mac OS X", hasSecretTool = false)).service)
+        assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<SecretToolNoteeKeyStore>(driveKeyStore("Linux", hasSecretTool = true)).service)
+        assertTrue(DRIVE_KEYCHAIN_SERVICE != NOTEE_KEYS_SERVICE)
     }
 
     @Test

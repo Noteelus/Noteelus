@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.data.services.isOnThePath
 import com.melanoxy.noteelus.notee.NoteeKey
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -28,6 +30,12 @@ const val GOOGLE_DESKTOP_CLIENT_ID = "242726323767-beg5e5bpjj5l7fm3rs3k45c7cp27n
 // The keychain service of the Drive sign-in, apart from the api keys': the list of keys never shows
 // its token, and no note can ask for it
 const val DRIVE_KEYCHAIN_SERVICE = "com.melanoxy.noteelus.drive"
+
+// The device's key store under that service, as the app builds it for the Drive sign-in
+fun driveKeyStore(
+    osName: String = System.getProperty("os.name"),
+    hasSecretTool: Boolean = isOnThePath("secret-tool"),
+): NoteeKeyStore = desktopNoteeKeyStore(osName, hasSecretTool, DRIVE_KEYCHAIN_SERVICE)
 
 private const val TOKEN_URL = "https://oauth2.googleapis.com/token"
 private const val REVOKE_URL = "https://oauth2.googleapis.com/revoke"
