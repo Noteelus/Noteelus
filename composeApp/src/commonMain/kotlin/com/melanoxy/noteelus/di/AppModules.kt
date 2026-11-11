@@ -41,6 +41,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.melanoxy.noteelus.data.lock.AppLock
 
 // Platform-specific module declaration
 expect fun platformModule(): Module
@@ -96,7 +97,11 @@ val repositoryModule = module {
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get()) }
     // DriveAuth and DriveClient come from the platform's module
-    single<DriveSync> { DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get()) }
+    single<DriveSync> {
+        // The lock comes from the platform's module, and is read only when a sync starts
+        val koinScope = this
+        DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get(), isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true })
+    }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }
 }

@@ -38,6 +38,9 @@ class DriveSyncService(
     private val clock: Clock = Clock.System,
     private val afterAnEdit: Duration = 5.seconds, // shorter only in tests
     private val every: Duration = 5.minutes,
+    // True while no account may sync, as the lock's wait for the account that resets its password:
+    // another one that signs in there must not get the notes in the moment before it is signed out
+    private val isHeld: () -> Boolean = { false },
 ) : DriveSync {
 
     private val engine = DriveSyncEngine(drive, dao, session, clock)
@@ -73,6 +76,7 @@ class DriveSyncService(
     override suspend fun syncNow() {
         withContext(context) {
             oneAtATime.withLock {
+                if (isHeld()) return@withLock
                 val account = auth.account.value
                 if (account !is DriveAccount.SignedIn) {
                     stateFlow.value = if (account is DriveAccount.MustReconnect) DriveSyncState.Error(DriveSyncError.MustReconnect) else DriveSyncState.Off

@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -19,10 +20,11 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
-    navigator: Navigator
+    navigator: Navigator,
+    // App keeps it above the lock: the screens' ViewModels and the back stack outlive a lock
+    navController: NavHostController = rememberNavController(),
 ) {
 
-    val navController = rememberNavController()
     navigator.setNavController(navController)
 
     LaunchedEffect(Unit) {
