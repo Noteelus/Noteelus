@@ -45,6 +45,8 @@ class NoteeFieldSettingsTest {
     fun aLabelThatWouldNotReadBackIsRefused() {
         assertNull(change("::var[Budget]{budget=80}") { it.copy(label = "a ] b") })
         assertNull(change("::var[Budget]{budget=80}") { it.copy(label = "a\nb") })
+        // It would read as another field, v, whose label is x
+        assertNull(change("::var[Budget]{budget=80}") { it.copy(label = "x]{v=2} [y") })
     }
 
     @Test
@@ -140,5 +142,8 @@ class NoteeFieldSettingsTest {
         assertEquals(4, noteeFormulasReadingField(note, "budget"))
         assertEquals(0, noteeFormulasReadingField(note, "reste"))
         assertEquals(1, noteeFormulasReadingField(note, "AUTRE"))
+        // budget.total reads the table budget, not the field of that name
+        val table = "::var{budget=80}\n\nTable: Budget\n\n| total |\n|---|\n| 1 |\n\nIl reste \${budget.total}."
+        assertEquals(0, noteeFormulasReadingField(table, "budget"))
     }
 }
