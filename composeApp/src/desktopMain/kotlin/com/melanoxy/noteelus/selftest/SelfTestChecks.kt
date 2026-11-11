@@ -138,7 +138,7 @@ private fun keyStoreKeptOut(): String {
     val keys = koin.get<NoteeKeyStore>()
     check(keys is com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore) { "the graph's api keys are in ${keys::class.simpleName}" }
     check(koin.get<com.melanoxy.noteelus.data.lock.AppLock>().keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
-    return "the api keys and the lock in memory, no keychain item read"
+    return "the api keys and the lock in memory: the graph reads no keychain item"
 }
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
