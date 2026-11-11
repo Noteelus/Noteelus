@@ -67,6 +67,9 @@ interface NoteRepository {
     suspend fun createNewNote(place: NotePlace): Long
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
+    // A note written whole, last at its place, and not opened: the demonstration notes, whose uuids
+    // are fixed so that their ::note lines find each other
+    suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean = false): Long
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
