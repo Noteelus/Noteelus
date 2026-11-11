@@ -112,6 +112,17 @@ import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
+import com.melanoxy.noteelus.notee.NOTEE_GRAPH_COLORS
+import com.melanoxy.noteelus.notee.noteeGraphColorWrite
+import com.melanoxy.noteelus.notee.noteeGraphDefaultColorName
+import com.melanoxy.noteelus.notee.noteeGraphHeightWrite
+import com.melanoxy.noteelus.notee.noteeGraphKindWrite
+import com.melanoxy.noteelus.notee.noteeGraphTitleWrite
+import com.melanoxy.noteelus.notee.readNoteeGraphSettings
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSeriesColor
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphDefaultColors
 import com.melanoxy.noteelus.notee.withoutNoteeSettings
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
@@ -139,7 +150,6 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.MinimizeTraffic
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CoralOrangeColor
 import com.melanoxy.noteelus.ui.theme.TitaniumGrayColor
-import com.melanoxy.noteelus.utils.generateDistinctNoteeColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -706,7 +716,13 @@ class CompositionViewModel(
                     is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
                         apiItemOf(key = key, raw = raw, block = block, note = note, shown = shown, answers = answers)
                     } else noteeGraphKindOf(block.language)?.let { kind ->
-                        CompositionItem.Graph(key = key, uiState = graphUiStateOf(kind, block, shown))
+                        CompositionItem.Graph(
+                            key = key, uiState = graphUiStateOf(
+                                kind, block, shown, settingsWriter = if (isTooNew) null else noteePaneBlockOf(text, block.start, block.end).let { lines ->
+                                    { kindOfWrite: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>? -> writeGraphFence(bufferId, lines, kindOfWrite, burst, edits) }
+                                }
+                            )
+                        )
                     } ?: CompositionItem.Code(
                         key = key, language = block.language, code = coloredCode(block.language, block.code, colors),
                         hint = Res.string.composition_hint_unknown_component.takeIf { isUnknownNoteeComponent(block.language) }
@@ -880,13 +896,40 @@ class CompositionViewModel(
 
     // A graph, its series in colours of their own, the labels under its points, and a chip for each
     // line it cannot draw. A pie draws its first series alone, in a colour for each slice. A graph that draws nothing still shows its title and its chips
-    private fun graphUiStateOf(kind: String, block: NoteeBlock.Code, shown: NoteeShownValues): NoteeGraphUiState {
+    // Its fence's settings give its height and the colours they name. settingsWriter is null where
+    // the graph is read-only, and else writes the changes of its settings panel into its fence line
+    private fun graphUiStateOf(
+        kind: String, block: NoteeBlock.Code, shown: NoteeShownValues,
+        settingsWriter: ((EditKind, Any?, (String) -> List<NoteeEdit>?) -> Unit)? = null,
+    ): NoteeGraphUiState {
         val graph = readNoteeGraph(block.code, kind) { formula -> shown.values.valueOfFormula(formula) }
         val isPie = kind == "pie"
         val series = if (isPie) graph.series.take(1) else graph.series
-        val colors = generateDistinctNoteeColors(if (isPie) series.firstOrNull()?.size ?: 0 else series.size)
+        val settings = readNoteeGraphSettings(block.title)
+        val count = if (isPie) series.firstOrNull()?.size ?: 0 else series.size
+        val colors = noteeGraphDefaultColors(count).mapIndexed { rank, default ->
+            settings.colors.getOrNull(rank)?.let(::noteeGraphColorOf) ?: default
+        }
+        val title = noteeGraphTitleOf(block.title)
         return NoteeGraphUiState(
-            title = noteeGraphTitleOf(block.title),
+            title = title,
+            height = settings.height,
+            settings = settingsWriter?.let { write ->
+                NoteeGraphSettingsUiState(
+                    kind = kind, title = title, height = settings.height,
+                    // A series named by its formula, a slice by its x item; the others by their rank
+                    series = (0 until count).map { rank ->
+                        NoteeGraphSeriesColor(
+                            label = (if (isPie) graph.xLabels?.getOrNull(rank) else graph.seriesNames.getOrNull(rank)).orEmpty(),
+                            color = settings.colors.getOrNull(rank) ?: noteeGraphDefaultColorName(rank).takeIf { rank < NOTEE_GRAPH_COLORS.size },
+                        )
+                    },
+                    onKind = { newKind -> write(EditKind.Step, null) { fence -> noteeGraphKindWrite(fence, newKind) } },
+                    onTitle = { typed -> write(EditKind.FieldKeys, null) { fence -> noteeGraphTitleWrite(fence, typed) } },
+                    onHeight = { height, burst -> write(EditKind.Step, burst) { fence -> noteeGraphHeightWrite(fence, height) } },
+                    onColor = { rank, color -> write(EditKind.Step, null) { fence -> noteeGraphColorWrite(fence, rank, color) } },
+                )
+            },
             graphType = kind,
             // A series is named after its formula, as total for courses.total. A list has no name:
             // the legend shows its colour alone
@@ -903,6 +946,15 @@ class CompositionViewModel(
                     ?: NoteeGraphChipUiState(chipTextOf(chip.kind), chip.args)
             }
         )
+    }
+
+    // The settings panel of a graph writes into its fence line alone: the body must be as the pane saw
+    // it, but the fence line may have moved on, as between two moves of the height's slider before
+    // the pane reads the note again. edits reads its current text
+    private fun writeGraphFence(bufferId: Long, block: NoteePaneBlock, kind: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>?) {
+        var fenceEnd = 0
+        while (!isNoteeLineEnd(block.text, fenceEnd)) fenceEnd++
+        noteEditorSession.writeIntoBlock(bufferId, block, owned = 0 until fenceEnd, kind = kind, burst = burst, edits = edits)
     }
 
     // An api: the box of its name and host, with ↻, or the card that says why it asks for nothing.

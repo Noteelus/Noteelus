@@ -222,3 +222,7 @@ VIDEOS | `![v](v.mp4){w=50% align=center}` -> a video player half the pane wide,
 VIDEOS | `![v](v.mp4){w=50% rot=90}` -> a video player half the pane wide, not turned, with the warning dot; `![v](v.mp4){crop=0,0,50,50}` -> a video player across the pane, whole, with the warning dot
 VIDEOS | `![a](a.jpg)⏎![v](v.mp4)⏎![b](b.jpg)` and `![a](a.jpg) ![v](v.mp4) ![b](b.jpg)` -> a gallery of a, a video player, a gallery of b
 VIDEOS | `![v](absent.mp4){w=50%}` -> « fichier absent de cet appareil » and « v », no warning dot
+GRAPHS | ```` ```graph-bar Dépenses {height=200}⏎x: [1, 2]⏎y: [2, 3]⏎``` ```` -> drawn 200 high; with `{height=50}` 120 high, with `{height=grand}` 300 high
+GRAPHS | ```` ```graph Temps {colors=violet,Blue}⏎x: [1, 2]⏎y: [1, 2]⏎y: [3, 4]⏎y: [5, 6]⏎``` ```` -> the first series violet, the second blue, the third gold (the colour of its rank); with `{colors=mauve}` the first series orange
+GRAPHS | ```` ```graph-pie Parts {colors=green,orange}⏎y: [1, 2, 3]⏎``` ```` -> slices green, orange, then gold (the colour of the third rank)
+GRAPHS | ```` ```graph-line T {sort=up height=200 #id}⏎x: [1]⏎y: [2]⏎``` ```` + height 260 in the settings panel -> `{sort=up height=260 #id}`; + kind bar -> ```` ```graph-bar T {sort=up height=200 #id} ````; ```` ```graph T⏎x: [1]⏎y: [2]⏎y: [3]⏎``` ```` + colour violet for series 2 -> ```` ```graph T {colors=orange,violet} ````

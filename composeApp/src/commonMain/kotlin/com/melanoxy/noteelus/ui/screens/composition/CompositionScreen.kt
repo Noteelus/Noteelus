@@ -55,7 +55,6 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDivid
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeFrame.NoteeFrame
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeUnknown.NoteeUnknown
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeError.NoteeError
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.NoteeCallout
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
@@ -158,6 +157,7 @@ fun CompositionScreen(
         val platformUriHandler = LocalUriHandler.current
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
+        val graphPanels = remember { PaneGraphPanels() }
         val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
@@ -179,7 +179,11 @@ fun CompositionScreen(
         val itemKeys = remember(shownItems) { shownItems.map { it.key } }
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
 
-        CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks }) {
+        CompositionLocalProvider(
+            LocalUriHandler provides uriHandler,
+            LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
+            LocalPaneGraphPanels provides graphPanels,
+        ) {
 
             LazyColumn(
                 state = scrollState,
@@ -304,10 +308,7 @@ private fun NoteeCompositionItemContent(
             uiState = item.uiState
         )
 
-        is CompositionItem.Graph -> NoteeGraph(
-            modifier = Modifier,
-            noteeGraphUiState = item.uiState,
-        )
+        is CompositionItem.Graph -> PaneGraph(item = item, onEditInEditor = onEditInEditor)
 
         is CompositionItem.Variable -> NoteeVariable(
             modifier = Modifier,

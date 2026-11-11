@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.graphics.isSpecified
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -63,6 +65,8 @@ private val M9_CASES = (191..208).toSet()
 private val PICTURE_CASES = (209..219).toSet()
 // The videos, docs/design/video.md
 private val VIDEO_CASES = (220..224).toSet()
+// The settings of a graph (4.12) and what its settings panel writes, lot 6h
+private val GRAPH_SETTINGS_CASES = (225..228).toSet()
 
 // The notes the tests of M9 link to, by uuid. ABSENT_UUID is on no device
 private const val BUDGET_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
@@ -179,6 +183,28 @@ class ConformanceTest {
             withTimeoutOrNull(1_500) { while (app.editorText == note) delay(10) } ?: fail("nothing is written")
             val written = app.editorText
             assertEquals(value.shown(), fieldOf(paneOf(written)).uiState.value.shown(), "read back from '${written.shown()}'")
+        }
+    }
+
+    // The only graph of the note is drawn this high, or its series or slices in the colours of these
+    // names, in order
+    private fun graphDrawn(case: Int, note: String, height: Int? = null, colors: List<String>? = null) {
+        checks += Check(case, "'${note.shown()}' drawn") {
+            val graph = paneOf(note).filterIsInstance<CompositionItem.Graph>().singleOrNull()?.uiState ?: fail("no graph in ${paneOf(note).shownAll()}")
+            height?.let { assertEquals(it, graph.height, "the height") }
+            colors?.let { names ->
+                val drawn = if (graph.graphType == "pie") graph.sliceColors else graph.graphItems.map { it.color }
+                assertEquals(names.map { noteeGraphColorOf(it) }, drawn, "the colours of $names")
+            }
+        }
+    }
+
+    // A change of the settings panel of the only graph of the note writes this into the note
+    private fun writesGraph(case: Int, note: String, change: NoteeGraphSettingsUiState.() -> Unit, written: String) {
+        checks += Check(case, "'${note.shown()}' + a setting") {
+            val settings = paneOf(note).filterIsInstance<CompositionItem.Graph>().single().uiState.settings ?: fail("no settings panel")
+            app.ui { settings.change() }
+            assertWritten(note, written)
         }
     }
 
@@ -840,6 +866,18 @@ class ConformanceTest {
             shows(223, note, "Attachment(Gallery)[a.jpg]", "Attachment(Video)['v' v.mp4]", "Attachment(Gallery)[b.jpg]")
         }
         shows(224, "![v](absent.mp4){w=50%}", "Attachment(Missing)['v' absent.mp4]")
+
+        // ---- GRAPH SETTINGS (lot 6h) ----
+        graphDrawn(225, "```graph-bar Dépenses {height=200}\nx: [1, 2]\ny: [2, 3]\n```", height = 200)
+        graphDrawn(225, "```graph-bar Dépenses {height=50}\nx: [1, 2]\ny: [2, 3]\n```", height = 120)
+        graphDrawn(225, "```graph-bar Dépenses {height=grand}\nx: [1, 2]\ny: [2, 3]\n```", height = 300)
+        graphDrawn(226, "```graph Temps {colors=violet,Blue}\nx: [1, 2]\ny: [1, 2]\ny: [3, 4]\ny: [5, 6]\n```", colors = listOf("violet", "blue", "gold"))
+        graphDrawn(226, "```graph Temps {colors=mauve}\nx: [1, 2]\ny: [1, 2]\n```", colors = listOf("orange"))
+        graphDrawn(227, "```graph-pie Parts {colors=green,orange}\ny: [1, 2, 3]\n```", colors = listOf("green", "orange", "gold"))
+        val withSettings = "```graph-line T {sort=up height=200 #id}\nx: [1]\ny: [2]\n```"
+        writesGraph(228, withSettings, { onHeight(260, Any()) }, withSettings.replace("height=200", "height=260"))
+        writesGraph(228, withSettings, { onKind("bar") }, withSettings.replace("graph-line", "graph-bar"))
+        writesGraph(228, "```graph T\nx: [1]\ny: [2]\ny: [3]\n```", { onColor(1, "violet") }, "```graph T {colors=orange,violet}\nx: [1]\ny: [2]\ny: [3]\n```")
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -847,15 +885,15 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(224, listLines.size)
+        assertEquals(228, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..224).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..228).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
         assertTrue(
-            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES),
-            "M2 to M9, the pictures and the videos are built"
+            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES + GRAPH_SETTINGS_CASES),
+            "M2 to M9, the pictures, the videos and the graph settings are built"
         )
     }
 
@@ -883,10 +921,10 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES - GRAPH_SETTINGS_CASES
             listOf(
                 "M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES,
-                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES,
+                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES, "6h" to GRAPH_SETTINGS_CASES,
             ).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")

@@ -233,6 +233,28 @@ class NoteExportTest {
         }
     }
 
+    // A graph exports with the title and the colours its fence gives it: its title is text of the PDF,
+    // and its bars are violet and teal in the image
+    @Test
+    fun theExportsDrawTheTitleAndTheColoursOfAGraph(): Unit = runBlocking {
+        openNote("Graphique", "```graph-bar Dépenses du mois {height=180 colors=violet,teal}\nx: [\"a\", \"b\"]\ny: [2, 3]\ny: [1, 4]\n```")
+
+        val image = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+        fun pixelsNear(color: Int) = (0 until image.height).sumOf { y ->
+            (0 until image.width).count { x ->
+                val pixel = image.getRGB(x, y)
+                listOf(16, 8, 0).all { shift -> abs((pixel shr shift and 0xFF) - (color shr shift and 0xFF)) < 24 }
+            }
+        }
+        assertTrue(pixelsNear(0xa594f0) > 500, "violet bars")
+        assertTrue(pixelsNear(0x39A0AD) > 500, "teal bars")
+        // The colours graphs have when their fence names none are not drawn
+        assertTrue(pixelsNear(0xff876f) < 50, "no orange bars")
+
+        val pages = pagesOf(export(ActionBarAction.ExportCurrentNoteAsPdf).bytes) ?: return@runBlocking
+        assertTrue(pages.single().lines().any { it.trim() == "Dépenses du mois" }, "the title in ${pages.single()}")
+    }
+
     // Each page draws its band of the note as the pane does: text in its fonts, italic slanted,
     // each glyph where the pane puts it. Every run is real text, none an outline over unseen text
     @Test
