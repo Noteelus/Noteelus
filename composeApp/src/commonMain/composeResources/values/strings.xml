@@ -456,6 +456,7 @@
         <item quantity="other">%1$d formulas still read %2$s</item>
     </plurals>
     <!-- The settings panel of a graph in the rendered pane -->
+    <string name="composition_field_settings">Field settings</string>
     <string name="composition_graph_settings">Graph settings</string>
     <string name="composition_graph_type">Type</string>
     <string name="composition_graph_kind_line">Line</string>
