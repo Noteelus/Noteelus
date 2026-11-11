@@ -13,7 +13,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 - **Note actions:** download a note or a folder, export everything as a zip, import `.md` and `.txt`, share the text.
 - **Toolbar:** bold, italic, underline, strike, colours, highlight, clear formatting, headings, quote, checkbox, code, link, graph, section, table, field.
 - **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, typewriter mode, remembered explorer, automatic daily backup, About.
-- **Notee 1 language, M1 to M8:** blocks and inline marks, fields (a switch for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
+- **Notee 1 language, M1 to M8:** blocks and inline marks, fields (a box with Oui or Non for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
 - **Batch 1, merged on 10 November (e5835f7):**
   - The rendered pane fits a narrow window: a long title shrinks until it fits on two lines, and a field stacks its name over its input below 360 dp.
   - The labels of the "Keys of this device" dialog are readable in both themes.
@@ -276,6 +276,7 @@ Change any of them by saying so.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
 - The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
+- **A yes/no field is the app's own box followed by « Oui » or « Non »** (the owner, 11 November: the switch did not fit the app, was too big, and said nothing on a printed note). The switch of 10 November is gone.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
 - The released apps are shrunk but their names are not scrambled (no obfuscation): smaller, and a crash report stays readable.
 - The Android release is signed with the debug key, the one Google knows for the Drive sign-in.
