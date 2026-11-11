@@ -267,15 +267,16 @@ private fun NoteeCompositionItemContent(
     when (item) {
 
         is CompositionItem.Title -> NoteeTitle(
-            modifier = Modifier, uiState = item.uiState
+            modifier = Modifier, uiState = item.uiState, menuKey = item.key
         )
 
         is CompositionItem.Quote -> NoteeQuote(
-            modifier = Modifier, quote = item.quote
+            modifier = Modifier, quote = item.quote, editing = item.editing, menuKey = item.key
         )
 
         is CompositionItem.Callout -> NoteeCallout(
-            modifier = Modifier, type = item.type, title = item.title, text = item.text
+            modifier = Modifier, type = item.type, title = item.title, text = item.text,
+            titleEditing = item.titleEditing, textEditing = item.textEditing, menuKey = item.key
         )
 
         is CompositionItem.Divider -> NoteeDivider(
@@ -318,7 +319,9 @@ private fun NoteeCompositionItemContent(
             modifier = Modifier,
             title = item.title,
             isOpen = item.isOpen,
-            onOpenChange = item.onOpenChange
+            onOpenChange = item.onOpenChange,
+            titleEditing = item.titleEditing,
+            menuKey = item.key,
         ) {
             NoteeCompositionItems(
                 items = item.items,
@@ -352,7 +355,9 @@ private fun NoteeCompositionItemContent(
         is CompositionItem.Code -> NoteeCode(
             modifier = Modifier,
             code = item.code,
-            hint = item.hint
+            hint = item.hint,
+            editing = item.editing,
+            menuKey = item.key,
         )
 
         is CompositionItem.Attachment -> NoteeAttachment(

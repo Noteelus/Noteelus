@@ -87,7 +87,7 @@ class RenderedPaneTest {
                 NoteeApiStatus.Answered -> "ok"
                 is NoteeApiStatus.Failed -> status.text.key
             }
-            is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
+            is CompositionItem.Callout -> "callout ${item.type}" + (item.title?.takeIf { it.isNotBlank() }?.let { " '${it.text}'" } ?: "") + " '${item.text.text}'"
             is CompositionItem.Divider -> "divider"
             is CompositionItem.Text -> item.text.text.takeIf { it.isNotBlank() }?.let { "text '$it'" }
             is CompositionItem.Graph -> with(item.uiState) {
@@ -107,7 +107,7 @@ class RenderedPaneTest {
             is CompositionItem.Banner -> "banner ${item.text.key}"
             is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
-            is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.let { " '${it.text}'" } ?: "") +
+            is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.takeIf { it.isNotBlank() }?.let { " '${it.text}'" } ?: "") +
                 " ${item.items.shown()}"
             is CompositionItem.Frame -> "frame ${item.name}" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "") + " ${item.items.shown()}"
             // Its name and caption, then its header with the alignment of each column, then its rows

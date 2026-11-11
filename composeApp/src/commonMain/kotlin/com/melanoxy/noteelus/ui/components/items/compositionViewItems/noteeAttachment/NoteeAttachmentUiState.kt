@@ -22,6 +22,9 @@ data class NoteeAttachmentUiState(
     val playsItself: Boolean = true,
     val onOpen: (NoteeAttachedFile) -> Unit = {},
     val onPlayOrPause: (NoteeAttachedFile) -> Unit = {},
+    // What its menu's Modifier la légende and Supprimer do to one of its files, null when read-only
+    val onEditCaption: ((NoteeAttachedFile) -> Unit)? = null,
+    val onDelete: ((NoteeAttachedFile) -> Unit)? = null,
 )
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
@@ -33,7 +36,13 @@ data class NoteeAttachedFile(
     val path: String, // where the file is on this device
     // Whether a {…} follows the embed: v1 keeps it in the note and ignores it
     val hasIgnoredAttributes: Boolean,
+    // Where its embed is in the paragraph that holds it, for the menu's writes
+    val place: NoteeEmbedPlace? = null,
 )
+
+// An embed of a paragraph: the line that holds it, from lineStart until lineEnd in the paragraph's
+// text, and its rank among the embeds of that line
+data class NoteeEmbedPlace(val lineStart: Int, val lineEnd: Int, val index: Int)
 
 // The sound loaded in the pane, playing or paused
 data class NoteePlayback(
