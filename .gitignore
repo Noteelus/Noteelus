@@ -19,3 +19,6 @@ captures
 
 # Temporary worktrees of the agents
 .claude/worktrees/
+
+# The installers tools/release.sh builds
+dist/

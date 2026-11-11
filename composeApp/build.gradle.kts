@@ -139,10 +139,23 @@ compose.desktop {
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
             packageVersion = "1.0.0"
+            // The whole Java runtime goes in the installer: a module left out only fails later,
+            // when the feature that needs it is first used (an api box, the keychain)
+            includeAllModules = true
             macOS {
                 bundleID = "com.melanoxy.noteelus"
                 // Made from branding/icon-macos.svg, the owner's hashtag
                 iconFile.set(project.file("icons/noteelus.icns"))
+            }
+            windows {
+                // Made from branding/icon-square.svg
+                iconFile.set(project.file("icons/noteelus.ico"))
+                menuGroup = "Noteelus"
+                shortcut = true
+                // Installed for the current user, so that no administrator password is asked
+                perUserInstall = true
+                // Never change it: Windows reads it to replace an older Noteelus by a newer one
+                upgradeUuid = "9E126FA7-BA31-47BD-A54F-86314AD5F7F0"
             }
         }
     }
