@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -100,5 +101,19 @@ class DriveClientTest {
         drive.offline = true
         assertFailsWith<DriveException.Offline> { client.listItems() }
         Unit
+    }
+
+    // The token goes to Google alone: a redirect elsewhere is an answer, not followed
+    @Test
+    fun aRedirectIsNotFollowed() = runBlocking {
+        val hosts = mutableListOf<String>()
+        val engine = io.ktor.client.engine.mock.MockEngine { request ->
+            hosts += request.url.host
+            respond("", io.ktor.http.HttpStatusCode.Found, io.ktor.http.headersOf(io.ktor.http.HttpHeaders.Location, "https://elsewhere.example/steal"))
+        }
+        val redirected = DriveClient(driveHttpClient(engine), auth) { pauses += it }
+        val error = assertFailsWith<DriveException.Http> { redirected.download("file-1") }
+        assertEquals(302, error.status)
+        assertEquals(listOf("www.googleapis.com"), hosts)
     }
 }

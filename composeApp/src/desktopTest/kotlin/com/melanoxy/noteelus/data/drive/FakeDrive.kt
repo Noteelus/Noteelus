@@ -59,6 +59,9 @@ class FakeDrive {
     // Answers given before Drive looks at a request: a status and its body
     val scripted = ArrayDeque<Pair<Int, String>>()
 
+    // Runs before each answer, with the method and the path: what a device does while a sync waits on Drive
+    var beforeAnswer: (suspend (method: String, path: String) -> Unit)? = null
+
     private var nextId = 1
 
     // Each change at a later millisecond, so times tell changes apart
@@ -94,6 +97,7 @@ class FakeDrive {
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (offline) throw IOException("offline")
+        beforeAnswer?.invoke(request.method.value, request.url.encodedPath)
         val cut = requestsBeforeCut
         val cutHere = cut != null && cut <= 0
         if (cut != null) requestsBeforeCut = cut - 1
