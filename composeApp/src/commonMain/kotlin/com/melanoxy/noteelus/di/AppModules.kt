@@ -5,12 +5,15 @@ import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.MIGRATION_2_3
 import com.melanoxy.noteelus.data.local.database.MIGRATION_3_4
 import com.melanoxy.noteelus.data.local.database.MIGRATION_4_5
+import com.melanoxy.noteelus.data.local.database.MIGRATION_5_6
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
@@ -64,7 +67,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
             dropAllTables = true,
             1
         )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .build()
 }
 
@@ -78,6 +81,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().explorerOrderDao() }
     single { get<NoteeDatabase>().documentFileDao() }
     single { get<NoteeDatabase>().trashDao() }
+    single { get<NoteeDatabase>().driveDao() }
 }
 
 val viewModelModule = module {
@@ -99,6 +103,8 @@ val repositoryModule = module {
     single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), appearanceState = get()) }
+    // DriveAuth and DriveClient come from the platform's module
+    single<DriveSync> { DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }
 }
