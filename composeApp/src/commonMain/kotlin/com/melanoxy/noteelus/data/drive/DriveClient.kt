@@ -11,7 +11,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
-import io.ktor.client.request.url
+import io.ktor.http.takeFrom
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -116,7 +116,7 @@ class DriveClient(
             val page = json.decodeFromString<FileListJson>(
                 call {
                     method = HttpMethod.Get
-                    url(FILES_URL)
+                    url.takeFrom(FILES_URL)
                     parameter("q", query)
                     parameter("spaces", "drive")
                     parameter("orderBy", "createdTime")
@@ -139,7 +139,7 @@ class DriveClient(
         return parse(
             call {
                 method = HttpMethod.Post
-                url(FILES_URL)
+                url.takeFrom(FILES_URL)
                 parameter("fields", FIELDS)
                 setBody(TextContent(metadata.toString(), ContentType.Application.Json))
             }
@@ -154,7 +154,7 @@ class DriveClient(
         return parse(
             call {
                 method = HttpMethod.Post
-                url(UPLOAD_URL)
+                url.takeFrom(UPLOAD_URL)
                 parameter("uploadType", "multipart")
                 parameter("fields", FIELDS)
                 setBody(multipart(metadata, content))
@@ -165,7 +165,7 @@ class DriveClient(
     suspend fun download(fileId: String): String {
         return call {
             method = HttpMethod.Get
-            url("$FILES_URL/$fileId")
+            url.takeFrom("$FILES_URL/$fileId")
             parameter("alt", "media")
         }
     }
@@ -190,7 +190,7 @@ class DriveClient(
         return parse(
             call {
                 method = HttpMethod.Patch
-                url(if (content == null) "$FILES_URL/$fileId" else "$UPLOAD_URL/$fileId")
+                url.takeFrom(if (content == null) "$FILES_URL/$fileId" else "$UPLOAD_URL/$fileId")
                 if (content != null) parameter("uploadType", "multipart")
                 parameter("fields", FIELDS)
                 if (moveTo != null) {
@@ -214,7 +214,7 @@ class DriveClient(
         try {
             call {
                 method = HttpMethod.Delete
-                url("$FILES_URL/$fileId")
+                url.takeFrom("$FILES_URL/$fileId")
             }
         } catch (gone: DriveException.Http) {
             if (gone.status != 404) throw gone
@@ -222,7 +222,7 @@ class DriveClient(
     }
 
     // One call, with its token and its tries. The body of a success
-    private suspend fun call(build: HttpRequestBuilder.() -> Unit): String {
+    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String {
         var refreshed = false
         var forceRefresh = false
         var retries = 0
@@ -231,7 +231,7 @@ class DriveClient(
             forceRefresh = false
             val (status, body) = try {
                 val response = http.request {
-                    build()
+                    setUp() // not build(), which is HttpRequestBuilder's own
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }
                 response.status.value to response.bodyAsText()
