@@ -16,6 +16,7 @@ import org.jetbrains.compose.resources.getString
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -105,6 +106,16 @@ class PaneSelectionTest {
 
         val after = scene.png()
         assertTrue(hasPixelsChanged(before, after, bounds), "Dragging across unknown directive text changes its pixels")
+    }
+
+    // Under load the scene's own thread has not drawn yet when a test starts, and no text is found
+    @BeforeTest
+    fun waitForTheFirstFrame() {
+        repeat(300) {
+            if (scene.texts.isNotEmpty()) return
+            scene.renderFrame()
+            Thread.sleep(10)
+        }
     }
 
     @Test

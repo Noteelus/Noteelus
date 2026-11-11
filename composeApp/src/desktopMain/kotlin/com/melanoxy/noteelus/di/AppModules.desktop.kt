@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
+import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_ID
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET
 import com.melanoxy.noteelus.data.drive.driveHttpClient
@@ -35,9 +36,13 @@ actual fun platformModule() = module {
     single<BackupFolder> { DesktopBackupFolder() }
     single<FileOpener> { DesktopFileOpener() }
     single<SoundPlayer> { JavaSoundPlayer() }
-    // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up
+    // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up.
+    // The self-test and the tests build this same graph on notes of their own: with the owner's
+    // sign-in from the keychain they would send those notes to his Drive. They say noteelus.drive=off
+    // before the graph is built, and Drive then does not exist for them
     single<DriveAuth> {
-        DesktopDriveAuth(
+        if (System.getProperty(DRIVE_SWITCH) == "off") UnavailableDriveAuth()
+        else DesktopDriveAuth(
             clientId = GOOGLE_DESKTOP_CLIENT_ID,
             clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
             http = driveHttpClient(Java),
@@ -46,3 +51,6 @@ actual fun platformModule() = module {
     }
     single { DriveClient(driveHttpClient(Java), get()) }
 }
+
+// The system property that takes Drive out of this process: "off" for the self-test and the tests
+const val DRIVE_SWITCH = "noteelus.drive"

@@ -87,7 +87,16 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("French date") { frenchDate() },
     Check("charsets") { charsets() },
     Check("preferences") { app().preferences() },
+    Check("Drive kept out") { app(); driveKeptOut() },
 )
+
+// The self-test's notes must never reach the owner's Drive: with the sign-in his keychain may hold,
+// the app's own graph would sync them. Drive must not exist in this process
+private fun driveKeptOut(): String {
+    val auth = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.drive.DriveAuth>()
+    check(auth is com.melanoxy.noteelus.data.drive.UnavailableDriveAuth) { "the graph holds ${auth::class.simpleName}: it could reach Drive" }
+    return "no sign-in is read and nothing is sent"
+}
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
 

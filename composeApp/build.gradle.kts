@@ -151,6 +151,9 @@ kotlin {
 // exceptions kotlinx-coroutines-test keeps for the next runTest, cannot fail or hide the next one
 tasks.named<Test>("desktopTest") {
     forkEvery = 1
+    // A test that builds the app's real graph must never reach the owner's Drive with the sign-in
+    // kept in his keychain (di/AppModules.desktop.kt)
+    systemProperty("noteelus.drive", "off")
 }
 
 room3 {
