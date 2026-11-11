@@ -173,6 +173,81 @@ class TableMenusTest {
         scene.clickOn(isText(entry))
     }
 
+    // « Supprimer la ligne » from a cell's menu, with or without the focus in that cell
+    private suspend fun deletesTheRow(note: String, cellText: String, expected: String, withFocus: Boolean) {
+        openNote(note)
+        val at = if (withFocus) {
+            clickCell(cellText)
+            waitForField(cellText)
+            scene.textFields.first { it.first == cellText }.second
+        } else {
+            app.waitUntil("the cell is drawn") { scene.texts.any { it.first == cellText } }
+            scene.texts.first { it.first == cellText }.second.center
+        }
+        scene.rightClickAt(at.x, at.y)
+        app.waitUntil("the row menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(rowDelete) }
+        scene.clickOn(isText(rowDelete))
+        app.waitForEditorText(expected)
+    }
+
+    // The owner's case: a key typed in a cell, then « Supprimer la ligne » did nothing. The menu's
+    // action was written against the table as it was before the key
+    @Test
+    fun aRowIsDeletedAfterAKeyTypedInOneOfItsCells() = runBlocking {
+        openNote(twoRows)
+        clickCell("Musée")
+        waitForField("Musée")
+        scene.typeText("s")
+        app.waitForEditorText("| Quoi | Prix |\n|---|---|\n| Musées | 12 |\n| Café | 3 |")
+        waitForField("Musées")
+        val at = scene.textFields.first { it.first == "Musées" }.second
+        scene.rightClickAt(at.x, at.y)
+        app.waitUntil("the row menu is open") { scene.menuLabels().contains(rowDelete) }
+        scene.clickOn(isText(rowDelete))
+        app.waitForEditorText("| Quoi | Prix |\n|---|---|\n| Café | 3 |")
+    }
+
+    @Test
+    fun aColumnIsInsertedAndARowAddedAfterAKeyTypedInACell() = runBlocking {
+        openNote(twoRows)
+        clickCell("Café")
+        waitForField("Café")
+        scene.typeText("s")
+        app.waitForEditorText("| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n| Cafés | 3 |")
+        val header = scene.texts.first { it.first == "Prix" }.second
+        scene.rightClickAt(header.center.x, header.center.y)
+        app.waitUntil("the column menu is open") { scene.menuLabels().contains(colInsertRight) }
+        scene.clickOn(isText(colInsertRight))
+        app.waitForEditorText("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |  |\n| Cafés | 3 |  |")
+    }
+
+    @Test
+    fun aRowIsDeletedFromACellWithoutTheFocus() = runBlocking {
+        deletesTheRow(twoRows, "Café", "| Quoi | Prix |\n|---|---|\n| Musée | 12 |", withFocus = false)
+    }
+
+    @Test
+    fun theLastRowIsDeletedFromItsFocusedCell() = runBlocking {
+        deletesTheRow(twoRows, "Café", "| Quoi | Prix |\n|---|---|\n| Musée | 12 |", withFocus = true)
+    }
+
+    @Test
+    fun theFirstRowIsDeletedFromACellWithoutTheFocus() = runBlocking {
+        deletesTheRow(twoRows, "Musée", "| Quoi | Prix |\n|---|---|\n| Café | 3 |", withFocus = false)
+    }
+
+    @Test
+    fun aRowIsDeletedInATableWithACaptionAFooterAndTextAround() = runBlocking {
+        val before = "# Titre\n\nTable: Dépenses\n\n| Quoi | Prix |\n|---|---:|\n| Musée | 12 |\n| Café | 3 |\n| **Total** | =sum(prix) |\n\nSuite.\n"
+        val after = "# Titre\n\nTable: Dépenses\n\n| Quoi | Prix |\n|---|---:|\n| Café | 3 |\n| **Total** | =sum(prix) |\n\nSuite.\n"
+        deletesTheRow(before, "Musée", after, withFocus = false)
+    }
+
+    @Test
+    fun theOnlyRowIsDeleted() = runBlocking {
+        deletesTheRow("| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n", "Musée", "| Quoi | Prix |\n|---|---|\n", withFocus = false)
+    }
+
     // A column is also reached from any of its cells: the cell's menu has « Colonne », with what the
     // header's menu has. The owner found a column hard to delete when only the header could do it
     @Test
@@ -265,7 +340,7 @@ class TableMenusTest {
         scene.rightClickAt(prixHeader.center.x, prixHeader.center.y)
         openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colDelete)
         scene.clickOn(isText(colInsertRight))
-        app.waitForEditorText("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |\n| Café | 3 |")
+        app.waitForEditorText("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |  |\n| Café | 3 |  |")
         waitForField("")
         waitForTheMenuToGo()
         scene.typeText("Coût")

@@ -70,14 +70,17 @@ class NoteeTableStructureTest {
     fun aColumnIsInsertedOnEveryLineLongEnoughToReachIt() {
         assertEquals("|  | Quoi | Prix |\n|---|---|---|\n|  | Musée | 12 |\n|  | Café | 3 |", edit(t1, noteeColumnInserted(t1, 0, right = false)))
         assertEquals("| Quoi |  | Prix |\n|---|---|---|\n| Musée |  | 12 |\n| Café |  | 3 |", edit(t1, noteeColumnInserted(t1, 0, right = true)))
-        // The rows are too short to reach the new column: they stay as they are
-        assertEquals("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |\n| Café | 3 |", edit(t1, noteeColumnInserted(t1, 1, right = true)))
+        // At the right end too every full row gets its cell: the table stays a rectangle in the text
+        assertEquals("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |  |\n| Café | 3 |  |", edit(t1, noteeColumnInserted(t1, 1, right = true)))
+        // A row too short to reach the new column stays as it is
+        val shorter = "| a | b | c |\n|---|---|---|\n| x |"
+        assertEquals("| a | b |  | c |\n|---|---|---|---|\n| x |", edit(shorter, noteeColumnInserted(shorter, 1, right = true)))
         assertEquals("| a |  | b | c |\n|---|---|---|---|\n| x |  | y |", edit(short, noteeColumnInserted(short, 1, right = false)))
-        assertEquals("| a | b |  | c |\n|---|---|---|---|\n| x | y |", edit(short, noteeColumnInserted(short, 1, right = true)))
+        assertEquals("| a | b |  | c |\n|---|---|---|---|\n| x | y |  |", edit(short, noteeColumnInserted(short, 1, right = true)))
         val escaped = "| a \\| b | c |\n|---|---|\n| x | y |"
         assertEquals("| a \\| b |  | c |\n|---|---|---|\n| x |  | y |", edit(escaped, noteeColumnInserted(escaped, 0, right = true)))
         val captioned = "Table: t\n| a |\n|---|\n| 1 |"
-        assertEquals("Table: t\n| a |  |\n|---|---|\n| 1 |", edit(captioned, noteeColumnInserted(captioned, 0, right = true)))
+        assertEquals("Table: t\n| a |  |\n|---|---|\n| 1 |  |", edit(captioned, noteeColumnInserted(captioned, 0, right = true)))
         assertNull(noteeColumnInserted(t1, 2, right = true))
     }
 
@@ -85,7 +88,7 @@ class NoteeTableStructureTest {
     fun aColumnInsertedInATableWithoutOuterPipesGainsThePipesItNeeds() {
         assertEquals("|  | a | b\n|---| --- | ---\n|  | c | d", edit(pipeless, noteeColumnInserted(pipeless, 0, right = false)))
         assertEquals("a |  | b\n--- |---| ---\nc |  | d", edit(pipeless, noteeColumnInserted(pipeless, 1, right = false)))
-        assertEquals("a | b |  |\n--- | --- |---|\nc | d", edit(pipeless, noteeColumnInserted(pipeless, 1, right = true)))
+        assertEquals("a | b |  |\n--- | --- |---|\nc | d |  |", edit(pipeless, noteeColumnInserted(pipeless, 1, right = true)))
     }
 
     @Test
