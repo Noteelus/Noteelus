@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.composition.NOTE_PDF_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_SNAPSHOT_WIDTH
+import com.melanoxy.noteelus.ui.screens.composition.PDF_BAND_HEIGHT
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
@@ -293,6 +295,27 @@ class NoteExportTest {
         // Some page ends inside the code block or the quote, whose rows are never all background
         assertTrue(ends.dropLast(1).any { !raster.isBlankRow(it) && raster.tableRows.none { row -> it == row.last || it == row.first } },
             "a page ends inside a block: $ends")
+    }
+
+    // The note of a PDF, 700 dp wide and read at one pixel per dp, ends its pages as the picture does
+    @Test
+    fun aPdfPageEndsBetweenTwoLinesAndBetweenTwoTableRows() = runBlocking {
+        val code = "```kotlin\n" + (1..60).joinToString("\n") { "val ligne$it = \"été $it\" // commentaire" } + "\n```"
+        val table = "| Nom | Valeur |\n|---|---|\n" + (1..80).joinToString("\n") { "| Ligne $it | ${it * 3} |" }
+        openNote("Tableau", "$manyLines\n\n$code\n\n$table")
+        val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+        val raster = capture.raster
+
+        assertEquals(NOTE_PDF_WIDTH, raster.width)
+        assertEquals(81, raster.tableRows.size, "the rows of the table, its header too")
+        val ends = pageEndsOf(raster, PDF_BAND_HEIGHT)
+        assertTrue(ends.size >= 4, "$ends")
+        ends.dropLast(1).forEach { end ->
+            assertTrue(raster.tableRows.none { end > it.first && end < it.last }, "the page that ends at $end cuts a table row")
+            assertTrue(!raster.isInked(end - 1) || !raster.isInked(end), "the page that ends at $end cuts a line")
+        }
+        assertTrue(ends.any { end -> raster.tableRows.any { end == it.last } }, "a page ends between two table rows: $ends")
+        assertEquals(ends.size, Regex("/Type /Page ").findAll(String(capture.pdf!!, Charsets.ISO_8859_1)).count())
     }
 
     private fun NoteRaster.isBlankRow(y: Int) = (0 until width).all { pixels[y * width + it] == pixels[0] }
