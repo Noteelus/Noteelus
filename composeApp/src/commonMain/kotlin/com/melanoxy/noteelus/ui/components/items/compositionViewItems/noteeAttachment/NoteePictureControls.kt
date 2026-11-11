@@ -68,6 +68,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import com.melanoxy.noteelus.ui.screens.composition.PaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
 import com.melanoxy.noteelus.ui.screens.composition.paneDeleteEntry
+import com.melanoxy.noteelus.ui.screens.composition.groupedMenuEntries
 import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -485,7 +486,7 @@ private fun NoteeRoundControl(
 }
 
 // The menu of one picture, the same from its « ··· » and from a right click: Aligner, Pivoter,
-// Réinitialiser, then Modifier la légende and Supprimer, then what its block's menu does. Size and
+// Réinitialiser, then Modifier la légende, then what its block's menu does, then Supprimer. Size and
 // side are written on the first picture of a gallery, which holds them for all of it (4.14)
 @Composable
 internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: NoteeAttachedFile): List<NoteeMenuEntry> {
@@ -526,12 +527,10 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         onClick = { onReset(file) },
     )
     val looks = if (isVideo) listOf(align, reset) else listOf(align, rotate, reset)
-    val own = buildList {
-        uiState.onEditCaption?.let { onEditCaption ->
-            add(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
-        }
-        uiState.onDelete?.let { onDelete -> add(paneDeleteEntry { onDelete(file) }) }
-    }
-    val itemEntries = LocalPaneItemMenuEntries.current
-    return listOf(looks, own, itemEntries).filter { it.isNotEmpty() }.reduce { above, below -> above + NoteeMenuEntry.Divider + below }
+    val caption = uiState.onEditCaption?.let { onEditCaption ->
+        listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
+    }.orEmpty()
+    val delete = uiState.onDelete?.let { onDelete -> listOf(paneDeleteEntry { onDelete(file) }) }.orEmpty()
+    // Supprimer comes last, under what its block's menu does, as in every menu of the pane
+    return groupedMenuEntries(looks, caption, LocalPaneItemMenuEntries.current, delete)
 }
