@@ -63,7 +63,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import androidx.compose.ui.focus.FocusRequester
+import com.melanoxy.noteelus.ui.screens.composition.ItemMenuState
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -146,6 +150,31 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         cropDraft = null
     }
 
+    // The move of lot 6g-4: the picture dragged by itself, up or down as its block, or sideways in
+    // its gallery, from the picture at reorderFrom to the one at reorderTarget
+    var isMoving by mutableStateOf(false)
+    var reorderFrom by mutableStateOf<Int?>(null)
+    var reorderTarget by mutableStateOf<Int?>(null)
+
+    // The block's drag, the pane's menus a move closes, and where the pictures and each tile are
+    var dragger: PaneBlockDragger? = null
+    var menus: ItemMenuState? = null
+    var picturesCoordinates: LayoutCoordinates? = null
+    val tiles = HashMap<Int, LayoutCoordinates>()
+
+    // The theme's accent, which outlines where a picture of a gallery would go
+    var accent: Color = Color.Unspecified
+
+    // Takes Esc while a move goes on
+    val moveFocus = FocusRequester()
+
+    // Esc: nothing moves, and the rest of the gesture is ignored
+    fun cancelMove() {
+        dragger?.end()
+        isMoving = false
+        reorderTarget = null
+    }
+
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
 }
@@ -159,6 +188,10 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
     controls.uiState = uiState
     controls.itemKey = itemKey
     controls.blocks = blocks
+    controls.dragger = LocalPaneBlockDragger.current
+    controls.menus = LocalPaneMenuScope.current?.menus
+    controls.accent = Notee.colors.accent
+    LaunchedEffect(controls.isMoving) { if (controls.isMoving) runCatching { controls.moveFocus.requestFocus() } }
     val width = uiState.files.firstOrNull()?.look?.width
     // The note now holds what the grip wrote, or it changed otherwise: the preview gives way to it
     LaunchedEffect(width) { if (!controls.isDragging) controls.preview = null }
@@ -172,8 +205,8 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
 private fun NoteePictureControls.isShown(): Boolean {
     val blocks = LocalPaneBlocks.current
     val isTapShown = isTapped && (blocks == null || blocks.selected == itemKey)
-    // The crop mode has its own frame and bar, and nothing else
-    if (cropping != null) return false
+    // The crop mode has its own frame and bar, and nothing else; a move shows only where it lands
+    if (cropping != null || isMoving) return false
     return isHovered || isPillHovered || isTapShown || openMenu != null || isDragging
 }
 
@@ -249,7 +282,7 @@ internal fun NoteePictureTile(
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index)) {
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index)) {
         Box { content() }
     }
 }

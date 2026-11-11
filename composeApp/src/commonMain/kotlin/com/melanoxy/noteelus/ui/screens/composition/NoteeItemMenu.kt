@@ -64,6 +64,10 @@ internal class ItemMenuState {
     var openMenu by mutableStateOf<OpenItemMenu?>(null)
         private set
 
+    // The press a picture's move holds, by its time: its long press opens no menu, since moving
+    // the picture follows it. The picture opens its own menu if the finger lifts without moving
+    var heldDown: Long? = null
+
     // Opens a menu unless a deeper area from the same gesture already opened its menu
     fun requestOpen(
         key: String,
@@ -73,6 +77,7 @@ internal class ItemMenuState {
         textEntries: List<NoteeMenuEntry> = emptyList(),
     ) {
         val current = openMenu
+        if (downUptimeMillis == heldDown) return
         if (current != null && current.downUptimeMillis == downUptimeMillis && current.depth > depth) {
             return
         }

@@ -68,7 +68,7 @@ fun NoteeAttachment(
                 if (cropped != null) NoteePictureFrame(look = look) {
                     NoteePictureCropper(requireNotNull(controls), cropped)
                 } else NoteePictureFrame(look = look) {
-                    Box(Modifier.noteePictureHover(controls)) {
+                    Box(Modifier.noteePictureHover(controls).noteePictureMove(controls)) {
                         NoteePictureCollage(
                             modifier = Modifier.fillMaxWidth(),
                             pictures = pictures,

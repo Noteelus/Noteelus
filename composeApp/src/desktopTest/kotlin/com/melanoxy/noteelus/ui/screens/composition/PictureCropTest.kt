@@ -138,10 +138,6 @@ class PictureCropTest {
 
     private fun at(box: Rect, x: Float, y: Float) = Offset(box.left + box.width * x, box.top + box.height * y)
 
-    // The four numbers of the crop the note holds
-    private fun crop(): List<Int> = Regex("""crop=(\d+),(\d+),(\d+),(\d+)""").find(app.editorText)!!.groupValues.drop(1).map { it.toInt() }
-
-    private fun near(expected: Int, actual: Int) = assertTrue(kotlin.math.abs(expected - actual) <= 2, "about $expected, it is $actual")
 
     // ---- THE HANDLES AND THE FRAME ----
 
@@ -160,11 +156,7 @@ class PictureCropTest {
         clickText(APPLY)
         app.waitUntil("the crop is written") { "crop=" in app.editorText }
         watch.cancel()
-        val (left, top, width, height) = crop()
-        assertEquals(0, left)
-        assertEquals(0, top)
-        near(50, width)
-        near(50, height)
+        assertEquals("![a](q.png){crop=0,0,50,50}", app.editorText)
         assertEquals(listOf("![a](q.png)", app.editorText), texts.distinct(), "one write")
         // The mode is closed, the picture cropped
         app.waitUntil("the mode closes") { scene.renderFrame(); scene.boundsOf(described(FRAME)) == null }
@@ -183,11 +175,8 @@ class PictureCropTest {
         scene.drag(at(box, 0.5f, 0.75f), at(box, 0.25f, 0.75f), steps = 20)
         clickText(APPLY)
         app.waitUntil("the crop is written") { "crop=10," !in app.editorText }
-        val (left, top, width, height) = crop()
-        near(25, left)
-        assertEquals(50, top)
-        assertEquals(100, left + width, "its right edge stays against the picture's")
-        assertEquals(50, height)
+        // Its right edge stays against the picture's
+        assertEquals("![a](q.png){crop=25,50,75,50}", app.editorText)
         undo("![a](q.png){crop=10,10,50,50}")
     }
 
@@ -199,10 +188,8 @@ class PictureCropTest {
         scene.drag(at(box, 1f, 1f), at(box, -0.5f, -0.5f), steps = 20)
         clickText(APPLY)
         app.waitUntil("the crop is written") { "crop=" in app.editorText }
-        val (left, top, width, height) = crop()
-        assertEquals(0 to 0, left to top)
-        assertTrue(width in 10..12, "a tenth of the width, it is $width")
-        assertTrue(height in 10..20, "a tenth of the height or a few points, it is $height")
+        // A tenth of each side: the picture is more than 320 points high
+        assertEquals("![a](q.png){crop=0,0,10,10}", app.editorText)
     }
 
     // ---- ANNULER, ESC, RÉINITIALISER ----
@@ -275,8 +262,7 @@ class PictureCropTest {
         scene.drag(at(box, 0f, 0f), at(box, 0.5f, 0f), steps = 20)
         clickText(APPLY)
         app.waitUntil("the crop is written") { "crop=" in app.editorText }
-        assertTrue(app.editorText.startsWith("![a](q.png)\n![b](r.png){crop="), app.editorText)
-        near(50, crop()[0])
+        assertEquals("![a](q.png)\n![b](r.png){crop=50,0,50,100}", app.editorText)
         undo("![a](q.png)\n![b](r.png)")
     }
 
@@ -288,8 +274,8 @@ class PictureCropTest {
         val box = openCrop(Offset(400f, 200f))
         scene.drag(at(box, 1f, 1f), at(box, 0.6f, 0.5f), steps = 20)
         clickText(APPLY)
-        app.waitUntil("the crop is written") { "crop=" in app.editorText }
-        val cropped = app.editorText
+        val cropped = "Avant\n\n![a](q.png){crop=0,0,60,50}\n\nAprès"
+        look(cropped)
         app.settle()
         hover(Offset(200f, 150f))
         clickText(MEDIUM)
