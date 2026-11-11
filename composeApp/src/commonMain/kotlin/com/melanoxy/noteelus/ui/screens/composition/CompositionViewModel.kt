@@ -379,6 +379,11 @@ class CompositionViewModel(
         onEditInEditor = ::moveEditorCursorToItem,
         onMoveBlock = ::moveItem,
         onInsertBlock = ::insertAfterItem,
+        isOneBlock = ::isOneBlock,
+        canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
+            .map { !isNoteeOfANewerVersion(it.textFieldValue.text) }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
     )
 
     // Where each item of the pane starts in the text it was built from. Replaced whole by each build
@@ -406,6 +411,12 @@ class CompositionViewModel(
         val target = built.starts[targetKey] ?: return
         if (moved.group != target.group || moved.start == target.start) return
         noteEditorSession.writePaneMove(built.bufferId, built.text, moved.range, target.range, after)
+    }
+
+    // The parts of one paragraph share its range
+    private fun isOneBlock(itemKey: String, otherKey: String): Boolean {
+        val starts = sourceStarts.starts
+        return starts[itemKey] != null && starts[itemKey] == starts[otherKey]
     }
 
     // Where the + under this item writes, in the text the pane was built from

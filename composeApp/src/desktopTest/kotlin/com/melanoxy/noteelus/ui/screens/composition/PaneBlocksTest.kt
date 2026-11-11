@@ -18,6 +18,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 // A block of the pane moves by its handle or its menu, and a + under it inserts what the toolbar does
 class PaneBlocksTest {
@@ -228,5 +229,55 @@ class PaneBlocksTest {
         }
         scene.clickOn(isText(up))
         app.waitForEditorText(note.replace("Dedans un\n\nDedans deux", "Dedans deux\n\nDedans un"))
+    }
+
+    // A move chosen on an older text writes nothing, even where the block's own lines are unchanged
+    @Test
+    fun aMoveOnAnOlderTextWritesNothing() = runBlocking {
+        openNote()
+        val session = app.noteRepository.noteEditorSession
+        val older = note.replace("# Courses", "# Coursez")
+        val parts = com.melanoxy.noteelus.notee.parseNoteeBlocks(older).filter { it !is com.melanoxy.noteelus.notee.NoteeBlock.Blank }
+        var written = true
+        app.ui { written = session.writePaneMove(app.bufferId!!, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
+        assertFalse(written)
+        app.settle()
+        assertEquals(note, app.editorText)
+    }
+
+    // The text and the picture of one paragraph are one block: no + between them, and Descendre on
+    // its text moves the whole paragraph
+    @Test
+    fun aParagraphWithAPictureMovesAsOneBlock() = runBlocking {
+        val withPicture = "Texte avant\n![photo](absente.png)\nTexte après\n\nFin\n"
+        val (folder, notes) = app.folder("Folder", "Photo" to withPicture)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(withPicture)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "Fin" } }
+        val before = boundsOfText("Texte avant")
+        scene.hoverAt(before.center.x, before.bottom + 4f)
+        repeat(5) { scene.clockMillis += 100; scene.renderFrame(); app.settle() }
+        assertEquals(0, scene.allBoundsOf(isDescribed(plus)).size, "no + between the text and the picture")
+        scene.rightClickAt(before.center.x, before.center.y)
+        app.waitUntil("the menu shows Descendre") {
+            scene.clockMillis += 100
+            scene.popupCount == 1 && scene.menuLabels().contains(down)
+        }
+        scene.clickOn(isText(down))
+        app.waitForEditorText("Fin\n\nTexte avant\n![photo](absente.png)\nTexte après\n")
+    }
+
+    // A note of a newer version is read-only in the pane: no handle shows
+    @Test
+    fun aNoteOfANewerVersionShowsNoHandle() = runBlocking {
+        val newer = "::notee{v=99}\n\n# Titre\n\nTexte\n"
+        val (folder, notes) = app.folder("Folder", "Newer" to newer)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(newer)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "Texte" } }
+        val text = boundsOfText("Texte")
+        scene.hoverAt(text.center.x, text.center.y)
+        repeat(5) { scene.clockMillis += 100; scene.renderFrame(); app.settle() }
+        assertEquals(0, scene.allBoundsOf(isDescribed(handle)).size)
     }
 }

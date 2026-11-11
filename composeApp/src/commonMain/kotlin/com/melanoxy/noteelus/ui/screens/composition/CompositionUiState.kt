@@ -20,4 +20,9 @@ data class CompositionUiState(
     val onMoveBlock: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> },
     // The + under an item: a new part of this kind after the item's part
     val onInsertBlock: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> },
+    // Whether two items are parts of one block of the note, as the text and the pictures of one
+    // paragraph: they move together, and nothing is inserted or dropped between them
+    val isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false },
+    // False for a note of a newer version of Notee, which the pane only reads: no handle and no +
+    val canMoveBlocksStateFlow: StateFlow<Boolean> = MutableStateFlow(true),
 )

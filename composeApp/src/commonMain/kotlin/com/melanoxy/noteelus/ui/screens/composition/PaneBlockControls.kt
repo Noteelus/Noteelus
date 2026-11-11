@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +53,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -93,6 +96,17 @@ internal class PaneBlocks(val isTouch: Boolean) {
 
     var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
+    var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
+
+    // The items of the list that show the block of the item at index: more than one for a paragraph
+    // with pictures, whose text and pictures are items of their own
+    fun spanOf(group: List<String>, index: Int): IntRange {
+        var first = index
+        while (first > 0 && isOneBlock(group[first - 1], group[index])) first--
+        var last = index
+        while (last < group.lastIndex && isOneBlock(group[last + 1], group[index])) last++
+        return first..last
+    }
 
     // The pane's list, which every position below is in: it never moves while its blocks scroll
     var listCoordinates: LayoutCoordinates? = null
@@ -147,8 +161,11 @@ internal class PaneBlocks(val isTouch: Boolean) {
                 break
             }
         }
-        val landing = gap ?: (lastLaidOut + 1).takeIf { lastLaidOut >= 0 } ?: return null
-        return landing.takeIf { it != drag.index && it != drag.index + 1 }
+        val nearest = gap ?: (lastLaidOut + 1).takeIf { lastLaidOut >= 0 } ?: return null
+        // A gap between two parts of one paragraph is the gap above that paragraph
+        val landing = if (nearest < drag.group.size) spanOf(drag.group, nearest).first else nearest
+        val own = spanOf(drag.group, drag.index)
+        return landing.takeIf { it < own.first || it > own.last + 1 }
     }
 }
 
@@ -184,7 +201,12 @@ internal fun PaneBlockFrame(
 
     val drag = blocks.drag
     val isDragged = drag?.key == key
+    // The parts of one paragraph move as one block, and nothing goes between them
+    val span = blocks.spanOf(group, index)
+    val joinsNext = index < span.last
+    val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
     var isInsertMenuOpen by remember { mutableStateOf(false) }
+    var firstBaseline by remember { mutableIntStateOf(-1) }
     var isPlusHovered by remember { mutableStateOf(false) }
     val isPointedAt = if (blocks.isTouch) blocks.selected == key else blocks.hovered == key
     // The gap under a section's last block is the gap under the section too: the section's gap
@@ -196,15 +218,15 @@ internal fun PaneBlockFrame(
     // block a long press selected, the + in the middle of the gap
     val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
     val showsHandle = isDragged || (drag == null && isPointedAt && !isAtThePlus)
-    val showsPlus = isInsertMenuOpen || drag == null && (if (blocks.isTouch) isPointedAt else isAtThePlus)
+    val showsPlus = isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus)
     val handleAlpha by animateFloatAsState(if (showsHandle) 1f else 0f)
     val plusAlpha by animateFloatAsState(if (showsPlus) 1f else 0f)
-    val contentAlpha by animateFloatAsState(if (isDragged) 0.35f else 1f)
+    val contentAlpha by animateFloatAsState(if (isMoving) 0.35f else 1f)
     val accent = Notee.colors.accent
 
     val moves = PaneBlockMoves(
-        up = if (index > 0) ({ blocks.onMove(key, group[index - 1], false) }) else null,
-        down = if (index < group.lastIndex) ({ blocks.onMove(key, group[index + 1], true) }) else null,
+        up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
+        down = if (span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
     )
 
     DisposableEffect(blocks, key) {
@@ -262,8 +284,8 @@ internal fun PaneBlockFrame(
     ) {
         // The gap under the block, where its + shows. It holds nothing else, so it takes no click
         // from the blocks around it, and the block's own parts come before it: the + of a section's
-        // last block is in that part
-        Box(
+        // last block is in that part. A paragraph has none between its text and its pictures
+        if (!joinsNext) Box(
             modifier = Modifier
                 .matchParentSize()
                 .inGapBelow(BlockSpacing, Gutter)
@@ -292,7 +314,14 @@ internal fun PaneBlockFrame(
             }
         }
 
-        Box(Modifier.graphicsLayer { alpha = contentAlpha }) {
+        Box(
+            Modifier
+                .graphicsLayer { alpha = contentAlpha }
+                // The baseline of the block's first line of text, which its handle stands level with
+                .onGloballyPositioned { coordinates ->
+                    firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                }
+        ) {
             CompositionLocalProvider(LocalPaneBlockMoves provides moves) {
                 content()
             }
@@ -323,6 +352,7 @@ internal fun PaneBlockFrame(
                     groupId = groupId,
                     group = group,
                     index = index,
+                    firstBaseline = { firstBaseline },
                     modifier = Modifier.align(Alignment.TopCenter).alpha(handleAlpha),
                 )
             }
@@ -345,10 +375,18 @@ private fun Modifier.inGutter(width: Dp) = layout { measurable, constraints ->
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-gutter, 0) }
 }
 
-// Level with a short block, as a line of text or a title, and at the top of a taller one
-private fun Modifier.besideTheFirstLine() = layout { measurable, constraints ->
+// Level with the block's first line of text: its middle is about two thirds of the way down to the
+// baseline, for a line of text as for a title. A block without text, as a picture, has it in its
+// middle when it is short and at its top when it is taller. The baseline is read while laid out, so
+// that it moves the handle without composing it again
+private fun Modifier.besideTheFirstLine(firstBaseline: () -> Int) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-    val top = if (constraints.maxHeight < 48.dp.roundToPx()) (constraints.maxHeight - placeable.height) / 2 else 2.dp.roundToPx()
+    val baseline = firstBaseline()
+    val top = when {
+        baseline > 0 -> (baseline * 0.65f - placeable.height / 2f).toInt().coerceAtLeast(0)
+        constraints.maxHeight < 48.dp.roundToPx() -> (constraints.maxHeight - placeable.height) / 2
+        else -> 2.dp.roundToPx()
+    }
     layout(placeable.width, placeable.height) { placeable.place(0, top) }
 }
 
@@ -367,6 +405,7 @@ private fun PaneBlockHandle(
     groupId: String,
     group: List<String>,
     index: Int,
+    firstBaseline: () -> Int,
     modifier: Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -399,7 +438,7 @@ private fun PaneBlockHandle(
 
     Box(
         modifier = modifier
-            .besideTheFirstLine()
+            .besideTheFirstLine(firstBaseline)
             .size(width = Gutter, height = 20.dp)
             .clip(RoundedCornerShape(CornerShapeMinSize))
             .background(background)
