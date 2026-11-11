@@ -190,7 +190,49 @@ class PictureControlsTest {
         undo("![a](q.png){rot=90 w=40% align=center}")
     }
 
+    // The segment raised is the one that matches the picture's w; a size set by hand raises none
+    @Test
+    fun theSegmentOfThePicturesSizeIsRaised() = runBlocking {
+        openNote("![a](q.png){w=66%}")
+        hover(middle)
+        assertEquals(listOf(MEDIUM), raisedSegments())
+        val file = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState.files.single()
+        app.ui { app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState.onPictureKey!!(file, "w", "50%") }
+        look("![a](q.png){w=50%}")
+        hover(Offset(100f, 60f))
+        assertEquals(emptyList(), raisedSegments())
+        clickText(LARGE)
+        look("![a](q.png)")
+        hover(middle)
+        assertEquals(listOf(LARGE), raisedSegments())
+    }
+
+    // The words of the segments drawn raised
+    private fun raisedSegments(): List<String> {
+        scene.renderFrame()
+        return listOf(SMALL, MEDIUM, LARGE).filter { words ->
+            scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Selected) == true &&
+                    (text(words)(node) || node.children.any(text(words)))
+            } != null
+        }
+    }
+
     // ---- THE GRIP ----
+
+    // A centred picture grows on both sides: its corner follows the pointer, so a drag counts twice
+    @Test
+    fun theGripOfACentredPictureCountsTwice() = runBlocking {
+        openNote("![a](q.png){w=50% align=center}")
+        hover(Offset(400f, 100f))
+        val grip = checkNotNull(scene.boundsOf(described(RESIZE)))
+        // A tenth of the pane to the left: the picture loses a fifth of it
+        scene.drag(grip.center, Offset(grip.center.x - 76f, grip.center.y), steps = 20)
+        app.waitUntil("a width is written") { Regex("""w=(\d+)%""").find(app.editorText)?.groupValues?.get(1) != "50" }
+        val percent = Regex("""w=(\d+)%""").find(app.editorText)!!.groupValues[1].toInt()
+        assertTrue(percent in 27..33, "about 30 % of the pane, it is $percent%")
+        undo("![a](q.png){w=50% align=center}")
+    }
 
     @Test
     fun theGripSizesThePictureAndWritesOnlyOnRelease() = runBlocking {
@@ -333,6 +375,21 @@ class PictureControlsTest {
         clickText(MEDIUM)
         look("![a](q.png){w=66%}\n![b](r.png){rot=90}")
         undo("![a](q.png)\n![b](r.png){rot=90}")
+        undo("![a](q.png)\n![b](r.png)")
+    }
+
+    // Aligner from the second picture's menu is the gallery's: written on its first picture
+    @Test
+    fun inAGalleryAlignerIsWrittenOnTheFirstPicture() = runBlocking {
+        openNote("![a](q.png)\n![b](r.png)")
+        hover(Offset(400f, 350f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(ALIGN)) != null }
+        clickText(ALIGN)
+        app.waitUntil("the sides show") { scene.boundsOf(text(CENTRE)) != null }
+        clickText(CENTRE)
+        look("![a](q.png){align=center}\n![b](r.png)")
         undo("![a](q.png)\n![b](r.png)")
     }
 
