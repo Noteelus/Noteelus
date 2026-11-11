@@ -1,0 +1,100 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraph
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphPanel
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_graph_settings
+import org.jetbrains.compose.resources.stringResource
+
+// Which graph of the pane has its settings panel open: one at a time, by the item's key
+internal class PaneGraphPanels {
+    var openKey by mutableStateOf<String?>(null)
+}
+
+internal val LocalPaneGraphPanels = staticCompositionLocalOf<PaneGraphPanels?> { null }
+
+// The entries a graph adds to its item's menu: « Réglages du graphique » opens its panel
+@Composable
+internal fun paneGraphMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
+    val panels = LocalPaneGraphPanels.current
+    if (item !is CompositionItem.Graph || item.uiState.settings == null || panels == null) return emptyList()
+    return listOf(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_graph_settings),
+            icon = ToolbarIconPack.ChartDots,
+            onClick = { panels.openKey = item.key },
+        )
+    )
+}
+
+// A graph of the pane. A click opens its settings panel; it shows that it takes one with a faint
+// ground under the pointer, and the ring of a cell with the focus while its panel is open. Outside
+// the pane, as in an export, or in a note it cannot write into, it is only the graph
+@Composable
+internal fun PaneGraph(item: CompositionItem.Graph, onEditInEditor: ((String) -> Unit)?) {
+    val panels = LocalPaneGraphPanels.current
+    val settings = item.uiState.settings
+    if (panels == null || settings == null) {
+        NoteeGraph(noteeGraphUiState = item.uiState)
+        return
+    }
+    val isOpen = panels.openKey == item.key
+    val interaction = remember { MutableInteractionSource() }
+    val isHovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(CornerShapeInSize)
+    val ground by animateColorAsState(if (isHovered || isOpen) Notee.colors.insetBgSoft else Color.Transparent)
+    val ring by animateColorAsState(if (isOpen) Notee.colors.focus else Color.Transparent)
+
+    Box(
+        Modifier
+            .background(ground, shape)
+            .border(DefaultBorderSize, ring, shape)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            // A long press opens the item's menu, and not the panel as well
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onLongClick = {},
+                onClick = { panels.openKey = item.key },
+            )
+    ) {
+        NoteeGraph(noteeGraphUiState = item.uiState)
+        NoteeGraphPanel(
+            isOpen = isOpen,
+            settings = settings,
+            onEditData = {
+                panels.openKey = null
+                onEditInEditor?.invoke(item.key)
+            },
+            onClose = { if (panels.openKey == item.key) panels.openKey = null },
+        )
+    }
+}

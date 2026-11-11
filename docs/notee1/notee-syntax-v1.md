@@ -265,7 +265,7 @@ blank     = ws*
   - another word under a reserved root (`graph-…`, `api-…`, `data-…`, `form-…`) gives code, with the hint « composant Notee inconnu (version plus récente ?) »;
   - any other word gives code, coloured by prettify for that language, with the default colouring when prettify lacks it;
   - no word gives plain code.
-- **On a directive's fence line,** a trailing `{attrs}` holds the directive's settings. A `{…}` that is not valid attributes stays in the title. v1 defines no fence settings.
+- **On a directive's fence line,** a trailing `{attrs}` holds the directive's settings. A `{…}` that is not valid attributes stays in the title. A graph reads two settings, `height` and `colors` (4.12). Any other setting is kept and ignored.
 
 **Containers**
 - A container's body is any blocks. It nests up to 8 deep. A deeper opener is a card « trop imbriqué ».
@@ -627,6 +627,16 @@ These backslash escapes replace the percent escapes of CompositionViewModel.kt:4
 ### 4.12 Graphs: ```` ```graph-bar Title ````
 
 - `graph` with no level is `graph-line`. The rest of the fence line is the title, without a trailing `{attrs}`.
+- **Settings,** in the trailing `{attrs}` of the fence line (4.2), as `{height=200 colors=violet,blue}`. Names are read in any case, and the first one that has a value is used.
+  - `height` is how high the drawing is, in dp, a number. The default is 300. A number below 120 or above 600 draws at 120 or 600, and a value that is no number draws at 300.
+  - `colors` is a list setting, read as `options=` is (4.10): one colour name per series, in the order of the `y:` lines. For a pie, one per slice. The names are `orange`, `blue`, `gold`, `green`, `violet`, `pink`, `teal` and `red`, in any case.
+  - A series that `colors` names no colour for, or names an unknown one for, keeps the colour of its rank. These are the names above in that order. Past the eighth series, the app picks colours that stand apart.
+  - Any other setting is kept and ignored.
+- **The settings panel** of the rendered pane writes the kind, the title, `height` and `colors`. Each change rewrites only its own part of the fence line (4.17), and nothing below the fence line is written.
+  - The kind rewrites only the fence word, as `graph-bar`.
+  - The title rewrites only the text between the fence word and the settings. A line break becomes a space. A title with a backtick, or one that would read as settings, is not written.
+  - A setting rewrites only its value. A missing setting is added at the end of the braces, and missing braces at the end of the line.
+  - Naming the colour of series n also writes the colour each series before it has, so that they keep it.
 - In the body, `x:` and `y:` lines (any case) hold formulas: a table column, a list or an API path. Write one `y:` line per series. A series is named after the last part of its formula. Blank lines are ignored. Any other line is an error chip inside the box.
 - **Reading the lines.** A space before the `:` is allowed, as in `Table :` (principle 9). The first `x:` line is the one used.
 - **How it shows.**
@@ -888,7 +898,7 @@ Table: courses                                   donne un nom au tableau juste e
 ::var-edit-int[Personnes]{nb=3}                  niveaux facultatifs : edit|ro|hide et str|num|int|bool|choice
 ::var-hide{reste=${budget - sum(courses.total)}}           valeur ${…} = calculée, lecture seule
 $budget   $meteo.current.temperature_2m   ${reste / 3}     lire ou calculer partout ; $5 reste du texte
-```graph-bar Dépenses                            graph-line | graph-bar | graph-pie
+```graph-bar Dépenses {height=200 colors=blue}   graph-line | graph-bar | graph-pie ; hauteur, couleurs
 x: courses.article                               x: et y: sont des formules : colonne, [8, 12, 16], chemin d'API
 y: courses.total                                 un y: par série
 ```
@@ -1312,10 +1322,11 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 190 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 194 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
+- 191 to 194 pin the settings of a graph and what the settings panel writes (4.12), from lot 6h.
 
 ### Blocks
 
@@ -1545,6 +1556,13 @@ Each line is one test: the input, then what the pane must show or the app must w
 188. ```` ```graph-line Vide⏎``` ```` -> the box titled « Vide » with the chips « aucune ligne x: » and « aucune ligne y: »
 189. (M1 to M4) ```` ```graph-bar Dépenses⏎x: ["Pâtes", "Café"]⏎y: [2.4, 6.5]⏎``` ```` -> drawn by the line renderer: two points labelled Pâtes and Café, joined by a line, under the title « Dépenses »; from M5, bars (test 18)
 190. (M1 to M4) ```` ```graph-pie Parts⏎y: [1, 2]⏎``` ```` -> a code block, shown as typed, with the hint « composant Notee inconnu (version plus récente ?) »; from M5, a pie
+
+### Graph settings (4.12, lot 6h)
+
+191. ```` ```graph-bar Dépenses {height=200}⏎x: [1, 2]⏎y: [2, 3]⏎``` ```` -> drawn 200 high; with `{height=50}` 120 high, with `{height=grand}` 300 high
+192. ```` ```graph Temps {colors=violet,Blue}⏎x: [1, 2]⏎y: [1, 2]⏎y: [3, 4]⏎y: [5, 6]⏎``` ```` -> the first series violet, the second blue, the third gold (the colour of its rank); with `{colors=mauve}` the first series orange
+193. ```` ```graph-pie Parts {colors=green,orange}⏎y: [1, 2, 3]⏎``` ```` -> slices green, orange, then gold (the colour of the third rank)
+194. ```` ```graph-line T {sort=up height=200 #id}⏎x: [1]⏎y: [2]⏎``` ```` + height 260 in the settings panel -> `{sort=up height=260 #id}`; + kind bar -> ```` ```graph-bar T {sort=up height=200 #id} ````; ```` ```graph T⏎x: [1]⏎y: [2]⏎y: [3]⏎``` ```` + colour violet for series 2 -> ```` ```graph T {colors=orange,violet} ````
 
 ---
 

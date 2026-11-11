@@ -97,6 +97,13 @@ fun noteeVersionOf(directive: NoteeBlock.Directive): Int? {
 internal fun isNoteeAttributes(text: String, open: Int, end: Int): Boolean =
     DirectiveReader(text, end).attributesEnd(open) == end
 
+// The attributes between the braces at open, closed just before end, with where each value is in
+// the text: what the settings panel of a graph writes over. null when they do not read
+internal fun readNoteeAttributes(text: String, open: Int, end: Int): List<NoteeAttribute>? {
+    val attributes = mutableListOf<NoteeAttribute>()
+    return attributes.takeIf { DirectiveReader(text, end).attributesEnd(open, it) == end }
+}
+
 // The text without the {settings} that may end it, read as the attributes of a directive: the
 // title of a graph, the text of a Table: line, a header of a table. A {…} that holds no settings, as
 // {2026}, is part of the text
@@ -126,7 +133,7 @@ private class DirectiveReader(private val text: String, private val end: Int) {
     fun read(start: Int): NoteeBlock =
         directive(start) ?: NoteeBlock.DirectiveError(start, end, problem, problemArgs)
 
-    fun attributesEnd(open: Int): Int? = readAttributes(open, mutableListOf())
+    fun attributesEnd(open: Int, attributes: MutableList<NoteeAttribute> = mutableListOf()): Int? = readAttributes(open, attributes)
 
     private fun directive(start: Int): NoteeBlock.Directive? {
         // The name: letters, digits, - and _, with no - or _ at its end
