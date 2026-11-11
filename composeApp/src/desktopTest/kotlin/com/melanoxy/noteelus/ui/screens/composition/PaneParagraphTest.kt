@@ -4,6 +4,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.notee.NoteeShownValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -304,6 +306,35 @@ class PaneParagraphTest {
         assertEquals(TextRange(4), scene.focusedFieldSelection)
         scene.typeText("e")
         app.waitForEditorText("Avant\n\nabcde")
+    }
+
+    @Test
+    fun aBurstBegunWhenAValueShowedOtherwiseWritesNothing() = runBlocking {
+        val note = "$budget\n\nSur \$budget €"
+        openNote(note)
+        val paragraph = "Sur \$budget €"
+        var result: NoteeShownWritten? = null
+        // « Sur 80 € » was seen, the budget now shows 1200: an offset in what was seen is elsewhere now
+        app.ui {
+            result = NoteeParagraphWriter(session).write(
+                app.bufferId, NoteePaneBlock(note.indexOf(paragraph), paragraph), paragraph, "Sur 80 €", 8, 8, "!", Any(),
+                valueOf = { NoteeShownValue("1200", isChip = false) }, styled = { AnnotatedString(it) }, writing = {},
+            )
+        }
+        assertEquals(NoteeShownWritten.Stale, result)
+        assertEquals(note, app.editorText)
+    }
+
+    @Test
+    fun aKeyInThePaneLeavesTheEditorsCursorOnItsCharacter() = runBlocking {
+        openNote("abc def")
+        // The editor's cursor after « abc d »
+        app.ui { session.edit(app.bufferId) { value -> value.copy(selection = TextRange(5)) } }
+        clickAtTheEndOf("abc def")
+        left(7)
+        scene.typeText("X")
+        app.waitForEditorText("Xabc def")
+        assertEquals(TextRange(6), session.editorStateFlow.value.textFieldValue.selection)
     }
 
     // ---- MENUS ----
