@@ -79,6 +79,8 @@ import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.ui.components.items.drive.LocalDriveConflictQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import noteelus.composeapp.generated.resources.drive_title
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.TEXT_SCALE_RANGE
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -233,7 +235,9 @@ fun SettingsScreen(
     val driveSectionRequested by remember(noteeManager) { noteeManager?.driveSectionRequestedStateFlow ?: MutableStateFlow(false) }.collectAsState()
     LaunchedEffect(driveSectionRequested) {
         if (!driveSectionRequested) return@LaunchedEffect
-        scrollState.animateScrollTo(driveTop.toInt())
+        // Réglages opened by the request have not been laid out yet: wait for the section's place
+        val top = snapshotFlow { driveTop }.first { it > 0f }
+        scrollState.animateScrollTo(top.toInt())
         noteeManager?.driveSectionShown()
     }
 

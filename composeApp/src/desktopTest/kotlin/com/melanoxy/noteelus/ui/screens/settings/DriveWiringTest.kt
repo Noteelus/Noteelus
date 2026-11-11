@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.LocalUriHandler
@@ -211,39 +213,41 @@ class DriveWiringTest {
         }
     }
 
-    // The Drive warning of the window asks Réglages for the Drive section: the screen scrolls there
-    // and says it has
+    // The Drive warning of the window asks Réglages for the Drive section: the screen opens and
+    // scrolls there, in a panel short enough that the Drive rows start out of sight
     @Test
     fun reglagesScrollToTheDriveSectionWhenTheWarningAsks() = runBlocking {
         val auth = FakeAuth(DriveAccount.SignedIn("a@b.c"))
         val sync = FakeSync(MutableStateFlow(emptyList()))
         loadKoinModules(module { single<DriveSync> { sync } })
+        val panel = 200f
+        // As the warning does when Réglages are closed: the request comes before the screen
+        app.noteeManager.requestSettingsAtDrive()
         TestScene {
             NoteeTheme {
-                SettingsScreen(
-                    onClose = {},
-                    userPreferencesRepository = app.userPreferencesRepository,
-                    noteRepository = app.noteRepository,
-                    sharedComponentViewModel = app.sharedComponentViewModel,
-                    fileStorageManager = app.fileStorageManager,
-                    driveAuth = auth,
-                    driveSync = sync,
-                )
+                Box(Modifier.size(800.dp, panel.dp)) {
+                    SettingsScreen(
+                        onClose = {},
+                        userPreferencesRepository = app.userPreferencesRepository,
+                        noteRepository = app.noteRepository,
+                        sharedComponentViewModel = app.sharedComponentViewModel,
+                        fileStorageManager = app.fileStorageManager,
+                        driveAuth = auth,
+                        driveSync = sync,
+                    )
+                }
             }
         }.use { scene ->
             val syncNow = getString(Res.string.drive_sync_now)
-            app.waitUntil("the Drive rows") { scene.shows(syncNow) }
-            // 800 by 600 and a second row of cards below: the language and the Drive rows share the page
-            app.noteeManager.requestSettingsAtDrive()
-            app.waitUntil("the request taken") { app.noteeManager.driveSectionRequestedStateFlow.value }
-            app.settle()
-            scene.clockMillis += 5_000 // the scroll is an animation
             app.waitUntil("the request answered") {
-                scene.clockMillis += 100
+                scene.clockMillis += 100 // the scroll is an animation
                 !app.noteeManager.driveSectionRequestedStateFlow.value
             }
-            val top = scene.texts.first { it.first == syncNow }.second.top
-            assertTrue(top < 600f, "the Drive section is on the screen")
+            // Bounds in the root are clipped: a row out of sight has no height
+            app.waitUntil("the Drive rows in the panel") {
+                scene.clockMillis += 100
+                scene.texts.firstOrNull { it.first == syncNow }?.second?.let { it.height > 0f && it.bottom <= panel } == true
+            }
         }
     }
 }

@@ -40,7 +40,9 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 @Composable
 fun NoteeTabContent(
     modifier: Modifier = Modifier,
-    noteeTabUiState: NoteeTabUiState
+    noteeTabUiState: NoteeTabUiState,
+    // Windows has no title band of its own to hold Drive's warning; the Mac's holds it beside the pin
+    withDriveWarning: Boolean = platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC,
 ) {
 
     val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
@@ -95,9 +97,8 @@ fun NoteeTabContent(
             }
         }
 
-        // Windows has no title bar of its own to hold the warning, and the Mac's holds it beside the
-        // pin: here it sits before the buttons at the top right
-        if (platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC) {
+        // Before the buttons at the top right
+        if (withDriveWarning) {
             DriveWarning(modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding))
         }
 
