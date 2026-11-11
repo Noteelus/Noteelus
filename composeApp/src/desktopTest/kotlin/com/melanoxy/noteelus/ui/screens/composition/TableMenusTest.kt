@@ -25,6 +25,7 @@ import noteelus.composeapp.generated.resources.composition_table_column_insert_l
 import noteelus.composeapp.generated.resources.composition_table_column_insert_right
 import noteelus.composeapp.generated.resources.composition_table_column_move_left
 import noteelus.composeapp.generated.resources.composition_table_column_move_right
+import noteelus.composeapp.generated.resources.composition_table_row
 import noteelus.composeapp.generated.resources.composition_table_row_delete
 import noteelus.composeapp.generated.resources.composition_table_row_duplicate
 import noteelus.composeapp.generated.resources.composition_table_row_insert_above
@@ -128,6 +129,14 @@ class TableMenusTest {
     private val colMoveRight = runBlocking { getString(Res.string.composition_table_column_move_right) }
     private val colAlign = runBlocking { getString(Res.string.composition_table_column_align) }
     private val cellColumn = runBlocking { getString(Res.string.composition_table_column) }
+    private val cellRow = runBlocking { getString(Res.string.composition_table_row) }
+
+    // A cell's menu has « Ligne » and « Colonne »: opens what the row can do
+    private suspend fun openTheRowEntries() {
+        app.waitUntil("the cell's menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(cellRow) }
+        scene.clickOn(isText(cellRow))
+        app.waitUntil("the row's entries are open, the menu shows ${scene.menuLabels()}") { scene.menuLabels().contains(rowDelete) }
+    }
     private val alignLeft = runBlocking { getString(Res.string.composition_table_align_left) }
     private val alignCenter = runBlocking { getString(Res.string.composition_table_align_center) }
     private val alignRight = runBlocking { getString(Res.string.composition_table_align_right) }
@@ -142,7 +151,8 @@ class TableMenusTest {
         openNote(note)
         val cell = scene.texts.first { it.first == "Musée" }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, cellColumn, rowDelete)
+        openMenuLabels(cellRow, cellColumn)
+        openTheRowEntries()
 
         scene.clickOn(isText(rowInsertBelow))
         val expectedWithEmpty = "| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n|  |  |\n| Café | 3 |"
@@ -169,7 +179,7 @@ class TableMenusTest {
         waitForField(cellText)
         val at = scene.textFields.first { it.first == cellText }.second
         scene.rightClickAt(at.x, at.y)
-        app.waitUntil("the row menu is open") { scene.menuLabels().contains(entry) }
+        openTheRowEntries()
         scene.clickOn(isText(entry))
     }
 
@@ -185,7 +195,7 @@ class TableMenusTest {
             scene.texts.first { it.first == cellText }.second.center
         }
         scene.rightClickAt(at.x, at.y)
-        app.waitUntil("the row menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(rowDelete) }
+        openTheRowEntries()
         scene.clickOn(isText(rowDelete))
         app.waitForEditorText(expected)
     }
@@ -202,7 +212,7 @@ class TableMenusTest {
         waitForField("Musées")
         val at = scene.textFields.first { it.first == "Musées" }.second
         scene.rightClickAt(at.x, at.y)
-        app.waitUntil("the row menu is open") { scene.menuLabels().contains(rowDelete) }
+        openTheRowEntries()
         scene.clickOn(isText(rowDelete))
         app.waitForEditorText("| Quoi | Prix |\n|---|---|\n| Café | 3 |")
     }
@@ -291,7 +301,8 @@ class TableMenusTest {
         openNote(twoRows)
         val cell = scene.texts.first { it.first == cellText }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(rowInsertAbove, rowInsertBelow, rowDuplicate, rowMoveUp, rowMoveDown, cellColumn, rowDelete)
+        openMenuLabels(cellRow, cellColumn)
+        openTheRowEntries()
         scene.clickOn(isText(entry))
         app.settle()
         assertEquals(twoRows, app.editorText)

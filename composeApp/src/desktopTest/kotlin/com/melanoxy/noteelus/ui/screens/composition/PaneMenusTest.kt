@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.composition_table_column
+import noteelus.composeapp.generated.resources.composition_table_row
 import noteelus.composeapp.generated.resources.composition_table_row_delete
 import noteelus.composeapp.generated.resources.composition_table_row_duplicate
 import noteelus.composeapp.generated.resources.composition_table_row_insert_above
@@ -141,11 +142,7 @@ class PaneMenusTest {
 
     // A cell has the menu of its row, which the item's own menu gives way to
     private val rowLabels = runBlocking {
-        listOf(
-            Res.string.composition_table_row_insert_above, Res.string.composition_table_row_insert_below, Res.string.composition_table_row_duplicate,
-            Res.string.composition_table_row_move_up, Res.string.composition_table_row_move_down, Res.string.composition_table_column,
-            Res.string.composition_table_row_delete,
-        ).map { getString(it) }.toTypedArray()
+        listOf(Res.string.composition_table_row, Res.string.composition_table_column).map { getString(it) }.toTypedArray()
     }
 
     @Test
