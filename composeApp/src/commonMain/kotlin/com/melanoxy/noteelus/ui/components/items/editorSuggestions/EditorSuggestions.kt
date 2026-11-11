@@ -346,7 +346,7 @@ private fun lookOf(suggestions: EditorSuggestions, choice: NoteeSuggestion): Cho
     NoteeSuggestionKind.Callout -> ChoiceLook(ToolbarIconPack.Blockquote, Res.string.editor_suggestion_callout)
     NoteeSuggestionKind.Key -> ChoiceLook(
         icon = when (suggestions.suggestions.trigger.construct) {
-            NoteeConstruct.Picture -> ToolbarIconPack.Polaroid
+            NoteeConstruct.Picture, NoteeConstruct.Video -> ToolbarIconPack.Polaroid
             NoteeConstruct.Section -> ToolbarIconPack.SourceCode
             NoteeConstruct.Field, null -> ToolbarIconPack.Variable
         },

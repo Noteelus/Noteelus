@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
@@ -80,6 +81,59 @@ class EditorSuggestionsTest {
 
         screen.pressKey(Key.Z, withCommandKey = true)
         waitForText("Reste \${bu", 10)
+    }
+
+    @Test
+    fun aChoiceOfOneLetterIsAStepOfItsOwnToo() = runBlocking {
+        // budge to budget is one letter, as a key: it still does not join the keys typed before it
+        openNote("Reste ")
+        screen.typeText("\${budge")
+        waitForTheList("budget")
+        screen.pressKey(Key.Enter)
+        waitForText("Reste \${budget", 14)
+        screen.pressKey(Key.Z, withCommandKey = true)
+        waitForText("Reste \${budge", 13)
+    }
+
+    @Test
+    fun escReopensOnceTheCaretHasLeftTheTrigger() = runBlocking {
+        openNote("Reste ")
+        screen.typeText("\${b")
+        waitForTheList("budget", "bureau")
+        screen.pressKey(Key.Escape)
+        waitForNoList()
+        repeat(3) { screen.pressKey(Key.DirectionLeft); app.settle() }
+        app.waitUntil("the caret left the trigger, it is at ${app.selection}") { app.selection == TextRange(6) }
+        app.settle()
+        repeat(3) { screen.pressKey(Key.DirectionRight); app.settle() }
+        app.waitUntil("the caret is back, it is at ${app.selection}") { app.selection == TextRange(9) }
+        waitForTheList("budget", "bureau")
+    }
+
+    @Test
+    fun aLineScrolledAwayHidesTheListAndLeavesItsKeysToTheNote() = runBlocking {
+        val text = "Reste $fields\n" + (1..80).joinToString("\n") { "Ligne $it" }
+        val (folder, entities) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(folder, entities[0]) }
+        app.waitForEditorText(text)
+        app.settle()
+        screen.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
+        app.waitUntil("the field has the focus") { screen.focusedFieldSelection == TextRange(6) }
+        screen.typeText("\${bu")
+        waitForTheList("budget", "bureau")
+
+        // The scroll goes as an animation does: the clock takes it to its end
+        val field = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.EditableText) != null }
+        val top = screen.fullBoundsOf(field)!!.top
+        app.settle()
+        screen.scrollBy(field, 600f)
+        app.settle()
+        screen.clockMillis += 5_000
+        app.settle()
+        app.waitUntil("the editor scrolled") { screen.fullBoundsOf(field)!!.top < top - 500f }
+        waitForNoList()
+        screen.pressKey(Key.Enter)
+        app.waitForEditorText(text.replaceFirst("Reste ", "Reste \${bu\n"))
     }
 
     @Test

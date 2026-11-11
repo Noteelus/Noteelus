@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import com.melanoxy.noteelus.ui.screens.composition.FileType
+
 // What the raw editor offers to type at its caret, while a formula or a construct of Notee 1 is
 // typed. Only the caret's line is read on each key: the lines above are read only when that line
 // already looks like a trigger, so typing prose costs nothing more
@@ -18,7 +20,7 @@ enum class NoteeSuggestionPlace {
 }
 
 // The construct whose {…} the caret is in
-enum class NoteeConstruct { Picture, Field, Section }
+enum class NoteeConstruct { Picture, Video, Field, Section }
 
 // Where the caret is in a trigger: what a choice replaces, from `from` to the caret, and what was
 // typed of it. start is where the trigger itself is, the = or the line: Esc closes the list there
@@ -212,7 +214,15 @@ private fun keysTrigger(line: String, lineStart: Int, caret: Int, fence: Fences)
     val construct = when {
         line.startsWith("::var") -> NoteeConstruct.Field
         line.startsWith(":::details") -> NoteeConstruct.Section
-        brace > 0 && line[brace - 1] == ')' && line.lastIndexOf("![", brace) >= 0 -> NoteeConstruct.Picture
+        brace > 0 && line[brace - 1] == ')' && line.lastIndexOf("![", brace) >= 0 -> {
+            // A video reads only w and align, a sound or a file none: its keys are those of its file
+            val file = line.substring(line.lastIndexOf("](", brace).coerceAtLeast(0), brace - 1)
+            when (FileType.fromExtension(file.substringAfterLast('.', ""))) {
+                FileType.PICTURE -> NoteeConstruct.Picture
+                FileType.VIDEO -> NoteeConstruct.Video
+                else -> return null
+            }
+        }
         else -> return null
     }
     val inside = line.substring(brace + 1)
@@ -407,6 +417,7 @@ private fun fenceChoices(languages: List<String>): List<NoteeSuggestion> =
 private fun keyChoices(trigger: NoteeSuggestionTrigger): List<NoteeSuggestion> {
     val keys = when (trigger.construct) {
         NoteeConstruct.Picture -> listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN, NOTEE_PICTURE_CROP, NOTEE_PICTURE_ROTATION).map { it to "$it=" }
+        NoteeConstruct.Video -> listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN).map { it to "$it=" }
         // The first name=value of a ::var is its field, the user's own name: a setting comes after
         NoteeConstruct.Field -> if (trigger.hasAField) listOf(NOTEE_FIELD_OPTIONS to "$NOTEE_FIELD_OPTIONS=") else emptyList()
         NoteeConstruct.Section -> listOf(NOTEE_SECTION_OPEN to NOTEE_SECTION_OPEN)

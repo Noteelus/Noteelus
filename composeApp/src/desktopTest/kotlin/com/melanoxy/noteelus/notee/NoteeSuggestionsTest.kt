@@ -112,6 +112,13 @@ class NoteeSuggestionsTest {
         assertEquals(listOf("total"), line("Reste ${'$'}{budget - sum(courses.to‸"))
         // A text in quotes holds no names
         assertNull(line("${'$'}{upper(\"bu‸"))
+        // With nothing typed, only right after the trigger, a ( or a comma: never after a space
+        assertNull(line("Reste ${'$'}{budget ‸"))
+        assertNull(labels("=prix ‸"))
+        assertEquals("courses", line("Reste ${'$'}{sum(budget, ‸")?.first())
+        // In the code of another language ${'$'}{…} is code, in an api's request it computes
+        assertNull(labels("val s = \"${'$'}{bu‸", "$noteAlone\n\n```js\n‸\n```"))
+        assertEquals(listOf("budget"), labels("?max=${'$'}{bu‸", "$noteAlone\n\n```api prix\nGET https://exemple.fr\n‸\n```"))
     }
 
     @Test
@@ -171,6 +178,10 @@ class NoteeSuggestionsTest {
         // Those already written are not offered again, nor anything while a value is typed
         assertEquals(listOf("align", "crop", "rot"), line("![Reçu](a7e2.jpg){w=60% ‸"))
         assertNull(line("![Reçu](a7e2.jpg){w=6‸"))
+        // A video reads only w and align, a sound or a file no key at all
+        assertEquals(listOf("w", "align"), line("![Film](v.MOV){‸"))
+        assertNull(line("![Son](s.mp3){‸"))
+        assertNull(line("![Doc](d.pdf){‸"))
         assertEquals(listOf("open"), line(":::details[Titre]{‸"))
         // A field's first key is its own name: a setting comes after it
         assertNull(line("::var[Magasin]{‸"))
