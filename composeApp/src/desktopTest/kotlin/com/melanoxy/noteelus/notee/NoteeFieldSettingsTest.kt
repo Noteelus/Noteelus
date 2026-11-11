@@ -37,6 +37,11 @@ class NoteeFieldSettingsTest {
     }
 
     @Test
+    fun aLabelCanStartWithAMark() {
+        assertEquals("::var[!Budget]{budget=Paul}", change("::var[Budget]{budget=Paul}") { it.copy(label = "!Budget") })
+    }
+
+    @Test
     fun aLabelThatWouldNotReadBackIsRefused() {
         assertNull(change("::var[Budget]{budget=80}") { it.copy(label = "a ] b") })
         assertNull(change("::var[Budget]{budget=80}") { it.copy(label = "a\nb") })

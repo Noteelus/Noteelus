@@ -457,6 +457,18 @@
     </plurals>
     <!-- The settings panel of a graph in the rendered pane -->
     <string name="composition_field_settings">Field settings</string>
+    <string name="composition_field_settings_apply">Apply</string>
+    <string name="composition_field_settings_name">Name</string>
+    <string name="composition_field_settings_label">Label</string>
+    <string name="composition_field_settings_type">Type</string>
+    <string name="composition_field_settings_type_str">Text</string>
+    <string name="composition_field_settings_type_num">Number</string>
+    <string name="composition_field_settings_type_int">Whole number</string>
+    <string name="composition_field_settings_type_bool">Yes / No</string>
+    <string name="composition_field_settings_type_choice">Choice</string>
+    <string name="composition_field_settings_value_unfit_hint">The value « %1$s » does not fit this type: it is kept as it is.</string>
+    <string name="composition_field_settings_choices">Choices</string>
+    <string name="composition_field_settings_add_choice">Add a choice</string>
     <string name="composition_graph_settings">Graph settings</string>
     <string name="composition_graph_type">Type</string>
     <string name="composition_graph_kind_line">Line</string>
