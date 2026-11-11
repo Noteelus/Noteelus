@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -159,7 +160,9 @@ fun App(
             // Locked, the window shows the lock screen alone: the screens, the dialogs and the
             // conflicts, which hold the notes' text, are not composed at all
             if (appLock != null && lockState.isLocked) {
-                LockScreen(appLock, Modifier.safeDrawingPadding())
+                // The colour is drawn before the padding: after it, the status bar kept the window's
+                // light background and its icons vanished over the dark lock screen
+                LockScreen(appLock, Modifier.background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding())
             } else {
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
