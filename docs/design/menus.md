@@ -76,3 +76,14 @@ bar's buttons) are `NoteeIconButton` / `NoteeIconButtonBox`
 
 `NoteeIconButtonLookTest` checks the button's size, its rounded hover band, and that the tooltip
 keeps clear of its button and inside the window at the right edge.
+
+## The tab bar and a collapsible section
+
+- A tab's menu (`NoteTabMenu.kt`) is a menu of this family: Renommer, Ajouter aux favoris or Retirer
+  des favoris, Afficher dans l'explorateur | Supprimer. It acts on the tab's note and never opens
+  it. Picture: `after/bar-04-tab-menu-*.png`.
+- The tab bar's « + », ‹ › and two-arrows are the icon buttons above, 22 dp, with tooltips.
+- A `:::details` section is one container in the call-outs' family: corners 8 dp, a 1 dp
+  `borderSoft` outline round the header bar (`insetBg`) and, open, round the body, whose words start
+  under the title's; a nested section's outline at 60 % and its header in `insetBgSoft`. Pictures:
+  `details-*.png`; `DetailsLookTest` checks that the outline encloses the body.
