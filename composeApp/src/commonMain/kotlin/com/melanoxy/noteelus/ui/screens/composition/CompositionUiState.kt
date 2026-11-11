@@ -15,4 +15,7 @@ data class CompositionUiState(
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
     // the item's text, the editor is shown and takes the focus
     val onEditInEditor: (itemKey: String) -> Unit = {},
+    // A click below the last block: an empty paragraph there, that onLeave closes when it loses the
+    // focus. Null in a note that is read-only
+    val newParagraphAtTheEnd: (onLeave: () -> Unit) -> CompositionItem.Text? = { null },
 )

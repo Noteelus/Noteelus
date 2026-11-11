@@ -22,6 +22,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
+import com.melanoxy.noteelus.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.NOTEE_INLINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_LINE_DIRECTIVES
 import com.melanoxy.noteelus.notee.NOTEE_VERSION
@@ -115,6 +117,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -281,6 +284,9 @@ class CompositionViewModel(
     // among the sections of that note. Kept on this device only, never written into the note
     private val sectionsOpenedOrClosed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
+    // Moves on when a paragraph gives back its key, so that the pane is built again without the pin
+    private val paragraphPinChanges = MutableStateFlow(0)
+
     // The last answer of each api on this device, by note and name, kept across restarts for saved notes
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
     private val apiAnswerCache = ApiAnswerCache(fileStorageManager)
@@ -335,6 +341,8 @@ class CompositionViewModel(
             .combine(listedKeys) { state, _ -> state }
             // A new theme lays the note out again in its colours
             .combine(appearanceState.colorsStateFlow) { state, colors -> paneColors = colors; state }
+            // A paragraph that leaves the focus gives back the key it kept
+            .combine(paragraphPinChanges) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -377,6 +385,7 @@ class CompositionViewModel(
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,
+        newParagraphAtTheEnd = ::newParagraphAtTheEnd,
     )
 
     // Where each item of the pane starts in the text it was built from. Replaced whole by each build
@@ -472,21 +481,53 @@ class CompositionViewModel(
         }
         // A note of a newer version of Notee is read-only in the pane
         val isTooNew = isNoteeOfANewerVersion(text)
+        // The paragraph that has the focus keeps its key, and the lines it holds, blank lines between
+        // two paragraphs typed in it included, stay its own until it loses the focus
+        val pinnedText = pinnedParagraph?.takeIf { it.key.startsWith("$bufferId:") }
+        val pinnedAt = pinnedText?.let { pinnedParagraphStart(blocks, text, it) }
+        val pinnedEnd = pinnedAt?.let { at ->
+            if (text.startsWith(pinnedText.text, at)) at + pinnedText.text.length else null
+        }
+        if (starts != null) {
+            endParagraph = EndParagraph(bufferId, isTooNew, shown, colors)
+        }
+        // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was
+        val emptiedAt = pinnedText?.takeIf { pin ->
+            pin.text.isEmpty() && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
+        }?.start
+        var isEmptiedShown = false
+        fun emptied(): CompositionItem.Text {
+            isEmptiedShown = true
+            starts?.put(pinnedText!!.key, emptiedAt!!)
+            return CompositionItem.Text(
+                key = pinnedText!!.key, text = AnnotatedString(""),
+                editing = paragraphEditing(bufferId, pinnedText.key, NoteePaneBlock(emptiedAt!!, ""), shown, colors),
+            )
+        }
         // The :::details sections read so far
         var sectionRank = 0
 
         // The items of these parts. Blank lines keep the other parts apart, they are not shown. A
         // container holds the items of its own parts: the parser puts 8 containers at most one inside
         // the other, so that this calls itself 8 times deep at most
-        suspend fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { it !is NoteeBlock.Blank }.flatMap { block ->
+        suspend fun itemsOf(blocks: List<NoteeBlock>): List<CompositionItem> = blocks.filter { block ->
+            block !is NoteeBlock.Blank || emptiedAt != null && !isEmptiedShown && emptiedAt in block.start..block.end
+        }.flatMap { block ->
 
-            val raw = text.substring(block.start, block.end)
+            if (block is NoteeBlock.Blank) return@flatMap listOf(emptied())
+
+            val isPinnedParagraph = block is NoteeBlock.Paragraph && block.start == pinnedAt
+            val raw = if (isPinnedParagraph) text.substring(block.start, maxOf(block.end, pinnedEnd ?: block.end)) else text.substring(block.start, block.end)
             val kind = kindOf(block)
             val rank = partsOfKind[kind] ?: 0
             val natural = "$bufferId:$kind:$rank"
             partsOfKind[kind] = rank + 1
+            // A paragraph typed into the pinned one is shown by it
+            if (pinnedAt != null && pinnedEnd != null && block.start > pinnedAt && block.end <= pinnedEnd) return@flatMap emptyList()
             // Another table that comes to the rank of the pinned one takes a key of its own
             val key = when {
+                isPinnedParagraph -> pinnedText!!.key
+                kind == "paragraph" && (pinnedAt != null || emptiedAt != null) && natural == pinnedText?.key -> "$natural~"
                 pinned == null || kind != "table" -> natural
                 rank == pinnedRank -> pinned.key
                 natural == pinned.key -> "$natural~"
@@ -587,7 +628,11 @@ class CompositionViewModel(
                         )
                     )
 
-                    is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = styled(raw))
+                    is NoteeBlock.Paragraph -> if (isTooNew) CompositionItem.Text(key = key, text = styled(raw)) else CompositionItem.Text(
+                        key = key,
+                        text = noteeEditableText(raw, shown::of, colors),
+                        editing = paragraphEditing(bufferId, key, noteePaneBlockOf(text, block.start, block.start + raw.length), shown, colors),
+                    )
 
                     is NoteeBlock.Table -> {
                         val lines = noteePaneBlockOf(text, block.start, block.end)
@@ -611,7 +656,8 @@ class CompositionViewModel(
 
         }
 
-        itemsOf(blocks)
+        // An emptied paragraph on the last line, or a note left empty, comes last
+        itemsOf(blocks).let { items -> if (emptiedAt != null && !isEmptiedShown) items + emptied() else items }
 
     } catch (e: CancellationException) {
         throw e
@@ -923,6 +969,89 @@ class CompositionViewModel(
         } else if (pinnedTable?.key == key) {
             pinnedTable = null
         }
+    }
+
+    // ---- PARAGRAPHS ----
+
+    private val paragraphWriter = NoteeParagraphWriter(noteEditorSession)
+
+    // The paragraph that has the focus: its key, and the lines it holds in the note, from start
+    private class PinnedParagraph(val key: String, val start: Int, val text: String)
+
+    @Volatile
+    private var pinnedParagraph: PinnedParagraph? = null
+
+    // What a paragraph opened below the last block writes with: the last build's note and values
+    private class EndParagraph(val bufferId: Long, val isTooNew: Boolean, val shown: NoteeShownValues, val colors: NoteeColors)
+
+    @Volatile
+    private var endParagraph: EndParagraph? = null
+
+    private var newParagraphs = 0
+
+    // Where the pinned paragraph is in this reading of the note: where it was, else where its lines
+    // are nearest, else at its rank, as after an undo of its keys
+    private fun pinnedParagraphStart(blocks: List<NoteeBlock>, text: String, pin: PinnedParagraph): Int? {
+        val paragraphs = ArrayList<NoteeBlock.Paragraph>()
+        fun collect(of: List<NoteeBlock>) {
+            of.forEach { block ->
+                if (block is NoteeBlock.Paragraph) paragraphs += block
+                if (block is NoteeBlock.Container) collect(block.blocks)
+            }
+        }
+        collect(blocks)
+        paragraphs.firstOrNull { it.start == pin.start && pin.text.startsWith(text.substring(it.start, it.end)) }?.let { return it.start }
+        paragraphs.filter { text.startsWith(pin.text, it.start) && pin.text.startsWith(text.substring(it.start, it.end)) }
+            .minByOrNull { abs(it.start - pin.start) }?.let { return it.start }
+        // An emptied paragraph is no paragraph: the one now at its rank is another
+        if (pin.text.isEmpty()) return null
+        val rank = pin.key.substringAfter(":paragraph:", "").toIntOrNull() ?: return null
+        return paragraphs.getOrNull(rank)?.start
+    }
+
+    // What a paragraph of the pane writes, and how it keeps its key while it has the focus
+    private fun paragraphEditing(bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors) =
+        NoteeShownEditing(
+            block = block,
+            write = { expected, base, baseShown, from, to, typed, burst ->
+                paragraphWriter.write(
+                    bufferId, expected, base, baseShown, from, to, typed, burst, shown::of,
+                    styled = { source -> noteeEditableText(source, shown::of, colors) },
+                    // Only the paragraph with the focus writes. It keeps its key in the parse of
+                    // what it writes, which can begin before the write returns
+                    writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                )
+            },
+            isInNote = { lines ->
+                val state = noteEditorSession.editorStateFlow.value
+                state.bufferId == bufferId && currentBlockOf(state.textFieldValue.text, lines, owned = null) != null
+            },
+            onUndo = { noteEditorSession.undo(bufferId) },
+            onRedo = { noteEditorSession.redo(bufferId) },
+            onFocusChange = { hasFocus, lines ->
+                if (hasFocus) {
+                    if (lines != null) pinnedParagraph = PinnedParagraph(key, lines.start, lines.text)
+                } else if (pinnedParagraph?.key == key) {
+                    pinnedParagraph = null
+                    paragraphPinChanges.update { it + 1 }
+                }
+            },
+        )
+
+    // An empty paragraph below the last block, on a key of its own that it keeps once written
+    private fun newParagraphAtTheEnd(onLeave: () -> Unit): CompositionItem.Text? {
+        val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return null
+        val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
+        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors)
+        return CompositionItem.Text(
+            key = key,
+            text = AnnotatedString(""),
+            editing = editing.copy(onFocusChange = { hasFocus, lines ->
+                editing.onFocusChange(hasFocus, lines)
+                if (!hasFocus) onLeave()
+            }),
+            isNew = true,
+        )
     }
 
     override fun onCleared() {

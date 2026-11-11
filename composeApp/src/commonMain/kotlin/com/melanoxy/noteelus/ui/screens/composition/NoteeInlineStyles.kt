@@ -2,14 +2,22 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import com.melanoxy.noteelus.ui.theme.NoteeColors
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -28,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.notee.NoteeInline
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeSpan
 import com.melanoxy.noteelus.notee.parseNoteeInline
@@ -65,8 +74,10 @@ internal fun noteeStyledText(
     text: String,
     valueOf: ((String) -> NoteeShownValue)? = null,
     colors: NoteeColors = lightNoteeColors(),
-): AnnotatedString {
-    val inline = parseNoteeInline(text, valueOf)
+): AnnotatedString = noteeStyledTextOf(parseNoteeInline(text, valueOf), colors)
+
+// The same, from the text once read
+internal fun noteeStyledTextOf(inline: NoteeInline, colors: NoteeColors): AnnotatedString {
     val linkStyles = linkStylesOf(colors)
     return buildAnnotatedString {
         append(inline.text)
@@ -110,12 +121,14 @@ private fun NoteeColor.tint() = when (this) {
 
 // A part of the note with its styles, as noteeStyledText gives it. The text of a directive Notee 1
 // does not know is underlined with dots, and a tap on it says so under the text: a newer version of
-// Notee wrote it
+// Notee wrote it. onTapAt, for a text that can be typed in, gets where in the text a tap fell that no
+// link took: a tap, not a long press, which opens the item's menu, nor a drag, which scrolls
 @Composable
 internal fun NoteeInlineText(
     text: AnnotatedString,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    onTapAt: ((Int) -> Unit)? = null,
 ) {
     val unknown = remember(text) { text.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, text.length) }
     // The name of the directive whose hint is shown, after a tap on its text. A second tap hides it
@@ -136,7 +149,23 @@ internal fun NoteeInlineText(
 
     val dotsColor = Notee.colors.textFaded
 
-    Column(modifier = modifier) {
+    val latestOnTapAt by rememberUpdatedState(onTapAt)
+    val latestShown by rememberUpdatedState(shown)
+    // The whole width takes a tap, so that one after the end of a line puts the caret there
+    val taps = if (onTapAt == null) Modifier else Modifier.fillMaxWidth().pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
+            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+            if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
+            val at = layout?.getOffsetForPosition(up.position) ?: return@awaitEachGesture
+            if (latestShown.getLinkAnnotations(at, at + 1).isNotEmpty()) return@awaitEachGesture
+            latestOnTapAt?.invoke(at)
+        }
+    }
+
+    // The text is at the top left of the column: a tap there falls at the same place in the text
+    Column(modifier = modifier.then(taps)) {
         Text(
             modifier = Modifier.drawBehind { layout?.let { drawDotsUnder(it, unknown, dotsColor) } },
             text = shown,
@@ -158,7 +187,7 @@ internal fun NoteeInlineText(
 }
 
 // A line of dots just under each of these parts of the text, on each line it runs over
-private fun DrawScope.drawDotsUnder(
+internal fun DrawScope.drawDotsUnder(
     layout: TextLayoutResult,
     parts: List<AnnotatedString.Range<String>>,
     dotsColor: Color,
