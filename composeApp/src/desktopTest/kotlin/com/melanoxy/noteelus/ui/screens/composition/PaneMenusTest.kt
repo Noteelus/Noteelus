@@ -32,6 +32,7 @@ import java.awt.datatransfer.Transferable
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // A right click in the rendered pane opens one menu, the app's, whatever is under the pointer: a
 // code block, a paragraph, a table cell with the focus or a field
@@ -104,10 +105,18 @@ class PaneMenusTest {
 
     private fun boundsOfText(text: String) = scene.texts.first { it.first == text }.second
 
-    // The labels of the open menu, top to bottom, and the check that it is the only one
+    // The labels of the one open menu, top to bottom, without the shortcut hints beside them
+    private fun TestScene.menuLabels(): List<String> =
+        popupTexts.map { it.first }.filterNot { it.startsWith("⌘") || it.startsWith("Ctrl+") }
+
+    // Checks that one menu is open and that it holds exactly these entries, in this order
     private suspend fun openMenuLabels(vararg expected: String): List<String> {
-        app.waitUntil("one menu with ${expected.toList()} is open") {
-            scene.popupCount == 1 && expected.all { scene.allBoundsOf(isText(it)).size == 1 }
+        try {
+            app.waitUntil("one menu with ${expected.toList()} is open") {
+                scene.popupCount == 1 && scene.menuLabels() == expected.toList()
+            }
+        } catch (failure: AssertionError) {
+            throw AssertionError("${failure.message}; ${scene.popupCount} menu(s) show ${scene.menuLabels()}")
         }
         return expected.toList()
     }
@@ -153,9 +162,49 @@ class PaneMenusTest {
         val paragraph = boundsOfText("Un paragraphe simple")
         scene.rightClickAt(paragraph.center.x, paragraph.center.y)
         openMenuLabels(editInEditor)
+        // The entry carries its pencil, drawn in the accent (coral) left of the label: its thin
+        // strokes are smoothed, so the warm hue is looked for rather than the exact colour. The
+        // menu fades in, so the clock moves while it waits
+        app.waitUntil("Modifier dans l'éditeur has its pencil in the accent") {
+            scene.clockMillis += 500
+            scene.renderFrame()
+            val label = scene.popupTexts.first { it.first == editInEditor }.second
+            (label.left.toInt() - 40 until label.left.toInt()).any { x ->
+                (label.top.toInt() - 4 until label.bottom.toInt() + 4).any { y ->
+                    scene.colorAt(x, y).let { it.red - it.blue > 0.25f }
+                }
+            }
+        }
 
         scene.clickOn(isText(editInEditor))
         app.waitUntil("the cursor is at the paragraph") { app.cursor == note.indexOf("Un paragraphe") }
+    }
+
+    // Without the desktop's own setup, as a window that forgot it, the item still holds the right
+    // press: Compose's text menu does not open beside the item's
+    @Test
+    fun aRightClickOnASelectionOpensOneMenuEvenWithoutTheDesktopSetup() = runBlocking {
+        openNote()
+        val bare = TestScene {
+            CompositionLocalProvider(LocalClipboard provides clipboard, LocalUriHandler provides platformUriHandler) {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }
+        try {
+            app.waitUntil("the pane is drawn") { bare.texts.any { it.first == "val answer = 42" } }
+            val code = bare.texts.first { it.first == "val answer = 42" }.second
+            bare.drag(code.left + 1f, code.center.y, code.right - 1f, code.center.y)
+            bare.renderFrame()
+            bare.rightClickAt(code.center.x, code.center.y)
+            app.waitUntil("the item's menu is open") { bare.boundsOf(isText(editInEditor)) != null }
+            // Give a second menu the time to show, were there one
+            repeat(5) { bare.clockMillis += 200; bare.renderFrame(); Thread.sleep(50) }
+            assertEquals(1, bare.popupCount, "one menu, it shows ${bare.popupTexts.map { it.first }}")
+        } finally {
+            bare.close()
+        }
     }
 
     @Test
@@ -180,7 +229,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(copy, editInEditor)
+        openMenuLabels(cut, copy, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }
@@ -233,18 +282,30 @@ class PaneMenusTest {
             partScene.renderFrame()
             val inside = partScene.texts.first { it.first == "dedans" }.second
             partScene.rightClickAt(inside.center.x, inside.center.y)
-            runBlocking { app.waitUntil("the part's menu is open") { partScene.boundsOf(isText("Insérer")) != null } }
-            assertEquals(1, partScene.popupCount)
-            assertEquals(0, partScene.allBoundsOf(isText(editInEditor)).size, "the item's menu stays closed")
+            // The menus come and go with an animation: the clock moves while each check waits
+            runBlocking {
+                app.waitUntil("the part's menu alone is open, it shows ${partScene.menuLabels()}") {
+                    partScene.clockMillis += 100
+                    partScene.popupCount == 1 && partScene.menuLabels() == listOf("Insérer")
+                }
+            }
             partScene.clickOn(isText("Insérer"))
             assertEquals(listOf("Insérer"), inserted)
-            // The menu leaves with an animation: the clock has to move for it to be gone
-            runBlocking { app.waitUntil("the part's menu is gone") { partScene.clockMillis += 500; partScene.popupCount == 0 } }
+            runBlocking {
+                app.waitUntil("the part's menu is gone") {
+                    partScene.clockMillis += 100
+                    partScene.popupCount == 0 && partScene.allBoundsOf(isText("Insérer")).isEmpty()
+                }
+            }
 
             val outside = partScene.texts.first { it.first == "dehors" }.second
             partScene.rightClickAt(outside.center.x, outside.center.y)
-            runBlocking { app.waitUntil("the item's menu is open") { partScene.boundsOf(isText(editInEditor)) != null } }
-            assertEquals(0, partScene.allBoundsOf(isText("Insérer")).size, "the part's menu stays closed")
+            runBlocking {
+                app.waitUntil("the item's menu alone is open, it shows ${partScene.menuLabels()}") {
+                    partScene.clockMillis += 100
+                    partScene.popupCount == 1 && partScene.menuLabels() == listOf(editInEditor)
+                }
+            }
             partScene.clickOn(isText(editInEditor))
             assertEquals(listOf("text 0"), edited)
         } finally {
