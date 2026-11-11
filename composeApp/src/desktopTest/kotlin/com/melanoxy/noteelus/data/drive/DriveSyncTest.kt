@@ -781,4 +781,48 @@ class DriveSyncTest {
         )
         assertEquals("edited since", a.note("Plan").content)
     }
+
+    // Another device writes the file between this sync's listing and its write
+    private fun anotherDeviceWritesRightAfterTheListing(file: FakeDrive.File, text: String) {
+        var listings = 0
+        var written = false
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path.endsWith("/files")) {
+                listings++
+            } else if (listings == 2 && !written) {
+                written = true
+                file.content = text
+                file.revision++
+            }
+        }
+    }
+
+    @Test
+    fun aTextSentByAnotherDeviceDuringTheSyncIsNotOverwritten() = runBlocking {
+        val (_, onB) = aSyncedNote()
+        b.edit(onB, "from B")
+        val file = drive.noteFile("Plan")
+        anotherDeviceWritesRightAfterTheListing(file, "from elsewhere")
+        b.synced()
+        assertEquals("from elsewhere", file.content)
+        drive.beforeAnswer = null
+        b.synced()
+        assertEquals("from elsewhere", file.content)
+        assertEquals("from B", b.note("Plan").content)
+        assertEquals("from elsewhere", b.conflicts().single().drive.text)
+    }
+
+    @Test
+    fun aNoteEditedByAnotherDeviceDuringTheSyncIsNotDeletedOnDrive() = runBlocking {
+        val (_, onB) = aSyncedNote()
+        b.repository.deleteNote(onB)
+        b.repository.deleteNoteForever(onB)
+        val file = drive.noteFile("Plan")
+        anotherDeviceWritesRightAfterTheListing(file, "from elsewhere")
+        b.synced()
+        assertEquals("from elsewhere", drive.noteFile("Plan").content)
+        drive.beforeAnswer = null
+        b.synced()
+        assertEquals("from elsewhere", b.note("Plan").content)
+    }
 }

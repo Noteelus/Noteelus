@@ -266,6 +266,8 @@ internal class DriveSyncEngine(
             // Deleted for good here
             local == null -> {
                 if (remote!!.revision == base.revision && driveState(remote, base.content) == base.state()) {
+                    // Another device's edit since the listing: the note comes back at the next sync
+                    if (changedSinceTheListing(remote)) return
                     drive.delete(remote.id)
                     dao.deleteNoteSyncRow(uuid)
                     deletedOnDrive += uuid
@@ -351,8 +353,16 @@ internal class DriveSyncEngine(
         saveRow(uuid, remote, state)
     }
 
+    // A text sent over one another device sent since the listing would be lost: the next sync
+    // sees both changes instead
+    private suspend fun changedSinceTheListing(remote: DriveFile): Boolean {
+        val now = drive.revision(remote.id)
+        return now != null && now != remote.revision
+    }
+
     private suspend fun Pass.push(uuid: String, target: NoteState, remote: DriveFile, driveState: NoteState, editedAt: Long) {
         val parent = folderFileIds[target.folderUuid] ?: return
+        if (target.content != driveState.content && changedSinceTheListing(remote)) return
         val moved = target.folderUuid != driveState.folderUuid
         val file = drive.update(
             remote.id,

@@ -170,6 +170,22 @@ class DriveClient(
         }
     }
 
+    // The file's content revision now, null when it is gone. Drive v3 has no If-Match: read just
+    // before a write, it leaves a window of a moment instead of the whole sync
+    suspend fun revision(fileId: String): String? {
+        return try {
+            parse(
+                call {
+                    method = HttpMethod.Get
+                    url.takeFrom("$FILES_URL/$fileId")
+                    parameter("fields", FIELDS)
+                }
+            ).revision
+        } catch (gone: DriveException.Http) {
+            if (gone.status == 404) null else throw gone
+        }
+    }
+
     // Each argument left null stays as it is on Drive. In appProperties a null value removes the key
     suspend fun update(
         fileId: String,
