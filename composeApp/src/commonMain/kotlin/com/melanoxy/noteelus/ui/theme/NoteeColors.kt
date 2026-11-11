@@ -8,6 +8,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.data.local.domain.model.AccentColor
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 
 // The app's colours by what they colour, so one place gives the light theme and the three dark
@@ -59,6 +60,17 @@ fun accentColorOf(accent: AccentColor): Color = when (accent) {
     AccentColor.Green -> ForestGreenColor
     AccentColor.Violet -> Color(0xFFa594f0)
     AccentColor.Gold -> AmberGoldColor
+}
+
+// A container's colour, the same in both themes: the accent of that name, or a grey that reads on
+// white and on the dark backgrounds alike
+fun containerSwatchOf(color: ContainerColor): Color = when (color) {
+    ContainerColor.Coral -> accentColorOf(AccentColor.Coral)
+    ContainerColor.Blue -> accentColorOf(AccentColor.Blue)
+    ContainerColor.Green -> accentColorOf(AccentColor.Green)
+    ContainerColor.Violet -> accentColorOf(AccentColor.Violet)
+    ContainerColor.Gold -> accentColorOf(AccentColor.Gold)
+    ContainerColor.Grey -> CloudyGrayColor
 }
 
 fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(

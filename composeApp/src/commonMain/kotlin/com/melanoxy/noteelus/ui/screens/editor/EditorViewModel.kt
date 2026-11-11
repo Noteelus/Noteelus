@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -214,12 +216,18 @@ class EditorViewModel : ViewModel(), KoinComponent {
     @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
         combine(
-            noteEditorSession.editorStateFlow.map { it.folderId }.distinctUntilChanged(),
+            noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
             userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
-        ) { folderId, sortMode -> folderId to sortMode }
-            .flatMapLatest { (folderId, sortMode) ->
-                if (folderId != null) {
-                    noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
+        ) { place, sortMode -> place to sortMode }
+            .flatMapLatest { (place, sortMode) ->
+                // The notes beside the open one: those of its folder, or those directly in its container
+                val notes = when (place) {
+                    is NotePlace.Folder -> noteRepository.getNotesAssociatedWithAFolderFlow(place.folderId)
+                    is NotePlace.Container -> noteRepository.getNotesDirectlyInContainerFlow(place.containerId)
+                    null -> null
+                }
+                if (notes != null) {
+                    notes
                         .map { it.inExplorerOrder(sortMode) }
                         .distinctUntilChanged { old, new ->
                             if (old.size != new.size) return@distinctUntilChanged false
@@ -229,6 +237,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 oldNote.id == newNote.id &&
                                 oldNote.title == newNote.title &&
                                 oldNote.folderId == newNote.folderId &&
+                                oldNote.containerId == newNote.containerId &&
                                 oldNote.isFavorite == newNote.isFavorite
                             }
                         }
@@ -1107,11 +1116,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             return
         }
         viewModelScope.launch {
-            val choices = noteRepository.getAllFoldersFlow().first().flatMap { folder ->
-                noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first()
-                    .filter { it.id != open.noteId }
-                    .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = folder.name) }
-            }
+            val choices = noteLinkChoicesOf(noteRepository.getNotesTreeFlow().first(), open.noteId)
             val picker = NoteLinkPickerState(choices)
             noteeManager.triggerNoteeDialogBox(
                 NoteeDialogBoxStateItem(

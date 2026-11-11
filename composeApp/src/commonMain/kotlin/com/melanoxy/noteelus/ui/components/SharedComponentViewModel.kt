@@ -26,7 +26,9 @@ import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
@@ -37,6 +39,22 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
+import com.melanoxy.noteelus.ui.components.fileTree.containerKey
+import com.melanoxy.noteelus.ui.components.fileTree.folderKey
+import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
+import com.melanoxy.noteelus.ui.components.fileTree.notePlace
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
+import noteelus.composeapp.generated.resources.explorer_tool_new_container
+import noteelus.composeapp.generated.resources.dialog_box_title_create_new_container
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_container
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_empty_container
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_container
+import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
+import org.jetbrains.compose.resources.getPluralString
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -62,8 +80,6 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.local.domain.model.SortMode
-import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
@@ -77,7 +93,6 @@ import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.theme.SteelBlueColor
 import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,8 +103,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -260,43 +273,12 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val explorerClipboardMutableStateFlow = MutableStateFlow<ExplorerClipboard?>(null)
     val explorerClipboardStateFlow = explorerClipboardMutableStateFlow.asStateFlow()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val explorerElementsStateFlow = combine(
-        noteRepository.getAllFoldersFlow(),
-        userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
-    ) { folderEntities, sortMode -> folderEntities to sortMode }
-        .flatMapLatest { (folderEntities, sortMode) ->
-            if (folderEntities.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                val sortedFolders = folderEntities.inExplorerOrder(sortMode)
-                combine(sortedFolders.map { folderEntity ->
-                    noteRepository.getNotesAssociatedWithAFolderFlow(folderEntity.id)
-                        .map { noteEntities ->
-                            val sortedNotes = noteEntities.inExplorerOrder(sortMode)
-                            FolderElement(
-                                id = folderEntity.id,
-                                name = folderEntity.name,
-                                children = sortedNotes.map {
-                                    NoteElement(
-                                        id = it.id,
-                                        name = it.title,
-                                        folderEntity = folderEntity,
-                                        noteEntity = it,
-                                        isFavorite = it.isFavorite,
-                                    )
-                                },
-                                folderEntity = folderEntity
-                            )
-                        }
-                }) { it.toList() }
-            }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(),
-            initialValue = emptyList()
-        )
-
+    // Every container, folder and note, each level in the order of the sort
+    private val explorerTreeStateFlow = noteRepository.getNotesTreeFlow().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = NotesTree(),
+    )
 
     // The explorer's favourites filter, backed by the stored preference
     val favouritesOnlyStateFlow: StateFlow<Boolean> =
@@ -322,6 +304,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         )
 
     private val explorerToolItems = listOf(
+        ToolbarItem(
+            icon = ActionbarIconPack.BoxPlus,
+            labelResourceId = Res.string.explorer_tool_new_container,
+            action = { onActionClick(ActionBarAction.CreateNewContainer) }
+        ),
         ToolbarItem(
             icon = ActionbarIconPack.FolderPlus,
             labelResourceId = Res.string.explorer_tool_new_folder,
@@ -394,7 +381,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             explorerToolItem = explorerToolItems,
             onActionClick = ::onActionClick,
             explorerEventSharedFlow = explorerEventSharedFlow,
-            explorerElementsStateFlow = explorerElementsStateFlow,
+            explorerTreeStateFlow = explorerTreeStateFlow,
             favouritesOnlyStateFlow = favouritesOnlyStateFlow,
             explorerClipboardStateFlow = explorerClipboardStateFlow,
             isSettingsOpenStateFlow = isSettingsOpenStateFlow,
@@ -442,11 +429,13 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
             ActionBarAction.CreateNewNote -> {
 
-                val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
+                // A container highlighted in the explorer takes the note; otherwise the open note's place
+                val place = (explorerElementSelectedStateFlow.value as? ContainerElement)?.notePlace
+                    ?: noteEditorSession.editorStateFlow.value.place
 
-                if (selectedFolderId != null) {
+                if (place != null) {
                     viewModelScope.launch {
-                        noteRepository.createNewNote(selectedFolderId)
+                        noteRepository.createNewNote(place)
                     }
                 } else {
 
@@ -454,6 +443,13 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                 }
             }
+            is ActionBarAction.CreateNewNoteIn -> {
+                viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
+            }
+            is ActionBarAction.SetContainerColor -> {
+                viewModelScope.launch { noteRepository.setContainerColor(actionBarAction.containerId, actionBarAction.color) }
+            }
+            ActionBarAction.CreateNewContainer -> createContainer()
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote -> importNotes()
@@ -471,6 +467,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
+                    is ContainerElement -> {
+                        viewModelScope.launch {
+                            noteEditorSession.selectContainer(actionBarAction.explorerElement.id)
+                        }
+                    }
                     is FolderElement -> {
                         viewModelScope.launch {
                             noteEditorSession.selectFolder(actionBarAction.explorerElement.folderEntity.id)
@@ -491,6 +492,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.CreateNewFolder -> {
 
                 val folderNameMutableStateFlow = MutableStateFlow("")
+                // In the highlighted container, or in the container of the highlighted row
+                val containerId = explorerElementSelectedStateFlow.value?.folderLevel
 
                 noteeManager.triggerNoteeDialogBox(
                     noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
@@ -506,7 +509,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                                 noteRepository.createFolder(
                                     FolderEntity(
                                         name = folderNameMutableStateFlow.value,
-                                        updatedInstant = Clock.System.now()
+                                        updatedInstant = Clock.System.now(),
+                                        containerId = containerId,
                                     )
                                 )
 
@@ -538,6 +542,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.DeleteExplorerSelectedItem -> {
 
                 when (val explorerElement = explorerElementSelectedStateFlow.value) {
+                    is ContainerElement -> confirmContainerDeletion(explorerElement)
+
                     is FolderElement -> confirmExplorerElementDeletion(
                         explorerElement = explorerElement,
                         dialogTitleResourceId = Res.string.dialog_box_title_delete_folder,
@@ -586,6 +592,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
                                             null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
 
+                                            is ContainerElement -> noteRepository.renameContainer(explorerElement.id, folderNameMutableStateFlow.value)
+
                                             is FolderElement -> noteRepository.renameFolder(explorerElement.id, folderNameMutableStateFlow.value)
 
                                             is NoteElement -> noteRepository.renameNote(explorerElement.id, folderNameMutableStateFlow.value)
@@ -610,15 +618,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 }
             }
             ActionBarAction.FocusSelectedExplorerElementOnExplorer -> {
-                val open = noteEditorSession.editorStateFlow.value
-                if (open.folderId != null) {
-                    emitExplorerEvent(
-                        ExplorerEvent.FocusElement(
-                            folderId = open.folderId,
-                            noteId = open.noteId,
-                        )
-                    )
-                }
+                val keys = explorerKeysOf(noteEditorSession.editorStateFlow.value)
+                if (keys.isNotEmpty()) emitExplorerEvent(ExplorerEvent.FocusElement(keys))
             }
         }
 
@@ -680,15 +681,18 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     }
 
     // The open folder as « <dossier>.zip », holding a folder « <dossier> » with one « <titre>.md »
-    // per note. The notes are read once the open one is saved, so its last keys are in the zip
+    // per note. The notes are read once the open one is saved, so its last keys are in the zip.
+    // With a note open directly in a container, the container, its folders inside
     private fun downloadCurrentFolder() {
 
-        val folderId = noteEditorSession.editorStateFlow.value.folderId
+        val place = noteEditorSession.editorStateFlow.value.place
 
-        if (folderId == null) {
+        if (place == null) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
             return
         }
+        if (place is NotePlace.Container) return downloadContainer(place.containerId)
+        val folderId = (place as NotePlace.Folder).folderId
 
         launchWithFileDialog {
             noteEditorSession.flush()
@@ -703,6 +707,25 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 saveFile(
                     bytes = { zipOf(zipEntriesOfFolder(folderName, notes, untitled)) },
                     baseName = folderName,
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_folder_downloaded,
+                )
+            }
+        }
+    }
+
+    private fun downloadContainer(containerId: Long) {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }
+            if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            } else {
+                val untitled = getString(Res.string.file_name_untitled)
+                val name = fileNameFor(branch.container.name, untitled, "zip")
+                saveFile(
+                    bytes = { zipOf(zipEntriesOfContainer(name, branch, untitled)) },
+                    baseName = name,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
                 )
@@ -769,13 +792,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // Each .md or .txt file picked becomes a note of the open folder, named after the file, and
-    // the last one opens. A file that cannot be read is left out, and the message names it
+    // Each .md or .txt file picked becomes a note of the open folder, or of the container the open
+    // note is directly in, named after the file, and the last one opens. A file that cannot be
+    // read is left out, and the message names it
     private fun importNotes() {
 
-        val folderId = noteEditorSession.editorStateFlow.value.folderId
+        val place = noteEditorSession.editorStateFlow.value.place
 
-        if (folderId == null) {
+        if (place == null) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
             return
         }
@@ -800,7 +824,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 val note = importedNote(file, name, untitled)
                 if (note != null) notes += note else leftOutNames += name
             }
-            if (!noteRepository.importNotes(folderId, notes)) {
+            if (!noteRepository.importNotes(place, notes)) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_folder_deleted))
                 return@launchWithFileDialog
             }
@@ -836,23 +860,24 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         explorerClipboardMutableStateFlow.value = ExplorerClipboard(selected, isCut)
     }
 
-    // Coller: a note goes into the selected folder, or the folder of the selected note. A folder
-    // needs no target, folders do not go into folders. A copy can be pasted again; a cut is pasted
+    // Coller: a note goes into the selected folder or container, or the place of the selected note.
+    // A folder goes to the level of the selected row: that container, the row's container, or the
+    // root. A container is copied beside the others. A copy can be pasted again; a cut is pasted
     // once, as is something deleted since
     private fun pasteExplorerItem() {
         val clipboard = explorerClipboardMutableStateFlow.value
         if (clipboard == null) return showSnackbar(Res.string.snackbar_paste_nothing_copied)
         val copied = clipboard.element
-        val targetFolderId = explorerElementSelectedStateFlow.value?.folderEntity?.id
-        if (copied !is FolderElement && targetFolderId == null) {
+        val target = explorerElementSelectedStateFlow.value
+        if (copied is NoteElement && target == null) {
             return showSnackbar(Res.string.snackbar_no_item_selected_in_explorer)
         }
         viewModelScope.launch {
             val copySuffix = getString(Res.string.explorer_copy_suffix)
-            val outcome = when {
-                copied is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix)
-                targetFolderId != null -> noteRepository.pasteNote(copied.id, targetFolderId, clipboard.isCut, copySuffix)
-                else -> return@launch // said above
+            val outcome = when (copied) {
+                is ContainerElement -> noteRepository.pasteContainer(copied.id, clipboard.isCut, copySuffix)
+                is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix, containerId = target?.folderLevel)
+                is NoteElement -> noteRepository.pasteNote(copied.id, (target ?: return@launch).notePlace, clipboard.isCut, copySuffix)
             }
             val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone)
             // Unless Copier or Couper changed it in the meantime
@@ -874,9 +899,70 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         val selected = explorerElementSelectedStateFlow.value ?: return
         viewModelScope.launch {
             when (selected) {
+                is ContainerElement -> noteRepository.moveContainer(selected.id, direction)
                 is FolderElement -> noteRepository.moveFolder(selected.id, direction)
                 is NoteElement -> noteRepository.moveNote(selected.id, direction)
             }
+        }
+    }
+
+    // Nouveau conteneur: a name and a colour, grey unless another is chosen. It comes last among
+    // the containers
+    private fun createContainer() {
+        val nameMutableStateFlow = MutableStateFlow("")
+        val colorMutableStateFlow = MutableStateFlow(ContainerColor.Grey)
+        noteeManager.triggerNoteeDialogBox(
+            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.BoxPlus,
+                dialogTitleResourceId = Res.string.dialog_box_title_create_new_container,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_button,
+                onConfirmation = {
+                    if (nameMutableStateFlow.value.isEmpty()) {
+                        showSnackbar(Res.string.snackbar_field_empty)
+                    } else {
+                        noteRepository.createContainer(nameMutableStateFlow.value, colorMutableStateFlow.value)
+                    }
+                },
+                additionalContent = { ContainerNameAndColorFields(nameMutableStateFlow, colorMutableStateFlow) }
+            )
+        )
+    }
+
+    // The question says how many notes go to the Corbeille with the container
+    private fun confirmContainerDeletion(container: ContainerElement) {
+        viewModelScope.launch {
+            val count = noteRepository.getContainerNoteCountFlow(container.id).first()
+            val text = if (count == 0) getString(Res.string.dialog_box_text_delete_empty_container, container.name)
+            else getPluralString(Res.plurals.dialog_box_text_delete_container, count, container.name, count)
+            noteeManager.triggerNoteeDialogBox(
+                noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                    topCenterImageVector = ActionbarIconPack.Trash,
+                    dialogTitleResourceId = Res.string.dialog_box_title_delete_container,
+                    dialogTextResourceId = Res.string.dialog_box_text_as_it_is,
+                    dialogTextArgument = text,
+                    dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                    confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    onConfirmation = {
+                        noteRepository.deleteContainer(container.id)
+                        explorerElementSelectedMutableStateFlow.value = null
+                    }
+                )
+            )
+        }
+    }
+
+    // The keys of the rows from the root to the open note, or to the folder or container chosen
+    private fun explorerKeysOf(open: NoteEditorState): List<String> {
+        val noteKey = open.noteId?.let { "n$it" }
+        return when (val place = open.place) {
+            is NotePlace.Container -> listOfNotNull(containerKey(place.containerId), noteKey)
+            is NotePlace.Folder -> {
+                val containerId = explorerTreeStateFlow.value.containers
+                    .firstOrNull { branch -> branch.folders.any { it.folder.id == place.folderId } }?.container?.id
+                listOfNotNull(containerId?.let(::containerKey), folderKey(place.folderId), noteKey)
+            }
+            null -> emptyList()
         }
     }
 
