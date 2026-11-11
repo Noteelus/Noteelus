@@ -19,6 +19,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.containerId
+import com.melanoxy.noteelus.data.local.domain.model.folderId
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.notesTreeOf
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -230,6 +232,13 @@ class NoteRepositoryImp(
 
     override suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean {
         return noteEditorSession.importNotes(place, notes)
+    }
+
+    // Straight to the table: it opens nothing, so the open note and its save are not concerned
+    override suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean): Long {
+        return noteDao.insertLast(
+            NoteEntity(folderId = place.folderId, containerId = place.containerId, title = title, content = content, uuid = uuid, isFavorite = isFavorite)
+        )
     }
 
     override suspend fun renameNote(noteId: Long, title: String) {
