@@ -1,0 +1,590 @@
+package com.melanoxy.noteelus.data.drive
+
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.room3.Room
+import com.melanoxy.noteelus.di.buildNoteeDatabase
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// Two devices, each with its own database, syncing through one fake Drive
+class DriveSyncTest {
+
+    private val drive = FakeDrive()
+    private val devices = mutableListOf<SyncDevice>()
+    private val directory = createTempDirectory().toFile()
+
+    private fun device(database: NoteeDatabase? = null): SyncDevice {
+        val device = if (database == null) SyncDevice(drive) else SyncDevice(drive, database)
+        devices += device
+        return device
+    }
+
+    private val a = device()
+    private val b = device()
+
+    @AfterTest
+    fun close() {
+        devices.forEach { it.close() }
+        directory.deleteRecursively()
+    }
+
+    private fun FakeDrive.noteFile(title: String) = noteFiles().single { it.name == noteFileName(title) }
+
+    // A note on A, synced to B: the start of most tests
+    private suspend fun aSyncedNote(title: String = "Plan", content: String = "one\ntwo\nthree"): Pair<Long, Long> {
+        val folder = a.folder("Work")
+        val onA = a.note(folder, title, content)
+        a.synced()
+        b.synced()
+        return onA to b.note(title).id
+    }
+
+    // ---- BOTH WAYS ----
+
+    @Test
+    fun aNoteMadeOnOneDeviceIsOnDriveAsAFileInItsFolderAndOnTheOther() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "Plan", "# Plan\n- [ ] start")
+        a.synced()
+
+        val root = assertNotNull(drive.root())
+        assertEquals(DRIVE_ROOT_NAME, root.name)
+        val work = drive.folderNamed("Work")
+        assertEquals(listOf(root.id), work.parents)
+        val plan = drive.noteFile("Plan")
+        assertEquals(listOf(work.id), plan.parents)
+        assertEquals("# Plan\n- [ ] start", plan.content)
+        assertEquals(a.note("Plan").uuid, plan.appProperties[DRIVE_UUID])
+
+        b.synced()
+        assertEquals(listOf("Work"), b.folders().map { it.name })
+        val onB = b.note("Plan")
+        assertEquals("# Plan\n- [ ] start", onB.content)
+        assertEquals(a.note("Plan").uuid, onB.uuid)
+        assertEquals(b.folders().single().id, onB.folderId)
+    }
+
+    @Test
+    fun anEditARenameAndAMoveGoAcrossBothWays() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        val home = a.folder("Home")
+
+        a.edit(onA, "one\ntwo, edited on A\nthree")
+        a.repository.renameNote(onA, "Plan B")
+        a.repository.pasteNote(onA, home, isCut = true, copySuffix = "copy")
+        a.synced()
+        b.synced()
+        val moved = b.note("Plan B")
+        assertEquals("one\ntwo, edited on A\nthree", moved.content)
+        assertEquals("Home", b.folders().single { it.id == moved.folderId }.name)
+        assertEquals(listOf(drive.folderNamed("Home").id), drive.noteFile("Plan B").parents)
+
+        b.edit(onB, "edited on B")
+        b.repository.renameFolder(b.folders().single { it.name == "Home" }.id, "Maison")
+        b.synced()
+        a.synced()
+        assertEquals("edited on B", a.note("Plan B").content)
+        assertEquals(listOf("Work", "Maison"), a.folders().map { it.name })
+        assertTrue(a.conflicts().isEmpty() && b.conflicts().isEmpty())
+    }
+
+    @Test
+    fun theCorbeilleARestoreAndADeletionForGoodGoAcross() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+
+        a.repository.deleteNote(onA)
+        a.synced()
+        assertTrue(drive.isTrashed(drive.noteFile("Plan")))
+        b.synced()
+        assertNotNull(b.note("Plan").deletedAt)
+
+        b.repository.restoreNote(onB)
+        b.synced()
+        a.synced()
+        assertNull(a.note("Plan").deletedAt)
+        assertFalse(drive.isTrashed(drive.noteFile("Plan")))
+
+        // Deleted for good on A while it was in the Corbeille on B: gone everywhere
+        a.repository.deleteNote(onA)
+        a.synced()
+        b.synced()
+        a.repository.deleteNoteForever(onA)
+        a.synced()
+        assertTrue(drive.noteFiles().isEmpty())
+        b.synced()
+        assertTrue(b.notes().isEmpty())
+    }
+
+    @Test
+    fun aLiveNoteDeletedForGoodElsewhereOnlyGoesToTheCorbeilleHere() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        a.repository.deleteNote(onA)
+        a.repository.deleteNoteForever(onA)
+        a.synced()
+        assertTrue(drive.noteFiles().isEmpty())
+
+        b.synced()
+        assertNotNull(b.note("Plan").deletedAt)
+        b.synced()
+        assertTrue(drive.noteFiles().isEmpty()) // not sent again from the Corbeille
+
+        // Taken back from the Corbeille, it goes to Drive again
+        b.repository.restoreNote(onB)
+        b.synced()
+        a.synced()
+        assertEquals("one\ntwo\nthree", a.note("Plan").content)
+        assertNull(a.note("Plan").deletedAt)
+    }
+
+    @Test
+    fun aFolderDeletedThenEmptiedFromTheCorbeilleGoesEverywhere() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "One", "1")
+        a.note(folder, "Two", "2")
+        a.synced()
+        b.synced()
+
+        a.repository.deleteFolder(folder)
+        a.synced()
+        // Not in Drive's trash, which would take its notes with it: marked, and its notes trashed
+        assertFalse(drive.isTrashed(drive.folderNamed("Work")))
+        assertTrue(drive.noteFiles().all { it.explicitlyTrashed })
+        b.synced()
+        assertNotNull(b.folders().single().deletedAt)
+        assertTrue(b.notes().all { it.deletedAt != null })
+
+        a.repository.emptyTrash()
+        a.synced()
+        b.synced()
+        assertTrue(b.notes().isEmpty())
+        assertTrue(b.folders().isEmpty())
+        assertTrue(drive.noteFiles().isEmpty())
+    }
+
+    @Test
+    fun twoNotesWithTheSameTitleStayTwoNotes() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "Idea", "first")
+        a.note(folder, "Idea", "second")
+        a.synced()
+        b.synced()
+        assertEquals(2, drive.noteFiles().count { it.name == "Idea.md" })
+        assertEquals(listOf("first", "second"), b.notes().map { it.content }.sorted())
+
+        b.edit(b.notes().single { it.content == "second" }.id, "second, edited")
+        b.synced()
+        a.synced()
+        assertEquals(listOf("first", "second, edited"), a.notes().map { it.content }.sorted())
+    }
+
+    @Test
+    fun aTitleWithASlashAndAccentsIsTheFileNameAndComesBack() = runBlocking {
+        val title = "Été / hiver : « ça » ?"
+        val folder = a.folder("Dossier é/è")
+        a.note(folder, title, "Noël")
+        a.synced()
+        assertEquals("$title.md", drive.noteFiles().single().name)
+        b.synced()
+        assertEquals(title, b.notes().single().title)
+        assertEquals("Dossier é/è", b.folders().single().name)
+
+        // The owner renames the file on Drive's site
+        drive.renameByHand(drive.noteFiles().single(), "Hiver.md")
+        a.synced()
+        assertEquals("Hiver", a.notes().single().title)
+    }
+
+    @Test
+    fun anEmptyNoteGoesAcrossEmpty() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "", "")
+        a.synced()
+        assertEquals(".md", drive.noteFiles().single().name)
+        b.synced()
+        val onB = b.notes().single()
+        assertEquals("", onB.title)
+        assertEquals("", onB.content)
+    }
+
+    @Test
+    fun threeHundredNotesGoInOneSyncAndASecondSyncSendsNothing() = runBlocking {
+        drive.maxPageSize = 100 // so the listing takes pages
+        val folder = a.folder("Many")
+        repeat(300) { a.note(folder, "Note $it", "text $it\n".repeat(it % 7)) }
+        a.synced()
+        assertEquals(300, drive.noteFiles().size)
+        b.synced()
+        assertEquals((0 until 300).map { "text $it\n".repeat(it % 7) }.sorted(), b.notes().map { it.content }.sorted())
+
+        drive.requests.clear()
+        a.synced()
+        assertTrue(drive.requests.all { it.startsWith("GET") }, drive.requests.toString())
+    }
+
+    // ---- THE OPEN NOTE ----
+
+    @Test
+    fun aChangeDownloadedIntoTheOpenNoteIsOneStepOfAnnuler() = runBlocking {
+        val (onA, onB) = aSyncedNote(content = "before")
+        b.session.openNote(onB)
+
+        a.edit(onA, "after, from A")
+        a.synced()
+        b.synced()
+        assertEquals("after, from A", b.session.editorStateFlow.value.textFieldValue.text)
+        assertEquals("after, from A", b.note("Plan").content)
+
+        b.session.undo(b.session.editorStateFlow.value.bufferId)
+        assertEquals("before", b.session.editorStateFlow.value.textFieldValue.text)
+    }
+
+    @Test
+    fun keysTypedInTheOpenNoteAreNeverOverwrittenByADownload() = runBlocking {
+        val (onA, onB) = aSyncedNote(content = "before")
+        b.session.openNote(onB)
+        val bufferId = b.session.editorStateFlow.value.bufferId
+        // Typed, not saved yet: autosave waits a minute here
+        b.session.edit(bufferId) { TextFieldValue("typed on B", TextRange(10)) }
+
+        a.edit(onA, "from A")
+        a.synced()
+        b.synced()
+        assertEquals("typed on B", b.session.editorStateFlow.value.textFieldValue.text)
+        assertEquals("typed on B", b.note("Plan").content)
+        assertEquals("from A", drive.noteFile("Plan").content)
+        assertEquals(1, b.conflicts().size)
+    }
+
+    @Test
+    fun aNoteTrashedOnDriveLeavesTheEditorWhenItIsOpen() = runBlocking {
+        val folder = a.folder("Work")
+        val first = a.note(folder, "First", "1")
+        a.note(folder, "Second", "2")
+        a.synced()
+        b.synced()
+        b.session.openNote(b.note("First").id)
+
+        a.repository.deleteNote(first)
+        a.synced()
+        b.synced()
+        assertNotNull(b.note("First").deletedAt)
+        assertEquals(b.note("Second").id, b.session.editorStateFlow.value.noteId)
+    }
+
+    // ---- CONFLICTS ----
+
+    // Both devices edit before a sync; A syncs first
+    private suspend fun aConflictOnB(textOnA: String = "one\nA\nthree", textOnB: String = "one\nB\nthree"): Pair<Long, Long> {
+        val (onA, onB) = aSyncedNote()
+        a.edit(onA, textOnA)
+        Thread.sleep(5)
+        b.edit(onB, textOnB)
+        a.synced()
+        b.synced()
+        return onA to onB
+    }
+
+    @Test
+    fun bothSidesEditedIsAConflictThatWritesNothingOnEitherSide() = runBlocking {
+        aConflictOnB()
+        assertEquals("one\nB\nthree", b.note("Plan").content)
+        assertEquals("one\nA\nthree", drive.noteFile("Plan").content)
+
+        val conflict = b.conflicts().single()
+        assertEquals("one\nB\nthree", conflict.thisDevice.text)
+        assertEquals("one\nA\nthree", conflict.drive.text)
+        assertEquals(b.note("Plan").id, conflict.noteId)
+        assertNotNull(conflict.drive.changedAt)
+
+        // The note stays out of the sync, both sides as they are
+        b.edit(b.note("Plan").id, "one\nB again\nthree")
+        b.synced()
+        a.synced()
+        assertEquals("one\nA\nthree", drive.noteFile("Plan").content)
+        assertEquals("one\nA\nthree", a.note("Plan").content)
+    }
+
+    @Test
+    fun aConflictIsKeptAcrossARestart() = runBlocking {
+        val path = File(directory, "b.db").path
+        val c = device(Room.databaseBuilder<NoteeDatabase>(name = path).buildNoteeDatabase())
+        val (onA, _) = aSyncedNote()
+        c.synced()
+        a.edit(onA, "from A")
+        c.edit(c.note("Plan").id, "from C")
+        a.synced()
+        c.synced()
+        assertEquals(1, c.conflicts().size)
+        c.close()
+        devices.remove(c)
+
+        val restarted = device(Room.databaseBuilder<NoteeDatabase>(name = path).buildNoteeDatabase())
+        val conflict = restarted.conflicts().single()
+        assertEquals("from C", conflict.thisDevice.text)
+        assertEquals("from A", conflict.drive.text)
+        restarted.synced()
+        assertEquals("from C", restarted.note("Plan").content)
+        assertEquals("from A", drive.noteFile("Plan").content)
+    }
+
+    @Test
+    fun keepingThisDevicesSendsItWhole() = runBlocking {
+        aConflictOnB()
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.ThisDevice)
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals("one\nB\nthree", drive.noteFile("Plan").content)
+        a.synced()
+        assertEquals("one\nB\nthree", a.note("Plan").content)
+    }
+
+    @Test
+    fun keepingTheMostRecentKeepsTheSideEditedLast() = runBlocking {
+        // B edited after A, so B's is the most recent
+        aConflictOnB()
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.MostRecent)
+        assertEquals("one\nB\nthree", drive.noteFile("Plan").content)
+        assertEquals("one\nB\nthree", b.note("Plan").content)
+    }
+
+    @Test
+    fun keepingTheMostRecentTakesDrivesWhenItIsLater() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        b.edit(onB, "older, on B")
+        Thread.sleep(5)
+        a.edit(onA, "newer, on A")
+        a.synced()
+        b.synced()
+        b.session.openNote(onB)
+
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.MostRecent)
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals("newer, on A", b.note("Plan").content)
+        assertEquals("newer, on A", b.session.editorStateFlow.value.textFieldValue.text)
+        assertEquals("newer, on A", drive.noteFile("Plan").content)
+    }
+
+    @Test
+    fun mergingByHandWritesBothPartsBetweenMarkersAndSyncsOnceTheyAreGone() = runBlocking {
+        val (_, onB) = aConflictOnB()
+        b.session.openNote(onB)
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.MergeByHand)
+
+        val merged = "one\n$MARKER_THIS_DEVICE\nB\n$MARKER_BETWEEN\nA\n$MARKER_DRIVE\nthree"
+        assertEquals(merged, b.session.editorStateFlow.value.textFieldValue.text)
+        assertEquals(merged, b.note("Plan").content)
+        assertTrue(b.conflicts().single().mergingByHand)
+        // Nothing goes while a marker is left
+        b.synced()
+        assertEquals("one\nA\nthree", drive.noteFile("Plan").content)
+
+        // One step of Annuler takes it back, and Rétablir brings it again
+        val bufferId = b.session.editorStateFlow.value.bufferId
+        b.session.undo(bufferId)
+        assertEquals("one\nB\nthree", b.session.editorStateFlow.value.textFieldValue.text)
+        b.session.redo(bufferId)
+
+        b.session.edit(bufferId) { TextFieldValue("one\nA and B\nthree") }
+        b.synced()
+        assertTrue(b.conflicts().isEmpty())
+        assertEquals("one\nA and B\nthree", drive.noteFile("Plan").content)
+        a.synced()
+        assertEquals("one\nA and B\nthree", a.note("Plan").content)
+    }
+
+    @Test
+    fun aDriveEditMadeDuringAMergeByHandIsANewConflict() = runBlocking {
+        val (onA, onB) = aConflictOnB()
+        b.sync.resolve(b.conflicts().single(), ConflictChoice.MergeByHand)
+        a.edit(onA, "A once more")
+        a.synced()
+        b.edit(onB, "settled on B")
+        b.synced()
+        val conflict = b.conflicts().single()
+        assertFalse(conflict.mergingByHand)
+        assertEquals("A once more", conflict.drive.text)
+        assertEquals("A once more", drive.noteFile("Plan").content)
+    }
+
+    @Test
+    fun aNoteTrashedOnOneSideAndEditedOnTheOtherIsAConflictNotADeletion() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        a.repository.deleteNote(onA)
+        b.edit(onB, "edited on B")
+        a.synced()
+        b.synced()
+        assertNull(b.note("Plan").deletedAt)
+        assertEquals("edited on B", b.note("Plan").content)
+        val conflict = b.conflicts().single()
+        assertTrue(conflict.drive.inCorbeille)
+        assertFalse(conflict.thisDevice.inCorbeille)
+
+        b.sync.resolve(conflict, ConflictChoice.ThisDevice)
+        a.synced()
+        assertNull(a.note("Plan").deletedAt)
+        assertEquals("edited on B", a.note("Plan").content)
+    }
+
+    @Test
+    fun anEditHereAgainstADeletionForGoodThereKeepsTheNote() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        a.repository.deleteNote(onA)
+        a.repository.deleteNoteForever(onA)
+        b.edit(onB, "edited on B")
+        a.synced()
+        assertTrue(drive.noteFiles().isEmpty())
+        b.synced()
+        assertEquals("edited on B", b.note("Plan").content)
+        val conflict = b.conflicts().single()
+        assertTrue(conflict.driveDeletedForGood)
+
+        b.sync.resolve(conflict, ConflictChoice.ThisDevice)
+        assertEquals("edited on B", drive.noteFiles().single().content)
+        a.synced()
+        assertEquals("edited on B", a.note("Plan").content)
+    }
+
+    @Test
+    fun anEditOnDriveAgainstADeletionForGoodHereBringsTheNoteBack() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        b.repository.deleteNote(onB)
+        b.repository.deleteNoteForever(onB)
+        a.edit(onA, "edited on A")
+        a.synced()
+        b.synced()
+        assertEquals("edited on A", b.note("Plan").content)
+        assertEquals(1, drive.noteFiles().size)
+    }
+
+    // ---- THE NETWORK AND THE SIGN-IN ----
+
+    @Test
+    fun offlineIsNotAnErrorAndTheNextSyncSendsWhatWaited() = runBlocking {
+        val (onA, _) = aSyncedNote()
+        a.edit(onA, "written offline")
+        drive.offline = true
+        assertEquals(DriveSyncState.Offline, a.syncNow())
+        assertEquals("written offline", a.note("Plan").content)
+
+        drive.offline = false
+        a.synced()
+        b.synced()
+        assertEquals("written offline", b.note("Plan").content)
+    }
+
+    // Every place a first sync and a sync of edits can be cut, the answer lost or not: the next
+    // sync finishes the work, with no note twice and none lost
+    @Test
+    fun aSyncCutAnywhereIsFinishedByTheNext() = runBlocking {
+        for (loseAnswers in listOf(false, true)) {
+            for (cut in 0 until 40) {
+                val drive = FakeDrive()
+                SyncDevice(drive).use { a ->
+                    SyncDevice(drive).use { b ->
+                        val work = a.folder("Work")
+                        val notes = (1..4).map { a.note(work, "Note $it", "text $it") }
+                        a.repository.deleteNote(notes[3])
+                        drive.requestsBeforeCut = cut
+                        drive.loseAnswers = loseAnswers
+                        a.syncNow()
+                        drive.offline = false
+                        drive.requestsBeforeCut = null
+                        a.synced()
+                        b.synced()
+
+                        a.edit(notes[0], "edited")
+                        a.repository.renameNote(notes[1], "Renamed")
+                        a.repository.deleteNote(notes[2])
+                        a.repository.restoreNote(notes[3])
+                        drive.requestsBeforeCut = cut
+                        a.syncNow()
+                        drive.offline = false
+                        drive.requestsBeforeCut = null
+                        a.synced()
+                        b.synced()
+
+                        val context = "cut $cut, answers lost $loseAnswers"
+                        assertEquals(4, drive.noteFiles().size, context)
+                        assertEquals(1, drive.files.values.count { it.name == "Work" }, context)
+                        assertEquals(
+                            listOf("Note 1" to "edited", "Note 4" to "text 4", "Renamed" to "text 2"),
+                            b.liveNotes().map { it.title to it.content }.sortedBy { it.first },
+                            context,
+                        )
+                        assertEquals(listOf("Note 3"), b.notes().filter { it.deletedAt != null }.map { it.title }, context)
+                        assertTrue(a.conflicts().isEmpty() && b.conflicts().isEmpty(), context)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun a401GetsOneFreshTokenAndTheSyncGoesOn() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "Plan", "text")
+        drive.validTokens.clear()
+        drive.validTokens += "token-2"
+        a.auth.freshToken = "token-2"
+        a.synced()
+        assertEquals(1, a.auth.refreshes)
+        assertEquals(1, drive.noteFiles().size)
+    }
+
+    @Test
+    fun aFreshTokenRefusedTooMeansReconnect() = runBlocking {
+        drive.validTokens.clear()
+        assertEquals(DriveSyncState.Error(DriveSyncError.MustReconnect), a.syncNow())
+        assertEquals(1, a.auth.refreshes)
+    }
+
+    @Test
+    fun anAccountThatMustReconnectSyncsNothingUntilItIsBack() = runBlocking {
+        val folder = a.folder("Work")
+        a.note(folder, "Plan", "text")
+        a.auth.accountState.value = DriveAccount.MustReconnect("owner@example.com")
+        assertEquals(DriveSyncState.Error(DriveSyncError.MustReconnect), a.syncNow())
+        assertTrue(drive.requests.isEmpty())
+
+        a.auth.accountState.value = DriveAccount.SignedOut
+        assertEquals(DriveSyncState.Off, a.syncNow())
+
+        a.auth.signIn()
+        a.synced()
+        assertEquals(1, drive.noteFiles().size)
+    }
+
+    @Test
+    fun aNoteelusFolderDeletedOnDriveStartsOverWithoutDeletingANote() = runBlocking {
+        aSyncedNote()
+        drive.deleteForGoodByHand(drive.root()!!)
+        a.synced()
+        assertEquals(listOf("Plan"), a.liveNotes().map { it.title })
+        assertEquals(1, drive.noteFiles().size)
+        b.synced()
+        assertEquals(listOf("Plan"), b.liveNotes().map { it.title })
+        assertEquals(1, drive.noteFiles().size)
+        assertTrue(b.conflicts().isEmpty())
+    }
+
+    @Test
+    fun aDriveThatIsNotSetUpIsOffAndCallsNothing() = runBlocking {
+        val auth = UnavailableDriveAuth()
+        val requests = mutableListOf<String>()
+        val engine = io.ktor.client.engine.mock.MockEngine { requests += it.url.toString(); error("no call") }
+        val sync = DriveSyncService(auth, DriveClient(driveHttpClient(engine), auth), a.dao, a.session, kotlinx.coroutines.GlobalScope)
+        sync.syncNow()
+        assertIs<DriveSyncState.Off>(sync.state.value)
+        assertTrue(requests.isEmpty())
+    }
+}

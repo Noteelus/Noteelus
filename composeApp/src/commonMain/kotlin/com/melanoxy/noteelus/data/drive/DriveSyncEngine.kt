@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 const val DRIVE_ROOT_NAME = "Noteelus"
 const val NOTE_FILE_EXTENSION = ".md" // as Tout exporter names them
@@ -18,6 +19,10 @@ const val NOTE_FILE_EXTENSION = ".md" // as Tout exporter names them
 // takes it for a folder in the Corbeille
 private const val FOLDER_DELETED = "deleted"
 private const val FOLDER_GONE = "gone"
+
+// When the note was last edited, by the device that sent it: Drive's own time is when it was sent,
+// and « keep the most recent » is about the edits
+private const val NOTE_EDITED_AT = "editedAt"
 
 // A note on one side, what sync compares with its sync row
 internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean) {
@@ -74,6 +79,9 @@ private fun NoteSyncEntity.state() = NoteState(title, content, folderUuid, delet
 
 private val DriveFile.uuid: String? get() = appProperties[DRIVE_UUID]
 
+private val DriveFile.editedAt: Long
+    get() = appProperties[NOTE_EDITED_AT]?.toLongOrNull() ?: modifiedTime.toEpochMilliseconds()
+
 private val DriveFile.folderState get() = FolderState(name, trashed || appProperties[FOLDER_DELETED] == "1")
 
 // What sync can see of Drive in one listing: the folders of the « Noteelus » folder and the notes
@@ -128,7 +136,7 @@ internal class DriveSyncEngine(
         )
         val createdFolders = syncFolders(rootId, tree)
         val deletedOnDrive = syncNotes(tree, tree.folders.mapValues { it.value.id } + createdFolders)
-        finishFolders(tree, deletedOnDrive)
+        finishFolders(tree, createdFolders.keys, deletedOnDrive)
     }
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
@@ -206,10 +214,11 @@ internal class DriveSyncEngine(
     }
 
     // Folders deleted for good on one side, once their notes are settled. Never a folder that still
-    // holds a note somewhere: it comes back instead, with its notes
-    private suspend fun finishFolders(tree: DriveTree, deletedOnDrive: Set<String>) {
+    // holds a note somewhere: it comes back instead, with its notes. One made in this sync is not in
+    // the listing, read before it was
+    private suspend fun finishFolders(tree: DriveTree, created: Set<String>, deletedOnDrive: Set<String>) {
         val locals = dao.allFolders().associateBy { it.uuid }
-        for (base in dao.folderSyncRows()) {
+        for (base in dao.folderSyncRows().filter { it.uuid !in created }) {
             val local = locals[base.uuid]
             val remote = tree.folders[base.uuid]
             when {
@@ -267,7 +276,7 @@ internal class DriveSyncEngine(
                     val driveState = driveState(remote, drive.download(remote.id))
                     when {
                         driveState == localState -> saveRow(uuid, remote, driveState)
-                        driveState.content == localState.content -> push(uuid, localState, remote, driveState)
+                        driveState.content == localState.content -> push(uuid, localState, remote, driveState, local.updatedInstant)
                         else -> setAside(uuid, local, remote, driveState)
                     }
                 }
@@ -286,7 +295,15 @@ internal class DriveSyncEngine(
                 }
             }
             // Deleted for good on Drive
-            remote == null -> if (local.state() == base.state()) dropLocal(local) else setAsideGone(uuid, local, base)
+            remote == null -> when {
+                // In the Corbeille since Drive deleted it: it goes to Drive again only once restored or edited
+                base.fileId.isEmpty() -> if (local.state() != base.state()) {
+                    dao.deleteNoteSyncRow(uuid)
+                    createNote(local)
+                }
+                local.state() == base.state() -> dropLocal(local)
+                else -> setAsideGone(uuid, local, base)
+            }
             else -> {
                 val baseState = base.state()
                 val localState = local.state()
@@ -304,8 +321,9 @@ internal class DriveSyncEngine(
                     setAside(uuid, local, remote, driveState)
                     return
                 }
-                if (merged != localState && !pull(local, merged)) return
-                if (merged != driveState) push(uuid, merged, remote, driveState) else saveRow(uuid, remote, merged)
+                val editedAt = if (driveChanged) maxOf(local.updatedInstant, remote.editedAt) else local.updatedInstant
+                if (merged != localState && !pull(local, merged, editedAt)) return
+                if (merged != driveState) push(uuid, merged, remote, driveState, editedAt) else saveRow(uuid, remote, merged)
             }
         }
     }
@@ -320,10 +338,11 @@ internal class DriveSyncEngine(
     private suspend fun Pass.createNote(local: SyncedNoteRow) {
         val state = local.state()
         val parent = folderFileIds[state.folderUuid] ?: return // its folder is not on Drive yet
-        val file = drive.createFile(noteFileName(state.title), parent, mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to local.uuid), state.content)
+        val properties = mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to local.uuid, NOTE_EDITED_AT to local.updatedInstant.toString())
+        val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
         val created = state.copy(deleted = false)
         saveRow(local.uuid, file, created)
-        if (state.deleted) push(local.uuid, state, file, created)
+        if (state.deleted) push(local.uuid, state, file, created, local.updatedInstant)
     }
 
     private suspend fun Pass.importNote(uuid: String, remote: DriveFile) {
@@ -337,7 +356,7 @@ internal class DriveSyncEngine(
                 content = state.content,
                 uuid = uuid,
                 creationInstant = remote.createdTime,
-                updatedInstant = remote.modifiedTime,
+                updatedInstant = Instant.fromEpochMilliseconds(remote.editedAt),
                 deletedAt = if (state.deleted) remote.modifiedTime else null,
                 position = dao.nextNotePosition(folderId),
             )
@@ -345,7 +364,7 @@ internal class DriveSyncEngine(
         saveRow(uuid, remote, state)
     }
 
-    private suspend fun Pass.push(uuid: String, target: NoteState, remote: DriveFile, driveState: NoteState) {
+    private suspend fun Pass.push(uuid: String, target: NoteState, remote: DriveFile, driveState: NoteState, editedAt: Long) {
         val parent = folderFileIds[target.folderUuid] ?: return
         val moved = target.folderUuid != driveState.folderUuid
         val file = drive.update(
@@ -355,19 +374,20 @@ internal class DriveSyncEngine(
             moveFrom = folderFileIds[driveState.folderUuid].takeIf { moved },
             moveTo = parent.takeIf { moved },
             content = target.content.takeIf { it != driveState.content },
+            appProperties = mapOf(NOTE_EDITED_AT to editedAt.toString()),
         )
         saveRow(uuid, file, target)
     }
 
     // Drive's side into the note, only over what sync read: an edit made since, even keys not saved
     // yet, writes nothing, and the next sync sees both changes
-    private suspend fun Pass.pull(read: SyncedNoteRow, target: NoteState): Boolean {
+    private suspend fun Pass.pull(read: SyncedNoteRow, target: NoteState, editedAt: Long): Boolean {
         val folderId = folderIds[target.folderUuid] ?: return false
-        return session.holdForDrive { writeNote(read, target, folderId) }
+        return session.holdForDrive { writeNote(read, target, folderId, editedAt) }
     }
 
     // Inside holdForDrive
-    private suspend fun writeNote(read: SyncedNoteRow, target: NoteState, folderId: Long): Boolean {
+    private suspend fun writeNote(read: SyncedNoteRow, target: NoteState, folderId: Long, editedAt: Long): Boolean {
         var content = read.content
         if (session.openNoteId == read.id) {
             if (target.deleted && read.deletedAt == null) {
@@ -377,10 +397,9 @@ internal class DriveSyncEngine(
                 content = target.content // saved by the session
             }
         }
-        val now = now()
-        val deletedAt = if (target.deleted) read.deletedAt ?: now else null
+        val deletedAt = if (target.deleted) read.deletedAt ?: now() else null
         val written = dao.updateNoteIfUnchanged(
-            read.id, target.title, target.content, folderId, deletedAt, now,
+            read.id, target.title, target.content, folderId, deletedAt, editedAt,
             read.title, content, read.folderId, read.deletedAt,
         ) == 1
         if (written && folderId != read.folderId) session.noteMoved(read.id, folderId)
@@ -388,19 +407,25 @@ internal class DriveSyncEngine(
     }
 
     // Deleted for good on Drive, unchanged here: a note of the Corbeille goes for good too, a live
-    // one only to the Corbeille. Its sync row goes, so it is sent to Drive again as a new file
+    // one only to the Corbeille, where the owner can still take it back. Its sync row then has no
+    // file, so that it is not sent to Drive again while it stays there
     private suspend fun dropLocal(local: SyncedNoteRow) {
-        val written = session.holdForDrive {
-            when {
-                local.deletedAt != null -> dao.deleteTrashedNoteIfUnchanged(local.id, local.title, local.content) == 1
-                session.openNoteId == local.id && !session.leaveOpenNote(local.id, local.content) -> false
-                else -> dao.updateNoteIfUnchanged(
-                    local.id, local.title, local.content, local.folderId, now(), now(),
-                    local.title, local.content, local.folderId, null,
-                ) == 1
-            }
+        if (local.deletedAt != null) {
+            val deleted = session.holdForDrive { dao.deleteTrashedNoteIfUnchanged(local.id, local.title, local.content) == 1 }
+            if (deleted) dao.deleteNoteSyncRow(local.uuid)
+            return
         }
-        if (written) dao.deleteNoteSyncRow(local.uuid)
+        val now = now()
+        val trashed = session.holdForDrive {
+            if (session.openNoteId == local.id && !session.leaveOpenNote(local.id, local.content)) return@holdForDrive false
+            dao.updateNoteIfUnchanged(
+                local.id, local.title, local.content, local.folderId, now, now,
+                local.title, local.content, local.folderId, null,
+            ) == 1
+        }
+        if (trashed) {
+            dao.upsertNoteSyncRow(NoteSyncEntity(local.uuid, "", "", local.title, local.content, local.folderUuid, deleted = true))
+        }
     }
 
     private suspend fun setAside(uuid: String, local: SyncedNoteRow, remote: DriveFile, driveState: NoteState) {
@@ -417,7 +442,7 @@ internal class DriveSyncEngine(
                 driveText = driveState.content,
                 driveFolderUuid = driveState.folderUuid,
                 driveDeleted = driveState.deleted,
-                driveMillis = remote.modifiedTime.toEpochMilliseconds(),
+                driveMillis = remote.editedAt,
             )
         )
     }
@@ -484,6 +509,8 @@ internal class DriveSyncEngine(
     private suspend fun keepDrive(conflict: DriveConflictEntity, local: SyncedNoteRow?) {
         if (local == null) {
             dao.deleteNoteSyncRow(conflict.noteUuid) // gone here: Drive's comes back as a new note
+        } else if (conflict.driveFileId == null) {
+            dropLocal(local) // Drive's side is a deletion for good
         } else {
             dao.upsertNoteSyncRow(
                 NoteSyncEntity(
