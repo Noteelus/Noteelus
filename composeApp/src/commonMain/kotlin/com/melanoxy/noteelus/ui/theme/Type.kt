@@ -8,6 +8,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
+import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.inter_bold
 import noteelus.composeapp.generated.resources.inter_light
@@ -80,7 +81,8 @@ fun EditorStyle(
     lineHeight = DefaultTextSize * 1.2 * lineSpacing,
     lineHeightStyle = LineHeightStyle(
         alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.None
-    )
+    ),
+    fontFeatureSettings = pdfFontFeatures(),
 )
 
 @Composable
@@ -89,5 +91,11 @@ fun NoteeStyle() = TextStyle(
     fontFamily =  NoteeFontFamily(),//FontFamily.Monospace,
     fontWeight = FontWeight.SemiBold,
     lineHeight = DefaultTextSize * 1.2,
-
+    fontFeatureSettings = pdfFontFeatures(),
 )
+
+// A PDF copies a character only from a glyph that stands for it alone: the glyphs Inter and
+// JetBrains Mono swap in by context or join into one, as the raised colon of 10:42 or the arrow
+// of ->, stand for none, and would be lost. The note a PDF draws keeps each character's own glyph
+@Composable
+private fun pdfFontFeatures(): String? = if (LocalDrawsPdf.current) "liga 0, clig 0, calt 0" else null
