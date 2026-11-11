@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -127,6 +128,38 @@ private fun Modifier.pointAt(at: Offset): Modifier = layout { measurable, constr
     }
 }
 
+// Material's menu, kept in the composition only while its popup is on the screen, fading in, open or
+// fading out, and started afresh at each opening. A menu closed before it had finished fading in
+// drops its popup at once, and its animation, cut short, leaves the menu set to open: kept, it would
+// show its popup again by itself at its next drawing, to fade it out, and the popup would take the
+// keys. Every menu of the app goes through this one, never through DropdownMenu itself
+@Composable
+fun NoteeDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    properties: PopupProperties = PopupProperties(focusable = true),
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var isPopupShown by remember { mutableStateOf(false) }
+    if (!expanded && !isPopupShown) return
+
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        properties = properties,
+        containerColor = containerColor,
+    ) {
+        DisposableEffect(Unit) {
+            isPopupShown = true
+            onDispose { isPopupShown = false }
+        }
+        content()
+    }
+}
+
 @Composable
 private fun NoteeMenuPopup(
     expanded: Boolean,
@@ -137,27 +170,14 @@ private fun NoteeMenuPopup(
 ) {
     var openSubMenu by remember { mutableStateOf<Int?>(null) }
 
-    // Whether the menu's popup is on the screen, fading in, open or fading out. Material's menu is
-    // only kept while it is, and starts afresh at each opening: a menu closed before it had finished
-    // fading in drops its popup at once, and its animation, cut short, leaves the menu set to open.
-    // Kept, it would show its popup again by itself at its next drawing, to fade it out, and the
-    // popup would take the keys
-    var isPopupShown by remember { mutableStateOf(false) }
-    if (!expanded && !isPopupShown) return
-
-    DropdownMenu(
+    NoteeDropdownMenu(
         expanded = expanded,
         onDismissRequest = {
             openSubMenu = null
             onDismissRequest()
         },
         properties = PopupProperties(focusable = isFocusable),
-        containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
-        DisposableEffect(Unit) {
-            isPopupShown = true
-            onDispose { isPopupShown = false }
-        }
         entries.forEachIndexed { index, entry ->
             when (entry) {
                 is NoteeMenuEntry.Action -> NoteeMenuItem(

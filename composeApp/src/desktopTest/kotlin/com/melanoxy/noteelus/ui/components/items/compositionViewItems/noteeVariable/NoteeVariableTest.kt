@@ -5,15 +5,20 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // The value a field is given comes from a parse of the note, which runs after each keystroke and
 // can be behind. What is typed in the field must never be lost to it
@@ -118,5 +123,49 @@ class NoteeVariableTest {
         assertFieldShows("")
         valueOfTheNote = "9"
         assertFieldShows("9")
+    }
+
+    private fun isText(label: String) = { node: SemanticsNode ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    // A choice taken at once, while its menu still fades in, closes the menu for good: the field,
+    // drawn again with the value the note now holds, does not show the menu again by itself
+    @Test
+    fun aChoiceMenuClosedWhileItFadesInStaysClosed() = runBlocking {
+        var value by mutableStateOf("marché")
+        val chosen = CopyOnWriteArrayList<String>()
+        val choiceScene = TestScene {
+            NoteeVariable(
+                uiState = NoteeVariableUiState(
+                    editType = "edit",
+                    inputType = "choice",
+                    onValueChange = { chosen += it },
+                    name = "magasin",
+                    label = AnnotatedString("Magasin"),
+                    value = value,
+                    options = listOf("marché", "supérette"),
+                )
+            )
+        }
+        // A few frames at the same time, with the real time a recomposition needs between them
+        fun frames() = repeat(5) { choiceScene.renderFrame(); Thread.sleep(20) }
+        try {
+            choiceScene.renderFrame()
+            val (x, y) = choiceScene.textFields.first().second
+            choiceScene.clickAt(x, y)
+            withTimeoutOrNull(3_000) { while (choiceScene.popupTexts.none { it.first == "supérette" }) delay(10) }
+            assertTrue(choiceScene.popupTexts.any { it.first == "supérette" }, "the menu did not open")
+            // The scene's clock stands still: the menu is closed before it has faded in
+            choiceScene.clickOn(isText("supérette"))
+            assertEquals(listOf("supérette"), chosen)
+            frames()
+            // The note holds the choice now, and the field is drawn again with it
+            SwingUtilities.invokeAndWait { value = "supérette" }
+            frames()
+            assertEquals(0, choiceScene.popupCount, "the menu came back by itself, it shows ${choiceScene.popupTexts.map { it.first }}")
+        } finally {
+            choiceScene.close()
+        }
     }
 }

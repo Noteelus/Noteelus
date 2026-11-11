@@ -3,7 +3,6 @@ package com.melanoxy.noteelus.ui.components.items.toolbar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.PopupProperties
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -30,7 +30,7 @@ fun ToolbarDropDownMenu(
 ) {
     var expandedSubmenuIndex by remember { mutableStateOf<Int?>(null) }
 
-    DropdownMenu(
+    NoteeDropdownMenu(
         expanded = isExpanded,
         onDismissRequest = { onExpandChange(false) },
         properties = PopupProperties(focusable = isFocusable),
@@ -73,7 +73,7 @@ fun ToolbarDropDownMenu(
                                 }
                             )
 
-                            DropdownMenu(
+                            NoteeDropdownMenu(
                                 expanded = expandedSubmenuIndex == index,
                                 onDismissRequest = { expandedSubmenuIndex = null },
                                 properties = PopupProperties(focusable = isFocusable),
