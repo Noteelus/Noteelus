@@ -63,6 +63,9 @@ import com.melanoxy.noteelus.notee.noteeColumnMoved
 import com.melanoxy.noteelus.notee.noteeColumnNamesOf
 import com.melanoxy.noteelus.notee.noteeFormulasReadingColumn
 import com.melanoxy.noteelus.notee.noteeFormulasReadingTable
+import com.melanoxy.noteelus.notee.noteeCellsCleared
+import com.melanoxy.noteelus.notee.noteeCellsFilledDown
+import com.melanoxy.noteelus.notee.noteeCellsPasted
 import com.melanoxy.noteelus.notee.noteeRowAdded
 import com.melanoxy.noteelus.notee.noteeRowAddedIndex
 import com.melanoxy.noteelus.notee.noteeRowDeleted
@@ -1178,12 +1181,18 @@ class CompositionViewModel(
                 is NoteeTableAction.DeleteColumn -> noteeColumnDeleted(table, action.column)
                 is NoteeTableAction.MoveColumn -> noteeColumnMoved(table, action.column, action.right)
                 is NoteeTableAction.AlignColumn -> noteeColumnAligned(table, action.column, action.alignment)
+                is NoteeTableAction.Paste -> noteeCellsPasted(table, action.row, action.column, action.cells)
+                is NoteeTableAction.FillDown -> noteeCellsFilledDown(table, action.rect)
+                is NoteeTableAction.Clear -> noteeCellsCleared(table, action.rect)
             }
             focus = when (action) {
                 is NoteeTableAction.InsertRow -> (if (action.below) action.row + 1 else action.row) to 0
                 is NoteeTableAction.DuplicateRow -> action.row + 1 to 0
                 NoteeTableAction.AddRow -> noteeRowAddedIndex(table)?.let { it to 0 }
                 is NoteeTableAction.InsertColumn -> NOTEE_HEADER_ROW to (if (action.right) action.column + 1 else action.column)
+                is NoteeTableAction.Paste -> action.row to action.column
+                is NoteeTableAction.FillDown -> action.rect.top to action.rect.left
+                is NoteeTableAction.Clear -> action.rect.top to action.rect.left
                 else -> null
             }
             edits?.takeIf { it.isNotEmpty() }
