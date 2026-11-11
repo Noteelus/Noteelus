@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
+import com.melanoxy.noteelus.data.lock.AppLock
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
@@ -83,7 +84,10 @@ fun main(args: Array<String>) {
         // The Mac's app menu gets « Réglages… » with Cmd+, as every Mac app does
         LaunchedEffect(Unit) {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
-                Desktop.getDesktop().setPreferencesHandler { koin.get<NoteeManager>().requestSettings() }
+                // Locked, Cmd+, does nothing: Réglages would open behind the lock and show once it lifts
+                Desktop.getDesktop().setPreferencesHandler {
+                    if (koin.getOrNull<AppLock>()?.state?.value?.isLocked != true) koin.get<NoteeManager>().requestSettings()
+                }
             }
         }
 
@@ -146,6 +150,7 @@ fun main(args: Array<String>) {
                                     onTogglePin = {
                                         scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
                                     },
+                                    onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },
                                 )
                                 if (isDark) {
                                     Text(

@@ -234,8 +234,10 @@ class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
         return token
     }
 
+    var signInEmail = "owner@example.com" // the account the next sign-in picks
+
     override suspend fun signIn() {
-        accountState.value = DriveAccount.SignedIn("owner@example.com")
+        accountState.value = DriveAccount.SignedIn(signInEmail)
     }
 
     override suspend fun signOut() {

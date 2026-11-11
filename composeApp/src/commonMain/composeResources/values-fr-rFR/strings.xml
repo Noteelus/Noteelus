@@ -353,6 +353,45 @@
     <plurals name="footer_characters"><item quantity="one">%1$d caractère</item><item quantity="other">%1$d caractères</item></plurals>
     <plurals name="footer_lines"><item quantity="one">%1$d ligne</item><item quantity="other">%1$d lignes</item></plurals>
     <string name="window_always_on_top">Garder au-dessus des autres fenêtres</string>
+    <string name="lock_padlock">Verrouiller Noteelus</string>
+    <string name="lock_title">Noteelus est verrouillé</string>
+    <string name="lock_password">Mot de passe</string>
+    <string name="lock_confirm_password">Confirmer le mot de passe</string>
+    <string name="lock_set_password">Définir le mot de passe</string>
+    <string name="lock_set_password_title">Un mot de passe pour Noteelus</string>
+    <string name="lock_set_password_text">Il est demandé pour rouvrir l'app une fois que le cadenas l'a verrouillée.</string>
+    <string name="lock_passwords_differ">Les deux mots de passe ne sont pas les mêmes.</string>
+    <string name="lock_no_account_warning">Sans compte Google connecté, un mot de passe oublié ne peut pas être réinitialisé.</string>
+    <string name="lock_account_reset_note">Oublié, il se réinitialise en se reconnectant avec %1$s.</string>
+    <string name="lock_could_not_save">Le mot de passe n'a pas pu être gardé sur cet appareil.</string>
+    <string name="lock_unlock">Déverrouiller</string>
+    <string name="lock_forgot">Mot de passe oublié ?</string>
+    <string name="lock_wrong_password">Mot de passe incorrect.</string>
+    <string name="lock_wait">Mot de passe incorrect. Réessayez dans %1$s s.</string>
+    <string name="lock_forgot_title">Mot de passe oublié</string>
+    <string name="lock_forgot_text">Déconnectez-vous de Google, puis reconnectez-vous avec %1$s : le mot de passe est effacé et vous en choisissez un nouveau. Vos notes restent sur cet appareil.</string>
+    <string name="lock_sign_out">Se déconnecter</string>
+    <string name="lock_reset_sign_in_text">Reconnectez-vous avec %1$s pour choisir un nouveau mot de passe.</string>
+    <string name="lock_reset_sign_in">Se connecter avec Google</string>
+    <string name="lock_other_account">%1$s n'est pas le compte de ce verrouillage : il a été déconnecté.</string>
+    <string name="settings_section_lock">Verrouillage</string>
+    <string name="lock_settings_password">Mot de passe</string>
+    <string name="lock_settings_no_password">Aucun pour l'instant : le cadenas en demande un</string>
+    <string name="lock_settings_set">Définir…</string>
+    <string name="lock_settings_change">Changer…</string>
+    <string name="lock_settings_remove">Retirer le verrouillage…</string>
+    <string name="lock_settings_at_launch">Verrouiller au lancement</string>
+    <string name="lock_settings_away">Verrouiller après une absence</string>
+    <string name="lock_settings_away_never">Jamais</string>
+    <string name="lock_settings_away_minutes">%1$s min</string>
+    <string name="lock_settings_away_hour">1 h</string>
+    <string name="lock_settings_privacy">Un verrou de confidentialité, pas un chiffrement : les fichiers des notes sur le disque et sur Drive restent lisibles hors de l'app.</string>
+    <string name="lock_settings_unavailable">Cet appareil n'a pas de trousseau pour garder un mot de passe : l'app ne peut pas être verrouillée.</string>
+    <string name="lock_change_title">Changer le mot de passe</string>
+    <string name="lock_current_password">Mot de passe actuel</string>
+    <string name="lock_new_password">Nouveau mot de passe</string>
+    <string name="lock_remove_title">Retirer le verrouillage</string>
+    <string name="lock_remove_text">L'app s'ouvrira sans mot de passe, et le cadenas en demandera un nouveau.</string>
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
     <string name="settings_editor_font">Police de l'éditeur</string>

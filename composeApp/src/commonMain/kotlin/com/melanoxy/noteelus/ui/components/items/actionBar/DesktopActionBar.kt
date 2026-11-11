@@ -52,6 +52,13 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.lock_padlock
+import org.koin.compose.currentKoinScope
 
 @Composable
 fun DesktopActionBar(
@@ -60,6 +67,7 @@ fun DesktopActionBar(
 ) {
 
     var isToggled by remember { mutableStateOf(false) }
+    val isMac = getPlatform().platformOs == PlatformOs.MAC
 
     // Réglages open the panel on themselves, from the gear or from Cmd+,
     val isSettingsOpen by actionBarUiState.isSettingsOpenStateFlow.collectAsState()
@@ -159,16 +167,37 @@ fun DesktopActionBar(
                 )
 
                 if (isToggled) {
-                    AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                        iconColor = MaterialTheme.colorScheme.outline,
-                        animationType = AnimationType.HOVER,
-                        withReverseAnimation = false,
-                        modifier = Modifier.size(IconSize),
-                        // The gear goes from the explorer to Réglages and back, the panel staying open
-                        onClick = {
-                            if (isSettingsOpen) actionBarUiState.onCloseSettings()
-                            else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                        })
+                    val gear = @Composable {
+                        AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
+                            iconColor = MaterialTheme.colorScheme.outline,
+                            animationType = AnimationType.HOVER,
+                            withReverseAnimation = false,
+                            modifier = Modifier.size(IconSize),
+                            // The gear goes from the explorer to Réglages and back, the panel staying open
+                            onClick = {
+                                if (isSettingsOpen) actionBarUiState.onCloseSettings()
+                                else actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                            })
+                    }
+                    // Windows and Linux have no title band of the app's own: the padlock sits beside
+                    // the gear there. The Mac has it beside the pin
+                    val appLock = currentKoinScope().getOrNull<AppLock>()
+                    if (!isMac && appLock != null && appLock.canLock) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MediumPadding)) {
+                            NoteeTooltip(labelResourceId = Res.string.lock_padlock, isWithCaret = false) {
+                                HoverAccentIcon(
+                                    modifier = Modifier.size(SmallIconSize),
+                                    imageVector = ActionbarIconPack.Lock,
+                                    tint = MaterialTheme.colorScheme.outline,
+                                    accentColor = Notee.colors.accent,
+                                    onClick = appLock::onPadlock,
+                                )
+                            }
+                            gear()
+                        }
+                    } else {
+                        gear()
+                    }
                 }
             }
 

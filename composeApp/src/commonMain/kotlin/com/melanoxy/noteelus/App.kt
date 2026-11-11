@@ -19,6 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
+import com.melanoxy.noteelus.ui.components.items.lock.SetPasswordDialog
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictHost
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
@@ -68,6 +73,8 @@ fun App(
         val noteRepository = currentKoinScope().get<NoteRepository>()
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
         val driveSync = currentKoinScope().get<DriveSync>()
+        // Absent from a test's graph that does not need it: the app is then never locked
+        val appLock = currentKoinScope().getOrNull<AppLock>()
 
 
         LaunchedEffect(Unit) {
@@ -104,6 +111,13 @@ fun App(
         LaunchedEffect(driveSync) { driveSync.start() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coroutineScope.launch { driveSync.syncNow() } }
 
+        // The lock: the time away counts from when the window lost the focus or the app went to
+        // the background. Sync above goes on while locked; what the owner typed is saved at once
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { appLock?.wentAway() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appLock?.cameBack() }
+        val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
+        LaunchedEffect(lockState.isLocked) { if (lockState.isLocked) flushOpenNote() }
+
         ObserveAsEvents(
             flow = noteeManager.eventFlow, snackbarHostState
         ) { noteeEvent ->
@@ -130,6 +144,11 @@ fun App(
             noteeManager.setSnackbarHostState(snackbarHostState)
 
             val driveConflictQueue = remember { DriveConflictQueue() }
+            // Locked, the window shows the lock screen alone: the screens, the dialogs and the
+            // conflicts, which hold the notes' text, are not composed at all
+            if (appLock != null && lockState.isLocked) {
+                LockScreen(appLock, Modifier.safeDrawingPadding())
+            } else {
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,
@@ -191,6 +210,9 @@ fun App(
 
             }
             } // ProvideDriveConflictQueue
+            } // the lock
+
+            if (appLock != null && lockState.isAskingForPassword && !lockState.isLocked) SetPasswordDialog(appLock)
 
         }
         } // AppLanguageEnvironment

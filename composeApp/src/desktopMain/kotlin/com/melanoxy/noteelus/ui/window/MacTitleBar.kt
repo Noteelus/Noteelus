@@ -23,6 +23,8 @@ import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import noteelus.composeapp.generated.resources.lock_padlock
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
@@ -50,6 +52,7 @@ fun MacTitleBar(
     isAlwaysOnTop: Boolean,
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
+    onLock: (() -> Unit)? = null, // null where the app cannot be locked
 ) {
     Row(
         modifier = modifier.fillMaxWidth().height(MacTitleBarHeight)
@@ -57,8 +60,28 @@ fun MacTitleBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.weight(1f))
+        if (onLock != null) {
+            TitleBarPadlock(onLock)
+            Spacer(Modifier.width(10.dp))
+        }
         TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
         Spacer(Modifier.width(10.dp))
+    }
+}
+
+// The padlock beside the pin, in its grey and size: locks the app at once
+@Composable
+fun TitleBarPadlock(onLock: () -> Unit) {
+    val label = stringResource(Res.string.lock_padlock)
+    NoteeTooltip(labelResourceId = Res.string.lock_padlock) {
+        Icon(
+            imageVector = ActionbarIconPack.Lock,
+            contentDescription = label,
+            tint = Notee.colors.icon.copy(alpha = 0.45f),
+            modifier = Modifier.size(16.dp)
+                .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
+                .clickable { onLock() }
+        )
     }
 }
 

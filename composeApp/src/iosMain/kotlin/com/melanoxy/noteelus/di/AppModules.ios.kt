@@ -24,6 +24,8 @@ import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -38,4 +40,5 @@ actual fun platformModule() = module {
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
     single<DriveAuth> { UnavailableDriveAuth() }
     single { DriveClient(driveHttpClient(Darwin), get()) }
+    single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
 }

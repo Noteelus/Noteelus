@@ -67,7 +67,9 @@ fun NoteeDialogBox(
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
-    additionalContent: (@Composable () -> Unit)?
+    additionalContent: (@Composable () -> Unit)?,
+    // Off while what the dialog asks for is not filled in yet, as two passwords that differ
+    isConfirmEnabled: Boolean = true,
 ) {
 
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
@@ -183,6 +185,7 @@ fun NoteeDialogBox(
                     // Confirm Button
                     Button(
                         onClick = { onConfirmation() },
+                        enabled = isConfirmEnabled,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(CornerShapeInSize)
                     ) {
