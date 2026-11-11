@@ -156,7 +156,7 @@ fun main(args: Array<String>) {
                                     beforePin = {
                                         // The band is outside the app's screen: it asks the same queue of conflicts
                                         ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
-                                            DriveWarning(modifier = Modifier.padding(end = 10.dp))
+                                            DriveWarning(modifier = Modifier.padding(end = 2.dp))
                                         }
                                     },
                                     onLock = koin.getOrNull<AppLock>()?.takeIf { it.canLock }?.let { lock -> lock::onPadlock },

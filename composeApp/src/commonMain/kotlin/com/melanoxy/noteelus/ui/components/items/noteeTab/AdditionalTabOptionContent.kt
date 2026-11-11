@@ -19,6 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.tab_bar_to_advanced
+import noteelus.composeapp.generated.resources.tab_bar_to_minimal
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
@@ -77,18 +81,25 @@ fun AdditionalTabOptionContent(
 
         if(platformIsDesktop()){
 
-            AnimatedIcon(
-                animatedIconAnimation = AnimatedIconAnimation.MAXIMIZE_MINIMIZE,
-                iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                animationType = AnimationType.CLICK,
-                withReverseAnimation = true,
-                active = isMinimal,
-                modifier = Modifier.size(IconSize),
-                onClick = {
-                    iconIsClicked = !iconIsClicked
-                    onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
-                }
-            )
+            // The bars' icon button around the animation, which takes the click itself
+            NoteeIconButtonBox(
+                onClick = null,
+                size = DefaultBarSize,
+                tooltip = if (isMinimal) Res.string.tab_bar_to_advanced else Res.string.tab_bar_to_minimal,
+            ) {
+                AnimatedIcon(
+                    animatedIconAnimation = AnimatedIconAnimation.MAXIMIZE_MINIMIZE,
+                    iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    animationType = AnimationType.CLICK,
+                    withReverseAnimation = true,
+                    active = isMinimal,
+                    modifier = Modifier.size(IconSize),
+                    onClick = {
+                        iconIsClicked = !iconIsClicked
+                        onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
+                    }
+                )
+            }
 
         } else { // mobile
 
