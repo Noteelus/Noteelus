@@ -237,7 +237,7 @@ class VideoPaneTest {
     // ---- IN AN EXPORT ----
 
     // The image of the note draws the first picture with its play mark and its caption, once the
-    // picture is read, however long that takes
+    // picture is read, however long that takes; the PDF draws it too
     @Test
     fun theExportDrawsTheFirstPictureWithAPlayMarkAndItsCaption(): Unit = runBlocking {
         app.videoPlayer.posterMillis = 1_500
@@ -255,6 +255,11 @@ class VideoPaneTest {
             assertFalse(isNear(image.getRGB((first.left + first.right) / 2, (first.top + first.bottom) / 2), FIRST))
             val caption = (first.bottom until first.bottom + 40).sumOf { y -> (32 until 400).count { x -> isInk(image.getRGB(x, y)) } }
             assertTrue(caption > 20, "the caption under it")
+
+            val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+            val pdf = checkNotNull(capture.pdf) { "the PDF fell back to pictures of its pages" }
+            val text = String(pdf, Charsets.ISO_8859_1)
+            assertTrue("/Subtype /Image" in text && "/Subtype /Type3" in text, "the PDF draws the first picture, and its text as text")
         }
     }
 

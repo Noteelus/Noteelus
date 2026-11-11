@@ -29,14 +29,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ImageInfo
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 // How long a video may take to open, and its first picture to show
@@ -61,6 +64,8 @@ class JavaFxVideoPlayer : VideoPlayer {
         if (!playsItself(path)) return null
         val video = open(path)
         try {
+            // A file of sound only has no picture to wait for
+            if (video.width <= 0 || video.height <= 0) return null
             video.fitTo(maxWidth)
             val picture = video.firstPicture()
             return VideoPoster(picture, video.width, video.height, video.durationMillis)
@@ -73,9 +78,12 @@ class JavaFxVideoPlayer : VideoPlayer {
 
     private suspend fun open(path: String): JavaFxVideo {
         startJavaFx()
-        val video = withContext(JavaFx) { JavaFxVideo(path) }
+        val turn = withContext(Dispatchers.IO) { mp4QuarterTurnOf(File(path)) }
+        val video = withContext(JavaFx) { JavaFxVideo(path, turn) }
         try {
-            withTimeout(OPEN_TIMEOUT_MILLIS) { video.ready.await() }
+            // A timeout is an error, not a cancellation, so that the pane opens the video in the
+            // system's player instead
+            withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { video.ready.await() } ?: error("The video did not open")
         } catch (e: Exception) {
             video.release()
             throw e
@@ -109,14 +117,19 @@ private suspend fun startJavaFx() = withContext(Dispatchers.IO) { javaFxStarted 
 private class Frame(val bitmap: ImageBitmap)
 
 // A video opened by JavaFX, made on its thread. The getters of Sound are read on the pane's thread:
-// they read what the JavaFX thread last wrote
-private class JavaFxVideo(path: String) : Video {
+// they read what the JavaFX thread last wrote. JavaFX ignores the turn a phone records with a
+// portrait video: the view is turned by it, and its pictures are copied turned
+private class JavaFxVideo(path: String, private val turn: Int) : Video {
 
     val ready = CompletableDeferred<Unit>()
 
     private val media = Media(File(path).toURI().toString())
     private val player = MediaPlayer(media)
-    private val view = MediaView(player).apply { isPreserveRatio = true }
+    private val view = MediaView(player).apply {
+        isPreserveRatio = true
+        rotate = turn.toDouble()
+    }
+    private val isTurned = turn % 180 != 0
 
     private val framesFlow = MutableStateFlow<Frame?>(null)
     val frames: StateFlow<Frame?> = framesFlow
@@ -149,8 +162,8 @@ private class JavaFxVideo(path: String) : Video {
         // A MediaView only draws inside a scene, which no window shows
         Scene(Group(view))
         player.setOnReady {
-            width = media.width
-            height = media.height
+            width = if (isTurned) media.height else media.width
+            height = if (isTurned) media.width else media.height
             duration = media.duration.toMillis().takeIf { it.isFinite() }?.toLong() ?: 0L
             fitTo(width)
             ready.complete(Unit)
@@ -200,12 +213,13 @@ private class JavaFxVideo(path: String) : Video {
         }
     }
 
-    // The pictures are copied at the width they show at, never wider than the video
+    // The pictures are copied at the width they show at, never wider than the video. A turned
+    // view shows its height across
     fun fitTo(shownWidth: Int) {
         Platform.runLater {
-            val fit = shownWidth.coerceIn(1, minOf(width.takeIf { it > 0 } ?: MAX_PICTURE_WIDTH, MAX_PICTURE_WIDTH))
-            if (view.fitWidth != fit.toDouble()) {
-                view.fitWidth = fit.toDouble()
+            val fit = shownWidth.coerceIn(1, minOf(width.takeIf { it > 0 } ?: MAX_PICTURE_WIDTH, MAX_PICTURE_WIDTH)).toDouble()
+            if ((if (isTurned) view.fitHeight else view.fitWidth) != fit) {
+                if (isTurned) view.fitHeight = fit else view.fitWidth = fit
                 copiedAt = null
             }
         }
@@ -219,7 +233,7 @@ private class JavaFxVideo(path: String) : Video {
             player.play()
             pulses.start()
         }
-        withTimeout(OPEN_TIMEOUT_MILLIS) { frames.filterNotNull().first() }
+        withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { frames.filterNotNull().first() } ?: error("The video drew no picture")
         return withContext(JavaFx) {
             player.pause()
             pulses.stop()
@@ -263,4 +277,58 @@ private class JavaFxVideo(path: String) : Video {
             drawImage(shown.bitmap, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         }
     }
+}
+
+// The quarter turns, clockwise, that the matrix of an mp4's or a mov's picture track asks for, as
+// a phone writes for a video filmed upright: 0, 90, 180 or 270. 0 when the file says none or is
+// not read. Only the boxes on the way are read, never the pictures
+internal fun mp4QuarterTurnOf(file: File): Int = try {
+    RandomAccessFile(file, "r").use { input ->
+        val moov = boxesOf(input, 0, input.length()).firstOrNull { it.type == "moov" } ?: return 0
+        boxesOf(input, moov.start, moov.end).filter { it.type == "trak" }.firstNotNullOfOrNull { trak ->
+            boxesOf(input, trak.start, trak.end).firstOrNull { it.type == "tkhd" }?.let { quarterTurnOf(input, it) }
+        } ?: 0
+    }
+} catch (e: IOException) {
+    0
+}
+
+private class Mp4Box(val type: String, val start: Long, val end: Long)
+
+// The boxes from start to end: each is its size, its four letters, and what it holds
+private fun boxesOf(input: RandomAccessFile, from: Long, to: Long): List<Mp4Box> {
+    val boxes = mutableListOf<Mp4Box>()
+    var at = from
+    while (at + 8 <= to) {
+        input.seek(at)
+        var size = input.readInt().toLong() and 0xFFFFFFFFL
+        val type = ByteArray(4).also { input.readFully(it) }.decodeToString()
+        var header = 8L
+        if (size == 1L) {
+            size = input.readLong()
+            header = 16L
+        } else if (size == 0L) {
+            size = to - at
+        }
+        if (size < header || at + size > to) break
+        boxes += Mp4Box(type, at + header, at + size)
+        at += size
+    }
+    return boxes
+}
+
+// A track's header: its matrix, after the times, then its width. A track of sound has no width,
+// and asks for no turn
+private fun quarterTurnOf(input: RandomAccessFile, tkhd: Mp4Box): Int? {
+    input.seek(tkhd.start)
+    val version = input.readUnsignedByte()
+    val matrixAt = tkhd.start + 4 + (if (version == 1) 32 else 20) + 16
+    if (matrixAt + 44 > tkhd.end) return null
+    input.seek(matrixAt)
+    val a = input.readInt()
+    val b = input.readInt()
+    input.seek(matrixAt + 36)
+    if (input.readInt() == 0) return null
+    val degrees = Math.toDegrees(atan2(b.toDouble(), a.toDouble())).roundToInt()
+    return ((degrees + 360 + 45) / 90 * 90) % 360
 }
