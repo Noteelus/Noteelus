@@ -225,6 +225,41 @@ class ScrollSyncTest {
     }
 
     @Test
+    fun aPaneThatMovesByItselfAfterAClickLeavesTheEditorWhereItIs() = runBlocking {
+        openTheNote()
+        scrollTheEditorTo(lineOf("# Bloc 2"))
+        val line = lineBounds(lineOf("# Bloc 2"))
+        val text = assertNotNull(paneText("Texte 2"))
+        screen.clickAt(text.center.x, text.center.y)
+        letItMove()
+
+        // The pane scrolls with no hand on it, as it does to keep a paragraph being written in view
+        screen.scrollBy({ node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                node.config.getOrNull(SemanticsActions.ScrollBy) != null && !isIn(node, isEditor = true)
+        }, 300f)
+        letItMove()
+
+        assertEquals(line, lineBounds(lineOf("# Bloc 2")))
+    }
+
+    @Test
+    fun aCaretMovedInABlockThePaneShowsLeavesThePaneStill() = runBlocking {
+        openTheNote()
+        screen.requestFocus { node -> node.config.getOrNull(SemanticsProperties.EditableText) != null && isIn(node, isEditor = true) }
+        app.select(TextRange(note.indexOf("Texte 4")))
+        letItMove()
+        scrollTheEditorTo(lineOf("# Bloc 4"))
+        val title = assertNotNull(paneText("Bloc 4"))
+
+        screen.pressKey(Key.DirectionRight)
+        app.waitUntil("the caret moved") { app.cursor == note.indexOf("Texte 4") + 1 }
+        letItMove()
+
+        assertEquals(title, paneText("Bloc 4"))
+    }
+
+    @Test
     fun theFollowerNeverLeadsBack() = runBlocking {
         openTheNote()
         scrollTheEditorTo(lineOf("# Bloc 5"))
