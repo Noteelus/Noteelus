@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -125,7 +126,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
                             if (canEdit) Modifier.pointerInput(here) { detectTapGestures { editing = here } } else Modifier
                         ),
                         text = cell, alignment = uiState.columns[index].alignment, isHeader = false,
-                        field = if (!canEdit || editing != here) null else { style ->
+                        field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
                             NoteeTableCellField(
                                 source = source!!,
                                 style = style,
@@ -134,6 +135,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
                                 onRedo = uiState.onRedo,
                                 onMove = { move -> editing = moved(editing ?: here, move) },
                                 onLeave = { if (editing == here) editing = null },
+                                onRefusedChange = onRefusedChange,
                             )
                         }
                     )
@@ -176,7 +178,7 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
 @Composable
 private fun NoteeTableCell(
     modifier: Modifier, text: AnnotatedString, alignment: NoteeTableAlignment, isHeader: Boolean,
-    field: (@Composable (TextStyle) -> Unit)? = null,
+    field: (@Composable (style: TextStyle, onRefusedChange: (Boolean) -> Unit) -> Unit)? = null,
 ) {
     val (boxAlignment, textAlign) = when (alignment) {
         NoteeTableAlignment.Center -> Alignment.TopCenter to TextAlign.Center
@@ -184,10 +186,21 @@ private fun NoteeTableCell(
         NoteeTableAlignment.Left, NoteeTableAlignment.None -> Alignment.TopStart to TextAlign.Start
     }
 
+    // The cell with the focus has a ring in the accent, as a spreadsheet's cell. A text it refuses
+    // turns the ring red and tints the cell, so that it never reads as the focus alone
+    var isRefused by remember(field != null) { mutableStateOf(false) }
+    val ring = when {
+        field == null -> null
+        isRefused -> Notee.colors.error
+        else -> Notee.colors.accent
+    }
+
     Box(
         modifier = modifier
             .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
+            .then(if (field != null && isRefused) Modifier.background(Notee.colors.error.copy(alpha = 0.12f)) else Modifier)
             .border(0.5.dp, Notee.colors.borderSoft)
+            .then(if (ring != null) Modifier.border(DefaultBorderSize, ring) else Modifier)
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),
         contentAlignment = boxAlignment
     ) {
@@ -196,6 +209,6 @@ private fun NoteeTableCell(
             fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
             textAlign = textAlign
         )
-        if (field != null) field(style) else NoteeInlineText(text = text, style = style)
+        if (field != null) field(style) { isRefused = it } else NoteeInlineText(text = text, style = style)
     }
 }
