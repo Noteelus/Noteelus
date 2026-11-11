@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -241,6 +242,30 @@ class LockHolesTest {
             app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
             app.settle()
             assertEquals(0, screen.nodesHolding(inDialog), "the dialog came back after the unlock")
+        }
+    }
+
+    @Test
+    fun aMessageShownWhenTheLockFallsDoesNotComeBackAfterTheUnlock() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        openNote("$secret et du pain")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.waitUntil("the app listens to events", WAIT) { app.noteeManager.isListenedTo }
+            val message = "message-secret-555"
+            app.noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            app.waitUntil("the message shows", WAIT) { screen.nodesHolding(message) > 0 }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            assertEquals(0, screen.nodesHolding(message))
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.settle()
+            assertEquals(0, screen.nodesHolding(message), "the message came back after the unlock")
         }
     }
 
