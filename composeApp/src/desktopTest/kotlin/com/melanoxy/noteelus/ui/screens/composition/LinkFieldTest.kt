@@ -359,6 +359,8 @@ class LinkFieldTest {
             fill(case, edit)
             app.waitForEditorText(case.expected)
             waitForTheLinkFieldToClose()
+            // A link taken away leaves the caret just after its text
+            if (case.address == "") app.waitUntil("the caret is after 'doc', it is ${scene.focusedFieldSelection}") { scene.focusedFieldSelection == TextRange(5) }
             undo(case.note)
             leaveThePane()
         }
