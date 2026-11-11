@@ -26,6 +26,12 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
+import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 
 // The crash net as the app sets it up. CrashNetTest installs the thread handler itself, so only
 // this test sees initKoin leave it out
@@ -101,5 +107,17 @@ class InitKoinTest {
 
         assertTrue(KoinPlatform.getKoin().getOrNull<FileOpener>() is DesktopFileOpener)
         assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
+    }
+
+    // The sync the app starts at launch is built, and stays off while Drive is not set up
+    @Test
+    fun driveSyncIsBuiltAndOffUntilTheSignInIs() {
+        initKoin()
+
+        val koin = KoinPlatform.getKoin()
+        assertEquals(DriveAccount.NotSetUp, koin.get<DriveAuth>().account.value)
+        val sync = koin.get<DriveSync>()
+        runBlocking { sync.syncNow() }
+        assertEquals(DriveSyncState.Off, sync.state.value)
     }
 }

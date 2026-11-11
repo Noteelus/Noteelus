@@ -1,0 +1,76 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlin.test.assertIs
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+// One device: its own database and repository, the real sync, and Drive through its own engine.
+// Autosave waits long, so that only flush and sync write the open note
+class SyncDevice(
+    drive: FakeDrive,
+    val database: NoteeDatabase = inMemoryNoteeDatabase(),
+    val auth: FakeDriveAuth = FakeDriveAuth(),
+    afterAnEdit: Duration = 5.seconds,
+) : AutoCloseable {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val repository = NoteRepositoryImp(
+        database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), scope,
+        autosaveDebounceMillis = 60_000,
+    )
+    val session get() = repository.noteEditorSession
+    val dao = database.driveDao()
+    val pauses = mutableListOf<Long>()
+    val sync = DriveSyncService(
+        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit,
+    )
+
+    suspend fun syncNow(): DriveSyncState {
+        sync.syncNow()
+        return sync.state.value
+    }
+
+    // A sync that must end well, with what went wrong if it did not
+    suspend fun synced() {
+        val state = syncNow()
+        assertIs<DriveSyncState.Synced>(state, "$state ${sync.lastUnexpected?.stackTraceToString().orEmpty()}")
+    }
+
+    suspend fun folder(name: String): Long = repository.createFolder(FolderEntity(name = name))
+
+    suspend fun note(folderId: Long, title: String, content: String): Long =
+        database.noteDao().insertLast(NoteEntity(folderId = folderId, title = title, content = content))
+
+    // An edit of a note that is not open, as the explorer's or the pane's writes are
+    suspend fun edit(noteId: Long, content: String) {
+        database.noteDao().updateContentNote(noteId, content, Clock.System.now().toEpochMilliseconds())
+    }
+
+    suspend fun notes(): List<SyncedNoteRow> = dao.allNotes().sortedBy { it.id }
+
+    suspend fun note(title: String): SyncedNoteRow = notes().single { it.title == title }
+
+    suspend fun noteOrNull(uuid: String): SyncedNoteRow? = dao.note(uuid)
+
+    suspend fun liveNotes(): List<SyncedNoteRow> = notes().filter { it.deletedAt == null }
+
+    suspend fun folders(): List<FolderEntity> = dao.allFolders().sortedBy { it.id }
+
+    suspend fun conflicts(): List<DriveConflict> = sync.conflicts.first()
+
+    override fun close() {
+        scope.cancel()
+        database.close()
+    }
+}

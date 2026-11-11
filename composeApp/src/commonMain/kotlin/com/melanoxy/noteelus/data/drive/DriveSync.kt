@@ -1,0 +1,75 @@
+package com.melanoxy.noteelus.data.drive
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Instant
+
+// What the screens show of Google Drive sync
+sealed interface DriveSyncState {
+    // Not signed in, or Drive is not set up in this build
+    data object Off : DriveSyncState
+
+    data object Syncing : DriveSyncState
+
+    data class Synced(val at: Instant) : DriveSyncState
+
+    // No network: the next sync tries again by itself. Not an error
+    data object Offline : DriveSyncState
+
+    data class Error(val error: DriveSyncError) : DriveSyncState
+}
+
+enum class DriveSyncError {
+    MustReconnect, // Google refused the sign-in: signIn again
+    RateLimited, // Drive asked to slow down, past every pause: the next sync tries again
+    Drive, // Drive refused a call
+    Unexpected,
+}
+
+// A note's side in a conflict, as it was when the conflict was found
+data class ConflictSide(
+    val title: String,
+    val text: String,
+    val inCorbeille: Boolean,
+    val changedAt: Instant?, // null on Drive's side when Drive deleted the note for good
+)
+
+// A note changed on this device and on Drive since its last sync. Nothing was written on either
+// side, and sync leaves the note alone until resolve
+data class DriveConflict(
+    val noteUuid: String,
+    val noteId: Long?, // null when the note was deleted for good here since
+    val thisDevice: ConflictSide,
+    val drive: ConflictSide,
+    val driveDeletedForGood: Boolean,
+    // Merge by hand was chosen: the note holds both texts between marker lines, and syncs again
+    // once no marker line is left
+    val mergingByHand: Boolean,
+)
+
+// The owner's three answers to a conflict
+enum class ConflictChoice {
+    MostRecent, // the side changed last, whole
+    ThisDevice, // this device's note, whole, goes to Drive
+    MergeByHand, // one text, the parts that differ between marker lines, as git writes them
+}
+
+// What the screens talk to
+interface DriveSync {
+    val state: StateFlow<DriveSyncState>
+
+    // Newest first, those being merged by hand too
+    val conflicts: Flow<List<DriveConflict>>
+
+    // The automatic syncs: now, a few seconds after an edit, every few minutes and whenever the
+    // account signs in. Once, at launch
+    fun start()
+
+    // One sync, off the main thread, returning once it is over. One runs at a time: a second call
+    // waits for the first, then syncs again. Does nothing while state is Off
+    suspend fun syncNow()
+
+    // Settles a conflict by the owner's choice, then syncs. MergeByHand writes the merged text in
+    // the note, as one step that Annuler takes back
+    suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice)
+}
