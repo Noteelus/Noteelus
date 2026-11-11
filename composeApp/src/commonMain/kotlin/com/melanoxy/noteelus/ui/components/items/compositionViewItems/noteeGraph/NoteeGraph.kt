@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +48,7 @@ import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteeGraph(
     modifier: Modifier = Modifier,
@@ -227,10 +230,13 @@ fun NoteeGraph(
         val legend = if (isPie) slices.mapIndexedNotNull { index, slice ->
             if (slice > 0) noteeGraphUiState.sliceColors.getOrNull(index)?.let { it to noteeGraphUiState.xLabels?.getOrNull(index).orEmpty() } else null
         } else noteeGraphUiState.graphItems.map { item -> item.color to item.label }
-        Row(
-            modifier = Modifier.fillMaxWidth()/*.padding(top = BigPadding * 2)*/,
+        // Entries that do not fit on one line go to the next, whole: a narrow pane squeezed the last
+        // one into a column of letters
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             legend.forEach { (color, label) ->
                 Row(

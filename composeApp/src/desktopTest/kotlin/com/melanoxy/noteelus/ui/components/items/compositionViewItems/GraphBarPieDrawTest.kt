@@ -156,6 +156,31 @@ class GraphBarPieDrawTest {
         assertTrue("Riz" !in drawn.texts, "A slice not drawn is in the legend: ${drawn.texts}")
     }
 
+    // In a phone's width, entries that do not fit go to the next line whole: the last one used to be
+    // squeezed into a column of one letter per line
+    @Test
+    fun aLegendTooWideForThePaneGoesOnAnotherLine() {
+        val labels = listOf("Loyer", "Courses", "Transports", "Loisirs", "Abonnements")
+        val scene = ImageComposeScene(width = 360, height = 700) {
+            NoteeGraph(noteeGraphUiState = NoteeGraphUiState("Pie", "pie", listOf(series(Color.Unspecified, 5.0, 4.0, 3.0, 2.0, 1.0)), labels, List(5) { green }))
+        }
+        try {
+            scene.render()
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            val bounds = labels.associateWith { label ->
+                scene.semanticsOwners.flatMap { nodes(it.unmergedRootSemanticsNode) }
+                    .first { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }.boundsInRoot
+            }
+            bounds.forEach { (label, box) ->
+                assertTrue(box.height < 30f && box.width > box.height, "« $label » is drawn in $box")
+                assertTrue(box.left >= 0f && box.right <= 360f, "« $label » goes out of the pane: $box")
+            }
+            assertTrue(bounds.values.map { it.top }.distinct().size > 1, "the legend stays on one line: $bounds")
+        } finally {
+            scene.close()
+        }
+    }
+
     // A pie of nothing to draw is its title and its chip, never a crash
     @Test
     fun aPieWithNoSliceShowsItsChipAndNoDisc() = runBlocking {
