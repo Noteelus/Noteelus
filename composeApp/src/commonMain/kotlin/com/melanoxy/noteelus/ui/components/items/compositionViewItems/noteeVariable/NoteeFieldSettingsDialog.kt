@@ -142,7 +142,7 @@ fun NoteeFieldSettingsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.6f)
+                    .heightIn(max = LocalAppConfiguration.current.screenHeightInDp * 0.5f)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 horizontalAlignment = Alignment.Start,
