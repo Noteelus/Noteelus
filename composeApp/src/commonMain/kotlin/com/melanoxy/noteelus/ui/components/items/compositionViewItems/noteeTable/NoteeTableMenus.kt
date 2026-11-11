@@ -56,6 +56,7 @@ import noteelus.composeapp.generated.resources.composition_table_column_insert_l
 import noteelus.composeapp.generated.resources.composition_table_column_insert_right
 import noteelus.composeapp.generated.resources.composition_table_column_move_left
 import noteelus.composeapp.generated.resources.composition_table_column_move_right
+import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_row_delete
 import noteelus.composeapp.generated.resources.composition_table_row_duplicate
 import noteelus.composeapp.generated.resources.composition_table_row_insert_above
@@ -64,11 +65,14 @@ import noteelus.composeapp.generated.resources.composition_table_row_move_down
 import noteelus.composeapp.generated.resources.composition_table_row_move_up
 import org.jetbrains.compose.resources.stringResource
 
-// The menu entries of a row of the table
+// The menu entries of a cell of the body: what its row can do, then what its column can do in a
+// sub-menu, so that a column is also reached from any of its cells and not only from its header
 @Composable
 internal fun tableRowMenuEntries(
     row: Int,
     rowCount: Int,
+    column: Int,
+    columnCount: Int,
     onAction: (NoteeTableAction) -> Unit,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.Action(
@@ -98,6 +102,12 @@ internal fun tableRowMenuEntries(
         icon = ActionbarIconPack.ArrowMoveDown,
         isEnabled = row < rowCount - 1,
         onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.SubMenu(
+        label = stringResource(Res.string.composition_table_column),
+        icon = ActionbarIconPack.ColumnInsertRight,
+        entries = tableHeaderMenuEntries(column, columnCount, onAction),
     ),
     NoteeMenuEntry.Divider,
     NoteeMenuEntry.Action(
