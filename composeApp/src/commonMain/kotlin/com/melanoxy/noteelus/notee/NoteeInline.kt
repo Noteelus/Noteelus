@@ -64,7 +64,13 @@ data class NoteeMark(val start: Int, val end: Int)
 // valueOf gives what a $name or a ${formula} shows, from its source: budget for $budget, reste / 3
 // for ${reste / 3}. Without it, they show as typed
 fun parseNoteeInline(text: String, valueOf: ((String) -> NoteeShownValue)? = null): NoteeInline =
-    readNoteeInline(text, valueOf) { _, _ -> }
+    readNoteeInline(text, valueOf, map = null) { _, _ -> }
+
+// Reads the text as parseNoteeInline does, and tells where each character it shows comes from in it
+fun parseNoteeInlineWithMap(text: String, valueOf: ((String) -> NoteeShownValue)? = null): Pair<NoteeInline, NoteeShownMap> {
+    val map = NoteeShownMap()
+    return readNoteeInline(text, valueOf, map) { _, _ -> } to map
+}
 
 // Where the marks of bold, italic, strike, underline, colours and highlight are in a text, in the
 // order of the text: two for each of these styles parseNoteeInline gives, and no other. So the * of
@@ -73,7 +79,7 @@ fun parseNoteeInline(text: String, valueOf: ((String) -> NoteeShownValue)? = nul
 // the {attributes} after it, which are hidden with it
 fun findNoteeStyleMarks(text: String): List<NoteeMark> {
     val marks = mutableListOf<NoteeMark>()
-    readNoteeInline(text, valueOf = null) { start, end -> marks += NoteeMark(start, end) }
+    readNoteeInline(text, valueOf = null, map = null) { start, end -> marks += NoteeMark(start, end) }
     return marks
 }
 
@@ -81,6 +87,7 @@ fun findNoteeStyleMarks(text: String): List<NoteeMark> {
 private fun readNoteeInline(
     text: String,
     valueOf: ((String) -> NoteeShownValue)?,
+    map: NoteeShownMap?,
     onMark: (start: Int, end: Int) -> Unit,
 ): NoteeInline {
     val shown = StringBuilder()
@@ -90,11 +97,13 @@ private fun readNoteeInline(
         var end = start
         while (!isNoteeLineEnd(text, end)) end++
         val lineStart = start
-        NoteeLineReader(text.substring(start, end), shown, spans, valueOf) { from, to -> onMark(lineStart + from, lineStart + to) }.read()
+        map?.lineStart = lineStart
+        NoteeLineReader(text.substring(start, end), shown, spans, valueOf, map) { from, to -> onMark(lineStart + from, lineStart + to) }.read()
         if (end == text.length) break
         // \n, \r\n and \r all end a line, and are shown as typed
         val next = if (text.startsWith("\r\n", end)) end + 2 else end + 1
         shown.append(text, end, next)
+        map?.run { for (index in end until next) copied(index - lineStart, index - lineStart + 1) }
         start = next
     }
     return NoteeInline(shown.toString(), spans)
@@ -126,6 +135,7 @@ private class NoteeLineReader(
     private val shown: StringBuilder,
     private val spans: MutableList<NoteeSpan>,
     private val valueOf: ((String) -> NoteeShownValue)?,
+    private val map: NoteeShownMap?,
     private val onMark: (start: Int, end: Int) -> Unit,
 ) {
 
@@ -342,7 +352,7 @@ private class NoteeLineReader(
             val construct = constructs[at]
             at = when {
                 mark != null -> {
-                    if (mark.opens) mark.style.open() else mark.style.close()
+                    if (mark.opens) mark.style.open(at, mark.end) else mark.style.close(at, mark.end)
                     onMark(at, mark.end)
                     mark.end
                 }
@@ -352,6 +362,7 @@ private class NoteeLineReader(
                 }
                 else -> {
                     shown.append(line[at])
+                    map?.copied(at, at + 1)
                     at + 1
                 }
             }
@@ -360,27 +371,54 @@ private class NoteeLineReader(
 
     private fun write(at: Int, construct: Construct, depth: Int, canLink: Boolean) {
         when (construct) {
-            is Construct.Escape -> shown.append(line[at + 1])
-            is Construct.Code -> styled(NoteeSpan::Code) { shown.append(line, construct.from, construct.to) }
-            is Construct.Link -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
-                readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink = false)
+            // The \ goes with the mark it shows, so that deleting the mark deletes both
+            is Construct.Escape -> {
+                shown.append(line[at + 1])
+                map?.copied(at, at + 2)
+            }
+            is Construct.Code -> {
+                styled(NoteeSpan::Code) { shown.append(line, construct.from, construct.to) }
+                map?.run {
+                    for (index in construct.from until construct.to) copied(index, index + 1)
+                    style(at, construct.from, construct.to, construct.end)
+                }
+            }
+            is Construct.Link -> {
+                styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
+                    readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink = false)
+                }
+                map?.style(at, construct.labelFrom, construct.labelTo, construct.end)
             }
             is Construct.Directive -> {
                 // One Notee 1 does not know shows its label, as one of a newer version of Notee
                 val style = styleOf(construct.name)
                 if (style != null) onMark(at, construct.labelFrom)
+                val shownFrom = shown.length
                 styled(style ?: { start, end -> NoteeSpan.UnknownDirective(start, end, construct.name) }) {
                     readScope(construct.labelFrom, construct.labelTo, depth + 1, canLink)
                 }
                 if (style != null) onMark(construct.labelTo, construct.end)
+                // The label of one Notee 1 does not know is kept whole: it may mean more to a newer version
+                if (style != null) map?.style(at, construct.labelFrom, construct.labelTo, construct.end)
+                else map?.atomic(at, construct.end, shownFrom, shown.length)
             }
-            is Construct.Address -> styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
-                shown.append(line, at, construct.end)
+            is Construct.Address -> {
+                styled({ start, end -> NoteeSpan.Link(start, end, construct.address) }) {
+                    shown.append(line, at, construct.end)
+                }
+                map?.run { for (index in at until construct.end) copied(index, index + 1) }
             }
-            is Construct.Arrow -> shown.append('→')
-            is Construct.Value -> if (valueOf == null) shown.append(line, at, construct.end) else {
-                val value = valueOf.invoke(construct.source)
-                styled({ start, end -> NoteeSpan.Value(start, end, value.isChip) }) { shown.append(value.text) }
+            is Construct.Arrow -> {
+                shown.append('→')
+                map?.atomic(at, construct.end, shown.length - 1, shown.length)
+            }
+            is Construct.Value -> {
+                val shownFrom = shown.length
+                if (valueOf == null) shown.append(line, at, construct.end) else {
+                    val value = valueOf.invoke(construct.source)
+                    styled({ start, end -> NoteeSpan.Value(start, end, value.isChip) }) { shown.append(value.text) }
+                }
+                map?.atomic(at, construct.end, shownFrom, shown.length)
             }
         }
     }
@@ -458,14 +496,19 @@ private class NoteeLineReader(
     private inner class Emphasis(private val span: (start: Int, end: Int) -> NoteeSpan) {
         private var order = 0
         private var start = 0
+        private var markFrom = 0
+        private var markTo = 0
 
-        fun open() {
+        fun open(from: Int, to: Int) {
             order = opened++
             start = shown.length
+            markFrom = from
+            markTo = to
         }
 
-        fun close() {
+        fun close(from: Int, to: Int) {
             styles += order to span(start, shown.length)
+            map?.style(markFrom, markTo, from, to)
         }
     }
 
