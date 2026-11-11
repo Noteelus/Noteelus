@@ -37,6 +37,7 @@ import kotlin.math.sqrt
 private const val FAKE_ITALIC_SKEW = -0.25f
 // A glyph drawn in colour, as an emoji, is a picture of this many pixels for each pixel of the note
 private const val COLOR_GLYPH_RESOLUTION = 3f
+private const val PICTURE_JPEG_QUALITY = 90
 // The tables a font of colour glyphs has, whose glyphs have no outline to draw
 private val COLOR_TABLES = setOf("COLR", "sbix", "CBDT", "SVG ")
 
@@ -441,6 +442,15 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
             alpha[i] = (if (tint != null) a * (tint ushr 24) / 255 else a).toByte()
         }
         val size = "/Width ${picture.width} /Height ${picture.height} /BitsPerComponent 8"
+        // An opaque picture, as a photo, is a JPEG, which a reader decodes itself: a tenth of its size
+        if (tint == null && alpha.all { it == (-1).toByte() }) {
+            val argb = IntArray(pixels) { i ->
+                (0xFF shl 24) or ((rgb[3 * i].toInt() and 0xFF) shl 16) or ((rgb[3 * i + 1].toInt() and 0xFF) shl 8) or (rgb[3 * i + 2].toInt() and 0xFF)
+            }
+            val jpeg = jpegOf(argb, picture.width, picture.height, PICTURE_JPEG_QUALITY)
+            objects.putStream(number, "/Type /XObject /Subtype /Image $size /ColorSpace /DeviceRGB", jpeg, filter = "/DCTDecode")
+            return number
+        }
         val mask = if (alpha.all { it == (-1).toByte() }) "" else {
             val maskNumber = objects.reserve()
             objects.putStream(maskNumber, "/Type /XObject /Subtype /Image $size /ColorSpace /DeviceGray", alpha)
@@ -707,9 +717,10 @@ private class PdfObjects {
         bodies[number - 1] = "$number 0 obj\n$dictionary\nendobj\n".toByteArray(Charsets.ISO_8859_1)
     }
 
-    fun putStream(number: Int, dictionary: String, data: ByteArray) {
-        val deflated = deflate(data)
-        val head = "$number 0 obj\n<< $dictionary /Filter /FlateDecode /Length ${deflated.size} >>\nstream\n"
+    // A stream compressed here, or already compressed by that filter
+    fun putStream(number: Int, dictionary: String, data: ByteArray, filter: String? = null) {
+        val deflated = if (filter == null) deflate(data) else data
+        val head = "$number 0 obj\n<< $dictionary /Filter ${filter ?: "/FlateDecode"} /Length ${deflated.size} >>\nstream\n"
         bodies[number - 1] = head.toByteArray(Charsets.ISO_8859_1) + deflated + "\nendstream\nendobj\n".toByteArray(Charsets.ISO_8859_1)
     }
 

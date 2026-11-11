@@ -120,7 +120,7 @@ class NoteSnapshotter(private val timeoutMillis: Long = SNAPSHOT_TIMEOUT_MILLIS)
         return { pdfOfNote(raster) }
     }
 
-    private suspend fun capture(open: NoteEditorState, forPdf: Boolean): NoteCapture {
+    internal suspend fun capture(open: NoteEditorState, forPdf: Boolean): NoteCapture {
         check(hosts.value > 0) { "No screen draws the note" }
         val request = Request(open, forPdf, CompletableDeferred())
         requestMutableStateFlow.value = request
