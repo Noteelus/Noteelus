@@ -38,6 +38,10 @@ It was put together on the Mac from: the app's jars with the Windows drawing lib
    - install again, uninstall, answer Non, then Oui to the second question **only with the owner's yes or on test notes**: `%APPDATA%\Noteelus` is gone;
    - Non then Non: the notes are kept.
 
+## What to watch for in a shrunk build
+
+The app's code is shrunk (ProGuard) and its Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`. Both can make one feature fail while the rest works, with an error such as `ClassNotFoundException`, `NoClassDefFoundError`, `NoSuchMethodError` or `module not found`. When a feature fails, start the app from a terminal (round 1, step 3) to read the error, and report the exact class or module named: the fix is one line in `composeApp/proguard-desktop.pro` or in `runtime-modules.txt`.
+
 ## Round 2: the app itself on Windows
 
 Try each and write what works, what does not, and what looks wrong (a screenshot helps the owner, not the Mac agent: describe it in words too).

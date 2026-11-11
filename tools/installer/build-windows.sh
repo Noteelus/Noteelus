@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds the Windows installer on the Mac, with nothing from a Windows machine:
-#   1. the app's jars, with the Windows build of the drawing library (Gradle);
-#   2. a Windows Java runtime, linked here by jlink from the Windows JDK's modules;
+#   1. the app's jars, shrunk by ProGuard, and the Windows build of the drawing library (Gradle);
+#   2. a Windows Java runtime holding only the modules of tools/installer/runtime-modules.txt,
+#      linked here by jlink from the Windows JDK's modules;
 #   3. Noteelus.exe: the launcher jpackage itself uses, taken out of the Windows JDK, with the
 #      app's icon and name written into it (brand_exe.py);
 #   4. the installer, made by NSIS from tools/installer/noteelus.nsi.
@@ -37,17 +38,31 @@ if [ ! -d "$win_jdk/jmods" ]; then
     unzip -q -o "$jdk_zip" -d "$cache"
 fi
 
-./gradlew :composeApp:windowsAppJars
+JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSkikoNatives
 
 rm -rf "$image"
 mkdir -p "$image/app"
 cp composeApp/build/windows/jars/*.jar "$image/app/"
+# The drawing library sits next to the jars, as in Compose's own packaging on Windows
+cp composeApp/build/windows/natives/* "$image/app/"
+
+# The native libraries of other systems are taken out of the jars that carry one for each
+for jar in "$image"/app/jna-5*.jar; do
+    zip -q -d "$jar" 'com/sun/jna/aix-*' 'com/sun/jna/darwin-*' 'com/sun/jna/linux-*' 'com/sun/jna/sunos-*' \
+        'com/sun/jna/*bsd-*' 'com/sun/jna/win32-x86/*' 'com/sun/jna/win32-aarch64/*' > /dev/null || true
+done
+for jar in "$image"/app/sqlite-bundled-jvm-*.jar; do
+    zip -q -d "$jar" 'natives/linux_*' 'natives/osx_*' > /dev/null || true
+done
 
 # java.exe stays in the runtime: with it a start that fails can be run from a terminal to read
 # the error (docs/WINDOWS-AGENT.md)
-"$mac_jdk/bin/jlink" --module-path "$win_jdk/jmods" --add-modules ALL-MODULE-PATH \
-    --strip-debug --no-man-pages --no-header-files --compress zip-6 \
-    --output "$image/runtime" 2>&1 | grep -v "incubator modules" || true
+# The runtime is left uncompressed: the installer compresses it better than jlink would, and an
+# uncompressed runtime starts faster. jdk.crypto.mscapi only exists on Windows: it lets Java use
+# the certificates Windows trusts
+modules=$(grep -v '^#' tools/installer/runtime-modules.txt | grep -v '^$' | paste -sd, -),jdk.crypto.mscapi
+"$mac_jdk/bin/jlink" --module-path "$win_jdk/jmods" --add-modules "$modules" \
+    --strip-debug --no-man-pages --no-header-files --output "$image/runtime"
 
 # The launcher reads app\Noteelus.cfg and starts the Java runtime of the folder runtime
 rm -rf "$cache/jpackage"
@@ -58,17 +73,13 @@ python3 tools/installer/brand_exe.py \
     composeApp/icons/noteelus.ico "$image/Noteelus.exe" Noteelus "$version"
 cp composeApp/icons/noteelus.ico "$image/Noteelus.ico"
 
-# The drawing library is put next to the jars, as Compose's own packaging does, so that nothing
-# has to be unpacked into the user's folder at the first start
-unzip -q -o "$image"/app/org.jetbrains.skiko.skiko-awt-runtime-windows-x64-*.jar \
-    skiko-windows-x64.dll icudtl.dat -d "$image/app"
-
 {
     printf '[Application]\r\n'
-    printf 'app.classpath=$APPDIR\\composeApp-desktop.jar\r\n'
+    main_jar=$(basename "$image"/app/composeApp-desktop*.jar)
+    printf 'app.classpath=$APPDIR\\%s\r\n' "$main_jar"
     for jar in "$image"/app/*.jar; do
         name=$(basename "$jar")
-        [ "$name" = composeApp-desktop.jar ] || printf 'app.classpath=$APPDIR\\%s\r\n' "$name"
+        [ "$name" = "$main_jar" ] || printf 'app.classpath=$APPDIR\\%s\r\n' "$name"
     done
     printf 'app.mainclass=com.melanoxy.noteelus.MainKt\r\n\r\n'
     printf '[JavaOptions]\r\n'

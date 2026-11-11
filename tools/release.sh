@@ -4,7 +4,7 @@
 #
 #   tools/release.sh              all three
 #   tools/release.sh mac          only the .pkg
-#   tools/release.sh android      only the .apk (debug key)
+#   tools/release.sh android      only the .apk (shrunk, signed with the debug key)
 #   tools/release.sh windows      only the Windows installer
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,13 +22,13 @@ done
 
 if [ "$what" = all ] || [ "$what" = mac ]; then
     [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
-    JAVA_HOME="$jdk" ./gradlew :composeApp:packagePkg
-    cp "composeApp/build/compose/binaries/main/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac.pkg"
+    JAVA_HOME="$jdk" ./gradlew :composeApp:packageReleasePkg
+    cp "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac.pkg"
 fi
 
 if [ "$what" = all ] || [ "$what" = android ]; then
-    ./gradlew :androidApp:assembleDebug
-    cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "dist/Noteelus-$version-android.apk"
+    ./gradlew :androidApp:assembleRelease
+    cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/Noteelus-$version-android.apk"
 fi
 
 if [ "$what" = all ] || [ "$what" = windows ]; then
