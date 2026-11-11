@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -44,16 +47,16 @@ private const val MAX_DECODED_SIDE = 4_096
 private const val PLACEHOLDER_RATIO = 16 / 9f
 
 // The share of the pane and the side a picture, a gallery, or anything shown like them, takes:
-// w and align of 4.14. Without them, the whole width
+// w and align of 4.14. Without them, the whole width. Never narrower than minWidth, nor the pane
 @Composable
-fun NoteePictureFrame(look: NoteePictureLook, content: @Composable () -> Unit) {
+fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Composable () -> Unit) {
     val alignment = when (look.align) {
         NoteePictureAlign.Center -> Alignment.TopCenter
         NoteePictureAlign.Right -> Alignment.TopEnd
         NoteePictureAlign.Left, null -> Alignment.TopStart
     }
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = alignment) {
-        Box(modifier = Modifier.fillMaxWidth(look.width ?: 1f)) { content() }
+        Box(modifier = Modifier.widthIn(min = minWidth).fillMaxWidth(look.width ?: 1f)) { content() }
     }
 }
 

@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
@@ -63,6 +65,13 @@ private const val UNBOUNDED_POSTER_WIDTH = 1_280
 // How opaque the round play mark over a picture is
 private const val PLAY_MARK_ALPHA = 0.85f
 
+// The narrowest a video's card gets, whatever its w: its two buttons and its time fit. An export
+// has no controls, and keeps its w
+private val VIDEO_CARD_MIN_WIDTH = 200.dp
+
+@Composable
+internal fun noteeVideoCardMinWidth(): Dp = if (LocalPictureLoads.current != null) 0.dp else VIDEO_CARD_MIN_WIDTH
+
 // A video: a frame at its proportions, with its first picture until it plays, then its pictures,
 // and under it the controls of the audio player, a play button, its name, where it is and its
 // length, with a button that shows it full window. Drawn for an export, it is its first picture
@@ -70,9 +79,11 @@ private const val PLAY_MARK_ALPHA = 0.85f
 @Composable
 internal fun NoteeVideoPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
     val playback by uiState.playback.collectAsStateWithLifecycle()
-    val own = playback?.takeIf { it.path == file.path }
-    val isPlaying = own?.isPlaying == true
     val forExport = LocalPictureLoads.current != null
+    // An export never shows the pane's player: on Android a second view of it would take its
+    // pictures from the pane
+    val own = playback?.takeIf { it.path == file.path && !forExport }
+    val isPlaying = own?.isPlaying == true
     val colors = Notee.colors
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -163,6 +174,8 @@ internal fun NoteeVideoPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentU
                             modifier = Modifier.padding(horizontal = MediumPadding),
                             text = "${noteeTimeOf(own?.positionMillis ?: 0)} / ${noteeTimeOf(length)}",
                             color = colors.textMuted,
+                            maxLines = 1,
+                            softWrap = false,
                             style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
                         )
                     }
