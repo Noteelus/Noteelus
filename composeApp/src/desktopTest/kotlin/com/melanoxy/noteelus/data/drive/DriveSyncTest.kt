@@ -5,6 +5,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.room3.Room
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -16,6 +17,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 // Two devices, each with its own database, syncing through one fake Drive
 class DriveSyncTest {
@@ -575,6 +577,36 @@ class DriveSyncTest {
         assertEquals(listOf("Plan"), b.liveNotes().map { it.title })
         assertEquals(1, drive.noteFiles().size)
         assertTrue(b.conflicts().isEmpty())
+    }
+
+    // ---- WHEN IT RUNS ----
+
+    private suspend fun waitFor(what: String, condition: suspend () -> Boolean) {
+        val until = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            check(System.currentTimeMillis() < until) { "never: $what" }
+            delay(20)
+        }
+    }
+
+    @Test
+    fun startSyncsAtOnceThenAShortWhileAfterAnEditAndAtEachSignIn() = runBlocking {
+        val c = SyncDevice(drive, afterAnEdit = 200.milliseconds).also { devices += it }
+        val folder = c.folder("Work")
+        val note = c.note(folder, "Plan", "first")
+        c.sync.start()
+        waitFor("the first sync") { drive.noteFiles().singleOrNull()?.content == "first" }
+
+        c.edit(note, "edited")
+        waitFor("the sync after the edit") { drive.noteFiles().single().content == "edited" }
+
+        c.auth.signOut()
+        waitFor("off") { c.sync.state.value == DriveSyncState.Off }
+        c.edit(note, "while signed out")
+        delay(500)
+        assertEquals("edited", drive.noteFiles().single().content)
+        c.auth.signIn()
+        waitFor("the sync at sign-in") { drive.noteFiles().single().content == "while signed out" }
     }
 
     @Test

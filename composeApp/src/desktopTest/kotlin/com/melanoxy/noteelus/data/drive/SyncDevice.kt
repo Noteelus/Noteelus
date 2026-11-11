@@ -13,6 +13,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlin.test.assertIs
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 // One device: its own database and repository, the real sync, and Drive through its own engine.
 // Autosave waits long, so that only flush and sync write the open note
@@ -20,6 +22,7 @@ class SyncDevice(
     drive: FakeDrive,
     val database: NoteeDatabase = inMemoryNoteeDatabase(),
     val auth: FakeDriveAuth = FakeDriveAuth(),
+    afterAnEdit: Duration = 5.seconds,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
@@ -29,7 +32,9 @@ class SyncDevice(
     val session get() = repository.noteEditorSession
     val dao = database.driveDao()
     val pauses = mutableListOf<Long>()
-    val sync = DriveSyncService(auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope)
+    val sync = DriveSyncService(
+        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit,
+    )
 
     suspend fun syncNow(): DriveSyncState {
         sync.syncNow()
