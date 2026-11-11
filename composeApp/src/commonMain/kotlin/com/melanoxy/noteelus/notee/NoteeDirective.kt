@@ -23,6 +23,7 @@ val NOTEE_CONTAINER_DIRECTIVES = setOf("details")
 data class NoteeAttribute(
     val name: String, // as typed: names are compared in any case
     val value: NoteeValue?, // null for a flag
+    val start: Int = 0, // where the name is in the text: what a picture's writer writes over for a flag
 )
 
 // A value after the = of an attribute
@@ -97,6 +98,19 @@ fun noteeVersionOf(directive: NoteeBlock.Directive): Int? {
 internal fun isNoteeAttributes(text: String, open: Int, end: Int): Boolean =
     DirectiveReader(text, end).attributesEnd(open) == end
 
+// The attributes of a group of braces as typed, {w=60% align=center}, in the order typed and with
+// their places in it, and whether it holds a #word or a .word kept for later. null when it does not
+// read as attributes
+internal class NoteeAttributeGroup(val attributes: List<NoteeAttribute>, val hasReservedWords: Boolean)
+
+internal fun readNoteeAttributeGroup(group: String): NoteeAttributeGroup? {
+    if (!group.startsWith('{')) return null
+    val reader = DirectiveReader(group, group.length)
+    val attributes = mutableListOf<NoteeAttribute>()
+    if (reader.readAttributes(0, attributes) != group.length) return null
+    return NoteeAttributeGroup(attributes, reader.reservedWords > 0)
+}
+
 // The text without the {settings} that may end it, read as the attributes of a directive: the
 // title of a graph, the text of a Table: line, a header of a table. A {…} that holds no settings, as
 // {2026}, is part of the text
@@ -127,6 +141,10 @@ private class DirectiveReader(private val text: String, private val end: Int) {
         directive(start) ?: NoteeBlock.DirectiveError(start, end, problem, problemArgs)
 
     fun attributesEnd(open: Int): Int? = readAttributes(open, mutableListOf())
+
+    // How many #word and .word the attributes read held
+    var reservedWords = 0
+        private set
 
     private fun directive(start: Int): NoteeBlock.Directive? {
         // The name: letters, digits, - and _, with no - or _ at its end
@@ -168,7 +186,7 @@ private class DirectiveReader(private val text: String, private val end: Int) {
 
     // The attributes between the { at open and the } that closes it, apart by spaces. Gives where
     // they end, just after the }. A \ is a character of its own there: {d=C:\Users} is a folder
-    private fun readAttributes(open: Int, attributes: MutableList<NoteeAttribute>): Int? {
+    fun readAttributes(open: Int, attributes: MutableList<NoteeAttribute>): Int? {
         var index = open + 1
         while (true) {
             index = indexAfterSpaces(index)
@@ -177,7 +195,7 @@ private class DirectiveReader(private val text: String, private val end: Int) {
             index = when {
                 char == '}' -> return index + 1
                 // #word and .word are kept for later, and read as nothing
-                char == '#' || char == '.' -> wordEnd(index)
+                char == '#' || char == '.' -> wordEnd(index).also { reservedWords++ }
                 char.isLetter() || char == '_' -> readAttribute(index, attributes) ?: return null
                 else -> return fail(NoteeDirectiveProblem.NotAName, text.substring(index, wordEnd(index)))
             }
@@ -194,11 +212,11 @@ private class DirectiveReader(private val text: String, private val end: Int) {
         if (text[equals] != '=') {
             // A flag ends at a space or at the }
             if (equals == nameEnd && text[nameEnd] != '}') return fail(NoteeDirectiveProblem.NotInAName, text[nameEnd].toString())
-            attributes += NoteeAttribute(name, null)
+            attributes += NoteeAttribute(name, null, start)
             return nameEnd
         }
         val value = readValue(equals + 1) ?: return null
-        attributes += NoteeAttribute(name, value)
+        attributes += NoteeAttribute(name, value, start)
         return value.end
     }
 

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.notee.NoteeEmbed
+import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
@@ -86,9 +87,15 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager)
     return if (exists) attachedFile(embed, path) else null
 }
 
-private fun attachedFile(embed: NoteeEmbed, path: String) = NoteeAttachedFile(
-    alt = embed.alt, name = embed.dest, path = path, hasIgnoredAttributes = embed.attributes != null
-)
+// A picture reads its {…} and ignores only what does not read in it; a sound or a file ignores it all
+private fun attachedFile(embed: NoteeEmbed, path: String): NoteeAttachedFile {
+    val isPicture = FileType.fromExtension(embed.dest.substringAfterLast('.', "")) == FileType.PICTURE
+    return NoteeAttachedFile(
+        alt = embed.alt, name = embed.dest, path = path,
+        hasIgnoredAttributes = if (isPicture) embed.look.hasIgnoredKeys else embed.attributes != null,
+        look = if (isPicture) embed.look else NoteePictureLook(),
+    )
+}
 
 private fun kindOf(name: String, isOnTheDevice: Boolean): NoteeAttachmentKind = when {
     !isOnTheDevice -> NoteeAttachmentKind.Missing

@@ -1,12 +1,19 @@
 package com.melanoxy.noteelus.notee
 
 // One ![légende](nom.ext) of a line: the alt text without its escapes, the destination as typed, and
-// the {attributes} that follow it as typed, null when none do. v1 keeps them and ignores them
+// the {attributes} that follow it as typed, null when none do. A picture reads its size, alignment,
+// crop and rotation in them (4.14); a sound and a file keep them and ignore them. start and end are
+// where the embed is in its line, its {…} in
 data class NoteeEmbed(
     val alt: String,
     val dest: String,
     val attributes: String?,
-)
+    val start: Int = 0,
+    val end: Int = 0,
+) {
+    // What the {…} says of the picture, read once
+    val look: NoteePictureLook = noteePictureLookOf(attributes)
+}
 
 // The embeds of a line made only of embeds and spaces, in order, or null when the line holds anything
 // else. A {…} after an embed that does not read as attributes is text, so it makes the line text.
@@ -52,9 +59,9 @@ private fun readNoteeEmbed(line: String, start: Int): Pair<NoteeEmbed, Int>? {
     val dest = line.substring(destStart, at)
     at++
 
-    if (line.getOrNull(at) != '{') return NoteeEmbed(alt.toString(), dest, null) to at
+    if (line.getOrNull(at) != '{') return NoteeEmbed(alt.toString(), dest, null, start, at) to at
     val close = attributesCloser(line, at) ?: return null
-    return NoteeEmbed(alt.toString(), dest, line.substring(at, close + 1)) to close + 1
+    return NoteeEmbed(alt.toString(), dest, line.substring(at, close + 1), start, close + 1) to close + 1
 }
 
 // Where the } that closes the attributes opened at open is, a } inside a string closing nothing. null
