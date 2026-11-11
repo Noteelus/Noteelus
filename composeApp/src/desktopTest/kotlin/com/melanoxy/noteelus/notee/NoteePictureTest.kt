@@ -182,4 +182,18 @@ class NoteePictureTest {
         // Never a huge bitmap for a tiny crop
         assertEquals(4_096 to null, noteePictureDecodeSize(800, null, NoteePictureCrop(0f, 0f, 0.01f, 1f), 0))
     }
+
+    // ---- THE CROP MODE'S VALUE ----
+
+    // Whole percents of its edges: a frame against the right and the bottom edge never reads past
+    // 100, which would make a crop that does not read
+    @Test
+    fun theCropModeWritesItsFrameInWholePercentsOfItsEdges() {
+        assertEquals("10,5,80,90", noteePictureCropFrameValue(NoteePictureCrop(0.1f, 0.05f, 0.8f, 0.9f)))
+        assertEquals("33,33,67,67", noteePictureCropFrameValue(NoteePictureCrop(0.3335f, 0.3335f, 0.6665f, 0.6665f)))
+        assertNull(noteePictureCropFrameValue(NoteePictureCrop(0f, 0f, 1f, 1f)))
+        assertNull(noteePictureCropFrameValue(NoteePictureCrop(0.002f, 0f, 0.998f, 1f)))
+        val written = checkNotNull(noteePictureCropFrameValue(NoteePictureCrop(0.3335f, 0.3335f, 0.6665f, 0.6665f)))
+        assertEquals(NoteePictureCrop(0.33f, 0.33f, 0.67f, 0.67f), lookOf("![a](a.jpg){crop=$written}").crop)
+    }
 }
