@@ -15,6 +15,12 @@ import com.melanoxy.noteelus.ui.screens.composition.NOTEE_CHIP_TAG
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import kotlinx.coroutines.flow.first
+import kotlin.time.Clock
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
 import com.melanoxy.noteelus.ui.theme.PhoenixRedColor
@@ -51,6 +57,18 @@ private val M5_CASES = setOf(18, 189, 190)
 private val M6_CASES = (67..70).toSet()
 // The keys of 166 and 167 are in a vault of the test: M8's store of this device is not built
 private val M7_CASES = setOf(153, 154) + (159..171)
+// The linked notes of M9 (4.18): the notes they link to are on the device of the test
+private val M9_CASES = (191..208).toSet()
+
+// The notes the tests of M9 link to, by uuid. ABSENT_UUID is on no device
+private const val BUDGET_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+private const val B_UUID = "b0b0b0b0-0000-4000-8000-000000000001"
+private const val TRASHED_UUID = "b0b0b0b0-0000-4000-8000-000000000002"
+private const val CHANGED_UUID = "b0b0b0b0-0000-4000-8000-000000000003"
+private const val BUDGET_ANNUEL_UUID = "b0b0b0b0-0000-4000-8000-000000000004"
+private const val ABSENT_UUID = "b0b0b0b0-0000-4000-8000-0000000000ff"
+private const val ABSENT = "absente de cet appareil"
+private const val TRASHED = "dans la corbeille"
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -255,6 +273,39 @@ class ConformanceTest {
 
     private fun times(case: Int, what: String, check: () -> Unit) {
         checks += Check(case, what) { check() }
+    }
+
+    // The note B the tests of M9 read, which links back to A, the open note, whose uuid is known
+    // once it is made
+    private fun noteB(aUuid: String) = listOf(
+        "::var[Épargne]{epargne=1200}",
+        "::var-hide{part=\${epargne / 12}}",
+        "",
+        "Table : sorties",
+        "| Sortie    | Prix               |",
+        "|-----------|-------------------:|",
+        "| Cinéma    | 9,50               |",
+        "| Musée     | 12                 |",
+        "| Concert   |                    |",
+        "| **Total** | =sum(sorties.prix) |",
+        "",
+        "```api meteo",
+        "GET https://api.open-meteo.com/v1/forecast?latitude=45.78&longitude=3.08&current=temperature_2m",
+        "```",
+        "",
+        "::note[A]{a=$aUuid}",
+        "::var{x=\${a.y}}",
+    ).joinToString("\n")
+
+    // The notes the tests of M9 link to, in a folder of their own
+    private suspend fun addTheLinkedNotes() {
+        val open = app.liveNotes().single { it.id == app.openNoteId }
+        val folderId = app.folderDao.upsert(FolderEntity(name = "Liées"))
+        app.noteDao.upsert(NoteEntity(folderId = folderId, title = "Budget 2027", content = "", uuid = BUDGET_UUID))
+        app.noteDao.upsert(NoteEntity(folderId = folderId, title = "B", content = noteB(open.uuid), uuid = B_UUID))
+        app.noteDao.upsert(NoteEntity(folderId = folderId, title = "B", content = "::var[Épargne]{epargne=1200}", uuid = TRASHED_UUID, deletedAt = Clock.System.now()))
+        app.noteDao.upsert(NoteEntity(folderId = folderId, title = "B", content = "::var[Épargne]{epargne=1200}", uuid = CHANGED_UUID))
+        app.noteDao.upsert(NoteEntity(folderId = folderId, title = "Budget annuel", content = "", uuid = BUDGET_ANNUEL_UUID))
     }
 
     private fun later(cases: IntRange, why: String) = cases.forEach { laterCases[it] = why }
@@ -683,6 +734,59 @@ class ConformanceTest {
         )
         // From M5, bars and a pie
         shows(190, "```graph-pie Parts\ny: [1, 2]\n```", "Graph(pie 'Parts')[c1[1,2]]")
+
+        // ---- LINKED NOTES (M9) ----
+        val linkB = "::note[B]{b=$B_UUID}\n\n"
+        shows(191, "::note[Budget annuel]{annuel=$BUDGET_UUID}", "Link[↗ Budget 2027]")
+        checks += Check(191, "a tap on the chip opens the note") {
+            val chip = paneOf("::note[Budget annuel]{annuel=$BUDGET_UUID}").filterIsInstance<CompositionItem.NoteLink>().single()
+            val a = app.openNoteId
+            app.ui { chip.uiState.onOpen!!() }
+            app.waitUntil("Budget 2027 is open") { app.liveNotes().singleOrNull { it.id == app.openNoteId }?.title == "Budget 2027" }
+            val back = app.liveNotes().single { it.id == a }
+            val folder = app.liveFolders().single { it.id == back.folderId }
+            app.ui { app.clickNote(folder, back) }
+            app.waitUntil("A is open again") { app.openNoteId == a }
+        }
+        checks += Check(192, "the note's own uuid") {
+            val own = app.liveNotes().single { it.id == app.openNoteId }.uuid
+            assertPaneShows("::note[A]{a=$own}", listOf("Card[::note[A]{a=$own}|une note ne se lie pas à elle-même]"))
+        }
+        shows(193, "::note[B]{b=12}", "Card[::note[B]{b=12}|identifiant de note illisible : 12]")
+        shows(193, "::note[B]", "Card[::note[B]|lien vers une note attendu : {nom=…}]")
+        shows(194, "::note[B]{b=${BUDGET_UUID.uppercase()}}", "Link[↗ Budget 2027]")
+        shows(195, linkB + "\$b.epargne €", "Link[↗ B]", "P[1200 €]")
+        shows(196, linkB + "\$b.part", "Link[↗ B]", "P[100]")
+        shows(197, linkB + "\${sum(b.sorties.prix)}\n\n\$b.sorties.prix[1]", "Link[↗ B]", "P[21,50]", "P[12]")
+        shows(198, linkB + "\$b\n\n\$b.epargn", "Link[↗ B]", "P[chip[#TYPE b est une note : écrire \$b.nom]]", "P[chip[#NOM? b.epargn ?]]")
+        shows(199, linkB + "\$b.meteo.current", "Link[↗ B]", "P[chip[#NOM? les api d'une autre note ne se lisent pas]]")
+        asksNothing(199, linkB + "\$b.meteo.current")
+        shows(200, linkB + "\$b.x", "Link[↗ B]", "P[chip[#NOM? b lit une autre note : non suivi]]")
+        shows(201, "::note[B]{b=$ABSENT_UUID}\n\n\$b.epargne", "Link[↗ B · $ABSENT]", "P[chip[#NOM? b absente]]")
+        shows(202, "::note[B]{b=$TRASHED_UUID}\n\n\$b.epargne", "Link[↗ B · $TRASHED]", "P[1200]")
+        shows(203, "::var[B]{b=1}\n::note[B]{b=$B_UUID}", "Field[edit 'B' b=1]", "Link[↗ B ⚠b est déjà défini plus haut : celui-ci ne nomme rien]")
+        val seventeen = (1..17).joinToString("\n") { "::note[B]{n$it=$B_UUID}" }
+        shows(204, seventeen, *(List(16) { "Link[↗ B]" } + "Card[::note[B]{n17=$B_UUID}|16 notes liées au plus]").toTypedArray())
+        checks += Check(205, "B changes while A is open") {
+            val note = "::note[B]{b=$CHANGED_UUID}\n\n\$b.epargne €"
+            assertPaneShows(note, listOf("Link[↗ B]", "P[1200 €]"))
+            val b = app.noteDao.getNotesByUuidsFlow(listOf(CHANGED_UUID)).first().single()
+            app.noteDao.updateContentNote(b.id, "::var[Épargne]{epargne=1300}", Clock.System.now().toEpochMilliseconds())
+            app.waitUntil("A shows 1300 €") { app.renderedItems.shownAll() == listOf("Link[↗ B]", "P[1300 €]") }
+            assertEquals(note, app.editorText, "A is not edited")
+        }
+        checks += Check(206, "the picker links Budget annuel") {
+            val note = "::var[X]{budget_annuel=1}\n\nfin"
+            paneOf(note)
+            app.select(TextRange(note.length))
+            val choice = NoteLinkChoice(noteId = 0, uuid = BUDGET_ANNUEL_UUID, title = "Budget annuel", folder = "Liées")
+            app.ui { app.editorViewModel.linkNote(app.bufferId, choice) }
+            assertWritten(note, "$note\n\n::note[Budget annuel]{budget_annuel_2=$BUDGET_ANNUEL_UUID}\n\n")
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
+            assertWritten(note, note)
+        }
+        ticksBox(207, "::note[B]{b=$B_UUID}\n\n- [ ] pain", "::note[B]{b=$B_UUID}\n\n- [x] pain")
+        shows(208, linkB + "```graph-line T\nx: [1, 2]\ny: [b.epargne, b.part]\n```", "Link[↗ B]", "Graph(line 'T')[c1(1,1200)(2,100)]")
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -690,13 +794,13 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(190, listLines.size)
+        assertEquals(208, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..208).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
-        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES), "M2 to M7 are built")
+        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES), "M2 to M9 are built")
     }
 
     // ---- THE TESTS OF M1 TO M7 ----
@@ -710,6 +814,7 @@ class ConformanceTest {
             val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
+            addTheLinkedNotes()
             listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
 
             // A test fails at its first part that fails, the next parts are not run
@@ -722,8 +827,8 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES
-            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES).forEach { (milestone, cases) ->
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES
+            listOf("M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES, "M9" to M9_CASES).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
             }
@@ -745,7 +850,7 @@ class ConformanceTest {
 
     // The note of section 10, as M1 to M7 show it on a device that asked no api yet and holds no key:
     // what an api gives shows « … », and the api that wants the github key says so. $annuel of
-    // ::note (M9) names nothing yet. The pictures are not on this device
+    // ::note (M9) names a note that is not on this device, nor are the pictures
     @Test
     fun theReferenceNoteShowsWhatM1ToM7Read() = runBlocking {
         val locale = Locale.getDefault()
@@ -781,8 +886,8 @@ class ConformanceTest {
                     "Card[```api gh⏎GET https://api.github.com/user⏎Authorization: Bearer {{github}}⏎```|clé github à saisir sur cet appareil]",
                     "P[J'ai … dépôts publics sur GitHub.]",
                     "Code(kotlin)[fun total(qte: Int, prix: Double) = qte * prix]",
-                    "Grey[::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}]",
-                    "P[Épargne prévue cette année : chip[#NOM? annuel ?] €.]",
+                    "Link[↗ Budget annuel · $ABSENT]",
+                    "P[Épargne prévue cette année : chip[#NOM? annuel absente] €.]",
                     "H2[En plus]",
                     "Callout(tip)[Prendre les sacs : il en faut 2.]",
                     "Field[edit 'Mot pour le marchand' mot=Pas de sac, merci]",
@@ -961,6 +1066,15 @@ class ConformanceTest {
             } + "]"
         }
         is CompositionItem.Banner -> "Banner[${getString(text)}]"
+        // The chip of a linked note, ↗ and its title, then where the note is when it is away
+        is CompositionItem.NoteLink -> with(uiState) {
+            val where = when (state) {
+                NoteeNoteLinkState.Found -> ""
+                NoteeNoteLinkState.Trashed -> " · $TRASHED"
+                NoteeNoteLinkState.Absent -> " · $ABSENT"
+            }
+            "Link[↗ $title$where" + warnings.map { " ⚠" + getString(it.text, *it.args.toTypedArray()) }.joinToString("") + "]"
+        }
         is CompositionItem.Unknown -> "Grey[${raw.shown()}${hint?.let { "|" + getString(it, *hintArgs.toTypedArray()) } ?: ""}]"
         is CompositionItem.Error -> "Card[${raw.shown()}|${getString(reason, *reasonArgs.toTypedArray())}]"
         is CompositionItem.Variable -> with(uiState) {

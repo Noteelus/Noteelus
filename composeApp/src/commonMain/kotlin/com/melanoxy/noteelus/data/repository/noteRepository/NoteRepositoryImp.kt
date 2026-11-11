@@ -184,6 +184,8 @@ class NoteRepositoryImp(
         return noteDao.getNoteById(noteId)
     }
 
+    override fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>> = noteDao.getNotesByUuidsFlow(uuids)
+
 
     // ---- FAVORITE ----
 

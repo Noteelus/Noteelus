@@ -42,6 +42,8 @@ interface NoteRepository {
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
+    // The notes of these uuids, those of the Corbeille too, again each time one changes
+    fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>>
     // ---- FAVORITE ----
     suspend fun setFavorite(noteId: Long, isFavorite: Boolean)
     fun getFavoriteNotesFlow(): Flow<List<NoteEntity>>

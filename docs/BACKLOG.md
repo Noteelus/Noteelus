@@ -175,7 +175,6 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Windows has no key store:** the keys of the api boxes, and soon the Drive sign-in, have nowhere safe to be kept there (`DesktopNoteeKeyStore` knows the Mac keychain and Linux's `secret-tool` only). To build with Windows's own data protection.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
-- **A link to another note shows an error chip** (`$annuel` is unknown) until `::note` is built.
 
 ## Small findings, to fix in one sweep
 

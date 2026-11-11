@@ -188,3 +188,21 @@ GRAPHS | ```` ```graph-line T⏎x: [1, 2]⏎y: [10, 14⏎``` ````, and the same 
 GRAPHS | ```` ```graph-line Vide⏎``` ```` -> the box titled « Vide » with the chips « aucune ligne x: » and « aucune ligne y: »
 GRAPHS | (M1 to M4) ```` ```graph-bar Dépenses⏎x: ["Pâtes", "Café"]⏎y: [2.4, 6.5]⏎``` ```` -> drawn by the line renderer: two points labelled Pâtes and Café, joined by a line, under the title « Dépenses »; from M5, bars (test 18)
 GRAPHS | (M1 to M4) ```` ```graph-pie Parts⏎y: [1, 2]⏎``` ```` -> a code block, shown as typed, with the hint « composant Notee inconnu (version plus récente ?) »; from M5, a pie
+LINKED NOTES | `::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}`, with that note on the device and titled « Budget 2027 » -> the chip « ↗ Budget 2027 », which a tap opens
+LINKED NOTES | the same line in a note whose own uuid is that one -> the card « une note ne se lie pas à elle-même »
+LINKED NOTES | `::note[B]{b=12}` -> the card « identifiant de note illisible : 12 »; `::note[B]` -> « lien vers une note attendu : {nom=…} »
+LINKED NOTES | `::note[B]{b=7C9E6679-7425-40DE-944B-E07FC1F90AE7}` -> the same note as 191 (any case)
+LINKED NOTES | B holds `::var[Épargne]{epargne=1200}` -> in A, `$b.epargne €` shows « 1200 € »
+LINKED NOTES | B also holds `::var-hide{part=${epargne / 12}}` -> `$b.part` shows « 100 »
+LINKED NOTES | B holds the sorties table of section 10 -> `${sum(b.sorties.prix)}` shows « 21,50 », and `$b.sorties.prix[1]` shows « 12 »
+LINKED NOTES | `$b` alone -> #TYPE « b est une note : écrire $b.nom »; `$b.epargn` -> #NOM? « b.epargn ? »
+LINKED NOTES | B holds ```` ```api meteo ```` -> `$b.meteo.current` gives #NOM? « les api d'une autre note ne se lisent pas », and nothing is fetched
+LINKED NOTES | A links B and B links A; B holds `::var{x=${a.y}}` -> in A, `$b.x` gives #NOM? « b lit une autre note : non suivi », and no #CYCLE anywhere
+LINKED NOTES | a uuid that no note on the device has -> the greyed chip « ↗ B · absente de cet appareil », and `$b.epargne` gives #NOM? « b absente »
+LINKED NOTES | B in the Corbeille -> the chip « ↗ B · dans la corbeille », and `$b.epargne` still shows « 1200 »
+LINKED NOTES | a field `b` and `::note[B]{b=…}` in one note -> the warning « b est déjà défini plus haut : celui-ci ne nomme rien » on the second one
+LINKED NOTES | 17 `::note` lines -> 16 chips, then the card « 16 notes liées au plus »
+LINKED NOTES | B's field changes from 1200 to 1300 while A is open -> A shows « 1300 € » without being edited
+LINKED NOTES | the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back
+LINKED NOTES | a box ticked in a note holding `::note[…]{…}` -> every byte but the box's is identical (as test 132)
+LINKED NOTES | `x: [1, 2]` and `y: [b.epargne, b.part]` in a graph-line -> two points, 1200 and 100
