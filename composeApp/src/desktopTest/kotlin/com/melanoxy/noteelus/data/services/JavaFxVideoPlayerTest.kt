@@ -1,0 +1,112 @@
+package com.melanoxy.noteelus.data.services
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+// JavaFX Media plays an H.264 and AAC video inside the pane with the system's decoders: a second
+// of plain blue, 64 by 36, the one the self-test opens. Its pictures are drawn by the pane, so they
+// scroll and are clipped with it. webm, mkv and avi open in the system's player (4.14)
+class JavaFxVideoPlayerTest {
+
+    private val folder = Files.createTempDirectory("videos").toFile()
+    private val video = File(folder, "v.mp4").apply {
+        writeBytes(checkNotNull(JavaFxVideoPlayerTest::class.java.getResourceAsStream("/selftest/video.mp4")).readBytes())
+    }
+    private val player = JavaFxVideoPlayer()
+
+    @AfterTest
+    fun cleanUp() {
+        folder.deleteRecursively()
+    }
+
+    @Test
+    fun onlyWhatJavaFxDecodesPlaysInTheApp() {
+        listOf("a.mp4", "a.MOV", "a.m4v").forEach { assertTrue(player.playsItself(it), it) }
+        listOf("a.webm", "a.mkv", "a.AVI", "mp4").forEach { assertFalse(player.playsItself(it), it) }
+    }
+
+    @Test
+    fun theFirstPictureTheSizeAndTheLengthAreRead() = runBlocking {
+        val poster = assertNotNull(player.posterOf(video.path, 640))
+        assertEquals(64 to 36, poster.width to poster.height)
+        assertTrue(poster.durationMillis in 900..1_100, "${poster.durationMillis} ms")
+        val picture = assertNotNull(poster.picture).toPixelMap()
+        assertEquals(64 to 36, picture.width to picture.height, "never wider than the video")
+        assertTrue(isBlue(picture[32, 18].toArgb()), "the first picture is blue: ${Integer.toHexString(picture[32, 18].toArgb())} ${Integer.toHexString(picture[2, 2].toArgb())}")
+    }
+
+    // Playing in a pane scrolled by 100 pixels under a band 50 high: the picture moves with the
+    // pane, and nothing of it shows over the band
+    @Test
+    fun aVideoPlaysInsideThePaneScrollsAndIsClippedWithIt() = runBlocking {
+        val playing = player.load(video.path)
+        try {
+            TestScene {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Box(Modifier.offset(y = 50.dp).fillMaxSize().clipToBounds()) {
+                        Column(Modifier.offset(y = (-100).dp).fillMaxWidth()) {
+                            Spacer(Modifier.height(130.dp))
+                            playing.Picture(Modifier.size(320.dp, 180.dp))
+                        }
+                    }
+                }
+            }.use { scene ->
+                playing.play()
+                var frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+                withTimeoutOrNull(10_000) {
+                    while (!isBlue(frame.getRGB(160, 150))) {
+                        delay(50)
+                        frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+                    }
+                }
+                assertTrue(playing.isPlaying)
+                // 130 down the pane, 100 scrolled away, 50 under the band: from 80 to 260
+                assertTrue(isBlue(frame.getRGB(160, 150)), "the video plays in the pane")
+                assertTrue(isBlue(frame.getRGB(10, 82)) && isBlue(frame.getRGB(310, 255)), "at its place")
+                assertFalse(isBlue(frame.getRGB(160, 76)) || isBlue(frame.getRGB(160, 264)), "and only there")
+                withTimeoutOrNull(3_000) { while (playing.positionMillis == 0L) delay(20) }
+                assertTrue(playing.positionMillis > 0, "it moves on")
+                playing.pause()
+                assertFalse(playing.isPlaying)
+            }
+        } finally {
+            playing.release()
+        }
+    }
+
+    private fun isBlue(argb: Int): Boolean {
+        val red = argb shr 16 and 0xFF
+        val green = argb shr 8 and 0xFF
+        val blue = argb and 0xFF
+        // The video is 0x3366CC, give or take what its compression changed
+        return abs(red - 0x33) < 40 && abs(green - 0x66) < 40 && abs(blue - 0xCC) < 40
+    }
+}

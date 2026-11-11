@@ -24,6 +24,13 @@ Android and iOS have a video player in the system; the app only has to show it. 
 
 Either way a video never shows as a bare file chip again.
 
+**The trial, 11 Nov 2026: way 1 is built.** JavaFX Media 21.0.5 comes from Maven Central, base, graphics and media, the Mac's jars in the app and the Windows jars in the Windows app (windowsAppJars). It is not drawn by another toolkit inside the pane: a MediaView that no window shows draws each picture, about 1.5 ms at 640 by 360 on this Mac, and the pane draws the copy as it draws a picture. So the video scrolls and is clipped with the pane, which JavaFxVideoPlayerTest checks on a scrolled pane under a band.
+- An H.264 and AAC mp4 plays inside the pane on this Mac, and stops when its note is left (AttachmentActions, as a sound).
+- The shrunk app passes tools/self-test.sh with a new check, « video »: a bundled second of blue, 64 by 36, 2.5 KB, opened, its size, length and first picture read, never shown.
+- The installers grow by 6.5 MB on the Mac (the .pkg, 87.9 to 94.4 MB) and 7.2 MB on Windows (the .exe, 57.6 to 64.8 MB).
+- webm, mkv and avi, which JavaFX does not read, open in the system's player, and so does any video JavaFX fails to open. Android plays all six with MediaPlayer, iOS opens them in Quick Look.
+- The full-window button opens the video in the system's player, on every device, after stopping the one of the pane.
+
 ## Lots
 
 | lot | what | hours | who |

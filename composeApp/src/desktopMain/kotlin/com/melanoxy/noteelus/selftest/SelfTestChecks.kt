@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.selftest
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.database.databaseFile
@@ -13,6 +14,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
@@ -84,6 +86,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("key store") { keyStore() },
     Check("JNA and the file picker") { jna() },
     Check("sound") { app().sound() },
+    Check("video") { app().video() },
     Check("French date") { frenchDate() },
     Check("charsets") { charsets() },
     Check("preferences") { app().preferences() },
@@ -385,6 +388,28 @@ private fun SelfTestApp.sound(): String {
         return "${sound.durationMillis} ms, never played"
     } finally {
         sound.release()
+    }
+}
+
+// A second of a small blue video, opened by the app's player, which reads its size, its length and
+// its first picture without sound, then let go, never shown: JavaFX, its natives and the system's
+// decoders all in the shrunk app
+private suspend fun SelfTestApp.video(): String {
+    val file = File(folder, "video.mp4").apply { writeBytes(resourceBytes("video.mp4")) }
+    val player = koin.get<VideoPlayer>()
+    check(player.playsItself(file.name)) { "the player does not play an .mp4" }
+    val poster = checkNotNull(player.posterOf(file.path, 64)) { "no first picture" }
+    check(poster.width == 64 && poster.height == 36) { "the video is ${poster.width} by ${poster.height}" }
+    check(poster.durationMillis in 900..1_100) { "the second lasts ${poster.durationMillis} ms" }
+    val picture = checkNotNull(poster.picture) { "no first picture" }.toPixelMap()
+    val middle = picture[picture.width / 2, picture.height / 2]
+    check(middle.blue > 0.6f && middle.red < 0.4f) { "the first picture is not blue: $middle" }
+    val video = player.load(file.path)
+    try {
+        check(!video.isPlaying) { "the video plays by itself" }
+        return "${poster.width} by ${poster.height}, ${poster.durationMillis} ms, its first picture blue, never shown"
+    } finally {
+        video.release()
     }
 }
 

@@ -2,6 +2,7 @@
 # the Mac's through composeApp/build.gradle.kts, Windows's through tools/installer/build-windows.sh.
 #
 # The first group is what the app's jars are seen to use (./gradlew :composeApp:suggestRuntimeModules).
+# It also names jdk.jfr, left out: only JavaFX's pulse logger uses it, and it is off unless asked for.
 java.base
 java.desktop
 java.instrument
