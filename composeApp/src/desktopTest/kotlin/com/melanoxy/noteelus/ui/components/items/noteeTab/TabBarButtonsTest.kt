@@ -64,17 +64,25 @@ class TabBarButtonsTest {
     private fun checkTheNewNoteButton(themeMode: ThemeMode, colors: NoteeColors) {
         val scene = scene(themeMode)
         try {
-            waitFor("the « + » is there") { scene.renderFrame(); scene.boundsOf(::isNewNote)?.isEmpty == false }
+            // Nothing is there at rest: the pointer comes past the last tab
+            fun isTab(node: SemanticsNode) = node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Idées" } == true
+            waitFor("the tabs are there") { scene.renderFrame(); scene.boundsOf(::isTab)?.isEmpty == false }
+            assertTrue(scene.boundsOf(::isNewNote) == null, "the « + » waits for the pointer")
+            val lastTab = scene.boundsOf(::isTab)!!
+            val corner = Pair(lastTab.right.toInt() + 8 + 3, lastTab.top.toInt() + 3)
+            assertTrue(near(scene.colorAt(corner.first, corner.second), colors.windowBg), "nothing at rest")
+            scene.hoverAt(lastTab.right + 20f, lastTab.center.y)
+            waitFor("the « + » shows") { scene.renderFrame(); scene.boundsOf(::isNewNote)?.isEmpty == false }
             val button = scene.boundsOf(::isNewNote)!!
             assertEquals(NewNoteButtonSize.value, button.width, "a square as high as a tab")
             assertEquals(NewNoteButtonSize.value, button.height, "a square as high as a tab")
 
-            // At rest nothing shows; under the pointer the band shows around it, the plus in its middle
-            val corner = Pair(button.left.toInt() + 3, button.top.toInt() + 3)
-            assertTrue(near(scene.colorAt(corner.first, corner.second), colors.windowBg), "nothing at rest")
-            scene.hoverAt(button.center.x, button.center.y)
+            // Under the pointer the band shows around it, the plus in its middle
             val lit = over(colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.3f), colors.windowBg)
-            waitFor("the band shows around the pointer") { scene.clockMillis += 100; near(scene.colorAt(corner.first, corner.second), lit) }
+            waitFor("the band shows around the pointer") {
+                scene.clockMillis += 100
+                near(scene.colorAt(button.left.toInt() + 3, button.top.toInt() + 3), lit)
+            }
             val accent = (button.left.toInt()..button.right.toInt()).any { x ->
                 scene.colorAt(x, button.center.y.toInt()).let { it.red - it.blue > 0.25f }
             }
