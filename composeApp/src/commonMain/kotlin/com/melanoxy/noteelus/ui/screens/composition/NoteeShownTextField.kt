@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.ui.theme.Notee
+import kotlinx.coroutines.delay
 
 // A text of the pane that can be typed in, in its laid-out look. At rest it is the text the pane
 // shows, its links working; a tap puts a caret where it fell, and the same text, in the same place
@@ -163,6 +164,8 @@ internal fun NoteeShownTextField(
                 if (state.isFocused) {
                     hadFocus = true
                     editor.editing.onFocusChange(true, editor.expectedBlock)
+                    // What was typed before the focus came here, as just after Enter
+                    editor.editing.focus?.let(editor::typeHeld)
                 } else if (hadFocus) {
                     hadFocus = false
                     editor.onFocusLost()
@@ -199,9 +202,21 @@ internal fun NoteeShownTextField(
     )
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // The text the focus was sent to never took it: what was held for it is typed here after all
+    val holdsFor = editor.holdsFor
+    LaunchedEffect(holdsFor) {
+        if (holdsFor != null) {
+            delay(HELD_TEXT_MILLIS)
+            editor.typeHeld(holdsFor)
+        }
+    }
     // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
     LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
 }
+
+// How long a text holds what is typed for the text a key sent the focus to, which takes it once the
+// pane has read the note again: far longer than a parse, even on a phone
+private const val HELD_TEXT_MILLIS = 1_000L
 
 // What the field draws of its text: the styles of its links too, which a field does not draw from
 // their annotations

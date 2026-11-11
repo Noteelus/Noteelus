@@ -1290,6 +1290,7 @@ class CompositionViewModel(
         onKey = onKey,
         tabText = tabText,
         focus = focusOf(key),
+        focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
     )
 
     // Writes one change of the note made from a block as the pane saw it, as one step of Annuler.
