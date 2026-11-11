@@ -66,6 +66,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
 - **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
 - **Pictures in the pane must be flexible:** moving, cropping, sizing and so on. Designed in `docs/design/pane-pictures.md` (lot 6g, about 20 h), built from its recommended answers in batch 5.
+- **Premium UI, as always:** what is added must look and feel as finished as the rest of the app (see « How the work is organised »).
 - **More of the pane is editable than first designed** (his four answers, in `docs/design/pane-editable.md`): a settings panel on a graph, a settings dialog on a field, a + between blocks with any block dragged to move, and formatting on the pane's selection built with the pane, not later.
 - **A video shows as a video player**, not as a bare file chip (`docs/design/video.md`). On the phone it plays inside the note. On the Mac and Windows, playing inside the note is tried first; if it does not work well, the note shows the first picture and the system's player plays it.
 - **Checks must not need him:** before asking for his eyes or his screen, a check that runs alone is built (the app's `--self-test`, the Android emulator).
@@ -172,6 +173,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
   - Gemini (through the Antigravity CLI) writes the pure-Kotlin parts, the UI and the tests, from a precise brief. The runner is `tools/gemini/run.sh`, with its rules in `tools/gemini/common.md` and the briefs in `tools/gemini/briefs/`.
   - Claude Sonnet briefs Gemini, reads its diff, runs the tests and commits.
   - Claude Opus writes what can lose a note, what depends on focus, keyboard or timing, platform code, the parser and the spec, and does every check.
+- **The UI is premium, like the rest of the app** (the owner, 11 November, "as always"). Every new element (a menu, a panel, a dialog, handles, a player) reuses the app's own shapes, spacings, text styles, icons and animations, in the light and the dark theme, on a wide window and on a phone, with its hover, pressed and focused states. Whoever checks a task that draws something renders it off screen in both themes and at a phone's width, **looks at the pictures**, and compares them with the neighbouring elements. A UI that works but looks default is a finding to fix, not a low one.
 - **Checks scale with the risk.** Low-risk UI gets one test run and 5 mutations. Anything that writes into a note or the database gets three runs, 10 mutations and a build of the three targets.
 - **Tests.** `./gradlew :composeApp:desktopTest` runs the whole suite in about 5 minutes; one class takes about 30 seconds with `--tests "<Class>"`.
 - **The Mac app's data** is in `~/Library/Application Support/Noteelus/`. Its `database.notee1-v2` folder is a leftover copy and can be deleted.
