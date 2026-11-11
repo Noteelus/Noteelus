@@ -21,8 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import noteelus.composeapp.generated.resources.composition_field_no
 import noteelus.composeapp.generated.resources.composition_field_yes
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -255,27 +254,23 @@ private fun NoteeVariableInput(
     }
 }
 
-// A yes/no field: the box the lists of the note have, then the word. A box and « Oui » or « Non »
-// read the same on a printed page, where a switch says nothing, and the box is the app's own
+// A yes/no field: « Oui » and « Non » side by side, the one in use raised, as the choices of
+// Réglages are. Both words are on the page, so it reads on paper, and it cannot be taken for a box
+// of a list, which a field is not: a field has a name that formulas read
 @Composable
 private fun NoteeVariableSwitch(uiState: NoteeVariableUiState) {
     val isOn = uiState.value.equals("true", ignoreCase = true)
     val canEdit = uiState.editType == "edit"
-    Row(
+    Box(
         modifier = Modifier
             .focusProperties { canFocus = false }
-            .alpha(if (canEdit) 1f else 0.6f),
-        verticalAlignment = Alignment.CenterVertically
+            .alpha(if (canEdit) 1f else 0.6f)
     ) {
-        RoundedCornerCheckbox(
-            isChecked = isOn,
-            size = 18f,
-            onValueChange = { checked -> if (canEdit) uiState.onValueChange(if (checked) "true" else "false") }
-        )
-        Text(
-            modifier = Modifier.padding(start = DefaultPadding),
-            text = stringResource(if (isOn) Res.string.composition_field_yes else Res.string.composition_field_no),
-            style = NoteeStyle().copy(color = Notee.colors.text, fontWeight = FontWeight.Normal)
+        SettingsSegmented(
+            options = listOf(stringResource(Res.string.composition_field_yes), stringResource(Res.string.composition_field_no)),
+            selectedIndex = if (isOn) 0 else 1,
+            onSelect = { index -> if (canEdit) uiState.onValueChange(if (index == 0) "true" else "false") },
+            fillsWidth = false,
         )
     }
 }

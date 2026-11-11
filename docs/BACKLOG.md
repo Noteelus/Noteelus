@@ -13,7 +13,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 - **Note actions:** download a note or a folder, export everything as a zip, import `.md` and `.txt`, share the text.
 - **Toolbar:** bold, italic, underline, strike, colours, highlight, clear formatting, headings, quote, checkbox, code, link, graph, section, table, field.
 - **Réglages:** language, theme (light, dark, system), accent colour, font and line spacing, typewriter mode, remembered explorer, automatic daily backup, About.
-- **Notee 1 language, M1 to M8:** blocks and inline marks, fields (a box with Oui or Non for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
+- **Notee 1 language, M1 to M8:** blocks and inline marks, fields (Oui | Non as two segments for yes/no, a drop-down list for a choice), tables with formulas and totals, values in the text (`$name`, `${formula}`), line, bar and pie graphs, attachments and galleries, callouts and sections, api boxes with keys kept in the device's keychain.
 - **Batch 1, merged on 10 November (e5835f7):**
   - The rendered pane fits a narrow window: a long title shrinks until it fits on two lines, and a field stacks its name over its input below 360 dp.
   - The labels of the "Keys of this device" dialog are readable in both themes.
@@ -58,6 +58,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 | 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection), 6h (the graph panel). | tries them and says what to change |
 | 6a | Pictures drawn with size, alignment, crop and rotation (6g-1). Videos. Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
 | 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
+| 6c | **The editor helps while typing** (the owner, 11 November): when a formula or a recognised syntax is being typed in the raw editor, it shows the choices and lets one be picked. After `=` in a cell and inside `${…}`: the functions with their arguments, and the names of the columns, tables and fields of the note. After `$`: the fields and values of the note. After `::`: the directives (`var` with its modes and types, `note`, `notee`). After a fence's ` ``` `: `graph-line`, `graph-bar`, `graph-pie`, `api`, the code languages. After `:` in a text: the colours and highlights. After `[!`: the callout types. Inside `{…}`: the keys the element knows. In the app's menu style, with the arrow keys, Enter or Tab to take one, Esc to close; also on a phone, above the keyboard. | tries it and says what to change |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
@@ -79,6 +80,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
 - **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
 - **Pictures in the pane must be flexible:** moving, cropping, sizing and so on. Designed in `docs/design/pane-pictures.md` (lot 6g, about 20 h), built from its recommended answers in batch 5.
+- **The editor must help with formulas and recognised syntax**: show the choices and let one be picked while typing (batch 6c).
+- **A yes/no field shows « Oui | Non » as two small segments**, the one in use raised, as the choices of Réglages. Not a switch (out of place, too big, mute on paper) and not a box with a word (it looked like a list's box).
 - **Premium UI, as always:** what is added must look and feel as finished as the rest of the app (see « How the work is organised »).
 - **More of the pane is editable than first designed** (his four answers, in `docs/design/pane-editable.md`): a settings panel on a graph, a settings dialog on a field, a + between blocks with any block dragged to move, and formatting on the pane's selection built with the pane, not later.
 - **A video shows as a video player**, not as a bare file chip (`docs/design/video.md`). On the phone it plays inside the note. On the Mac and Windows, playing inside the note is tried first; if it does not work well, the note shows the first picture and the system's player plays it.
@@ -276,7 +279,6 @@ Change any of them by saying so.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
 - The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
-- **A yes/no field is the app's own box followed by « Oui » or « Non »** (the owner, 11 November: the switch did not fit the app, was too big, and said nothing on a printed note). The switch of 10 November is gone.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
 - The released apps are shrunk but their names are not scrambled (no obfuscation): smaller, and a crash report stays readable.
 - The Android release is signed with the debug key, the one Google knows for the Drive sign-in.
