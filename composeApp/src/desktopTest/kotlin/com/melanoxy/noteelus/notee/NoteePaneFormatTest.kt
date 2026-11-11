@@ -105,6 +105,18 @@ class NoteePaneFormatTest {
         assertEquals(":::details[**Plus**]\nx\n:::", formatted(section, ":::details[Plus]", NoteePaneText.DetailsLabel, TextRange(0, 4), TextAndSelection::toggleBold))
     }
 
+    // Marks around what starts a block: once they go, the line would open that block, a quote, a
+    // callout or a fence that runs to the end of the note. The text shown is the same, so only the
+    // blocks read again refuse it
+    @Test
+    fun nothingIsWrittenThatTheNoteWouldReadAsAnotherBlock() {
+        val clear = TextAndSelection::clearFormatting
+        assertNull(paragraph("**>** a", TextRange(0, 3), clear))
+        assertNull(paragraph("*```*{", TextRange(0, 4), clear))
+        // A quote would become a callout
+        assertNull(formatted("> **[!tip]**", "> **[!tip]**", NoteePaneText.Quote, TextRange(0, 6), clear))
+    }
+
     @Test
     fun codeIsNeverFormatted() {
         val code = "```\nabc\n```"

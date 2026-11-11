@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -1475,11 +1476,30 @@ class CompositionViewModel(
 
     // A block button of the toolbar with the focus in the pane: what it writes on an empty line goes
     // after the block that has the focus, with the blank lines around it, as the pane's + does
-    private fun insertAfterBlock(bufferId: Long, block: NoteePaneBlock, write: (TextAndSelection) -> TextAndSelection) {
+    private fun insertAfterBlock(bufferId: Long, block: NoteePaneBlock?, write: (TextAndSelection) -> TextAndSelection) {
         val state = noteEditorSession.editorStateFlow.value
         val text = state.textFieldValue.text
-        if (state.bufferId != bufferId || currentBlockOf(text, block, owned = null) == null) return
-        insertAfterPart(bufferId, block.start, write)
+        if (state.bufferId != bufferId) return
+        when {
+            // The paragraph below the last block, not written yet: after the last part of the note
+            block == null -> {
+                val last = parseNoteeBlocks(text).lastOrNull { it !is NoteeBlock.Blank }
+                if (last != null) insertAfterPart(bufferId, last.start, write) else writeOnAnEmptyLine(bufferId, text, text.length, write)
+            }
+            // A paragraph a key opened is an empty line of the note: the block goes on it, as the
+            // toolbar writes on an empty line of the editor
+            block.text.isEmpty() -> writeOnAnEmptyLine(bufferId, text, block.start, write)
+            currentBlockOf(text, block, owned = null) != null -> insertAfterPart(bufferId, block.start, write)
+        }
+    }
+
+    // What a toolbar function writes with the caret on the empty line at at, as one step of Annuler,
+    // if the note is still text and that line is still empty
+    private fun writeOnAnEmptyLine(bufferId: Long, text: String, at: Int, write: (TextAndSelection) -> TextAndSelection) {
+        if (at > text.length || !isNoteeLineStart(text, at) || !isNoteeLineEnd(text, at)) return
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value else write(TextAndSelection(text, TextRange(at))).let { TextFieldValue(it.text, it.selection) }
+        }
     }
 
     // The same after the part that starts there, the outermost one: a list for one of its items, a
