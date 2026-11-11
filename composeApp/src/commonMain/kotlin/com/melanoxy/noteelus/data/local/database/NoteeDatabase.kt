@@ -31,7 +31,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         DriveConflictEntity::class,
         DriveStateEntity::class,
     ],
-    version = 6,
+    version = 7,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)

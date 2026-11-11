@@ -72,6 +72,11 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.ui.components.scroller.PaneSources
+import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
+import com.melanoxy.noteelus.ui.components.scroller.SyncSide
+import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
+import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -79,7 +84,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun CompositionScreen(
-    compositionUiState: CompositionUiState
+    compositionUiState: CompositionUiState,
+    // The split's pane scrolls with the editor beside it; the full screen pane has none
+    scrollSync: ScrollSync? = null,
 ) {
 
     val scrollState = rememberLazyListState()
@@ -113,7 +120,8 @@ fun CompositionScreen(
 
 
     Card(
-        modifier = Modifier.fillMaxSize().padding(top = if (isFullScreen) 0.dp else DefaultPadding)
+        modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
+            .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
         elevation = CardDefaults.cardElevation(
@@ -177,6 +185,13 @@ fun CompositionScreen(
         // same key, nothing around it changes and it keeps its focus. Until then its handle moves
         // nothing, since the note has no such block
         val itemKeys = remember(shownItems) { shownItems.map { it.key } }
+        if (scrollSync != null) {
+            val built by compositionUiState.builtTextStateFlow.collectAsStateWithLifecycle()
+            val sources = remember(shownItems, built) {
+                built?.let { build -> PaneSources(build.bufferId, build.text, shownItems.map { build.rangeOf(it.key) }) }
+            }
+            SyncedPane(scrollSync, scrollState, sources)
+        }
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
 
         CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks }) {

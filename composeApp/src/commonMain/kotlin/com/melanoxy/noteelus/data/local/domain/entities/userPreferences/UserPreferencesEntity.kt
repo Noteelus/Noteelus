@@ -63,6 +63,8 @@ data class UserPreferencesEntity (
     val editorLineSpacing: Float = EDITOR_LINE_SPACING_DEFAULT,
     @ColumnInfo(defaultValue = "0")
     val typewriterMode: Boolean = false,
+    @ColumnInfo(defaultValue = "1")
+    val scrollSync: Boolean = true, // the editor and the pane scroll together
     @ColumnInfo(defaultValue = "0")
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null, // where the user chose, as the platform names it

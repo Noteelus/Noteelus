@@ -373,6 +373,8 @@
     <string name="settings_auto_backup_last">Dernière : %1$s</string>
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
     <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
+    <string name="settings_scroll_sync">Défilement synchronisé</string>
+    <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
     <string name="settings_export_action">Exporter…</string>
 
 <!-- GOOGLE DRIVE -->

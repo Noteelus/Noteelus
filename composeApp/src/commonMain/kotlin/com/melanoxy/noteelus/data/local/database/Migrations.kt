@@ -74,3 +74,8 @@ val MIGRATION_5_6 = Migration(5, 6) { connection ->
         "CREATE TABLE IF NOT EXISTS `driveState` (`id` INTEGER NOT NULL, `rootFolderId` TEXT NOT NULL, PRIMARY KEY(`id`))",
     ).forEach { connection.execSQL(it) }
 }
+
+// Réglages' « Défilement synchronisé », on as the app comes
+val MIGRATION_6_7 = Migration(6, 7) { connection ->
+    connection.execSQL("ALTER TABLE userPreferences ADD COLUMN scrollSync INTEGER NOT NULL DEFAULT 1")
+}

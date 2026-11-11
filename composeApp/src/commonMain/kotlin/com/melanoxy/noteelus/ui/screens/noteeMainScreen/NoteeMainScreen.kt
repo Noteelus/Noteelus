@@ -80,6 +80,8 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.DefaultToolbarScrollbarStyle
 import com.melanoxy.noteelus.ui.components.scroller.ThumbStyle
+import com.melanoxy.noteelus.ui.components.scroller.ScrollSyncEffect
+import com.melanoxy.noteelus.ui.components.scroller.rememberScrollSync
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
@@ -135,6 +137,10 @@ fun NoteeMainScreen(
         userPreferencesRepository.userPreferencesFlow
     }.collectAsState(null)
     val textScale = userPreferences?.textScale ?: 1.0f
+
+    // The editor and the pane of the split scroll together, as Réglages say. Full screen shows the pane alone
+    val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen)
+    ScrollSyncEffect(scrollSync)
 
     // Full screen is the rendered pane alone, until its button or Esc on the desktop. The notes stay
     // under it as they are, out of sight: the editor comes back scrolled where the user left it. A
@@ -231,7 +237,8 @@ fun NoteeMainScreen(
                         editorUiState = editorViewModel.editorUiState,
                         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
                         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
-                        focusRequester = editorFocusRequester
+                        focusRequester = editorFocusRequester,
+                        scrollSync = scrollSync,
                     )
                 }
 
@@ -246,7 +253,8 @@ fun NoteeMainScreen(
                     )
                 ) {
                     CompositionScreen(
-                        compositionUiState = compositionUiState
+                        compositionUiState = compositionUiState,
+                        scrollSync = scrollSync,
                     )
                 }
 

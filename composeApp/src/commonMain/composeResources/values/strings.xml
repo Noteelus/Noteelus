@@ -380,6 +380,8 @@
     <string name="settings_auto_backup_last">Last: %1$s</string>
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
     <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
+    <string name="settings_scroll_sync">Synchronised scrolling</string>
+    <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_export_action">Export…</string>
 
 <!-- GOOGLE DRIVE -->
