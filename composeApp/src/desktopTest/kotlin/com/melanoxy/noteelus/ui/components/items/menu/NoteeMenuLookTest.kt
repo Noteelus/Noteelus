@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
@@ -193,11 +195,17 @@ class NoteeMenuLookTest {
     // Outside the pane, as in the editor, Compose's own text menu is the app's menu, in its language
     @Test
     fun aRightClickInATextFieldOpensTheAppsMenu() = runBlocking {
+        var value = TextFieldValue("un texte")
         val scene = TestScene {
             ProvideNoteeContextMenus {
                 NoteeTheme {
+                    var shown by remember { mutableStateOf(value) }
                     Box(Modifier.fillMaxSize().background(under).padding(50.dp)) {
-                        BasicTextField(value = "un texte", onValueChange = {}, modifier = Modifier.width(300.dp))
+                        BasicTextField(
+                            value = shown,
+                            onValueChange = { shown = it; value = it },
+                            modifier = Modifier.width(300.dp)
+                        )
                     }
                 }
             }
@@ -214,6 +222,9 @@ class NoteeMenuLookTest {
             val entry = scene.boundsOf(isText(selectAll))!!
             assertTrue(near(scene.colorAt(entry.right.toInt() - 3, entry.center.y.toInt()), lightNoteeColors().cardBg))
             assertNotEquals(Color.Unspecified, scene.textColor(selectAll))
+
+            scene.clickOn(isText(selectAll))
+            waitFor("the whole text is selected, the selection is ${value.selection}") { value.selection == TextRange(0, 8) }
         } finally {
             scene.close()
         }
