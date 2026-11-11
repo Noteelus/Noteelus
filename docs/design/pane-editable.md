@@ -108,6 +108,7 @@ Examples, in section 13's form (shown text in « »):
 | 6d | Table selection, copy, paste, fill down, clear | 4 | Gemini for the selection highlight, Opus for the shortcuts, the long press, paste and fill |
 | 6e | The shown-to-source map, and paragraphs | 8 | Opus |
 | 6f | Titles, list items, quotes, callouts, details titles, code bodies, the attachment and divider menus | 7 | Opus, with Gemini for the menus |
+| 6g | Pictures: size, align, crop, rotate and move (its own design: `pane-pictures.md`) | 20 | see that file |
 
 The total is about 31 h, plus one device check per lot on the Mac, the Pixel 6a and the iPhone.
 

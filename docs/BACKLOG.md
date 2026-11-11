@@ -43,7 +43,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 |---|---|---|
 | 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane: lots 6a, 6b, 6c and the text map of 6e. | runs the Windows installer on his PC and says what happens |
 | 4 | A PDF with real text. Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download, a conflict set aside and asked about. | signs in to Google once on the Mac and once on the phone |
-| 5 | Editable pane, the remaining lots (6d, 6e paragraphs, 6f). Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
+| 5 | Editable pane, the remaining lots (6d, 6e paragraphs, 6f) and the pictures (6g: size, align, crop, rotate, move). Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
 | 6 | Drive sync, part 2: the merge screen of a conflict, attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 7 | Installers again with everything in, on the Mac, Android and Windows. | installs them |
 | 8 | A pass on the real Pixel 6a and the small findings below. | nothing |
@@ -64,6 +64,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **Batches follow each other without asking.** The next batch starts as soon as the one before is launched or merged; only what needs his hands waits for him.
 - **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
 - **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
+- **Pictures in the pane must be flexible:** moving, cropping, sizing and so on. Designed in `docs/design/pane-pictures.md` (lot 6g, about 20 h), built from its recommended answers in batch 5.
+- **Checks must not need him:** before asking for his eyes or his screen, a check that runs alone is built (the app's `--self-test`, the Android emulator).
 - **Installers** (his choice of 3 November, applied on 11 November): a `.pkg` on the Mac and an NSIS installer on Windows. No `.dmg`, no `.msi`.
 - **The Windows installer is built on the Mac, not on GitHub.**
 - **The Windows uninstaller asks whether to keep the data.**
@@ -196,6 +198,7 @@ Change any of them by saying so.
 - In a narrow pane the title shrinks only as far as needed to fit on two lines (steps of 1, 0.75 and 0.6), never below 16 sp.
 - An attachment is written at the cursor, on a line of its own; its label is the file's original name without its extension.
 - **Editable pane, the design's recommended answers** (`docs/design/pane-editable.md`): typing happens in the laid-out look, except a focused table cell, which shows its own text and formula as a spreadsheet does; captions and headers can be renamed in the pane with a warning when formulas still read the old name, field names and labels cannot; copying cells copies the shown values; Cmd+B and Cmd+I in the pane come later; with the focus in the pane, a toolbar button inserts after the focused block.
+- **Pictures, the design's recommended answers** (`docs/design/pane-pictures.md`): moving means another place in the note, the order in a gallery, or left, centre, right, not a free place on the page; no text beside a picture yet; a crop never changes the stored file; a width is a percentage of the pane.
 - **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
