@@ -162,7 +162,6 @@ fun CompositionScreen(
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()
-        val itemKeys = remember(compositionItems) { compositionItems.map { it.key } }
         PaneBlocksAutoScroll(paneBlocks, scrollState)
 
         // The empty paragraph a click below the last block opened, until it loses the focus or the
@@ -173,6 +172,10 @@ fun CompositionScreen(
         LaunchedEffect(compositionItems) {
             if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
         }
+        // The empty paragraph is framed as the blocks of the note are: when the note takes it, on the
+        // same key, nothing around it changes and it keeps its focus. Until then its handle moves
+        // nothing, since the note has no such block
+        val itemKeys = remember(shownItems) { shownItems.map { it.key } }
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
 
         CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks }) {
@@ -200,16 +203,7 @@ fun CompositionScreen(
             ) {
 
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { index, item ->
-                    // The empty paragraph opened below the last block is not a block of the note
-                    // yet: it has no handle and no + until the note holds it
-                    if (index >= compositionItems.size) {
-                        NoteeCompositionItem(
-                            item = item,
-                            onEditInEditor = compositionUiState.onEditInEditor,
-                            menus = itemMenuState,
-                            depth = 0
-                        )
-                    } else PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index) {
+                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index) {
                         NoteeCompositionItem(
                             item = item,
                             onEditInEditor = compositionUiState.onEditInEditor,
