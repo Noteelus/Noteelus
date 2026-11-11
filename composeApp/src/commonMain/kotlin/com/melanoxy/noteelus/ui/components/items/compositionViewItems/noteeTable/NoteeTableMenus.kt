@@ -1,0 +1,211 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
+
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.RowInsertBottom
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.RowInsertTop
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.theme.DefaultBarSize
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_table_add_row
+import noteelus.composeapp.generated.resources.composition_table_align_center
+import noteelus.composeapp.generated.resources.composition_table_align_left
+import noteelus.composeapp.generated.resources.composition_table_align_right
+import noteelus.composeapp.generated.resources.composition_table_column_align
+import noteelus.composeapp.generated.resources.composition_table_column_delete
+import noteelus.composeapp.generated.resources.composition_table_column_insert_left
+import noteelus.composeapp.generated.resources.composition_table_column_insert_right
+import noteelus.composeapp.generated.resources.composition_table_column_move_left
+import noteelus.composeapp.generated.resources.composition_table_column_move_right
+import noteelus.composeapp.generated.resources.composition_table_row_delete
+import noteelus.composeapp.generated.resources.composition_table_row_duplicate
+import noteelus.composeapp.generated.resources.composition_table_row_insert_above
+import noteelus.composeapp.generated.resources.composition_table_row_insert_below
+import noteelus.composeapp.generated.resources.composition_table_row_move_down
+import noteelus.composeapp.generated.resources.composition_table_row_move_up
+import org.jetbrains.compose.resources.stringResource
+
+// The menu entries of a row of the table
+@Composable
+internal fun tableRowMenuEntries(
+    row: Int,
+    rowCount: Int,
+    onAction: (NoteeTableAction) -> Unit,
+): List<NoteeMenuEntry> = listOf(
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_insert_above),
+        icon = ActionbarIconPack.RowInsertTop,
+        onClick = { onAction(NoteeTableAction.InsertRow(row, below = false)) },
+    ),
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_insert_below),
+        icon = ActionbarIconPack.RowInsertBottom,
+        onClick = { onAction(NoteeTableAction.InsertRow(row, below = true)) },
+    ),
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_duplicate),
+        icon = ActionbarIconPack.Files,
+        onClick = { onAction(NoteeTableAction.DuplicateRow(row)) },
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_move_up),
+        icon = ActionbarIconPack.ArrowMoveUp,
+        isEnabled = row > 0,
+        onClick = { onAction(NoteeTableAction.MoveRow(row, down = false)) },
+    ),
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_move_down),
+        icon = ActionbarIconPack.ArrowMoveDown,
+        isEnabled = row < rowCount - 1,
+        onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_row_delete),
+        icon = ActionbarIconPack.Trash,
+        isDestructive = true,
+        onClick = { onAction(NoteeTableAction.DeleteRow(row)) },
+    ),
+)
+
+// The menu entries of a column header of the table
+@Composable
+internal fun tableHeaderMenuEntries(
+    column: Int,
+    columnCount: Int,
+    onAction: (NoteeTableAction) -> Unit,
+): List<NoteeMenuEntry> = listOf(
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_column_insert_left),
+        icon = ActionbarIconPack.ColumnInsertLeft,
+        onClick = { onAction(NoteeTableAction.InsertColumn(column, right = false)) },
+    ),
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_column_insert_right),
+        icon = ActionbarIconPack.ColumnInsertRight,
+        onClick = { onAction(NoteeTableAction.InsertColumn(column, right = true)) },
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_column_move_left),
+        icon = ActionbarIconPack.ArrowLeft,
+        isEnabled = column > 0,
+        onClick = { onAction(NoteeTableAction.MoveColumn(column, right = false)) },
+    ),
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_column_move_right),
+        icon = ActionbarIconPack.ArrowRight,
+        isEnabled = column < columnCount - 1,
+        onClick = { onAction(NoteeTableAction.MoveColumn(column, right = true)) },
+    ),
+    NoteeMenuEntry.SubMenu(
+        label = stringResource(Res.string.composition_table_column_align),
+        icon = ActionbarIconPack.AlignLeft,
+        entries = listOf(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_align_left),
+                icon = ActionbarIconPack.AlignLeft,
+                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Left)) },
+            ),
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_align_center),
+                icon = ActionbarIconPack.AlignCenter,
+                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Center)) },
+            ),
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_align_right),
+                icon = ActionbarIconPack.AlignRight,
+                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Right)) },
+            ),
+        ),
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_table_column_delete),
+        icon = ActionbarIconPack.Trash,
+        isDestructive = true,
+        isEnabled = columnCount > 1,
+        onClick = { onAction(NoteeTableAction.DeleteColumn(column)) },
+    ),
+)
+
+// The « + ligne » control under the table cells
+@Composable
+internal fun NoteeTableAddRow(
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val color = if (isHovered || isPressed) Notee.colors.accent else Notee.colors.textFaded
+
+    Row(
+        modifier = Modifier
+            .padding(top = MediumPadding)
+            .defaultMinSize(minHeight = DefaultBarSize)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .hoverable(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                showRipple = false,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = ActionbarIconPack.Plus,
+            contentDescription = null,
+            modifier = Modifier.size(SmallIconSize),
+            tint = color,
+        )
+        Spacer(modifier = Modifier.width(DefaultPadding))
+        Text(
+            text = stringResource(Res.string.composition_table_add_row),
+            style = NoteeStyle().copy(
+                color = color,
+                fontSize = SmallTextSize,
+            ),
+        )
+    }
+}

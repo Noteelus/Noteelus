@@ -355,4 +355,26 @@
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
     <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
     <string name="settings_export_action">Export…</string>
+
+<!-- TABLE MENUS AND CONTROLS -->
+    <string name="composition_table_row_insert_above">Insert row above</string>
+    <string name="composition_table_row_insert_below">Insert row below</string>
+    <string name="composition_table_row_duplicate">Duplicate</string>
+    <string name="composition_table_row_move_up">Move up</string>
+    <string name="composition_table_row_move_down">Move down</string>
+    <string name="composition_table_row_delete">Delete</string>
+    <string name="composition_table_column_insert_left">Insert column left</string>
+    <string name="composition_table_column_insert_right">Insert column right</string>
+    <string name="composition_table_column_move_left">Move left</string>
+    <string name="composition_table_column_move_right">Move right</string>
+    <string name="composition_table_column_align">Align</string>
+    <string name="composition_table_align_left">Left</string>
+    <string name="composition_table_align_center">Centre</string>
+    <string name="composition_table_align_right">Right</string>
+    <string name="composition_table_column_delete">Delete</string>
+    <string name="composition_table_add_row">row</string>
+    <plurals name="composition_warning_formulas_read">
+        <item quantity="one">%1$d formula still reads %2$s</item>
+        <item quantity="other">%1$d formulas still read %2$s</item>
+    </plurals>
 </resources>

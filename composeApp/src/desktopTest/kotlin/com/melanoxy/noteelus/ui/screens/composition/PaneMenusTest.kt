@@ -22,6 +22,12 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_table_row_delete
+import noteelus.composeapp.generated.resources.composition_table_row_duplicate
+import noteelus.composeapp.generated.resources.composition_table_row_insert_above
+import noteelus.composeapp.generated.resources.composition_table_row_insert_below
+import noteelus.composeapp.generated.resources.composition_table_row_move_down
+import noteelus.composeapp.generated.resources.composition_table_row_move_up
 import noteelus.composeapp.generated.resources.menu_text_copy
 import noteelus.composeapp.generated.resources.menu_text_cut
 import noteelus.composeapp.generated.resources.menu_text_paste
@@ -127,6 +133,14 @@ class PaneMenusTest {
     private val paste = runBlocking { getString(Res.string.menu_text_paste) }
     private val cut = runBlocking { getString(Res.string.menu_text_cut) }
 
+    // A cell has the menu of its row, which the item's own menu gives way to
+    private val rowLabels = runBlocking {
+        listOf(
+            Res.string.composition_table_row_insert_above, Res.string.composition_table_row_insert_below, Res.string.composition_table_row_duplicate,
+            Res.string.composition_table_row_move_up, Res.string.composition_table_row_move_down, Res.string.composition_table_row_delete,
+        ).map { getString(it) }.toTypedArray()
+    }
+
     @Test
     fun aRightClickOnACodeBlockOpensOneMenuAndItsEntryGoesToTheEditor() = runBlocking {
         openNote()
@@ -216,7 +230,7 @@ class PaneMenusTest {
         app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "1" } }
         val field = scene.textFields.first { it.first == "1" }.second
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(paste, editInEditor)
+        openMenuLabels(paste, *rowLabels)
 
         scene.clickOn(isText(paste))
         app.waitForEditorText(note.replace("| 1 | 2 |", "| 17 | 2 |"))
@@ -245,7 +259,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(cut, copy, editInEditor)
+        openMenuLabels(cut, copy, *rowLabels)
 
         scene.clickOn(isText(cut))
         app.waitForEditorText(note.replace("| 1 | 2 |", "|  | 2 |"))
