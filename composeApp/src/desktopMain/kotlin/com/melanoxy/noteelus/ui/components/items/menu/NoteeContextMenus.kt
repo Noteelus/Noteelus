@@ -23,7 +23,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Selector
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.menu_text_copy
@@ -95,7 +95,7 @@ private fun textEntries(manager: TextContextMenu.TextManager, labels: TextMenuLa
         entry({ manager.cut }, labels.cut, ActionbarIconPack.Cut, 'X'),
         entry({ manager.copy }, labels.copy, ActionbarIconPack.Files, 'C'),
         entry({ manager.paste }, labels.paste, ActionbarIconPack.ClipboardPaste, 'V'),
-        if (withSelectAll) entry({ manager.selectAll }, labels.selectAll, ActionbarIconPack.Selector, 'A') else null,
+        if (withSelectAll) entry({ manager.selectAll }, labels.selectAll, ActionbarIconPack.SelectAll, 'A') else null,
     )
 
 // Paste asks the system's clipboard whether it holds text, and the system may refuse to open it: the

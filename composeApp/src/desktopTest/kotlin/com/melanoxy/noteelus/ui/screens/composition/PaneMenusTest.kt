@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -22,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.menu_text_copy
+import noteelus.composeapp.generated.resources.menu_text_cut
 import noteelus.composeapp.generated.resources.menu_text_paste
 import org.jetbrains.compose.resources.getString
 import java.awt.datatransfer.DataFlavor
@@ -114,6 +116,7 @@ class PaneMenusTest {
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
     private val copy = runBlocking { getString(Res.string.menu_text_copy) }
     private val paste = runBlocking { getString(Res.string.menu_text_paste) }
+    private val cut = runBlocking { getString(Res.string.menu_text_cut) }
 
     @Test
     fun aRightClickOnACodeBlockOpensOneMenuAndItsEntryGoesToTheEditor() = runBlocking {
@@ -181,5 +184,71 @@ class PaneMenusTest {
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }
+    }
+
+    @Test
+    fun cutInACellWritesThroughTheNotesHistory() = runBlocking {
+        openNote()
+        val cell = boundsOfText("1")
+        scene.clickAt(cell.center.x, cell.center.y)
+        app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "1" } }
+        val field = scene.textFields.first { it.first == "1" }.second
+        scene.doubleClickAt(field.x, field.y)
+        scene.renderFrame()
+        scene.rightClickAt(field.x, field.y)
+        openMenuLabels(cut, copy, editInEditor)
+
+        scene.clickOn(isText(cut))
+        app.waitForEditorText(note.replace("| 1 | 2 |", "|  | 2 |"))
+        assertEquals("1", clipboard.text)
+        // Annuler gives the cell back: the cut went through the note's session
+        app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+        app.waitForEditorText(note)
+    }
+
+    // A part of an item with a menu of its own, as a next lot's row: its menu opens alone there,
+    // and the item's menu everywhere else in the item
+    @Test
+    fun aPartWithItsOwnMenuOpensItInsteadOfTheItemsMenu() {
+        val inserted = mutableListOf<String>()
+        val edited = mutableListOf<String>()
+        val item = CompositionItem.Text(key = "text 0", text = androidx.compose.ui.text.AnnotatedString("dehors"))
+        val partScene = TestScene {
+            NoteeTheme {
+                val menus = androidx.compose.runtime.remember { ItemMenuState() }
+                NoteeItemMenu(item = item, onEditInEditor = { edited += it }, menus = menus, depth = 0) {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.Text("dehors")
+                        PaneMenuArea(
+                            key = "text 0 part",
+                            entries = listOf(NoteeMenuEntry.Action("Insérer") { inserted += "Insérer" }),
+                        ) {
+                            androidx.compose.material3.Text("dedans")
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            partScene.renderFrame()
+            val inside = partScene.texts.first { it.first == "dedans" }.second
+            partScene.rightClickAt(inside.center.x, inside.center.y)
+            runBlocking { app.waitUntil("the part's menu is open") { partScene.boundsOf(isText("Insérer")) != null } }
+            assertEquals(1, partScene.popupCount)
+            assertEquals(0, partScene.allBoundsOf(isText(editInEditor)).size, "the item's menu stays closed")
+            partScene.clickOn(isText("Insérer"))
+            assertEquals(listOf("Insérer"), inserted)
+            // The menu leaves with an animation: the clock has to move for it to be gone
+            runBlocking { app.waitUntil("the part's menu is gone") { partScene.clockMillis += 500; partScene.popupCount == 0 } }
+
+            val outside = partScene.texts.first { it.first == "dehors" }.second
+            partScene.rightClickAt(outside.center.x, outside.center.y)
+            runBlocking { app.waitUntil("the item's menu is open") { partScene.boundsOf(isText(editInEditor)) != null } }
+            assertEquals(0, partScene.allBoundsOf(isText("Insérer")).size, "the part's menu stays closed")
+            partScene.clickOn(isText(editInEditor))
+            assertEquals(listOf("text 0"), edited)
+        } finally {
+            partScene.close()
+        }
     }
 }
