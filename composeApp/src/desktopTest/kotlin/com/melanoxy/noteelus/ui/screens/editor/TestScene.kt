@@ -317,6 +317,17 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         }
     }
 
+    // What the text field that has the focus shows, or null while no field has it
+    val focusedFieldText: String?
+        get() {
+            var text: String? = null
+            SwingUtilities.invokeAndWait {
+                text = scene.semanticsOwners.firstNotNullOfOrNull { focusedNode(it.unmergedRootSemanticsNode) }
+                    ?.config?.getOrNull(SemanticsProperties.EditableText)?.text
+            }
+            return text
+        }
+
     // The cursor of the text field that has the focus, as the field was last composed: the state
     // it shows can already be ahead of it
     val focusedFieldSelection: TextRange?

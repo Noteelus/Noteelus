@@ -25,4 +25,7 @@ data class CompositionUiState(
     val isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false },
     // False for a note of a newer version of Notee, which the pane only reads: no handle and no +
     val canMoveBlocksStateFlow: StateFlow<Boolean> = MutableStateFlow(true),
+    // A click below the last block: an empty paragraph there, that onLeave closes when it loses the
+    // focus. Null in a note that is read-only
+    val newParagraphAtTheEnd: (onLeave: () -> Unit) -> CompositionItem.Text? = { null },
 )
