@@ -10,6 +10,9 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabStateItem
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.flow.Flow
@@ -171,6 +174,30 @@ class DriveWarningTest {
             app.waitUntil("the conflict to answer is back in the queue") { "u1" !in queue.putOff }
             assertTrue("u2" in queue.putOff, "the one merged by hand has no dialog to bring back")
             assertFalse(app.noteeManager.driveSectionRequestedStateFlow.value, "a conflict does not open Réglages")
+        }
+    }
+
+    // Windows has no title band: the warning sits in the tab bar's top right, when the bar is asked
+    // to hold it
+    @Test
+    fun theTabBarHoldsTheWarningWhenAsked() = runBlocking {
+        val sync = FakeSync(DriveSyncState.Error(DriveSyncError.Drive), emptyList())
+        loadKoinModules(module { single<DriveSync> { sync } })
+        val tabs = NoteeTabUiState(
+            tabListStateFlow = MutableStateFlow(listOf(NoteTabStateItem(0, 1, "Courses", true))),
+            onTabClick = {},
+            onAdditionalTabAction = {},
+        )
+        val failed = getString(Res.string.drive_warning_failed)
+        for (shown in listOf(true, false)) {
+            TestScene { NoteeTheme { ProvideDriveConflictQueue(DriveConflictQueue()) { NoteeTabContent(noteeTabUiState = tabs, withDriveWarning = shown) } } }.use { scene ->
+                app.waitUntil("the tab") { scene.texts.any { it.first == "Courses" } }
+                app.settle()
+                val warning = scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(failed) == true
+                }
+                assertEquals(shown, warning != null, "the warning in the tab bar: $shown")
+            }
         }
     }
 }
