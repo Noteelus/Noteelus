@@ -46,7 +46,7 @@ class NoteePictureTest {
         listOf(
             "w=3%", "w=120%", "w=abc", "w=-10%", "w=60%%", "w=60,5%", "w=", "w",
             "align=middle", "align=",
-            "crop=10,5,80", "crop=50,0,60,100", "crop=0,0,0,100", "crop=a,b,c,d", "crop=0,0,100,100,1", "crop=\"0\",0,50,50",
+            "crop=10,5,80", "crop=50,0,60,100", "crop=0,50,100,60", "crop=0,0,0,100", "crop=a,b,c,d", "crop=0,0,100,100,1", "crop=\"0\",0,50,50",
             "rot=45", "rot=360", "rot=-90", "rot=90.0",
         ).forEach { group ->
             assertEquals(NoteePictureLook(hasIgnoredKeys = true), lookOf("![a](a.jpg){$group}"), group)
@@ -105,6 +105,21 @@ class NoteePictureTest {
         assertEquals("![a](a.jpg){w=60% }", written("![a](a.jpg){ }", 0, "w", "60%"))
     }
 
+    // Whatever the group holds, the key written reads after the edit, and the rest of the group stays
+    // as typed: a #word or a .word right after the { is not glued to the new value
+    @Test
+    fun aKeyWrittenAlwaysReadsAndKeepsTheRestOfTheGroup() {
+        listOf("{}", "{ }", "{#x}", "{.a}", "{ #x }", "{w}", "{#x rot=90}", "{rot=90 #x}", "{.a #b}").forEach { group ->
+            val text = "![a](a.jpg)$group"
+            val edited = written(text, 0, "w", "60%")
+            val look = readNoteeEmbeds(edited)!!.single().look
+            assertEquals(0.6f, look.width, edited)
+            val words = Regex("""[#.]\w+|rot=90""")
+            assertEquals(words.findAll(group).map { it.value }.toList(), words.findAll(edited.removePrefix("![a](a.jpg)")).map { it.value }.toList(), edited)
+            assertEquals(lookOf(text).hasIgnoredKeys && group != "{w}", look.hasIgnoredKeys, edited)
+        }
+    }
+
     @Test
     fun anEmptyValueOrAFlagIsWrittenOver() {
         assertEquals("![a](a.jpg){w=60% rot=90}", written("![a](a.jpg){w= rot=90}", 0, "w", "60%"))
@@ -120,6 +135,8 @@ class NoteePictureTest {
         assertNull(noteePictureKeyEdit(block, 8, "w", "60%"))
         assertNull(noteePictureKeyEdit(block, 0, "w", "60%"))
         assertNull(noteePictureKeyEdit("texte ![a](a.jpg)", 6, "w", "60%"))
+        // A lone \r ends a line too
+        assertEquals("Avant\r![a](a.jpg){w=60%}", written("Avant\r![a](a.jpg)", 6, "w", "60%"))
     }
 
     @Test
