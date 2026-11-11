@@ -97,6 +97,9 @@ class NoteeNoteValues internal constructor(
 
     private fun isDefined(name: String) = name in fields || name in tables || name in links
 
+    // Each name as typed, in the order the note defines them, for the editor's suggestions
+    private val definedOrder = mutableListOf<String>()
+
     init {
         collect(blocks)
         computeInOrder()
@@ -119,7 +122,10 @@ class NoteeNoteValues internal constructor(
                 is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
                     val name = noteeApiNameOf(block.title) ?: continue
                     nodes += Node.Api(name)
-                    if (isDefined(name.lowercase())) definedTwice += block.start else fields[name.lowercase()] = nodes.lastIndex
+                    if (isDefined(name.lowercase())) definedTwice += block.start else {
+                        fields[name.lowercase()] = nodes.lastIndex
+                        definedOrder += name
+                    }
                 }
                 is NoteeBlock.Directive -> if (isNoteeNoteLink(block)) {
                     collectLink(block)
@@ -128,14 +134,21 @@ class NoteeNoteValues internal constructor(
                     val name = field.name.lowercase()
                     nodes += Node.Field(field)
                     fieldsOfBlocks[block.start] = nodes.lastIndex
-                    if (isDefined(name)) definedTwice += block.start else fields[name] = nodes.lastIndex
+                    if (isDefined(name)) definedTwice += block.start else {
+                        fields[name] = nodes.lastIndex
+                        definedOrder += field.name
+                    }
                 }
                 is NoteeBlock.Table -> {
                     val table = TableValues(block)
                     tablesOfBlocks[block.start] = table
                     addNodesOf(table)
-                    val name = block.caption?.name?.lowercase() ?: continue
-                    if (isDefined(name)) definedTwice += block.start else tables[name] = table
+                    val typedName = block.caption?.name ?: continue
+                    val name = typedName.lowercase()
+                    if (isDefined(name)) definedTwice += block.start else {
+                        tables[name] = table
+                        definedOrder += typedName
+                    }
                 }
                 else -> {}
             }
@@ -164,7 +177,10 @@ class NoteeNoteValues internal constructor(
         linksOfBlocks[block.start] = reading
         linkedOfBlocks[block.start] = linked
         val name = reading.name.lowercase()
-        if (isDefined(name)) definedTwice += block.start else links[name] = linked
+        if (isDefined(name)) definedTwice += block.start else {
+            links[name] = linked
+            definedOrder += reading.name
+        }
     }
 
     private fun addNodesOf(table: TableValues) {
@@ -279,6 +295,25 @@ class NoteeNoteValues internal constructor(
     // Whether the note defines this name: a field, a table, an api or a link, in any case
     fun defines(name: String): Boolean = isDefined(name.lowercase())
 
+    // The names the note defines, in its order, each with the names one level down: the columns of
+    // a table, the keys of a field or an api whose value is an object, the fields and tables of a
+    // linked note. What the editor offers while a formula is typed
+    fun definedNames(): List<NoteeDefinedName> = definedOrder.map { name ->
+        val key = name.lowercase()
+        fields[key]?.let { index ->
+            val value = valueOfNode(index)
+            val keys = (value as? NoteeData.Record)?.fields?.keys?.toList().orEmpty()
+            val kind = if (nodes[index] is Node.Api) NoteeDefinedKind.Api else NoteeDefinedKind.Field
+            return@map NoteeDefinedName(name, kind, keys, isList = value is NoteeData.Items)
+        }
+        tables[key]?.let { table -> return@map NoteeDefinedName(name, NoteeDefinedKind.Table, table.names.filterNotNull(), isList = true) }
+        // A linked note is read one note deep: its apis and its own links are never read
+        val linked = links[key] as? NoteeLinked.Found
+        val keys = linked?.values?.definedNames().orEmpty()
+            .filter { it.kind == NoteeDefinedKind.Field || it.kind == NoteeDefinedKind.Table }.map { it.name }
+        NoteeDefinedName(name, NoteeDefinedKind.Link, keys)
+    }
+
     // The value of the field of this ::var line
     fun valueOfField(directive: NoteeBlock.Directive): NoteeData? = fieldsOfBlocks[directive.start]?.let { valueOfNode(it) }
 
@@ -326,3 +361,15 @@ fun noteeCellValueOf(text: String): NoteeData = when {
 
 private fun numberOf(text: String): NoteeData.Number? =
     if (isNoteeNumber(text)) NoteeData.Number(text.replace(',', '.').replace('−', '-').toDouble(), typed = text) else null
+
+// What a name of a note is, for the editor's suggestions
+enum class NoteeDefinedKind { Field, Table, Api, Link }
+
+// A name a note defines, as typed, with the names one level down it, as the columns of a table.
+// isList: its value is a list, which a graph's x: or y: line can read
+data class NoteeDefinedName(
+    val name: String,
+    val kind: NoteeDefinedKind,
+    val keys: List<String> = emptyList(),
+    val isList: Boolean = false,
+)

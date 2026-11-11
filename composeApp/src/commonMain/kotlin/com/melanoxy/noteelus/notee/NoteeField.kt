@@ -25,8 +25,12 @@ data class NoteeField(
 
 data class NoteeFieldCard(val problem: NoteeDirectiveProblem, val args: List<String> = emptyList()) : NoteeFieldOrCard
 
-private val MODES = listOf("edit", "ro", "hide")
-private val TYPES = listOf("str", "num", "int", "bool", "choice")
+// The levels of a ::var line: its modes, then its types. The editor offers them as it is typed
+internal val NOTEE_FIELD_MODES = listOf("edit", "ro", "hide")
+internal val NOTEE_FIELD_TYPES = listOf("str", "num", "int", "bool", "choice")
+
+// The setting of a ::var that lists its choices, after its name=value
+const val NOTEE_FIELD_OPTIONS = "options"
 
 fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     // An unknown level is left out
@@ -37,7 +41,7 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
     val value = directive.attributes[fieldIndex].value!!
     if (value.kind == NoteeValueKind.Mixed) return NoteeFieldCard(NoteeDirectiveProblem.QuotesInsideValue, listOf(name))
     val settings = directive.attributes.drop(fieldIndex + 1)
-    val mode = levels.firstOrNull { it in MODES } ?: "edit"
+    val mode = levels.firstOrNull { it in NOTEE_FIELD_MODES } ?: "edit"
     val options = settings.firstOrNull { it.isOptions() }?.value?.let { noteeListItems(it.typed) }.orEmpty()
 
     return NoteeField(
@@ -45,7 +49,7 @@ fun readNoteeField(directive: NoteeBlock.Directive): NoteeFieldOrCard {
         label = directive.label ?: name,
         // A computed value is never written: it is read-only, or hidden with -hide
         mode = if (value.kind == NoteeValueKind.Computed && mode == "edit") "ro" else mode,
-        type = levels.firstOrNull { it in TYPES } ?: typeOf(value, hasOptions = settings.any { it.isOptions() }),
+        type = levels.firstOrNull { it in NOTEE_FIELD_TYPES } ?: typeOf(value, hasOptions = settings.any { it.isOptions() }),
         value = value,
         ignoredWords = if (value.kind == NoteeValueKind.Bare) settings.takeWhile { it.value == null }.map { it.name } else emptyList(),
         options = options,
@@ -77,11 +81,11 @@ internal fun noteeListItems(raw: String): List<String> {
     return items
 }
 
-private fun NoteeAttribute.isOptions() = value != null && name.equals("options", ignoreCase = true)
+private fun NoteeAttribute.isOptions() = value != null && name.equals(NOTEE_FIELD_OPTIONS, ignoreCase = true)
 
 // Whether the field is named as a setting of Notee 1, as in ::var{options=a,b m=a}: the setting was
 // written first, where the field goes
-fun NoteeField.isNamedAsASetting() = name.equals("options", ignoreCase = true)
+fun NoteeField.isNamedAsASetting() = name.equals(NOTEE_FIELD_OPTIONS, ignoreCase = true)
 
 // The type a value gives a field that has no type level: a choice with options=, text in quotes, and
 // for a value without quotes, yes/no for true or false, a number for a number, text for anything

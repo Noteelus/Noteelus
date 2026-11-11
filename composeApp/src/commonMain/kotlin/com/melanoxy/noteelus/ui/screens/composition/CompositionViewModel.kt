@@ -104,6 +104,7 @@ import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
 import com.melanoxy.noteelus.notee.noteeShownNumber
 import com.melanoxy.noteelus.notee.noteeValuesOf
+import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
@@ -720,7 +721,7 @@ class CompositionViewModel(
                         CompositionItem.Details(
                             key = key,
                             title = block.label?.takeIf { it.isNotBlank() }?.let(::styled),
-                            isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
+                            isOpen = sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null },
                             onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                             items = itemsOf(block.blocks, group = key)
                         )
@@ -1464,7 +1465,7 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
 }
 
 // Kotlin is no language of its own in prettify: its words are in the one it uses by default
-private val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
+internal val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
 
 // The tables of these parts, those inside a container too, in the order their keys count them
 private fun tablesOf(blocks: List<NoteeBlock>): List<NoteeBlock.Table> = blocks.flatMap { block ->

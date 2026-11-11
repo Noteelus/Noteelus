@@ -65,6 +65,13 @@ import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerSt
 import com.melanoxy.noteelus.notee.format.insertNoteLink
 import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.NoteeDefinedName
+import com.melanoxy.noteelus.notee.NoteeLinked
+import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
+import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
+import com.melanoxy.noteelus.ui.screens.composition.ApiAnswerCache
+import com.melanoxy.noteelus.ui.screens.composition.NoteeApiAnswer
+import com.melanoxy.noteelus.ui.screens.composition.apiKeyOf
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.note_link_picker_title
@@ -614,7 +621,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorStateFlow = editorStateFlow,
         editorHintStateFlow = editorHintStateFlow,
         toolbarItemList = toolbarItemListStateFlow,
-        onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
+        onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote,
+        suggestionNamesOf = ::suggestionNamesOf,
+        onSuggestionTaken = ::onSuggestionTaken,
         )
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
@@ -932,6 +941,51 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
+
+    // ---- THE CHOICES OF A FORMULA ----
+
+    // The last answers of the apis of the open note, as this device saved them: what an api's
+    // answer holds is offered after its name and a point
+    private val apiAnswerCache = ApiAnswerCache(fileStorageManager)
+    private val savedApiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
+
+    // The text the names were last read of, and what they were: one read for the keys that move
+    // the caret without changing the text
+    private var lastNames: Pair<String, List<NoteeDefinedName>>? = null
+
+    // The names a note defines, for the editor's choices: its fields, tables, apis and links, with
+    // their columns, the keys of the apis' answers and the names of the linked notes. Read off the
+    // main thread, and only while the caret is in a formula
+    private suspend fun suggestionNamesOf(text: String): List<NoteeDefinedName> = withContext(Dispatchers.Default) {
+        lastNames?.takeIf { it.first == text }?.let { return@withContext it.second }
+        val noteId = editorStateFlow.value.noteId
+        val blocks = parseNoteeBlocks(text)
+        val uuids = noteeLinkedUuidsOf(blocks)
+        val linkedNotes = if (uuids.isEmpty()) emptyMap() else noteRepository.getNotesByUuidsFlow(uuids).first().associateBy { it.uuid }
+        if (noteId != null && "```api" in text) apiAnswerCache.loadInto(noteId, savedApiAnswers)
+        val answers = savedApiAnswers.value
+        val values = noteeValuesOf(
+            blocks,
+            linkedOf = { link ->
+                val linked = linkedNotes[link.uuid]
+                when {
+                    linked == null -> NoteeLinked.Absent
+                    linked.id == noteId -> NoteeLinked.Itself
+                    else -> NoteeLinked.Found(
+                        linked.id, linked.title, linked.deletedAt != null,
+                        noteeLinkedValuesOf(parseNoteeBlocks(linked.content), readerName = link.name),
+                    )
+                }
+            },
+            answerOf = { name -> noteId?.let { answers[apiKeyOf(it.toString(), name)]?.data } },
+        )
+        values.definedNames().also { lastNames = text to it }
+    }
+
+    // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
+    private fun onSuggestionTaken(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+        noteEditorSession.edit(bufferId, EditKind.Step, change = change)
+    }
 
     fun onEditorTextFieldValueChange(
         bufferId: Long,

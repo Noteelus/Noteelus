@@ -19,6 +19,9 @@ val NOTEE_LINE_DIRECTIVES = setOf("var", "notee")
 // The directives Notee 1 writes around other lines, as :::details[Titre] … :::
 val NOTEE_CONTAINER_DIRECTIVES = setOf("details")
 
+// The flag of a :::details that shows it open by default
+const val NOTEE_SECTION_OPEN = "open"
+
 // One attribute between the braces of a directive: a name and its value, or a name alone, a flag
 data class NoteeAttribute(
     val name: String, // as typed: names are compared in any case

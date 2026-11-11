@@ -104,6 +104,18 @@ class Prettify {
     /** Maps language-specific file extensions to handlers.  */
     private val langHandlerRegistry: MutableMap<String, CreateSimpleLexer?> = HashMap()
 
+    // The names of each language registered, as one handler is
+    private val languageGroups = mutableListOf<List<String>>()
+
+    // One name for each language it colours, the one a fence is most often written with: the
+    // longest, but for a name that is another one with a letter before it, as xhtml is html. Its
+    // own names, default-code or in.tag, are no language to write
+    fun languageNames(): List<String> = languageGroups.mapNotNull { group ->
+        val names = group.filter { !it.startsWith("default-") && '.' !in it }
+        names.filterNot { name -> names.any { other -> name.length == other.length + 1 && name.endsWith(other) } }
+            .maxByOrNull { it.length }
+    }
+
     /** returns a function that produces a list of decorations from source text.
      *
      * This code treats ", ', and ` as string delimiters, and \ as a string
@@ -356,6 +368,7 @@ class Prettify {
      */
     @Throws(Exception::class)
     internal fun registerLangHandler(handler: CreateSimpleLexer, fileExtensions: List<String>) {
+        languageGroups += fileExtensions
         for(extension in fileExtensions){
             if (langHandlerRegistry[extension] == null) {
                 langHandlerRegistry[extension] = handler
