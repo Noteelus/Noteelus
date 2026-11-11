@@ -36,6 +36,7 @@ import noteelus.composeapp.generated.resources.composition_table_row_insert_belo
 import noteelus.composeapp.generated.resources.composition_table_row_move_down
 import noteelus.composeapp.generated.resources.composition_table_row_move_up
 import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_field_settings
 import noteelus.composeapp.generated.resources.composition_menu_move_up
 import noteelus.composeapp.generated.resources.menu_text_copy
 import noteelus.composeapp.generated.resources.menu_text_cut
@@ -144,6 +145,7 @@ class PaneMenusTest {
     private val paste = runBlocking { getString(Res.string.menu_text_paste) }
     private val cut = runBlocking { getString(Res.string.menu_text_cut) }
     // Every block of the pane moves up or down from its menu
+    private val fieldSettings = runBlocking { getString(Res.string.composition_field_settings) }
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
 
@@ -256,7 +258,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(cut, copy, up, down, editInEditor)
+        openMenuLabels(cut, copy, fieldSettings, up, down, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }
