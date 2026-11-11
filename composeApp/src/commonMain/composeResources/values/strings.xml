@@ -361,6 +361,45 @@
     <plurals name="footer_characters"><item quantity="one">%1$d character</item><item quantity="other">%1$d characters</item></plurals>
     <plurals name="footer_lines"><item quantity="one">%1$d line</item><item quantity="other">%1$d lines</item></plurals>
     <string name="window_always_on_top">Keep on top of other windows</string>
+    <string name="lock_padlock">Lock Noteelus</string>
+    <string name="lock_title">Noteelus is locked</string>
+    <string name="lock_password">Password</string>
+    <string name="lock_confirm_password">Confirm the password</string>
+    <string name="lock_set_password">Set the password</string>
+    <string name="lock_set_password_title">A password for Noteelus</string>
+    <string name="lock_set_password_text">It is asked to open the app again once the padlock has locked it.</string>
+    <string name="lock_passwords_differ">The two passwords are not the same.</string>
+    <string name="lock_no_account_warning">Without a Google account connected, a forgotten password cannot be reset.</string>
+    <string name="lock_account_reset_note">Forgotten, it is reset by signing in again with %1$s.</string>
+    <string name="lock_could_not_save">The password could not be kept on this device.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_forgot">Forgot password?</string>
+    <string name="lock_wrong_password">Wrong password.</string>
+    <string name="lock_wait">Wrong password. Try again in %1$s s.</string>
+    <string name="lock_forgot_title">Forgotten password</string>
+    <string name="lock_forgot_text">Sign out of Google, then sign in again with %1$s: the password is cleared and you choose a new one. Your notes stay on this device.</string>
+    <string name="lock_sign_out">Sign out</string>
+    <string name="lock_reset_sign_in_text">Sign in again with %1$s to choose a new password.</string>
+    <string name="lock_reset_sign_in">Sign in with Google</string>
+    <string name="lock_other_account">%1$s is not the account of this lock: it was signed out.</string>
+    <string name="settings_section_lock">Lock</string>
+    <string name="lock_settings_password">Password</string>
+    <string name="lock_settings_no_password">None yet: the padlock asks for one</string>
+    <string name="lock_settings_set">Set…</string>
+    <string name="lock_settings_change">Change…</string>
+    <string name="lock_settings_remove">Remove the lock…</string>
+    <string name="lock_settings_at_launch">Lock at launch</string>
+    <string name="lock_settings_away">Lock after being away</string>
+    <string name="lock_settings_away_never">Never</string>
+    <string name="lock_settings_away_minutes">%1$s min</string>
+    <string name="lock_settings_away_hour">1 h</string>
+    <string name="lock_settings_privacy">A privacy lock, not encryption: the notes' files on the disk and on Drive stay readable outside the app.</string>
+    <string name="lock_settings_unavailable">This device has no key store to keep a password: the app cannot be locked.</string>
+    <string name="lock_change_title">Change the password</string>
+    <string name="lock_current_password">Current password</string>
+    <string name="lock_new_password">New password</string>
+    <string name="lock_remove_title">Remove the lock</string>
+    <string name="lock_remove_text">The app will open without a password, and the padlock will ask for a new one.</string>
 
     <!-- RÉGLAGES V2: ÉDITEUR -->
     <string name="settings_editor_font">Editor font</string>

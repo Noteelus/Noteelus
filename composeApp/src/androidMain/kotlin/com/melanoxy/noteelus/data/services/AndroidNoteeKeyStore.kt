@@ -22,9 +22,14 @@ import kotlin.io.encoding.Base64
 // in clear. An entry that does not decrypt, as on a device the preferences were restored to, gives
 // no key and is deleted. A store that fails says nothing and throws nothing, and a save that fails
 // keeps the key the name had: a key not saved is a key not listed
-class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
+// The lock keeps its item apart, in preferences and under a key of its own (preferencesName, alias)
+class AndroidNoteeKeyStore(
+    context: Context,
+    preferencesName: String = "noteelus_keys",
+    private val alias: String = "noteelus-keys",
+) : NoteeKeyStore {
 
-    private val preferences = context.getSharedPreferences("noteelus_keys", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     override fun keyOf(name: String): NoteeKey? {
         val small = name.lowercase()
@@ -88,7 +93,7 @@ class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
     @Synchronized
     private fun secretKey(): SecretKey = existingSecretKey() ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE).run {
         init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -98,7 +103,7 @@ class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
     }
 
     private fun existingSecretKey(): SecretKey? = try {
-        KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }.getKey(ALIAS, null) as? SecretKey
+        KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }.getKey(alias, null) as? SecretKey
     } catch (_: GeneralSecurityException) {
         null
     } catch (_: ProviderException) {
@@ -109,7 +114,6 @@ class AndroidNoteeKeyStore(context: Context) : NoteeKeyStore {
 
     private companion object {
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
-        const val ALIAS = "noteelus-keys"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val TAG_BITS = 128
         const val HOST = "host:"

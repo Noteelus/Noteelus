@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
+import com.melanoxy.noteelus.data.lock.AppLock
 
 actual fun platformModule(
 ) = module {
@@ -39,4 +40,6 @@ actual fun platformModule(
     single<VideoPlayer> { MediaVideoPlayer() }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
+    // The lock's item in preferences and under an AndroidKeyStore key of its own, apart from the api keys
+    single { AppLock(AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lock", alias = "noteelus-lock"), get(), get()) }
 }

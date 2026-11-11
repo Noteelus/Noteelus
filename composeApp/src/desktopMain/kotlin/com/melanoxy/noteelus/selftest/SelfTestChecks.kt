@@ -99,7 +99,27 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("charsets") { charsets() },
     Check("preferences") { app().preferences() },
     Check("Drive kept out") { app(); driveKeptOut() },
+    Check("lock kept out, and its hash") { app(); lockKeptOut() },
 )
+
+// A lock set on the owner's machine must never block the self-test, and the self-test's must never
+// reach his keychain: the graph's lock keeps its password in memory and starts unlocked. The hash
+// itself is made and checked once, as the shrunk build's Java runtime does it
+private suspend fun lockKeptOut(): String {
+    val appLock = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.lock.AppLock>()
+    check(appLock.keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
+    check(!appLock.state.value.isLocked) { "the app starts locked" }
+    val trial = com.melanoxy.noteelus.data.lock.AppLock(
+        com.melanoxy.noteelus.data.lock.InMemoryLockStore(), driveAuth = null,
+        scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default),
+    )
+    check(trial.setPassword("self-test", lockNow = true)) { "no password could be set" }
+    check(trial.unlock("wrong") != com.melanoxy.noteelus.data.lock.PasswordCheck.Right) { "a wrong password unlocks" }
+    // A wrong password makes the next try wait
+    kotlinx.coroutines.delay(trial.millisUntilRetry() + 50)
+    check(trial.unlock("self-test") == com.melanoxy.noteelus.data.lock.PasswordCheck.Right) { "the right password does not unlock" }
+    return "in memory, unlocked; PBKDF2-HMAC-SHA-256 works"
+}
 
 // The self-test's notes must never reach the owner's Drive: with the sign-in his keychain may hold,
 // the app's own graph would sync them. Drive must not exist in this process

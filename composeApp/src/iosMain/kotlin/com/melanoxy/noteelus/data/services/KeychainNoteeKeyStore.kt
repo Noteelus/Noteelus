@@ -59,7 +59,7 @@ private const val DUPLICATE_ITEM = -25299
 // is never synced, nor restored to another one.
 // A store that fails keeps nothing and says nothing: a key not saved is a key not listed
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-class KeychainNoteeKeyStore : NoteeKeyStore {
+class KeychainNoteeKeyStore(private val service: String = SERVICE) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? = withQuery(
         kSecAttrAccount to name.lowercase(),
@@ -127,7 +127,7 @@ class KeychainNoteeKeyStore : NoteeKeyStore {
     private fun <T> withQuery(vararg pairs: Pair<CFStringRef?, Any?>, block: (CFDictionaryRef?) -> T): T =
         withDictionary(
             kSecClass to kSecClassGenericPassword,
-            kSecAttrService to SERVICE,
+            kSecAttrService to service,
             *pairs,
             block = block,
         )
