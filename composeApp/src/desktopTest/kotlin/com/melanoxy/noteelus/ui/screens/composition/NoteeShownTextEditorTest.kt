@@ -53,7 +53,39 @@ class NoteeShownTextEditorTest {
         onValueChange(TextFieldValue(now.text.removeRange(caret - 1, caret), TextRange(caret - 1)))
     }
 
+    // The Delete key: the character after the caret goes
+    private fun NoteeShownTextEditor.delete() {
+        val now = value
+        val caret = now.selection.min
+        onValueChange(TextFieldValue(now.text.removeRange(caret, caret + 1), TextRange(caret)))
+    }
+
     private fun NoteeShownTextEditor.moveTo(caret: Int) = onValueChange(value.copy(selection = TextRange(caret)))
+
+    @Test
+    fun aBackspacePastWhereTheBurstBeganStaysInTheBurst() {
+        val editor = editorOf("abc")
+        editor.startAt(3)
+        editor.type("d")
+        editor.backspace()
+        editor.backspace()
+        assertEquals("ab", note)
+        assertEquals("ab", editor.value.text)
+        assertEquals(TextRange(2), editor.value.selection)
+        assertEquals(1, bursts.distinct().size)
+    }
+
+    @Test
+    fun aDeleteAfterWhatWasTypedStaysInTheBurst() {
+        val editor = editorOf("abcd")
+        editor.startAt(2)
+        editor.type("x")
+        editor.delete()
+        assertEquals("abxd", note)
+        assertEquals("abxd", editor.value.text)
+        assertEquals(TextRange(3), editor.value.selection)
+        assertEquals(1, bursts.distinct().size)
+    }
 
     @Test
     fun aBurstIsWrittenAgainstItsStartSoThatATypedNameGetsItsBackslash() {
