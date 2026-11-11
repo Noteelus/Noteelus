@@ -23,6 +23,22 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
+import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallout.nameResource
+import noteelus.composeapp.generated.resources.composition_menu_callout_type
+import noteelus.composeapp.generated.resources.composition_menu_delete
+import noteelus.composeapp.generated.resources.composition_menu_edit_caption
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
+import noteelus.composeapp.generated.resources.composition_menu_title_level
+import noteelus.composeapp.generated.resources.toolbar_heading_1
+import noteelus.composeapp.generated.resources.toolbar_heading_2
+import noteelus.composeapp.generated.resources.toolbar_heading_3
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
@@ -101,14 +117,32 @@ internal fun NoteeItemMenu(
     depth: Int,
     content: @Composable () -> Unit,
 ) {
+    val entries = paneItemMenuEntries(item, onEditInEditor)
     PaneMenuBox(
         menus = menus,
         key = item.key,
         depth = depth,
-        entries = paneItemMenuEntries(item, onEditInEditor),
+        entries = entries,
         modifier = Modifier.fillMaxWidth(),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalPaneItemMenuEntries provides entries) { content() }
+    }
+}
+
+// The entries of the item an area is in, which a part's own menu, as a list item's, shows under its own
+internal val LocalPaneItemMenuEntries = staticCompositionLocalOf<List<NoteeMenuEntry>> { emptyList() }
+
+// A part of an item with entries of its own above those of its item, as a list item's indent or an
+// attachment's caption
+@Composable
+internal fun PaneItemPartMenuArea(
+    key: String,
+    entries: List<NoteeMenuEntry>,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val itemEntries = LocalPaneItemMenuEntries.current
+    PaneMenuArea(key, if (itemEntries.isEmpty()) entries else entries + NoteeMenuEntry.Divider + itemEntries, modifier, content)
 }
 
 // The entries of an item's menu. A lot that gives an item more to do adds them here, by the item's
@@ -120,7 +154,7 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
         icon = ActionbarIconPack.Pencil,
         onClick = { onEditInEditor(item.key) },
     )
-    val own = emptyList<NoteeMenuEntry>()
+    val own = ownMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
     val moves = LocalPaneBlockMoves.current?.let { moves ->
         listOf(
@@ -141,6 +175,75 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
     return listOf(own, moves, listOf(editInEditor)).filter { it.isNotEmpty() }
         .reduce { above, below -> above + NoteeMenuEntry.Divider + below }
 }
+
+// What an item's own menu does, by its kind: a title's level, a callout's type, a divider's Supprimer
+@Composable
+private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> = when (item) {
+    is CompositionItem.Title -> item.uiState.onLevel?.let { onLevel ->
+        listOf(
+            NoteeMenuEntry.SubMenu(
+                label = stringResource(Res.string.composition_menu_title_level),
+                icon = ToolbarIconPack.TextSize,
+                // The toolbar's three sizes, in its words: a level past 3 is drawn as the third
+                entries = listOf(Res.string.toolbar_heading_1, Res.string.toolbar_heading_2, Res.string.toolbar_heading_3)
+                    .mapIndexed { index, words ->
+                        val level = index + 1
+                        NoteeMenuEntry.Action(
+                            label = stringResource(words),
+                            isEnabled = level != item.uiState.level,
+                            onClick = { onLevel(level) },
+                        )
+                    },
+            )
+        )
+    }.orEmpty()
+    is CompositionItem.Callout -> item.onType?.let { onType ->
+        listOf(
+            NoteeMenuEntry.SubMenu(
+                label = stringResource(Res.string.composition_menu_callout_type),
+                icon = ToolbarIconPack.Blockquote,
+                entries = NoteeCalloutType.entries.map { type ->
+                    NoteeMenuEntry.Action(
+                        label = stringResource(type.nameResource()),
+                        isEnabled = type != item.type,
+                        onClick = { onType(type) },
+                    )
+                },
+            )
+        )
+    }.orEmpty()
+    is CompositionItem.Divider -> item.onDelete?.let { onDelete -> listOf(paneDeleteEntry(onDelete)) }.orEmpty()
+    is CompositionItem.Attachment -> attachmentMenuEntries(item.uiState)
+    else -> emptyList()
+}
+
+// Modifier la légende and Supprimer for the file of an attachment, or for each picture of a gallery
+// in an entry named after it
+@Composable
+private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMenuEntry> {
+    val onEditCaption = uiState.onEditCaption ?: return emptyList()
+    val onDelete = uiState.onDelete ?: return emptyList()
+    val editCaption = stringResource(Res.string.composition_menu_edit_caption)
+    val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
+        listOf(
+            NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }),
+            paneDeleteEntry { onDelete(file) },
+        )
+    }
+    val files = uiState.files.filter { it.place != null }
+    return if (files.size == 1) entriesOf(files[0]) else files.map { file ->
+        NoteeMenuEntry.SubMenu(label = file.alt.ifEmpty { file.name }, icon = ActionbarIconPack.FileTypeJpg, entries = entriesOf(file))
+    }
+}
+
+// Supprimer, in red, as in every menu of the pane
+@Composable
+internal fun paneDeleteEntry(onDelete: () -> Unit) = NoteeMenuEntry.Action(
+    label = stringResource(Res.string.composition_menu_delete),
+    icon = ActionbarIconPack.Trash,
+    isDestructive = true,
+    onClick = onDelete,
+)
 
 // A part of an item with a menu of its own, as a table's row or a title's level: a right click on it
 // opens its menu and not the item's. The key names it in the whole pane, as "table 0 row 2". Outside

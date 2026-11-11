@@ -18,17 +18,57 @@ data class NoteeEmbed(
 // The embeds of a line made only of embeds and spaces, in order, or null when the line holds anything
 // else. A {…} after an embed that does not read as attributes is text, so it makes the line text.
 // Plain loops: a line of any length is read in a time that grows with its length
-fun readNoteeEmbeds(line: String): List<NoteeEmbed>? {
-    val embeds = mutableListOf<NoteeEmbed>()
+fun readNoteeEmbeds(line: String): List<NoteeEmbed>? = noteeEmbedSpansOf(line)?.map { it.embed }
+
+// Where one embed of a line is: from start until end, its alt text as typed from altStart until altEnd
+data class NoteeEmbedSpan(val embed: NoteeEmbed, val start: Int, val end: Int, val altStart: Int, val altEnd: Int)
+
+// The embeds of a line made only of embeds and spaces with where each is, or null as readNoteeEmbeds
+fun noteeEmbedSpansOf(line: String): List<NoteeEmbedSpan>? {
+    val embeds = mutableListOf<NoteeEmbedSpan>()
     var at = 0
     while (true) {
         while (at < line.length && line[at].isNoteeSpace()) at++
         if (at == line.length) break
         val (embed, end) = readNoteeEmbed(line, at) ?: return null
-        embeds += embed
+        embeds += NoteeEmbedSpan(embed, at, end, at + 2, line.indexOfAltEnd(at + 2))
         at = end
     }
     return embeds.takeIf { it.isNotEmpty() }
+}
+
+// Where the alt text that starts at start ends: at the first ] that no \ escapes
+private fun String.indexOfAltEnd(start: Int): Int {
+    var at = start
+    while (at < length && this[at] != ']') {
+        if (this[at] == '\\' && at + 1 < length && this[at + 1] in ASCII_PUNCTUATION) at++
+        at++
+    }
+    return at
+}
+
+// The alt text written so that it reads back as typed: a \ and the [ ] that would end or break it get a \
+fun noteeEscapedAlt(alt: String): String = alt.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+
+// The line of embeds with the alt text of the one at index written as alt, or null when the line
+// would then read otherwise than with that one alt changed
+fun noteeEmbedAltEdit(line: String, index: Int, alt: String): NoteeEdit? {
+    val spans = noteeEmbedSpansOf(line) ?: return null
+    val span = spans.getOrNull(index) ?: return null
+    val edit = NoteeEdit(span.altStart, span.altEnd, noteeEscapedAlt(alt))
+    val after = readNoteeEmbeds(line.replaceRange(edit.start, edit.end, edit.text)) ?: return null
+    val expected = spans.mapIndexed { at, it -> if (at == index) it.embed.copy(alt = alt) else it.embed }
+    return edit.takeIf { after == expected && span.embed.alt != alt }
+}
+
+// The embed at index of a line of embeds taken out, with the spaces after it, or those before it
+// when it is the last. Null when it is the only one: the whole line goes then
+fun noteeEmbedRemovedEdit(line: String, index: Int): NoteeEdit? {
+    val spans = noteeEmbedSpansOf(line) ?: return null
+    val span = spans.getOrNull(index) ?: return null
+    if (spans.size == 1) return null
+    return if (index < spans.lastIndex) NoteeEdit(span.start, spans[index + 1].start, "")
+    else NoteeEdit(spans[index - 1].end, span.end, "")
 }
 
 // The embed that starts at start and where it ends, or null when none starts there
