@@ -51,6 +51,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 
 Building on 11 November:
 
+- **Batch C + 6c:** containers (the data, then the explorer); the raw editor reading better, then suggestions while typing; the editor and the pane scrolling together.
 - **Batch 5b:** table selection, copy, paste and fill (6d); titles, lists, quotes, callouts and code edited in the pane (6f), then formatting on the pane's selection (6k); the graph's settings panel (6h).
 
 ## To do next
