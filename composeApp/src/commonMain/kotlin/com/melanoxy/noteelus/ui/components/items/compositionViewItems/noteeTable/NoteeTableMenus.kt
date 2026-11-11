@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -182,8 +184,12 @@ internal fun tableHeaderMenuEntries(
 // The « + ligne » control under the table cells
 @Composable
 internal fun NoteeTableAddRow(
+    isShown: Boolean,
     onClick: () -> Unit,
 ) {
+    // It only shows while the pointer is on its table or a cell of it has the focus, and fades in
+    // and out. Its place is kept, so that nothing under the table moves when it comes
+    val alpha by animateFloatAsState(if (isShown) 1f else 0f)
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -191,13 +197,14 @@ internal fun NoteeTableAddRow(
 
     Row(
         modifier = Modifier
-            .padding(top = MediumPadding)
-            .defaultMinSize(minHeight = DefaultBarSize)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(top = DefaultPadding)
+            .graphicsLayer { this.alpha = alpha }
+            .then(if (isShown) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 showRipple = false,
+                enabled = isShown,
                 role = Role.Button,
                 onClick = onClick,
             ),

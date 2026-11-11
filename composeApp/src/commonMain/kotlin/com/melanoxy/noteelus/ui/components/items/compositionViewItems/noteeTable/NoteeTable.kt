@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -159,9 +162,14 @@ fun NoteeTable(
 
     val isInPane = LocalPaneMenuScope.current != null && uiState.onAction != null
 
+    // « + ligne » only shows while the pointer is on the table or one of its cells has the focus
+    val hoverSource = remember { MutableInteractionSource() }
+    val isHovered by hoverSource.collectIsHoveredAsState()
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .hoverable(hoverSource)
             .onFocusChanged { onFocusChange(it.hasFocus) }
     ) {
 
@@ -265,7 +273,7 @@ fun NoteeTable(
         }
 
         if (isInPane) {
-            NoteeTableAddRow(onClick = { onAction(NoteeTableAction.AddRow) })
+            NoteeTableAddRow(isShown = isHovered || editing != null, onClick = { onAction(NoteeTableAction.AddRow) })
         }
 
     }
