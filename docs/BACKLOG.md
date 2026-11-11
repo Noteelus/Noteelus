@@ -41,6 +41,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 
 Building on 11 November:
 
+- **Batch 6a:** pictures read and drawn with their size, alignment, crop and rotation (6g-1), then videos; links between notes (`::note`); a key store for Windows.
 - **Batch 5a:** the pane's menus in the app's style (one menu per click everywhere, the focus ring of a cell), table rows and columns with headers and captions (lot 6c and what 6b left out), the + between blocks and the drag of a block (6j), paragraphs edited in the pane (6e).
 
 ## To do next
@@ -51,7 +52,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 |---|---|---|
 | 5a | Editable pane: the menus, 6c with headers and captions, 6j (+ between blocks, drag a block), 6e paragraphs. | tries them and says what to change |
 | 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection). | tries them and says what to change |
-| 6 | Editable pane: pictures (6g), the graph panel (6h), the field dialog (6i). Videos (V1, V2). Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
+| 6a | Pictures drawn with size, alignment, crop and rotation (6g-1). Videos. Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
+| 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the graph panel (6h), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
@@ -236,6 +238,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
 |---|---|---|
 | 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
 | 10 Nov, 23:50, batches 1 and 2 merged | 11 % | the two batches cost about 3 % of the week together, well under their share |
+| 11 Nov, 07:45, batches 3 and 4 merged, 5a and 6a building | 25 % | Fable alone: 17 %. Batches 3 and 4, the self-test and the installers cost about 11 % of the week together |
 | 11 Nov, 04:30, batches 3 and 4 building, installers done | 14 % | Fable alone: 9 %. The owner reports that the weekly allowance was reset: 86 % of the week is left for 6 days, so batches may spend more on checks and run two at a time |
 
 ## Choices made without asking the owner
