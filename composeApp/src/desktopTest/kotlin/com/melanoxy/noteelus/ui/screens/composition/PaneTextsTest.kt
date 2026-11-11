@@ -5,9 +5,12 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.noteePaneTextEditOf
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -160,6 +163,7 @@ class PaneTextsTest {
         press(Key.Enter)
         app.waitForEditorText("1. a\n2. \n3. b")
         waitForField("")
+        undo("1. a\n3. b")
     }
 
     @Test
@@ -196,6 +200,76 @@ class PaneTextsTest {
         undo("- a\n- b")
         undo("- a\n- \n- b")
         undo("- a\n- b")
+    }
+
+    @Test
+    fun aKeyTypedBeforeTheNewItemIsDrawnLandsInIt() = runBlocking {
+        openNote("- a\n- b")
+        clickAtTheEndOf("a")
+        press(Key.Enter)
+        // The next key comes before the pane has read the note and drawn the new item
+        scene.isFrozen = true
+        scene.typeText("x")
+        scene.isFrozen = false
+        app.waitForEditorText("- a\n- x\n- b")
+        waitForField("x")
+        scene.typeText("y")
+        app.waitForEditorText("- a\n- xy\n- b")
+        undo("- a\n- \n- b")
+        undo("- a\n- b")
+    }
+
+    @Test
+    fun aKeyTypedBeforeTheNewParagraphIsDrawnLandsInIt() = runBlocking {
+        openNote("# T\n\nFin")
+        clickAtTheEndOf("T")
+        press(Key.Enter)
+        scene.isFrozen = true
+        scene.typeText("x")
+        scene.isFrozen = false
+        app.waitForEditorText("# T\n\nx\n\nFin")
+        waitForField("x")
+    }
+
+    @Test
+    fun whatWasHeldForATextThatNeverTookTheFocusIsTypedWhereItWas() {
+        var note = "# caf"
+        val elsewhere = NoteeFocusRequest(0)
+        val editing = NoteeShownEditing(
+            block = NoteePaneBlock(0, note),
+            write = { _, base, _, from, to, typed, _ ->
+                noteePaneTextEditOf(note, 0, base, NoteePaneText.Title, from, to, typed)?.let { (block, text) ->
+                    note = block
+                    NoteeShownWritten.Written(NoteePaneBlock(0, block), AnnotatedString(text))
+                } ?: NoteeShownWritten.Refused
+            },
+            isInNote = { it.text == note }, onUndo = {}, onRedo = {}, onFocusChange = { _, _ -> },
+            focusSentElsewhere = { elsewhere.takeIf { !it.isTaken } },
+        )
+        val editor = NoteeShownTextEditor(AnnotatedString("caf"), NoteePaneBlock(0, note), editing)
+        editor.startAt(3)
+        editor.onValueChange(TextFieldValue("café", TextRange(4)))
+        assertEquals("# caf", note)
+        assertEquals("caf", editor.value.text)
+        assertEquals(elsewhere, editor.holdsFor)
+        editor.typeHeld(elsewhere)
+        assertEquals("# café", note)
+        // Held text is typed once only
+        editor.typeHeld(elsewhere)
+        assertEquals("# café", note)
+    }
+
+    @Test
+    fun backspaceAtTheStartOfAFilledItemWritesNothing() = runBlocking {
+        openNote("- a\n- bc")
+        clickAtTheEndOf("bc")
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft)
+        app.waitUntil("the caret is at the start of the item") { scene.focusedFieldSelection == TextRange(0) }
+        press(Key.Backspace)
+        app.settle()
+        assertEquals("- a\n- bc", app.editorText)
+        waitForField("bc")
     }
 
     @Test
@@ -278,6 +352,8 @@ class PaneTextsTest {
         app.waitForEditorText("- [ ] pains")
         app.ui { item<CompositionItem.ItemList>().uiState.items.single().onCheckedChange(true) }
         app.waitForEditorText("- [x] pains")
+        undo("- [ ] pains")
+        undo("- [ ] pain")
     }
 
     // ---- QUOTE AND CALLOUT ----
@@ -299,6 +375,17 @@ class PaneTextsTest {
         app.waitForEditorText("> a\n> b\n\nc")
         undo("> a\n> b\n\n")
         undo("> a\n> b\n> ")
+    }
+
+    @Test
+    fun enterOnAQuotesLineAboveAnEmptyOneWritesANewLine() = runBlocking {
+        openNote("> a\n> ")
+        app.waitUntil("the quote is drawn") { scene.texts.any { it.first == "a\n" } }
+        val bounds = scene.texts.first { it.first == "a\n" }.second
+        scene.clickAt(bounds.right - 2, bounds.top + 6)
+        app.waitUntil("the caret is after a") { scene.focusedFieldSelection == TextRange(1) }
+        press(Key.Enter)
+        app.waitForEditorText("> a\n> \n> ")
     }
 
     @Test
@@ -328,6 +415,8 @@ class PaneTextsTest {
         waitForField("")
         scene.typeText("Prendre")
         app.waitForEditorText("> [!tip] Sacs\n> Prendre")
+        undo("> [!tip] Sacs\n> ")
+        undo("> [!tip] Sacs")
     }
 
     @Test
@@ -338,6 +427,13 @@ class PaneTextsTest {
         app.waitForEditorText("> [!note] T\n> ab")
         press(Key.Enter)
         app.waitForEditorText("> [!note] T\n> ab\n> ")
+        // Enter on its empty last line ends the callout, as a quote
+        press(Key.Enter)
+        app.waitForEditorText("> [!note] T\n> ab\n\n")
+        waitForTheNewParagraph()
+        undo("> [!note] T\n> ab\n> ")
+        // The line typed with Enter is part of the burst it ends
+        undo("> [!note] T\n> a")
     }
 
     @Test
@@ -374,6 +470,7 @@ class PaneTextsTest {
         clickAtTheEndOfPlaceholder(getString(Res.string.composition_details_title))
         scene.typeText("Plus")
         app.waitForEditorText(":::details[Plus]\nx\n:::")
+        undo(":::details\nx\n:::")
     }
 
     // ---- CODE ----
@@ -446,6 +543,41 @@ class PaneTextsTest {
     }
 
     @Test
+    fun theCaptionTypedInTheDialogIsWritten() = runBlocking {
+        openNote("![Ticket](t.pdf)")
+        app.waitUntil("the attachment is read") { app.renderedItems.any { it is CompositionItem.Attachment } }
+        val attachment = item<CompositionItem.Attachment>()
+        app.ui { attachment.uiState.onEditCaption!!(attachment.uiState.files.single()) }
+        val dialog = app.noteeManager.dialogs.last()
+        TestScene { NoteeTheme { dialog.additionalContent!!() } }.use { content ->
+            app.waitUntil("the caption is drawn") { content.textFields.any { it.first == "Ticket" } }
+            content.requestFocus { it.config.getOrNull(SemanticsProperties.EditableText)?.text == "Ticket" }
+            content.renderFrame()
+            // The caret is at the start of the caption
+            content.typeText("Le ")
+            app.waitUntil("the caption is typed") { content.textFields.any { it.first == "Le Ticket" } }
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { dialog.onConfirmation() }
+        app.waitForEditorText("![Le Ticket](t.pdf)")
+        undo("![Ticket](t.pdf)")
+    }
+
+    @Test
+    fun aBurstBegunOnAnotherReadingOfTheValuesWritesNothing() = runBlocking {
+        openNote("# a")
+        app.waitUntil("the title is read") { app.renderedItems.any { it is CompositionItem.Title } }
+        var result: NoteeShownWritten? = null
+        app.ui {
+            result = NoteePaneTextWriter(session).write(
+                app.bufferId, NoteePaneText.Title, NoteePaneBlock(0, "# a"), "# a", baseShown = "80", from = 2, to = 2,
+                typed = "x", burst = Any(), valueOf = { NoteeShownValue("80", isChip = false) }, styled = { AnnotatedString(it) },
+            )
+        }
+        assertEquals(NoteeShownWritten.Stale, result)
+        assertEquals("# a", app.editorText)
+    }
+
+    @Test
     fun anEmbedLineInsideAParagraphGoesWithItsLineEnd() = runBlocking {
         openNote("a\n![T](t.pdf)\nb")
         app.waitUntil("the attachment is read") { app.renderedItems.any { it is CompositionItem.Attachment } }
@@ -462,6 +594,7 @@ class PaneTextsTest {
         val first = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().first()
         app.ui { first.uiState.onDelete!!(first.uiState.files.single()) }
         app.waitForEditorText("![b](b.pdf)")
+        undo("![a](a.pdf) ![b](b.pdf)")
     }
 
     // ---- COMPOSING ----
@@ -493,8 +626,8 @@ class PaneTextsTest {
 
     @Test
     fun aNoteOfANewerVersionIsReadOnlyInThePane() = runBlocking {
-        openNote("::notee{v=99}\n# T\n\n- a\n\n> q\n\n> [!tip] c\n\n```\nx\n```\n\n---")
-        app.waitUntil("the note is drawn") { app.renderedItems.any { it is CompositionItem.Code } && scene.texts.any { it.first == "T" } }
+        openNote("::notee{v=99}\n# T\n\n- a\n\n> q\n\n> [!tip] c\n\n```\nx\n```\n\n---\n\n![a](a.pdf)\n\n:::details[D]\nd\n:::")
+        app.waitUntil("the note is drawn") { app.renderedItems.any { it is CompositionItem.Code } && app.renderedItems.any { it is CompositionItem.Attachment } && app.renderedItems.any { it is CompositionItem.Details } && scene.texts.any { it.first == "T" } }
         assertNull(item<CompositionItem.Title>().uiState.editing)
         assertNull(item<CompositionItem.Title>().uiState.onLevel)
         assertNull(item<CompositionItem.ItemList>().uiState.items.single().editing)
@@ -503,6 +636,9 @@ class PaneTextsTest {
         assertNull(item<CompositionItem.Callout>().onType)
         assertNull(item<CompositionItem.Code>().editing)
         assertNull(item<CompositionItem.Divider>().onDelete)
+        assertNull(item<CompositionItem.Attachment>().uiState.onEditCaption)
+        assertNull(item<CompositionItem.Attachment>().uiState.onDelete)
+        assertNull(item<CompositionItem.Details>().titleEditing)
         val bounds = scene.texts.first { it.first == "T" }.second
         scene.clickAt(bounds.right - 2, bounds.center.y)
         app.settle()

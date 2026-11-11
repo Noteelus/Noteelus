@@ -49,6 +49,19 @@ class NoteePaneTextsTest {
     }
 
     @Test
+    fun textTypedAtTheStartOfALineGoesAfterItsMarks() {
+        assertEquals("> a\n> xb", typed("> a\n> b", "> a\n> b", NoteePaneText.Quote, 2, 2, "x"))
+        assertEquals("- a\n  xb", typed("- a\n  b", "- a\n  b", NoteePaneText.ListItem(0), 2, 2, "x"))
+        assertEquals("```\na\nxb\n```", typed("```\na\nb\n```", "```\na\nb\n```", NoteePaneText.Code, 2, 2, "x"))
+    }
+
+    @Test
+    fun twoListsOfTheSameLengthAreReadEachForItself() {
+        assertEquals("ab", NoteePaneText.ListItem(0).linesOf("- ab")!!.textOf("- ab"))
+        assertEquals("a", NoteePaneText.ListItem(0).linesOf("1. a")!!.textOf("1. a"))
+    }
+
+    @Test
     fun aCalloutsTitleGoesAfterItsMarkerAndItsLinesAreAQuote() {
         assertEquals("> [!tip] Sacs", typed("> [!tip]", "> [!tip]", NoteePaneText.CalloutTitle, 0, 0, "Sacs"))
         assertEquals("> [!tip]- Sacs!", typed("> [!tip]- Sacs", "> [!tip]- Sacs", NoteePaneText.CalloutTitle, 4, 4, "!"))
@@ -129,6 +142,8 @@ class NoteePaneTextsTest {
         val line = "![Ticket](a7e2.pdf)"
         assertEquals("![Reçu](a7e2.pdf)", line.with(noteeEmbedAltEdit(line, 0, "Reçu")))
         assertEquals("![a\\]b](a7e2.pdf)", line.with(noteeEmbedAltEdit(line, 0, "a]b")))
+        // A \ typed reads back as typed, even before a mark
+        assertEquals("![a\\\\*b](a7e2.pdf)", line.with(noteeEmbedAltEdit(line, 0, "a\\*b")))
         assertEquals("![a](a.png) ![](b.png)", "![a](a.png) ![b](b.png)".with(noteeEmbedAltEdit("![a](a.png) ![b](b.png)", 1, "")))
     }
 
