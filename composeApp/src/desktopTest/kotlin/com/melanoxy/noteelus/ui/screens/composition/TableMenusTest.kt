@@ -132,7 +132,7 @@ class TableMenusTest {
     private val cellColumn = runBlocking { getString(Res.string.composition_table_column) }
     private val cellRow = runBlocking { getString(Res.string.composition_table_row) }
 
-    // A cell's menu has « Ligne » and « Colonne »: opens what the row can do
+    // A cell's menu has its own « Couleur », then « Ligne » and « Colonne »: opens what the row can do
     private suspend fun openTheRowEntries() {
         app.waitUntil("the cell's menu is open, it shows ${scene.menuLabels()}") { scene.menuLabels().contains(cellRow) }
         scene.clickOn(isText(cellRow))
@@ -153,7 +153,7 @@ class TableMenusTest {
         openNote(note)
         val cell = scene.texts.first { it.first == "Musée" }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(cellRow, cellColumn)
+        openMenuLabels(colColour, cellRow, cellColumn)
         openTheRowEntries()
 
         scene.clickOn(isText(rowInsertBelow))
@@ -303,7 +303,7 @@ class TableMenusTest {
         openNote(twoRows)
         val cell = scene.texts.first { it.first == cellText }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
-        openMenuLabels(cellRow, cellColumn)
+        openMenuLabels(colColour, cellRow, cellColumn)
         openTheRowEntries()
         scene.clickOn(isText(entry))
         app.settle()

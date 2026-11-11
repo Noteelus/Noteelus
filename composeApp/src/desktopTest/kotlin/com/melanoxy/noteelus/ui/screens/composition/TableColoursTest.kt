@@ -22,6 +22,7 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_graph_color_red
+import noteelus.composeapp.generated.resources.composition_graph_color_blue
 import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_row
 import noteelus.composeapp.generated.resources.composition_table_row_delete
@@ -207,6 +208,27 @@ class TableColoursTest {
             app.waitForEditorText(note.replace("| Musée | 12 |", "| Musée {bg=red} | 12 {bg=red} |"))
             waitForTheMenuToGo()
             app.waitUntil("the anchor has the focus again, it shows '$focusedFieldText'") { focusedFieldText == "Musée" }
+            pressKey(Key.Z, withCommandKey = true)
+            app.waitForEditorText(note)
+        }
+    }
+
+    // A cell on its own has « Couleur » first in its menu: the colour goes on that cell alone, and the
+    // cell takes the focus, so that the keys undo it at once
+    @Test
+    fun aLoneCellIsColouredFromItsOwnMenuAndUndoneByTheKeys() = runBlocking {
+        with(sceneIn(ThemeMode.Light)) {
+            openNote(note, "Musée")
+            val colour = getString(Res.string.composition_table_colour)
+            val blue = getString(Res.string.composition_graph_color_blue)
+            rightClickAt(cell("12").center.x, cell("12").center.y)
+            app.waitUntil("the cell's menu is open") { popupTexts.any { it.first == colour } }
+            clickOn(isText(colour))
+            app.waitUntil("the colours are open") { boundsOf(isDescribed(blue)) != null }
+            clickOn(isDescribed(blue))
+            app.waitForEditorText(note.replace("| Musée | 12 |", "| Musée | 12 {bg=blue} |"))
+            waitForTheMenuToGo()
+            app.waitUntil("the cell has the focus, it shows '$focusedFieldText'") { focusedFieldText == "12" }
             pressKey(Key.Z, withCommandKey = true)
             app.waitForEditorText(note)
         }
