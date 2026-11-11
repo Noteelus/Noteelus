@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCode.NoteeCode
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApi
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysDialog
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeBanner.NoteeBanner
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeDetails.NoteeDetails
@@ -60,7 +61,6 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariable
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -115,6 +115,8 @@ fun CompositionScreen(
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
     val keys by compositionUiState.keysStateFlow.collectAsStateWithLifecycle()
     keys?.let { NoteeKeysDialog(uiState = it) }
+    val fieldDialogs = remember { PaneFieldDialogs() }
+    PaneFieldDialogHost(fieldDialogs)
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
 
 
@@ -198,6 +200,7 @@ fun CompositionScreen(
             LocalUriHandler provides uriHandler,
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
+            LocalPaneFieldDialogs provides fieldDialogs,
         ) {
 
             LazyColumn(
