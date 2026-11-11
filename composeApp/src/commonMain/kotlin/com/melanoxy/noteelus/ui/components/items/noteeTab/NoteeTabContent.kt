@@ -122,9 +122,10 @@ private fun NewNoteAfterTabs(onClick: () -> Unit) {
     val isHovered by interactionSource.collectIsHoveredAsState()
     NoteeIconButtonBox(
         onClick = onClick,
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier.padding(start = 8.dp),
         size = NewNoteButtonSize,
-        label = stringResource(Res.string.action_item_new_note),
+        // Named once it shows, as before: at rest there is nothing to read
+        label = if (isHovered) stringResource(Res.string.action_item_new_note) else null,
         tooltip = Res.string.action_item_new_note,
         // For the mouse only: an invisible stop would catch Tab
         canFocus = false,
