@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_attachment_caption_title
+import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_reset
@@ -258,6 +260,34 @@ class PictureControlsTest {
         undo("![a](q.png)")
     }
 
+    // Supprimer takes the picture's line out, and Modifier la légende opens the app's dialog
+    @Test
+    fun supprimerAndTheCaptionAreInThePicturesMenu() = runBlocking {
+        openNote("Avant\n\n![a](q.png){w=50%}\n\nAprès")
+        openMenu()
+        clickText(EDIT_CAPTION)
+        app.waitUntil("the caption's dialog opens") {
+            app.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.composition_attachment_caption_title
+        }
+        openMenu()
+        clickText(DELETE)
+        look("Avant\n\nAprès")
+        undo("Avant\n\n![a](q.png){w=50%}\n\nAprès")
+    }
+
+    // In a gallery, Supprimer is that of the picture under the pointer
+    @Test
+    fun inAGallerySupprimerIsThePointedPictures() = runBlocking {
+        openNote("![a](q.png)\n![b](r.png)")
+        hover(Offset(400f, 350f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(DELETE)) != null }
+        clickText(DELETE)
+        look("![a](q.png)")
+        undo("![a](q.png)\n![b](r.png)")
+    }
+
     // ---- A REAL SEQUENCE ----
 
     @Test
@@ -387,6 +417,7 @@ class PictureControlsTest {
     private val RESET = words(Res.string.composition_menu_reset)
     private val MOVE_DOWN = words(Res.string.composition_menu_move_down)
     private val EDIT_CAPTION = words(Res.string.composition_menu_edit_caption)
+    private val DELETE = words(Res.string.composition_menu_delete)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }
