@@ -15,6 +15,10 @@ import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.BonsaiStyle
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
+import com.melanoxy.noteelus.ui.components.fileTree.fades
+import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -30,7 +34,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // Containers through the explorer: its bar, its rows' menus, Copier, Couper and Coller, the
 // search, the favourites filter and the sorts inside each level
@@ -103,6 +110,9 @@ class ExplorerContainerTest {
 
     private fun text(value: String): (SemanticsNode) -> Boolean =
         { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == value } == true }
+
+    private fun SemanticsNode.isSelected() = config.getOrNull(SemanticsProperties.Selected) == true
+    private fun SemanticsNode.isDisabled() = config.contains(SemanticsProperties.Disabled)
 
     private suspend fun liveContainers() = repository.getAllContainersFlow().first()
 
@@ -323,17 +333,35 @@ class ExplorerContainerTest {
 
     @Test
     fun aRightClickOnAContainerOpensItsMenuAndADotChangesItsColour() = runBlocking {
-        val work = container("Work", ContainerColor.Grey)
+        val work = container("Work", ContainerColor.Green)
         lateinit var tree: Tree<ExplorerElement>
         explorerScene { tree = it }.use { screen ->
             app.waitUntil("the row shows") { rowsOf(tree) == listOf("Work") }
             val row = screen.boundsOf(text("Work"))!!
+
+            // On the Mac a long press only selects, as before: the menu is a right click's
+            screen.longPressAt(row.center.x, row.center.y)
+            app.settle()
+            assertEquals(0, screen.popupCount, "a long press opens no menu on the desktop")
+
             screen.rightClickAt(row.center.x, row.center.y)
             app.waitUntil("the menu opens") { screen.popupCount == 1 }
             assertEquals(
                 listOf("Rename", "Colour", "New folder", "New note", "Copy", "Cut", "Paste", "Delete"),
                 screen.popupTexts.map { it.first },
             )
+            assertNotNull(screen.boundsOf { described("Green")(it) && it.isSelected() }, "the container's own colour is ringed")
+            assertNull(screen.boundsOf { described("Coral")(it) && it.isSelected() }, "and no other")
+            assertNotNull(screen.boundsOf { text("Paste")(it) && it.isDisabled() }, "Paste is greyed while nothing was copied")
+
+            screen.clickOn(text("Copy"))
+            app.waitUntil("the container is copied") { viewModel.explorerClipboardStateFlow.value?.element?.key == "c${work.id}" }
+            screen.clockMillis += 1_000 // the menu's fade ends
+            app.settle()
+            screen.rightClickAt(row.center.x, row.center.y)
+            app.waitUntil("the menu opens again with Paste offered") {
+                screen.boundsOf { text("Paste")(it) && !it.isDisabled() } != null
+            }
 
             screen.clickOn(described("Violet"))
             app.waitUntil("the colour is stored") { repository.getContainerById(work.id).first()!!.color == ContainerColor.Violet }
@@ -397,6 +425,64 @@ class ExplorerContainerTest {
                 app.ui { highlighted = tree.selectedNodes.map { it.name } }
                 rowsOf(tree) == listOf("Work", "Plans", "Deep") && highlighted == listOf("Deep")
             }
+        }
+    }
+
+    @Test
+    fun montrerLaNoteOuverteOpensTheContainerOfANoteKeptDirectlyInIt() = runBlocking {
+        val work = container("Work")
+        folderIn(work, "Plans")
+        val note = noteIn(NotePlace.Container(work.id), "Loose")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { _ ->
+            app.waitUntil("the row shows") { rowsOf(tree) == listOf("Work") }
+            repository.noteEditorSession.openNote(note.id)
+            app.settle()
+
+            click(ActionBarAction.FocusSelectedExplorerElementOnExplorer)
+            app.waitUntil("the note is shown and highlighted, rows are ${rowsOf(tree)}") {
+                var highlighted = emptyList<String>()
+                app.ui { highlighted = tree.selectedNodes.map { it.name } }
+                rowsOf(tree) == listOf("Work", "Plans", "Loose") && highlighted == listOf("Loose")
+            }
+        }
+    }
+
+    // The container's colour runs down all it holds and nowhere else; its box takes the colour too
+    @Test
+    fun theBarOfTheColourRunsDownAllTheContainerHoldsAndAllOfItFadesOnceCut() = runBlocking {
+        val work = container("Work", ContainerColor.Coral)
+        noteIn(NotePlace.Folder(folderIn(work, "Plans").id), "Deep")
+        noteIn(NotePlace.Container(work.id), "Loose")
+        noteIn(NotePlace.Folder(folderIn(null, "Root").id), "Other")
+        app.userPreferencesRepository.setExplorerOpenFolderIds(
+            folderIds = repository.getNotesTreeFlow().first().let { t -> (t.containers.single().folders + t.folders).map { it.folder.id }.toSet() },
+            containerIds = setOf(work.id),
+        )
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { _ ->
+            app.waitUntil("every row shows, they are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Work", "Plans", "Deep", "Loose", "Root", "Other")
+            }
+            // The explorer's own style, read where it is made
+            lateinit var style: BonsaiStyle<ExplorerElement>
+            TestScene { NoteeTheme { style = ExplorerBonsaiStyle() } }.use { app.settle() }
+            val coral = containerSwatchOf(ContainerColor.Coral)
+            var bars = emptyList<Any?>()
+            var tints = emptyList<Any?>()
+            app.ui {
+                bars = tree.nodes.map { style.nodeBarColor(it) }
+                tints = tree.nodes.map { style.nodeIconTint(it) }
+            }
+            assertEquals(listOf(null, coral, coral, coral, null, null), bars)
+            assertEquals(listOf(coral, null, null, null, null, null), tints)
+
+            highlight(element(work))
+            click(ActionBarAction.CutExplorerSelectedItem)
+            val clipboard = viewModel.explorerClipboardStateFlow.value
+            var faded = emptyList<Boolean>()
+            app.ui { faded = tree.nodes.map { clipboard.fades(it.content) } }
+            assertEquals(listOf(true, true, true, true, false, false), faded)
         }
     }
 }
