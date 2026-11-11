@@ -20,7 +20,7 @@ import com.melanoxy.noteelus.data.services.MediaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 
@@ -34,7 +34,6 @@ actual fun platformModule(
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
     single<FileOpener> { IntentFileOpener() }
     single<SoundPlayer> { MediaSoundPlayer() }
-    // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
-    single<DriveAuth> { UnavailableDriveAuth() }
+    single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
 }

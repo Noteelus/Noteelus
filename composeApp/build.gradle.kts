@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -10,6 +11,37 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// The Desktop client's secret of the Google sign-in reaches the app by the build only: from
+// local.properties (google.desktop.clientSecret=), or else the environment variable
+// NOTEELUS_GOOGLE_DESKTOP_SECRET. It is never in git. Without it the build still works, the constant
+// is empty, and the app says Drive is not set up in this build
+abstract class DriveSecretSource : DefaultTask() {
+    @get:Input abstract val secret: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val escaped = secret.get().map { if (it == '\\' || it == '"' || it == '$') "\\$it" else "$it" }.joinToString("")
+        val folder = outputDir.get().asFile.resolve("com/melanoxy/noteelus/data/drive")
+        folder.mkdirs()
+        folder.resolve("DriveBuildSecret.kt").writeText(
+            "package com.melanoxy.noteelus.data.drive\n\n" +
+                "// Written by the build from local.properties or the environment, never kept in git\n" +
+                "internal const val GOOGLE_DESKTOP_CLIENT_SECRET = \"$escaped\"\n"
+        )
+    }
+}
+
+val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
+    val fromLocalProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+        .asText.map { text ->
+            Properties().apply { load(text.reader()) }.getProperty("google.desktop.clientSecret").orEmpty().trim()
+        }.filter { it.isNotEmpty() }
+    val fromEnvironment = providers.environmentVariable("NOTEELUS_GOOGLE_DESKTOP_SECRET").map { it.trim() }
+    secret.set(fromLocalProperties.orElse(fromEnvironment).orElse(""))
+    outputDir.set(layout.buildDirectory.dir("generated/driveSecret/kotlin"))
 }
 
 kotlin {
@@ -44,6 +76,7 @@ kotlin {
     sourceSets {
         val desktopMain = getByName("desktopMain")
         val desktopTest = getByName("desktopTest")
+        desktopMain.kotlin.srcDir(driveSecretSource.map { it.outputDir })
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -88,6 +121,8 @@ kotlin {
             //Koin
             implementation(libs.koin.android) // for context access mostly
             implementation(libs.ktor.client.okhttp)
+            // the Drive sign-in
+            implementation(libs.play.services.auth)
         }
 
         desktopMain.dependencies {

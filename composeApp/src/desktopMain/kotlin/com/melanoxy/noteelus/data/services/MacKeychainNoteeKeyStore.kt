@@ -16,17 +16,18 @@ import com.sun.jna.platform.mac.CoreFoundation.CFTypeRef
 import com.sun.jna.ptr.PointerByReference
 
 // The keys of a Mac, in the login Keychain through the Security framework: each a generic password
-// of the service com.melanoxy.noteelus.keys, its account the name, its label the host, only so that
+// of the service it is given (com.melanoxy.noteelus.keys for the api keys), its account the name, its label the host, only so that
 // the list reads no secret, and its data the key as noteeKeyText writes it, host and secret. The
 // host a key is sent to is the one in that data, never the label, which another process of the
 // user can change without touching the secret. The secret goes from this process to the Keychain
 // and back, never through a command line, which any process can read.
 // A store that fails keeps nothing, says nothing and throws nothing, even when the frameworks
 // cannot be loaded: a key not saved is a key not listed
-class MacKeychainNoteeKeyStore : NoteeKeyStore {
+class MacKeychainNoteeKeyStore(private val service: String = NOTEE_KEYS_SERVICE) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? = guarded(null) {
         Keychain.withQuery(
+            service,
             Keychain.constant("kSecAttrAccount") to name.lowercase(),
             Keychain.constant("kSecReturnData") to Keychain.TRUE,
             Keychain.constant("kSecMatchLimit") to Keychain.constant("kSecMatchLimitOne"),
@@ -49,6 +50,7 @@ class MacKeychainNoteeKeyStore : NoteeKeyStore {
 
     override fun keys(): List<NoteeKeyInfo> = guarded(emptyList()) {
         Keychain.withQuery(
+            service,
             Keychain.constant("kSecReturnAttributes") to Keychain.TRUE,
             Keychain.constant("kSecMatchLimit") to Keychain.constant("kSecMatchLimitAll"),
         ) { query ->
@@ -78,13 +80,14 @@ class MacKeychainNoteeKeyStore : NoteeKeyStore {
         val data = noteeKeyText(key).encodeToByteArray()
         try {
             val added = Keychain.withQuery(
+            service,
                 Keychain.constant("kSecAttrAccount") to small,
                 Keychain.constant("kSecAttrLabel") to key.host,
                 Keychain.constant("kSecValueData") to data,
             ) { attributes -> Keychain.security.SecItemAdd(attributes, null) }
             when (added) {
                 0 -> true
-                DUPLICATE_ITEM -> Keychain.withQuery(Keychain.constant("kSecAttrAccount") to small) { query ->
+                DUPLICATE_ITEM -> Keychain.withQuery(service, Keychain.constant("kSecAttrAccount") to small) { query ->
                     Keychain.withDictionary(
                         Keychain.constant("kSecAttrLabel") to key.host,
                         Keychain.constant("kSecValueData") to data,
@@ -99,7 +102,7 @@ class MacKeychainNoteeKeyStore : NoteeKeyStore {
 
     override fun delete(name: String) {
         guarded(Unit) {
-            Keychain.withQuery(Keychain.constant("kSecAttrAccount") to name.lowercase()) { query ->
+            Keychain.withQuery(service, Keychain.constant("kSecAttrAccount") to name.lowercase()) { query ->
                 Keychain.security.SecItemDelete(query)
             }
             Unit
@@ -143,10 +146,10 @@ private object Keychain {
     fun constant(name: String) = CFStringRef(securityLibrary.getGlobalVariableAddress(name).getPointer(0))
 
     // Runs block with a query of the generic passwords of Noteelus and these pairs, then releases it
-    fun <T> withQuery(vararg pairs: Pair<CFStringRef, Any>, block: (CFDictionaryRef) -> T): T =
+    fun <T> withQuery(service: String, vararg pairs: Pair<CFStringRef, Any>, block: (CFDictionaryRef) -> T): T =
         withDictionary(
             constant("kSecClass") to constant("kSecClassGenericPassword"),
-            constant("kSecAttrService") to SERVICE,
+            constant("kSecAttrService") to service,
             *pairs,
             block = block,
         )
@@ -192,6 +195,4 @@ private object Keychain {
         memory.clear()
         return data
     }
-
-    private const val SERVICE = "com.melanoxy.noteelus.keys"
 }

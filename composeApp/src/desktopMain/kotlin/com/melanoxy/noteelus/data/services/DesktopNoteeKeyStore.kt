@@ -7,11 +7,12 @@ import java.io.File
 fun desktopNoteeKeyStore(
     osName: String = System.getProperty("os.name"),
     hasSecretTool: Boolean = isOnThePath("secret-tool"),
+    service: String = NOTEE_KEYS_SERVICE,
 ): NoteeKeyStore {
     val os = osName.lowercase()
     return when {
-        os.contains("mac") -> MacKeychainNoteeKeyStore()
-        os.contains("linux") && hasSecretTool -> SecretToolNoteeKeyStore()
+        os.contains("mac") -> MacKeychainNoteeKeyStore(service)
+        os.contains("linux") && hasSecretTool -> SecretToolNoteeKeyStore(service = service)
         else -> NoNoteeKeyStore
     }
 }

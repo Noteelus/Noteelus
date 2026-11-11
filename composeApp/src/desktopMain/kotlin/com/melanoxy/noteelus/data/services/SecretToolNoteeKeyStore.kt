@@ -2,7 +2,9 @@ package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.notee.NoteeKey
 
-private const val SERVICE = "com.melanoxy.noteelus.keys"
+// The service of the api keys. The Drive sign-in keeps its token under a service of its own, so that
+// the list of keys never shows it and no note can ask for it
+const val NOTEE_KEYS_SERVICE = "com.melanoxy.noteelus.keys"
 
 // The keys of a Linux desktop, in its Secret Service (GNOME Keyring, KWallet) through libsecret's
 // secret-tool. Each key is one item with the attributes service, name and host. Its value is the
@@ -11,10 +13,13 @@ private const val SERVICE = "com.melanoxy.noteelus.keys"
 // attribute is only for the list. Listing runs secret-tool search, which writes every secret on its
 // standard output: only the attribute lines are read from it, and the rest is dropped at once.
 // A store that fails keeps nothing, says nothing and throws nothing: a key not saved is a key not listed
-class SecretToolNoteeKeyStore(private val runner: CommandRunner = ProcessCommandRunner()) : NoteeKeyStore {
+class SecretToolNoteeKeyStore(
+    private val runner: CommandRunner = ProcessCommandRunner(),
+    private val service: String = NOTEE_KEYS_SERVICE,
+) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? {
-        val result = secretTool("lookup", "--", "service", SERVICE, "name", name.lowercase())
+        val result = secretTool("lookup", "--", "service", service, "name", name.lowercase())
         return if (result.exitCode == 0) noteeKeyOfText(result.output.trim()) else null
     }
 
@@ -27,22 +32,22 @@ class SecretToolNoteeKeyStore(private val runner: CommandRunner = ProcessCommand
         val small = name.lowercase()
         val oldHosts = items().filter { it.name == small && it.host != key.host }.map { it.host }.distinct()
         val stored = run(
-            listOf("secret-tool", "store", "--label=Noteelus $small", "--", "service", SERVICE, "name", small, "host", key.host),
+            listOf("secret-tool", "store", "--label=Noteelus $small", "--", "service", service, "name", small, "host", key.host),
             noteeKeyText(key),
         )
         if (stored.exitCode != 0) return false
-        oldHosts.forEach { host -> secretTool("clear", "--", "service", SERVICE, "name", small, "host", host) }
+        oldHosts.forEach { host -> secretTool("clear", "--", "service", service, "name", small, "host", host) }
         return true
     }
 
     override fun delete(name: String) {
-        secretTool("clear", "--", "service", SERVICE, "name", name.lowercase())
+        secretTool("clear", "--", "service", service, "name", name.lowercase())
     }
 
     // secret-tool writes the attributes of each item on its standard error, and its label and its
     // value on its standard output: the attribute lines are read wherever they are, and nothing else
     private fun items(): List<NoteeKeyInfo> {
-        val result = secretTool("search", "--all", "--", "service", SERVICE)
+        val result = secretTool("search", "--all", "--", "service", service)
         return if (result.exitCode == 0) secretToolItemsOf(secretToolAttributeLines(result.errors, result.output)) else emptyList()
     }
 
