@@ -189,6 +189,10 @@
     <string name="editor_hint_table_number_for_a_column">%1$s est un nombre ; la colonne s'écrit %2$s</string>
     <string name="editor_hint_api_dollar">écrire ${%1$s}</string>
     <string name="composition_menu_edit_in_editor">Modifier dans l'éditeur</string>
+    <string name="menu_text_cut">Couper</string>
+    <string name="menu_text_copy">Copier</string>
+    <string name="menu_text_paste">Coller</string>
+    <string name="menu_text_select_all">Tout sélectionner</string>
 
     <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s : virgule décimale ? écrire %1$s.%2$s, ou %1$s, %2$s pour deux nombres</string>
