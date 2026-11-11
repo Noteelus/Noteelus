@@ -87,12 +87,23 @@ class FakeVideoPlayer : VideoPlayer {
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster {
         posters += path to maxWidth
         kotlinx.coroutines.delay(posterMillis)
+        fails?.let { throw it }
         check(!posterFails) { "The device cannot read this video" }
         val (width, height) = size
         return VideoPoster(firstPicture(width, height), width, height, 75_000L)
     }
 
-    override suspend fun load(path: String): Video = FakeVideo(path).also { loaded += it }
+    // How long a video takes to open, as a large one's
+    @Volatile var loadMillis = 0L
+
+    // What reading a first picture and opening a video throw, as a player whose natives do not load
+    @Volatile var fails: Throwable? = null
+
+    override suspend fun load(path: String): Video {
+        kotlinx.coroutines.delay(loadMillis)
+        fails?.let { throw it }
+        return FakeVideo(path).also { loaded += it }
+    }
 
     // The videos that play now
     val playing get() = loaded.filter { it.isPlaying }.map { it.path }

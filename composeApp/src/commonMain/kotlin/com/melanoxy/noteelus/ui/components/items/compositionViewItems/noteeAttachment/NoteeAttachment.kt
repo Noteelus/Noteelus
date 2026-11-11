@@ -29,7 +29,6 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
@@ -92,7 +91,7 @@ fun NoteeAttachment(
                 Text(
                     text = stringResource(Res.string.composition_attachment_missing),
                     style = NoteeStyle().copy(
-                        color = RavenBlackColor.copy(alpha = 0.6f),
+                        color = Notee.colors.textMuted,
                         fontSize = SmallTextSize,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Normal
@@ -106,7 +105,7 @@ fun NoteeAttachment(
             Text(
                 text = "● " + stringResource(Res.string.composition_warning_attributes_ignored),
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    color = Notee.colors.textMuted,
                     fontSize = SmallTextSize,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Normal
