@@ -159,6 +159,64 @@ class PaneBlocksTest {
         app.waitForEditorText(note)
     }
 
+    // The gap under a section's last block is the gap under the section too: it shows a + for each,
+    // the block's indented as the block is
+    @Test
+    fun theGapUnderASectionsLastBlockHasAPlusForEach() = runBlocking {
+        openNote()
+        val inner = boundsOfText("Dedans deux")
+        val divider = getString(PaneInsertKind.Divider.label)
+        suspend fun insertWith(choose: (List<Rect>) -> Rect) {
+            scene.hoverAt(inner.center.x, inner.bottom + 4f)
+            app.waitUntil("two + show, ${scene.allBoundsOf(isDescribed(plus)).size} do") {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                scene.allBoundsOf(isDescribed(plus)).size == 2
+            }
+            val chosen = choose(scene.allBoundsOf(isDescribed(plus)).sortedBy { it.left })
+            scene.clickAt(chosen.center.x, chosen.center.y)
+            app.waitUntil("the + menu is open") {
+                scene.clockMillis += 100
+                scene.popupCount == 1 && scene.allBoundsOf(isText(divider)).isNotEmpty()
+            }
+            scene.clickOn(isText(divider))
+        }
+        insertWith { it.last() }
+        app.waitForEditorText(note.replace("Dedans deux\n\n:::", "Dedans deux\n\n---\n\n:::"))
+        undo()
+        app.waitForEditorText(note)
+        app.waitUntil("the pane is back") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            scene.popupCount == 0 && scene.texts.none { it.first == "---" } && boundsOfText("Dedans deux") == inner
+        }
+        insertWith { it.first() }
+        app.waitForEditorText("$note\n---\n")
+    }
+
+    // A block dragged to the bottom edge scrolls the pane, and lands under a block that was out of
+    // sight when the drag began
+    @Test
+    fun aBlockDraggedToTheEdgeScrollsThePane() = runBlocking {
+        val long = (0..39).joinToString("\n\n") { "Ligne %02d".format(it) } + "\n"
+        val (folder, notes) = app.folder("Folder", "Long" to long)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(long)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "Ligne 00" } }
+        // The list draws only the lines it shows
+        val lastInSight = scene.texts.filter { it.first.startsWith("Ligne") }.maxOf { it.first.removePrefix("Ligne ").toInt() }
+        val firstOutOfSight = "Ligne %02d".format(lastInSight + 1)
+        pointAt("Ligne 00")
+        val grip = scene.allBoundsOf(isDescribed(handle)).single()
+        val edge = androidx.compose.ui.geometry.Offset(grip.center.x, 592f)
+        scene.drag(listOf(grip.center, edge, edge, edge), steps = 30)
+        app.waitUntil("Ligne 00 lands under $firstOutOfSight, the note is ${app.editorText.take(80)}…") {
+            val text = app.editorText
+            text != long && text.indexOf("Ligne 00") > text.indexOf(firstOutOfSight)
+        }
+        assertEquals(long.length, app.editorText.length)
+    }
+
     @Test
     fun aBlockInASectionMovesUpFromItsMenuInsideItsSection() = runBlocking {
         openNote()

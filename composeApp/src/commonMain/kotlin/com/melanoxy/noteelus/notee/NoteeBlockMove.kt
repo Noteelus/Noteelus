@@ -2,8 +2,8 @@ package com.melanoxy.noteelus.notee
 
 // Moving a block of the note up or down, and writing a new one after a block, as the rendered pane
 // does with its handle and its +. A block is any run of whole lines the parser reads as one part:
-// from its start to the end of its last line, its line break left out. A picture moves the same
-// way, with the range of its own line
+// from its start to the end of its last line, its line break left out. A picture alone between
+// blank lines is a paragraph of its own, so it moves alone; one inside a paragraph moves with it
 
 // The edits that move the block at moved next to the block at target, after it or before it. Both
 // are ranges the parser gave for this text, and both must be parts of the same list: the same note,
@@ -18,6 +18,8 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     if (index == targetIndex) return null
     // Just after the part before it, or just before the part after it: where it already is
     if (after && targetIndex == index - 1 || !after && targetIndex == index + 1) return null
+    // A ``` or ::: line that opens or closes nothing would change how the lines around it read
+    if (siblings[index] is NoteeBlock.UnclosedFence || siblings[index] is NoteeBlock.ContainerCard) return null
 
     val start = moved.first
     val end = lineEndAt(text, moved.last + 1)
@@ -35,13 +37,25 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     }
     val place = siblings[targetIndex]
     val put = if (after) insertionAfter(text, place, lines) else insertionBefore(text, place, lines)
-    return listOf(cut, put).sortedBy { it.start }
+    val edits = listOf(cut, put).sortedBy { it.start }
+
+    // The note is read again: the moved lines must be the same part, in a list of as many parts, so
+    // that a move never changes how the lines around it read
+    val movedText = text.withNoteeEdits(edits)
+    val newStart = put.start + put.text.indexOf(lines) - if (cut.start < put.start) cut.end - cut.start else 0
+    val newRange = newStart until newStart + moved.last + 1 - moved.first
+    val newSiblings = siblingsOf(parseNoteeBlocks(movedText), newRange, newRange) ?: return null
+    val isTheSamePart = newSiblings.size == siblings.size &&
+        newSiblings.first { it.isAt(newRange) }::class == siblings[index]::class
+    return edits.takeIf { isTheSamePart }
 }
 
 // The edit that writes a new block after the block at after, with one blank line on each side, and
 // where the new block starts in the text once written. Null when after is no part of this text
 fun noteeBlockInsertEdit(text: String, after: IntRange, block: String): Pair<NoteeEdit, Int>? {
     val place = partAt(parseNoteeBlocks(text), after) ?: return null
+    // A new fence or section under a ``` or ::: line that opens nothing could pair with it
+    if (place is NoteeBlock.UnclosedFence || place is NoteeBlock.ContainerCard) return null
     val edit = insertionAfter(text, place, block)
     return edit to edit.start + lineEndOf(text, edit.start).length * 2
 }
