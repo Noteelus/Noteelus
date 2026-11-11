@@ -62,6 +62,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 
 Building on 11 November:
 
+- **Batch S + L:** the small lots of row « S », a link made from the selection, and the app lock.
 - **Batch T + 6b:** coloured table cells, then the visible grips of rows and columns; the field's settings dialog; the pictures' controls on hover.
 
 ## To do next
@@ -162,6 +163,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 - The Google Cloud project, its consent screen (in production, `drive.file` only) and the three clients were made on 4 November: `docs/design/google-oauth-ids.md`. The research is `docs/design/drive-recherche.md`.
 - **The Desktop client's secret is never in git.** It is read at build time from `local.properties` (`google.desktop.clientSecret=`) or from the environment.
+- **Download works too (18:30):** the build with containers started from an empty database, as decided, and the 4 notes and 2 folders came back from Drive by themselves, with no conflict.
 - **First real run, 11 November 18:00:** the owner signed in on the Mac. The app made the « Noteelus » folder and sent 4 notes and 2 folders, with no conflict and no error: sign-in, token exchange, folder creation and upload work against Google itself. Still to see: a download, and the phone.
 - **Not known until the owner signs in on two devices:** whether the phone sees the files the Mac created (two clients of the same project, `drive.file`). If it does not, the phone makes its own « Noteelus » folder and every note is on Drive twice; nothing is deleted.
 
