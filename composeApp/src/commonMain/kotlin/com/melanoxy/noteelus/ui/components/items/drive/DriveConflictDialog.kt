@@ -79,6 +79,8 @@ fun DriveConflictDialog(
     onDismiss: () -> Unit,
 ) {
     val (thisDiffering, driveDiffering) = firstDifferingLines(conflict.thisDevice.text, conflict.drive.text, max = 4)
+    // A note renamed on both sides may have the same text: then its titles are what differs
+    val titlesDiffer = !conflict.driveDeletedForGood && conflict.thisDevice.title != conflict.drive.title
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -106,6 +108,7 @@ fun DriveConflictDialog(
                     side = conflict.thisDevice,
                     lines = thisDiffering,
                     isDeletedForGood = false,
+                    showTitle = titlesDiffer,
                 )
 
                 // Block 2: Drive
@@ -114,6 +117,7 @@ fun DriveConflictDialog(
                     side = conflict.drive,
                     lines = driveDiffering,
                     isDeletedForGood = conflict.driveDeletedForGood,
+                    showTitle = titlesDiffer,
                 )
             }
         },
@@ -188,6 +192,7 @@ private fun ConflictSideBlock(
     side: ConflictSide,
     lines: List<String>,
     isDeletedForGood: Boolean,
+    showTitle: Boolean,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -197,6 +202,12 @@ private fun ConflictSideBlock(
             text = header,
             style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),
         )
+        if (showTitle) {
+            Text(
+                text = side.title.ifBlank { stringResource(Res.string.drive_untitled) },
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+        }
         if (side.changedAt != null) {
             Text(
                 text = stringResource(Res.string.drive_conflict_changed_at, formatDriveDateTime(side.changedAt)),
@@ -219,7 +230,7 @@ private fun ConflictSideBlock(
                 ),
                 modifier = Modifier.padding(vertical = 4.dp),
             )
-        } else {
+        } else if (lines.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

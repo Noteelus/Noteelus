@@ -327,4 +327,30 @@ class DriveSectionTest {
             assertEquals(conflict1, openedConflict.get())
         }
     }
+
+    // Drive refusing the sign-in while the account still reads signed in also offers Reconnecter
+    @Test
+    fun signedInButRefusedOffersReconnect() = runBlocking {
+        val signInCalls = AtomicInteger(0)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Error(com.melanoxy.noteelus.data.drive.DriveSyncError.MustReconnect),
+                        conflicts = emptyList(),
+                        onSignIn = { signInCalls.incrementAndGet() },
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val reconnectText = getString(Res.string.drive_reconnect)
+            waitUntil("Reconnecter") { scene.texts.any { it.first == reconnectText } }
+            scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reconnectText } == true }
+            waitUntil("onSignIn called") { signInCalls.get() == 1 }
+        }
+    }
 }

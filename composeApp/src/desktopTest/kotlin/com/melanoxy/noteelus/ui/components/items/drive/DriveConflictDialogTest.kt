@@ -225,4 +225,20 @@ class DriveConflictDialogTest {
             assertTrue(scene.texts.any { it.first == deletedOnDriveText })
         }
     }
+
+    @Test
+    fun aRenameOnBothSidesShowsBothTitles() = runBlocking {
+        val conflict = DriveConflict(
+            noteUuid = "uuid",
+            noteId = 42L,
+            thisDevice = ConflictSide(title = "Courses", text = "lait", inCorbeille = false, changedAt = Instant.parse("2026-03-05T10:20:00Z")),
+            drive = ConflictSide(title = "Liste de courses", text = "lait", inCorbeille = false, changedAt = Instant.parse("2026-03-05T11:20:00Z")),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        TestScene { NoteeTheme { DriveConflictDialog(conflict = conflict, onChoose = {}, onDismiss = {}) } }.use { scene ->
+            waitUntil("the dialog") { scene.texts.any { it.first == "Courses" } }
+            assertTrue(scene.texts.any { it.first == "Liste de courses" }, "Drive's title shows when it differs")
+        }
+    }
 }

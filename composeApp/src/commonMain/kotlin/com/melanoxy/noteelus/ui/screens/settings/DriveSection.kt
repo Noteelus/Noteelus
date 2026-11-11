@@ -146,10 +146,15 @@ fun driveSettingsRows(
             }
         }
         is DriveAccount.SignedIn -> {
+            // Drive can refuse the sign-in while the account still reads signed in: Reconnecter then
+            val mustReconnect = state == DriveSyncState.Error(DriveSyncError.MustReconnect)
             rows.add {
                 SettingsRow(
                     label = account.email,
                     description = driveStateText(state),
+                    trailing = if (!mustReconnect) null else {
+                        { SettingsAction(text = stringResource(Res.string.drive_reconnect), onClick = onSignIn) }
+                    },
                 )
             }
             if (state !is DriveSyncState.Syncing) {

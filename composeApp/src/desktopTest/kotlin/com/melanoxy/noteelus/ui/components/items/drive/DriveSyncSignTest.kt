@@ -12,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_sync_sign_conflicts
 import noteelus.composeapp.generated.resources.drive_sync_sign_failed
+import noteelus.composeapp.generated.resources.drive_sync_sign_offline
+import noteelus.composeapp.generated.resources.drive_sync_sign_synced
 import noteelus.composeapp.generated.resources.drive_sync_sign_syncing
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
@@ -34,12 +36,8 @@ class DriveSyncSignTest {
     }
 
     @Test
-    fun nothingDrawnForOffSyncedOfflineWithZeroConflicts() = runBlocking {
-        val inactiveStates = listOf(
-            DriveSyncState.Off,
-            DriveSyncState.Synced(Instant.fromEpochMilliseconds(1000)),
-            DriveSyncState.Offline,
-        )
+    fun nothingDrawnWhenDriveIsOffWithZeroConflicts() = runBlocking {
+        val inactiveStates = listOf(DriveSyncState.Off)
         for (state in inactiveStates) {
             TestScene {
                 NoteeTheme {
@@ -133,6 +131,20 @@ class DriveSyncSignTest {
             }
             waitUntil("onClick called") { clicks.get() == 1 }
             assertEquals(1, clicks.get())
+        }
+    }
+
+    // While Drive is on the sign stays, quiet, so the explorer under it does not jump at each sync
+    @Test
+    fun syncedAndOfflineKeepAQuietSign() = runBlocking {
+        for ((state, res) in listOf(
+            DriveSyncState.Synced(Instant.fromEpochMilliseconds(1000)) to Res.string.drive_sync_sign_synced,
+            DriveSyncState.Offline to Res.string.drive_sync_sign_offline,
+        )) {
+            val text = getString(res)
+            TestScene { NoteeTheme { DriveSyncSign(state = state, conflictCount = 0, onClick = {}) } }.use { scene ->
+                waitUntil("the quiet sign for $state") { scene.texts.any { it.first == text } }
+            }
         }
     }
 }
