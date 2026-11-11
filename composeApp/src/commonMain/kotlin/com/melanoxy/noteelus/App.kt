@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -63,6 +64,7 @@ fun App(
             currentKoinScope().get<UpsertUserPreferencesUseCase>()
         val noteRepository = currentKoinScope().get<NoteRepository>()
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
+        val driveSync = currentKoinScope().get<DriveSync>()
 
 
         LaunchedEffect(Unit) {
@@ -93,6 +95,11 @@ fun App(
         }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { flushOpenNote() }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { flushOpenNote() }
+
+        // Drive: at launch, after an edit, now and then, and on return to the app. Off the main
+        // thread, and nothing at all while Drive is not set up or signed in
+        LaunchedEffect(driveSync) { driveSync.start() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { coroutineScope.launch { driveSync.syncNow() } }
 
         ObserveAsEvents(
             flow = noteeManager.eventFlow, snackbarHostState

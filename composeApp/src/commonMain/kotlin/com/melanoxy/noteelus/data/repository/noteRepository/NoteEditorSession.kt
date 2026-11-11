@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -155,9 +154,8 @@ class NoteEditorSession(
         goThroughHistory(bufferId, UndoHistory::redo)
     }
 
-    // Leaves nothing to undo or redo. A note opened starts that way already: this is for a text
-    // replaced from outside while it is open, as Drive will bring what another device wrote, which
-    // Annuler must not take back
+    // Leaves nothing to undo or redo. A note opened starts that way already. Drive does not use it:
+    // a text it brings into the open note is one step that Annuler takes back, see replaceOpenText
     fun clearUndoHistory(bufferId: Long) {
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == bufferId) current.copy(undoHistory = UndoHistory()) else current
@@ -294,6 +292,59 @@ class NoteEditorSession(
         }
     }
 
+    // ---- DRIVE ----
+
+    // Google Drive writes the notes in block, under the lock: no save, opening or deletion runs
+    // meanwhile, and the open note is saved first, so the database holds its text. Keys typed while
+    // block runs still reach the editor: replaceOpenText and leaveOpenNote check for them
+    suspend fun <T> holdForDrive(block: suspend () -> T): T {
+        return inOrder {
+            save(editorStateFlow.value)
+            block()
+        }
+    }
+
+    val openNoteId: Long? get() = editorStateFlow.value.noteId
+
+    // Inside holdForDrive only. The open note's text becomes text, as one step that Annuler takes
+    // back, and is saved. false, with nothing changed, when noteId is not open or its text is no
+    // longer expected: what was typed since wins
+    suspend fun replaceOpenText(noteId: Long, expected: String, text: String): Boolean {
+        val now = timeSource.markNow()
+        var replaced: NoteEditorState? = null
+        editorStateMutableStateFlow.update { current ->
+            replaced = null
+            if (current.noteId == noteId && current.textFieldValue.text == expected) {
+                val selection = current.textFieldValue.selection
+                val changed = TextFieldValue(
+                    text,
+                    TextRange(selection.start.coerceAtMost(text.length), selection.end.coerceAtMost(text.length)),
+                )
+                current.copy(
+                    textFieldValue = changed.copy(annotatedString = highlight(text)),
+                    undoHistory = current.undoHistory.after(current.textFieldValue, changed, EditKind.Step, now),
+                ).also { replaced = it }
+            } else {
+                current
+            }
+        }
+        replaced?.let { save(it) }
+        return replaced != null
+    }
+
+    // Inside holdForDrive only. The editor leaves the open note for the next one of its folder, as
+    // after Supprimer, when Drive moved it to the Corbeille. false, with nothing changed, when
+    // noteId is not open or its text is no longer expected
+    suspend fun leaveOpenNote(noteId: Long, expected: String): Boolean {
+        val open = editorStateFlow.value
+        if (open.noteId != noteId) return false
+        val notes = notesOf(open.folderId)
+        val position = notes.indexOfFirst { it.id == noteId }
+        val remainingNotes = notes.filter { it.id != noteId }
+        val next = remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()
+        return swapToIf(open.folderId, next) { it.noteId == noteId && it.textFieldValue.text == expected } != null
+    }
+
     // ---- SAVE ----
 
     // Returns once the text is written
@@ -313,10 +364,23 @@ class NoteEditorSession(
     // Keys typed during the load are in the state until here, so the swap hands them over. It
     // returns the state it replaced, which is saved under its own id
     private fun swapTo(folderId: Long?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
+        return swapToIf(folderId, note, caret) { true }!!
+    }
+
+    // The same, only while the state replaced passes the check, which is made again if keys come
+    // in between. null, with nothing changed, once it fails
+    private fun swapToIf(
+        folderId: Long?,
+        note: NoteEntity?,
+        caret: TextRange = TextRange.Zero,
+        check: (NoteEditorState) -> Boolean,
+    ): NoteEditorState? {
         val text = note?.content ?: ""
         val textFieldValue = TextFieldValue(highlight(text), caret)
-        val replaced = editorStateMutableStateFlow.getAndUpdate { current ->
-            NoteEditorState(
+        while (true) {
+            val current = editorStateMutableStateFlow.value
+            if (!check(current)) return null
+            val next = NoteEditorState(
                 folderId = folderId,
                 noteId = note?.id,
                 textFieldValue = textFieldValue,
@@ -324,9 +388,11 @@ class NoteEditorSession(
                 bufferId = current.bufferId + 1,
                 undoHistory = UndoHistory(), // one history per note: nothing to undo in the note opened
             )
+            if (editorStateMutableStateFlow.compareAndSet(current, next)) {
+                current.noteId?.let { caretOfNotes[it] = current.textFieldValue.selection }
+                return current
+            }
         }
-        replaced.noteId?.let { caretOfNotes[it] = replaced.textFieldValue.selection }
-        return replaced
     }
 
     private suspend fun save(state: NoteEditorState) {

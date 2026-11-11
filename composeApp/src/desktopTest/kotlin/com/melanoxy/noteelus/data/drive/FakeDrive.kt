@@ -1,0 +1,243 @@
+package com.melanoxy.noteelus.data.drive
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+// Google Drive v3 as sync uses it, in memory, behind a Ktor MockEngine: the folders and files,
+// trashing that reaches into a trashed folder as Drive's does, the multipart uploads, the pages of
+// a listing, the tokens it takes. Each device makes its own engine on the same Drive
+class FakeDrive {
+
+    class File(
+        val id: String,
+        var name: String,
+        val isFolder: Boolean,
+        val parents: MutableList<String>,
+        var explicitlyTrashed: Boolean = false,
+        var content: String = "",
+        var revision: Int = 1,
+        var modifiedTime: Instant,
+        val createdTime: Instant,
+        val appProperties: MutableMap<String, String>,
+    )
+
+    val files = linkedMapOf<String, File>()
+    val validTokens = mutableSetOf("token-1")
+    var maxPageSize = 1000
+    val requests = mutableListOf<String>() // method and path of each request answered
+
+    // The network goes down, from now on (offline), or after so many more requests. With
+    // loseAnswers, the request at the cut is done on Drive and its answer is what gets lost
+    var offline = false
+    var requestsBeforeCut: Int? = null
+    var loseAnswers = false
+
+    // Answers given before Drive looks at a request: a status and its body
+    val scripted = ArrayDeque<Pair<Int, String>>()
+
+    // Runs before each answer, with the method and the path: what a device does while a sync waits on Drive
+    var beforeAnswer: (suspend (method: String, path: String) -> Unit)? = null
+
+    private var nextId = 1
+
+    // Each change at a later millisecond, so times tell changes apart
+    private var lastTime = Instant.fromEpochMilliseconds(0)
+    private fun now(): Instant {
+        val now = Clock.System.now()
+        lastTime = if (now > lastTime) now else Instant.fromEpochMilliseconds(lastTime.toEpochMilliseconds() + 1)
+        return lastTime
+    }
+
+    fun engine() = MockEngine { request -> handle(request) }
+
+    fun isTrashed(file: File): Boolean = file.explicitlyTrashed || file.parents.any { parent -> files[parent]?.let(::isTrashed) == true }
+
+    fun root(): File? = files.values.firstOrNull { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ROOT && !isTrashed(it) }
+
+    fun childrenOf(folder: File): List<File> = files.values.filter { folder.id in it.parents }
+
+    fun folderNamed(name: String): File = files.values.single { it.isFolder && it.name == name && it.appProperties[DRIVE_KIND] == DRIVE_KIND_FOLDER }
+
+    fun noteFiles(): List<File> = files.values.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
+
+    // What the owner does by hand on Drive's site
+    fun renameByHand(file: File, name: String) {
+        file.name = name
+        file.modifiedTime = now()
+    }
+
+    fun deleteForGoodByHand(file: File) {
+        childrenOf(file).forEach { deleteForGoodByHand(it) }
+        files.remove(file.id)
+    }
+
+    private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
+        if (offline) throw IOException("offline")
+        beforeAnswer?.invoke(request.method.value, request.url.encodedPath)
+        val cut = requestsBeforeCut
+        val cutHere = cut != null && cut <= 0
+        if (cut != null) requestsBeforeCut = cut - 1
+        if (cutHere && !loseAnswers) {
+            offline = true
+            throw IOException("cut")
+        }
+
+        val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+        val answer = when {
+            scripted.isNotEmpty() -> scripted.removeFirst()
+            token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
+            else -> answer(request)
+        }
+        requests += "${request.method.value} ${request.url.encodedPath}"
+        if (cutHere) {
+            offline = true
+            throw IOException("cut after the change")
+        }
+        return respond(
+            answer.second,
+            HttpStatusCode.fromValue(answer.first),
+            headersOf(HttpHeaders.ContentType, "application/json"),
+        )
+    }
+
+    private fun answer(request: HttpRequestData): Pair<Int, String> {
+        val path = request.url.encodedPath
+        val parameters = request.url.parameters
+        val upload = path.startsWith("/upload/")
+        val id = path.substringAfter("/files", "").removePrefix("/").takeIf { it.isNotEmpty() }
+        val file = id?.let { files[it] }
+        if (id != null && file == null) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
+        return when (request.method) {
+            HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"))
+            else if (parameters["alt"] == "media") 200 to file.content
+            else 200 to json(file).toString()
+            HttpMethod.Post -> 200 to json(create(request, upload)).toString()
+            HttpMethod.Patch -> {
+                update(file!!, request, upload, parameters["addParents"], parameters["removeParents"])
+                200 to json(file).toString()
+            }
+            HttpMethod.Delete -> {
+                deleteForGoodByHand(file!!)
+                204 to ""
+            }
+            else -> 400 to ""
+        }
+    }
+
+    private fun list(query: String, pageToken: String?, pageSize: Int): String {
+        val kinds = Regex("value='(\\w+)'").findAll(query).map { it.groupValues[1] }.toSet()
+        val matching = files.values
+            .filter { it.appProperties[DRIVE_KIND] in kinds }
+            .filter { "trashed = false" !in query || !isTrashed(it) }
+            .sortedBy { it.createdTime }
+        val start = pageToken?.toInt() ?: 0
+        val size = minOf(pageSize, maxPageSize)
+        val page = matching.drop(start).take(size)
+        return buildJsonObject {
+            put("files", buildJsonArray { page.forEach { add(json(it)) } })
+            if (start + size < matching.size) put("nextPageToken", (start + size).toString())
+        }.toString()
+    }
+
+    private fun create(request: HttpRequestData, upload: Boolean): File {
+        val (metadata, content) = bodyOf(request, upload)
+        val time = now()
+        val file = File(
+            id = "file-${nextId++}",
+            name = metadata["name"]!!.jsonPrimitive.content,
+            isFolder = metadata["mimeType"]?.jsonPrimitive?.content == "application/vnd.google-apps.folder",
+            parents = metadata["parents"]?.jsonArray?.map { it.jsonPrimitive.content }?.toMutableList() ?: mutableListOf("my-drive"),
+            content = content.orEmpty(),
+            modifiedTime = time,
+            createdTime = time,
+            appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap() ?: mutableMapOf(),
+        )
+        files[file.id] = file
+        return file
+    }
+
+    private fun update(file: File, request: HttpRequestData, upload: Boolean, addParent: String?, removeParent: String?) {
+        val (metadata, content) = bodyOf(request, upload)
+        metadata["name"]?.let { file.name = it.jsonPrimitive.content }
+        metadata["trashed"]?.let { file.explicitlyTrashed = it.jsonPrimitive.boolean }
+        metadata["appProperties"]?.jsonObject?.forEach { (key, value) ->
+            if (value is JsonNull) file.appProperties.remove(key) else file.appProperties[key] = value.jsonPrimitive.content
+        }
+        removeParent?.let { file.parents.remove(it) }
+        addParent?.let { file.parents.add(it) }
+        if (content != null) {
+            file.content = content
+            file.revision++
+        }
+        file.modifiedTime = now()
+    }
+
+    // The metadata, and the text of a multipart upload
+    private fun bodyOf(request: HttpRequestData, upload: Boolean): Pair<JsonObject, String?> {
+        val body = (request.body as TextContent).text
+        if (!upload) return Json.parseToJsonElement(body).jsonObject to null
+        val boundary = request.body.contentType!!.parameter("boundary")!!
+        val parts = body.split("--$boundary").drop(1).dropLast(1).map { it.substringAfter("\r\n\r\n").removeSuffix("\r\n") }
+        return Json.parseToJsonElement(parts[0]).jsonObject to parts[1]
+    }
+
+    private fun json(file: File): JsonObject = buildJsonObject {
+        put("id", file.id)
+        put("name", file.name)
+        put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        put("trashed", isTrashed(file))
+        if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        put("modifiedTime", file.modifiedTime.toString())
+        put("createdTime", file.createdTime.toString())
+        put("appProperties", buildJsonObject { file.appProperties.forEach { (key, value) -> put(key, value) } })
+    }
+}
+
+// A sign-in that is always there, with the token Drive takes, until a test changes it
+class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
+    val accountState = MutableStateFlow<DriveAccount>(DriveAccount.SignedIn("owner@example.com"))
+    override val account: StateFlow<DriveAccount> = accountState
+    var freshToken: String? = null // what a refresh gives, null for the same token again
+    var refreshes = 0
+
+    override suspend fun accessToken(forceRefresh: Boolean): String? {
+        if (accountState.value !is DriveAccount.SignedIn) return null
+        if (forceRefresh) {
+            refreshes++
+            freshToken?.let { token = it }
+        }
+        return token
+    }
+
+    override suspend fun signIn() {
+        accountState.value = DriveAccount.SignedIn("owner@example.com")
+    }
+
+    override suspend fun signOut() {
+        accountState.value = DriveAccount.SignedOut
+    }
+}

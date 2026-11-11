@@ -1,0 +1,342 @@
+package com.melanoxy.noteelus.data.drive
+
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.http.takeFrom
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.content.TextContent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.io.IOException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.random.Random
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+
+private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
+private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
+private const val NOTE_MIME_TYPE = "text/plain"
+private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties"
+private const val MAX_RETRIES = 5
+private const val DRIVE_TIMEOUT_MILLIS = 60_000L
+
+// What sync writes in appProperties, its only marks on Drive. They are private to the app
+const val DRIVE_KIND = "noteelus"
+const val DRIVE_KIND_ROOT = "root"
+const val DRIVE_KIND_FOLDER = "folder"
+const val DRIVE_KIND_NOTE = "note"
+const val DRIVE_UUID = "uuid"
+
+// A file or a folder on Drive, as sync reads it
+data class DriveFile(
+    val id: String,
+    val name: String,
+    val parents: List<String>,
+    val trashed: Boolean,
+    val revision: String, // changes when the content does, and only then
+    val modifiedTime: Instant,
+    val createdTime: Instant,
+    val appProperties: Map<String, String>,
+)
+
+// What a call to Drive can end with, never with a url, a token or a text in it
+sealed class DriveException(message: String) : Exception(message) {
+    // No network, or no answer in time: sync waits for the next try, it is not an error to show
+    class Offline : DriveException("Drive could not be reached")
+
+    // No token, or Drive refused a fresh one too: the account must reconnect
+    class Unauthorized : DriveException("Drive refused the sign-in")
+
+    class Http(val status: Int, val reason: String?) : DriveException("Drive answered $status ${reason.orEmpty()}") {
+        val isRateLimit: Boolean get() = status == 429 || reason in RATE_LIMIT_REASONS
+    }
+}
+
+private val RATE_LIMIT_REASONS = setOf("rateLimitExceeded", "userRateLimitExceeded")
+
+// A client for Drive: no redirect is followed, so the token goes to Google alone, and a status is
+// read, not thrown
+fun driveHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) { configureDrive() }
+
+fun <T : HttpClientEngineConfig> driveHttpClient(engineFactory: HttpClientEngineFactory<T>): HttpClient =
+    HttpClient(engineFactory) { configureDrive() }
+
+private fun <T : HttpClientEngineConfig> HttpClientConfig<T>.configureDrive() {
+    followRedirects = false
+    expectSuccess = false
+    install(HttpTimeout) { requestTimeoutMillis = DRIVE_TIMEOUT_MILLIS }
+}
+
+// The calls of Drive v3 that sync makes. A 401 asks auth for a fresh token once; a rate limit (429,
+// or 403 with a rate limit reason) and a server error are tried again after a growing pause
+class DriveClient(
+    private val http: HttpClient,
+    private val auth: DriveAuth,
+    private val pause: suspend (millis: Long) -> Unit = { delay(it) },
+) {
+
+    // The visible « Noteelus » folder. The oldest one if two devices made one at the same time,
+    // so that both pick the same
+    suspend fun findRoot(): DriveFile? {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false").firstOrNull()
+    }
+
+    // Every folder and note sync made, in the Corbeille or not, all pages. modifiedAfter only
+    // lists what changed since: a deletion does not show there
+    suspend fun listItems(modifiedAfter: Instant? = null): List<DriveFile> {
+        val kinds = "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_FOLDER' } or " +
+            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_NOTE' })"
+        return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
+    }
+
+    private suspend fun list(query: String): List<DriveFile> {
+        val files = mutableListOf<DriveFile>()
+        var pageToken: String? = null
+        do {
+            val page = json.decodeFromString<FileListJson>(
+                call {
+                    method = HttpMethod.Get
+                    url.takeFrom(FILES_URL)
+                    parameter("q", query)
+                    parameter("spaces", "drive")
+                    parameter("orderBy", "createdTime")
+                    parameter("pageSize", 1000)
+                    parameter("fields", "nextPageToken,files($FIELDS)")
+                    pageToken?.let { parameter("pageToken", it) }
+                }
+            )
+            files += page.files.map { it.toDriveFile() }
+            pageToken = page.nextPageToken
+        } while (pageToken != null)
+        return files
+    }
+
+    suspend fun createFolder(name: String, parentId: String?, appProperties: Map<String, String>): DriveFile {
+        val metadata = metadata(name, appProperties) {
+            put("mimeType", FOLDER_MIME_TYPE)
+            if (parentId != null) put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
+        }
+        return parse(
+            call {
+                method = HttpMethod.Post
+                url.takeFrom(FILES_URL)
+                parameter("fields", FIELDS)
+                setBody(TextContent(metadata.toString(), ContentType.Application.Json))
+            }
+        )
+    }
+
+    suspend fun createFile(name: String, parentId: String, appProperties: Map<String, String>, content: String): DriveFile {
+        val metadata = metadata(name, appProperties) {
+            put("mimeType", NOTE_MIME_TYPE)
+            put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
+        }
+        return parse(
+            call {
+                method = HttpMethod.Post
+                url.takeFrom(UPLOAD_URL)
+                parameter("uploadType", "multipart")
+                parameter("fields", FIELDS)
+                setBody(multipart(metadata, content))
+            }
+        )
+    }
+
+    suspend fun download(fileId: String): String {
+        return call {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId")
+            parameter("alt", "media")
+        }
+    }
+
+    // The file's content revision now, null when it is gone. Drive v3 has no If-Match: read just
+    // before a write, it leaves a window of a moment instead of the whole sync
+    suspend fun revision(fileId: String): String? {
+        return try {
+            parse(
+                call {
+                    method = HttpMethod.Get
+                    url.takeFrom("$FILES_URL/$fileId")
+                    parameter("fields", FIELDS)
+                }
+            ).revision
+        } catch (gone: DriveException.Http) {
+            if (gone.status == 404) null else throw gone
+        }
+    }
+
+    // Each argument left null stays as it is on Drive. In appProperties a null value removes the key
+    suspend fun update(
+        fileId: String,
+        name: String? = null,
+        trashed: Boolean? = null,
+        appProperties: Map<String, String?>? = null,
+        moveFrom: String? = null,
+        moveTo: String? = null,
+        content: String? = null,
+    ): DriveFile {
+        val metadata = buildJsonObject {
+            name?.let { put("name", it) }
+            trashed?.let { put("trashed", it) }
+            appProperties?.let { properties ->
+                put("appProperties", buildJsonObject { properties.forEach { (key, value) -> put(key, value?.let(::JsonPrimitive) ?: JsonNull) } })
+            }
+        }
+        return parse(
+            call {
+                method = HttpMethod.Patch
+                url.takeFrom(if (content == null) "$FILES_URL/$fileId" else "$UPLOAD_URL/$fileId")
+                if (content != null) parameter("uploadType", "multipart")
+                parameter("fields", FIELDS)
+                if (moveTo != null) {
+                    parameter("addParents", moveTo)
+                    moveFrom?.let { parameter("removeParents", it) }
+                }
+                setBody(if (content == null) TextContent(metadata.toString(), ContentType.Application.Json) else multipart(metadata, content))
+            }
+        )
+    }
+
+    suspend fun rename(fileId: String, name: String): DriveFile = update(fileId, name = name)
+
+    suspend fun move(fileId: String, from: String, to: String): DriveFile = update(fileId, moveFrom = from, moveTo = to)
+
+    // Into Drive's own trash, which Drive empties after 30 days
+    suspend fun trash(fileId: String, trashed: Boolean = true): DriveFile = update(fileId, trashed = trashed)
+
+    // For good. A file already gone is not an error
+    suspend fun delete(fileId: String) {
+        try {
+            call {
+                method = HttpMethod.Delete
+                url.takeFrom("$FILES_URL/$fileId")
+            }
+        } catch (gone: DriveException.Http) {
+            if (gone.status != 404) throw gone
+        }
+    }
+
+    // One call, with its token and its tries. The body of a success
+    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String {
+        var refreshed = false
+        var forceRefresh = false
+        var retries = 0
+        while (true) {
+            val token = auth.accessToken(forceRefresh) ?: throw DriveException.Unauthorized()
+            forceRefresh = false
+            val (status, body) = try {
+                val response = http.request {
+                    setUp() // not build(), which is HttpRequestBuilder's own
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                response.status.value to response.bodyAsText()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                throw DriveException.Offline()
+            }
+            when {
+                status in 200..299 -> return body
+                status == 401 && !refreshed -> {
+                    refreshed = true
+                    forceRefresh = true
+                }
+                status == 401 -> throw DriveException.Unauthorized()
+                else -> {
+                    val error = DriveException.Http(status, reasonOf(body))
+                    if (!(error.isRateLimit || status >= 500) || retries >= MAX_RETRIES) throw error
+                    // 1, 2, 4, 8 then 16 seconds, and up to one more so that two devices do not meet again
+                    pause((1000L shl retries) + Random.nextLong(1000))
+                    retries++
+                }
+            }
+        }
+    }
+
+    private fun metadata(name: String, appProperties: Map<String, String>, more: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject {
+        return buildJsonObject {
+            put("name", name)
+            put("appProperties", buildJsonObject { appProperties.forEach { (key, value) -> put(key, value) } })
+            more()
+        }
+    }
+
+    // Drive's multipart upload: the metadata, then the text
+    private fun multipart(metadata: JsonObject, content: String): TextContent {
+        val boundary = "noteelus-${Uuid.random()}"
+        val body = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n" +
+            "--$boundary\r\nContent-Type: $NOTE_MIME_TYPE; charset=UTF-8\r\n\r\n$content\r\n--$boundary--"
+        return TextContent(body, ContentType.parse("multipart/related; boundary=$boundary"))
+    }
+
+    private fun parse(body: String): DriveFile = json.decodeFromString<FileJson>(body).toDriveFile()
+
+    private fun reasonOf(body: String): String? {
+        return try {
+            json.decodeFromString<ErrorJson>(body).error.errors.firstOrNull()?.reason
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+private val json = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class FileJson(
+    val id: String,
+    val name: String = "",
+    val parents: List<String> = emptyList(),
+    val trashed: Boolean = false,
+    val headRevisionId: String? = null,
+    val md5Checksum: String? = null,
+    val version: String? = null,
+    val modifiedTime: String? = null,
+    val createdTime: String? = null,
+    val appProperties: Map<String, String> = emptyMap(),
+) {
+    fun toDriveFile() = DriveFile(
+        id = id,
+        name = name,
+        parents = parents,
+        trashed = trashed,
+        // A folder has no content revision, and none is needed
+        revision = headRevisionId ?: md5Checksum ?: version.orEmpty(),
+        modifiedTime = modifiedTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
+        createdTime = createdTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
+        appProperties = appProperties,
+    )
+}
+
+@Serializable
+private data class FileListJson(val files: List<FileJson> = emptyList(), val nextPageToken: String? = null)
+
+@Serializable
+private data class ErrorJson(val error: ErrorBodyJson)
+
+@Serializable
+private data class ErrorBodyJson(val errors: List<ErrorReasonJson> = emptyList())
+
+@Serializable
+private data class ErrorReasonJson(val reason: String? = null)

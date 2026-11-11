@@ -58,3 +58,19 @@ val MIGRATION_4_5 = Migration(4, 5) { connection ->
         "explorerOpenFolderIds TEXT NOT NULL DEFAULT ''",
     ).forEach { connection.execSQL("ALTER TABLE userPreferences ADD COLUMN $it") }
 }
+
+// Google Drive sync: what each note and folder was at its last sync, the conflicts, the « Noteelus »
+// folder. New tables only, empty until the first sync: no note or folder changes
+val MIGRATION_5_6 = Migration(5, 6) { connection ->
+    listOf(
+        "CREATE TABLE IF NOT EXISTS `noteSync` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `revision` TEXT NOT NULL, " +
+            "`title` TEXT NOT NULL, `content` TEXT NOT NULL, `folderUuid` TEXT NOT NULL, `deleted` INTEGER NOT NULL, PRIMARY KEY(`uuid`))",
+        "CREATE TABLE IF NOT EXISTS `folderSync` (`uuid` TEXT NOT NULL, `fileId` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+            "`deleted` INTEGER NOT NULL, PRIMARY KEY(`uuid`))",
+        "CREATE TABLE IF NOT EXISTS `driveConflict` (`noteUuid` TEXT NOT NULL, `localTitle` TEXT NOT NULL, `localText` TEXT NOT NULL, " +
+            "`localDeleted` INTEGER NOT NULL, `localMillis` INTEGER NOT NULL, `driveFileId` TEXT, `driveRevision` TEXT NOT NULL, " +
+            "`driveTitle` TEXT NOT NULL, `driveText` TEXT NOT NULL, `driveFolderUuid` TEXT NOT NULL, `driveDeleted` INTEGER NOT NULL, " +
+            "`driveMillis` INTEGER, `mergingByHand` INTEGER NOT NULL, PRIMARY KEY(`noteUuid`))",
+        "CREATE TABLE IF NOT EXISTS `driveState` (`id` INTEGER NOT NULL, `rootFolderId` TEXT NOT NULL, PRIMARY KEY(`id`))",
+    ).forEach { connection.execSQL(it) }
+}

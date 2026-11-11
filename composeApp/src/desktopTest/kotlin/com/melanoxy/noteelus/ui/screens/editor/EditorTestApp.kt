@@ -62,6 +62,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -220,6 +228,15 @@ class RecordingNoteSharer : NoteSharer {
     }
 }
 
+// Drive as a build that is not set up has it: never a sync
+object OffDriveSync : DriveSync {
+    override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+    override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+    override fun start() {}
+    override suspend fun syncNow() {}
+    override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+}
+
 // The real ViewModels, repository and Room behind them, on the real Swing main thread, with the
 // screens collecting what they collect in the app. Everything runs in real time, because Room
 // answers on Dispatchers.IO and virtual time cannot drive that.
@@ -280,6 +297,7 @@ class EditorTestApp(
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
+                single<DriveSync> { OffDriveSync }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }
                 viewModel { compositionViewModel }
