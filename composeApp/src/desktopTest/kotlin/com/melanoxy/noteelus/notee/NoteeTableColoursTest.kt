@@ -102,6 +102,14 @@ class NoteeTableColoursTest {
         assertEquals(emptyList(), noteeCellsColoured(t, NoteeCellRect(0, 0, 1, 1), null))
     }
 
+    // A write that would not read back as meant writes nothing at all: « Aucune » on a cell whose
+    // second bg would then be read leaves the note as it is
+    @Test
+    fun aColourThatWouldNotReadBackWritesNothing() {
+        val table = "| a | b |\n|---|---|\n| 1 {bg=red bg=blue} | 2 {bg=red} |"
+        assertNull(noteeCellsColoured(table, NoteeCellRect(0, 0, 0, 1), null))
+    }
+
     @Test
     fun anEmptyCellGetsItsColourBetweenItsSpaces() {
         val table = "| a | b |\n|---|---|\n|  | 1 |"
