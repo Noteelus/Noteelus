@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,6 +137,14 @@ private fun NoteeMenuPopup(
 ) {
     var openSubMenu by remember { mutableStateOf<Int?>(null) }
 
+    // Whether the menu's popup is on the screen, fading in, open or fading out. Material's menu is
+    // only kept while it is, and starts afresh at each opening: a menu closed before it had finished
+    // fading in drops its popup at once, and its animation, cut short, leaves the menu set to open.
+    // Kept, it would show its popup again by itself at its next drawing, to fade it out, and the
+    // popup would take the keys
+    var isPopupShown by remember { mutableStateOf(false) }
+    if (!expanded && !isPopupShown) return
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = {
@@ -145,6 +154,10 @@ private fun NoteeMenuPopup(
         properties = PopupProperties(focusable = isFocusable),
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
+        DisposableEffect(Unit) {
+            isPopupShown = true
+            onDispose { isPopupShown = false }
+        }
         entries.forEachIndexed { index, entry ->
             when (entry) {
                 is NoteeMenuEntry.Action -> NoteeMenuItem(
