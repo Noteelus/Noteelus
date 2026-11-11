@@ -191,7 +191,9 @@ sealed class NoteePaneText {
 
         override fun keepsKind(before: NoteeBlock?, after: NoteeBlock?) =
             before is NoteeBlock.Container && after is NoteeBlock.Container && before.name == after.name &&
-                before.colons == after.colons && before.attributes == after.attributes
+                before.colons == after.colons &&
+                // Where each attribute is moves with the label typed before it
+                before.attributes.map { it.copy(start = 0) } == after.attributes.map { it.copy(start = 0) }
     }
 
     // The lines between the fences of a code block, each as typed. A block with no line between

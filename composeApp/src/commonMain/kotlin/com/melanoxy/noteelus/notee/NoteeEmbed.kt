@@ -58,7 +58,9 @@ fun noteeEmbedAltEdit(line: String, index: Int, alt: String): NoteeEdit? {
     val edit = NoteeEdit(span.altStart, span.altEnd, noteeEscapedAlt(alt))
     val after = readNoteeEmbeds(line.replaceRange(edit.start, edit.end, edit.text)) ?: return null
     val expected = spans.mapIndexed { at, it -> if (at == index) it.embed.copy(alt = alt) else it.embed }
-    return edit.takeIf { after == expected && span.embed.alt != alt }
+    // Where each embed is moves with the alt text written
+    fun placeless(embeds: List<NoteeEmbed>) = embeds.map { it.copy(start = 0, end = 0) }
+    return edit.takeIf { placeless(after) == placeless(expected) && span.embed.alt != alt }
 }
 
 // The embed at index of a line of embeds taken out, with the spaces after it, or those before it
