@@ -89,6 +89,18 @@ class PaneEditInEditorTest {
     }
 
     @Test
+    fun anAttachmentTakesTheCursorToTheStartOfItsParagraph() = runBlocking {
+        app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/a.pdf"] = byteArrayOf(1)
+        val note = "Intro\n\nTexte\n![Reçu](a.pdf)\n\nFin"
+        openNote(note, itemCount = 4)
+
+        val attachment = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single()
+        app.compositionViewModel.compositionUiState.onEditInEditor(attachment.key)
+
+        assertCursorAt(note.indexOf("Texte"))
+    }
+
+    @Test
     fun anUnknownKeyLeavesTheCursorWhereItIs() = runBlocking {
         openNote("# Un\n\nDeux", itemCount = 2)
         app.select(TextRange(6))
