@@ -90,6 +90,23 @@ class ContainerSyncTest {
     }
 
     @Test
+    fun aContainerMadeAndAFolderMovedIntoItGoInOneSync() = runBlocking {
+        val plans = a.folder("Plans")
+        a.note(plans, "One", "1")
+        a.synced()
+        b.synced()
+
+        val box = a.container("Box")
+        a.repository.pasteFolder(plans, isCut = true, copySuffix = "(copie)", containerId = box)
+        val changes = a.changesOfASync()
+        assertEquals(listOf("POST /drive/v3/files", "PATCH /drive/v3/files/${drive.folderNamed("Plans").id}"), changes)
+
+        b.synced()
+        assertEquals(b.containers().single().id, b.folders().single().containerId)
+        assertEquals(1, b.liveNotes().size)
+    }
+
+    @Test
     fun aNoteMovedDirectlyIntoAContainerAndBackGoesAcross() = runBlocking {
         val plans = a.folder("Plans")
         val plan = a.note(plans, "Plan", "text")

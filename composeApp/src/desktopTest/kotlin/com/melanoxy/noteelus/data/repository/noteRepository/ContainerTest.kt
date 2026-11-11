@@ -389,6 +389,18 @@ class ContainerTest {
     }
 
     @Test
+    fun aLinkedNoteMovedIntoAContainerIsStillFoundByItsUuid() = runTest {
+        val box = container("Box")
+        val linked = inFolder(folder("Plans"), "Budget")
+        val links = repository.getNotesByUuidsFlow(listOf(linked.uuid))
+
+        repository.pasteNote(linked.id, NotePlace.Container(box), isCut = true, copySuffix = "(copie)")
+        assertEquals(listOf(box), links.first().map { it.containerId })
+        repository.deleteContainer(box)
+        assertEquals(listOf(linked.id), links.first().map { it.id }) // read from the Corbeille too
+    }
+
+    @Test
     fun theLinkPickerListsEveryNoteWithWhereItIs() = runTest {
         val box = container("Box")
         val inPlans = inFolder(folder("Plans", box), "Plan")
