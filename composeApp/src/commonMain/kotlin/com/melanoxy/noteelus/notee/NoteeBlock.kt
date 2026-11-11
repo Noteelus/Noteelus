@@ -163,16 +163,33 @@ data class NoteeTableRow(
     val writtenCells: Int = cells.size,
 )
 
-// One cell of a table: what it holds as typed, \| and \= in, without the spaces around it. An empty
-// cell added to a short row is at the end of its line
+// One cell of a table: what it holds as typed, \| and \= in, without the spaces around it and
+// without the {settings} that may end it, which are its own part. An empty cell added to a short row
+// is at the end of its line. An empty cell with settings is just before them
 data class NoteeTableCell(
     val start: Int,
     val end: Int,
     val text: String,
+    val settings: NoteeCellSettings? = null,
 ) {
     // A cell that starts with = holds a formula, which M4 computes: until then it shows as typed
     val isFormula get() = text.startsWith('=')
+
+    // The colour of its background, null when it has none
+    val background: NoteeColor? get() = settings?.background
+
+    // Where what it writes ends, its settings included
+    val writtenEnd get() = settings?.end ?: end
 }
+
+// The {…} group that ends a cell after a space, as {bg=yellow} (4.11): where it is, the colour its bg
+// key names, and whether it holds anything else, which is kept and ignored with the warning dot
+data class NoteeCellSettings(
+    val start: Int,
+    val end: Int,
+    val background: NoteeColor?,
+    val hasIgnoredKeys: Boolean,
+)
 
 // How the cells of a column line up, as its cell of the |---| line says: :--- left, :-: centre,
 // ---: right, --- as the pane lines up text

@@ -1,11 +1,25 @@
 package com.melanoxy.noteelus.ui.components.items.menu
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.melanoxy.noteelus.ui.components.utils.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,16 +77,19 @@ sealed interface NoteeMenuEntry {
         val entries: List<NoteeMenuEntry>,
     ) : NoteeMenuEntry
 
-    data object Divider : NoteeMenuEntry
-
-    // A row of colour dots after its label, the one in use ringed, as Réglages' accent colours
+    // A row of colour dots, as Réglages' accents: the one in use ringed in its own colour, null when
+    // none is. With a label, the dots follow it on the entry's line, as the explorer's « Couleur »;
+    // without, they are a line of their own, as in a table's « Couleur » sub-menu. Choosing one
+    // closes the menu, as an entry does
     data class Swatches(
-        val label: String,
+        val label: String? = null,
         val icon: ImageVector? = null,
         val swatches: List<Pair<Color, String>>, // each colour and its name, for a screen reader
-        val selectedIndex: Int,
+        val selectedIndex: Int?,
         val onSelect: (Int) -> Unit,
     ) : NoteeMenuEntry
+
+    data object Divider : NoteeMenuEntry
 }
 
 // The keys of a shortcut as a menu names them: Cmd's symbol on the Mac, Ctrl elsewhere. Copy, cut
@@ -119,6 +137,14 @@ private fun NoteeMenuPopup(
 ) {
     var openSubMenu by remember { mutableStateOf<Int?>(null) }
 
+    // Whether the menu's popup is on the screen, fading in, open or fading out. Material's menu is
+    // only kept while it is, and starts afresh at each opening: a menu closed before it had finished
+    // fading in drops its popup at once, and its animation, cut short, leaves the menu set to open.
+    // Kept, it would show its popup again by itself at its next drawing, to fade it out, and the
+    // popup would take the keys
+    var isPopupShown by remember { mutableStateOf(false) }
+    if (!expanded && !isPopupShown) return
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = {
@@ -128,6 +154,10 @@ private fun NoteeMenuPopup(
         properties = PopupProperties(focusable = isFocusable),
         containerColor = MaterialTheme.colorScheme.primaryContainer
     ) {
+        DisposableEffect(Unit) {
+            isPopupShown = true
+            onDispose { isPopupShown = false }
+        }
         entries.forEachIndexed { index, entry ->
             when (entry) {
                 is NoteeMenuEntry.Action -> NoteeMenuItem(
@@ -184,10 +214,12 @@ private fun NoteeMenuPopup(
     }
 }
 
-// Laid out as a menu item is: the same padding, height, icon and label, the dots at the right
+// A Swatches entry with its label is laid out as a menu item is: the same padding, height, icon and
+// label, the dots at the right
 @Composable
 private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
-    Row(
+    val label = entry.label
+    if (label == null) NoteeMenuSwatchDots(entry, onSelect) else Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .heightIn(min = 48.dp)
@@ -198,12 +230,47 @@ private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) ->
             Spacer(Modifier.width(12.dp))
         }
         Text(
-            text = entry.label,
+            text = label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(end = BigPadding),
         )
-        SettingsAccentDots(entry.swatches, entry.selectedIndex, onSelect)
+        SettingsAccentDots(entry.swatches, entry.selectedIndex ?: -1, onSelect)
+    }
+}
+
+// The dots of a Swatches entry without a label, at the menu's own inner margins and as high as an
+// entry, so that they sit level with the entry that opened them. A dot the pointer is on, or that
+// has the keyboard's focus, is ringed faintly in its colour; the one in use fully
+@Composable
+private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        entry.swatches.forEachIndexed { index, (color, name) ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val isHovered by interactionSource.collectIsHoveredAsState()
+            val isFocused by interactionSource.collectIsFocusedAsState()
+            val isLit = index == entry.selectedIndex
+            val ring = when {
+                isLit -> color
+                isHovered || isFocused -> color.copy(alpha = 0.45f)
+                else -> Color.Transparent
+            }
+            Box(
+                Modifier.size(22.dp)
+                    .border(1.5.dp, ring, CircleShape)
+                    .padding(3.5.dp)
+                    .clip(CircleShape)
+                    .background(color)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .hoverable(interactionSource)
+                    .semantics { selected = isLit; contentDescription = name }
+                    .clickable(interactionSource = interactionSource, role = Role.Button) { onSelect(index) }
+            )
+        }
     }
 }
 

@@ -2,7 +2,10 @@
 
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
@@ -12,6 +15,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
@@ -22,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_row
 import noteelus.composeapp.generated.resources.composition_table_row_delete
@@ -142,9 +147,11 @@ class PaneMenusTest {
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
 
-    // A cell has the menu of its row, which the item's own menu gives way to
+    // A cell has its own « Couleur » and the menus of its row and its column, which the item's own
+    // menu gives way to
     private val rowLabels = runBlocking {
-        listOf(Res.string.composition_table_row, Res.string.composition_table_column).map { getString(it) }.toTypedArray()
+        listOf(Res.string.composition_table_colour, Res.string.composition_table_row, Res.string.composition_table_column)
+            .map { getString(it) }.toTypedArray()
     }
 
     @Test
@@ -330,6 +337,45 @@ class PaneMenusTest {
             assertEquals(listOf("text 0"), edited)
         } finally {
             partScene.close()
+        }
+    }
+
+    // A menu closed before it has finished fading in, as when an entry is chosen at once, stays
+    // closed. Material's menu dropped its popup at once then, and its animation, cut short, left the
+    // menu set to open: the next drawing of the area brought the popup back by itself, with its
+    // entries, fading out for as long as the clock stood still, and it took the keys. The scene's
+    // clock stands still all along here, so the menu never finishes fading in
+    @Test
+    fun aMenuClosedWhileItFadesInStaysClosed() {
+        val label = mutableStateOf("Effacer")
+        val chosen = mutableListOf<String>()
+        val item = CompositionItem.Text(key = "text 0", text = AnnotatedString("dehors"))
+        val menuScene = TestScene {
+            NoteeTheme {
+                val menus = remember { ItemMenuState() }
+                NoteeItemMenu(item = item, onEditInEditor = {}, menus = menus, depth = 0) {
+                    PaneMenuArea(key = "text 0 part", entries = listOf(NoteeMenuEntry.Action(label.value) { chosen += label.value })) {
+                        Text("dedans")
+                    }
+                }
+            }
+        }
+        // A few frames at the same time, with the real time a recomposition needs between them
+        fun frames() = repeat(5) { menuScene.renderFrame(); Thread.sleep(20) }
+        try {
+            menuScene.renderFrame()
+            val inside = menuScene.texts.first { it.first == "dedans" }.second
+            menuScene.rightClickAt(inside.center.x, inside.center.y)
+            runBlocking { app.waitUntil("the menu is open") { menuScene.popupTexts.any { it.first == "Effacer" } } }
+            menuScene.clickOn(isText("Effacer"))
+            assertEquals(listOf("Effacer"), chosen)
+            frames()
+            // The area is drawn again with other entries, as a table's cell when its selection ends
+            app.ui { label.value = "Remplir" }
+            frames()
+            assertEquals(0, menuScene.popupCount, "the menu came back by itself, it shows ${menuScene.popupTexts.map { it.first }}")
+        } finally {
+            menuScene.close()
         }
     }
 }
