@@ -50,6 +50,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
@@ -78,6 +79,8 @@ private const val SLICE_HEIGHT = 2_048
 // The frames the note is given to lay itself out and draw what it loads, its attachments
 private const val FRAMES_BEFORE_THE_PICTURE = 4
 private const val SNAPSHOT_TIMEOUT_MILLIS = 30_000L
+// How long an export waits for its pictures to decode, after which it draws them as they are
+private const val PICTURES_TIMEOUT_MILLIS = 15_000L
 // How far above the bottom of a page a page break may climb to stay out of a line or a table row,
 // as a part of the page
 private const val PAGE_BREAK_CLIMB = 5
@@ -90,6 +93,10 @@ class NoteRaster(val width: Int, val height: Int, val pixels: IntArray, val tabl
 // What the rendered pane needs to report where a page may not end: each row of a table. Null in
 // the pane on the screen, where nothing is cut into pages
 internal val LocalPageBreaks = staticCompositionLocalOf<((LayoutCoordinates) -> Unit)?> { null }
+
+// The pictures of the note drawn for an export that are still decoding: the export waits until
+// there are none, so that it draws them as the pane does. Null in the pane on the screen
+internal val LocalPictureLoads = staticCompositionLocalOf<MutableStateFlow<Int>?> { null }
 
 // True while the note is drawn for a PDF, whose code is drawn without ligatures: a ligature is one
 // glyph for several characters, and the PDF could not say which
@@ -165,6 +172,7 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
     val content = rememberGraphicsLayer()
     val graphicsContext = LocalGraphicsContext.current
     val tableRows = remember { mutableSetOf<LayoutCoordinates>() }
+    val pictureLoads = remember { MutableStateFlow(0) }
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val density = Density(if (request.forPdf) NOTE_PDF_DENSITY else NOTE_SNAPSHOT_DENSITY)
     val width = if (request.forPdf) (NOTE_PDF_WIDTH * NOTE_PDF_DENSITY).roundToInt() else NOTE_SNAPSHOT_WIDTH // in pixels
@@ -174,6 +182,7 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
             LocalDensity provides density,
             LocalPageBreaks provides { tableRows += it },
             LocalDrawsPdf provides request.forPdf,
+            LocalPictureLoads provides pictureLoads,
         ) {
             Column(
                 modifier = Modifier
@@ -194,6 +203,11 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
     LaunchedEffect(shown) {
         try {
             repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
+            if (pictureLoads.value > 0) {
+                withTimeoutOrNull(PICTURES_TIMEOUT_MILLIS) { pictureLoads.first { it == 0 } }
+                // The decoded pictures are laid out at their proportions, then drawn
+                repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
+            }
             val placed = checkNotNull(host) { "The note was not laid out" }
             // The pixels of a PDF's note are read at one per dp, its rows too
             val scale = if (request.forPdf) 1 / NOTE_PDF_DENSITY else 1f
