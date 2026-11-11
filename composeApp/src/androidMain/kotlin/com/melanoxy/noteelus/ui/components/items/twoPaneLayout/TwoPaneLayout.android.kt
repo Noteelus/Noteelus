@@ -7,6 +7,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -207,14 +208,18 @@ fun ActionBarDrawerContent(
             )
 
 
-            Icon(imageVector = ActionbarIconPack.Settings,
-                contentDescription = stringResource(Res.string.drawer_button_settings),
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier
-                    .size(IconSize)
-                    .clickable {
-                        actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
-                    })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Only when Drive has a problem, beside the way to Réglages
+                DriveWarning(size = IconSize, modifier = Modifier.padding(end = DefaultPadding))
+                Icon(imageVector = ActionbarIconPack.Settings,
+                    contentDescription = stringResource(Res.string.drawer_button_settings),
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier
+                        .size(IconSize)
+                        .clickable {
+                            actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings)
+                        })
+            }
 
 
         }

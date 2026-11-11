@@ -1,6 +1,11 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.drive.ConflictChoice
@@ -25,10 +30,10 @@ import noteelus.composeapp.generated.resources.drive_conflict_choose
 import noteelus.composeapp.generated.resources.drive_conflict_dialog_title
 import noteelus.composeapp.generated.resources.drive_conflict_keep_this_device
 import noteelus.composeapp.generated.resources.drive_conflict_later
+import noteelus.composeapp.generated.resources.drive_open_folder
 import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
 import noteelus.composeapp.generated.resources.drive_sync_now
-import noteelus.composeapp.generated.resources.drive_sync_sign_conflicts
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
@@ -65,6 +70,8 @@ class DriveWiringTest {
         val resolved = mutableListOf<Pair<String, ConflictChoice>>()
         override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Synced(Instant.parse("2026-03-05T10:20:00Z")))
         override val conflicts: Flow<List<DriveConflict>> = list
+        val folder = MutableStateFlow<String?>(null)
+        override val folderId: Flow<String?> = folder
         override fun start() {}
         override suspend fun syncNow() { syncs.incrementAndGet() }
         override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
@@ -160,21 +167,87 @@ class DriveWiringTest {
         }
     }
 
-    // The explorer's sign counts only what waits on the owner: a note merged by hand is in his hands
+    private class RecordingUriHandler : UriHandler {
+        val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
+        override fun openUri(uri: String) { opened += uri }
+    }
+
+    // « Ouvrir le dossier Drive »: only signed in and once the folder's id is known, and it opens
+    // the folder through the app's way of opening a link
     @Test
-    fun theExplorersSignCountsTheConflictsToAnswer() = runBlocking {
-        val list = MutableStateFlow<List<DriveConflict>>(emptyList())
-        loadKoinModules(module { single<DriveSync> { FakeSync(list) } })
-        app.folder("Projets", "Idées" to "x")
-        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { scene ->
+    fun theDriveFolderOpensOnlyWhenSignedInAndKnown() = runBlocking {
+        val label = getString(Res.string.drive_open_folder)
+        val auth = FakeAuth(DriveAccount.SignedOut)
+        val sync = FakeSync(MutableStateFlow(emptyList()))
+        val links = RecordingUriHandler()
+        TestScene {
+            CompositionLocalProvider(LocalUriHandler provides links) {
+                NoteeTheme {
+                    SettingsScreen(
+                        onClose = {},
+                        userPreferencesRepository = app.userPreferencesRepository,
+                        noteRepository = app.noteRepository,
+                        sharedComponentViewModel = app.sharedComponentViewModel,
+                        fileStorageManager = app.fileStorageManager,
+                        driveAuth = auth,
+                        driveSync = sync,
+                    )
+                }
+            }
+        }.use { scene ->
+            app.waitUntil("the sign-in button") { scene.shows(getString(Res.string.drive_sign_in)) }
+            sync.folder.value = "folder-42"
             app.settle()
-            scene.clickAt(21f, 24f) // the menu at the top of the left bar opens the explorer
-            app.waitUntil("the explorer") { scene.shows("Projets") }
-            // Only now: the conflict's dialog would take the click
-            list.value = listOf(conflict, conflict.copy(noteUuid = "u2", mergingByHand = true))
-            val one = getString(Res.string.drive_sync_sign_conflicts, 1)
-            app.waitUntil("the sign with one conflict", timeoutMillis = 5_000) { scene.shows(one) }
-            assertTrue(scene.texts.none { it.first == getString(Res.string.drive_sync_sign_conflicts, 2) })
+            assertTrue(!scene.shows(label), "not signed in: no row")
+
+            auth.account.value = DriveAccount.SignedIn("a@b.c")
+            sync.folder.value = null
+            app.waitUntil("the signed-in rows") { scene.shows(getString(Res.string.drive_sync_now)) }
+            assertTrue(!scene.shows(label), "no folder yet: no row")
+
+            sync.folder.value = "folder-42"
+            app.waitUntil("the row") { scene.shows(label) }
+            scene.clickText(label)
+            app.waitUntil("the link opened") { links.opened.isNotEmpty() }
+            assertEquals(listOf("https://drive.google.com/drive/folders/folder-42"), links.opened.toList())
+        }
+    }
+
+    // The Drive warning of the window asks Réglages for the Drive section: the screen opens and
+    // scrolls there, in a panel short enough that the Drive rows start out of sight
+    @Test
+    fun reglagesScrollToTheDriveSectionWhenTheWarningAsks() = runBlocking {
+        val auth = FakeAuth(DriveAccount.SignedIn("a@b.c"))
+        val sync = FakeSync(MutableStateFlow(emptyList()))
+        loadKoinModules(module { single<DriveSync> { sync } })
+        val panel = 200f
+        // As the warning does when Réglages are closed: the request comes before the screen
+        app.noteeManager.requestSettingsAtDrive()
+        TestScene {
+            NoteeTheme {
+                Box(Modifier.size(800.dp, panel.dp)) {
+                    SettingsScreen(
+                        onClose = {},
+                        userPreferencesRepository = app.userPreferencesRepository,
+                        noteRepository = app.noteRepository,
+                        sharedComponentViewModel = app.sharedComponentViewModel,
+                        fileStorageManager = app.fileStorageManager,
+                        driveAuth = auth,
+                        driveSync = sync,
+                    )
+                }
+            }
+        }.use { scene ->
+            val syncNow = getString(Res.string.drive_sync_now)
+            app.waitUntil("the request answered") {
+                scene.clockMillis += 100 // the scroll is an animation
+                !app.noteeManager.driveSectionRequestedStateFlow.value
+            }
+            // Bounds in the root are clipped: a row out of sight has no height
+            app.waitUntil("the Drive rows in the panel") {
+                scene.clockMillis += 100
+                scene.texts.firstOrNull { it.first == syncNow }?.second?.let { it.height > 0f && it.bottom <= panel } == true
+            }
         }
     }
 }

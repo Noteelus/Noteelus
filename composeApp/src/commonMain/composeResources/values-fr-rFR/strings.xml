@@ -325,9 +325,11 @@
     <string name="settings_close">Fermer</string>
     <string name="settings_section_general">Général</string>
     <string name="settings_reopen_last_note">Rouvrir la dernière note au lancement</string>
+    <string name="settings_note_opening">Ouverture d'une note</string>
+    <string name="settings_note_opening_minimal">Minimal</string>
+    <string name="settings_note_opening_advanced">Avancé</string>
     <string name="settings_section_editor">Éditeur</string>
     <string name="settings_line_numbers">Numéros de ligne</string>
-    <string name="settings_start_in_minimalist_mode">Démarrer en mode minimaliste</string>
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_section_window">Fenêtre</string>
     <string name="settings_always_on_top">Toujours au premier plan</string>
@@ -407,6 +409,10 @@
     <string name="drive_signed_out_description">Garde vos notes dans un dossier Noteelus sur votre Drive.</string>
     <string name="drive_sign_in">Se connecter à Google Drive</string>
     <string name="drive_sync_now">Synchroniser maintenant</string>
+    <string name="drive_open_folder">Ouvrir le dossier Drive</string>
+    <string name="drive_warning_conflict">Une note a changé sur deux appareils. Cliquez pour choisir laquelle garder.</string>
+    <string name="drive_warning_reconnect">Google n'accepte plus la connexion à Drive. Cliquez pour vous reconnecter dans les Réglages.</string>
+    <string name="drive_warning_failed">La dernière synchronisation avec Drive a échoué. Cliquez pour voir pourquoi dans les Réglages.</string>
     <string name="drive_sign_out">Se déconnecter</string>
     <string name="drive_sign_out_confirm_title">Se déconnecter de Google Drive ?</string>
     <string name="drive_sign_out_confirm_message">Vos notes restent sur cet appareil. Elles restent aussi sur Drive et ne sont plus synchronisées.</string>
@@ -423,11 +429,6 @@
     <string name="drive_error_rate_limited">Drive a demandé de ralentir. La synchronisation réessaiera.</string>
     <string name="drive_error_drive">Drive a refusé une requête. La synchronisation réessaiera.</string>
     <string name="drive_error_unexpected">Une erreur est survenue. La synchronisation réessaiera.</string>
-    <string name="drive_sync_sign_conflicts">Drive : %1$d conflit(s)</string>
-    <string name="drive_sync_sign_failed">Drive : échec de synchronisation</string>
-    <string name="drive_sync_sign_syncing">Drive : synchronisation…</string>
-    <string name="drive_sync_sign_synced">Drive : à jour</string>
-    <string name="drive_sync_sign_offline">Drive : hors connexion</string>
     <string name="drive_conflict_dialog_title">Cette note a changé sur deux appareils</string>
     <string name="drive_conflict_this_device">Cet appareil</string>
     <string name="drive_conflict_drive">Drive</string>

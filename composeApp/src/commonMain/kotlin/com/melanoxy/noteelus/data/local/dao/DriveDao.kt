@@ -244,6 +244,9 @@ interface DriveDao {
     @Query("SELECT rootFolderId FROM driveState WHERE id = 1")
     suspend fun rootFolderId(): String?
 
+    @Query("SELECT rootFolderId FROM driveState WHERE id = 1")
+    fun rootFolderIdFlow(): Flow<String?>
+
     @Upsert
     suspend fun setState(state: DriveStateEntity)
 
