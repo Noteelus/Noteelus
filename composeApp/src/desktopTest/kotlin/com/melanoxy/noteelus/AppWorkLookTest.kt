@@ -71,6 +71,15 @@ class AppWorkLookTest {
             screen.save("$prefix-hover-moved-middle")
             screen.after(5_000)
 
+            // Then in the gap under the paragraph: its + fades in where the handle was
+            screen.hoverAt(paragraph.left + 30, paragraph.bottom + 4)
+            screen.renderFrame()
+            screen.clockMillis += 60
+            screen.renderFrame()
+            screen.save("$prefix-plus-middle")
+            screen.after(5_000)
+            screen.save("$prefix-plus-end")
+
             // The menu of the paragraph
             screen.rightClickAt(paragraph.left + 30, paragraph.top + 8)
             app.waitUntil("the menu is open", WAIT) { screen.popupCount == 1 }

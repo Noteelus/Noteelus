@@ -50,7 +50,10 @@ private const val WAIT = 15_000L
 // block: how many times the note is read, how many blocks of the pane are composed, measured and
 // drawn again, how much runs on the main thread, and how long it takes. The frames are drawn by the
 // test alone, so that the counts are the same on a busy machine. It asserts counts, never times:
-// the times are printed, to read on a quiet machine
+// the table goes to build/app-work.md with, for each step, the app's files and functions composed
+// most, who read the note, and where the main thread spent its time (its stack read every
+// millisecond). The times are slower than the app's, since every composable is counted: read them
+// on a quiet machine, to compare two runs
 class AppWorkMeasureTest {
 
     private val folder = Files.createTempDirectory("measure").toFile()
@@ -72,11 +75,20 @@ class AppWorkMeasureTest {
     private val drawn = AtomicInteger()
     private val mainThreadNanos = AtomicLong()
     private val mainThreadEvents = AtomicInteger()
+    // Every composable function that ran, whether counted by name or not
+    private val composedTotal = AtomicInteger()
+
+    // True for the run that counts by name and reads the main thread's stack. The other runs only
+    // count, so that their times are not those of the counting
+    @Volatile
+    private var isCountingByName = true
 
     // Every composable function that runs, by name: one that is skipped is not told
     private val tracer = object : CompositionTracer {
         override fun isTraceInProgress() = true
         override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+            composedTotal.incrementAndGet()
+            if (!isCountingByName) return
             compositions.getOrPut(info.substringBefore(" (")) { AtomicInteger() }.incrementAndGet()
             if (info.startsWith("com.melanoxy")) {
                 compositionsByFile.getOrPut(info.substringAfter(" (", "").substringBefore(":")) { AtomicInteger() }.incrementAndGet()
@@ -110,16 +122,20 @@ class AppWorkMeasureTest {
         writePicture(File(folder, "plage.png"), 0xFF3B82F6.toInt())
         writePicture(File(folder, "phare.png"), 0xFFF59E0B.toInt())
         Composer.setTracer(tracer)
-        noteeParseProbe = {
+        noteeParseProbe = { length ->
             parses.incrementAndGet()
             val isMain = SwingUtilities.isEventDispatchThread()
             if (isMain) parsesOnTheMainThread.incrementAndGet()
-            val caller = Throwable().stackTrace.drop(1).firstOrNull { frame ->
-                frame.className.startsWith("com.melanoxy") && !frame.className.contains("NoteeBlockParser") && !frame.className.contains("AppWorkMeasureTest")
-            }?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}${if (isMain) " (main)" else ""}" } ?: "?"
-            parseCallers.getOrPut(caller) { AtomicInteger() }.incrementAndGet()
+            if (isCountingByName) recordParseCaller(isMain, length)
         }
         Toolkit.getDefaultToolkit().systemEventQueue.push(queue)
+    }
+
+    private fun recordParseCaller(isMain: Boolean, length: Int) {
+        val caller = Throwable().stackTrace.drop(1).firstOrNull { frame ->
+            frame.className.startsWith("com.melanoxy") && !frame.className.contains("NoteeBlockParser") && !frame.className.contains("AppWorkMeasureTest")
+        }?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}${if (isMain) " (main, $length characters)" else ""}" } ?: "?"
+        parseCallers.getOrPut(caller) { AtomicInteger() }.incrementAndGet()
     }
 
     @AfterTest
@@ -142,21 +158,64 @@ class AppWorkMeasureTest {
         val blocksMeasured: Int, val distinctBlocksMeasured: Int, val blocksDrawn: Int, val mainThreadMillis: Long, val mainThreadEvents: Int, val millis: Long,
     )
 
-    private fun composedCount() = compositions.values.sumOf { it.get() }
+    private fun composedCount() = composedTotal.get()
     private fun composedCount(name: String) = compositions[name]?.get() ?: 0
 
     private fun reset() {
         compositions.clear()
+        composedTotal.set(0)
         parses.set(0); parsesOnTheMainThread.set(0); measured.set(0); drawn.set(0)
         measuredKeys.clear(); parseCallers.clear(); compositionsByFile.clear()
         mainThreadNanos.set(0); mainThreadEvents.set(0)
     }
 
+    // Where the main thread spends its time: its stack read every millisecond, by kind of work
+    // (composing, measuring, drawing, other) and by the first function of the app on it
+    private val samples = ConcurrentHashMap<String, AtomicInteger>()
+
+    private fun kindOf(stack: Array<StackTraceElement>): String? {
+        val top = stack.firstOrNull() ?: return null
+        if (top.methodName == "wait" || top.methodName == "park" || top.className.endsWith("EventQueue") && top.methodName == "getNextEvent") return null
+        val names = stack.map { it.className + "." + it.methodName }
+        return when {
+            names.any { "Recomposer" in it || ".doCompose" in it || "composeContent" in it } -> "composing"
+            names.any { "measureAndLayout" in it || "LayoutNode.remeasure" in it || "MeasurePassDelegate" in it } -> "measuring"
+            names.any { ".draw" in it && "androidx.compose" in it } -> "drawing"
+            else -> "other"
+        }
+    }
+
     private suspend fun measure(step: suspend () -> Unit): Work {
         reset()
+        samples.clear()
+        var mainThread: Thread? = null
+        SwingUtilities.invokeAndWait { mainThread = Thread.currentThread() }
+        val sampler = kotlin.concurrent.thread(isDaemon = true) {
+            try {
+                while (isCountingByName) {
+                    val stack = mainThread!!.stackTrace
+                    kindOf(stack)?.let { kind ->
+                        samples.getOrPut(kind) { AtomicInteger() }.incrementAndGet()
+                        // Each function of the app on the stack, once: the time spent in it and in
+                        // what it called
+                        stack.filter { it.className.startsWith("com.melanoxy") && "AppWorkMeasureTest" !in it.className && "TestScene" !in it.className }
+                            .map { "  in ${it.className.substringAfterLast('.').substringBefore('$')}.${it.methodName.substringBefore('$')}" }
+                            .distinct()
+                            .forEach { samples.getOrPut(it) { AtomicInteger() }.incrementAndGet() }
+                        // And the innermost one alone, by its full name, lambdas told apart
+                        stack.firstOrNull { it.className.startsWith("com.melanoxy") && "AppWorkMeasureTest" !in it.className && "TestScene" !in it.className }
+                            ?.let { samples.getOrPut("   at ${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}") { AtomicInteger() }.incrementAndGet() }
+                    }
+                    Thread.sleep(1)
+                }
+            } catch (_: InterruptedException) {
+            }
+        }
         val start = System.nanoTime()
         step()
         val millis = (System.nanoTime() - start) / 1_000_000
+        sampler.interrupt()
+        sampler.join()
         return Work(
             parses = parses.get(), parsesOnTheMainThread = parsesOnTheMainThread.get(), composables = composedCount(),
             blocksComposed = composedCount(BLOCK), blocksMeasured = measured.get(), distinctBlocksMeasured = measuredKeys.size, blocksDrawn = drawn.get(),
@@ -220,13 +279,26 @@ class AppWorkMeasureTest {
                 keep(name, work)
                 tops.getOrPut(name) {
                     compositionsByFile.entries.sortedByDescending { it.value.get() }.take(12).map { "${it.value.get()} ${it.key}" } +
-                        parseCallers.entries.sortedByDescending { it.value.get() }.map { "parse ${it.value.get()} ${it.key}" }
+                        compositions.entries.filter { it.key.startsWith("com.melanoxy") }.sortedByDescending { it.value.get() }.take(15)
+                            .map { "${it.value.get()} ${it.key.substringAfterLast('.')}()" } +
+                        parseCallers.entries.sortedByDescending { it.value.get() }.map { "parse ${it.value.get()} ${it.key}" } +
+                        samples.entries.filter { !it.key.startsWith(" ") }.sortedByDescending { it.value.get() }.map { "main thread, ${it.key}: ${it.value.get()} ms" } +
+                        samples.entries.filter { it.key.startsWith("  in") }.sortedByDescending { it.value.get() }.take(20).map { "main thread ${it.key}: ${it.value.get()} ms" } +
+                        samples.entries.filter { it.key.startsWith("   at") }.sortedByDescending { it.value.get() }.take(10).map { "main thread ${it.key}: ${it.value.get()} ms" }
                 }
                 screen.isDrawnByTheTestOnly = false
             }
             // The pane back at its top, with the mouse wheel over it, as the user does it
             suspend fun paneToTheTop() {
-                repeat(100) { screen.wheelAt(PANE_X, 300f, deltaY = -1f) }
+                app.waitUntil("the pane is back at its top", WAIT) {
+                    val isThere = screen.boundsOf(isText("Semaine chargée")) != null
+                    // The wheel scrolls smoothly, by the frames' clock
+                    repeat(30) { screen.wheelAt(PANE_X, 300f, deltaY = -5f) }
+                    delay(50)
+                    screen.clockMillis += 1_000
+                    delay(50)
+                    isThere
+                }
                 app.settle()
                 screen.clockMillis += 5_000
                 app.settle()
@@ -241,6 +313,7 @@ class AppWorkMeasureTest {
             app.settle()
 
             repeat(runs) { run ->
+                isCountingByName = run == 0
                 // 40 letters typed in the editor, the pane beside it, each letter drawn before the next
                 screen.requestFocus { node -> node.config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith("# Semaine") == true }
                 app.settle()
@@ -286,16 +359,48 @@ class AppWorkMeasureTest {
 
                 // The pane scrolled from its top to its bottom with the wheel, a frame each turn
                 paneToTheTop()
+                // Once to the end and back without counting, so that every run finds the pictures
+                // already read, then the step: as many turns as it takes, each one drawn to its end
+                if (run == 0) {
+                    var shot = 0
+                    app.waitUntil("the pane is at its end", 4 * WAIT) {
+                        repeat(4) { screen.wheelAt(PANE_X, 300f, deltaY = 5f) }
+                        delay(50)
+                        screen.clockMillis += 1_000
+                        delay(150)
+                        // The way down, to look at: the pictures and the graphs drawn
+                        if (shot++ % 4 == 0) File(SHOTS, "down-${shot / 4}.png").writeBytes(screen.png())
+                        screen.boundsOf(isText("Le dossier est rendu, et le week-end commence.")) != null
+                    }
+                    app.settle()
+                    paneToTheTop()
+                }
+                var turns = 0
                 step("pane: wheel top to bottom") {
-                    repeat(80) {
-                        screen.wheelAt(PANE_X, 300f, deltaY = 1f)
+                    while (screen.boundsOf(isText("Le dossier est rendu, et le week-end commence.")) == null && turns < 400) {
+                        screen.wheelAt(PANE_X, 300f, deltaY = 3f)
+                        screen.frames()
+                        turns++
+                    }
+                    repeat(5) {
+                        screen.wheelAt(PANE_X, 300f, deltaY = 3f)
                         screen.frames()
                     }
                 }
+                assertTrue(turns < 400, "the wheel never reached the end of the pane")
                 if (run == 0) File(SHOTS, "bottom.png").writeBytes(screen.png())
 
-                // A block's menu opened with a right click, faded in, then closed with Esc
+                // The pointer down the pane, over its blocks and their gaps, a frame each move
                 paneToTheTop()
+                step("pane: pointer top to bottom") {
+                    for (y in 60..560 step 10) {
+                        screen.hoverAt(PANE_X, y.toFloat())
+                        screen.frames()
+                    }
+                }
+
+                // A block's menu opened with a right click, faded in, then closed with Esc
+                screen.hoverAt(PANE_X, 300f)
                 val paragraph = checkNotNull(screen.boundsOf { node ->
                     node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("Une semaine dense") } == true ||
                         node.config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith("Une semaine dense") == true
@@ -356,21 +461,34 @@ class AppWorkMeasureTest {
             }
         }
 
-        // The counts of the first run, and the median time of all of them
+        // The counts of the first run, and the median times of the others
         val lines = mutableListOf(
             "| step | parses | on main | composables | blocks composed | blocks measured (distinct) | blocks drawn | main thread ms | median ms |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         )
         table.forEach { (name, works) ->
             val w = works.first()
-            val median = works.map { it.millis }.sorted()[works.size / 2]
-            val mainMedian = works.map { it.mainThreadMillis }.sorted()[works.size / 2]
+            // The times of the runs that only count
+            val timed = works.drop(1).ifEmpty { works }
+            val median = timed.map { it.millis }.sorted()[timed.size / 2]
+            val mainMedian = timed.map { it.mainThreadMillis }.sorted()[timed.size / 2]
             lines += "| $name | ${w.parses} | ${w.parsesOnTheMainThread} | ${w.composables} | ${w.blocksComposed} | ${w.blocksMeasured} (${w.distinctBlocksMeasured}) | ${w.blocksDrawn} | $mainMedian | $median |"
         }
         val top = tops.entries.joinToString("\n\n") { (name, names) -> "$name:\n" + names.joinToString("\n") }
         println(lines.joinToString("\n"))
         File("build/app-work.md").writeText(lines.joinToString("\n") + "\n\nmost composed, first run:\n" + top + "\n\nall runs:\n" +
             table.entries.joinToString("\n") { (name, works) -> "$name: " + works.joinToString(" / ") { it.toString() } } + "\n")
+
+        // What the speed work of 11 November gained, kept: the counts it left, with some room.
+        // Before it, the pointer going down the pane composed 256 blocks again, and the wheel composed
+        // the blocks on the screen again at each turn
+        fun first(name: String) = table.getValue(name).first()
+        assertTrue(first("pane: pointer top to bottom").blocksComposed <= 5, "the pointer composes blocks again: ${first("pane: pointer top to bottom")}")
+        // Each block that comes into the pane is composed once, and not again while it scrolls
+        val wheel = first("pane: wheel top to bottom")
+        assertTrue(wheel.blocksComposed <= wheel.distinctBlocksMeasured + 10, "the wheel composes blocks again: $wheel")
+        assertTrue(first("menu: open and close").blocksComposed <= 5, "a menu composes the blocks again: ${first("menu: open and close")}")
+        assertTrue(first("editor: 40 keys").parsesOnTheMainThread == 0, "the editor reads the note on the main thread: ${first("editor: 40 keys")}")
     }
 
     private fun writePicture(file: File, colour: Int) {

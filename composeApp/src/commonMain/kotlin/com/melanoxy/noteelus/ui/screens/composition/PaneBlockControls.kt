@@ -22,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.gestures.scrollBy
@@ -37,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -231,26 +232,40 @@ internal fun PaneBlockFrame(
     var isInsertMenuOpen by remember { mutableStateOf(false) }
     var firstBaseline by remember { mutableIntStateOf(-1) }
     var isPlusHovered by remember { mutableStateOf(false) }
-    val isPointedAt = if (blocks.isTouch) blocks.selected == key else blocks.hovered == key
+    // Each block reads only whether it is the one pointed at: the pointer going from one block to
+    // the next composes those two again, not every block of the pane
+    val isPointedAt by remember(blocks, key) {
+        derivedStateOf { if (blocks.isTouch) blocks.selected == key else blocks.hovered == key }
+    }
     // The gap under a section's last block is the gap under the section too: the section's gap
     // shows both +, the block's indented as the block is
     val isLastInSection = groupId.isNotEmpty() && index == group.lastIndex
-    val isGapPointedAt = blocks.hoveredGap == key || isLastInSection && blocks.hoveredGap == groupId
+    val isGapPointedAt by remember(blocks, key, groupId, isLastInSection) {
+        derivedStateOf { blocks.hoveredGap == key || isLastInSection && blocks.hoveredGap == groupId }
+    }
+    val isRaised by remember(blocks, key) { derivedStateOf { blocks.raised == key } }
     // The handle shows beside the block the pointer is over, and the + in the margin of the gap
     // under it, instead of the handle, while the pointer is in that gap. A phone shows both on the
     // block a long press selected, the + in the middle of the gap
     val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
     val showsHandle = isDragged || (drag == null && isPointedAt && !isAtThePlus)
     val showsPlus = isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus)
-    val handleAlpha by animateFloatAsState(if (showsHandle) 1f else 0f)
-    val plusAlpha by animateFloatAsState(if (showsPlus) 1f else 0f)
+    // The fades are read where they are drawn, so that a fade draws the handle or the + again
+    // without composing the block again at each of its frames
+    val handleAlpha = animateFloatAsState(if (showsHandle) 1f else 0f)
+    val plusAlpha = animateFloatAsState(if (showsPlus) 1f else 0f)
+    val isHandleDrawn by remember { derivedStateOf { handleAlpha.value > 0f } }
+    val isPlusDrawn by remember { derivedStateOf { plusAlpha.value > 0f } }
     val contentAlpha by animateFloatAsState(if (isMoving) 0.35f else 1f)
     val accent = Notee.colors.accent
 
-    val moves = PaneBlockMoves(
-        up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
-        down = if (span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
-    )
+    // The same while the block's place in its list is the same: the menus of the block read it
+    val moves = remember(blocks, key, group, span) {
+        PaneBlockMoves(
+            up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
+            down = if (span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
+        )
+    }
 
     DisposableEffect(blocks, key) {
         onDispose {
@@ -266,7 +281,7 @@ internal fun PaneBlockFrame(
         modifier = Modifier
             .fillMaxWidth()
             // Over the block under it while its + shows, which reaches into that block
-            .zIndex(if (showsPlus || isDragged || blocks.raised == key) 1f else 0f)
+            .zIndex(if (showsPlus || isDragged || isRaised) 1f else 0f)
             .onGloballyPositioned { coordinates ->
                 val list = blocks.listCoordinates
                 if (list != null && list.isAttached && coordinates.isAttached) {
@@ -323,7 +338,7 @@ internal fun PaneBlockFrame(
                     }
                 })
         ) {
-            if (showsPlus || plusAlpha > 0f) {
+            if (showsPlus || isPlusDrawn) {
                 PaneBlockPlus(
                     isMenuOpen = isInsertMenuOpen,
                     onMenuOpenChange = { isInsertMenuOpen = it },
@@ -332,7 +347,7 @@ internal fun PaneBlockFrame(
                     modifier = Modifier
                         .align(if (blocks.isTouch) Alignment.Center else Alignment.CenterStart)
                         .wrapContentSize(unbounded = true)
-                        .alpha(plusAlpha),
+                        .fadedBy(plusAlpha),
                 )
             }
         }
@@ -369,7 +384,7 @@ internal fun PaneBlockFrame(
                     }
                 }
         ) {
-            if (showsHandle || handleAlpha > 0f) {
+            if (showsHandle || isHandleDrawn) {
                 PaneBlockHandle(
                     blocks = blocks,
                     key = key,
@@ -377,11 +392,18 @@ internal fun PaneBlockFrame(
                     group = group,
                     index = index,
                     firstBaseline = { firstBaseline },
-                    modifier = Modifier.align(Alignment.TopCenter).alpha(handleAlpha),
+                    modifier = Modifier.align(Alignment.TopCenter).fadedBy(handleAlpha),
                 )
             }
         }
     }
+}
+
+// What Modifier.alpha draws, a layer clipped to its bounds while it is not opaque, with the alpha
+// read in the drawing alone
+internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
+    this.alpha = alpha.value
+    clip = alpha.value != 1f
 }
 
 // A thin line in the accent across the block, at y from its top, with a dot where it starts
