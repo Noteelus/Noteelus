@@ -183,9 +183,19 @@ internal class NoteeShownTextEditor(
         if (holdsFor === request) holdsFor = null
         if (request.isTaken) return
         request.isTaken = true
-        val text = request.held.toString()
+        val text = request.held.toString().replace("\r\n", "\n").replace('\r', '\n')
         request.held.clear()
-        if (text.isNotEmpty()) typeAtSelection(text)
+        // Each line end on its own, as the key it was, so that Enter keeps its rule and the letters
+        // around it are not refused with it. Those after it are held for the text it opens
+        var start = 0
+        text.forEachIndexed { index, char ->
+            if (char == '\n') {
+                if (index > start) typeAtSelection(text.substring(start, index))
+                typeAtSelection("\n")
+                start = index + 1
+            }
+        }
+        if (start < text.length) typeAtSelection(text.substring(start))
     }
 
     // Types text over the selection, as a key would
@@ -215,9 +225,11 @@ internal class NoteeShownTextEditor(
         val old = committed.text
         val (editStart, editEnd, typed) = editOf(old, changed.text, changed.selection.min)
         // A key's rule sent the focus to another text, which the pane has not drawn yet: what is
-        // typed until then goes there, and nothing here
+        // typed until then goes there, and nothing here. A line end alone is not held: the field
+        // may hand the Enter its rule took once more, and that one must not reach the new text
         val elsewhere = editing.focusSentElsewhere()
-        if (elsewhere != null && !elsewhere.isTaken && editStart == editEnd && typed.isNotEmpty()) {
+        val isText = typed.any { it != '\n' && it != '\r' }
+        if (elsewhere != null && !elsewhere.isTaken && editStart == editEnd && isText) {
             elsewhere.held.append(typed)
             holdsFor = elsewhere
             burst = null

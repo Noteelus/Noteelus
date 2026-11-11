@@ -260,6 +260,30 @@ class PaneTextsTest {
     }
 
     @Test
+    fun heldLettersAndEnterAreTypedAsTheKeysTheyWere() {
+        var note = "# caf"
+        val enters = mutableListOf<Int>()
+        val request = NoteeFocusRequest(3)
+        val editing = NoteeShownEditing(
+            block = NoteePaneBlock(0, note),
+            write = { _, base, _, from, to, typed, _ ->
+                noteePaneTextEditOf(note, 0, base, NoteePaneText.Title, from, to, typed)?.let { (block, text) ->
+                    note = block
+                    NoteeShownWritten.Written(NoteePaneBlock(0, block), AnnotatedString(text))
+                } ?: NoteeShownWritten.Refused
+            },
+            isInNote = { it.text == note }, onUndo = {}, onRedo = {}, onFocusChange = { _, _ -> },
+            onKey = { key, _, caret, _, _ -> if (key == NoteeShownKey.Enter) enters += caret; key == NoteeShownKey.Enter },
+        )
+        val editor = NoteeShownTextEditor(AnnotatedString("caf"), NoteePaneBlock(0, note), editing)
+        editor.startAt(3)
+        request.held.append("é\n")
+        editor.typeHeld(request)
+        assertEquals("# café", note)
+        assertEquals(listOf(4), enters)
+    }
+
+    @Test
     fun backspaceAtTheStartOfAFilledItemWritesNothing() = runBlocking {
         openNote("- a\n- bc")
         clickAtTheEndOf("bc")
