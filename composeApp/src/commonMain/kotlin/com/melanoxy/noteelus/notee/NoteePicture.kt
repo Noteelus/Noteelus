@@ -90,8 +90,14 @@ fun noteePictureKeyEdit(text: String, embedStart: Int, key: String, value: Strin
         else -> {
             val last = read.attributes.lastOrNull()
             val after = last?.let { it.value?.end ?: (it.start + it.name.length) }
-            if (after == null) NoteeEdit(groupStart + 1, groupStart + 1, "$key=$value")
-            else NoteeEdit(groupStart + after, groupStart + after, " $key=$value")
+            val close = group.length - 1
+            when {
+                after != null -> NoteeEdit(groupStart + after, groupStart + after, " $key=$value")
+                // Only a #word or a .word: after them, since one right after the { would be glued
+                // to the new value and read as part of it
+                read.hasReservedWords -> NoteeEdit(groupStart + close, groupStart + close, (if (group[close - 1].isNoteeSpace()) "" else " ") + "$key=$value")
+                else -> NoteeEdit(groupStart + 1, groupStart + 1, "$key=$value")
+            }
         }
     }
 }

@@ -533,6 +533,30 @@ class NoteExportTest {
         }
     }
 
+    // A large photo takes longer to decode than the frames the export gives the note: the export
+    // waits for it instead of drawing the place it holds
+    @Test
+    fun theExportWaitsForALargePictureToDecode(): Unit = runBlocking {
+        val folder = Files.createTempDirectory("export-large").toFile()
+        try {
+            app.fileStorageManager.folder = folder.path
+            val big = BufferedImage(4000, 2000, BufferedImage.TYPE_INT_RGB)
+            for (y in 0 until 2000) for (x in 0 until 4000) big.setRGB(x, y, if (x < 2000) RED else GREEN)
+            ImageIO.write(big, "png", File(folder, "big.png"))
+            app.fileStorageManager.files["${folder.path}/big.png"] = File(folder, "big.png").readBytes()
+            openNote("Grande", "Une grande photo\n\n![p](big.png){w=50%}")
+
+            val image = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+            val red = checkNotNull(boxOf(image, RED)) { "the picture is not drawn" }
+            val green = checkNotNull(boxOf(image, GREEN)) { "the picture is not drawn" }
+            // Half of the 736 pixels of the note's content: 184 of each colour, 184 high
+            assertNear(listOf(32, 216, 400), listOf(red[0], red[2], green[2]), "across")
+            assertNear(listOf(184), listOf(red[3] - red[1]), "high")
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     // left, top, right and bottom of the pixels of that colour, or null when there are none
     private fun boxOf(image: BufferedImage, colour: Int): List<Int>? {
         var box: IntArray? = null
