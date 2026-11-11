@@ -16,7 +16,7 @@ data class NoteSyncEntity(
     val revision: String, // its content revision on Drive: another one means the text changed there
     val title: String,
     val content: String,
-    val folderUuid: String,
+    val folderUuid: String, // the Drive folder it is in: its folder's uuid, or its container's
     val deleted: Boolean, // in the Corbeille
 )
 
@@ -27,6 +27,18 @@ data class FolderSyncEntity(
     val uuid: String,
     val fileId: String,
     val name: String,
+    val deleted: Boolean,
+    val containerUuid: String? = null, // null at the root
+)
+
+// A container as it was at its last sync, the same way
+@Entity(tableName = "containerSync")
+data class ContainerSyncEntity(
+    @PrimaryKey
+    val uuid: String,
+    val fileId: String,
+    val name: String,
+    val color: String,
     val deleted: Boolean,
 )
 

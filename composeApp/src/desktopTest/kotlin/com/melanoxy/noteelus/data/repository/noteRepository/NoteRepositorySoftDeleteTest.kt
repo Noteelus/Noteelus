@@ -31,7 +31,7 @@ class NoteRepositorySoftDeleteTest {
     private val noteDao = database.noteDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val repository =
-        NoteRepositoryImp(folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), applicationScope)
+        NoteRepositoryImp(folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope)
 
     @AfterTest
     fun closeDatabase() {
