@@ -279,4 +279,17 @@ class GraphAxisTest {
         // Ticks with no space between them: the first one alone has a label
         assertEquals(Int.MAX_VALUE, graphLabelEvery(tickGap = 0f, labelWidth = 80f))
     }
+
+    // The owner saw the first bar over the y axis and its labels in a narrow pane, and the last one
+    // cut at the right edge
+    @Test
+    fun theXAxisOfBarsHasHalfAStepOfRoomOnEachSide() {
+        val axis = graphLabelAxis(3).withRoomForBars()
+        assertEquals(-0.5, axis.start)
+        assertEquals(2.5, axis.end)
+        assertEquals(listOf(0.0, 1.0, 2.0), axis.ticks)
+        // A group of bars takes less than a step: the first starts after the axis, the last ends before it
+        assertTrue(axis.ticks.first() - BAR_GROUP_WIDTH / 2 > axis.start)
+        assertTrue(axis.ticks.last() + BAR_GROUP_WIDTH / 2 < axis.end)
+    }
 }

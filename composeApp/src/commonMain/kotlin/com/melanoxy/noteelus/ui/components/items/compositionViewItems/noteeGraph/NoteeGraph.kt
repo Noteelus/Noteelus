@@ -110,8 +110,9 @@ fun NoteeGraph(
                 // have a label get a tick each
                 // Bars stand on 0, which the axis then holds
                 val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues } + if (isBar) listOf(0.0) else emptyList())
-                val xAxis = noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
-                    ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues })
+                val xAxis = (noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
+                    ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues }))
+                    .let { axis -> if (isBar) axis.withRoomForBars() else axis }
 
                 // Calculate maximum label widths
                 val xUnitLabel = noteeGraphUiState.graphItems.firstOrNull()?.xUnitLabel ?: ""
@@ -378,4 +379,4 @@ private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
 }
 
 // The width of a group of bars, in steps between two labels
-private const val BAR_GROUP_WIDTH = 0.8
+internal const val BAR_GROUP_WIDTH = 0.8
