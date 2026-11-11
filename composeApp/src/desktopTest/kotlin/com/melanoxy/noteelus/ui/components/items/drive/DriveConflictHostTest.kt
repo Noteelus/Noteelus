@@ -1,0 +1,90 @@
+package com.melanoxy.noteelus.ui.components.items.drive
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.ConflictSide
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_conflict_merge_by_hand
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class DriveConflictHostTest {
+
+    private fun conflict(uuid: String, title: String, mergingByHand: Boolean = false) = DriveConflict(
+        noteUuid = uuid, noteId = 1,
+        thisDevice = ConflictSide(title, "a", false, Instant.parse("2026-03-05T10:20:00Z")),
+        drive = ConflictSide(title, "b", false, Instant.parse("2026-03-05T11:20:00Z")),
+        driveDeletedForGood = false, mergingByHand = mergingByHand,
+    )
+
+    private class FakeSync(val list: MutableStateFlow<List<DriveConflict>>) : DriveSync {
+        val resolved = CopyOnWriteArrayList<Pair<String, ConflictChoice>>()
+        override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+        override val conflicts: Flow<List<DriveConflict>> = list
+        override fun start() {}
+        override suspend fun syncNow() {}
+        override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
+            resolved += conflict.noteUuid to choice
+            list.value = list.value.filter { it.noteUuid != conflict.noteUuid }
+        }
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val start = System.currentTimeMillis()
+        while (!condition()) {
+            check(System.currentTimeMillis() - start < 5_000) { "Timed out waiting for $what" }
+            Thread.sleep(16)
+        }
+    }
+
+    @Test
+    fun conflictsAreAskedOneAfterTheOtherAndLaterPutsOneOff() {
+        val sync = FakeSync(
+            MutableStateFlow(
+                listOf(conflict("u1", "Premiere"), conflict("u2", "Seconde"), conflict("u3", "Fusion", mergingByHand = true))
+            )
+        )
+        val queue = DriveConflictQueue()
+        TestScene { NoteeTheme { DriveConflictHost(sync, queue) } }.use { scene ->
+            waitUntil("the first note asked") { scene.texts.any { it.first == "Premiere" } }
+            assertTrue(scene.texts.none { it.first == "Seconde" }, "never two at once")
+            assertTrue(scene.texts.none { it.first == "Fusion" }, "a note merged by hand is not asked")
+
+            queue.putOff("u1")
+            waitUntil("the second note asked") { scene.texts.any { it.first == "Seconde" } }
+            assertTrue(scene.texts.none { it.first == "Premiere" })
+
+            queue.reopen("u1")
+            waitUntil("the first note asked again") { scene.texts.any { it.first == "Premiere" } }
+        }
+    }
+
+    @Test
+    fun choosingResolvesThroughTheFacade() {
+        val sync = FakeSync(MutableStateFlow(listOf(conflict("u1", "Premiere"))))
+        TestScene { NoteeTheme { DriveConflictHost(sync, DriveConflictQueue()) } }.use { scene ->
+            val mergeByHand = runBlocking { getString(Res.string.drive_conflict_merge_by_hand) }
+            waitUntil("the dialog") { scene.texts.any { it.first == "Premiere" } }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == mergeByHand } == true
+            }
+            waitUntil("resolve called") { sync.resolved.isNotEmpty() }
+            assertEquals(listOf("u1" to ConflictChoice.MergeByHand), sync.resolved.toList())
+            waitUntil("the dialog gone") { scene.texts.none { it.first == "Premiere" } }
+        }
+    }
+}

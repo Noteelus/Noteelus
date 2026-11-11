@@ -350,4 +350,40 @@
     <string name="settings_auto_backup_where_android_app">In the app's own folder on the phone: these backups go if the app is uninstalled</string>
     <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
     <string name="settings_export_action">Export…</string>
+
+<!-- GOOGLE DRIVE -->
+    <string name="drive_not_set_up">Drive is not set up in this build</string>
+    <string name="drive_title">Google Drive</string>
+    <string name="drive_signed_out_description">Keeps your notes in a Noteelus folder on your Drive.</string>
+    <string name="drive_sign_in">Sign in to Google Drive</string>
+    <string name="drive_sync_now">Sync now</string>
+    <string name="drive_sign_out">Sign out</string>
+    <string name="drive_sign_out_confirm_title">Sign out of Google Drive?</string>
+    <string name="drive_sign_out_confirm_message">Your notes stay on this device. They also stay on Drive, and are no longer synced.</string>
+    <string name="drive_reconnect">Reconnect</string>
+    <string name="drive_conflict_changed_both">Changed here and on Drive</string>
+    <string name="drive_conflict_merging_by_hand">Being merged by hand</string>
+    <string name="drive_conflict_choose">Choose</string>
+    <string name="drive_untitled">Untitled</string>
+    <string name="drive_state_syncing">Syncing…</string>
+    <string name="drive_state_synced">Synced at %1$s</string>
+    <string name="drive_state_offline">Offline. Sync will try again by itself.</string>
+    <string name="drive_state_off">Not syncing.</string>
+    <string name="drive_error_must_reconnect">Google no longer accepts this sign-in.</string>
+    <string name="drive_error_rate_limited">Drive asked to slow down. Sync will try again.</string>
+    <string name="drive_error_drive">Drive refused a request. Sync will try again.</string>
+    <string name="drive_error_unexpected">Something went wrong. Sync will try again.</string>
+    <string name="drive_sync_sign_conflicts">Drive: %1$d conflict(s)</string>
+    <string name="drive_sync_sign_failed">Drive: sync failed</string>
+    <string name="drive_sync_sign_syncing">Drive: syncing…</string>
+    <string name="drive_conflict_dialog_title">This note changed on two devices</string>
+    <string name="drive_conflict_this_device">This device</string>
+    <string name="drive_conflict_drive">Drive</string>
+    <string name="drive_conflict_changed_at">Changed %1$s</string>
+    <string name="drive_conflict_in_trash">In the Corbeille</string>
+    <string name="drive_conflict_deleted_on_drive">Deleted on Drive</string>
+    <string name="drive_conflict_keep_most_recent">Keep the most recent</string>
+    <string name="drive_conflict_keep_this_device">Keep this device's</string>
+    <string name="drive_conflict_merge_by_hand">Merge by hand</string>
+    <string name="drive_conflict_later">Later</string>
 </resources>
