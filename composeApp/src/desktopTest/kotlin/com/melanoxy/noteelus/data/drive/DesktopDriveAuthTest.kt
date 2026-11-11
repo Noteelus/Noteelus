@@ -77,6 +77,8 @@ class DesktopDriveAuthTest {
     // The browser: it remembers the page it was asked to open and does what the test says there
     private var browse: (url: String) -> Unit = { url -> visit(url, "code" to CODE) }
 
+    private var clock = 1_000_000L
+
     private fun auth(secret: String = SECRET, timeout: kotlin.time.Duration = 10.seconds) = DesktopDriveAuth(
         clientId = CLIENT_ID,
         clientSecret = secret,
@@ -89,6 +91,7 @@ class DesktopDriveAuthTest {
             true
         },
         timeout = timeout,
+        now = { clock },
     )
 
     @Test
@@ -162,6 +165,15 @@ class DesktopDriveAuthTest {
         assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
     }
 
+    // Another machine on the network must not reach the server that waits for Google's code
+    @Test
+    fun theLoopbackServerListensOnTheLoopbackAddressOnly() {
+        LoopbackReceiver("state").use { receiver ->
+            assertTrue(receiver.boundAddress.isLoopbackAddress)
+            assertTrue(receiver.redirectUri.startsWith("http://127.0.0.1:"))
+        }
+    }
+
     @Test
     fun aDeniedConsentLeavesTheAccountAsItWas() = runBlocking<Unit> {
         browse = { url -> visit(url, "error" to "access_denied") }
@@ -228,6 +240,35 @@ class DesktopDriveAuthTest {
         // Drive refused the token: a fresh one
         auth.accessToken(forceRefresh = true)
         assertEquals(2, tokenCalls.size)
+    }
+
+    // Google gave 3599 seconds: the token serves until one minute before that, then a new one is taken
+    @Test
+    fun anAccessTokenAboutToEndIsTakenAgain() = runBlocking<Unit> {
+        store.keys["google"] = NoteeKey(EMAIL, REFRESH)
+        val auth = auth()
+        auth.accessToken()
+        clock += 3599_000L - 60_000L - 1
+        auth.accessToken()
+        assertEquals(1, tokenCalls.size)
+        clock += 1
+        auth.accessToken()
+        assertEquals(2, tokenCalls.size)
+    }
+
+    // The keychain can refuse a later read (the owner said no to its question): the token read at
+    // launch serves, and the one in the keychain is not overwritten as if Google had refused it
+    @Test
+    fun aKeychainReadRefusedAfterLaunchKeepsTheRefreshToken() = runBlocking<Unit> {
+        store.keys["google"] = NoteeKey(EMAIL, REFRESH)
+        val auth = auth()
+        store.readable = false
+
+        assertEquals(ACCESS_2, auth.accessToken())
+        assertEquals(REFRESH, tokenCalls.single()["refresh_token"])
+        assertEquals(DriveAccount.SignedIn(EMAIL), auth.account.value)
+        store.readable = true
+        assertEquals(REFRESH, store.keys["google"]?.secret)
     }
 
     @Test
@@ -366,7 +407,8 @@ class DesktopDriveAuthTest {
 // The key store of a test: the device's keychain is never touched
 private class MemoryStore : NoteeKeyStore {
     val keys = Collections.synchronizedMap(mutableMapOf<String, NoteeKey>())
-    override fun keyOf(name: String) = keys[name.lowercase()]
+    var readable = true
+    override fun keyOf(name: String) = if (readable) keys[name.lowercase()] else null
     override fun keys() = keys.map { (name, key) -> NoteeKeyInfo(name, key.host) }
     override fun save(name: String, key: NoteeKey): Boolean {
         keys[name.lowercase()] = key

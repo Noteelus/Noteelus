@@ -86,6 +86,9 @@ internal class LoopbackReceiver(private val expectedState: String) : AutoCloseab
 
     val redirectUri: String
 
+    // Where the server listens, for the tests: it must be the loopback address only
+    internal val boundAddress: InetAddress get() = server.address.address
+
     init {
         server.createContext("/") { exchange ->
             try {

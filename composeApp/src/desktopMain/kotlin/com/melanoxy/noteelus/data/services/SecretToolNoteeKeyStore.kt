@@ -15,7 +15,7 @@ const val NOTEE_KEYS_SERVICE = "com.melanoxy.noteelus.keys"
 // A store that fails keeps nothing, says nothing and throws nothing: a key not saved is a key not listed
 class SecretToolNoteeKeyStore(
     private val runner: CommandRunner = ProcessCommandRunner(),
-    private val service: String = NOTEE_KEYS_SERVICE,
+    internal val service: String = NOTEE_KEYS_SERVICE,
 ) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? {

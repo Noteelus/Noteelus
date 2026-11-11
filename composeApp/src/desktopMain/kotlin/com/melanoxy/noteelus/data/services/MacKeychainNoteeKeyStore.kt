@@ -23,7 +23,7 @@ import com.sun.jna.ptr.PointerByReference
 // and back, never through a command line, which any process can read.
 // A store that fails keeps nothing, says nothing and throws nothing, even when the frameworks
 // cannot be loaded: a key not saved is a key not listed
-class MacKeychainNoteeKeyStore(private val service: String = NOTEE_KEYS_SERVICE) : NoteeKeyStore {
+class MacKeychainNoteeKeyStore(internal val service: String = NOTEE_KEYS_SERVICE) : NoteeKeyStore {
 
     override fun keyOf(name: String): NoteeKey? = guarded(null) {
         Keychain.withQuery(
@@ -80,7 +80,7 @@ class MacKeychainNoteeKeyStore(private val service: String = NOTEE_KEYS_SERVICE)
         val data = noteeKeyText(key).encodeToByteArray()
         try {
             val added = Keychain.withQuery(
-            service,
+                service,
                 Keychain.constant("kSecAttrAccount") to small,
                 Keychain.constant("kSecAttrLabel") to key.host,
                 Keychain.constant("kSecValueData") to data,

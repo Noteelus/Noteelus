@@ -662,6 +662,22 @@ class DriveSyncTest {
         assertTrue(a.conflicts().isEmpty() && b.conflicts().isEmpty())
     }
 
+    // Signing in to another Google account: its Drive has none of the files sync knew, and that must
+    // not read as notes deleted on Drive. Every note stays and goes to the new account's folder
+    @Test
+    fun anotherGoogleAccountKeepsEveryNoteAndGetsThemAll() = runBlocking {
+        aSyncedNote()
+        val other = FakeDrive(idPrefix = "other")
+        SyncDevice(other).use { c -> c.note(c.folder("Home"), "Elsewhere", "from the other account"); c.synced() }
+        val switched = SyncDevice(other, a.database)
+        switched.synced()
+
+        assertEquals(listOf("Elsewhere", "Plan"), switched.liveNotes().map { it.title }.sorted())
+        assertEquals("one\ntwo\nthree", other.noteFile("Plan").content)
+        assertEquals(1, drive.noteFiles().size)
+        assertTrue(switched.conflicts().isEmpty())
+    }
+
     @Test
     fun aNoteMovedOutOfTheNoteelusFoldersByHandIsLeftAloneOnBothSides() = runBlocking {
         val (onA, _) = aSyncedNote()
