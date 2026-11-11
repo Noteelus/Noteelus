@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import com.melanoxy.noteelus.notee.NoteePictureLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -31,8 +32,12 @@ data class NoteeAttachedFile(
     val alt: String,
     val name: String, // the storage name, as the note holds it
     val path: String, // where the file is on this device
-    // Whether a {…} follows the embed: v1 keeps it in the note and ignores it
+    // Whether the {…} after the embed holds what this file ignores: all of it for a sound or a
+    // file, a key that does not read for a picture. It stays in the note
     val hasIgnoredAttributes: Boolean,
+    // The size, alignment, crop and rotation of a picture. In a gallery, the first picture's size
+    // and alignment are the whole gallery's
+    val look: NoteePictureLook = NoteePictureLook(),
 )
 
 // The sound loaded in the pane, playing or paused

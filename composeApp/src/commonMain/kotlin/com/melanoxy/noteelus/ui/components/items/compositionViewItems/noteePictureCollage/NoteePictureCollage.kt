@@ -13,38 +13,54 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.utils.clickable
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 
+// The pictures of a gallery: one picture, or up to four tiles in a 16:9 frame, each picture turned
+// and cropped as its look says. One picture whose {…} holds a key shows whole at its own proportions
 @Composable
 fun NoteePictureCollage(
     modifier: Modifier = Modifier,
-    photos: List<String>,
+    pictures: List<NoteeAttachedFile>,
     onPhotoClicked: (String) -> Unit) {
 
     @Composable
     fun Photo(
-        data: String,
+        data: NoteeAttachedFile,
         onPhotoClicked: (String) -> Unit,
         modifier: Modifier = Modifier
     ) {
 
-        AsyncImage(
-            model = data,
-            modifier = modifier.clickable { onPhotoClicked(data) },
-            contentScale = ContentScale.Crop,
-            contentDescription = null
+        NoteePicture(
+            path = data.path,
+            look = data.look,
+            fill = true,
+            modifier = modifier.clickable { onPhotoClicked(data.path) },
         )
 
     }
 
     // No photo, no collage
-    if (photos.isEmpty()) return
+    if (pictures.isEmpty()) return
+    val photos = pictures
+
+    val single = pictures.singleOrNull()
+    if (single != null && !single.look.isPlain) {
+        NoteePicture(
+            path = single.path,
+            look = single.look,
+            fill = false,
+            modifier = modifier.clip(RoundedCornerShape(CornerShapeInSize)).clickable { onPhotoClicked(single.path) },
+        )
+        return
+    }
 
     Box(
-        modifier = modifier.aspectRatio(16 / 9f)
+        modifier = modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(CornerShapeInSize))
     ) {
 
         val first = photos[0]
@@ -100,12 +116,12 @@ fun NoteePictureCollage(
                         Photo(data = requireNotNull(third), onPhotoClicked = onPhotoClicked, modifier = Modifier.weight(1f).fillMaxHeight())
 
                         Box(
-                            modifier = Modifier.weight(1f).clickable { onPhotoClicked(requireNotNull(fourth)) },
+                            modifier = Modifier.weight(1f).clickable { onPhotoClicked(requireNotNull(fourth).path) },
                             contentAlignment = Alignment.Center) {
 
-                            AsyncImage(
-                                model = fourth, modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-                                contentScale = ContentScale.Crop, contentDescription = null
+                            NoteePicture(
+                                path = requireNotNull(fourth).path, look = fourth.look, fill = true,
+                                modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             )
 
                             if (photos.size > 4) {

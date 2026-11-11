@@ -488,4 +488,95 @@ class NoteExportTest {
         // A note that holds on one page
         assertEquals(listOf(100), pageEndsOf(raster(100), 100))
     }
+
+    // The image and the PDF draw a picture as the pane does: at half the note's width, in its
+    // middle, turned a quarter and cropped to the top half of the turned picture, blue then red. It
+    // is waited for while it decodes, and the PDF still holds its text as text
+    @Test
+    fun theExportsDrawAPictureTurnedCroppedSizedAndAlignedAsThePane(): Unit = runBlocking {
+        val folder = Files.createTempDirectory("export-pictures").toFile()
+        try {
+            app.fileStorageManager.folder = folder.path
+            val quarters = BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB)
+            for (y in 0 until 200) for (x in 0 until 400) {
+                quarters.setRGB(x, y, if (y < 100) (if (x < 200) RED else GREEN) else (if (x < 200) BLUE else YELLOW))
+            }
+            ImageIO.write(quarters, "png", File(folder, "q.png"))
+            app.fileStorageManager.files["${folder.path}/q.png"] = File(folder, "q.png").readBytes()
+            openNote("Photo", "Une photo\n\n![p](q.png){w=50% align=center crop=0,0,100,50 rot=90}\n\nAprès")
+
+            // The note's content is 800 pixels less its padding of 32 on each side: 736, the picture 368
+            val image = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+            val blue = checkNotNull(boxOf(image, BLUE)) { "no blue in the image" }
+            val red = checkNotNull(boxOf(image, RED)) { "no red in the image" }
+            assertNear(listOf(216, 400), listOf(blue[0], blue[2]), "blue across")
+            assertNear(listOf(400, 584), listOf(red[0], red[2]), "red across")
+            assertNear(listOf(blue[1], blue[1] + 368), listOf(red[1], red[3]), "a square, blue and red side by side")
+            assertTrue(boxOf(image, GREEN) == null && boxOf(image, YELLOW) == null, "the crop")
+
+            val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+            val pdf = checkNotNull(capture.pdf) { "the PDF fell back to pictures of its pages" }
+            val text = String(pdf, Charsets.ISO_8859_1)
+            assertTrue("/Subtype /Type3" in text && "/Subtype /Image" in text, "text as text, and the picture")
+            val raster = capture.raster
+            val page = pageOneOf(pdf, raster.width, pageEndsOf(raster, PDF_BAND_HEIGHT).first()) ?: return@runBlocking
+            val inPane = BufferedImage(raster.width, page.height, BufferedImage.TYPE_INT_RGB).apply {
+                for (y in 0 until page.height) for (x in 0 until raster.width) setRGB(x, y, raster.pixels[y * raster.width + x])
+            }
+            listOf(BLUE, RED).forEach { colour ->
+                val pane = checkNotNull(boxOf(inPane, colour)) { "the pane's picture" }
+                val drawn = checkNotNull(boxOf(page, colour)) { "the PDF page does not draw the picture" }
+                assertNear(pane, drawn, "where the PDF draws the picture")
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    // A large photo takes longer to decode than the frames the export gives the note: the export
+    // waits for it instead of drawing the place it holds
+    @Test
+    fun theExportWaitsForALargePictureToDecode(): Unit = runBlocking {
+        val folder = Files.createTempDirectory("export-large").toFile()
+        try {
+            app.fileStorageManager.folder = folder.path
+            val big = BufferedImage(4000, 2000, BufferedImage.TYPE_INT_RGB)
+            for (y in 0 until 2000) for (x in 0 until 4000) big.setRGB(x, y, if (x < 2000) RED else GREEN)
+            ImageIO.write(big, "png", File(folder, "big.png"))
+            app.fileStorageManager.files["${folder.path}/big.png"] = File(folder, "big.png").readBytes()
+            openNote("Grande", "Une grande photo\n\n![p](big.png){w=50%}")
+
+            val image = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+            val red = checkNotNull(boxOf(image, RED)) { "the picture is not drawn" }
+            val green = checkNotNull(boxOf(image, GREEN)) { "the picture is not drawn" }
+            // Half of the 736 pixels of the note's content: 184 of each colour, 184 high
+            assertNear(listOf(32, 216, 400), listOf(red[0], red[2], green[2]), "across")
+            assertNear(listOf(184), listOf(red[3] - red[1]), "high")
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    // left, top, right and bottom of the pixels of that colour, or null when there are none
+    private fun boxOf(image: BufferedImage, colour: Int): List<Int>? {
+        var box: IntArray? = null
+        for (y in 0 until image.height) for (x in 0 until image.width) {
+            val pixel = image.getRGB(x, y)
+            if ((0..16 step 8).all { abs((pixel shr it and 0xFF) - (colour shr it and 0xFF)) < 48 }) {
+                box = box?.apply { this[0] = minOf(this[0], x); this[1] = minOf(this[1], y); this[2] = maxOf(this[2], x + 1); this[3] = maxOf(this[3], y + 1) }
+                    ?: intArrayOf(x, y, x + 1, y + 1)
+            }
+        }
+        return box?.toList()
+    }
+
+    private fun assertNear(expected: List<Int>, actual: List<Int>, what: String) =
+        assertTrue(expected.zip(actual).all { (a, b) -> abs(a - b) <= 4 }, "$what: $actual, $expected expected")
+
+    private companion object {
+        const val RED = 0xFF0000
+        const val GREEN = 0x00FF00
+        const val BLUE = 0x0000FF
+        const val YELLOW = 0xFFFF00
+    }
 }

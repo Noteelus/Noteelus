@@ -37,6 +37,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeList
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListItemUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableColumnUiState
@@ -414,14 +415,14 @@ class CompositionItemsDrawTest {
 
     @Test
     fun aCollageOfNoPhotoIsDrawn() {
-        assertDraws("a collage of no photo") { NoteePictureCollage(photos = emptyList(), onPhotoClicked = {}) }
+        assertDraws("a collage of no photo") { NoteePictureCollage(pictures = emptyList(), onPhotoClicked = {}) }
     }
 
     @Test
     fun aCollageOfFivePhotosIsStillDrawn() {
-        val photos = List(5) { "missing-photo-$it.jpg" }
+        val photos = List(5) { NoteeAttachedFile("", "missing-photo-$it.jpg", "missing-photo-$it.jpg", hasIgnoredAttributes = false) }
 
-        val texts = assertDraws("a collage of five photos") { NoteePictureCollage(photos = photos, onPhotoClicked = {}) }
+        val texts = assertDraws("a collage of five photos") { NoteePictureCollage(pictures = photos, onPhotoClicked = {}) }
 
         assertEquals(listOf("+2 more"), texts)
     }
