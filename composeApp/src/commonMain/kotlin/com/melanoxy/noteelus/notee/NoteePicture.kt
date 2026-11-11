@@ -54,6 +54,15 @@ fun noteePictureLookOf(group: String?): NoteePictureLook {
     return look
 }
 
+// The look the {…} of an embed gives a video: its width and side only (4.14). A crop or a turn,
+// even one that reads, is kept and ignored, with the warning dot
+fun noteeVideoLookOf(group: String?): NoteePictureLook {
+    val look = noteePictureLookOf(group)
+    val cropsOrTurns = group != null && readNoteeAttributeGroup(group)?.attributes.orEmpty()
+        .any { it.name.lowercase() == NOTEE_PICTURE_CROP || it.name.lowercase() == NOTEE_PICTURE_ROTATION }
+    return NoteePictureLook(width = look.width, align = look.align, hasIgnoredKeys = look.hasIgnoredKeys || cropsOrTurns)
+}
+
 // 60% or 60, from 5 to 100
 private fun widthOf(text: String): Float? {
     val number = text.removeSuffix("%").takeIf { PERCENT.matches(it) }?.toFloatOrNull() ?: return null

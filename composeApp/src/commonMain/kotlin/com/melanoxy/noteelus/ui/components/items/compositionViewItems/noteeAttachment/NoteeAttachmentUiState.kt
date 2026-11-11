@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 enum class NoteeAttachmentKind {
     Gallery, // pictures that follow each other, side by side
     Audio, // a sound, in a player
+    Video, // a video, in a player
     File, // any other file, in a chip that opens it
     Missing, // a file that is not on this device
 }
@@ -19,10 +22,14 @@ data class NoteeAttachmentUiState(
     // The one sound of the pane that plays or is paused: a player shows its time only when it is its
     // own file. Kept out of the items, so that the note is not read again at every tick
     val playback: StateFlow<NoteePlayback?> = noPlayback,
-    // False for a sound the app cannot decode: its play button opens it in the system's player
+    // False for a sound or a video the app cannot decode: its play button opens it in the system's player
     val playsItself: Boolean = true,
     val onOpen: (NoteeAttachedFile) -> Unit = {},
     val onPlayOrPause: (NoteeAttachedFile) -> Unit = {},
+    // A video's first picture, at most so many pixels wide, null when the device gives none
+    val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
+    // Stops what plays and shows the video full window, in the system's player
+    val onFullWindow: (NoteeAttachedFile) -> Unit = {},
 )
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
@@ -35,8 +42,8 @@ data class NoteeAttachedFile(
     // Whether the {…} after the embed holds what this file ignores: all of it for a sound or a
     // file, a key that does not read for a picture. It stays in the note
     val hasIgnoredAttributes: Boolean,
-    // The size, alignment, crop and rotation of a picture. In a gallery, the first picture's size
-    // and alignment are the whole gallery's
+    // The size, alignment, crop and rotation of a picture, the size and alignment of a video. In a
+    // gallery, the first picture's size and alignment are the whole gallery's
     val look: NoteePictureLook = NoteePictureLook(),
 )
 
@@ -46,4 +53,6 @@ data class NoteePlayback(
     val isPlaying: Boolean,
     val positionMillis: Long,
     val durationMillis: Long,
+    // The pictures of the video loaded, null for a sound
+    val video: Video? = null,
 )

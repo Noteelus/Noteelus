@@ -40,7 +40,7 @@ import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 
-// A gallery, a sound, a file chip, or the word that a file is not on this device. A {…} after an
+// A gallery, a sound, a video, a file chip, or the word that a file is not on this device. A {…} after an
 // embed shows a dot and says it is ignored
 @Composable
 fun NoteeAttachment(
@@ -63,6 +63,11 @@ fun NoteeAttachment(
 
             NoteeAttachmentKind.Audio -> uiState.files.forEach { file ->
                 NoteeAudioPlayer(file = file, uiState = uiState)
+            }
+
+            // A video takes the size and side a picture alone on its line would
+            NoteeAttachmentKind.Video -> uiState.files.forEach { file ->
+                NoteePictureFrame(look = file.look) { NoteeVideoPlayer(file = file, uiState = uiState) }
             }
 
             // A file chip: its alt text, or its name when it has none. A tap opens the file
@@ -147,7 +152,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
         if (own != null) {
             Text(
                 modifier = Modifier.padding(horizontal = MediumPadding),
-                text = "${timeOf(own.positionMillis)} / ${timeOf(own.durationMillis)}",
+                text = "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
                 color = Notee.colors.textMuted,
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
             )
@@ -156,7 +161,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
 }
 
 // 1:05, or 1:02:05 past an hour
-private fun timeOf(millis: Long): String {
+internal fun noteeTimeOf(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)
     val hours = seconds / 3600
     val minutes = seconds / 60 % 60

@@ -4,6 +4,9 @@ import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.Sound
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import kotlinx.coroutines.CancellationException
@@ -21,7 +24,14 @@ import org.jetbrains.compose.resources.StringResource
 // How often a playing sound's position is shown again
 private const val PLAYBACK_TICK_MILLIS = 250L
 
-// Opens the files of the pane and plays its sounds, one at a time. scope runs on the main thread,
+// How many first pictures of videos are kept, and the widths they are read at, in pixels
+private const val POSTERS_KEPT = 8
+private const val POSTER_WIDTH_STEP = 320
+private const val MAX_POSTER_WIDTH = 1_920
+
+private fun isVideo(name: String) = FileType.fromExtension(name.substringAfterLast('.', "")) == FileType.VIDEO
+
+// Opens the files of the pane and plays its sounds and videos, one at a time. scope runs on the main thread,
 // so that two taps never race and a platform player is only ever called from there. A file that is
 // gone since the note was read says so instead of failing
 internal class AttachmentActions(
@@ -29,6 +39,7 @@ internal class AttachmentActions(
     private val storage: () -> FileStorageManager,
     private val opener: () -> FileOpener,
     private val player: () -> SoundPlayer,
+    private val videos: () -> VideoPlayer,
     private val say: (StringResource) -> Unit,
 ) {
 
@@ -42,7 +53,35 @@ internal class AttachmentActions(
     // came gives up, so that two sounds never play
     private var request = 0
 
-    fun playsItself(name: String) = player().playsItself(name)
+    // The first pictures of the last videos shown, so that the note read again at each key does not
+    // read them again, the last one used at the end. Only touched on the main thread
+    private val posters = mutableMapOf<String, VideoPoster?>()
+
+    fun playsItself(name: String) = if (isVideo(name)) videos().playsItself(name) else player().playsItself(name)
+
+    // Read at a width rounded up, so that a window being resized does not read it at each step
+    suspend fun posterOf(file: NoteeAttachedFile, maxWidth: Int): VideoPoster? {
+        val width = ((maxWidth + POSTER_WIDTH_STEP - 1) / POSTER_WIDTH_STEP * POSTER_WIDTH_STEP).coerceIn(POSTER_WIDTH_STEP, MAX_POSTER_WIDTH)
+        val key = "${file.path}@$width"
+        if (key in posters) return posters.remove(key).also { posters[key] = it }
+        val poster = try {
+            videos().posterOf(file.path, width)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A video the device cannot read still shows, at the proportions of most videos
+            null
+        }
+        posters[key] = poster
+        if (posters.size > POSTERS_KEPT) posters.remove(posters.keys.first())
+        return poster
+    }
+
+    // The system's player shows the video full window: the one of the pane stops first
+    fun openFullWindow(file: NoteeAttachedFile) {
+        stop()
+        open(file)
+    }
 
     fun open(file: NoteeAttachedFile) {
         scope.launch { if (isOnTheDevice(file.path)) openOutside(file.path) }
@@ -59,13 +98,13 @@ internal class AttachmentActions(
         val mine = request
         scope.launch {
             if (!isOnTheDevice(file.path) || mine != request) return@launch
-            if (!player().playsItself(file.name)) return@launch openOutside(file.path)
+            if (!playsItself(file.name)) return@launch openOutside(file.path)
             val loaded = try {
-                player().load(file.path)
+                if (isVideo(file.name)) videos().load(file.path) else player().load(file.path)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A sound the app cannot read may still play in the system's player
+                // A sound or a video the app cannot read may still play in the system's player
                 return@launch openOutside(file.path)
             }
             if (mine != request) return@launch loaded.release()
@@ -90,7 +129,7 @@ internal class AttachmentActions(
         ticker?.cancel()
         ticker = scope.launch {
             while (true) {
-                playbackFlow.value = NoteePlayback(path, playing.isPlaying, playing.positionMillis, playing.durationMillis)
+                playbackFlow.value = NoteePlayback(path, playing.isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video)
                 if (!playing.isPlaying) break
                 delay(PLAYBACK_TICK_MILLIS)
             }
