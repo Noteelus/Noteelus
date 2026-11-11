@@ -57,6 +57,8 @@ import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.items.toolbar.DropDownItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
+import com.melanoxy.noteelus.ui.screens.composition.PanePlace
+import com.melanoxy.noteelus.ui.screens.composition.writePaneInsert
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -650,7 +652,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                     }
 
-                    if (attachments.isNotEmpty()) {
+                    // A picture the pane's + asked for goes there, with a blank line on each side.
+                    // If the note moved on since, it goes at the cursor, as from the toolbar
+                    val place = pictureBlockPlace?.takeIf { it.bufferId == bufferId }
+                    pictureBlockPlace = null
+                    if (attachments.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(attachments) })) {
                         format(bufferId) { it.insertAttachments(attachments) }
                     }
 
@@ -957,7 +963,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (toolbarItemAction) {
 
-            ToolbarItemAction.OnMediaButtonClicked -> triggerJoinFileDialogBox()
+            ToolbarItemAction.OnMediaButtonClicked -> {
+                pictureBlockPlace = null
+                triggerJoinFileDialogBox()
+            }
 
             ToolbarItemAction.OnUndoButtonClicked -> noteEditorSession.undo(editorStateFlow.value.bufferId)
 
@@ -1030,6 +1039,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
             val texts = words.map { getString(it) }
             format(bufferId) { it.function(texts) }
         }
+    }
+
+    // Where the pane's + asked for a picture, until its files are chosen
+    private var pictureBlockPlace: PanePlace? = null
+
+    // The pane's + for a picture: the toolbar's file dialog, and the files go at that place
+    fun joinFilesAsABlock(place: PanePlace) {
+        pictureBlockPlace = place
+        triggerJoinFileDialogBox()
     }
 
     private fun triggerJoinFileDialogBox() {
