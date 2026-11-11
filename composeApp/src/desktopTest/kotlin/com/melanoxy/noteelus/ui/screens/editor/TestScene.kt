@@ -144,6 +144,16 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             return count
         }
 
+    // The texts of the open popups alone, as a menu's labels, top to bottom
+    val popupTexts: List<Pair<String, Rect>>
+        get() {
+            var texts = emptyList<Pair<String, Rect>>()
+            SwingUtilities.invokeAndWait {
+                texts = scene.semanticsOwners.drop(1).flatMap { textsIn(it.unmergedRootSemanticsNode) }
+            }
+            return texts.sortedWith(compareBy({ it.second.top }, { it.second.left }))
+        }
+
     // Every node that matches, each with its own bounds: the tree before rows merge their texts
     fun allBoundsOf(matches: (SemanticsNode) -> Boolean): List<Rect> {
         val found = mutableListOf<Rect>()
