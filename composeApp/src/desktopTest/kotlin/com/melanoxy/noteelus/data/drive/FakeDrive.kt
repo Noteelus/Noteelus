@@ -133,7 +133,8 @@ class FakeDrive {
         if (id != null && file == null) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
         return when (request.method) {
             HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"))
-            else 200 to file.content
+            else if (parameters["alt"] == "media") 200 to file.content
+            else 200 to json(file).toString()
             HttpMethod.Post -> 200 to json(create(request, upload)).toString()
             HttpMethod.Patch -> {
                 update(file!!, request, upload, parameters["addParents"], parameters["removeParents"])
