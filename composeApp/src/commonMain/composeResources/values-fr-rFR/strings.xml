@@ -412,6 +412,7 @@
     <string name="composition_table_align_right">Droite</string>
     <string name="composition_table_column_delete">Supprimer la colonne</string>
     <string name="composition_table_column">Colonne</string>
+    <string name="composition_table_row">Ligne</string>
     <string name="composition_field_yes">Oui</string>
     <string name="composition_field_no">Non</string>
     <string name="composition_table_add_row">ligne</string>
