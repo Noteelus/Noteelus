@@ -97,6 +97,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
   - Proven on purpose: with the database's keep rules removed 13 checks fail, with the network module removed 7 fail, with the French locale module removed the date check fails.
   - **What it cannot see:** a real window and its title bar, real mouse and keyboard input, the system's file dialogs actually opening, the clipboard, a sound heard, a real network; and Windows-only code when it runs on the Mac. On the Mac the key store check cannot fail (that store swallows its errors).
   - It ships a test certificate and its key (`selftest/localhost.p12`, for 127.0.0.1) in the app; they are trusted only while the self-test's api check runs.
+- **The Android app with Drive in it** (9 MB) launches on the emulator, and Réglages shows the Google Drive section in the app's style.
 - **The Android app**, on an emulator, shows a typed note (title, box, bold, field, table) exactly as the unshrunk build does, pixel for pixel. Nothing else of it was exercised.
 - **Compose 1.12.2 cannot start ProGuard under Gradle 9.7** (its own bug): `composeApp/build.gradle.kts` starts it instead, from the configuration the plugin writes. Remove that block when the plugin is fixed.
 - **Mac:** `Noteelus-<version>-mac.pkg`, unsigned. At the first opening the Mac refuses a double click: right-click the file, Ouvrir, or allow it in Réglages Système > Confidentialité et sécurité.
@@ -179,6 +180,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 ## Small findings, to fix in one sweep
 
 - **From batch 4's checks:**
+  - On a phone, the Drive row of Réglages squeezes its description into three lines beside the button: below a narrow width the button should go under the text.
   - PDF: a page can break inside a graph; the pane's near-white background shows as a faint box on the white page; links cannot be clicked; icons are small pictures; a colon between digits is not raised as on screen (so that the text copies right).
   - Drive: « conflit(s) » should follow the number; « Synchronisé à <date> » reads oddly in French; a sign-in, a sync or a choice that fails in the background has no message; the time of « most recent » trusts each device's clock; when Drive empties its trash after 30 days, the notes in every device's Corbeille go for good; a change to a favourite starts a sync for nothing; on Android an error of Google's services shows as « reconnecter » while the account still reads signed in.
 - **From batch 3's checks:**
