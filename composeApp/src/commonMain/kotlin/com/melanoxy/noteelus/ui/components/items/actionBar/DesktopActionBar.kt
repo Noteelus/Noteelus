@@ -72,6 +72,9 @@ fun DesktopActionBar(
     // Réglages open the panel on themselves, from the gear or from Cmd+,
     val isSettingsOpen by actionBarUiState.isSettingsOpenStateFlow.collectAsState()
     LaunchedEffect(isSettingsOpen) { if (isSettingsOpen) isToggled = true }
+    // So does a tab's « Afficher dans l'explorateur »
+    val noteToReveal by actionBarUiState.noteToRevealStateFlow.collectAsState()
+    LaunchedEffect(noteToReveal) { if (noteToReveal != null) isToggled = true }
 
     val actionBarMenuIconSizeScale by animateDpAsState(
         targetValue = if (isToggled) IconSize else IconSize * 1.2f,

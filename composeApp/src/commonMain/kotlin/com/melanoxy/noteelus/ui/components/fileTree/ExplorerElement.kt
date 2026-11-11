@@ -73,6 +73,15 @@ val ExplorerElement.notePlace: NotePlace
 val ExplorerElement.folderLevel: Long?
     get() = if (this is ContainerElement) id else container?.id
 
+// A note's row, wherever it is in the tree
+fun List<ExplorerElement>.noteElement(noteId: Long): NoteElement? = firstNotNullOfOrNull { element ->
+    if (element is NoteElement) element.takeIf { it.id == noteId } else element.children.orEmpty().noteElement(noteId)
+}
+
+// The keys of the rows from the root down to this note, as the explorer opens them
+val NoteElement.keysFromTheRoot: List<String>
+    get() = listOfNotNull(container?.id?.let(::containerKey), folderEntity?.id?.let(::folderKey), key)
+
 // The rows of the tree as the explorer shows them: the containers, then the folders of the root
 fun explorerElementsOf(tree: NotesTree): List<ExplorerElement> {
     fun FolderBranch.element(container: ContainerEntity?) = FolderElement(

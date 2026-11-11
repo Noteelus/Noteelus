@@ -585,4 +585,9 @@
 <!-- TAB BAR: PREVIOUS AND NEXT NOTE -->
     <string name="tab_bar_previous_note">Note précédente</string>
     <string name="tab_bar_next_note">Note suivante</string>
+
+<!-- TAB BAR: A TAB'S MENU -->
+    <string name="tab_menu_add_favourite">Ajouter aux favoris</string>
+    <string name="tab_menu_remove_favourite">Retirer des favoris</string>
+    <string name="tab_menu_reveal">Afficher dans l'explorateur</string>
 </resources>

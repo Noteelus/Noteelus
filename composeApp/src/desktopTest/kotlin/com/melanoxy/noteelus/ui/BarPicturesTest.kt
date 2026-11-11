@@ -155,6 +155,23 @@ class BarPicturesTest {
         Thread.sleep(200)
     }) { TabBar() }
 
+    // The menu of a tab that is not the open one, on a right click
+    @Test
+    fun tabMenu() = shoot("bar-04-tab-menu", 800, 300, crop = intArrayOf(0, 0, 360, 220), act = {
+        val tab = boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Courses" } == true }!!
+        rightClickAt(tab.center.x, tab.center.y)
+        renderFrame()
+        Thread.sleep(300)
+        repeat(3) { renderFrame(); clockMillis += 2_000 }
+    }) {
+        val state = remember {
+            NoteeTabUiState(tabListStateFlow = MutableStateFlow(tabs), onTabClick = {}, onAdditionalTabAction = {})
+        }
+        Column(Modifier.fillMaxSize().background(Notee.colors.cardBg)) {
+            NoteeTabContent(noteeTabUiState = state, withDriveWarning = false, onTabMenuAction = { _, _ -> })
+        }
+    }
+
     // A :::details section in the rendered pane, open, with a section inside it
     @Composable
     private fun Section(isOpenAtFirst: Boolean) {

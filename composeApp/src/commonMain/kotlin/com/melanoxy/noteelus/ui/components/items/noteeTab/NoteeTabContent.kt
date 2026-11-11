@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ fun NoteeTabContent(
     noteeTabUiState: NoteeTabUiState,
     // Windows has no title band of its own to hold Drive's warning; the Mac's holds it beside the pin
     withDriveWarning: Boolean = platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC,
+    // What a tab's menu does to the note of that tab; no menu without it
+    onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
 ) {
 
     val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
@@ -68,29 +71,31 @@ fun NoteeTabContent(
         ) {
 
             tabs.forEachIndexed { index, noteTabStateItem ->
-
-                NoteeTabItem(
-                    selected = selectedTabIndex == index,
-                    onClick = { noteeTabUiState.onTabClick(index) },
-                    selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
-
-                    Row(
-                        modifier = Modifier
-                            .wrapContentSize()
-                            .padding(bottom = SmallPadding)
-                            // Room around the title: the Mac has width to spare, the phone keeps it tight
-                            .padding(horizontal = if (platformIsDesktop()) MediumPadding else DefaultPadding),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = noteTabStateItem.title,
-                            modifier = Modifier.wrapContentSize()
-                        )
+                // Its menu acts on its note, the open one or not
+                val onMenuAction = onTabMenuAction?.let { act -> { action: NoteTabMenuAction -> act(noteTabStateItem.noteId, action) } }
+                key(noteTabStateItem.noteId) {
+                    TabWithMenu(noteTabStateItem, onMenuAction) {
+                        NoteeTabItem(
+                            selected = selectedTabIndex == index,
+                            onClick = { noteeTabUiState.onTabClick(index) },
+                            selectedTabColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .wrapContentSize()
+                                    .padding(bottom = SmallPadding)
+                                    // Room around the title: the Mac has width to spare, the phone keeps it tight
+                                    .padding(horizontal = if (platformIsDesktop()) MediumPadding else DefaultPadding),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = noteTabStateItem.title,
+                                    modifier = Modifier.wrapContentSize()
+                                )
+                            }
+                        }
                     }
-
                 }
-
             }
         }
 
