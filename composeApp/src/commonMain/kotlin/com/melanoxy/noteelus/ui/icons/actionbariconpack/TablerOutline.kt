@@ -64,3 +64,14 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Palette: ImageVector
     ).also { palette = it }
 
 private var palette: ImageVector? = null
+
+// Tabler's « chevron-left » and « chevron-right », for the tab bar's previous and next note
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ChevronLeft: ImageVector
+    get() = chevronLeft ?: tablerOutline("ChevronLeft", "M15 6l-6 6l6 6").also { chevronLeft = it }
+
+private var chevronLeft: ImageVector? = null
+
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.ChevronRight: ImageVector
+    get() = chevronRight ?: tablerOutline("ChevronRight", "M9 6l6 6l-6 6").also { chevronRight = it }
+
+private var chevronRight: ImageVector? = null

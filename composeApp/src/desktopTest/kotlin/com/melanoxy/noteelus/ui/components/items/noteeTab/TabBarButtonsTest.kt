@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_new_note
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 import kotlin.test.Test
@@ -80,6 +82,30 @@ class TabBarButtonsTest {
 
             scene.clickAt(button.center.x, button.center.y)
             waitFor("a click asks for a new note") { actions == listOf(AdditionalTabAction.OnNewNoteClicked) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    // The two chevrons go to the note of the tab before and after the open one, and say so
+    @Test
+    fun theChevronsGoToThePreviousAndTheNextNote() {
+        val previous = runBlocking { getString(Res.string.tab_bar_previous_note) }
+        val next = runBlocking { getString(Res.string.tab_bar_next_note) }
+        val scene = scene(ThemeMode.Light)
+        try {
+            fun named(words: String) = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(words) == true }
+            waitFor("the chevrons are there") { scene.renderFrame(); scene.boundsOf(named(next))?.isEmpty == false }
+            val left = scene.boundsOf(named(previous))!!
+            val right = scene.boundsOf(named(next))!!
+            assertTrue(left.right <= right.left, "the previous note's chevron comes first")
+            assertEquals(left.height, right.height, "the same size")
+            scene.clickAt(left.center.x, left.center.y)
+            waitFor("a click on ‹ goes to the previous note") { actions == listOf(AdditionalTabAction.OnPreviousNoteClicked) }
+            scene.clickAt(right.center.x, right.center.y)
+            waitFor("a click on › goes to the next note") {
+                actions == listOf(AdditionalTabAction.OnPreviousNoteClicked, AdditionalTabAction.OnNextNoteClicked)
+            }
         } finally {
             scene.close()
         }
