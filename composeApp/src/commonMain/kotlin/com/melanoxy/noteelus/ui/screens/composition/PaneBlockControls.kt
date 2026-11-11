@@ -185,6 +185,43 @@ internal class PaneBlockMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
 
 internal val LocalPaneBlockMoves = staticCompositionLocalOf<PaneBlockMoves?> { null }
 
+// A drag of one block, by its handle or by the block itself, as a picture is: the block stays
+// composed while the list scrolls it out of sight, and its list and rank are read when it starts
+internal class PaneBlockDragger(private val blocks: PaneBlocks, private val key: String) {
+    var pinnable: PinnableContainer? = null
+    var groupId = ""
+    var group: List<String> = emptyList()
+    var index = 0
+    private val pins = mutableListOf<PinnableContainer.PinnedHandle>()
+
+    val isDragging get() = blocks.drag?.key == key
+
+    // The pane's list, where the pointer is followed
+    val listCoordinates get() = blocks.listCoordinates
+
+    fun start(pointerY: Float) {
+        pinnable?.pin()?.let(pins::add)
+        blocks.startDrag(key, groupId, group, index, pointerY)
+    }
+
+    fun to(pointerY: Float) = blocks.dragTo(pointerY)
+
+    // The block moves to where its line shows, if it shows one
+    fun drop() {
+        if (isDragging) blocks.drop()
+        end()
+    }
+
+    // Nothing moves: Esc, a drop outside the pane, or the gesture taken away
+    fun end() {
+        if (isDragging) blocks.cancelDrag()
+        pins.forEach { it.release() }
+        pins.clear()
+    }
+}
+
+internal val LocalPaneBlockDragger = staticCompositionLocalOf<PaneBlockDragger?> { null }
+
 // One block of the pane, in its list: groupId names the list, the section that holds it or empty,
 // and group is the keys of its blocks in order. Outside the pane, as in an export, it is only its
 // content
@@ -226,6 +263,12 @@ internal fun PaneBlockFrame(
     val plusAlpha by animateFloatAsState(if (showsPlus) 1f else 0f)
     val contentAlpha by animateFloatAsState(if (isMoving) 0.35f else 1f)
     val accent = Notee.colors.accent
+
+    val dragger = remember(blocks, key) { PaneBlockDragger(blocks, key) }
+    dragger.pinnable = LocalPinnableContainer.current
+    dragger.groupId = groupId
+    dragger.group = group
+    dragger.index = index
 
     val moves = PaneBlockMoves(
         up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
@@ -325,7 +368,7 @@ internal fun PaneBlockFrame(
                     firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
                 }
         ) {
-            CompositionLocalProvider(LocalPaneBlockMoves provides moves) {
+            CompositionLocalProvider(LocalPaneBlockMoves provides moves, LocalPaneBlockDragger provides dragger) {
                 content()
             }
         }
@@ -352,9 +395,7 @@ internal fun PaneBlockFrame(
                 PaneBlockHandle(
                     blocks = blocks,
                     key = key,
-                    groupId = groupId,
-                    group = group,
-                    index = index,
+                    dragger = dragger,
                     firstBaseline = { firstBaseline },
                     modifier = Modifier.align(Alignment.TopCenter).alpha(handleAlpha),
                 )
@@ -405,9 +446,7 @@ private fun Modifier.inGapBelow(gap: Dp, margin: Dp) = layout { measurable, cons
 private fun PaneBlockHandle(
     blocks: PaneBlocks,
     key: String,
-    groupId: String,
-    group: List<String>,
-    index: Int,
+    dragger: PaneBlockDragger,
     firstBaseline: () -> Int,
     modifier: Modifier,
 ) {
@@ -419,19 +458,6 @@ private fun PaneBlockHandle(
     val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
     val label = stringResource(Res.string.composition_move_block)
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    // A dragged block stays composed while the list scrolls it out of sight, so the drag goes on
-    val pinnable = LocalPinnableContainer.current
-    val pins = remember { mutableListOf<PinnableContainer.PinnedHandle>() }
-    // Read when a drag starts: a new list of the pane must not restart a drag that goes on
-    val currentGroupId by rememberUpdatedState(groupId)
-    val currentGroup by rememberUpdatedState(group)
-    val currentIndex by rememberUpdatedState(index)
-
-    fun endDrag() {
-        if (blocks.drag?.key == key) blocks.cancelDrag()
-        pins.forEach { it.release() }
-        pins.clear()
-    }
 
     fun yInList(position: Offset): Float? {
         val list = blocks.listCoordinates ?: return null
@@ -454,22 +480,18 @@ private fun PaneBlockHandle(
                     detectDragGestures(
                         onDragStart = { start ->
                             val y = yInList(start) ?: return@detectDragGestures
-                            pinnable?.pin()?.let(pins::add)
-                            blocks.startDrag(key, currentGroupId, currentGroup, currentIndex, y)
+                            dragger.start(y)
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            yInList(change.position)?.let(blocks::dragTo)
+                            yInList(change.position)?.let(dragger::to)
                         },
-                        onDragEnd = {
-                            blocks.drop()
-                            endDrag()
-                        },
-                        onDragCancel = ::endDrag,
+                        onDragEnd = dragger::drop,
+                        onDragCancel = dragger::end,
                     )
                 } finally {
                     // The handle went away during a drag
-                    endDrag()
+                    dragger.end()
                 }
             },
         contentAlignment = Alignment.Center,

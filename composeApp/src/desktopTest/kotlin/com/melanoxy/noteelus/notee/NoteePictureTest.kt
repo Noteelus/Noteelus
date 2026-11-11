@@ -196,4 +196,16 @@ class NoteePictureTest {
         val written = checkNotNull(noteePictureCropFrameValue(NoteePictureCrop(0.3335f, 0.3335f, 0.6665f, 0.6665f)))
         assertEquals(NoteePictureCrop(0.33f, 0.33f, 0.67f, 0.67f), lookOf("![a](a.jpg){crop=$written}").crop)
     }
+
+    // ---- A GALLERY'S ORDER ----
+
+    // Embeds on one line move whole with their {…}; w and align stay on the first
+    @Test
+    fun aGalleryOnOneLineIsReorderedAndItsSizeStaysFirst() {
+        val line = "![a](a.jpg){w=50% align=center rot=90} ![b](b.jpg)"
+        val spans = noteeEmbedSpansOf(line)!!.map { it.start to it.end }
+        assertEquals("![b](b.jpg){w=50% align=center} ![a](a.jpg){rot=90}", line.withNoteeEdits(noteeGalleryOrderEdits(line, spans, 0, 1)!!))
+        assertEquals("![b](b.jpg){w=50% align=center} ![a](a.jpg){rot=90}", line.withNoteeEdits(noteeGalleryOrderEdits(line, spans, 1, 0)!!))
+        assertNull(noteeGalleryOrderEdits(line, spans, 1, 1))
+    }
 }

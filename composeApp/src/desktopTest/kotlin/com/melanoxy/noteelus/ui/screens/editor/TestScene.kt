@@ -340,6 +340,19 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         releaseAt(end.x, end.y)
     }
 
+    // A mouse drag in parts, for what happens while the button is still down: pressed at one
+    // point, moved through others, released when the test says
+    fun press(at: Offset) = pressAt(at.x, at.y)
+
+    fun moveHeld(from: Offset, to: Offset, steps: Int = 10) {
+        for (step in 1..steps) SwingUtilities.invokeAndWait {
+            scene.sendPointerEvent(PointerEventType.Move, from + (to - from) * (step.toFloat() / steps), buttons = PointerButtons(isPrimaryPressed = true))
+            if (!isFrozen) scene.render(clockMillis * 1_000_000)
+        }
+    }
+
+    fun release(at: Offset) = releaseAt(at.x, at.y)
+
     private fun pressAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {
             val position = Offset(x, y)
