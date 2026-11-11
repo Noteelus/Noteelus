@@ -159,6 +159,8 @@ data class NoteeTableRow(
     val end: Int,
     val cells: List<NoteeTableCell>,
     val isFooter: Boolean,
+    // How many of its cells its line writes: the ones after them are added empty, at the end of the line
+    val writtenCells: Int = cells.size,
 )
 
 // One cell of a table: what it holds as typed, \| and \= in, without the spaces around it. An empty
