@@ -368,8 +368,10 @@ fun ExplorerContent(
                     explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
                 } else {
                     // Out of this effect, which a new emission restarts: the folders of the
-                    // containers open a frame later, and must not be left half done
-                    coroutineScope.launch { explorerTree.openOnly(validStoredKeys) }
+                    // containers open a frame later, and must not be left half done. Every row
+                    // starts closed, so none is closed here: one the user opened before the
+                    // preferences were read, or before this launch runs, stays open
+                    coroutineScope.launch { explorerTree.openOnly(validStoredKeys, closeTheOthers = false) }
                 }
             }
         } else {
@@ -650,12 +652,13 @@ private fun NotesTree.branchKeys(): Set<String> =
 private fun List<ExplorerElement>.holdsKey(key: String): Boolean =
     any { it.key == key || it.children.orEmpty().holdsKey(key) }
 
-// Opens these containers and folders and closes the others. The folders of a container join the
-// tree only once it is open, so the containers go first, then the folders a frame later
-private suspend fun Tree<ExplorerElement>.openOnly(open: Set<String>) {
+// Opens these containers and folders and closes the others, unless told to leave them. The folders
+// of a container join the tree only once it is open, so the containers go first, then the folders
+// a frame later
+private suspend fun Tree<ExplorerElement>.openOnly(open: Set<String>, closeTheOthers: Boolean = true) {
     for (depth in 0..EXPLORER_BRANCH_DEPTH) {
         nodes.toList().filterIsInstance<BranchNode<ExplorerElement>>().filter { it.depth == depth }.forEach { node ->
-            if (node.content.key in open) expandNode(node) else collapseNode(node)
+            if (node.content.key in open) expandNode(node) else if (closeTheOthers) collapseNode(node)
         }
         if (depth < EXPLORER_BRANCH_DEPTH) repeat(2) { withFrameNanos { } }
     }
