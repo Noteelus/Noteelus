@@ -1,0 +1,356 @@
+package com.melanoxy.noteelus.ui.screens.settings
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.drive.ConflictSide
+import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSyncError
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
+import noteelus.composeapp.generated.resources.drive_conflict_choose
+import noteelus.composeapp.generated.resources.drive_not_set_up
+import noteelus.composeapp.generated.resources.drive_reconnect
+import noteelus.composeapp.generated.resources.drive_sign_in
+import noteelus.composeapp.generated.resources.drive_sign_out
+import noteelus.composeapp.generated.resources.drive_sign_out_confirm_title
+import noteelus.composeapp.generated.resources.drive_state_syncing
+import noteelus.composeapp.generated.resources.drive_sync_now
+import org.jetbrains.compose.resources.getString
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class DriveSectionTest {
+
+    private fun waitUntil(description: String, timeoutMillis: Long = 5_000, condition: () -> Boolean) {
+        val start = System.currentTimeMillis()
+        while (!condition()) {
+            if (System.currentTimeMillis() - start > timeoutMillis) {
+                error("Timed out waiting for $description")
+            }
+            Thread.sleep(16)
+        }
+    }
+
+    @Test
+    fun notSetUpShowsNotSetUpLineAndNoButtonText() = runBlocking {
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.NotSetUp,
+                        state = DriveSyncState.Off,
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val notSetUpText = getString(Res.string.drive_not_set_up)
+            val signInText = getString(Res.string.drive_sign_in)
+            val syncNowText = getString(Res.string.drive_sync_now)
+            assertTrue(scene.texts.any { it.first == notSetUpText })
+            assertFalse(scene.texts.any { it.first == signInText })
+            assertFalse(scene.texts.any { it.first == syncNowText })
+        }
+    }
+
+    @Test
+    fun signedOutShowsSignInActionAndClickCallsOnSignIn() = runBlocking {
+        val signInCalls = AtomicInteger(0)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedOut,
+                        state = DriveSyncState.Off,
+                        conflicts = emptyList(),
+                        onSignIn = { signInCalls.incrementAndGet() },
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val signInText = getString(Res.string.drive_sign_in)
+            assertTrue(scene.texts.any { it.first == signInText })
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signInText } == true
+            }
+            waitUntil("onSignIn called") { signInCalls.get() == 1 }
+            assertEquals(1, signInCalls.get())
+        }
+    }
+
+    @Test
+    fun signedInShowsEmailAndFormattedDateAndSyncNowCallsOnSyncNow() = runBlocking {
+        val syncNowCalls = AtomicInteger(0)
+        val instant = Instant.parse("2026-03-05T10:20:00Z")
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Synced(instant),
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = { syncNowCalls.incrementAndGet() },
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            assertTrue(scene.texts.any { it.first == "a@b.c" })
+            assertTrue(scene.texts.any { it.first.contains("2026-03-0") })
+            val syncNowText = getString(Res.string.drive_sync_now)
+            assertTrue(scene.texts.any { it.first == syncNowText })
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == syncNowText } == true
+            }
+            waitUntil("onSyncNow called") { syncNowCalls.get() == 1 }
+            assertEquals(1, syncNowCalls.get())
+        }
+
+        // With Syncing the Sync now action is absent and "Syncing…" is shown
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Syncing,
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val syncingText = getString(Res.string.drive_state_syncing)
+            val syncNowText = getString(Res.string.drive_sync_now)
+            assertTrue(scene.texts.any { it.first == syncingText })
+            assertFalse(scene.texts.any { it.first == syncNowText })
+        }
+    }
+
+    @Test
+    fun eachErrorVariantAndOfflineShowsDistinctText() = runBlocking {
+        val states = listOf(
+            DriveSyncState.Offline,
+            DriveSyncState.Error(DriveSyncError.MustReconnect),
+            DriveSyncState.Error(DriveSyncError.RateLimited),
+            DriveSyncState.Error(DriveSyncError.Drive),
+            DriveSyncState.Error(DriveSyncError.Unexpected),
+        )
+        val textsFound = mutableSetOf<String>()
+        val syncNowText = getString(Res.string.drive_sync_now)
+        val signOutText = getString(Res.string.drive_sign_out)
+
+        for (state in states) {
+            TestScene {
+                NoteeTheme {
+                    SettingsCard(
+                        *driveSettingsRows(
+                            account = DriveAccount.SignedIn("test@example.com"),
+                            state = state,
+                            conflicts = emptyList(),
+                            onSignIn = {},
+                            onSyncNow = {},
+                            onSignOut = {},
+                            onOpenConflict = {},
+                        )
+                    )
+                }
+            }.use { scene ->
+                val descTexts = scene.texts.map { it.first }.filter {
+                    it != "test@example.com" && it != syncNowText && it != signOutText
+                }
+                assertTrue(descTexts.isNotEmpty(), "State description text missing for $state")
+                textsFound.add(descTexts.first())
+            }
+        }
+        assertEquals(5, textsFound.size)
+    }
+
+    @Test
+    fun signOutClickDoesNotCallOnSignOutShowsDialogDismissLeavesUncalledConfirmCallsIt() = runBlocking {
+        val signOutCalls = AtomicInteger(0)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Off,
+                        conflicts = emptyList(),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = { signOutCalls.incrementAndGet() },
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val signOutText = getString(Res.string.drive_sign_out)
+            val dismissText = getString(Res.string.dialog_box_dismiss_button)
+            val dialogTitle = getString(Res.string.drive_sign_out_confirm_title)
+
+            // Click the Sign out action in the card
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }
+            Thread.sleep(100)
+            scene.renderFrame()
+
+            assertEquals(0, signOutCalls.get(), "Sign out should not be called immediately on clicking the row")
+            assertTrue(scene.texts.any { it.first == dialogTitle }, "Dialog should be visible")
+
+            // Click dismiss button
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == dismissText } == true
+            }
+            Thread.sleep(100)
+            scene.renderFrame()
+
+            assertEquals(0, signOutCalls.get(), "Sign out should remain uncalled after dismiss")
+            assertFalse(scene.texts.any { it.first == dialogTitle }, "Dialog should be dismissed")
+
+            // Click Sign out row again to reopen dialog
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }
+            Thread.sleep(100)
+            scene.renderFrame()
+            assertTrue(scene.texts.any { it.first == dialogTitle }, "Dialog should be visible again")
+
+            // Click the dialog's confirm button (the last node with signOutText)
+            val nodes = scene.allBoundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == signOutText } == true
+            }
+            assertTrue(nodes.isNotEmpty(), "Confirm button not found")
+            val lastTarget = nodes.last().center
+            scene.clickAt(lastTarget.x, lastTarget.y)
+
+            waitUntil("onSignOut called") { signOutCalls.get() == 1 }
+            assertEquals(1, signOutCalls.get())
+        }
+    }
+
+    @Test
+    fun mustReconnectShowsEmailAndReconnectCallsSignIn() = runBlocking {
+        val signInCalls = AtomicInteger(0)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.MustReconnect("reconnect@b.c"),
+                        state = DriveSyncState.Off,
+                        conflicts = emptyList(),
+                        onSignIn = { signInCalls.incrementAndGet() },
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val reconnectText = getString(Res.string.drive_reconnect)
+            assertTrue(scene.texts.any { it.first == "reconnect@b.c" })
+            assertTrue(scene.texts.any { it.first == reconnectText })
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reconnectText } == true
+            }
+            waitUntil("onSignIn called") { signInCalls.get() == 1 }
+            assertEquals(1, signInCalls.get())
+        }
+    }
+
+    @Test
+    fun twoConflictsListBothTitlesAndChooseCallsOnOpenConflictAndMergingByHandHasNoChoose() = runBlocking {
+        val conflict1 = DriveConflict(
+            noteUuid = "uuid1",
+            noteId = 1L,
+            thisDevice = ConflictSide(title = "Note Alpha", text = "hello", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(1000)),
+            drive = ConflictSide(title = "Note Alpha", text = "world", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(2000)),
+            driveDeletedForGood = false,
+            mergingByHand = false,
+        )
+        val conflict2 = DriveConflict(
+            noteUuid = "uuid2",
+            noteId = 2L,
+            thisDevice = ConflictSide(title = "Note Beta", text = "foo", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(3000)),
+            drive = ConflictSide(title = "Note Beta", text = "bar", inCorbeille = false, changedAt = Instant.fromEpochMilliseconds(4000)),
+            driveDeletedForGood = false,
+            mergingByHand = true,
+        )
+        val openedConflict = AtomicReference<DriveConflict?>()
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Off,
+                        conflicts = listOf(conflict1, conflict2),
+                        onSignIn = {},
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = { openedConflict.set(it) },
+                    )
+                )
+            }
+        }.use { scene ->
+            assertTrue(scene.texts.any { it.first == "Note Alpha" })
+            assertTrue(scene.texts.any { it.first == "Note Beta" })
+            val chooseText = getString(Res.string.drive_conflict_choose)
+            val chooseNodes = scene.allBoundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == chooseText } == true
+            }
+            assertEquals(1, chooseNodes.size, "Only non-merging conflict should have Choose action")
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == chooseText } == true
+            }
+            waitUntil("onOpenConflict called") { openedConflict.get() != null }
+            assertEquals(conflict1, openedConflict.get())
+        }
+    }
+
+    // Drive refusing the sign-in while the account still reads signed in also offers Reconnecter
+    @Test
+    fun signedInButRefusedOffersReconnect() = runBlocking {
+        val signInCalls = AtomicInteger(0)
+        TestScene {
+            NoteeTheme {
+                SettingsCard(
+                    *driveSettingsRows(
+                        account = DriveAccount.SignedIn("a@b.c"),
+                        state = DriveSyncState.Error(com.melanoxy.noteelus.data.drive.DriveSyncError.MustReconnect),
+                        conflicts = emptyList(),
+                        onSignIn = { signInCalls.incrementAndGet() },
+                        onSyncNow = {},
+                        onSignOut = {},
+                        onOpenConflict = {},
+                    )
+                )
+            }
+        }.use { scene ->
+            val reconnectText = getString(Res.string.drive_reconnect)
+            waitUntil("Reconnecter") { scene.texts.any { it.first == reconnectText } }
+            scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == reconnectText } == true }
+            waitUntil("onSignIn called") { signInCalls.get() == 1 }
+        }
+    }
+}

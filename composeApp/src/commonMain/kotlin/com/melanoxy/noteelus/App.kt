@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictHost
+import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
+import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
@@ -126,6 +129,8 @@ fun App(
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 
+            val driveConflictQueue = remember { DriveConflictQueue() }
+            ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,
                 backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -181,7 +186,11 @@ fun App(
                     )
                 }
 
+                // A note changed on two devices: the owner decides, one note after the other
+                DriveConflictHost(driveSync, driveConflictQueue)
+
             }
+            } // ProvideDriveConflictQueue
 
         }
         } // AppLanguageEnvironment
