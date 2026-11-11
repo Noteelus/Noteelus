@@ -188,3 +188,7 @@ GRAPHS | ```` ```graph-line T⏎x: [1, 2]⏎y: [10, 14⏎``` ````, and the same 
 GRAPHS | ```` ```graph-line Vide⏎``` ```` -> the box titled « Vide » with the chips « aucune ligne x: » and « aucune ligne y: »
 GRAPHS | (M1 to M4) ```` ```graph-bar Dépenses⏎x: ["Pâtes", "Café"]⏎y: [2.4, 6.5]⏎``` ```` -> drawn by the line renderer: two points labelled Pâtes and Café, joined by a line, under the title « Dépenses »; from M5, bars (test 18)
 GRAPHS | (M1 to M4) ```` ```graph-pie Parts⏎y: [1, 2]⏎``` ```` -> a code block, shown as typed, with the hint « composant Notee inconnu (version plus récente ?) »; from M5, a pie
+GRAPHS | ```` ```graph-bar Dépenses {height=200}⏎x: [1, 2]⏎y: [2, 3]⏎``` ```` -> drawn 200 high; with `{height=50}` 120 high, with `{height=grand}` 300 high
+GRAPHS | ```` ```graph Temps {colors=violet,Blue}⏎x: [1, 2]⏎y: [1, 2]⏎y: [3, 4]⏎y: [5, 6]⏎``` ```` -> the first series violet, the second blue, the third gold (the colour of its rank); with `{colors=mauve}` the first series orange
+GRAPHS | ```` ```graph-pie Parts {colors=green,orange}⏎y: [1, 2, 3]⏎``` ```` -> slices green, orange, then gold (the colour of the third rank)
+GRAPHS | ```` ```graph-line T {sort=up height=200 #id}⏎x: [1]⏎y: [2]⏎``` ```` + height 260 in the settings panel -> `{sort=up height=260 #id}`; + kind bar -> ```` ```graph-bar T {sort=up height=200 #id} ````; ```` ```graph T⏎x: [1]⏎y: [2]⏎y: [3]⏎``` ```` + colour violet for series 2 -> ```` ```graph T {colors=orange,violet} ````

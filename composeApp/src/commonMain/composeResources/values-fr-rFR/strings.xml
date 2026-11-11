@@ -416,4 +416,25 @@
         <item quantity="one">%1$d formule lit encore %2$s</item>
         <item quantity="other">%1$d formules lisent encore %2$s</item>
     </plurals>
+    <!-- The settings panel of a graph in the rendered pane -->
+    <string name="composition_graph_settings">Réglages du graphique</string>
+    <string name="composition_graph_type">Type</string>
+    <string name="composition_graph_kind_line">Courbe</string>
+    <string name="composition_graph_kind_bar">Barres</string>
+    <string name="composition_graph_kind_pie">Secteurs</string>
+    <string name="composition_graph_title">Titre</string>
+    <string name="composition_graph_no_title">Sans titre</string>
+    <string name="composition_graph_height">Hauteur</string>
+    <string name="composition_graph_colors">Couleurs</string>
+    <string name="composition_graph_series">Série %1$d</string>
+    <string name="composition_graph_slice">Part %1$d</string>
+    <string name="composition_graph_edit_data">Modifier les données dans l'éditeur</string>
+    <string name="composition_graph_color_orange">Orange</string>
+    <string name="composition_graph_color_blue">Bleu</string>
+    <string name="composition_graph_color_gold">Or</string>
+    <string name="composition_graph_color_green">Vert</string>
+    <string name="composition_graph_color_violet">Violet</string>
+    <string name="composition_graph_color_pink">Rose</string>
+    <string name="composition_graph_color_teal">Turquoise</string>
+    <string name="composition_graph_color_red">Rouge</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.notee
 
 import androidx.compose.ui.graphics.isSpecified
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphSettingsUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.noteeGraphColorOf
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -157,6 +159,28 @@ class ConformanceTest {
             withTimeoutOrNull(1_500) { while (app.editorText == note) delay(10) } ?: fail("nothing is written")
             val written = app.editorText
             assertEquals(value.shown(), fieldOf(paneOf(written)).uiState.value.shown(), "read back from '${written.shown()}'")
+        }
+    }
+
+    // The only graph of the note is drawn this high, or its series or slices in the colours of these
+    // names, in order
+    private fun graphDrawn(case: Int, note: String, height: Int? = null, colors: List<String>? = null) {
+        checks += Check(case, "'${note.shown()}' drawn") {
+            val graph = paneOf(note).filterIsInstance<CompositionItem.Graph>().singleOrNull()?.uiState ?: fail("no graph in ${paneOf(note).shownAll()}")
+            height?.let { assertEquals(it, graph.height, "the height") }
+            colors?.let { names ->
+                val drawn = if (graph.graphType == "pie") graph.sliceColors else graph.graphItems.map { it.color }
+                assertEquals(names.map { noteeGraphColorOf(it) }, drawn, "the colours of $names")
+            }
+        }
+    }
+
+    // A change of the settings panel of the only graph of the note writes this into the note
+    private fun writesGraph(case: Int, note: String, change: NoteeGraphSettingsUiState.() -> Unit, written: String) {
+        checks += Check(case, "'${note.shown()}' + a setting") {
+            val settings = paneOf(note).filterIsInstance<CompositionItem.Graph>().single().uiState.settings ?: fail("no settings panel")
+            app.ui { settings.change() }
+            assertWritten(note, written)
         }
     }
 
@@ -683,6 +707,18 @@ class ConformanceTest {
         )
         // From M5, bars and a pie
         shows(190, "```graph-pie Parts\ny: [1, 2]\n```", "Graph(pie 'Parts')[c1[1,2]]")
+
+        // ---- GRAPH SETTINGS (lot 6h) ----
+        graphDrawn(191, "```graph-bar Dépenses {height=200}\nx: [1, 2]\ny: [2, 3]\n```", height = 200)
+        graphDrawn(191, "```graph-bar Dépenses {height=50}\nx: [1, 2]\ny: [2, 3]\n```", height = 120)
+        graphDrawn(191, "```graph-bar Dépenses {height=grand}\nx: [1, 2]\ny: [2, 3]\n```", height = 300)
+        graphDrawn(192, "```graph Temps {colors=violet,Blue}\nx: [1, 2]\ny: [1, 2]\ny: [3, 4]\ny: [5, 6]\n```", colors = listOf("violet", "blue", "gold"))
+        graphDrawn(192, "```graph Temps {colors=mauve}\nx: [1, 2]\ny: [1, 2]\n```", colors = listOf("orange"))
+        graphDrawn(193, "```graph-pie Parts {colors=green,orange}\ny: [1, 2, 3]\n```", colors = listOf("green", "orange", "gold"))
+        val withSettings = "```graph-line T {sort=up height=200 #id}\nx: [1]\ny: [2]\n```"
+        writesGraph(194, withSettings, { onHeight(260, Any()) }, withSettings.replace("height=200", "height=260"))
+        writesGraph(194, withSettings, { onKind("bar") }, withSettings.replace("graph-line", "graph-bar"))
+        writesGraph(194, "```graph T\nx: [1]\ny: [2]\ny: [3]\n```", { onColor(1, "violet") }, "```graph T {colors=orange,violet}\nx: [1]\ny: [2]\ny: [3]\n```")
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -690,11 +726,11 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(190, listLines.size)
+        assertEquals(194, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..190).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..194).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
         assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES), "M2 to M7 are built")
     }

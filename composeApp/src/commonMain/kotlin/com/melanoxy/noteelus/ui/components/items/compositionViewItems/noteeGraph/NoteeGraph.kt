@@ -89,7 +89,7 @@ fun NoteeGraph(
 
         if (isPie) {
             if (slices.isNotEmpty())
-                Canvas(modifier = Modifier.fillMaxWidth().height(300.dp).padding(MediumPadding)) {
+                Canvas(modifier = Modifier.fillMaxWidth().height(noteeGraphUiState.height.dp).padding(MediumPadding)) {
                     drawPie(slices, noteeGraphUiState.sliceColors)
                 }
         } else if(noteeGraphUiState.graphItems.isNotEmpty()) {
@@ -98,7 +98,7 @@ fun NoteeGraph(
             Canvas(
                 // A label too wide for its room is cut at the edge of the graph
                 modifier = Modifier.fillMaxWidth()
-                    .height(300.dp)
+                    .height(noteeGraphUiState.height.dp)
                     .align(Alignment.CenterHorizontally)
                     .clipToBounds()
             ) {

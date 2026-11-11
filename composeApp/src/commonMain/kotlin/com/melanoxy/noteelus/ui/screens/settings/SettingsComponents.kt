@@ -187,10 +187,15 @@ fun SettingsSegmented(
     }
 }
 
-// A thin track in the accent and a white knob
+// A thin track in the accent and a white knob. onValueChangeFinished comes when a drag ends
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSlider(value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+fun SettingsSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: (() -> Unit)? = null,
+    onValueChange: (Float) -> Unit,
+) {
     val colors = SliderDefaults.colors(
         activeTrackColor = Notee.colors.accent,
         inactiveTrackColor = Notee.colors.textHint.copy(alpha = 0.4f),
@@ -198,6 +203,7 @@ fun SettingsSlider(value: Float, range: ClosedFloatingPointRange<Float>, onValue
     Slider(
         value = value,
         onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
         valueRange = range,
         colors = colors,
         modifier = Modifier.fillMaxWidth().height(22.dp),
