@@ -74,6 +74,10 @@ class LinkEditTest {
         assertEquals("x [doc](https://c.com){k=1} y", write(note, 3, 6, null, "c.com")!!.text)
         // An address emptied takes the link away, its text kept
         assertEquals("x doc y", write(note, 4, 4, null, "")!!.text)
+        // A caret before its [ or after its ) is outside it: a new link
+        assertEquals(null, edit("x [doc](https://a.com) y", 2)!!.link)
+        assertEquals(null, edit("x [doc](https://a.com) y", 22)!!.link)
+        assertEquals("x [doc](https://a.com)[e](https://e.com) y", write("x [doc](https://a.com) y", 22, 22, "e", "e.com")!!.text)
     }
 
     @Test

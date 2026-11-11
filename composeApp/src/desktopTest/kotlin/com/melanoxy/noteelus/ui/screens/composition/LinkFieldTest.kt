@@ -35,7 +35,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import androidx.compose.ui.text.input.TextFieldValue
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 // The link button and Cmd+K make a link of the selection, in the editor and in the rendered pane:
@@ -192,7 +194,37 @@ class LinkFieldTest {
         undo("x [doc](https://a.com) y")
     }
 
+    // A change that comes while the field is open, as a sync's: Enter writes nothing over it
+    @Test
+    fun inTheEditorANoteChangedMeanwhileIsNotWrittenOver() = runBlocking {
+        openNote("see the site")
+        selectInTheEditor(TextRange(8, 12))
+        pressWithCommand(Key.K)
+        waitForTheLinkField("")
+        app.ui { session.edit(app.bufferId) { value -> TextFieldValue("new " + value.text, TextRange.Zero) } }
+        app.waitForEditorText("new see the site")
+        typeOver("example.com")
+        scene.pressKey(Key.Enter)
+        app.settle()
+        assertEquals("new see the site", app.editorText)
+    }
+
     // ---- THE PANE ----
+
+    // A bare address is a link by itself: its menu edits it and has nothing to take away
+    @Test
+    fun inThePaneABareAddressCanOnlyBeEdited() = runBlocking {
+        openNote("voir https://a.com")
+        app.waitUntil("'voir https://a.com' is drawn in the pane") { paneTexts().any { it.first == "voir https://a.com" } }
+        val bounds = paneTexts().first { it.first == "voir https://a.com" }.second
+        scene.rightClickAt(bounds.right - 6, bounds.center.y)
+        scene.renderFrame()
+        val edit = getString(Res.string.composition_menu_edit_link)
+        val remove = getString(Res.string.composition_menu_remove_link)
+        fun shows(label: String) = scene.allBoundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }.isNotEmpty()
+        app.waitUntil("the menu shows '$edit'") { shows(edit) }
+        assertFalse(shows(remove), "A bare address has no '$remove'")
+    }
 
     // The texts of the pane, under the editor
     private fun paneTexts() = scene.texts.filter { it.second.top >= EDITOR_HEIGHT }
