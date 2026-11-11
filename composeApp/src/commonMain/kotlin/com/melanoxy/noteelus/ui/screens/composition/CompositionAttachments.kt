@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeEmbedPlace
 import kotlinx.coroutines.CancellationException
 
 // The items of a paragraph some of whose lines are made only of embeds, ![légende](nom.ext) (4.14):
@@ -49,18 +50,19 @@ internal suspend fun attachmentItemsOf(
         } else {
             isMadeOfEmbeds = true
             endText()
-            embeds.forEach { embed ->
+            embeds.forEachIndexed { index, embed ->
+                val place = NoteeEmbedPlace(start, end, index)
                 if (isWebAddress(embed.dest)) {
                     // Coil has no network module: a picture on the web is a link to it
                     endGallery()
                     items += CompositionItem.Text(nextKey(), noteeStyledText("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
                 } else {
-                    val file = attachedFile(embed, storage)
+                    val file = attachedFile(embed, storage)?.copy(place = place)
                     val kind = kindOf(embed.dest, isOnTheDevice = file != null)
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
                         items += CompositionItem.Attachment(
-                            nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: attachedFile(embed, path = ""))))
+                            nextKey(), NoteeAttachmentUiState(kind, listOf(file ?: attachedFile(embed, path = "").copy(place = place))))
                     }
                 }
             }

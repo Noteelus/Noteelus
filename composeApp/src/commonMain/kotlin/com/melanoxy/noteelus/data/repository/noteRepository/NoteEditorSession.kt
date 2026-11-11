@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.notee.format.TextAndSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
@@ -41,6 +42,18 @@ data class NoteEditorState(
     val undoHistory: UndoHistory = UndoHistory(), // goes with the text, so an undo stays in its note
 )
 
+// A text of the rendered pane that has the focus, as the toolbar sees it: its buttons act there in
+// place of the editor (docs/design/pane-editable.md, lot 6k)
+interface NoteePaneFocus {
+    val bufferId: Long
+
+    // Formats the text selected there, or the word at its caret, with a toolbar function
+    fun format(function: (TextAndSelection) -> TextAndSelection)
+
+    // Writes the block a toolbar function writes on an empty line, after the block that text is in
+    fun insertAfter(function: (TextAndSelection) -> TextAndSelection)
+}
+
 // The open note. All its text goes through here and it alone writes that text to the database
 class NoteEditorSession(
     private val noteDao: NoteDao,
@@ -63,6 +76,10 @@ class NoteEditorSession(
         )
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
+
+    // The text of the pane that has the focus, null while the editor or nothing has it. Set and read
+    // on the main thread, where the focus and the toolbar's clicks are
+    var paneFocus: NoteePaneFocus? = null
 
     // Only the text changes outside of this lock. Opening a note, saving and deleting each run
     // to the end, one at a time, so a save can never pass a newer one

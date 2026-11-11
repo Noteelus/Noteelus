@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitl
 
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.TextUnit
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.theme.BigTitleTextSize
 import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
@@ -9,6 +10,11 @@ import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
 data class NoteeTitleUiState(
     val title: AnnotatedString,
     val size: NoteeTitleSize,
+    // What typing in it writes, null when it is read-only, as in a note of a newer version
+    val editing: NoteeShownEditing? = null,
+    // How many # it has, 1 to 6, and what its menu's levels write, null when it is read-only
+    val level: Int = 1,
+    val onLevel: ((Int) -> Unit)? = null,
 )
 
 enum class NoteeTitleSize(val textSizeInSp: TextUnit) {

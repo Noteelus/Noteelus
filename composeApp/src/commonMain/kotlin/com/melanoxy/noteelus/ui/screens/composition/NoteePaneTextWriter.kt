@@ -1,0 +1,109 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.notee.NoteeBlock
+import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.noteeChangeOf
+import com.melanoxy.noteelus.notee.noteePaneFormatEditOf
+import com.melanoxy.noteelus.notee.noteePaneTextEditOf
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.parseNoteeInline
+
+// What the titles, items, quotes, callouts, section titles and code bodies of the pane write into
+// the note, each in its own kind of block (lot 6f). Called on the main thread, where the keys are
+internal class NoteePaneTextWriter(private val session: NoteEditorSession) {
+
+    // The notes last read for the kind check: a burst reads the same note before each key
+    private val parsed = ArrayDeque<Pair<String, List<NoteeBlock>>>()
+
+    private fun blocksOf(note: String): List<NoteeBlock> {
+        parsed.firstOrNull { it.first == note }?.let { return it.second }
+        val blocks = parseNoteeBlocks(note)
+        parsed.addFirst(note to blocks)
+        while (parsed.size > 3) parsed.removeLast()
+        return blocks
+    }
+
+    // Writes into the block what replaces from until to of baseShown, the text that base, the block
+    // when the burst began, showed, if the note still holds expected there. Each key of a burst is
+    // written again against base, in the note as it was then, as one change
+    fun write(
+        bufferId: Long,
+        kind: NoteePaneText,
+        expected: NoteePaneBlock?,
+        base: String,
+        baseShown: String,
+        from: Int,
+        to: Int,
+        typed: String,
+        burst: Any,
+        valueOf: (String) -> NoteeShownValue,
+        styled: (String) -> AnnotatedString,
+    ): NoteeShownWritten {
+        if (expected == null) return NoteeShownWritten.Stale
+        val text = kind.linesOf(base)?.textOf(base) ?: return NoteeShownWritten.Stale
+        // A burst begun on another reading of the values: what it saw is not what the note shows
+        if ((if (kind.isPlain) text else parseNoteeInline(text, valueOf).text) != baseShown) return NoteeShownWritten.Stale
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, current ->
+            val baseNote = note.substring(0, expected.start) + base + note.substring(expected.start + current.length)
+            val edit = noteePaneTextEditOf(baseNote, expected.start, base, kind, from, to, typed, valueOf, ::blocksOf)
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@writeIntoBlockOfNote null
+            }
+            val (block, newText) = edit
+            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block), styled(newText))
+            listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
+        }
+        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+    }
+
+    // Writes what a toolbar function makes of the selection of shown, the text the block expected
+    // shows, if the note still holds that block: one step of Annuler (lot 6k). kind is null for a
+    // paragraph, which gives writing its lines before the note is written, as it does for a key
+    fun format(
+        bufferId: Long,
+        kind: NoteePaneText?,
+        expected: NoteePaneBlock,
+        shown: String,
+        selection: TextRange,
+        function: (TextAndSelection) -> TextAndSelection,
+        valueOf: (String) -> NoteeShownValue,
+        styled: (String) -> AnnotatedString,
+        writing: (NoteePaneBlock) -> Unit = {},
+    ): NoteeShownWritten {
+        // Code is typed as it is: a mark there would be text
+        if (kind?.isPlain == true) return NoteeShownWritten.Refused
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.Step) { note, current ->
+            val text = if (kind == null) current else kind.linesOf(current)?.textOf(current)
+            // What the field shows is not what the note shows: it takes the note's text again
+            if (text == null || parseNoteeInline(text, valueOf).text != shown) return@writeIntoBlockOfNote null
+            val edit = noteePaneFormatEditOf(note, expected.start, current, kind, selection, function, valueOf, ::blocksOf)
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@writeIntoBlockOfNote null
+            }
+            val (block, newText) = edit
+            result = NoteeShownWritten.Written(NoteePaneBlock(expected.start, block).also(writing), styled(newText))
+            listOf(noteeChangeOf(current, block).let { NoteeEdit(it.start, it.end, it.text) })
+        }
+        return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+    }
+}
+
+// The text a block of this kind shows in the pane, with its styles and its values, tagged where the
+// caret steps over a value, or null when the block holds no such text
+internal fun noteePaneTextOf(kind: NoteePaneText, block: String, styled: (String) -> AnnotatedString): AnnotatedString? =
+    kind.linesOf(block)?.textOf(block)?.let(styled)
+
+// The rule of a kind of text for one of its keys: given the key, the block as the note holds it now,
+// where the caret is and the text shown. True when it took the key
+internal typealias NoteeShownKeys = (key: NoteeShownKey, block: NoteePaneBlock?, caret: Int, shown: String, wrote: (NoteePaneBlock) -> Unit) -> Boolean

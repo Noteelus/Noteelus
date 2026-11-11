@@ -8,6 +8,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CompactPaneWidth
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 
@@ -15,6 +16,8 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 fun NoteeTitle(
     modifier: Modifier = Modifier,
     uiState: NoteeTitleUiState,
+    // The key of the pane's menu it is in
+    menuKey: String? = null,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val baseStyle = NoteeStyle()
@@ -43,15 +46,15 @@ fun NoteeTitle(
             } ?: candidates.last()
         }
 
-        NoteeInlineText(
-            text = uiState.title,
-            // A long title goes on over several lines, as far apart as its size needs
-            style = baseStyle.copy(
-                fontSize = fontSize,
-                lineHeight = fontSize * 1.2,
-                fontWeight = FontWeight.Bold
-            )
+        // A long title goes on over several lines, as far apart as its size needs
+        val style = baseStyle.copy(
+            fontSize = fontSize,
+            lineHeight = fontSize * 1.2,
+            fontWeight = FontWeight.Bold
         )
+        val editing = uiState.editing
+        if (editing != null) NoteeShownTextField(text = uiState.title, style = style, editing = editing, menuKey = menuKey)
+        else NoteeInlineText(text = uiState.title, style = style)
     }
 
 }

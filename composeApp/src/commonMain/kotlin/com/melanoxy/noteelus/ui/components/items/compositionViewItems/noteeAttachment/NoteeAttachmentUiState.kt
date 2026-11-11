@@ -30,6 +30,9 @@ data class NoteeAttachmentUiState(
     val posterOf: suspend (NoteeAttachedFile, Int) -> VideoPoster? = { _, _ -> null },
     // Stops what plays and shows the video full window, in the system's player
     val onFullWindow: (NoteeAttachedFile) -> Unit = {},
+    // What its menu's Modifier la légende and Supprimer do to one of its files, null when read-only
+    val onEditCaption: ((NoteeAttachedFile) -> Unit)? = null,
+    val onDelete: ((NoteeAttachedFile) -> Unit)? = null,
 )
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
@@ -45,7 +48,13 @@ data class NoteeAttachedFile(
     // The size, alignment, crop and rotation of a picture, the size and alignment of a video. In a
     // gallery, the first picture's size and alignment are the whole gallery's
     val look: NoteePictureLook = NoteePictureLook(),
+    // Where its embed is in the paragraph that holds it, for the menu's writes
+    val place: NoteeEmbedPlace? = null,
 )
+
+// An embed of a paragraph: the line that holds it, from lineStart until lineEnd in the paragraph's
+// text, and its rank among the embeds of that line
+data class NoteeEmbedPlace(val lineStart: Int, val lineEnd: Int, val index: Int)
 
 // The sound loaded in the pane, playing or paused
 data class NoteePlayback(

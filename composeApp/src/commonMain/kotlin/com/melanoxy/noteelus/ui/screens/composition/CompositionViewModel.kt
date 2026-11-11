@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -50,6 +51,30 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NoteeCalloutType
+import com.melanoxy.noteelus.notee.NoteePaneText
+import com.melanoxy.noteelus.notee.isNoteeItemEmpty
+import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
+import com.melanoxy.noteelus.notee.noteeEmbedAltEdit
+import com.melanoxy.noteelus.notee.noteeEmbedRemovedEdit
+import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.notee.noteeItemAddedAfter
+import com.melanoxy.noteelus.notee.noteeItemIndented
+import com.melanoxy.noteelus.notee.noteeItemRemoved
+import com.melanoxy.noteelus.notee.noteeLineEndOf
+import com.melanoxy.noteelus.notee.noteeLineRemoved
+import com.melanoxy.noteelus.notee.noteeListOf
+import com.melanoxy.noteelus.notee.noteeParagraphAfter
+import com.melanoxy.noteelus.notee.noteeParagraphInPlaceOf
+import com.melanoxy.noteelus.notee.noteeTitleLevelEdit
+import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import noteelus.composeapp.generated.resources.composition_attachment_caption_hint
+import noteelus.composeapp.generated.resources.composition_attachment_caption_title
+import noteelus.composeapp.generated.resources.dialog_box_dismiss_button
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
 import com.melanoxy.noteelus.notee.noteeCaptionRange
@@ -99,6 +124,11 @@ import com.melanoxy.noteelus.notee.isNamedAsASetting
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
+import com.melanoxy.noteelus.notee.noteeBlockAt
+import com.melanoxy.noteelus.notee.noteeFormatKeepsTheName
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellToolbar
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
 import com.melanoxy.noteelus.notee.noteeDirectiveAt
 import com.melanoxy.noteelus.notee.noteeFieldValueOf
@@ -285,7 +315,8 @@ class CompositionViewModel(
     )
 
     // An attachment with what its chip or its player does
-    private fun withActions(item: CompositionItem): CompositionItem =
+    // paragraph is the block of the embeds, null when they are read-only
+    private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?): CompositionItem =
         if (item !is CompositionItem.Attachment) item else item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
@@ -296,11 +327,17 @@ class CompositionViewModel(
                 onPlayOrPause = attachments::playOrPause,
                 posterOf = attachments::posterOf,
                 onFullWindow = attachments::openFullWindow,
+                onEditCaption = paragraph?.let { block -> { file -> openCaptionDialog(bufferId, block, file) } },
+                onDelete = paragraph?.let { block -> { file -> writeEmbedRemoved(bufferId, block, file) } },
             )
         )
 
     // Colours the code blocks, off the main thread: the editor keeps its own parser for itself
     private val codeParser by lazy { PrettifyParser() }
+
+    // Colours a code block typed in in the pane, on the main thread, while a parse of the note may
+    // be colouring with the other one
+    private val keyCodeParser by lazy { PrettifyParser() }
 
     private val windowControlButtonListInitial = listOf(
 
@@ -637,6 +674,11 @@ class CompositionViewModel(
                 editing = paragraphEditing(bufferId, pinnedText.key, NoteePaneBlock(emptiedAt!!, ""), shown, colors),
             )
         }
+        // A text of a block typed in in the pane, with its styles and the values it shows
+        fun editable(source: String) = noteeEditableText(source, shown::of, colors)
+        fun editing(key: String, kind: NoteePaneText, lines: NoteePaneBlock, onKey: NoteeShownKeys? = null) =
+            if (isTooNew || kind.linesOf(lines.text) == null) null
+            else paneTextEditing(bufferId, key, kind, lines, shown, ::editable, onKey)
         // The :::details sections read so far
         var sectionRank = 0
 
@@ -678,30 +720,61 @@ class CompositionViewModel(
                 } catch (e: Exception) {
                     null
                 }
-                if (parts != null) return@flatMap parts.map { part -> starts?.put(part.key, source); withActions(part) }
+                val lines = noteePaneBlockOf(text, block.start, block.start + raw.length)
+                if (parts != null) return@flatMap parts.map { part ->
+                    starts?.put(part.key, source)
+                    withActions(part, bufferId, lines.takeIf { !isTooNew })
+                }
             }
 
             listOfNotNull(compositionItemOrError(key = key, raw = raw) {
 
                 when (block) {
 
-                    is NoteeBlock.Title -> CompositionItem.Title(
-                        key = key, uiState = NoteeTitleUiState(
-                            title = styled(block.text),
-                            // #### and more take the smallest size there is
-                            size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() }
+                    is NoteeBlock.Title -> {
+                        val lines = noteePaneBlockOf(text, block.start, block.end)
+                        val editing = editing(key, NoteePaneText.Title, lines, onKey = titleKeys(bufferId))
+                        CompositionItem.Title(
+                            key = key, uiState = NoteeTitleUiState(
+                                title = if (editing != null) noteePaneTextOf(NoteePaneText.Title, lines.text, ::editable)!! else styled(block.text),
+                                // #### and more take the smallest size there is
+                                size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() },
+                                editing = editing,
+                                level = block.level,
+                                onLevel = if (editing == null) null else { level -> writeTitleLevel(bufferId, lines, level) },
+                            )
                         )
+                    }
+
+                    is NoteeBlock.Divider -> CompositionItem.Divider(
+                        key = key,
+                        onDelete = if (isTooNew) null else ({ writeLineRemoved(bufferId, noteePaneBlockOf(text, block.start, block.end)) }),
                     )
 
-                    is NoteeBlock.Divider -> CompositionItem.Divider(key = key)
-
                     // A quote whose first line is [!tip] is a callout
-                    is NoteeBlock.Quote -> readNoteeCallout(block.text)?.let { callout ->
-                        CompositionItem.Callout(
-                            key = key, type = callout.type, title = callout.title?.let(::styled),
-                            text = styled(callout.text)
-                        )
-                    } ?: CompositionItem.Quote(key = key, quote = styled(block.text))
+                    is NoteeBlock.Quote -> {
+                        val lines = noteePaneBlockOf(text, block.start, block.end)
+                        readNoteeCallout(block.text)?.let { callout ->
+                            val titleEditing = editing("$key#title", NoteePaneText.CalloutTitle, lines, onKey = calloutTitleKeys(bufferId, "$key#body"))
+                            val textEditing = editing("$key#body", NoteePaneText.CalloutBody, lines, onKey = quoteKeys(bufferId, NoteePaneText.CalloutBody))
+                            CompositionItem.Callout(
+                                key = key, type = callout.type,
+                                title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.CalloutTitle, lines.text, ::editable)?.takeIf { it.isNotEmpty() }
+                                else callout.title?.let(::styled),
+                                text = if (textEditing != null) noteePaneTextOf(NoteePaneText.CalloutBody, lines.text, ::editable)!! else styled(callout.text),
+                                titleEditing = titleEditing,
+                                textEditing = textEditing,
+                                onType = if (titleEditing == null) null else { type -> writeCalloutType(bufferId, lines, type) },
+                            )
+                        } ?: run {
+                            val editing = editing(key, NoteePaneText.Quote, lines, onKey = quoteKeys(bufferId, NoteePaneText.Quote))
+                            CompositionItem.Quote(
+                                key = key,
+                                quote = if (editing != null) noteePaneTextOf(NoteePaneText.Quote, lines.text, ::editable)!! else styled(block.text),
+                                editing = editing,
+                            )
+                        }
+                    }
 
                     is NoteeBlock.Directive -> directiveItemOf(
                         bufferId = bufferId, key = key, directive = block, raw = raw, block = noteePaneBlockOf(text, block.start, block.end),
@@ -723,10 +796,23 @@ class CompositionViewModel(
                                 }
                             )
                         )
-                    } ?: CompositionItem.Code(
-                        key = key, language = block.language, code = coloredCode(block.language, block.code, colors),
-                        hint = Res.string.composition_hint_unknown_component.takeIf { isUnknownNoteeComponent(block.language) }
-                    )
+                    } ?: run {
+                        // A component of a newer version stays as it is: it may mean more than its text
+                        val isUnknown = isUnknownNoteeComponent(block.language)
+                        val lines = noteePaneBlockOf(text, block.start, block.end)
+                        val colored = { code: String -> coloredCode(block.language, code, colors) }
+                        val editing = if (isTooNew || isUnknown || NoteePaneText.Code.linesOf(lines.text) == null) null
+                        else paneTextEditing(
+                            bufferId, key, NoteePaneText.Code, lines, shown,
+                            styled = { code -> coloredCode(block.language, code, colors, keyCodeParser) }, tabText = "    ",
+                        )
+                        CompositionItem.Code(
+                            key = key, language = block.language,
+                            code = colored(if (editing != null) NoteePaneText.Code.linesOf(lines.text)!!.textOf(lines.text) else block.code),
+                            hint = Res.string.composition_hint_unknown_component.takeIf { isUnknown },
+                            editing = editing,
+                        )
+                    }
 
                     is NoteeBlock.UnclosedFence -> CompositionItem.Error(
                         key = key, raw = raw, reason = Res.string.composition_error_unclosed_fence
@@ -736,9 +822,14 @@ class CompositionViewModel(
                     // when its opener says {open}. Any other container is of a newer version
                     is NoteeBlock.Container -> if (block.name.substringBefore('-') in NOTEE_CONTAINER_DIRECTIVES) {
                         val section = "$note:${sectionRank++}"
+                        // Its title is on its opener's line, and Enter there writes nothing
+                        val opener = noteePaneBlockOf(text, block.start, block.start)
+                        val titleEditing = editing(key, NoteePaneText.DetailsLabel, opener, onKey = { shownKey, _, _, _, _ -> shownKey == NoteeShownKey.Enter })
                         CompositionItem.Details(
                             key = key,
-                            title = block.label?.takeIf { it.isNotBlank() }?.let(::styled),
+                            title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.DetailsLabel, opener.text, ::editable)?.takeIf { it.isNotEmpty() }
+                            else block.label?.takeIf { it.isNotBlank() }?.let(::styled),
+                            titleEditing = titleEditing,
                             isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
                             onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                             items = itemsOf(block.blocks, group = key)
@@ -751,22 +842,31 @@ class CompositionViewModel(
                         key = key, raw = raw, reason = containerProblemTextOf(block.problem), reasonArgs = listOf(block.mark)
                     )
 
-                    is NoteeBlock.ItemList -> CompositionItem.ItemList(
-                        key = key, uiState = NoteeListUiState(
-                            items = block.items.map { item ->
-                                val lines = noteePaneBlockOf(text, item.start, item.end)
-                                NoteeListItemUiState(
-                                    level = item.level,
-                                    number = item.number,
-                                    isChecked = item.isChecked.takeIf { item.box != null },
-                                    text = styled(item.text),
-                                    onCheckedChange = { isChecked ->
-                                        item.box?.let { box -> writeTaskBox(bufferId, lines, box - item.start, isChecked) }
-                                    }
-                                )
-                            }
+                    is NoteeBlock.ItemList -> {
+                        // Each item writes into the whole list, which its keys may make longer or shorter
+                        val list = noteePaneBlockOf(text, block.start, block.end)
+                        CompositionItem.ItemList(
+                            key = key, uiState = NoteeListUiState(
+                                items = block.items.mapIndexed { index, item ->
+                                    val lines = noteePaneBlockOf(text, item.start, item.end)
+                                    val kind = NoteePaneText.ListItem(index)
+                                    val editing = editing("$key#$index", kind, list, onKey = itemKeys(bufferId, key, index))
+                                    NoteeListItemUiState(
+                                        level = item.level,
+                                        number = item.number,
+                                        isChecked = item.isChecked.takeIf { item.box != null },
+                                        text = if (editing != null) noteePaneTextOf(kind, list.text, ::editable)!! else styled(item.text),
+                                        onCheckedChange = { isChecked ->
+                                            item.box?.let { box -> writeTaskBox(bufferId, lines, box - item.start, isChecked) }
+                                        },
+                                        editing = editing,
+                                        onIndent = if (editing == null) null else { isDeeper -> writeItemIndent(bufferId, list, index, isDeeper) },
+                                        menuKey = "$key item $index",
+                                    )
+                                }
+                            )
                         )
-                    )
+                    }
 
                     is NoteeBlock.Paragraph -> if (isTooNew) CompositionItem.Text(key = key, text = styled(raw)) else CompositionItem.Text(
                         key = key,
@@ -782,6 +882,16 @@ class CompositionViewModel(
                                     writeCell(bufferId, key, lines, block, row, column, expected, typed)
                                 },
                                 onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
+                                toolbar = if (isTooNew) null else NoteeCellToolbar(
+                                    bufferId = bufferId,
+                                    // A header or the Table: line keeps the name formulas read it by
+                                    onFormat = { row, column, expected, typed ->
+                                        if (!noteeFormatKeepsTheName(row, expected, typed)) NoteeCellWritten.Refused
+                                        else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
+                                    },
+                                    insertAfter = { function -> insertAfterPart(bufferId, block.start, function) },
+                                    onFocus = ::onToolbarFocus,
+                                ),
                                 menuKey = key,
                                 headerSources = block.columns.map { it.header.text },
                                 captionSource = noteeCaptionText(lines.text),
@@ -886,11 +996,11 @@ class CompositionViewModel(
 
     // A ``` block coloured by the prettify language its fence names, plain when it names none
     // prettify knows
-    private fun coloredCode(language: String, code: String, colors: NoteeColors): AnnotatedString {
+    private fun coloredCode(language: String, code: String, colors: NoteeColors, parser: PrettifyParser = codeParser): AnnotatedString {
         val name = language.lowercase().let { prettifyNameOf[it] ?: it }
-        if (!codeParser.knowsLanguage(name)) return AnnotatedString(code)
+        if (!parser.knowsLanguage(name)) return AnnotatedString(code)
         return parseCodeAsAnnotatedString(
-            parser = codeParser, theme = codeThemeOf(colors), lang = name, code = code
+            parser = parser, theme = codeThemeOf(colors), lang = name, code = code
         )
     }
 
@@ -1196,6 +1306,7 @@ class CompositionViewModel(
     // keeps its key. The header is row -1 and the Table: line row -2
     private fun writeCell(
         bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
+        kind: EditKind = EditKind.FieldKeys,
     ): NoteeCellWritten {
         val isCaption = row == NOTEE_CAPTION_ROW
         val cell = if (row == NOTEE_HEADER_ROW) table.columns.getOrNull(column)?.header else table.rows.getOrNull(row)?.cells?.getOrNull(column)
@@ -1203,7 +1314,7 @@ class CompositionViewModel(
         if (owned == null) return NoteeCellWritten.Stale
         // Stale unless the change runs on the block as seen: it may not run at all
         var result: NoteeCellWritten = NoteeCellWritten.Stale
-        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, EditKind.FieldKeys) { lines ->
+        val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, kind) { lines ->
             val now = if (isCaption) noteeCaptionText(lines) else noteeCellText(lines, row, column)
             if (now != expected.trimNoteeSpaces()) {
                 result = NoteeCellWritten.Stale
@@ -1332,8 +1443,22 @@ class CompositionViewModel(
             },
             onUndo = { noteEditorSession.undo(bufferId) },
             onRedo = { noteEditorSession.redo(bufferId) },
+            focus = focusOf(key),
+            toolbar = NoteeShownToolbar(
+                bufferId = bufferId,
+                format = { expected, shownText, selection, function ->
+                    paneTextWriter.format(
+                        bufferId, kind = null, expected, shownText, selection, function, shown::of,
+                        styled = { source -> noteeEditableText(source, shown::of, colors) },
+                        writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                    )
+                },
+                insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+                onFocus = ::onToolbarFocus,
+            ),
             onFocusChange = { hasFocus, lines ->
                 if (hasFocus) {
+                    if (pendingFocus?.key == key) pendingFocus = null
                     if (lines != null) pinnedParagraph = PinnedParagraph(key, lines.start, lines.text)
                 } else if (pinnedParagraph?.key == key) {
                     pinnedParagraph = null
@@ -1356,6 +1481,265 @@ class CompositionViewModel(
             }),
             isNew = true,
         )
+    }
+
+    // ---- TITLES, ITEMS, QUOTES, CALLOUTS, SECTION TITLES AND CODE (lot 6f) ----
+
+    private val paneTextWriter = NoteePaneTextWriter(noteEditorSession)
+
+    // The text of the pane that takes the focus once it is built, as the item Enter opened. The same
+    // request stays until that text has the focus, so that a parse in between moves no caret
+    private class PendingFocus(val key: String, val request: NoteeFocusRequest)
+
+    @Volatile
+    private var pendingFocus: PendingFocus? = null
+
+    private fun focusOf(key: String): NoteeFocusRequest? = pendingFocus?.takeIf { it.key == key }?.request
+
+    // What a text of one of these blocks writes, its own keys and the focus asked for it
+    private fun paneTextEditing(
+        bufferId: Long, key: String, kind: NoteePaneText, block: NoteePaneBlock, shown: NoteeShownValues,
+        styled: (String) -> AnnotatedString, onKey: NoteeShownKeys? = null, tabText: String? = null,
+    ) = NoteeShownEditing(
+        block = block,
+        write = { expected, base, baseShown, from, to, typed, burst ->
+            paneTextWriter.write(bufferId, kind, expected, base, baseShown, from, to, typed, burst, shown::of, styled)
+        },
+        isInNote = { lines ->
+            val state = noteEditorSession.editorStateFlow.value
+            state.bufferId == bufferId && currentBlockOf(state.textFieldValue.text, lines, owned = null) != null
+        },
+        onUndo = { noteEditorSession.undo(bufferId) },
+        onRedo = { noteEditorSession.redo(bufferId) },
+        onFocusChange = { hasFocus, _ -> if (hasFocus && pendingFocus?.key == key) pendingFocus = null },
+        onKey = onKey,
+        tabText = tabText,
+        focus = focusOf(key),
+        focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
+        toolbar = NoteeShownToolbar(
+            bufferId = bufferId,
+            format = { expected, shownText, selection, function ->
+                paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled)
+            },
+            insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+            onFocus = ::onToolbarFocus,
+        ),
+    )
+
+    // ---- THE TOOLBAR IN THE PANE (lot 6k) ----
+
+    // While a text of the pane has the focus, the toolbar acts on it. A text that lost the focus
+    // clears only its own, since the next one can take it first
+    private fun onToolbarFocus(focus: NoteePaneFocus, hasFocus: Boolean) {
+        if (hasFocus) noteEditorSession.paneFocus = focus
+        else if (noteEditorSession.paneFocus === focus) noteEditorSession.paneFocus = null
+    }
+
+    // A block button of the toolbar with the focus in the pane: what it writes on an empty line goes
+    // after the block that has the focus, with the blank lines around it, as the pane's + does
+    private fun insertAfterBlock(bufferId: Long, block: NoteePaneBlock?, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId) return
+        when {
+            // The paragraph below the last block, not written yet: after the last part of the note
+            block == null -> {
+                val last = parseNoteeBlocks(text).lastOrNull { it !is NoteeBlock.Blank }
+                if (last != null) insertAfterPart(bufferId, last.start, write) else writeOnAnEmptyLine(bufferId, text, text.length, write)
+            }
+            // A paragraph a key opened is an empty line of the note: the block goes on it, as the
+            // toolbar writes on an empty line of the editor
+            block.text.isEmpty() -> writeOnAnEmptyLine(bufferId, text, block.start, write)
+            currentBlockOf(text, block, owned = null) != null -> insertAfterPart(bufferId, block.start, write)
+        }
+    }
+
+    // What a toolbar function writes with the caret on the empty line at at, as one step of Annuler,
+    // if the note is still text and that line is still empty
+    private fun writeOnAnEmptyLine(bufferId: Long, text: String, at: Int, write: (TextAndSelection) -> TextAndSelection) {
+        if (at > text.length || !isNoteeLineStart(text, at) || !isNoteeLineEnd(text, at)) return
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value else write(TextAndSelection(text, TextRange(at))).let { TextFieldValue(it.text, it.selection) }
+        }
+    }
+
+    // The same after the part that starts there, the outermost one: a list for one of its items, a
+    // section for its title. A table's cells write ahead of the parse, so only its start is known
+    private fun insertAfterPart(bufferId: Long, start: Int, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId) return
+        val part = noteeBlockAt(parseNoteeBlocks(text), start) ?: return
+        noteEditorSession.writePaneInsert(PanePlace(bufferId, text, part.start until part.end), write)
+    }
+
+    // Writes one change of the note made from a block as the pane saw it, as one step of Annuler.
+    // change gets the note and the block as it holds it, and gives the edit in the note's offsets, or
+    // null. Nothing is written when the note no longer holds that block there, or is too new
+    private fun writeAtBlock(bufferId: Long, block: NoteePaneBlock, change: (note: String, current: String) -> NoteeEdit?) {
+        noteEditorSession.edit(bufferId) { value ->
+            val current = currentBlockOf(value.text, block, owned = null)
+            val edit = current?.let { change(value.text, it) }
+            if (edit == null) value else value.replaceKeepingSelection(edit.start, edit.end, edit.text)
+        }
+    }
+
+    // An empty paragraph opened by a key at an empty line of the note: it keeps a key of its own, and
+    // takes the focus once the pane reads the note
+    private fun openParagraph(bufferId: Long, key: String, at: Int) {
+        pinnedParagraph = PinnedParagraph(key, at, "")
+        pendingFocus = PendingFocus(key, NoteeFocusRequest(0))
+    }
+
+    private fun newParagraphKey(bufferId: Long) = "$bufferId:paragraph-new:${newParagraphs++}"
+
+    // Enter in a title ends it: a new paragraph under it, a blank line between them
+    private fun titleKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+        if (key != NoteeShownKey.Enter) return@keys false
+        if (block == null) return@keys true
+        val paragraph = newParagraphKey(bufferId)
+        writeAtBlock(bufferId, block) { note, current ->
+            val (edit, at) = noteeParagraphAfter(note, block.start + current.length)
+            openParagraph(bufferId, paragraph, at)
+            edit
+        }
+        true
+    }
+
+    // Enter on an empty last line of a quote, or of a callout's lines, takes the line out and ends the
+    // quote with a new paragraph. Any other Enter writes a new > line, as typed text does
+    private fun quoteKeys(bufferId: Long, kind: NoteePaneText): NoteeShownKeys = keys@{ key, block, caret, shown, _ ->
+        val isOnAnEmptyLastLine = caret == shown.length && (shown.isEmpty() || shown.last() == '\n' || shown.last() == '\r')
+        if (key != NoteeShownKey.Enter || block == null || !isOnAnEmptyLastLine) return@keys false
+        val paragraph = newParagraphKey(bufferId)
+        writeAtBlock(bufferId, block) { note, current ->
+            val last = kind.linesOf(current)?.ranges?.last() ?: return@writeAtBlock null
+            var lineStart = last.start
+            while (lineStart > 0 && current[lineStart - 1] != '\n' && current[lineStart - 1] != '\r') lineStart--
+            val (edit, at) = noteeParagraphInPlaceOf(note, block.start + lineStart, block.start + current.length)
+            openParagraph(bufferId, paragraph, at)
+            edit
+        }
+        true
+    }
+
+    // Enter in a callout's title opens a new first line of its text, which takes the focus
+    private fun calloutTitleKeys(bufferId: Long, bodyKey: String): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+        if (key != NoteeShownKey.Enter) return@keys false
+        if (block == null) return@keys true
+        writeAtBlock(bufferId, block) { note, current ->
+            var lineEnd = 0
+            while (!isNoteeLineEnd(current, lineEnd)) lineEnd++
+            pendingFocus = PendingFocus(bodyKey, NoteeFocusRequest(0))
+            NoteeEdit(block.start + lineEnd, block.start + lineEnd, noteeLineEndOf(note) + "> ")
+        }
+        true
+    }
+
+    // The keys of the item at index of a list: Enter writes a new item under it, or on an empty item
+    // ends the list; Backspace at the start of an empty item takes its line out; Tab and Shift+Tab
+    // indent it. The focus goes to the new item, the one above, or the paragraph that ends the list
+    private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, _, _, wrote ->
+        if (block == null) return@keys key != NoteeShownKey.BackspaceAtStart
+        val isEmpty = isNoteeItemEmpty(block.text, index)
+        when (key) {
+            // The item keeps the focus, and its field the list as written
+            NoteeShownKey.Tab, NoteeShownKey.ShiftTab -> writeItemIndent(bufferId, block, index, isDeeper = key == NoteeShownKey.Tab)
+                ?.let { written -> wrote(NoteePaneBlock(block.start, written)) }
+            NoteeShownKey.Enter -> if (isEmpty) endListAt(bufferId, block, index) else writeAtBlock(bufferId, block) { note, current ->
+                val (edit, _) = noteeItemAddedAfter(current, index, noteeLineEndOf(note)) ?: return@writeAtBlock null
+                pendingFocus = PendingFocus("$listKey#${index + 1}", NoteeFocusRequest(0))
+                NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
+            }
+            NoteeShownKey.BackspaceAtStart -> when {
+                !isEmpty -> return@keys false
+                index == 0 -> endListAt(bufferId, block, index)
+                else -> writeAtBlock(bufferId, block) { _, current ->
+                    val edit = noteeItemRemoved(current, index) ?: return@writeAtBlock null
+                    pendingFocus = PendingFocus("$listKey#${index - 1}", NoteeFocusRequest(Int.MAX_VALUE))
+                    NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
+                }
+            }
+        }
+        true
+    }
+
+    // The empty item at index becomes an empty paragraph, which ends the list there
+    private fun endListAt(bufferId: Long, block: NoteePaneBlock, index: Int) {
+        val paragraph = newParagraphKey(bufferId)
+        writeAtBlock(bufferId, block) { note, current ->
+            val item = noteeListOf(current)?.items?.getOrNull(index) ?: return@writeAtBlock null
+            val end = NoteePaneText.ListItem(index).linesOf(current)?.ranges?.last()?.end ?: return@writeAtBlock null
+            val (edit, at) = noteeParagraphInPlaceOf(note, block.start + item.start, block.start + end)
+            openParagraph(bufferId, paragraph, at)
+            edit
+        }
+    }
+
+    private fun writeItemIndent(bufferId: Long, list: NoteePaneBlock, index: Int, isDeeper: Boolean): String? =
+        noteEditorSession.writeIntoBlock(bufferId, list) { current -> noteeItemIndented(current, index, isDeeper)?.let(::listOf) }
+
+    // The title's menu: its level rewrites only its # run
+    private fun writeTitleLevel(bufferId: Long, line: NoteePaneBlock, level: Int) {
+        noteEditorSession.writeIntoBlock(bufferId, line) { current -> noteeTitleLevelEdit(current, level)?.let(::listOf) }
+    }
+
+    // The callout's menu: its type rewrites only the word of its marker
+    private fun writeCalloutType(bufferId: Long, quote: NoteePaneBlock, type: NoteeCalloutType) {
+        noteEditorSession.writeIntoBlock(bufferId, quote) { current -> noteeCalloutTypeEdit(current, type)?.let(::listOf) }
+    }
+
+    // Supprimer of a divider: its line goes, one blank line staying between the blocks around it
+    private fun writeLineRemoved(bufferId: Long, line: NoteePaneBlock) {
+        writeAtBlock(bufferId, line) { note, current -> noteeLineRemoved(note, line.start, line.start + current.length) }
+    }
+
+    // Supprimer of an attachment: its embed goes, and its line when it is alone on it. Inside a
+    // paragraph the line goes with its line end, so that the text around it stays one paragraph.
+    // The stored file stays on the device
+    private fun writeEmbedRemoved(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile) {
+        val place = file.place ?: return
+        writeAtBlock(bufferId, paragraph) { note, current ->
+            if (place.lineEnd > current.length) return@writeAtBlock null
+            val line = current.substring(place.lineStart, place.lineEnd)
+            if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeAtBlock null
+            val start = paragraph.start + place.lineStart
+            val end = paragraph.start + place.lineEnd
+            noteeEmbedRemovedEdit(line, place.index)?.let { NoteeEdit(start + it.start, start + it.end, it.text) } ?: when {
+                place.lineStart > 0 && place.lineEnd < current.length ->
+                    NoteeEdit(start, end + if (note.startsWith("\r\n", end)) 2 else 1, "")
+                else -> noteeLineRemoved(note, start, end)
+            }
+        }
+    }
+
+    // Modifier la légende: a dialog with the caption as it is, which rewrites the alt text only
+    private fun openCaptionDialog(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile) {
+        val caption = MutableStateFlow(file.alt)
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Pencil,
+                dialogTitleResourceId = Res.string.composition_attachment_caption_title,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                onConfirmation = { writeEmbedCaption(bufferId, paragraph, file, caption.value) },
+                additionalContent = {
+                    NoteeOutlinedTextField(
+                        textFieldValueMutableStateFlow = caption,
+                        labelResourceId = Res.string.composition_attachment_caption_hint,
+                    )
+                },
+            )
+        )
+    }
+
+    internal fun writeEmbedCaption(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, caption: String) {
+        val place = file.place ?: return
+        noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
+            if (place.lineEnd > current.length) return@writeIntoBlock null
+            val line = current.substring(place.lineStart, place.lineEnd)
+            if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
+            noteeEmbedAltEdit(line, place.index, caption)?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
+        }
     }
 
     override fun onCleared() {
