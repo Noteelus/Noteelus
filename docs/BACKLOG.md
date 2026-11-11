@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 10 November 2026, late evening. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 11 November 2026, early morning. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.
@@ -30,7 +30,10 @@ Last updated: 10 November 2026, late evening. This file is the one place that sa
 
 ## In progress
 
-Nothing is being built. Batch 3 is next.
+Started on 11 November, both building at the same time:
+
+- **Batch 3:** editable pane lots 6a, 6b, 6c and the text map of 6e (no UI yet); the installers (see « Installers » below).
+- **Batch 4:** a PDF with real text, and Google Drive sync part 1.
 
 ## To do next
 
@@ -38,10 +41,10 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane, first lots. | runs the Windows installer on his PC and says what happens |
-| 4 | Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download. | signs in to Google once on the Mac and once on the phone |
-| 5 | Editable pane, the remaining lots. Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
-| 6 | Drive sync, part 2: conflicts, the Drive section of Réglages, sync on both devices together. | tries a note on both devices |
+| 3 | A first Windows installer and a first Mac installer, unsigned, with a release script. Editable pane: lots 6a, 6b, 6c and the text map of 6e. | runs the Windows installer on his PC and says what happens |
+| 4 | A PDF with real text. Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download, a conflict set aside and asked about. | signs in to Google once on the Mac and once on the phone |
+| 5 | Editable pane, the remaining lots (6d, 6e paragraphs, 6f). Links between notes (`::note`, then `$annuel.epargne`). | tries them and says what to change |
+| 6 | Drive sync, part 2: the merge screen of a conflict, attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 7 | Installers again with everything in, on the Mac, Android and Windows. | installs them |
 | 8 | A pass on the real Pixel 6a and the small findings below. | nothing |
 
@@ -56,9 +59,30 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **Drive on the phone uses the existing debug key** and its Google client this week. A release key is for publishing to others, later.
 - **`main` is pushed to GitHub after each batch** that is merged and tested. Never a force push.
 
+## Decisions of the owner, 11 November
+
+- **Batches follow each other without asking.** The next batch starts as soon as the one before is launched or merged; only what needs his hands waits for him.
+- **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
+- **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
+- **Installers** (his choice of 3 November, applied on 11 November): a `.pkg` on the Mac and an NSIS installer on Windows. No `.dmg`, no `.msi`.
+
+## Installers
+
+- `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
+- **Mac:** `Noteelus-<version>-mac.pkg`, unsigned. At the first opening the Mac refuses a double click: right-click the file, Ouvrir, or allow it in Réglages Système > Confidentialité et sécurité.
+- **Windows:** `Noteelus-<version>-windows.exe`, made by NSIS from `tools/installer/noteelus.nsi`. It asks nothing, installs for the current user without an administrator password, adds the start menu and desktop shortcuts, then starts Noteelus. The uninstaller never removes the notes (`%APPDATA%\Noteelus`).
+- **The Windows installer is built on GitHub** (`.github/workflows/windows-installer.yml`), because the app folder with `Noteelus.exe` can only be made on Windows. The run then installs it silently, starts the app for 25 seconds and uninstalls it; its log lines starting with `SMOKE:` say what it saw. The repo is private: each run uses about 30 of the 2,000 free minutes a month.
+- The Mac's `makensis` only works with `LC_ALL=en_US.UTF-8`. Packaging needs a JDK 21 that is not Homebrew's (Corretto 21 is used).
+
+## Google Drive, what is already set up
+
+- The Google Cloud project, its consent screen (in production, `drive.file` only) and the three clients were made on 4 November: `docs/design/google-oauth-ids.md`. The research is `docs/design/drive-recherche.md`.
+- **The Desktop client's secret is never in git.** It is read at build time from `local.properties` (`google.desktop.clientSecret=`) or from the environment. The Windows build on GitHub will need it as a repository secret, which only the owner can set.
+- **Not known until the owner signs in on two devices:** whether the phone sees the files the Mac created (two clients of the same project, `drive.file`).
+
 ## Downloads
 
-None yet.
+- 11 November: `makensis` 3.12 to 3.13, with Homebrew (`brew upgrade makensis`).
 
 ## Never checked on a device
 
@@ -76,7 +100,7 @@ None yet.
 ## Known problems
 
 - **One timing test can fail when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length, and failed once (4.66 against a limit of 4.5) while Android and iOS were building beside the suite. It passes alone. Run the suite on its own, not together with the other builds.
-- **The PDF has no selectable text.** Each page is an image. A text layer was left out because it could not be made sure to select the right letters.
+- **The PDF has no selectable text.** Each page is an image. Batch 4 replaces it by a PDF with real text.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 - **A link to another note shows an error chip** (`$annuel` is unknown) until `::note` is built.
@@ -135,7 +159,6 @@ Change any of them by saying so.
 
 - A copied note is titled « <titre> (copie) ».
 - Copier and Couper in the explorer are remembered by the app only, not by the system clipboard, and a cut item is drawn faded.
-- When the same note changed on two devices before a sync, Drive sync keeps both: the other device's version becomes a second note, so nothing is ever lost.
 - **Folders hold notes only, not other folders** (the database has no parent folder). So a copied folder becomes a new top-level folder with a copy of its notes, and cutting a folder moves nothing. Nested folders would change the database and the Drive layout: say so if you want them.
 - A cut note can be pasted once, a copied one several times. Coller does not open the pasted note.
 - In a narrow pane the title shrinks only as far as needed to fit on two lines (steps of 1, 0.75 and 0.6), never below 16 sp.
@@ -146,3 +169,6 @@ Change any of them by saying so.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
 - The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
+- The Windows installer is built on GitHub's Windows machine and not cross-built on the Mac as the design of 3 November planned: there it can be installed and started before the owner tries it.
+- The installers bundle the whole Java runtime (about 115 MB), so that no feature fails later for a missing module.
+- The Windows installer shows no page and asks no question; it starts the app when it is done.
