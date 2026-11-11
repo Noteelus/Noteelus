@@ -274,6 +274,52 @@ class NoteeMenuLookTest {
         }
     }
 
+    // The pointer rests on « Aligner », goes into its sub-menu and clicks « Centre »: chosen, all closed
+    @Test
+    fun anEntryOfASubMenuThePointerOpenedIsChosenByAClick() {
+        val scene = menuScene(ThemeMode.Light)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val centre = scene.boundsOf(isText("Centre"))!!
+            scene.hoverAt(centre.center.x, centre.center.y)
+            scene.clickAt(centre.center.x, centre.center.y)
+            waitFor("Centre is chosen") { scene.renderFrame(); chosen == listOf("Centre") }
+            assertEquals(1, dismissed, "the menu closed")
+        } finally {
+            scene.close()
+        }
+    }
+
+    // A click on « Aligner » while the pointer has opened its sub-menu keeps it open: the keys go into it
+    @Test
+    fun aClickOnTheEntryOfASubMenuThePointerOpenedKeepsItOpen() {
+        val scene = menuScene(ThemeMode.Light)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+            scene.clickAt(aligner.center.x, aligner.center.y)
+            repeat(5) { scene.renderFrame(); scene.clockMillis += 500; Thread.sleep(50) }
+            assertTrue(scene.boundsOf(isText("Centre")) != null, "the sub-menu is still open")
+            scene.clickOn(isText("Centre"))
+            waitFor("Centre is chosen") { scene.renderFrame(); chosen == listOf("Centre") }
+        } finally {
+            scene.close()
+        }
+    }
+
     // Outside the pane, as in the editor, Compose's own text menu is the app's menu, in its language
     @Test
     fun aRightClickInATextFieldOpensTheAppsMenu() = runBlocking {

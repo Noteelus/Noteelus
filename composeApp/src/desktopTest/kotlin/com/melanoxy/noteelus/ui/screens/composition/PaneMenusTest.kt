@@ -195,14 +195,14 @@ class PaneMenusTest {
         // under the pointer (docs/design/menus.md): its thin strokes are smoothed, so the warm hue
         // is looked for rather than the exact colour. The menu fades in, so the clock moves while
         // it waits
-        scene.clockMillis += 5_000
-        scene.renderFrame()
-        val entry = scene.popupTexts.first { it.first == editInEditor }.second
-        scene.hoverAt(entry.center.x, entry.center.y)
+        // The fade starts at the first frame that meets the popup: let it, then move past its end
+        repeat(3) { scene.renderFrame(); scene.clockMillis += 2_000 }
         app.waitUntil("Modifier dans l'éditeur has its pencil in the accent") {
             scene.clockMillis += 500
             scene.renderFrame()
             val label = scene.popupTexts.first { it.first == editInEditor }.second
+            scene.hoverAt(label.center.x, label.center.y)
+            scene.renderFrame()
             (label.left.toInt() - 40 until label.left.toInt()).any { x ->
                 (label.top.toInt() - 4 until label.bottom.toInt() + 4).any { y ->
                     scene.colorAt(x, y).let { it.red - it.blue > 0.25f }
