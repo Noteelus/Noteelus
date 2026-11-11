@@ -19,7 +19,7 @@ import com.melanoxy.noteelus.data.services.IntentFileOpener
 import com.melanoxy.noteelus.data.services.MediaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
-import com.melanoxy.noteelus.data.services.OutsideVideoPlayer
+import com.melanoxy.noteelus.data.services.MediaVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
@@ -36,7 +36,7 @@ actual fun platformModule(
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
     single<FileOpener> { IntentFileOpener() }
     single<SoundPlayer> { MediaSoundPlayer() }
-    single<VideoPlayer> { OutsideVideoPlayer }
+    single<VideoPlayer> { MediaVideoPlayer() }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
 }
