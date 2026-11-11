@@ -448,7 +448,7 @@
     <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
     <string name="settings_export_action">Exporter…</string>
     <string name="settings_demo_notes">Notes de démonstration</string>
-    <string name="settings_demo_notes_detail">Un voyage, une recette, un budget, un projet : des notes qui montrent tout ce que l'app sait faire</string>
+    <string name="settings_demo_notes_detail">Un voyage, une recette, un budget, un projet : tout ce que l'app sait faire</string>
     <string name="settings_demo_notes_action">Créer</string>
     <string name="snackbar_demo_notes_created">%1$d notes de démonstration créées : commencez par « Bienvenue »</string>
     <string name="snackbar_demo_notes_already_there">Les notes de démonstration sont déjà là</string>

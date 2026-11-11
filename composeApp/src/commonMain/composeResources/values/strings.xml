@@ -456,7 +456,7 @@
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
     <string name="settings_export_action">Export…</string>
     <string name="settings_demo_notes">Demo notes</string>
-    <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: notes in French that show everything the app can do</string>
+    <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>
     <string name="settings_demo_notes_action">Create</string>
     <string name="snackbar_demo_notes_created">%1$d demo notes created: start with “Bienvenue”</string>
     <string name="snackbar_demo_notes_already_there">The demo notes are already here</string>
