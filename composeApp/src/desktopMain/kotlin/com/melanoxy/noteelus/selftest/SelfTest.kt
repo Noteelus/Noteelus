@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
+import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -36,6 +37,8 @@ fun runSelfTest(reportFile: File? = null): Int {
     // Before anything of the app runs: the database, the attachments and the crash log go there
     val dataFolder = File(folder, "data")
     appDataDirectoryOverride = dataFolder
+    // The self-test's notes must never go to the owner's Drive, signed in or not
+    System.setProperty(DRIVE_SWITCH, "off")
 
     report.printWriter().use { out ->
         fun say(line: String) {

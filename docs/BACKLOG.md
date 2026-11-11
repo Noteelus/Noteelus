@@ -30,14 +30,17 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
   - **A table cell is edited in the pane.** With the focus it shows its own text, formula included; Tab, Shift+Tab and Enter move between cells, Esc restores, Cmd+Z goes to the note's undo. A typed `|` is written `\|`. Every write of the pane now goes through one writer (`NoteePaneWriter.kt`) that writes nothing when the block changed underneath.
   - The map from the shown text back to the note's text, and the function that turns a change of a paragraph's shown text into a change of the note (`notee/NoteeShownEdit.kt`). No screen uses it yet: paragraphs are batch 5.
   - The installers: see « Installers ».
+- **Batch 4, merged on 11 November (6daa40a):**
+  - **The PDF of a note holds real text on the Mac and Windows**: it can be selected, copied and searched, and stays sharp at any zoom; tables, rules and graphs are drawn as shapes, photos are embedded, fonts too. Pages are A4 with margins and never end inside a line or a table row. Android and iOS still make the PDF of pictures.
+  - **Google Drive sync, part 1.** The engine (`data/drive/`): notes and folders go both ways by their uuid, into a visible « Noteelus » folder, at launch, 5 seconds after an edit, every 5 minutes and when the app comes back. The sign-in on the Mac (in the browser, the token kept in the keychain) and on Android (Google's own screen). A « Google Drive » section in Réglages, a quiet sign in the explorer, and the conflict dialog with its three choices: « Garder la plus récente », « Garder celle de cet appareil », « Fusionner à la main » (both versions in the note between `<<<<<<<`, `=======`, `>>>>>>>`).
+  - **Nothing of Drive has run against Google yet**: it is all tested against a fake Drive. See « The owner's sign-in » below.
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 1,562 desktop tests.
+- **Tests:** 1,672 desktop tests.
 
 ## In progress
 
 Building on 11 November:
 
-- **Batch 4:** a PDF with real text, and Google Drive sync part 1.
 - **Batch 5a:** the pane's menus in the app's style (one menu per click everywhere, the focus ring of a cell), table rows and columns with headers and captions (lot 6c and what 6b left out), the + between blocks and the drag of a block (6j), paragraphs edited in the pane (6e).
 
 ## To do next
@@ -46,7 +49,6 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 4 | A PDF with real text. Google Drive sync, part 1: sign-in on the Mac and on Android, the visible « Noteelus » folder, upload and download, a conflict set aside and asked about. | signs in to Google once on the Mac and once on the phone |
 | 5a | Editable pane: the menus, 6c with headers and captions, 6j (+ between blocks, drag a block), 6e paragraphs. | tries them and says what to change |
 | 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection). | tries them and says what to change |
 | 6 | Editable pane: pictures (6g), the graph panel (6h), the field dialog (6i). Videos (V1, V2). Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
@@ -88,7 +90,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
   - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
   - the Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`, which says why each one is there. **A feature that needs a module missing from that file fails only when it is used: add the module there**;
   - on Windows the runtime is left uncompressed for the installer to compress, and the Mac and Linux native libraries are taken out of the jars.
-- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 21 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
+- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 22 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
   - `tools/self-test.sh` builds the shrunk Mac app and runs it (6 seconds after the build). `tools/release.sh mac` runs it first and stops when it fails.
   - On Windows the agent runs it on the installed app (`docs/WINDOWS-AGENT.md`, round 1).
   - **It found a real bug on its first run:** ProGuard's optimizer wrote code Java refuses, and no note with a graph could be shown or exported in the shrunk build. The optimizer is now off (`-dontoptimize`), shrinking stays; the installers grew by 2 MB.
@@ -123,7 +125,23 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 - The Google Cloud project, its consent screen (in production, `drive.file` only) and the three clients were made on 4 November: `docs/design/google-oauth-ids.md`. The research is `docs/design/drive-recherche.md`.
 - **The Desktop client's secret is never in git.** It is read at build time from `local.properties` (`google.desktop.clientSecret=`) or from the environment.
-- **Not known until the owner signs in on two devices:** whether the phone sees the files the Mac created (two clients of the same project, `drive.file`).
+- **Not known until the owner signs in on two devices:** whether the phone sees the files the Mac created (two clients of the same project, `drive.file`). If it does not, the phone makes its own « Noteelus » folder and every note is on Drive twice; nothing is deleted.
+
+- **The tests and the self-test can never reach the owner's Drive.** They build the app's real graph on notes of their own, and with the sign-in his keychain holds they would have synced those notes to his Drive. They run with `noteelus.drive=off` (set by Gradle for the tests, by the self-test for itself), and Drive then does not exist for them; the self-test has a check for it. **To start the packaged app by hand for a check, pass `--self-test`, or `JAVA_TOOL_OPTIONS=-Dnoteelus.drive=off`.**
+
+### The owner's sign-in (the one thing only he can do)
+
+**On the Mac**, in the app started from this project (its `local.properties` holds the secret):
+1. Réglages > Google Drive > « Se connecter à Google Drive ». The browser opens Google's page. If Réglages says Drive is not set up in this build, the secret did not reach the build.
+2. Pick the account. The screen names `mattazerty.github.io`, not « Noteelus » (the brand is not verified). Leave the Drive box ticked.
+3. The page says the window can be closed: come back to the app yourself. Réglages shows the e-mail, and a « Noteelus » folder appears on drive.google.com.
+4. If the app stays signed out: wait 5 minutes and try again; after a reinstall the Mac may ask for the keychain password, « Toujours autoriser ».
+
+**On the phone**: install `dist/Noteelus-<version>-android.apk` (built on this Mac: its key is the one Google knows), then the same button. Google's account screen shows once; later launches need nothing.
+
+**On Windows** the sign-in works for the session only and is asked again at each launch, until Windows has a key store (batch 6).
+
+**What to report:** the e-mail shown or not on each device; whether a note written on the Mac appears on the phone and back; whether Drive shows one « Noteelus » folder or two.
 
 ## Downloads
 
@@ -134,6 +152,8 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Never checked on a device
 
+- **Drive against Google itself:** everything (see « The owner's sign-in »). Also: that a rename or a move keeps Drive's revision, that deleting is allowed under `drive.file`, that two devices choose the same « Noteelus » folder, that names with « / » and accents come back as sent.
+- **The real-text PDF on Windows** (its system fonts and its emoji font), in Acrobat and in Chrome (only the Mac's reader was tried), and with a real photo attachment.
 - **The editable pane on a phone:** the long press and the selection toolbar, the tap that focuses a cell, the keyboard's Suivant key, the switch to the editor from « Modifier dans l'éditeur » and its focus, accents and composing text (Gboard, the Mac's dead keys).
 - **The editable pane in a real window:** Tab and Enter in a cell, a mouse drag selection, the real clipboard, the menu near the window's edge.
 - The language milestones M4 to M8 on a phone or an iPhone: they only compile there.
@@ -150,7 +170,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 ## Known problems
 
 - **One timing test fails when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length (4.65 against a limit of 4.5 on 11 November, with six agents building beside the suite). It passes alone, every time. After a full run that fails only there, run `ConformanceTest` alone before believing it.
-- **The PDF has no selectable text.** Each page is an image. Batch 4 replaces it by a PDF with real text.
+- **On Android and iOS the PDF is still pictures of pages**, with no selectable text: the route tried on Android cannot work as written (Compose refuses to draw the note again on the PDF's page after its frame). It needs the note recorded while it is drawn, tried on the Pixel.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Windows has no key store:** the keys of the api boxes, and soon the Drive sign-in, have nowhere safe to be kept there (`DesktopNoteeKeyStore` knows the Mac keychain and Linux's `secret-tool` only). To build with Windows's own data protection.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
@@ -158,6 +178,9 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+- **From batch 4's checks:**
+  - PDF: a page can break inside a graph; the pane's near-white background shows as a faint box on the white page; links cannot be clicked; icons are small pictures; a colon between digits is not raised as on screen (so that the text copies right).
+  - Drive: « conflit(s) » should follow the number; « Synchronisé à <date> » reads oddly in French; a sign-in, a sync or a choice that fails in the background has no message; the time of « most recent » trusts each device's clock; when Drive empties its trash after 30 days, the notes in every device's Corbeille go for good; a change to a favourite starts a sync for nothing; on Android an error of Google's services shows as « reconnecter » while the account still reads signed in.
 - **From batch 3's checks:**
   - A ::var field keeps its own text after the toolbar's Annuler, so the next key writes the undone value back (a table cell no longer does).
   - In a cell, a trailing `\` or a lone backtick is refused with an error outline instead of being escaped; Esc in a cell that was missing from its row leaves an empty `|  |`.
@@ -226,6 +249,8 @@ Change any of them by saying so.
 - **Editable pane, the design's recommended answers** (`docs/design/pane-editable.md`): typing happens in the laid-out look, except a focused table cell, which shows its own text and formula as a spreadsheet does; captions and headers can be renamed in the pane with a warning when formulas still read the old name, field names and labels cannot; copying cells copies the shown values; Cmd+B and Cmd+I in the pane come later; with the focus in the pane, a toolbar button inserts after the focused block.
 - **Table cells:** if the same cell was changed in the editor underneath, the pane's key writes nothing and the cell takes the note's text. Esc restores the text if it changed, otherwise leaves the cell. Tab on the last cell and Enter on the last row stay where they are. A `|` typed inside backticks is written as typed.
 - **Typing in a paragraph (the rules behind it):** typing over a whole styled word gives plain text; text typed at the very start goes inside the first character's style; a delete that would change what is shown elsewhere is refused; deleting an escaped character deletes its backslash too.
+- **The sign in the explorer always shows while Drive is on** (« Drive : à jour », « hors connexion »), so that the list does not jump at each sync. It could be a badge on the Réglages gear instead.
+- **PDF:** drawn 700 dp wide (body text at about 10.8 pt), margins of 40 pt above and below; code is written without ligatures so that it copies exactly.
 - **Pictures, the design's recommended answers** (`docs/design/pane-pictures.md`): moving means another place in the note, the order in a gallery, or left, centre, right, not a free place on the page; no text beside a picture yet; a crop never changes the stored file; a width is a percentage of the pane.
 - **Links between notes, the design's recommended answers** (`docs/design/note-link.md`): a link is followed one note deep; a note in the Corbeille is still read and its chip says so; the other note's apis are never read; the label in the raw text does not follow a rename.
 - An export is drawn 800 px wide at density 2, in the light theme with the Coral accent, whatever the theme and text size chosen in Réglages; the image is a JPG at quality 90.

@@ -109,7 +109,9 @@ class InitKoinTest {
         assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
     }
 
-    // The sync the app starts at launch is built, and stays off while Drive is not set up
+    // The sync the app starts at launch is built. In the tests Drive does not exist, whatever the
+    // build's secret and whatever sign-in the keychain holds (noteelus.drive=off, set by Gradle):
+    // a test must never reach the owner's Drive
     @Test
     fun driveSyncIsBuiltAndOffUntilTheSignInIs() {
         initKoin()
