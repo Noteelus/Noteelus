@@ -56,3 +56,23 @@ Whatever destroys comes last, alone. Entries are never renamed to fit a group.
 
 `NoteeMenuLookTest` checks the entry's height, the container's corners, the inset band and the
 focus lighting in both themes.
+
+## Tooltips and icon buttons
+
+The small icon buttons of the bars (the title band's padlock and pin, Drive's warning, the tab
+bar's buttons) are `NoteeIconButton` / `NoteeIconButtonBox`
+(`ui/components/items/NoteeIconButton.kt`); every tooltip is `NoteeTooltip`. Pictures:
+`before/bar-*.png`, `after/bar-*.png` (`BarPicturesTest`, written to `composeApp/build/bar-pictures`).
+
+| What | Rule | Why |
+|---|---|---|
+| Button | A square of 24 dp in the title band (22 dp, the bar's height, in the tab bar) around a 16 dp icon; neighbours share the size | Air around the icon; the hover is seen around the pointer, not under it |
+| Hover | A band of `menuLit` at 1.3 × its alpha, corners 6 dp, fading in over 120 ms | A menu's lit entry, so both read as one family; no hard square |
+| Pressed | `menuLit` at 2 × its alpha | |
+| Tooltip card | `menuBg`, hairline 0.5 dp `menuBorder`, corners 6 dp, shadow 4 dp, 8 × 4 dp inside | The menus' card, smaller and quieter |
+| Tooltip words | Inter 12 sp Medium, `text`; the keys after two spaces in `textMuted` (« Gras  ⌘B ») | No bold, no brackets |
+| Timing | Shows after the pointer rests 500 ms, fades in over 100 ms; goes at once on a press or when the pointer leaves | Never in the way of a click |
+| Place | Under its button with a 6 dp gap, above it when there is no room under it; centred on it, shifted to stay 6 dp inside the window; no caret | It never touches nor covers its button or the pointer |
+
+`NoteeIconButtonLookTest` checks the button's size, its rounded hover band, and that the tooltip
+keeps clear of its button and inside the window at the right edge.

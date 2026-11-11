@@ -1,16 +1,10 @@
 package com.melanoxy.noteelus.ui.components.items.drive
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.DriveConflict
@@ -18,7 +12,7 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncError
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.services.NoteeManager
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -27,7 +21,6 @@ import noteelus.composeapp.generated.resources.drive_warning_conflict
 import noteelus.composeapp.generated.resources.drive_warning_failed
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
 
 // What is wrong with Drive and what settles it. Syncing, up to date, offline and not signed in
@@ -46,33 +39,32 @@ fun driveProblemOf(state: DriveSyncState, conflicts: List<DriveConflict>): Drive
     else -> null
 }
 
-// The warning icon of the window's top right, in the pin's family: line drawing, the pin's size
-// and its pointer. Nothing is drawn without a problem
+// The warning icon of the window's top right, in the pin's family: line drawing, the pin's size,
+// the bars' icon button around it. Nothing is drawn without a problem
 @Composable
 fun DriveWarningIcon(
     problem: DriveProblem?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 16.dp,
+    buttonSize: Dp = size + 8.dp,
 ) {
     if (problem == null) return
-    val label = stringResource(problem.tooltip)
-    NoteeTooltip(labelResourceId = problem.tooltip) {
-        Icon(
-            imageVector = ActionbarIconPack.AlertTriangle,
-            contentDescription = label,
-            tint = Notee.colors.error,
-            modifier = modifier.size(size)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button, onClick = onClick),
-        )
-    }
+    NoteeIconButton(
+        icon = ActionbarIconPack.AlertTriangle,
+        onClick = onClick,
+        modifier = modifier,
+        tooltip = problem.tooltip,
+        size = buttonSize,
+        iconSize = size,
+        tint = Notee.colors.error,
+    )
 }
 
 // The icon wired to Drive: a click opens the dialog of the conflicts waiting, else Réglages at the
 // Drive section
 @Composable
-fun DriveWarning(modifier: Modifier = Modifier, size: Dp = 16.dp) {
+fun DriveWarning(modifier: Modifier = Modifier, size: Dp = 16.dp, buttonSize: Dp = size + 8.dp) {
     val koin = currentKoinScope()
     val driveSync = koin.getOrNull<DriveSync>() ?: return
     val state by remember(driveSync) { driveSync.state }.collectAsState()
@@ -88,5 +80,6 @@ fun DriveWarning(modifier: Modifier = Modifier, size: Dp = 16.dp) {
         },
         modifier = modifier,
         size = size,
+        buttonSize = buttonSize,
     )
 }
