@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +57,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.semantics.Role
@@ -85,6 +89,10 @@ import kotlin.math.roundToInt
 // The smallest frame, as a share of a side of the picture, and in points on a small picture
 private const val MIN_CROP_SHARE = 0.1f
 private val MinCropSide = 32.dp
+
+// What the pane keeps under the picture for the bar and a margin, and the least height it takes
+private val CropBarRoom = 96.dp
+private val MinCropHeight = 160.dp
 
 // What an arrow moves or sizes the frame by, a share of the picture
 private const val KEY_STEP = 0.01f
@@ -125,11 +133,22 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
     var held by remember { mutableStateOf<CropHold?>(null) }
     val density = LocalDensity.current
     val label = stringResource(Res.string.composition_crop_frame)
+    // The whole picture and its bar fit in the pane, so that a tall photo shows all its handles and
+    // Valider: its height is capped there, its width follows its proportions, read off its size
+    var ratio by remember { mutableStateOf<Float?>(null) }
+    val paneHeight = controls.dragger?.listCoordinates?.takeIf { it.isAttached }?.size?.height
+    val maxWidth = ratio?.let { shown ->
+        paneHeight?.let { with(density) { (it.toDp() - CropBarRoom).coerceAtLeast(MinCropHeight) * shown } }
+    } ?: Dp.Unspecified
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(ratio) { if (ratio != null) runCatching { view.bringIntoView() } }
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(view), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
             Modifier
+                .widthIn(max = maxWidth)
                 .fillMaxWidth()
+                .onSizeChanged { if (it.width > 0 && it.height > 0) ratio = it.width.toFloat() / it.height }
                 .focusRequester(focus)
                 .focusable()
                 .onPreviewKeyEvent { event -> controls.onCropKey(event.key, event.type == KeyEventType.KeyDown, event.isShiftPressed, file) }
