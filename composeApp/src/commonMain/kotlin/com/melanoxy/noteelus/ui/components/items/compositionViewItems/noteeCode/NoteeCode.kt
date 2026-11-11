@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,27 +32,31 @@ fun NoteeCode(
 
     Column(modifier = modifier.fillMaxWidth()) {
 
-        Text(
-            modifier = Modifier.fillMaxWidth()
-                .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
-                .padding(MediumPadding),
-            text = code,
-            style = EditorStyle().copy(
-                color = Notee.colors.text,
-                fontWeight = FontWeight.Normal
-            )
-        )
+        SelectionContainer {
+            Column {
+                Text(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
+                        .padding(MediumPadding),
+                    text = code,
+                    style = EditorStyle().copy(
+                        color = Notee.colors.text,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
 
-        if (hint != null) Text(
-            modifier = Modifier.padding(horizontal = MediumPadding),
-            text = stringResource(hint),
-            style = NoteeStyle().copy(
-                color = Notee.colors.textFaded,
-                fontSize = SmallTextSize,
-                fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.Normal
-            )
-        )
+                if (hint != null) Text(
+                    modifier = Modifier.padding(horizontal = MediumPadding),
+                    text = stringResource(hint),
+                    style = NoteeStyle().copy(
+                        color = Notee.colors.textFaded,
+                        fontSize = SmallTextSize,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
+        }
 
     }
 
