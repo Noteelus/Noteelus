@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.services
 
+import com.melanoxy.noteelus.notee.NoteeKey
 import java.io.File
 
 // The key store of this desktop: the login Keychain on macOS, Windows's data protection on Windows,
@@ -23,3 +24,19 @@ internal fun isOnThePath(command: String, path: String? = System.getenv("PATH"))
     path.orEmpty().split(File.pathSeparator).any { folder ->
         folder.isNotEmpty() && File(folder, command).let { it.isFile && it.canExecute() }
     }
+
+// The keys of a process that must never reach the device's key store, as the self-test, the tests
+// and every app a test starts (noteelus.keystore=memory, di/AppModules.desktop.kt): kept in memory
+// and gone with the process
+class MemoryNoteeKeyStore : NoteeKeyStore {
+    private val items = java.util.concurrent.ConcurrentHashMap<String, NoteeKey>()
+    override fun keyOf(name: String): NoteeKey? = items[name.lowercase()]
+    override fun keys(): List<NoteeKeyInfo> = items.map { NoteeKeyInfo(it.key, it.value.host) }.sortedBy { it.name }
+    override fun save(name: String, key: NoteeKey): Boolean {
+        items[name.lowercase()] = key
+        return true
+    }
+    override fun delete(name: String) {
+        items.remove(name.lowercase())
+    }
+}

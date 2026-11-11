@@ -58,7 +58,7 @@ class DesktopNoteeKeyStoreTest {
     @Test
     fun theKeychainStoreThrowsNothingWhenTheFrameworksCannotBeLoaded() {
         if (System.getProperty("os.name").lowercase().contains("mac")) return
-        val store = MacKeychainNoteeKeyStore()
+        val store = MacKeychainNoteeKeyStore("com.melanoxy.noteelus.test") // never the app's service
         repeat(2) { // the second time, the Keychain object has failed to start
             assertNull(store.keyOf("github"))
             assertEquals(emptyList(), store.keys())

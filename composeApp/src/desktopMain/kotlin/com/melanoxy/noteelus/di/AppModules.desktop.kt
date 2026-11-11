@@ -26,7 +26,9 @@ import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_ID
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET
 import com.melanoxy.noteelus.data.drive.driveHttpClient
-import com.melanoxy.noteelus.data.drive.driveKeyStore
+import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
+import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
@@ -38,7 +40,7 @@ actual fun platformModule() = module {
     single<FileStorageManager> { FileStorageManagerImpl() }
     single<NoteSharer> { ClipboardSharer() }
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
-    single<NoteeKeyStore> { desktopNoteeKeyStore() }
+    single<NoteeKeyStore> { appKeyStore() }
     single<BackupFolder> { DesktopBackupFolder() }
     single<FileOpener> { DesktopFileOpener() }
     single<SoundPlayer> { JavaSoundPlayer() }
@@ -53,14 +55,14 @@ actual fun platformModule() = module {
             clientId = GOOGLE_DESKTOP_CLIENT_ID,
             clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
             http = driveHttpClient(Java),
-            store = driveKeyStore(),
+            store = appKeyStore(DRIVE_KEYCHAIN_SERVICE),
         )
     }
     single { DriveClient(driveHttpClient(Java), get()) }
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
     single {
-        val store = if (System.getProperty(LOCK_STORE_SWITCH) == "memory") InMemoryLockStore()
+        val store = if (System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()) InMemoryLockStore()
         else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
         AppLock(store, get(), get())
     }
@@ -68,3 +70,15 @@ actual fun platformModule() = module {
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests
 const val DRIVE_SWITCH = "noteelus.drive"
+
+// The system property that keeps every key of this process in memory: "memory" for the self-test,
+// the tests and every app a test starts in a JVM of its own. Without it the api keys, the Drive
+// sign-in and the lock would be read from the owner's keychain, which asks him for them when the
+// process is not the app he installed
+const val KEY_STORE_SWITCH = "noteelus.keystore"
+
+private fun keysStayInMemory() = System.getProperty(KEY_STORE_SWITCH) == "memory"
+
+// The device's key store under this service, or memory when the switch says so
+private fun appKeyStore(service: String = NOTEE_KEYS_SERVICE): NoteeKeyStore =
+    if (keysStayInMemory()) MemoryNoteeKeyStore() else desktopNoteeKeyStore(service = service)
