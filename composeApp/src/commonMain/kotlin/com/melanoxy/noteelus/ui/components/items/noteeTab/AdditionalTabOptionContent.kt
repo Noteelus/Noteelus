@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,11 +39,14 @@ import com.melanoxy.noteelus.utils.platformIsDesktop
 @Composable
 fun AdditionalTabOptionContent(
     modifier: Modifier = Modifier,
-    onAdditionalTabAction: (AdditionalTabAction) -> Unit = {}
+    onAdditionalTabAction: (AdditionalTabAction) -> Unit = {},
+    isMinimal: Boolean = false,
 ) {
 
 
-    var iconIsClicked by remember { mutableStateOf(false) } // todo remember saveable ?
+    var iconIsClicked by remember { mutableStateOf(isMinimal) } // todo remember saveable ?
+    // The setting, or the Réglages that open, change the layout without this button
+    LaunchedEffect(isMinimal) { iconIsClicked = isMinimal }
 
     Row(
         modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding),
@@ -78,6 +82,7 @@ fun AdditionalTabOptionContent(
                 iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 animationType = AnimationType.CLICK,
                 withReverseAnimation = true,
+                active = isMinimal,
                 modifier = Modifier.size(IconSize),
                 onClick = {
                     iconIsClicked = !iconIsClicked

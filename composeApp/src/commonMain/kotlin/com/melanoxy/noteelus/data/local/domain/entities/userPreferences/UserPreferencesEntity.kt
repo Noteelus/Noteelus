@@ -29,7 +29,9 @@ data class UserPreferencesEntity (
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val noteeIsAlwaysOnTop: Boolean = false,
-    val isEditorStartInMinimalistMode: Boolean = false,
+    // How a note opens: the compact layout (true) or the explorer, editor and pane. No @ColumnInfo
+    // default, which would change the schema; a stored row keeps the value it had
+    val isEditorStartInMinimalistMode: Boolean = true,
     val isEditorShowLineNumber: Boolean = true,
     val grantRecordingPermissionTimeAsked: Int = 0,
     val platform: Platform? = null,

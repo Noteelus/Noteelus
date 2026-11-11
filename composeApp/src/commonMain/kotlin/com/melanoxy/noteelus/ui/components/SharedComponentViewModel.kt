@@ -196,6 +196,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
 
     fun openSettings() {
+        // Réglages live in the explorer's panel, which the compact layout hides: leave it first
+        noteeManager.setIsOnMinimalistVersion(false)
         isSettingsOpenMutableStateFlow.value = true
     }
 

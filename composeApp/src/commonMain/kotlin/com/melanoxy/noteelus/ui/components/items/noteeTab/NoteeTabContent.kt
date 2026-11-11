@@ -2,6 +2,9 @@ package com.melanoxy.noteelus.ui.components.items.noteeTab
 
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import androidx.compose.foundation.background
+import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,10 +40,13 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 @Composable
 fun NoteeTabContent(
     modifier: Modifier = Modifier,
-    noteeTabUiState: NoteeTabUiState
+    noteeTabUiState: NoteeTabUiState,
+    // Windows has no title band of its own to hold Drive's warning; the Mac's holds it beside the pin
+    withDriveWarning: Boolean = platformIsDesktop() && getPlatform().platformOs != PlatformOs.MAC,
 ) {
 
     val tabs by noteeTabUiState.tabListStateFlow.collectAsStateWithLifecycle()
+    val isMinimal by noteeTabUiState.isMinimalStateFlow.collectAsStateWithLifecycle()
 
     val selectedTabIndex by remember {
         derivedStateOf {
@@ -91,9 +97,15 @@ fun NoteeTabContent(
             }
         }
 
+        // Before the buttons at the top right
+        if (withDriveWarning) {
+            DriveWarning(modifier = Modifier.padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding))
+        }
+
         AdditionalTabOptionContent(
             modifier = Modifier.padding(bottom = SmallPadding),
-            onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction
+            onAdditionalTabAction = noteeTabUiState.onAdditionalTabAction,
+            isMinimal = isMinimal,
         )
 
     }

@@ -33,6 +33,7 @@ import noteelus.composeapp.generated.resources.drive_error_must_reconnect
 import noteelus.composeapp.generated.resources.drive_error_rate_limited
 import noteelus.composeapp.generated.resources.drive_error_unexpected
 import noteelus.composeapp.generated.resources.drive_not_set_up
+import noteelus.composeapp.generated.resources.drive_open_folder
 import noteelus.composeapp.generated.resources.drive_reconnect
 import noteelus.composeapp.generated.resources.drive_sign_in
 import noteelus.composeapp.generated.resources.drive_sign_out
@@ -122,6 +123,9 @@ fun driveSettingsRows(
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
     onOpenConflict: (DriveConflict) -> Unit,
+    // The « Noteelus » folder's id once Drive has it; the row opens it in the browser or the Drive app
+    folderId: String? = null,
+    onOpenFolder: (String) -> Unit = {},
 ): Array<(@Composable () -> Unit)?> {
     val rows = mutableListOf<(@Composable () -> Unit)?>()
 
@@ -166,6 +170,19 @@ fun driveSettingsRows(
                         SettingsAction(
                             text = stringResource(Res.string.drive_sync_now),
                             onClick = onSyncNow,
+                        )
+                    }
+                }
+            }
+            if (folderId != null) {
+                rows.add {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SettingsAction(
+                            text = stringResource(Res.string.drive_open_folder),
+                            onClick = { onOpenFolder(folderId) },
                         )
                     }
                 }

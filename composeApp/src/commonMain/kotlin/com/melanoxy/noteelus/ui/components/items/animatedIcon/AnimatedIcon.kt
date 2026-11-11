@@ -5,6 +5,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,8 @@ fun AnimatedIcon(
     withReverseAnimation: Boolean = true,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    // A state kept elsewhere that the icon follows, as the compact layout the app opened in
+    active: Boolean? = null,
 ) {
 
     val composition by rememberLottieComposition {
@@ -44,7 +47,8 @@ fun AnimatedIcon(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    var isActive by remember { mutableStateOf(false) }
+    var isActive by remember { mutableStateOf(active ?: false) }
+    LaunchedEffect(active) { if (active != null) isActive = active }
 
     val progress by animateLottieCompositionAsState(
         composition = composition,
