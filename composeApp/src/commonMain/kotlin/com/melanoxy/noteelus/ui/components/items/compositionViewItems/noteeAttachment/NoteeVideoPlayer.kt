@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,7 +78,12 @@ internal fun noteeVideoCardMinWidth(): Dp = if (LocalPictureLoads.current != nul
 // length, with a button that shows it full window. Drawn for an export, it is its first picture
 // with the play mark and its caption, and the export waits for that picture
 @Composable
-internal fun NoteeVideoPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+internal fun NoteeVideoPlayer(
+    file: NoteeAttachedFile,
+    uiState: NoteeAttachmentUiState,
+    // Drawn over its picture: the pane's controls of the video
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
     val playback by uiState.playback.collectAsStateWithLifecycle()
     val forExport = LocalPictureLoads.current != null
     // An export never shows the pane's player: on Android a second view of it would take its
@@ -137,6 +143,7 @@ internal fun NoteeVideoPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentU
                         )
                     }
                 }
+                overlay()
             }
 
             if (forExport) {

@@ -58,6 +58,9 @@ import com.melanoxy.noteelus.notee.noteeCalloutTypeEdit
 import com.melanoxy.noteelus.notee.noteeEmbedAltEdit
 import com.melanoxy.noteelus.notee.noteeEmbedRemovedEdit
 import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
+import com.melanoxy.noteelus.notee.noteePictureKeyEdit
+import com.melanoxy.noteelus.notee.noteePictureKeyRemoval
+import com.melanoxy.noteelus.notee.noteePictureReset
 import com.melanoxy.noteelus.notee.noteeItemAddedAfter
 import com.melanoxy.noteelus.notee.noteeItemIndented
 import com.melanoxy.noteelus.notee.noteeItemRemoved
@@ -329,6 +332,8 @@ class CompositionViewModel(
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> { file -> openCaptionDialog(bufferId, block, file) } },
                 onDelete = paragraph?.let { block -> { file -> writeEmbedRemoved(bufferId, block, file) } },
+                onPictureKey = paragraph?.let { block -> { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
+                onPictureReset = paragraph?.let { block -> { file -> writePictureReset(bufferId, block, file) } },
             )
         )
 
@@ -1740,6 +1745,30 @@ class CompositionViewModel(
             if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
             noteeEmbedAltEdit(line, place.index, caption)?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
         }
+    }
+
+    // A picture's control: key=value written into its {…}, or the key taken out when value is null,
+    // the other keys kept as typed. True when the note was written
+    internal fun writePictureKey(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, key: String, value: String?): Boolean =
+        writeIntoEmbed(bufferId, paragraph, file) { current, embedStart ->
+            if (value == null) noteePictureKeyRemoval(current, embedStart, key) else noteePictureKeyEdit(current, embedStart, key, value)
+        }
+
+    // Réinitialiser: the picture as it was added, its whole {…} gone
+    internal fun writePictureReset(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile): Boolean =
+        writeIntoEmbed(bufferId, paragraph, file) { current, embedStart -> noteePictureReset(current, embedStart) }
+
+    // One edit of the embed of the file, found again where the pane saw it, in one step of Annuler
+    private fun writeIntoEmbed(
+        bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile, edit: (current: String, embedStart: Int) -> NoteeEdit?,
+    ): Boolean {
+        val place = file.place ?: return false
+        return noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
+            if (place.lineEnd > current.length) return@writeIntoBlock null
+            val span = noteeEmbedSpansOf(current.substring(place.lineStart, place.lineEnd))?.getOrNull(place.index)
+            if (span?.embed?.dest != file.name) return@writeIntoBlock null
+            edit(current, place.lineStart + span.start)?.let { listOf(it) }
+        } != null
     }
 
     override fun onCleared() {
