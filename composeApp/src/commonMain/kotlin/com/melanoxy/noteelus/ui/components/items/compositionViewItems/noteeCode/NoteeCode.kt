@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -39,9 +38,7 @@ fun NoteeCode(
             text = code,
             style = EditorStyle().copy(
                 color = Notee.colors.text,
-                fontWeight = FontWeight.Normal,
-                // A PDF keeps each character of the code as a glyph of its own, so that it copies
-                fontFeatureSettings = if (LocalDrawsPdf.current) "liga 0, calt 0" else null,
+                fontWeight = FontWeight.Normal
             )
         )
 

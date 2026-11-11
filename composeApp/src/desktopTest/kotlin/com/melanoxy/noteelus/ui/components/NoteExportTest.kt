@@ -5,6 +5,10 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_PDF_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_SNAPSHOT_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.PDF_BAND_HEIGHT
+import com.melanoxy.noteelus.ui.screens.composition.PDF_PAGE_HEIGHT
+import com.melanoxy.noteelus.ui.screens.composition.PDF_SCALE
+import com.melanoxy.noteelus.ui.screens.composition.PDF_SIDE_MARGIN
+import com.melanoxy.noteelus.ui.screens.composition.PDF_TOP_MARGIN
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
@@ -18,10 +22,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.Inflater
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -30,6 +36,11 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.math.abs
+
+// How far, on average, a page of a PDF may differ from the pane, out of 255: it is about 1.9, and
+// a page whose glyphs lose their kerning or their slant is about 3.6
+private const val PANE_LIKENESS = 2.75
 
 // Exporter en image and en PDF, from the click to the bytes the save dialog is given: the rendered
 // pane of the whole note, drawn out of sight by the host the screen composes
@@ -167,7 +178,8 @@ class NoteExportTest {
     @Test
     fun thePdfHoldsTheTextOfTheNote(): Unit = runBlocking {
         val table = "| Article | Prix |\n|---|---:|\n| Pâtes | 1,20 |\n| Crème brûlée | 3,50 |"
-        openNote("Texte", "# L'été\n\nUn cœur, une œuvre à 12 € 😀 et *encore* **plus**.\n\n$table\n\n> Une citation, à l'œil")
+        val symbols = "Un *mot* penché, l’été d’un “ami” à 10:42 (2026), A-B, 3×4."
+        openNote("Texte", "# L'été\n\nUn cœur, une œuvre à 12 € 😀 et *encore* **plus**.\n\n$symbols\n\n$table\n\n> Une citation, à l'œil")
 
         val pdf = export(ActionBarAction.ExportCurrentNoteAsPdf).bytes
 
@@ -175,13 +187,95 @@ class NoteExportTest {
         assertEquals(1, pages.size)
         val lines = pages.single().lines().map { it.trim() }
         listOf(
-            "L'été", "Un cœur, une œuvre à 12 € 😀 et encore plus.", "Article Prix", "Pâtes 1,20", "Crème brûlée 3,50",
+            "L'été", "Un cœur, une œuvre à 12 € 😀 et encore plus.",
+            // Spaces the SVG drops, a glyph two characters share, glyphs Inter swaps by context
+            "Un mot penché, l’été d’un “ami” à 10:42 (2026), A-B, 3×4.", "Article Prix", "Pâtes 1,20", "Crème brûlée 3,50",
             "Une citation, à l'œil",
         ).fold(-1) { previous, expected ->
             val at = lines.indexOf(expected)
             assertTrue(at > previous, "« $expected » after line $previous in $lines")
             at
         }
+    }
+
+    // Each page draws its band of the note as the pane does: text in its fonts, italic slanted,
+    // each glyph where the pane puts it. Every run is real text, none an outline over unseen text
+    @Test
+    fun aPdfPageLooksLikeThePane(): Unit = runBlocking {
+        val paragraph = (1..6).joinToString(" ") { "Une *phrase* en **gras** et en italique, avec des mots assez longs $it." }
+        val table = "| Article | Prix (€) |\n|---|---:|\n| *Pâtes* | 1,20 |\n| Crème brûlée | 3,50 |"
+        openNote("Pane", "# Un titre\n\n$paragraph\n\n$table\n\n```kotlin\nval x = a -> b // 10:42\n```\n\n> Une citation")
+        val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+        val pdf = checkNotNull(capture.pdf)
+        val raster = capture.raster
+        assertTrue(streamsOf(pdf).none { "3 Tr" in it }, "a run of text drawn as an outline")
+
+        val page = pageOneOf(pdf, raster.width, pageEndsOf(raster, PDF_BAND_HEIGHT).first()) ?: return@runBlocking
+        // The mean difference of each channel, out of 255: the two are drawn by two renderers,
+        // whose edges differ a little; a glyph a pixel off, or upright, differs far more
+        var sum = 0L
+        for (y in 0 until page.height) for (x in 0 until page.width) {
+            val a = raster.pixels[y * raster.width + x]
+            val b = page.getRGB(x, y)
+            sum += (0..16 step 8).sumOf { abs((a shr it and 0xFF) - (b shr it and 0xFF)) }
+        }
+        val mean = sum.toDouble() / (3L * page.width * page.height)
+        assertTrue(mean < PANE_LIKENESS, "page 1 differs from the pane by $mean")
+    }
+
+    // The first page of a PDF as PDFKit draws it, its band of the note at one pixel per dp, or null
+    // where there is no swift
+    private fun pageOneOf(pdf: ByteArray, width: Int, height: Int): BufferedImage? {
+        val swift = File("/usr/bin/swift")
+        if (!swift.canExecute()) return null
+        val folder = Files.createTempDirectory("note-pdf-page").toFile()
+        try {
+            val file = File(folder, "note.pdf").apply { writeBytes(pdf) }
+            val png = File(folder, "page.png")
+            val script = File(folder, "page.swift").apply {
+                writeText(
+                    """
+                    import PDFKit
+                    import AppKit
+                    let a = CommandLine.arguments
+                    let page = PDFDocument(url: URL(fileURLWithPath: a[1]))!.page(at: 0)!
+                    let (w, h, scale) = (Int(a[3])!, Int(a[4])!, CGFloat(Double(a[5])!))
+                    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                    let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+                    cg.setFillColor(NSColor.white.cgColor)
+                    cg.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                    cg.scaleBy(x: 1 / scale, y: 1 / scale)
+                    cg.translateBy(x: -CGFloat(Double(a[6])!), y: -(CGFloat(Double(a[7])!) - CGFloat(h) * scale))
+                    page.draw(with: .mediaBox, to: cg)
+                    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[2]))
+                    """.trimIndent()
+                )
+            }
+            val process = ProcessBuilder(
+                swift.path, script.path, file.path, png.path, "$width", "$height", "$PDF_SCALE", "$PDF_SIDE_MARGIN",
+                "${PDF_PAGE_HEIGHT - PDF_TOP_MARGIN}",
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+            assertTrue(process.waitFor(120, TimeUnit.SECONDS), "PDFKit never drew the PDF")
+            assertTrue(png.length() > 0, output)
+            return imageOf(png.readBytes())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    // The streams of a PDF, inflated
+    private fun streamsOf(pdf: ByteArray): List<String> {
+        val text = String(pdf, Charsets.ISO_8859_1)
+        return Regex("/FlateDecode /Length (\\d+) >>\nstream\n").findAll(text).map { stream ->
+            val inflater = Inflater()
+            inflater.setInput(pdf, stream.range.last + 1, stream.groupValues[1].toInt())
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(1 shl 16)
+            while (!inflater.finished()) out.write(buffer, 0, inflater.inflate(buffer))
+            inflater.end()
+            out.toString(Charsets.ISO_8859_1)
+        }.toList()
     }
 
     // The text of each page of a PDF, as the PDFKit of the Mac reads it, or null where there is none

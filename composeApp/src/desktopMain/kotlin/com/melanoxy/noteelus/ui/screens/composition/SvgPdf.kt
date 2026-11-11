@@ -40,6 +40,12 @@ private const val COLOR_GLYPH_RESOLUTION = 3f
 private const val PICTURE_JPEG_QUALITY = 90
 // The tables a font of colour glyphs has, whose glyphs have no outline to draw
 private val COLOR_TABLES = setOf("COLR", "sbix", "CBDT", "SVG ")
+// The SVG names a glyph by the character the font maps to it, the lowest of them when several
+// share it: Inter draws ’ and ” with the glyphs of two rare letters, which the PDF puts back
+private val SHARED_GLYPHS = mapOf("\u02BC" to "\u2019", "\u02EE" to "\u201D", "\u0269" to "\u03B9")
+// A run that starts this far, in ems, past where the run before it on its line left the pen,
+// starts a new word: the SVG drops the space that began it
+private const val WORD_GAP = 0.15f
 
 // A PDF of a note from the two SVG Skia wrote of it, with its text as text and with its text as
 // outlines: the same elements in the same order, but for each run of text, a <text> in one and a
@@ -139,7 +145,7 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
 
     // A run of text, its characters at their places, and the outline of its glyphs
     private fun words(t: Element, p: Element, at: Affine, clips: List<Clip>, alpha: Float) {
-        val characters = t.textContent.codePoints().toArray().map { String(Character.toChars(it)) }
+        val characters = t.textContent.codePoints().toArray().map { String(Character.toChars(it)).let { c -> SHARED_GLYPHS[c] ?: c } }
         val xs = numbersOf(t.getAttribute("x"))
         val ys = numbersOf(t.getAttribute("y"))
         val count = min(characters.size, xs.size)
@@ -154,6 +160,7 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
         val color = paintColorOf(t.getAttribute("fill"), t.number("fill-opacity", 1f) * alpha)
         val outline = p.getAttribute("d").let { if (it.isBlank()) null else Path.makeFromSVGString(it) }
         val candidates = typefacesOf(t)
+        spaceBeforeTheseWords(at, places.first(), size)
 
         // A font of colour glyphs: their picture, and the text unseen under it
         candidates.firstOrNull()?.takeIf { typeface -> typeface.tableTags.any { it in COLOR_TABLES } }?.let { typeface ->
@@ -212,6 +219,16 @@ internal class SvgPdf(private val bundled: List<Typeface>) {
             before.face, before.characters + " ", before.places + pen, before.size, before.skew,
             before.at, before.color, before.clips,
         )
+    }
+
+    // A space at the end of the run of text before, when this run starts a word apart from it on
+    // its line
+    private fun spaceBeforeTheseWords(at: Affine, first: Point, size: Float) {
+        val before = marks.lastOrNull { it is Words } as? Words ?: return
+        if (before.at.e != at.e || before.at.f != at.f || before.places.last().y != first.y) return
+        val last = before.places.last()
+        val pen = last.x + Font(before.face.typeface, before.size).measureTextWidth(before.characters.last())
+        if (first.x - pen > WORD_GAP * size) spaceAfterTheWordsBefore(at)
     }
 
     // The fonts a run of text may be in, the likeliest first: those the app ships whose family is
