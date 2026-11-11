@@ -10,7 +10,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,14 +83,30 @@ fun NoteeTable(
 
 }
 
-// The header cells, then the cells of each row, laid out on a grid
+// The header cells, then the cells of each row, laid out on a grid. A tap on a cell of a row gives it
+// the focus, unless the table is read-only
 @Composable
 private fun NoteeTableCells(uiState: NoteeTableUiState) {
     val columnCount = uiState.columns.size
     val shape = RoundedCornerShape(CornerShapeInSize)
+    // The cell that has the focus, by its row and its column
+    var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val onFocusChange by rememberUpdatedState(uiState.onFocusChange)
+
+    // The cell a key sends the focus to, or the same one at an end of the table
+    fun moved(from: Pair<Int, Int>, move: NoteeCellMove): Pair<Int, Int> {
+        val (row, column) = from
+        val rowCount = uiState.rows.size
+        return when (move) {
+            NoteeCellMove.Next -> if (column + 1 < columnCount) row to column + 1 else if (row + 1 < rowCount) row + 1 to 0 else from
+            NoteeCellMove.Previous -> if (column > 0) row to column - 1 else if (row > 0) row - 1 to columnCount - 1 else from
+            NoteeCellMove.Down -> if (row + 1 < rowCount) row + 1 to column else from
+        }
+    }
 
     Layout(
-        modifier = Modifier.clip(shape).border(1.dp, Notee.colors.borderSoft, shape),
+        modifier = Modifier.clip(shape).border(1.dp, Notee.colors.borderSoft, shape)
+            .onFocusChanged { onFocusChange(it.hasFocus) },
         content = {
             // The first cell of a row ends where the row ends: a page of an export may end there
             val reportRowEnd = LocalPageBreaks.current
@@ -89,11 +114,28 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
             uiState.columns.forEachIndexed { index, column ->
                 NoteeTableCell(modifier = if (index == 0) rowEnd else Modifier, text = column.header, alignment = column.alignment, isHeader = true)
             }
-            uiState.rows.forEach { row ->
-                row.forEachIndexed { index, cell ->
+            uiState.rows.forEachIndexed { row, cells ->
+                cells.forEachIndexed { index, cell ->
+                    val source = uiState.sources.getOrNull(row)?.getOrNull(index)
+                    val onCellChange = uiState.onCellChange
+                    val here = row to index
+                    val canEdit = source != null && onCellChange != null
                     NoteeTableCell(
-                        modifier = if (index == 0) rowEnd else Modifier,
-                        text = cell, alignment = uiState.columns[index].alignment, isHeader = false
+                        modifier = (if (index == 0) rowEnd else Modifier).then(
+                            if (canEdit) Modifier.pointerInput(here) { detectTapGestures { editing = here } } else Modifier
+                        ),
+                        text = cell, alignment = uiState.columns[index].alignment, isHeader = false,
+                        field = if (!canEdit || editing != here) null else { style ->
+                            NoteeTableCellField(
+                                source = source!!,
+                                style = style,
+                                onWrite = { typed -> onCellChange!!(row, index, typed) },
+                                onUndo = uiState.onUndo,
+                                onRedo = uiState.onRedo,
+                                onMove = { move -> editing = moved(editing ?: here, move) },
+                                onLeave = { if (editing == here) editing = null },
+                            )
+                        }
                     )
                 }
             }
@@ -129,10 +171,13 @@ private fun NoteeTableCells(uiState: NoteeTableUiState) {
     }
 }
 
-// One cell: its text as the note writes it, where its column lines it up. The cells of the header
-// are bold on a grey background
+// One cell: its text as the note writes it, where its column lines it up, or the field that edits it
+// while it has the focus. The cells of the header are bold on a grey background
 @Composable
-private fun NoteeTableCell(modifier: Modifier, text: AnnotatedString, alignment: NoteeTableAlignment, isHeader: Boolean) {
+private fun NoteeTableCell(
+    modifier: Modifier, text: AnnotatedString, alignment: NoteeTableAlignment, isHeader: Boolean,
+    field: (@Composable (TextStyle) -> Unit)? = null,
+) {
     val (boxAlignment, textAlign) = when (alignment) {
         NoteeTableAlignment.Center -> Alignment.TopCenter to TextAlign.Center
         NoteeTableAlignment.Right -> Alignment.TopEnd to TextAlign.End
@@ -146,13 +191,11 @@ private fun NoteeTableCell(modifier: Modifier, text: AnnotatedString, alignment:
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),
         contentAlignment = boxAlignment
     ) {
-        NoteeInlineText(
-            text = text,
-            style = NoteeStyle().copy(
-                color = Notee.colors.text,
-                fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
-                textAlign = textAlign
-            )
+        val style = NoteeStyle().copy(
+            color = Notee.colors.text,
+            fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
+            textAlign = textAlign
         )
+        if (field != null) field(style) else NoteeInlineText(text = text, style = style)
     }
 }

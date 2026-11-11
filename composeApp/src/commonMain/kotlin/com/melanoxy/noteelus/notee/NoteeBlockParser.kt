@@ -261,7 +261,7 @@ private class NoteeBlockParser(private val text: String) {
         val rows = (line + 2..last).map { row ->
             val cells = cellsOf(row).take(columns.size).map { (start, end) -> cellOf(start, end) }
             val allCells = cells + List(columns.size - cells.size) { NoteeTableCell(lineEnd(row), lineEnd(row), "") }
-            NoteeTableRow(lineStart(row), lineEnd(row), allCells, isNoteeTableFooter(allCells, names, caption?.name))
+            NoteeTableRow(lineStart(row), lineEnd(row), allCells, isNoteeTableFooter(allCells, names, caption?.name), writtenCells = cells.size)
         }
 
         if (caption == null) hintACaptionAbove(line)

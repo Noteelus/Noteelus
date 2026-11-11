@@ -13,6 +13,16 @@ data class NoteeTableUiState(
     val warnings: List<NoteeTableWarning> = emptyList(),
     val columns: List<NoteeTableColumnUiState>,
     val rows: List<List<AnnotatedString>>,
+    // What each cell of the rows holds as typed, its formula and its marks in: a cell with the focus shows it
+    val sources: List<List<String>> = emptyList(),
+    // Writes what is typed into the cell at row and column, and gives the text the cell then holds, or
+    // null when it writes nothing. Null when the table is read-only
+    val onCellChange: ((row: Int, column: Int, text: String) -> String?)? = null,
+    // Annuler and Rétablir of the note, from a cell
+    val onUndo: () -> Unit = {},
+    val onRedo: () -> Unit = {},
+    // Whether a cell of the table has the focus
+    val onFocusChange: (Boolean) -> Unit = {},
 )
 
 data class NoteeTableColumnUiState(
