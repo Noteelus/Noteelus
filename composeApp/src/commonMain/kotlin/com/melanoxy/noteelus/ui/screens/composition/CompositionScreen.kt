@@ -382,7 +382,8 @@ private fun NoteeCompositionItemContent(
 
         is CompositionItem.Attachment -> NoteeAttachment(
             modifier = Modifier,
-            uiState = item.uiState
+            uiState = item.uiState,
+            itemKey = item.key,
         )
 
         is CompositionItem.NoteLink -> NoteeNoteLink(

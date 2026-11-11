@@ -3,6 +3,8 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePict
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,7 +28,11 @@ import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 fun NoteePictureCollage(
     modifier: Modifier = Modifier,
     pictures: List<NoteeAttachedFile>,
-    onPhotoClicked: (String) -> Unit) {
+    onPhotoClicked: (String) -> Unit,
+    // The box of each picture, at its rank, the picture drawn inside: the pane puts its controls there
+    tile: @Composable (file: NoteeAttachedFile, index: Int, modifier: Modifier, picture: @Composable BoxScope.() -> Unit) -> Unit =
+        { _, _, tileModifier, picture -> Box(tileModifier) { picture() } },
+) {
 
     @Composable
     fun Photo(
@@ -35,12 +41,14 @@ fun NoteePictureCollage(
         modifier: Modifier = Modifier
     ) {
 
-        NoteePicture(
-            path = data.path,
-            look = data.look,
-            fill = true,
-            modifier = modifier.clickable { onPhotoClicked(data.path) },
-        )
+        tile(data, pictures.indexOf(data), modifier) {
+            NoteePicture(
+                path = data.path,
+                look = data.look,
+                fill = true,
+                modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(data.path) },
+            )
+        }
 
     }
 
@@ -50,12 +58,14 @@ fun NoteePictureCollage(
 
     val single = pictures.singleOrNull()
     if (single != null && !single.look.isPlain) {
-        NoteePicture(
-            path = single.path,
-            look = single.look,
-            fill = false,
-            modifier = modifier.clip(RoundedCornerShape(CornerShapeInSize)).clickable { onPhotoClicked(single.path) },
-        )
+        tile(single, 0, modifier.clip(RoundedCornerShape(CornerShapeInSize))) {
+            NoteePicture(
+                path = single.path,
+                look = single.look,
+                fill = false,
+                modifier = Modifier.fillMaxWidth().clickable { onPhotoClicked(single.path) },
+            )
+        }
         return
     }
 
@@ -115,12 +125,10 @@ fun NoteePictureCollage(
 
                         Photo(data = requireNotNull(third), onPhotoClicked = onPhotoClicked, modifier = Modifier.weight(1f).fillMaxHeight())
 
-                        Box(
-                            modifier = Modifier.weight(1f).clickable { onPhotoClicked(requireNotNull(fourth).path) },
-                            contentAlignment = Alignment.Center) {
+                        tile(requireNotNull(fourth), 3, Modifier.weight(1f).clickable { onPhotoClicked(fourth.path) }) {
 
                             NoteePicture(
-                                path = requireNotNull(fourth).path, look = fourth.look, fill = true,
+                                path = fourth.path, look = fourth.look, fill = true,
                                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             )
 
@@ -128,7 +136,7 @@ fun NoteePictureCollage(
                                 Box(
                                     modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.5f)),
                                 )
-                                Text("+${photos.size - 3} more", color = Color.White)
+                                Text("+${photos.size - 3} more", color = Color.White, modifier = Modifier.align(Alignment.Center))
                             }
 
                         }
