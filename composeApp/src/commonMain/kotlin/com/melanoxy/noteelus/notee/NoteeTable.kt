@@ -4,7 +4,7 @@ package com.melanoxy.noteelus.notee
 // about a table typed nearly right. Formulas themselves come with M4
 
 // The words a formula keeps for itself: no table and no column is named so
-private val NOTEE_RESERVED_WORDS = setOf("true", "false", "null", "and", "or", "not", "in", "mod")
+internal val NOTEE_RESERVED_WORDS = setOf("true", "false", "null", "and", "or", "not", "in", "mod")
 
 // The name a text gives a table or a column: in small letters, without its (…) parts unless asked,
 // each run of characters that are no letter or digit turned into one _, with no _ at its ends, and

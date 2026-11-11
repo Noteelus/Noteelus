@@ -75,6 +75,20 @@ import com.melanoxy.noteelus.notee.NoteeFieldCard
 import com.melanoxy.noteelus.notee.NoteeFormulaProblem
 import com.melanoxy.noteelus.notee.NoteeGraphChipKind
 import com.melanoxy.noteelus.notee.NoteeNoteValues
+import com.melanoxy.noteelus.notee.NoteeLinkCard
+import com.melanoxy.noteelus.notee.NoteeLinkProblem
+import com.melanoxy.noteelus.notee.NoteeLinked
+import com.melanoxy.noteelus.notee.NoteeNoteLink
+import com.melanoxy.noteelus.notee.isNoteeNoteLink
+import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
+import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkWarning
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeValueKind
 import com.melanoxy.noteelus.notee.isNamedAsASetting
@@ -188,6 +202,15 @@ import noteelus.composeapp.generated.resources.composition_chip_not_a_list
 import noteelus.composeapp.generated.resources.composition_chip_decimal_comma
 import noteelus.composeapp.generated.resources.composition_chip_never_closed
 import noteelus.composeapp.generated.resources.composition_chip_unreadable
+import noteelus.composeapp.generated.resources.composition_chip_is_a_note
+import noteelus.composeapp.generated.resources.composition_chip_other_note_api
+import noteelus.composeapp.generated.resources.composition_chip_link_not_followed
+import noteelus.composeapp.generated.resources.composition_chip_note_absent
+import noteelus.composeapp.generated.resources.composition_link_card_no_link
+import noteelus.composeapp.generated.resources.composition_link_card_unreadable_uuid
+import noteelus.composeapp.generated.resources.composition_link_card_itself
+import noteelus.composeapp.generated.resources.composition_link_card_too_many
+import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import noteelus.composeapp.generated.resources.composition_warning_column_without_name
 import noteelus.composeapp.generated.resources.composition_warning_defined_twice
 import noteelus.composeapp.generated.resources.composition_warning_edit_ignored
@@ -349,6 +372,31 @@ class CompositionViewModel(
     // The dialog of the keys, while it is open
     private val keysDialog = MutableStateFlow<NoteeKeysUiState?>(null)
 
+    // The uuids the open note links to, and their rows, those of the Corbeille too: a change in one
+    // of those notes, an edit, a sync, a rename or a deletion, shows in the open note. A save of
+    // the open note itself changes no row of them, and builds nothing again
+    private val watchedUuids = MutableStateFlow<List<String>>(emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val linkedRowsFlow = watchedUuids
+        .flatMapLatest { uuids ->
+            if (uuids.isEmpty()) flowOf(LinkedRows(uuids, emptyMap()))
+            else noteRepository.getNotesByUuidsFlow(uuids).map { notes -> LinkedRows(uuids, notes.associate { it.uuid to linkedRowOf(it) }) }
+        }
+        .distinctUntilChanged()
+
+    // The rows last read, for the build that the combine below starts
+    @Volatile
+    private var paneLinkedRows = LinkedRows(emptyList(), emptyMap())
+
+    // Each linked note once parsed, and its values for each name it is read by, by its uuid, its
+    // last change and its text: a key in the open note parses no linked note again. Replaced whole
+    // by each build, which may run beside another
+    @Volatile
+    private var linkedBlocks: Map<LinkedKey, List<NoteeBlock>> = emptyMap()
+    @Volatile
+    private var linkedValues: Map<Pair<LinkedKey, String>, NoteeNoteValues> = emptyMap()
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -361,6 +409,7 @@ class CompositionViewModel(
             .combine(appearanceState.colorsStateFlow) { state, colors -> paneColors = colors; state }
             // A paragraph that leaves the focus gives back the key it kept
             .combine(paragraphPinChanges) { state, _ -> state }
+            .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
@@ -371,6 +420,7 @@ class CompositionViewModel(
                         bufferId = editorState.bufferId,
                         // A draft has no id yet: its sections are known by its buffer
                         note = editorState.noteId?.toString() ?: "draft ${editorState.bufferId}",
+                        openNoteId = editorState.noteId,
                         text = editorState.textFieldValue.text,
                         sections = sections,
                         answers = answers,
@@ -471,6 +521,7 @@ class CompositionViewModel(
             compositionItemsOf(
                 bufferId = open.bufferId,
                 note = open.noteId?.toString() ?: "draft ${open.bufferId}",
+                openNoteId = open.noteId,
                 text = open.textFieldValue.text,
                 sections = sectionsOpenedOrClosed.value,
                 answers = apiAnswers.value,
@@ -518,12 +569,16 @@ class CompositionViewModel(
     // line, the rest of the note as usual. sections holds the :::details sections opened or closed
     // on this device, by note and rank. The values of the note are computed once, before its items
     private suspend fun compositionItemsOf(
-        bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
+        bufferId: Long, note: String, openNoteId: Long?, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
         words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, PaneItemSource>? = null,
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
-        val shown = NoteeShownValues(noteeValuesOf(blocks) { name -> answers[apiKeyOf(note, name)]?.data }, words)
+        // The build of the open note watches the notes it links to
+        val linked = linkedNotesOf(blocks, openNoteId, isWatched = starts != null)
+        val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
+        linked.keep()
+        val shown = NoteeShownValues(values, words)
         // A part of the note with its styles, its $name and ${formula} shown as their values
         fun styled(part: String) = noteeStyledText(part, shown::of, colors)
 
@@ -732,6 +787,78 @@ class CompositionViewModel(
         listOf(CompositionItem.Error(key = "$bufferId:note", raw = text, reason = Res.string.composition_error_cannot_show))
     }
 
+    // How the values of the note reach the notes its ::note lines link to: their rows as last read,
+    // or read now for a uuid not read yet, so that the first build already shows them
+    private suspend fun linkedNotesOf(blocks: List<NoteeBlock>, openNoteId: Long?, isWatched: Boolean): LinkedNotes {
+        val uuids = noteeLinkedUuidsOf(blocks).sorted()
+        if (isWatched) watchedUuids.value = uuids
+        val known = paneLinkedRows
+        val rows = when {
+            uuids.isEmpty() -> emptyMap()
+            known.uuids.containsAll(uuids) -> known.rows
+            else -> noteRepository.getNotesByUuidsFlow(uuids).first().associate { it.uuid to linkedRowOf(it) }
+        }
+        return LinkedNotes(rows, openNoteId)
+    }
+
+    // The linked notes of one build. A linked note is parsed and computed once per change of it, and
+    // the note itself is no linked note
+    private inner class LinkedNotes(private val rows: Map<String, LinkedRow>, private val openNoteId: Long?) {
+        private val cachedBlocks = linkedBlocks
+        private val cachedValues = linkedValues
+        private val blocksNow = HashMap<LinkedKey, List<NoteeBlock>>()
+        private val valuesNow = HashMap<Pair<LinkedKey, String>, NoteeNoteValues>()
+
+        fun of(link: NoteeNoteLink): NoteeLinked {
+            val row = rows[link.uuid] ?: return NoteeLinked.Absent
+            if (row.id == openNoteId) return NoteeLinked.Itself
+            val key = LinkedKey(row.uuid, row.updatedMillis, row.content)
+            val blocks = blocksNow.getOrPut(key) { cachedBlocks[key] ?: parseNote(row.content) }
+            val values = valuesNow.getOrPut(key to link.name) { cachedValues[key to link.name] ?: noteeLinkedValuesOf(blocks, readerName = link.name) }
+            return NoteeLinked.Found(row.id, row.title, row.isTrashed, values)
+        }
+
+        // What this build read is what the next one finds again. With no link, nothing is kept
+        fun keep() {
+            linkedBlocks = blocksNow.toMap()
+            linkedValues = valuesNow.toMap()
+        }
+    }
+
+    // A tap on the chip of a ::note line opens that note, in the editor and the pane, as a tab does
+    private fun openLinkedNote(noteId: Long) {
+        viewModelScope.launch { noteEditorSession.openNote(noteId) }
+    }
+
+    // A ::note line: the chip of the other note, or the card that says why the line names none
+    private fun noteLinkItemOf(key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues): CompositionItem =
+        when (val reading = shown.values.linkOf(directive)) {
+            is NoteeLinkCard -> CompositionItem.Error(key = key, raw = raw, reason = linkCardTextOf(reading.problem), reasonArgs = reading.args)
+            is NoteeNoteLink -> {
+                val found = shown.values.linkedOf(directive) as? NoteeLinked.Found
+                // Away from this device, the chip says what the line says
+                val label = reading.label.ifEmpty { reading.name }
+                CompositionItem.NoteLink(
+                    key = key, uiState = NoteeNoteLinkUiState(
+                        title = found?.title?.ifEmpty { label } ?: label,
+                        state = when {
+                            found == null -> NoteeNoteLinkState.Absent
+                            found.isTrashed -> NoteeNoteLinkState.Trashed
+                            else -> NoteeNoteLinkState.Found
+                        },
+                        warnings = listOfNotNull(
+                            NoteeNoteLinkWarning(Res.string.composition_warning_defined_twice, listOf(reading.name))
+                                .takeIf { directive.start in shown.values.definedTwice },
+                            NoteeNoteLinkWarning(Res.string.composition_warning_attributes_ignored).takeIf { reading.hasIgnoredSettings },
+                        ),
+                        // A note of the Corbeille opens from the Corbeille only
+                        onOpen = found?.takeIf { !it.isTrashed }?.let { note -> { openLinkedNote(note.noteId) } },
+                    )
+                )
+            }
+            null -> CompositionItem.Unknown(key = key, raw = raw)
+        }
+
     // A ``` block coloured by the prettify language its fence names, plain when it names none
     // prettify knows
     private fun coloredCode(language: String, code: String, colors: NoteeColors): AnnotatedString {
@@ -906,6 +1033,8 @@ class CompositionViewModel(
         when (val name = directive.name.substringBefore('-')) {
             "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw, block = block, shown = shown, styled = styled)
             "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
+            // ::note-x has levels, which v1 keeps for later: a line as typed
+            "note" -> if (isNoteeNoteLink(directive)) noteLinkItemOf(key = key, directive = directive, raw = raw, shown = shown) else CompositionItem.Unknown(key = key, raw = raw)
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
             )
@@ -1245,7 +1374,31 @@ private fun chipTextOf(problem: NoteeFormulaProblem): StringResource? = when (pr
     NoteeFormulaProblem.TooDeep -> Res.string.composition_error_container_too_deep
     NoteeFormulaProblem.NeverClosed -> Res.string.composition_chip_never_closed
     NoteeFormulaProblem.Unreadable -> Res.string.composition_chip_unreadable
+    NoteeFormulaProblem.IsANote -> Res.string.composition_chip_is_a_note
+    NoteeFormulaProblem.OtherNoteApi -> Res.string.composition_chip_other_note_api
+    NoteeFormulaProblem.LinkNotFollowed -> Res.string.composition_chip_link_not_followed
+    NoteeFormulaProblem.NoteAbsent -> Res.string.composition_chip_note_absent
 }
+
+// The reason a card gives for a ::note line that names no note
+private fun linkCardTextOf(problem: NoteeLinkProblem): StringResource = when (problem) {
+    NoteeLinkProblem.NoLink -> Res.string.composition_link_card_no_link
+    NoteeLinkProblem.UnreadableUuid -> Res.string.composition_link_card_unreadable_uuid
+    NoteeLinkProblem.ItselfLinked -> Res.string.composition_link_card_itself
+    NoteeLinkProblem.TooMany -> Res.string.composition_link_card_too_many
+}
+
+// What the pane reads of a linked note: its row, without what only this device keeps
+private data class LinkedRow(val id: Long, val uuid: String, val title: String, val content: String, val updatedMillis: Long, val isTrashed: Boolean)
+
+private fun linkedRowOf(note: NoteEntity) =
+    LinkedRow(note.id, note.uuid, note.title, note.content, note.updatedInstant.toEpochMilliseconds(), note.deletedAt != null)
+
+// The rows of these uuids, as one read of them gave: a uuid with no row is a note not on this device
+private data class LinkedRows(val uuids: List<String>, val rows: Map<String, LinkedRow>)
+
+// A linked note as it is at one change of it
+private data class LinkedKey(val uuid: String, val updatedMillis: Long, val content: String)
 
 // What the values of a note show in the pane: a number as 4.7 says, a text as it is, yes or no, a
 // list between [ ] with ; between its items, nothing for empty, or a chip, its code then its words

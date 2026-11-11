@@ -289,6 +289,9 @@ class NoteTextFieldTest {
             shown.textsColouredAs(Prettify.PR_DECLARATION)
         )
         assertEquals(listOf("\"Pas de sac, merci\""), shown.textsColouredAs(Prettify.PR_STRING))
+        // The uuid of a ::note line is greyed, so that its label reads (4.18)
+        val greyed = shown.textsColouredAs(Prettify.PR_COMMENT)
+        assertTrue("7c9e6679-7425-40de-944b-e07fc1f90ae7" in greyed, "greyed: $greyed")
     }
 
     // Each text the editor colours as this style of prettify, in the order of the note

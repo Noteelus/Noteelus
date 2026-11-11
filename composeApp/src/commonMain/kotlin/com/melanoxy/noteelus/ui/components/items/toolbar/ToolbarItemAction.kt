@@ -21,6 +21,7 @@ sealed class ToolbarItemAction {
     object OnTableButtonClicked : ToolbarItemAction()
     object OnFieldButtonClicked : ToolbarItemAction()
     object OnLinkButtonClicked : ToolbarItemAction()
+    object OnNoteLinkButtonClicked : ToolbarItemAction() // « Lier une note »: the picker of the notes
     object OnRemoveSyntaxClicked : ToolbarItemAction()
     object OnJoinFileButtonClicked : ToolbarItemAction()
 }

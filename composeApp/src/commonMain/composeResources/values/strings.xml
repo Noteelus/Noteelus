@@ -190,6 +190,22 @@
     <string name="composition_chip_never_closed">%1$s never closed</string>
     <string name="composition_chip_unreadable">unreadable formula at %1$s</string>
     <string name="composition_chip_empty_formula">empty formula</string>
+    <string name="composition_chip_is_a_note">%1$s is a note: write $%1$s.name</string>
+    <string name="composition_chip_other_note_api">the apis of another note are not read</string>
+    <string name="composition_chip_link_not_followed">%1$s reads another note: not followed</string>
+    <string name="composition_chip_note_absent">%1$s not on this device</string>
+    <string name="composition_link_card_no_link">link to a note expected: {name=…}</string>
+    <string name="composition_link_card_unreadable_uuid">unreadable note id: %1$s</string>
+    <string name="composition_link_card_itself">a note does not link to itself</string>
+    <string name="composition_link_card_too_many">%1$s linked notes at most</string>
+    <string name="composition_link_trashed">in the trash</string>
+    <string name="composition_link_absent">not on this device</string>
+    <string name="composition_link_open">Open %1$s</string>
+    <string name="toolbar_note_link">Link a note</string>
+    <string name="note_link_picker_title">Link a note</string>
+    <string name="note_link_picker_search">Search a title</string>
+    <string name="note_link_picker_none">No other note matches</string>
+    <string name="note_link_picker_confirm">Link</string>
     <string name="editor_hint_table_cell_counts">%1$s cells in the header, %2$s under it: not a table</string>
     <string name="editor_hint_table_row_after_blank_line">table row kept apart from the table by a blank line</string>
     <string name="editor_hint_table_caption_after_blank_line">Table: line kept apart from the table by a blank line</string>

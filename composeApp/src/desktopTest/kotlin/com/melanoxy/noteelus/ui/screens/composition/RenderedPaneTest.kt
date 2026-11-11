@@ -105,6 +105,7 @@ class RenderedPaneTest {
             // AttachmentPaneTest looks at these closer
             is CompositionItem.Attachment -> "attachment ${item.uiState.kind} " + item.uiState.files.map { it.name }
             is CompositionItem.Banner -> "banner ${item.text.key}"
+            is CompositionItem.NoteLink -> "note link '${item.uiState.title}' ${item.uiState.state}"
             is CompositionItem.Unknown -> "unknown '${item.raw}'" + (item.hint?.let { " ${it.key}${item.hintArgs}" } ?: "")
             is CompositionItem.Error -> "error '${item.raw}' ${item.reason.key}" + (if (item.reasonArgs.isEmpty()) "" else "${item.reasonArgs}")
             is CompositionItem.Details -> "details ${if (item.isOpen) "open" else "closed"}" + (item.title?.let { " '${it.text}'" } ?: "") +
