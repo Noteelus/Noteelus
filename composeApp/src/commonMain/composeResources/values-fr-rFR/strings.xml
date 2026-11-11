@@ -344,4 +344,42 @@
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
     <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
     <string name="settings_export_action">Exporter…</string>
+
+<!-- GOOGLE DRIVE -->
+    <string name="drive_not_set_up">Drive n'est pas configuré dans cette version</string>
+    <string name="drive_title">Google Drive</string>
+    <string name="drive_signed_out_description">Garde vos notes dans un dossier Noteelus sur votre Drive.</string>
+    <string name="drive_sign_in">Se connecter à Google Drive</string>
+    <string name="drive_sync_now">Synchroniser maintenant</string>
+    <string name="drive_sign_out">Se déconnecter</string>
+    <string name="drive_sign_out_confirm_title">Se déconnecter de Google Drive ?</string>
+    <string name="drive_sign_out_confirm_message">Vos notes restent sur cet appareil. Elles restent aussi sur Drive et ne sont plus synchronisées.</string>
+    <string name="drive_reconnect">Reconnecter</string>
+    <string name="drive_conflict_changed_both">Modifiée ici et sur Drive</string>
+    <string name="drive_conflict_merging_by_hand">En cours de fusion à la main</string>
+    <string name="drive_conflict_choose">Choisir</string>
+    <string name="drive_untitled">Sans titre</string>
+    <string name="drive_state_syncing">Synchronisation…</string>
+    <string name="drive_state_synced">Synchronisé à %1$s</string>
+    <string name="drive_state_offline">Hors connexion. La synchronisation réessaiera toute seule.</string>
+    <string name="drive_state_off">Synchronisation inactive.</string>
+    <string name="drive_error_must_reconnect">Google n'accepte plus cette connexion.</string>
+    <string name="drive_error_rate_limited">Drive a demandé de ralentir. La synchronisation réessaiera.</string>
+    <string name="drive_error_drive">Drive a refusé une requête. La synchronisation réessaiera.</string>
+    <string name="drive_error_unexpected">Une erreur est survenue. La synchronisation réessaiera.</string>
+    <string name="drive_sync_sign_conflicts">Drive : %1$d conflit(s)</string>
+    <string name="drive_sync_sign_failed">Drive : échec de synchronisation</string>
+    <string name="drive_sync_sign_syncing">Drive : synchronisation…</string>
+    <string name="drive_sync_sign_synced">Drive : à jour</string>
+    <string name="drive_sync_sign_offline">Drive : hors connexion</string>
+    <string name="drive_conflict_dialog_title">Cette note a changé sur deux appareils</string>
+    <string name="drive_conflict_this_device">Cet appareil</string>
+    <string name="drive_conflict_drive">Drive</string>
+    <string name="drive_conflict_changed_at">Modifiée le %1$s</string>
+    <string name="drive_conflict_in_trash">Dans la Corbeille</string>
+    <string name="drive_conflict_deleted_on_drive">Supprimée sur Drive</string>
+    <string name="drive_conflict_keep_most_recent">Garder la plus récente</string>
+    <string name="drive_conflict_keep_this_device">Garder celle de cet appareil</string>
+    <string name="drive_conflict_merge_by_hand">Fusionner à la main</string>
+    <string name="drive_conflict_later">Plus tard</string>
 </resources>

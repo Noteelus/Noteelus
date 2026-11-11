@@ -55,6 +55,9 @@ import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.ui.components.items.drive.DriveSyncSign
 import com.melanoxy.noteelus.ui.components.fileKit.InitFileKit
 import com.melanoxy.noteelus.ui.components.fileTree.Bonsai
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
@@ -97,6 +100,7 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.Res
@@ -418,6 +422,17 @@ fun ExplorerContent(
         }
 
     }
+
+    // A sync running or failed, or a note to settle: a sign that opens Réglages, where Drive is
+    val driveSync = currentKoinScope().getOrNull<DriveSync>()
+    val driveState by remember(driveSync) { driveSync?.state ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off) }.collectAsState()
+    val driveConflicts by remember(driveSync) { driveSync?.conflicts ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    DriveSyncSign(
+        state = driveState,
+        conflictCount = driveConflicts.count { !it.mergingByHand },
+        onClick = { actionBarUiState.onActionClick(ActionBarAction.OpenNoteeSettings) },
+        modifier = Modifier.padding(top = SmallPadding),
+    )
 
     Row(
         modifier = Modifier.height(IntrinsicSize.Min)
