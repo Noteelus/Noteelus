@@ -85,6 +85,12 @@ fun NoteeTable(
     val rowCount = uiState.rows.size
     val hasCaption = uiState.caption != null && uiState.captionSource != null
 
+    // The functions below are kept from one drawing to the next (the menus hold on to them): they read
+    // the table as it is now through this, never the table of the drawing that made them. Without it
+    // a row could not be deleted after a key typed in a cell: the action was written against the
+    // table as it was before the key, and the writer refused it
+    val latest by rememberUpdatedState(uiState)
+
     // The cell that has the focus, by its row and its column (-2 is caption, -1 is header, >=0 is body)
     var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val onFocusChange by rememberUpdatedState(uiState.onFocusChange)
@@ -126,6 +132,9 @@ fun NoteeTable(
     // Where a key sends the focus from a cell, traversing caption, headers, then body rows
     fun moved(from: Pair<Int, Int>, move: NoteeCellMove): Pair<Int, Int> {
         val (row, column) = from
+        val columnCount = latest.columns.size
+        val rowCount = latest.rows.size
+        val hasCaption = latest.caption != null && latest.captionSource != null
         return when (row) {
             NOTEE_CAPTION_ROW -> when (move) {
                 NoteeCellMove.Next -> if (columnCount > 0) NOTEE_HEADER_ROW to 0 else if (rowCount > 0) 0 to 0 else from
@@ -149,9 +158,9 @@ fun NoteeTable(
         // The cells are laid out by place: a field left where it was would show the text of a row
         // or a column that moved away, so it goes, and the cell the action names takes the focus
         editing = null
-        val targetCell = uiState.onAction?.invoke(action)
+        val targetCell = latest.onAction?.invoke(action)
         if (targetCell != null) {
-            pendingFocus = targetCell to (uiState.sources to uiState.headerSources)
+            pendingFocus = targetCell to (latest.sources to latest.headerSources)
         }
     }
 

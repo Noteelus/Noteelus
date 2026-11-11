@@ -65,7 +65,7 @@ fun noteeRowAddedIndex(table: String): Int? = shapeOf(table)?.addedRowIndex()
 // ---- COLUMNS ----
 
 // A new empty column left or right of the column: one cell on the header line, one on the delimiter
-// line, and one on every row that is long enough to reach it
+// line, and one on every row that is long enough to reach it, the right end included
 fun noteeColumnInserted(table: String, column: Int, right: Boolean): List<NoteeEdit>? {
     val shape = shapeOf(table) ?: return null
     if (column !in shape.block.columns.indices) return null
@@ -78,8 +78,10 @@ fun noteeColumnInserted(table: String, column: Int, right: Boolean): List<NoteeE
                 val start = cells[position].first
                 if (position == 0 && !line.hasLeadingPipe) NoteeEdit(start, start, "|$empty| ") else NoteeEdit(start, start, "$empty|")
             }
-            // A short row reads the missing cells as empty ones
-            position > cells.size || line.isRow -> null
+            // A row too short to reach the new column is left as it is: its missing cells read as
+            // empty ones. A full row gets its cell, also at the right end, so that the table stays
+            // a rectangle in the note's text
+            position > cells.size -> null
             line.hasTrailingPipe -> NoteeEdit(cells.last().second, cells.last().second, "|$empty")
             else -> NoteeEdit(line.textEndOf(cells.size - 1), line.textEndOf(cells.size - 1), " |$empty|")
         }
