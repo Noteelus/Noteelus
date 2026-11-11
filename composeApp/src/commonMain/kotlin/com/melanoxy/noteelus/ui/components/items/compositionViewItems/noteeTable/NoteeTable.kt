@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -330,6 +335,16 @@ fun NoteeTable(
     val hoverSource = remember { MutableInteractionSource() }
     val isHovered by hoverSource.collectIsHoveredAsState()
 
+    // The grips of rows and columns: the cell the mouse is on, the one grip hovered or with its menu
+    // open (false for a column), and the grid's lines, which place them
+    val lines = remember { GridLines() }
+    val scroll = rememberScrollState()
+    var pointerCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var activeGrip by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    val isTouch = LocalPaneBlocks.current?.isTouch == true
+    val focusedRow = editing?.first?.takeIf { it >= 0 }
+    val focusedColumn = editing?.takeIf { it.first >= NOTEE_HEADER_ROW }?.second
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -403,6 +418,7 @@ fun NoteeTable(
             )
         }
 
+        Box(Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -417,9 +433,23 @@ fun NoteeTable(
                     }
                 }
                 .focusTarget()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
+                .pointerInput(lines) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            // A finger has no hover: a phone shows the grips of the focused cell
+                            if (event.changes.firstOrNull()?.type != PointerType.Mouse) continue
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> pointerCell = lines.cellAt(event.changes.first().position)
+                                PointerEventType.Exit -> pointerCell = null
+                            }
+                        }
+                    }
+                }
         ) {
             NoteeTableCells(
+                lines = lines,
                 uiState = uiState,
                 editing = editing,
                 onSelectCell = ::onSelectCell,
@@ -463,6 +493,30 @@ fun NoteeTable(
                 },
             )
         }
+        if (isInPane) {
+            TableGrips(
+                modifier = Modifier.matchParentSize(),
+                lines = lines,
+                scroll = scroll,
+                rowCount = rowCount,
+                columnCount = columnCount,
+                rowShown = { row -> tableGripIsShown(row, focusedRow, pointerCell?.first, isTouch) },
+                columnShown = { column -> tableGripIsShown(column, focusedColumn, pointerCell?.second, isTouch) },
+                active = activeGrip,
+                onActiveChange = { grip, isActive -> activeGrip = if (isActive) grip else activeGrip?.takeIf { it != grip } },
+                rowEntries = { row ->
+                    tableRowEntries(row, rowCount, List(columnCount) { latest.backgrounds.getOrNull(row)?.getOrNull(it) }, ::onAction)
+                },
+                columnEntries = { column ->
+                    tableHeaderMenuEntries(
+                        column, columnCount,
+                        listOf(latest.headerBackgrounds.getOrNull(column)) + latest.backgrounds.map { it.getOrNull(column) },
+                        ::onAction,
+                    )
+                },
+            )
+        }
+        }
 
         // Under the cells, so that the cell being typed in does not move when the warning comes
         if (renameWarning != null) {
@@ -495,6 +549,7 @@ fun NoteeTable(
 // the focus, unless the table is read-only
 @Composable
 private fun NoteeTableCells(
+    lines: GridLines,
     uiState: NoteeTableUiState,
     editing: Pair<Int, Int>?,
     onSelectCell: (Pair<Int, Int>) -> Unit,
@@ -512,7 +567,6 @@ private fun NoteeTableCells(
     val columnCount = uiState.columns.size
     val rowCount = uiState.rows.size
     val shape = RoundedCornerShape(CornerShapeInSize)
-    val lines = remember { GridLines() }
     val latestSelection by rememberUpdatedState(selection)
     val latestEditing by rememberUpdatedState(editing)
     // The selection's menu comes above the menu of each row it covers
@@ -705,4 +759,12 @@ private fun NoteeTableCell(
         )
         if (field != null) field(style) { isRefused = it } else NoteeInlineText(text = text, style = style)
     }
+}
+
+// The cell under a point of the grid: its row (-1 is the header) and its column
+private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {
+    val row = rows.indexOfLast { it <= point.y }
+    val column = columns.indexOfLast { it <= point.x }
+    if (row < 0 || row >= rows.size - 1 || column < 0 || column >= columns.size - 1) return null
+    return row - 1 to column
 }

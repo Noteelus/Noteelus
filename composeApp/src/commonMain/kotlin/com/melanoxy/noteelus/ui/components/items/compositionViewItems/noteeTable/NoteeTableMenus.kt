@@ -133,7 +133,7 @@ private fun colourNameOf(colour: NoteeColor) = when (colour) {
 
 // What a row can do
 @Composable
-private fun tableRowEntries(
+internal fun tableRowEntries(
     row: Int,
     rowCount: Int,
     rowColours: List<NoteeColor?>,
