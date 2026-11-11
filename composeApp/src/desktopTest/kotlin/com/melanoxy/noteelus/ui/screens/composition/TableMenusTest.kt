@@ -21,6 +21,7 @@ import noteelus.composeapp.generated.resources.composition_table_align_right
 import noteelus.composeapp.generated.resources.composition_table_column_align
 import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_column_delete
+import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_column_insert_left
 import noteelus.composeapp.generated.resources.composition_table_column_insert_right
 import noteelus.composeapp.generated.resources.composition_table_column_move_left
@@ -141,6 +142,7 @@ class TableMenusTest {
     private val alignCenter = runBlocking { getString(Res.string.composition_table_align_center) }
     private val alignRight = runBlocking { getString(Res.string.composition_table_align_right) }
     private val colDelete = runBlocking { getString(Res.string.composition_table_column_delete) }
+    private val colColour = runBlocking { getString(Res.string.composition_table_colour) }
 
     private val addRowText = runBlocking { getString(Res.string.composition_table_add_row) }
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
@@ -320,7 +322,7 @@ class TableMenusTest {
         openNote(note)
         val headerPrix = scene.texts.first { it.first == "Prix" }.second
         scene.rightClickAt(headerPrix.center.x, headerPrix.center.y)
-        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colDelete)
+        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colColour, colDelete)
 
         // Align opens its three entries
         scene.clickOn(isText(colAlign))
@@ -337,7 +339,7 @@ class TableMenusTest {
         openNote(note)
         val header = scene.texts.first { it.first == "Seul" }.second
         scene.rightClickAt(header.center.x, header.center.y)
-        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colDelete)
+        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colColour, colDelete)
         scene.clickOn(isText(colDelete))
         app.settle()
         assertEquals(note, app.editorText)
@@ -349,7 +351,7 @@ class TableMenusTest {
         openNote(note)
         val prixHeader = scene.texts.first { it.first == "Prix" }.second
         scene.rightClickAt(prixHeader.center.x, prixHeader.center.y)
-        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colDelete)
+        openMenuLabels(colInsertLeft, colInsertRight, colMoveLeft, colMoveRight, colAlign, colColour, colDelete)
         scene.clickOn(isText(colInsertRight))
         app.waitForEditorText("| Quoi | Prix |  |\n|---|---|---|\n| Musée | 12 |  |\n| Café | 3 |  |")
         waitForField("")

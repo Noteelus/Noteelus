@@ -226,3 +226,12 @@ GRAPHS | ```` ```graph-bar Dépenses {height=200}⏎x: [1, 2]⏎y: [2, 3]⏎``` 
 GRAPHS | ```` ```graph Temps {colors=violet,Blue}⏎x: [1, 2]⏎y: [1, 2]⏎y: [3, 4]⏎y: [5, 6]⏎``` ```` -> the first series violet, the second blue, the third gold (the colour of its rank); with `{colors=mauve}` the first series orange
 GRAPHS | ```` ```graph-pie Parts {colors=green,orange}⏎y: [1, 2, 3]⏎``` ```` -> slices green, orange, then gold (the colour of the third rank)
 GRAPHS | ```` ```graph-line T {sort=up height=200 #id}⏎x: [1]⏎y: [2]⏎``` ```` + height 260 in the settings panel -> `{sort=up height=260 #id}`; + kind bar -> ```` ```graph-bar T {sort=up height=200 #id} ````; ```` ```graph T⏎x: [1]⏎y: [2]⏎y: [3]⏎``` ```` + colour violet for series 2 -> ```` ```graph T {colors=orange,violet} ````
+CELL COLOURS | `| Quoi | Prix |⏎|---|---|⏎| Musée {bg=red} | 12 {BG=Green} |⏎| {bg=blue} | 3 |` -> cells « Musée » on a soft red, « 12 » on a soft green, an empty cell on a soft blue, no warning dot
+CELL COLOURS | `| Prix {bg=blue} |⏎|---|⏎| =2 * 3 {bg=red} |` -> the column named prix, its header on a soft blue; the formula gives 6 on a soft red
+CELL COLOURS | `| a |⏎|---|⏎| ${1 + 1} |`, `| a{bg=red} |` and `| total {2026} |` -> cells « 2 », « a{bg=red} » and « total {2026} », no colour
+CELL COLOURS | `| a |⏎|---|⏎| 1 {bg=yellow} |`, `{bg=red w=2}`, `{bg}`, `{bg=red bg=blue}` and `{#x}` -> « 1 » with the warning dot; red where a first `bg=red` reads, no colour otherwise; the group is kept as typed
+CELL COLOURS | `Table: t⏎| Qté | Prix |⏎|---|---|⏎| 2 | 3 {bg=green} |⏎| Total | =sum(t.prix) {bg=green} |` -> a footer that shows 3, on a soft green
+CELL COLOURS | « Couleur » > red on the selection of the two cells of row 1 in `| a | b |⏎|---|---|⏎| x |  y |` -> `| x {bg=red} |  y {bg=red} |`, as one step that Annuler takes back; « Aucune » -> `| x |  y |`
+CELL COLOURS | « Ligne » > « Couleur » > blue in `| a | b | c |⏎|---|---|---|⏎| 1 |` -> `| 1 {bg=blue} | {bg=blue} | {bg=blue} |`; « Colonne » > « Couleur » > green on column a -> `| a {bg=green} | b | c |` and `| 1 {bg=green} |`
+CELL COLOURS | typing x in the empty cell of `| {bg=red} |` -> `| x {bg=red} |`; emptying `| x {bg=red} |` or clearing it -> `| {bg=red} |`; the cell with the focus shows « x », without the group
+CELL COLOURS | cells copied in the app from `| x {bg=red} | y |` and pasted over `| 1 | 2 {bg=green} |` -> `| x {bg=red} | y |`; the same text pasted from another app -> `| x | y {bg=green} |`
