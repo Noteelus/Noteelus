@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_row
 import noteelus.composeapp.generated.resources.composition_table_row_delete
@@ -146,9 +147,11 @@ class PaneMenusTest {
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
 
-    // A cell has the menu of its row, which the item's own menu gives way to
+    // A cell has its own « Couleur » and the menus of its row and its column, which the item's own
+    // menu gives way to
     private val rowLabels = runBlocking {
-        listOf(Res.string.composition_table_row, Res.string.composition_table_column).map { getString(it) }.toTypedArray()
+        listOf(Res.string.composition_table_colour, Res.string.composition_table_row, Res.string.composition_table_column)
+            .map { getString(it) }.toTypedArray()
     }
 
     @Test

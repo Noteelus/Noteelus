@@ -624,7 +624,13 @@ private fun NoteeTableCells(
                         entries = {
                             val rowColours = List(columnCount) { uiState.backgrounds.getOrNull(row)?.getOrNull(it) }
                             val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, rowColours, columnColours(index), onAction)
-                            if (isSelected && selectedEntries != null) selectedEntries + NoteeMenuEntry.Divider + rowEntries else rowEntries
+                            // A cell outside the selection has its own « Couleur », as the selection has
+                            val ownEntries = if (isSelected && selectedEntries != null) selectedEntries else listOf(
+                                tableColourEntry(listOf(rowColours[index])) { colour ->
+                                    onAction(NoteeTableAction.ColourCells(NoteeCellRect(row, index, row, index), colour))
+                                }
+                            )
+                            ownEntries + NoteeMenuEntry.Divider + rowEntries
                         },
                         outer = if (index == 0) rowEnd else Modifier,
                         onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
