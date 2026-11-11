@@ -49,8 +49,9 @@ class PictureCropTest {
 
     init {
         app.fileStorageManager.folder = folder.path
-        listOf("q.png", "r.png").forEach { name ->
-            val image = BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB)
+        listOf("q.png", "r.png", "t.png").forEach { name ->
+            // t.png is a portrait photo, taller than the pane is wide
+            val image = if (name == "t.png") BufferedImage(200, 400, BufferedImage.TYPE_INT_RGB) else BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB)
             val graphics = image.createGraphics()
             graphics.color = java.awt.Color(40, 120, 200)
             graphics.fillRect(0, 0, 400, 200)
@@ -264,6 +265,46 @@ class PictureCropTest {
         app.waitUntil("the crop is written") { "crop=" in app.editorText }
         assertEquals("![a](q.png)\n![b](r.png){crop=50,0,50,100}", app.editorText)
         undo("![a](q.png)\n![b](r.png)")
+    }
+
+    // ---- A TALL OR TURNED PICTURE ----
+
+    // A portrait photo at the pane's width would be twice as high as the pane: it shows whole, its
+    // bar under it, and the frame still maps to the picture
+    @Test
+    fun aTallPictureShowsWholeWithItsBarInThePane() = runBlocking {
+        openNote("Avant\n\n![a](t.png)\n\nAprès")
+        val box = openCrop(Offset(400f, 200f))
+        val apply = checkNotNull(scene.boundsOf(text(APPLY)))
+        assertTrue(box.top >= 0f && box.bottom <= 600f && box.height > box.width * 1.8f, "the whole picture in the pane, it is $box")
+        assertTrue(apply.height > 0f && apply.top >= box.bottom && apply.bottom <= 600f, "Valider in the pane, it is at $apply")
+        scene.drag(at(box, 1f, 1f), at(box, 0.5f, 0.25f), steps = 20)
+        clickText(APPLY)
+        look("Avant\n\n![a](t.png){crop=0,0,50,25}\n\nAprès")
+    }
+
+    // A picture low in the pane is scrolled up until its bar shows
+    @Test
+    fun aPictureLowInThePaneIsBroughtIntoViewWithItsBar() = runBlocking {
+        val lines = (1..8).joinToString("\n\n") { "Ligne $it" }
+        openNote("$lines\n\n![a](q.png)\n\nAprès")
+        app.settle()
+        scene.renderFrame()
+        val below = scene.texts.first { it.first == "Ligne 8" }.second.bottom
+        val box = openCrop(Offset(300f, below + 40f))
+        val apply = checkNotNull(scene.boundsOf(text(APPLY)))
+        assertTrue(box.top >= 0f && apply.height > 0f && apply.top >= box.bottom && apply.bottom <= 600f, "the picture and Valider in the pane: $box, $apply")
+    }
+
+    // The frame is drawn on the picture as it is turned, since rot applies before crop
+    @Test
+    fun aTurnedPictureIsCroppedAsItShows() = runBlocking {
+        openNote("![a](q.png){rot=90}")
+        val box = openCrop(Offset(300f, 120f))
+        assertTrue(box.height > box.width * 1.8f, "the picture turned, it is $box")
+        scene.drag(at(box, 1f, 1f), at(box, 0.5f, 0.25f), steps = 20)
+        clickText(APPLY)
+        look("![a](q.png){rot=90 crop=0,0,50,25}")
     }
 
     // ---- A REAL SEQUENCE ----
