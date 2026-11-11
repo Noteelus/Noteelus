@@ -113,9 +113,9 @@ class NoteExportTest {
     }
 
     @Test
-    fun aLongNoteMakesAWellFormedPdfOfSeveralA4Pages() = runBlocking {
-        openNote("Été/2026", manyLines)
-        val jpeg = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+    fun aLongNoteMakesAWellFormedPdfOfSeveralA4PagesOfText() = runBlocking {
+        val code = "```kotlin\n" + (1..30).joinToString("\n") { "val ligne$it = \"été\" // a -> b == c" } + "\n```"
+        openNote("Été/2026", "$manyLines\n\n$code\n\nLa dernière ligne")
 
         val file = export(ActionBarAction.ExportCurrentNoteAsPdf)
 
@@ -136,34 +136,76 @@ class NoteExportTest {
             assertTrue(text.startsWith("${index + 1} 0 obj\n", line.take(10).toInt()), "object ${index + 1}")
         }
 
-        // Several pages, each with its picture across the width; together they are the whole note
+        // A4 pages of text in fonts the file holds, and no picture of the note
         val count = Regex("/Count (\\d+)").find(text)!!.groupValues[1].toInt()
         assertTrue(count >= 3, "$count pages")
-        assertEquals(count, Regex("/Type /Page ").findAll(text).count())
-        val images = Regex("/Width (\\d+) /Height (\\d+) .*?/Length (\\d+) >>\nstream\n").findAll(text).toList()
-        assertEquals(count, images.size)
-        images.forEach { image ->
-            val (width, height, length) = image.destructured
-            assertEquals(NOTE_SNAPSHOT_WIDTH, width.toInt())
-            assertTrue(height.toInt() <= 1_132, "a page holds 1132 rows at most, not $height")
-            val start = image.range.last + 1
-            assertEquals("\nendstream", text.substring(start + length.toInt(), start + length.toInt() + 10))
-            val decoded = imageOf(pdf.copyOfRange(start, start + length.toInt()))
-            assertEquals(width.toInt() to height.toInt(), decoded.width to decoded.height)
-        }
-        assertEquals(jpeg.height, images.sumOf { it.groupValues[2].toInt() })
-
-        // Each page is A4, its picture across its width from its top, the last and shorter one too
         assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
-        val drawings = Regex("595 0 0 ([\\d.]+) 0 ([\\d.]+) cm").findAll(text).toList()
-        assertEquals(count, drawings.size)
-        drawings.zip(images).forEach { (drawing, image) ->
-            val (height, bottom) = drawing.destructured
-            assertEquals(image.groupValues[2].toDouble() * 595 / NOTE_SNAPSHOT_WIDTH, height.toDouble(), 0.01)
-            assertEquals(842.0, height.toDouble() + bottom.toDouble(), 0.02)
+        assertTrue("/Subtype /Type3" in text, "the fonts are in the file")
+        assertTrue("/Subtype /Image" !in text, "a picture in a note of text")
+
+        val pages = pagesOf(pdf) ?: return@runBlocking
+        assertEquals(count, pages.size)
+        // Each line on one page, whole, and the lines in their order from the first page to the last
+        val all = pages.joinToString("\n")
+        (1..60).forEach { line ->
+            assertEquals(1, pages.count { "Ligne $line de la note, écrite pour la remplir" in it.lines() }, "line $line: $pages")
         }
+        (1..30).forEach { line ->
+            assertEquals(1, pages.count { "val ligne$line = \"été\" // a -> b == c" in it.lines() }, "code line $line: $pages")
+        }
+        val order = (1..60).map { all.indexOf("Ligne $it de la note") } + (1..30).map { all.indexOf("val ligne$it =") } +
+                all.indexOf("La dernière ligne")
+        assertEquals(order.sorted(), order, "the lines in their order")
 
         openedByTheMac(pdf)
+    }
+
+    // The PDF holds the text of the note, as a reader copies it: accents, symbols and emoji, the
+    // words of each line in order, each table row on a line of its own
+    @Test
+    fun thePdfHoldsTheTextOfTheNote(): Unit = runBlocking {
+        val table = "| Article | Prix |\n|---|---:|\n| Pâtes | 1,20 |\n| Crème brûlée | 3,50 |"
+        openNote("Texte", "# L'été\n\nUn cœur, une œuvre à 12 € 😀 et *encore* **plus**.\n\n$table\n\n> Une citation, à l'œil")
+
+        val pdf = export(ActionBarAction.ExportCurrentNoteAsPdf).bytes
+
+        val pages = pagesOf(pdf) ?: return@runBlocking
+        assertEquals(1, pages.size)
+        val lines = pages.single().lines().map { it.trim() }
+        listOf(
+            "L'été", "Un cœur, une œuvre à 12 € 😀 et encore plus.", "Article Prix", "Pâtes 1,20", "Crème brûlée 3,50",
+            "Une citation, à l'œil",
+        ).fold(-1) { previous, expected ->
+            val at = lines.indexOf(expected)
+            assertTrue(at > previous, "« $expected » after line $previous in $lines")
+            at
+        }
+    }
+
+    // The text of each page of a PDF, as the PDFKit of the Mac reads it, or null where there is none
+    private fun pagesOf(pdf: ByteArray): List<String>? {
+        val swift = File("/usr/bin/swift")
+        if (!swift.canExecute()) return null
+        val folder = Files.createTempDirectory("note-pdf-text").toFile()
+        try {
+            val file = File(folder, "note.pdf").apply { writeBytes(pdf) }
+            val script = File(folder, "text.swift").apply {
+                writeText(
+                    """
+                    import PDFKit
+                    let document = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!
+                    for index in 0..<document.pageCount { print("\u{0C}" + (document.page(at: index)?.string ?? "")) }
+                    """.trimIndent()
+                )
+            }
+            val process = ProcessBuilder(swift.path, script.path, file.path).start()
+            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+            process.errorStream.readBytes()
+            assertTrue(process.waitFor(120, TimeUnit.SECONDS), "PDFKit never read the PDF")
+            return output.split('\u000C').drop(1).map { it.trimEnd('\n') }
+        } finally {
+            folder.deleteRecursively()
+        }
     }
 
     // Quick Look draws the first page of a PDF it can read: no picture, no PDF
