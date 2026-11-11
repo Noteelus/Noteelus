@@ -196,6 +196,10 @@
     <string name="editor_hint_table_number_for_a_column">%1$s is a number; the column is written %2$s</string>
     <string name="editor_hint_api_dollar">write ${%1$s} to fill it in</string>
     <string name="composition_menu_edit_in_editor">Edit in editor</string>
+    <string name="menu_text_cut">Cut</string>
+    <string name="menu_text_copy">Copy</string>
+    <string name="menu_text_paste">Paste</string>
+    <string name="menu_text_select_all">Select all</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
