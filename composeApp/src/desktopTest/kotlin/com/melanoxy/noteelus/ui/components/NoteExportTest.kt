@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
 import com.melanoxy.noteelus.ui.screens.composition.pageEndsOf
+import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -170,6 +171,40 @@ class NoteExportTest {
                 all.indexOf("La dernière ligne")
         assertEquals(order.sorted(), order, "the lines in their order")
 
+        openedByTheMac(pdf)
+    }
+
+    // The PDF of pictures, which iOS, Android and a note the desktop cannot draw as text write: A4
+    // pages, each with its band of the note's picture across its width; together the whole note
+    @Test
+    fun aPdfOfPicturesIsWellFormedA4PagesOfTheWholeNote() = runBlocking {
+        openNote("Images", manyLines)
+        val raster = app.noteSnapshotter.snapshot(app.noteRepository.noteEditorSession.editorStateFlow.value)
+
+        val pdf = pdfOfNote(raster)
+
+        val text = String(pdf, Charsets.ISO_8859_1)
+        assertTrue(text.startsWith("%PDF-1.4\n") && text.endsWith("%%EOF\n"))
+        val count = Regex("/Count (\\d+)").find(text)!!.groupValues[1].toInt()
+        assertTrue(count >= 3, "$count pages")
+        assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
+        val images = Regex("/Width (\\d+) /Height (\\d+) .*?/Length (\\d+) >>\nstream\n").findAll(text).toList()
+        assertEquals(count, images.size)
+        images.forEach { image ->
+            val (width, height, length) = image.destructured
+            assertEquals(NOTE_SNAPSHOT_WIDTH, width.toInt())
+            val start = image.range.last + 1
+            val decoded = imageOf(pdf.copyOfRange(start, start + length.toInt()))
+            assertEquals(width.toInt() to height.toInt(), decoded.width to decoded.height)
+        }
+        assertEquals(raster.height, images.sumOf { it.groupValues[2].toInt() })
+        val drawings = Regex("595 0 0 ([\\d.]+) 0 ([\\d.]+) cm").findAll(text).toList()
+        assertEquals(count, drawings.size)
+        drawings.zip(images).forEach { (drawing, image) ->
+            val (height, bottom) = drawing.destructured
+            assertEquals(image.groupValues[2].toDouble() * 595 / NOTE_SNAPSHOT_WIDTH, height.toDouble(), 0.01)
+            assertEquals(842.0, height.toDouble() + bottom.toDouble(), 0.02)
+        }
         openedByTheMac(pdf)
     }
 
