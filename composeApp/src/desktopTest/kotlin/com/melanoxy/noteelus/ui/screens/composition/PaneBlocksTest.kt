@@ -1,0 +1,174 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_insert_block
+import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_menu_move_up
+import noteelus.composeapp.generated.resources.composition_move_block
+import org.jetbrains.compose.resources.getString
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// A block of the pane moves by its handle or its menu, and a + under it inserts what the toolbar does
+class PaneBlocksTest {
+
+    private val app = EditorTestApp()
+
+    private val scene = TestScene {
+        NoteeTheme {
+            CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+        }
+    }
+
+    private val note = listOf(
+        "# Courses",
+        "",
+        "Un paragraphe",
+        "",
+        "- [ ] pain",
+        "",
+        ":::details[Section]{open}",
+        "",
+        "Dedans un",
+        "",
+        "Dedans deux",
+        "",
+        ":::",
+        "",
+    ).joinToString("\n")
+
+    private val handle = runBlocking { getString(Res.string.composition_move_block) }
+    private val plus = runBlocking { getString(Res.string.composition_insert_block) }
+    private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
+    private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
+    private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+
+    @AfterTest
+    fun close() {
+        scene.close()
+        app.close()
+    }
+
+    private suspend fun openNote() {
+        val (folder, notes) = app.folder("Folder", "Note" to note)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(note)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "Dedans deux" } }
+    }
+
+    private fun isDescribed(label: String) = { node: SemanticsNode ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+    }
+
+    private fun isText(label: String) = { node: SemanticsNode ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    private fun boundsOfText(text: String): Rect = scene.texts.first { it.first == text }.second
+
+    // The pointer comes over the text, and the block's handle and + fade in
+    private suspend fun pointAt(text: String) {
+        val bounds = boundsOfText(text)
+        scene.hoverAt(bounds.center.x, bounds.center.y)
+        app.waitUntil("the handle of '$text' shows") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            scene.allBoundsOf(isDescribed(handle)).size == 1
+        }
+    }
+
+    // The pointer comes into the gap under the text's block, and the + fades in there
+    private suspend fun pointUnder(text: String) {
+        val bounds = boundsOfText(text)
+        scene.hoverAt(bounds.center.x, bounds.bottom + 4f)
+        app.waitUntil("the + under '$text' shows") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            scene.allBoundsOf(isDescribed(plus)).size == 1
+        }
+    }
+
+    private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+
+    private fun TestScene.menuLabels(): List<String> = popupTexts.map { it.first }
+
+    @Test
+    fun nothingShowsBesideABlockUntilThePointerIsOverIt() = runBlocking {
+        openNote()
+        assertEquals(0, scene.allBoundsOf(isDescribed(handle)).size)
+        assertEquals(0, scene.allBoundsOf(isDescribed(plus)).size)
+        pointAt("Un paragraphe")
+        // The handle is in the margin, left of the block, and the + waits for the gap under it
+        val text = boundsOfText("Un paragraphe")
+        val grip = scene.allBoundsOf(isDescribed(handle)).single()
+        assert(grip.right <= text.left + 1f) { "the handle $grip is left of the text $text" }
+        assertEquals(0, scene.allBoundsOf(isDescribed(plus)).size)
+        pointUnder("Un paragraphe")
+        val add = scene.allBoundsOf(isDescribed(plus)).single()
+        val list = boundsOfText("pain")
+        assert(add.center.y > text.bottom && add.center.y < list.top) { "the + $add is between $text and $list" }
+    }
+
+    @Test
+    fun aDragByTheHandleMovesTheBlockInOneUndoStep() = runBlocking {
+        openNote()
+        pointAt("Courses")
+        val grip = scene.allBoundsOf(isDescribed(handle)).single()
+        val list = boundsOfText("pain")
+        // Between the paragraph and the list
+        scene.drag(grip.center.x, grip.center.y, grip.center.x, list.top - 6f, steps = 20)
+        val moved = note.replace("# Courses\n\nUn paragraphe\n\n", "Un paragraphe\n\n# Courses\n\n")
+        app.waitForEditorText(moved)
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    @Test
+    fun aDropWhereTheBlockIsWritesNothing() = runBlocking {
+        openNote()
+        pointAt("Un paragraphe")
+        val grip = scene.allBoundsOf(isDescribed(handle)).single()
+        scene.drag(grip.center.x, grip.center.y, grip.center.x, grip.center.y + 6f, steps = 10)
+        app.settle()
+        assertEquals(note, app.editorText)
+    }
+
+    @Test
+    fun thePlusInsertsWhatTheToolbarDoesUnderTheBlock() = runBlocking {
+        openNote()
+        pointUnder("Un paragraphe")
+        scene.clickOn(isDescribed(plus))
+        val kinds = PaneInsertKind.entries.map { getString(it.label) }
+        app.waitUntil("the + menu shows ${kinds}, it shows ${scene.menuLabels()}") {
+            scene.clockMillis += 100
+            scene.popupCount == 1 && scene.menuLabels() == kinds
+        }
+        scene.clickOn(isText(getString(PaneInsertKind.Divider.label)))
+        app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    @Test
+    fun aBlockInASectionMovesUpFromItsMenuInsideItsSection() = runBlocking {
+        openNote()
+        val inner = boundsOfText("Dedans deux")
+        scene.rightClickAt(inner.center.x, inner.center.y)
+        app.waitUntil("the block's menu shows Monter and Descendre, it shows ${scene.menuLabels()}") {
+            scene.clockMillis += 100
+            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, editInEditor)
+        }
+        scene.clickOn(isText(up))
+        app.waitForEditorText(note.replace("Dedans un\n\nDedans deux", "Dedans deux\n\nDedans un"))
+    }
+}

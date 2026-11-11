@@ -20,10 +20,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_menu_move_up
 import org.jetbrains.compose.resources.stringResource
 
 // The area of the rendered pane whose menu is open, where the pointer was, and the entries the text
@@ -117,7 +121,25 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
         onClick = { onEditInEditor(item.key) },
     )
     val own = emptyList<NoteeMenuEntry>()
-    return if (own.isEmpty()) listOf(editInEditor) else own + NoteeMenuEntry.Divider + editInEditor
+    // Every block of the pane moves up or down in its list, as its handle drags it
+    val moves = LocalPaneBlockMoves.current?.let { moves ->
+        listOf(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_menu_move_up),
+                icon = ActionbarIconPack.ArrowMoveUp,
+                isEnabled = moves.up != null,
+                onClick = { moves.up?.invoke() },
+            ),
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_menu_move_down),
+                icon = ActionbarIconPack.ArrowMoveDown,
+                isEnabled = moves.down != null,
+                onClick = { moves.down?.invoke() },
+            ),
+        )
+    }.orEmpty()
+    return listOf(own, moves, listOf(editInEditor)).filter { it.isNotEmpty() }
+        .reduce { above, below -> above + NoteeMenuEntry.Divider + below }
 }
 
 // A part of an item with a menu of its own, as a table's row or a title's level: a right click on it

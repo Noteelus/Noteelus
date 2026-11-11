@@ -15,4 +15,9 @@ data class CompositionUiState(
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
     // the item's text, the editor is shown and takes the focus
     val onEditInEditor: (itemKey: String) -> Unit = {},
+    // The handle, Monter and Descendre: the item's part moves next to the target's, after it or
+    // before it, inside the same list of parts
+    val onMoveBlock: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> },
+    // The + under an item: a new part of this kind after the item's part
+    val onInsertBlock: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> },
 )

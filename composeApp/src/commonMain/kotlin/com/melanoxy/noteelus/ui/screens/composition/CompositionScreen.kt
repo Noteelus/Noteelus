@@ -21,7 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -150,23 +150,30 @@ fun CompositionScreen(
         val platformUriHandler = LocalUriHandler.current
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
+        val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
+        paneBlocks.onMove = compositionUiState.onMoveBlock
+        paneBlocks.onInsert = compositionUiState.onInsertBlock
+        val itemKeys = remember(compositionItems) { compositionItems.map { it.key } }
+        PaneBlocksAutoScroll(paneBlocks, scrollState)
 
-        CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+        CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks) {
 
             LazyColumn(
                 state = scrollState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks),
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 contentPadding = PaddingValues(BigPadding)
             ) {
 
-                items(items = compositionItems, key = { item -> item.key }) { item ->
-                    NoteeCompositionItem(
-                        item = item,
-                        onEditInEditor = compositionUiState.onEditInEditor,
-                        menus = itemMenuState,
-                        depth = 0
-                    )
+                itemsIndexed(items = compositionItems, key = { _, item -> item.key }) { index, item ->
+                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index) {
+                        NoteeCompositionItem(
+                            item = item,
+                            onEditInEditor = compositionUiState.onEditInEditor,
+                            menus = itemMenuState,
+                            depth = 0
+                        )
+                    }
                 }
             }
 
@@ -277,7 +284,8 @@ private fun NoteeCompositionItemContent(
                 items = item.items,
                 onEditInEditor = onEditInEditor,
                 menus = menus,
-                depth = depth + 1
+                depth = depth + 1,
+                groupId = item.key
             )
         }
 
@@ -296,7 +304,8 @@ private fun NoteeCompositionItemContent(
                 items = item.items,
                 onEditInEditor = onEditInEditor,
                 menus = menus,
-                depth = depth + 1
+                depth = depth + 1,
+                groupId = item.key
             )
         }
 
@@ -342,16 +351,21 @@ private fun NoteeCompositionItems(
     onEditInEditor: ((String) -> Unit)? = null,
     menus: ItemMenuState? = null,
     depth: Int = 1,
+    groupId: String = "",
 ) {
+    // A block moves inside its own section only: these are its list
+    val keys = remember(items) { items.map { it.key } }
     Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
-        items.forEach { item ->
+        items.forEachIndexed { index, item ->
             key(item.key) {
-                NoteeCompositionItem(
-                    item = item,
-                    onEditInEditor = onEditInEditor,
-                    menus = menus,
-                    depth = depth
-                )
+                PaneBlockFrame(key = item.key, groupId = groupId, group = keys, index = index) {
+                    NoteeCompositionItem(
+                        item = item,
+                        onEditInEditor = onEditInEditor,
+                        menus = menus,
+                        depth = depth
+                    )
+                }
             }
         }
     }
