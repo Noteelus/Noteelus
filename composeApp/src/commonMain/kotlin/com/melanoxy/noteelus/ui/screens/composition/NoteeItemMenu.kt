@@ -120,7 +120,7 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
         icon = ActionbarIconPack.Pencil,
         onClick = { onEditInEditor(item.key) },
     )
-    val own = emptyList<NoteeMenuEntry>()
+    val own = paneGraphMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
     val moves = LocalPaneBlockMoves.current?.let { moves ->
         listOf(
