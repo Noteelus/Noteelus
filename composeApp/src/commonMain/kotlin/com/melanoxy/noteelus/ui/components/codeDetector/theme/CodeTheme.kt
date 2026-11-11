@@ -9,7 +9,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.ElectricBlueColor
 import com.melanoxy.noteelus.ui.theme.IslandWhiteColor
 
-abstract class CodeTheme(private val colors: SyntaxColors) {
+abstract class CodeTheme(val colors: SyntaxColors) {
 
     private val colorMap = hashMapOf(
         Prettify.PR_TYPE to colors.type,

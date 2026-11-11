@@ -52,7 +52,7 @@ fun isUnknownNoteeComponent(language: String): Boolean =
 // So that a code block never becomes a component of Notee later
 private val NOTEE_FENCE_ROOTS = setOf("graph", "api", "data", "form")
 
-private val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
+internal val NOTEE_GRAPH_FENCES = setOf("graph", "graph-line", "graph-bar", "graph-pie")
 
 // How many levels a list has at most: the reading of what is nested goes no deeper
 private const val MAX_LIST_LEVELS = 8
