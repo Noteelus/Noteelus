@@ -56,6 +56,7 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
 
 Building on 11 November:
 
+- **Batch T + 6b:** coloured table cells, then the visible grips of rows and columns; the field's settings dialog; the pictures' controls on hover.
 - **Batch C + 6c:** containers (the data, then the explorer); the raw editor reading better, then suggestions while typing; the editor and the pane scrolling together.
 
 ## To do next
@@ -99,6 +100,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **Nothing existing has to be kept** (said again): the notes of today, the local database and what is on Drive are all test data. No migration, no conversion, and work is never ordered to protect them. A build that empties the local notes says so.
 - **The desktop app helps install the phone app** (batch 7b).
 - **Table cells can be coloured** (lot T).
+- **Pictures: the controls the owner showed** (a screenshot of another notes app): rounded corners; on hover a small « ··· » button at the top right that opens the picture's menu, one round grip at the bottom right corner to size it, and a small pill under it with « Petit  Moyen  Grand »; nothing at rest. This replaces the frame with four handles and the bar of buttons of `docs/design/pane-pictures.md`.
 - **Premium UI, as always:** what is added must look and feel as finished as the rest of the app (see « How the work is organised »).
 - **More of the pane is editable than first designed** (his four answers, in `docs/design/pane-editable.md`): a settings panel on a graph, a settings dialog on a field, a + between blocks with any block dragged to move, and formatting on the pane's selection built with the pane, not later.
 - **A video shows as a video player**, not as a bare file chip (`docs/design/video.md`). On the phone it plays inside the note. On the Mac and Windows, playing inside the note is tried first; if it does not work well, the note shows the first picture and the system's player plays it.
