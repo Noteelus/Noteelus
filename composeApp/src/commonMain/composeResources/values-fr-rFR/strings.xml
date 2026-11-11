@@ -272,6 +272,15 @@
     <string name="composition_graph_chip_no_slice">aucune part à dessiner</string>
 <!-- EXPLORER TOOLBAR ITEMS -->
     <string name="explorer_tool_new_folder">Nouveau dossier</string>
+    <string name="explorer_tool_new_container">Nouveau conteneur</string>
+    <string name="dialog_box_title_create_new_container">Nouveau conteneur</string>
+    <string name="dialog_box_hint_container_name">Nom du conteneur</string>
+    <string name="dialog_box_title_delete_container">Supprimer ce conteneur ?</string>
+    <string name="dialog_box_text_delete_empty_container">« %1$s » ne contient aucune note : il sera supprimé.</string>
+    <plurals name="dialog_box_text_delete_container"><item quantity="one">« %1$s » et sa note iront dans la Corbeille.</item><item quantity="other">« %1$s » et ses %2$d notes iront dans la Corbeille.</item></plurals>
+    <string name="explorer_menu_color">Couleur</string>
+    <string name="explorer_menu_new_note">Nouvelle note</string>
+    <string name="container_color_grey">Gris</string>
     <string name="explorer_tool_copy">Copier</string>
     <string name="explorer_tool_cut">Couper</string>
     <string name="explorer_tool_paste">Coller</string>
@@ -381,6 +390,8 @@
     <string name="settings_auto_backup_last">Dernière : %1$s</string>
     <string name="settings_auto_backup_where_android_app">Dans le dossier de l'app sur le téléphone : ces sauvegardes partent si l'app est désinstallée</string>
     <string name="settings_typewriter_mode_detail">La ligne écrite reste au milieu de l'éditeur</string>
+    <string name="settings_scroll_sync">Défilement synchronisé</string>
+    <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
     <string name="settings_export_action">Exporter…</string>
 
 <!-- GOOGLE DRIVE -->
@@ -473,4 +484,32 @@
     <string name="composition_graph_color_pink">Rose</string>
     <string name="composition_graph_color_teal">Turquoise</string>
     <string name="composition_graph_color_red">Rouge</string>
+    <!-- The editor's suggestions: the hint at the right of each choice -->
+    <string name="editor_suggestion_args_values">(liste, …)</string>
+    <string name="editor_suggestion_args_list">(liste)</string>
+    <string name="editor_suggestion_args_round">(nombre, décimales)</string>
+    <string name="editor_suggestion_args_number">(nombre)</string>
+    <string name="editor_suggestion_args_if">(test, alors, sinon)</string>
+    <string name="editor_suggestion_args_len">(liste ou texte)</string>
+    <string name="editor_suggestion_args_text">(texte)</string>
+    <string name="editor_suggestion_column">colonne</string>
+    <string name="editor_suggestion_field">champ</string>
+    <string name="editor_suggestion_table">tableau</string>
+    <string name="editor_suggestion_api">api</string>
+    <string name="editor_suggestion_api_key">dans sa réponse</string>
+    <string name="editor_suggestion_link">note liée</string>
+    <string name="editor_suggestion_linked_name">dans la note liée</string>
+    <string name="editor_suggestion_section">section repliable</string>
+    <string name="editor_suggestion_graph">graphique</string>
+    <string name="editor_suggestion_code">code</string>
+    <string name="editor_suggestion_colour">couleur</string>
+    <string name="editor_suggestion_highlight">surligné</string>
+    <string name="editor_suggestion_underline">souligné</string>
+    <string name="editor_suggestion_callout">encadré</string>
+    <string name="editor_suggestion_key_width">largeur, %</string>
+    <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_crop">gauche, haut, largeur, hauteur en %</string>
+    <string name="editor_suggestion_key_rotation">90, 180, 270</string>
+    <string name="editor_suggestion_key_options">les choix</string>
+    <string name="editor_suggestion_key_open">affichée ouverte</string>
 </resources>

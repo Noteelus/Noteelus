@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +28,7 @@ class SyncDevice(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
-        database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), scope,
+        database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), scope,
         autosaveDebounceMillis = 60_000,
     )
     val session get() = repository.noteEditorSession
@@ -47,7 +49,16 @@ class SyncDevice(
         assertIs<DriveSyncState.Synced>(state, "$state ${sync.lastUnexpected?.stackTraceToString().orEmpty()}")
     }
 
-    suspend fun folder(name: String): Long = repository.createFolder(FolderEntity(name = name))
+    suspend fun folder(name: String, containerId: Long? = null): Long =
+        repository.createFolder(FolderEntity(name = name, containerId = containerId))
+
+    suspend fun container(name: String, color: ContainerColor = ContainerColor.Grey): Long = repository.createContainer(name, color)
+
+    // A note directly in a container
+    suspend fun noteIn(containerId: Long, title: String, content: String): Long =
+        database.noteDao().insertLast(NoteEntity(folderId = null, containerId = containerId, title = title, content = content))
+
+    suspend fun containers(): List<ContainerEntity> = dao.allContainers().sortedBy { it.id }
 
     suspend fun note(folderId: Long, title: String, content: String): Long =
         database.noteDao().insertLast(NoteEntity(folderId = folderId, title = title, content = content))

@@ -793,7 +793,7 @@ class DriveSyncTest {
         a.edit(id, "edited since")
         assertEquals(
             0,
-            a.dao.updateNoteIfUnchanged(id, "Plan", "from Drive", read.folderId, null, 1, read.title, read.content, read.folderId, null),
+            a.dao.updateNoteIfUnchanged(id, "Plan", "from Drive", read.folderId, null, null, 1, read.title, read.content, read.folderId, null, null),
         )
         assertEquals("edited since", a.note("Plan").content)
     }

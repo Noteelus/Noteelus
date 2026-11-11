@@ -7,6 +7,8 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
+import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_ID_ALIAS_FK
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_ID_ALIAS_FK
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import kotlin.time.Clock
@@ -24,6 +26,12 @@ const val NOTE_ID_ALIAS_FK = "noteId"
             childColumns = [FOLDER_ID_ALIAS_FK],
             onDelete = ForeignKey.CASCADE // we want note(s) be deleted with folder if needed
         ),
+        ForeignKey(
+            entity = ContainerEntity::class,
+            parentColumns = ["id"],
+            childColumns = [CONTAINER_ID_ALIAS_FK],
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
     indices = [Index(value = ["uuid"], unique = true)],
 )
@@ -33,8 +41,10 @@ const val NOTE_ID_ALIAS_FK = "noteId"
 data class NoteEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    // Exactly one parent: a folder, or a container directly. A note in a folder never names the
+    // folder's container, so a folder moved to another container moves no note row
     @ColumnInfo(index = true)
-    val folderId: Long, // foreign key
+    val folderId: Long?,
     val title: String,
     val content: String,
     val creationInstant: Instant = Clock.System.now(),
@@ -42,9 +52,11 @@ data class NoteEntity(
     val uuid: String = Uuid.random().toString(), // identifies the note across devices, ids stay local
     val deletedAt: Instant? = null,
     // On this device only, like the whole database: neither goes to Drive, and neither changes
-    // updatedInstant, which sync reads as an edit. The defaults are those of the migration to v3
+    // updatedInstant, which sync reads as an edit
     @ColumnInfo(defaultValue = "0")
-    val position: Int = 0, // the manual order in its folder
+    val position: Int = 0, // the manual order in its folder, or among its container's direct notes
     @ColumnInfo(defaultValue = "0")
     val isFavorite: Boolean = false,
+    @ColumnInfo(index = true)
+    val containerId: Long? = null, // set only for a note directly in a container
 )

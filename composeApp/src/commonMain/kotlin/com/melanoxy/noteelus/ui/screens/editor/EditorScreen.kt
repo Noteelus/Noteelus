@@ -2,6 +2,11 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
+import com.melanoxy.noteelus.ui.components.scroller.SyncSide
+import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
+import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +31,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
@@ -43,6 +50,7 @@ fun EditorScreen(
     onEditorTextFieldValueChange: (Long, TextFieldValue) -> Unit,
     onKeyShortcutPressed: (KeyShortcut) -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() }, // gives the note the focus
+    scrollSync: ScrollSync? = null, // the split's editor scrolls with the pane beside it
 ) {
 
     // ---- FILE PICKER / SAVER ----
@@ -77,8 +85,11 @@ fun EditorScreen(
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
 
+    val textScrollState = rememberScrollState()
+    if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
+
     Column(
-        modifier = Modifier.padding(top = SmallPadding).fillMaxSize()
+        modifier = Modifier.leadsTheScroll(scrollSync, SyncSide.Editor).padding(top = SmallPadding).fillMaxSize()
             .background(MaterialTheme.colorScheme.primaryContainer)
     ) {
 
@@ -101,6 +112,13 @@ fun EditorScreen(
 
         // ---- EDITOR ----
 
+        val suggestions = rememberEditorSuggestions(
+            bufferId = editorState.bufferId,
+            value = editorState.textFieldValue,
+            namesOf = editorUiState.suggestionNamesOf,
+            onTake = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
+        )
+
         TextFieldWithLineCount(
             modifier = Modifier
                 .weight(1f)
@@ -111,8 +129,15 @@ fun EditorScreen(
             textFieldValue = editorState.textFieldValue,
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed,
-            focusRequester = focusRequester
+            focusRequester = focusRequester,
+            scrollState = textScrollState,
+            onTextLayout = { scrollSync?.onEditorLayout(it) },
+            suggestions = suggestions,
         )
+
+        // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
+
+        if (suggestions != null && suggestions.asChips) EditorSuggestionChips(suggestions)
 
         // ---- HINT ABOUT THE LINES OF THE CURSOR ----
 

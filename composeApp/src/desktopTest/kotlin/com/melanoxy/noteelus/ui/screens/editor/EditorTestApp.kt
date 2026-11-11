@@ -249,6 +249,8 @@ class EditorTestApp(
     repositoryFolderDao: (FolderDao) -> FolderDao = { it },
     // How the rendered pane reads a note, for a test to slow it down
     notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+    // What the screens and the tests reach the preferences through, for a test to hold them back
+    userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -261,6 +263,7 @@ class EditorTestApp(
         repositoryNoteDao(noteDao),
         database.explorerOrderDao(),
         database.trashDao(),
+        database.containerDao(),
         applicationScope,
         autosaveDebounceMillis,
         appearanceState,
@@ -276,7 +279,7 @@ class EditorTestApp(
     val videoPlayer = FakeVideoPlayer() // and videos
     val noteSnapshotter = NoteSnapshotter() // drawn by a NoteSnapshotHost a test composes
     private val documentFileRepository = DocumentFileRepositoryImp(database.documentFileDao())
-    val userPreferencesRepository: UserPreferencesRepository = UserPreferencesRepositoryImp(database.userPreferencesDao())
+    val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
 

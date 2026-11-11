@@ -186,6 +186,8 @@ import noteelus.composeapp.generated.resources.settings_trash_empty_message
 import noteelus.composeapp.generated.resources.settings_trash_restore
 import noteelus.composeapp.generated.resources.settings_trash_title
 import noteelus.composeapp.generated.resources.settings_typewriter_mode
+import noteelus.composeapp.generated.resources.settings_scroll_sync
+import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
@@ -385,6 +387,14 @@ fun SettingsScreen(
                             description = stringResource(Res.string.settings_typewriter_mode_detail),
                             checked = preferences.typewriterMode,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) } },
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_scroll_sync),
+                            description = stringResource(Res.string.settings_scroll_sync_detail),
+                            checked = preferences.scrollSync,
+                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setScrollSync(checked) } },
                         )
                     },
                     {
@@ -677,8 +687,12 @@ private fun TrashedNoteRow(
     ) {
         Text(note.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text))
-        Text("${note.folderName} · $dateStr", maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted))
+        // A long « conteneur / dossier » is cut, never the date after it, on a phone's width too
+        val detailStyle = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted)
+        Row {
+            Text(note.cameFrom, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = detailStyle)
+            Text(" · $dateStr", maxLines = 1, softWrap = false, style = detailStyle)
+        }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
             SettingsAction(stringResource(Res.string.settings_trash_restore), onClick = onRestore)
             SettingsAction(stringResource(Res.string.settings_trash_delete_forever), color = MaterialTheme.colorScheme.error, onClick = onDeleteForever)

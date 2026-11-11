@@ -26,7 +26,7 @@ class ExplorerOrderTest {
 
     private val database = inMemoryNoteeDatabase()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val repository = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), applicationScope)
+    private val repository = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope)
     private val session = repository.noteEditorSession
 
     @AfterTest

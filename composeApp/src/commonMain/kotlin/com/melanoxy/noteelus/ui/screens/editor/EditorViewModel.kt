@@ -9,6 +9,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
@@ -40,9 +42,7 @@ import com.melanoxy.noteelus.notee.format.toggleTextColor
 import com.melanoxy.noteelus.notee.format.toggleUnderline
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeEditorHints
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
@@ -69,6 +69,13 @@ import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerSt
 import com.melanoxy.noteelus.notee.format.insertNoteLink
 import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.NoteeDefinedName
+import com.melanoxy.noteelus.notee.NoteeLinked
+import com.melanoxy.noteelus.notee.noteeLinkedUuidsOf
+import com.melanoxy.noteelus.notee.noteeLinkedValuesOf
+import com.melanoxy.noteelus.ui.screens.composition.ApiAnswerCache
+import com.melanoxy.noteelus.ui.screens.composition.NoteeApiAnswer
+import com.melanoxy.noteelus.ui.screens.composition.apiKeyOf
 import kotlinx.coroutines.flow.first
 import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.note_link_picker_title
@@ -208,18 +215,23 @@ class EditorViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    private val editorParser = noteRepository.provideEditorParserForNote()
     private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val notesAssociatedWithSelectedFolder: StateFlow<List<NoteEntity>> =
         combine(
-            noteEditorSession.editorStateFlow.map { it.folderId }.distinctUntilChanged(),
+            noteEditorSession.editorStateFlow.map { it.place }.distinctUntilChanged(),
             userPreferencesRepository.userPreferencesFlow.map { it.sortMode }.distinctUntilChanged()
-        ) { folderId, sortMode -> folderId to sortMode }
-            .flatMapLatest { (folderId, sortMode) ->
-                if (folderId != null) {
-                    noteRepository.getNotesAssociatedWithAFolderFlow(folderId)
+        ) { place, sortMode -> place to sortMode }
+            .flatMapLatest { (place, sortMode) ->
+                // The notes beside the open one: those of its folder, or those directly in its container
+                val notes = when (place) {
+                    is NotePlace.Folder -> noteRepository.getNotesAssociatedWithAFolderFlow(place.folderId)
+                    is NotePlace.Container -> noteRepository.getNotesDirectlyInContainerFlow(place.containerId)
+                    null -> null
+                }
+                if (notes != null) {
+                    notes
                         .map { it.inExplorerOrder(sortMode) }
                         .distinctUntilChanged { old, new ->
                             if (old.size != new.size) return@distinctUntilChanged false
@@ -229,6 +241,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 oldNote.id == newNote.id &&
                                 oldNote.title == newNote.title &&
                                 oldNote.folderId == newNote.folderId &&
+                                oldNote.containerId == newNote.containerId &&
                                 oldNote.isFavorite == newNote.isFavorite
                             }
                         }
@@ -619,7 +632,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
         editorStateFlow = editorStateFlow,
         editorHintStateFlow = editorHintStateFlow,
         toolbarItemList = toolbarItemListStateFlow,
-        onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote
+        onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote,
+        suggestionNamesOf = ::suggestionNamesOf,
+        onSuggestionTaken = ::onSuggestionTaken,
         )
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
@@ -743,12 +758,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val editorState = editorStateFlow.value
 
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = editorState.textFieldValue.text
-            ),
+            baseAnnotatedString = noteEditorSession.highlighted(editorState.textFieldValue.text),
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,
@@ -943,6 +953,51 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
 
+    // ---- THE CHOICES OF A FORMULA ----
+
+    // The last answers of the apis of the open note, as this device saved them: what an api's
+    // answer holds is offered after its name and a point
+    private val apiAnswerCache = ApiAnswerCache(fileStorageManager)
+    private val savedApiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
+
+    // The text the names were last read of, and what they were: one read for the keys that move
+    // the caret without changing the text
+    private var lastNames: Pair<String, List<NoteeDefinedName>>? = null
+
+    // The names a note defines, for the editor's choices: its fields, tables, apis and links, with
+    // their columns, the keys of the apis' answers and the names of the linked notes. Read off the
+    // main thread, and only while the caret is in a formula
+    private suspend fun suggestionNamesOf(text: String): List<NoteeDefinedName> = withContext(Dispatchers.Default) {
+        lastNames?.takeIf { it.first == text }?.let { return@withContext it.second }
+        val noteId = editorStateFlow.value.noteId
+        val blocks = parseNoteeBlocks(text)
+        val uuids = noteeLinkedUuidsOf(blocks)
+        val linkedNotes = if (uuids.isEmpty()) emptyMap() else noteRepository.getNotesByUuidsFlow(uuids).first().associateBy { it.uuid }
+        if (noteId != null && "```api" in text) apiAnswerCache.loadInto(noteId, savedApiAnswers)
+        val answers = savedApiAnswers.value
+        val values = noteeValuesOf(
+            blocks,
+            linkedOf = { link ->
+                val linked = linkedNotes[link.uuid]
+                when {
+                    linked == null -> NoteeLinked.Absent
+                    linked.id == noteId -> NoteeLinked.Itself
+                    else -> NoteeLinked.Found(
+                        linked.id, linked.title, linked.deletedAt != null,
+                        noteeLinkedValuesOf(parseNoteeBlocks(linked.content), readerName = link.name),
+                    )
+                }
+            },
+            answerOf = { name -> noteId?.let { answers[apiKeyOf(it.toString(), name)]?.data } },
+        )
+        values.definedNames().also { lastNames = text to it }
+    }
+
+    // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
+    private fun onSuggestionTaken(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {
+        noteEditorSession.edit(bufferId, EditKind.Step, change = change)
+    }
+
     fun onEditorTextFieldValueChange(
         bufferId: Long,
         editorTextFieldValue: TextFieldValue,
@@ -1107,11 +1162,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             return
         }
         viewModelScope.launch {
-            val choices = noteRepository.getAllFoldersFlow().first().flatMap { folder ->
-                noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first()
-                    .filter { it.id != open.noteId }
-                    .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = folder.name) }
-            }
+            val choices = noteLinkChoicesOf(noteRepository.getNotesTreeFlow().first(), open.noteId)
             val picker = NoteLinkPickerState(choices)
             noteeManager.triggerNoteeDialogBox(
                 NoteeDialogBoxStateItem(

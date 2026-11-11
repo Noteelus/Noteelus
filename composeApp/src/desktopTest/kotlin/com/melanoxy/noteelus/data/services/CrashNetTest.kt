@@ -195,6 +195,7 @@ class CrashNetTest {
                     single { database.noteDao() }
                     single { database.explorerOrderDao() }
                     single { database.trashDao() }
+                    single { database.containerDao() }
                 },
                 repositoryModule
             )

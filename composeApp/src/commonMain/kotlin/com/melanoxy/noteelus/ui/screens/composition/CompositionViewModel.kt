@@ -140,6 +140,7 @@ import com.melanoxy.noteelus.notee.noteeGraphKindOf
 import com.melanoxy.noteelus.notee.noteeGraphTitleOf
 import com.melanoxy.noteelus.notee.noteeShownNumber
 import com.melanoxy.noteelus.notee.noteeValuesOf
+import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.readNoteeCallout
@@ -456,6 +457,12 @@ class CompositionViewModel(
     @Volatile
     private var linkedValues: Map<Pair<LinkedKey, String>, NoteeNoteValues> = emptyMap()
 
+    // Where each item of the pane starts in the text it was built from. Replaced whole by each build
+    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, PaneItemSource>)
+
+    private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
+    private val sourceStarts get() = sourceStartsFlow.value
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -486,7 +493,7 @@ class CompositionViewModel(
                         words = words,
                         colors = paneColors,
                         starts = starts,
-                    ).also { sourceStarts = ItemSourceStarts(editorState.bufferId, editorState.textFieldValue.text, starts) }
+                    ).also { sourceStartsFlow.value = ItemSourceStarts(editorState.bufferId, editorState.textFieldValue.text, starts) }
                 }
             }
             //.distinctUntilChanged() // Only emit if the result actually changed
@@ -520,13 +527,12 @@ class CompositionViewModel(
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
+        builtTextStateFlow = sourceStartsFlow.map { built ->
+            // The items of the pane's own list only: those inside a container scroll with it
+            PaneBuiltText(built.bufferId, built.text) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null),
     )
 
-    // Where each item of the pane starts in the text it was built from. Replaced whole by each build
-    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, PaneItemSource>)
-
-    @Volatile
-    private var sourceStarts = ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap())
 
     // « Modifier dans l'éditeur »: the editor's cursor goes to the start of the item's text, and the
     // editor scrolls to it. Nothing is written. If the note moved on since the pane was built, the
@@ -833,7 +839,7 @@ class CompositionViewModel(
                             title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.DetailsLabel, opener.text, ::editable)?.takeIf { it.isNotEmpty() }
                             else block.label?.takeIf { it.isNotBlank() }?.let(::styled),
                             titleEditing = titleEditing,
-                            isOpen = sections[section] ?: block.attributes.any { it.name.equals("open", ignoreCase = true) && it.value == null },
+                            isOpen = sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null },
                             onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                             items = itemsOf(block.blocks, group = key)
                         )
@@ -1923,7 +1929,7 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
 }
 
 // Kotlin is no language of its own in prettify: its words are in the one it uses by default
-private val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
+internal val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
 
 // The tables of these parts, those inside a container too, in the order their keys count them
 private fun tablesOf(blocks: List<NoteeBlock>): List<NoteeBlock.Table> = blocks.flatMap { block ->
