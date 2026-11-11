@@ -369,6 +369,8 @@
     <string name="drive_sync_sign_conflicts">Drive : %1$d conflit(s)</string>
     <string name="drive_sync_sign_failed">Drive : échec de synchronisation</string>
     <string name="drive_sync_sign_syncing">Drive : synchronisation…</string>
+    <string name="drive_sync_sign_synced">Drive : à jour</string>
+    <string name="drive_sync_sign_offline">Drive : hors connexion</string>
     <string name="drive_conflict_dialog_title">Cette note a changé sur deux appareils</string>
     <string name="drive_conflict_this_device">Cet appareil</string>
     <string name="drive_conflict_drive">Drive</string>

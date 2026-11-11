@@ -376,11 +376,13 @@
     <string name="drive_sync_sign_conflicts">Drive: %1$d conflict(s)</string>
     <string name="drive_sync_sign_failed">Drive: sync failed</string>
     <string name="drive_sync_sign_syncing">Drive: syncing…</string>
+    <string name="drive_sync_sign_synced">Drive: up to date</string>
+    <string name="drive_sync_sign_offline">Drive: offline</string>
     <string name="drive_conflict_dialog_title">This note changed on two devices</string>
     <string name="drive_conflict_this_device">This device</string>
     <string name="drive_conflict_drive">Drive</string>
     <string name="drive_conflict_changed_at">Changed %1$s</string>
-    <string name="drive_conflict_in_trash">In the Corbeille</string>
+    <string name="drive_conflict_in_trash">In the trash</string>
     <string name="drive_conflict_deleted_on_drive">Deleted on Drive</string>
     <string name="drive_conflict_keep_most_recent">Keep the most recent</string>
     <string name="drive_conflict_keep_this_device">Keep this device's</string>

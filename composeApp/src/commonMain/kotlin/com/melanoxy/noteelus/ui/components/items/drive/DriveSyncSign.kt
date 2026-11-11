@@ -24,10 +24,13 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_sync_sign_conflicts
 import noteelus.composeapp.generated.resources.drive_sync_sign_failed
+import noteelus.composeapp.generated.resources.drive_sync_sign_offline
+import noteelus.composeapp.generated.resources.drive_sync_sign_synced
 import noteelus.composeapp.generated.resources.drive_sync_sign_syncing
 import org.jetbrains.compose.resources.stringResource
 
-// A small pill showing the Drive sync status or conflicts in the explorer.
+// A small pill showing the Drive sync status or conflicts in the explorer. While Drive is on it is
+// always there, quiet when all is well, so the explorer under it never jumps when a sync starts
 @Composable
 fun DriveSyncSign(
     state: DriveSyncState,
@@ -39,6 +42,8 @@ fun DriveSyncSign(
         conflictCount > 0 -> stringResource(Res.string.drive_sync_sign_conflicts, conflictCount)
         state is DriveSyncState.Error -> stringResource(Res.string.drive_sync_sign_failed)
         state is DriveSyncState.Syncing -> stringResource(Res.string.drive_sync_sign_syncing)
+        state is DriveSyncState.Synced -> stringResource(Res.string.drive_sync_sign_synced)
+        state is DriveSyncState.Offline -> stringResource(Res.string.drive_sync_sign_offline)
         else -> return
     }
 
