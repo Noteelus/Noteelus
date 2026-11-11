@@ -4,13 +4,12 @@ import kotlin.random.Random
 import kotlin.test.Test
 
 // Random notes through every insert button: none may crash or give a selection outside the text.
-// Code and Link undo themselves on a second press. Graph, Field, Table and Section add again by
+// Code undoes itself on a second press. Graph, Field, Table and Section add again by
 // design (another graph or field, a row, a nested section), so they are only checked for crashes
 class InsertsFuzzTest {
 
     private val buttons: List<Triple<String, Boolean, (TextAndSelection) -> TextAndSelection>> = listOf(
         Triple("code", true, TextAndSelection::toggleCode),
-        Triple("link", true, TextAndSelection::insertLink),
         Triple("graph", false) { t -> t.insertGraph("Titre") },
         Triple("field", false) { t -> t.insertField("Libellé", "champ") },
         Triple("table", false) { t -> t.insertTableOrRow("Colonne 1", "Colonne 2") },

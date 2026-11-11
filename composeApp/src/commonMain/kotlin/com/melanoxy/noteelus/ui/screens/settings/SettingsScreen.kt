@@ -740,6 +740,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.BOLD -> "$mod+B"
         KeyShortcut.ITALIC -> "$mod+I"
         KeyShortcut.UNDERLINE -> "$mod+U"
+        KeyShortcut.LINK -> "$mod+K"
         KeyShortcut.UNDO -> "$mod+Z"
         KeyShortcut.REDO -> if (isMac) "Shift+$mod+Z" else "$mod+Y"
         KeyShortcut.FIND -> "$mod+F"

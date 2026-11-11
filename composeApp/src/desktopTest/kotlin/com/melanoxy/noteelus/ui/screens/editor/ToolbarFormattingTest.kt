@@ -26,7 +26,8 @@ import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
-import com.melanoxy.noteelus.notee.format.insertLink
+import com.melanoxy.noteelus.notee.format.linkEdit
+import com.melanoxy.noteelus.notee.format.withLinkField
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleBold
@@ -216,9 +217,18 @@ class ToolbarFormattingTest {
         selectInTheField(TextRange(8, 12))
 
         clickOnScreen(Res.string.toolbar_link)
+        typeTheAddress("example.com")
 
-        assertTheNoteBecomes("see the [site](https://)", TextAndSelection::insertLink)
+        assertTheNoteBecomes("see the [site](https://example.com)") { it.withLinkField(it.linkEdit()!!, "site", "example.com")!! }
         clickUndoAndWaitForTheNoteAsItWas()
+    }
+
+    // The link field, a popup, takes the keys: the address is typed in it, and Enter writes the link
+    private suspend fun typeTheAddress(address: String) {
+        app.waitUntil("the link field has the focus") { screen.topFocusedFieldText == "" }
+        screen.typeText(address)
+        app.waitUntil("the link field shows $address") { screen.topFocusedFieldText == address }
+        screen.pressKey(Key.Enter)
     }
 
     // In a narrow window the button is in the menu at the end of the toolbar, which does not take
@@ -231,8 +241,9 @@ class ToolbarFormattingTest {
 
         screen.clickOn { it.isLabelled("More options") }
         clickMenuEntry(Res.string.toolbar_link)
+        typeTheAddress("example.com")
 
-        assertTheNoteBecomes("see the [site](https://)", TextAndSelection::insertLink)
+        assertTheNoteBecomes("see the [site](https://example.com)") { it.withLinkField(it.linkEdit()!!, "site", "example.com")!! }
         clickUndoAndWaitForTheNoteAsItWas()
     }
 

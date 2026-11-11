@@ -55,7 +55,10 @@ enum class KeyShortcut(
 
     ITALIC({ event, os -> event.isFormatKey(Key.I, os) }),
 
-    UNDERLINE({ event, os -> event.isFormatKey(Key.U, os) });
+    UNDERLINE({ event, os -> event.isFormatKey(Key.U, os) }),
+
+    // The link field, as in most editors: Cmd+K on the Mac, Ctrl+K elsewhere
+    LINK({ event, os -> event.isFormatKey(Key.K, os) });
 
     companion object {
         fun fromKeyEvent(event: KeyEvent, platformOs: PlatformOs): KeyShortcut? {
@@ -90,5 +93,6 @@ fun KeyShortcut.keysName(os: PlatformOs): String {
         KeyShortcut.BOLD -> if (isMac) "⌘B" else "Ctrl+B"
         KeyShortcut.ITALIC -> if (isMac) "⌘I" else "Ctrl+I"
         KeyShortcut.UNDERLINE -> if (isMac) "⌘U" else "Ctrl+U"
+        KeyShortcut.LINK -> if (isMac) "⌘K" else "Ctrl+K"
     }
 }

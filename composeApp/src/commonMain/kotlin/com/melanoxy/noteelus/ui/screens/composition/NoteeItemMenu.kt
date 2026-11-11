@@ -17,6 +17,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
@@ -97,9 +99,25 @@ class PaneTextMenus {
         sources -= source
     }
 
-    // The entries of the first text that has something to offer now
-    fun entriesNow(): List<NoteeMenuEntry> =
-        sources.firstNotNullOfOrNull { source -> source().takeIf { it.isNotEmpty() } }.orEmpty()
+    // The texts that offer entries for what is under the pointer, as a link's: given where the
+    // pointer was pressed, in the window
+    private val pointSources = mutableListOf<(Offset) -> List<NoteeMenuEntry>>()
+
+    fun addAtPoint(source: (Offset) -> List<NoteeMenuEntry>) {
+        pointSources += source
+    }
+
+    fun removeAtPoint(source: (Offset) -> List<NoteeMenuEntry>) {
+        pointSources -= source
+    }
+
+    // The entries of what is under the pointer, then those of the first text that has something to
+    // offer now
+    fun entriesNow(at: Offset? = null): List<NoteeMenuEntry> {
+        val atPoint = at?.let { point -> pointSources.firstNotNullOfOrNull { source -> source(point).takeIf { it.isNotEmpty() } } }.orEmpty()
+        val texts = sources.firstNotNullOfOrNull { source -> source().takeIf { it.isNotEmpty() } }.orEmpty()
+        return if (atPoint.isEmpty() || texts.isEmpty()) atPoint + texts else atPoint + NoteeMenuEntry.Divider + texts
+    }
 }
 
 val LocalPaneTextMenus = staticCompositionLocalOf<PaneTextMenus?> { null }
@@ -289,9 +307,13 @@ private fun PaneMenuBox(
     if (open != null) last.value = open
     val shown = open ?: last.value
     val textEntries = shown?.textEntries.orEmpty()
+    // Where the box is in the window, for a text inside to tell what the pointer was pressed on
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    fun inWindow(position: Offset) = placed[0]?.takeIf { it.isAttached }?.localToWindow(position)
 
     Box(
         modifier = modifier
+            .onGloballyPositioned { placed[0] = it }
             .pointerInput(key) {
                 awaitPointerEventScope {
                     while (true) {
@@ -299,11 +321,11 @@ private fun PaneMenuBox(
                         if (event.type != PointerEventType.Press) continue
                         val down = event.changes.firstOrNull { it.pressed } ?: continue
                         if (event.buttons.isSecondaryPressed) {
-                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow())
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)))
                             // The text inside opens no menu of its own: this one holds its entries
                             event.changes.forEach { it.consume() }
                         } else if (staysDownAndStill(down)) {
-                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow())
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)))
                         }
                     }
                 }

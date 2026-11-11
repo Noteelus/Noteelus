@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
+import com.melanoxy.noteelus.ui.screens.editor.EditorLinkField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,6 +112,10 @@ fun TextFieldWithLineCount(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     // The choices at the caret while a formula or a construct is typed: a menu there, and its keys
     suggestions: EditorSuggestions? = null,
+    // The link field open on the selection, at its first line, and what Enter and Esc do in it
+    linkField: EditorLinkField? = null,
+    onLinkFieldConfirm: (label: String, address: String) -> Unit = { _, _ -> },
+    onLinkFieldDismiss: () -> Unit = {},
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -418,6 +425,29 @@ fun TextFieldWithLineCount(
                             .size(width = 0.dp, height = with(LocalDensity.current) { menuWord.height.toDp() })
                     ) {
                         EditorSuggestionMenu(menu)
+                    }
+
+                    // The link field opens under the start of the selection, and the note takes the
+                    // focus back once it closes, the cursor where the field left it
+                    if (linkField != null) {
+                        val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                        val at = layout?.getCursorRect(linkField.edit.start.coerceIn(0, textFieldValue.text.length))
+                        Box(
+                            Modifier
+                                .offset { IntOffset((linePadding.toPx() + (at?.left ?: 0f)).roundToInt(), (at?.top ?: 0f).roundToInt()) }
+                                .size(width = 0.dp, height = with(LocalDensity.current) { (at?.height ?: 0f).toDp() })
+                        ) {
+                            key(linkField) {
+                                NoteeLinkField(
+                                    label = linkField.edit.label,
+                                    address = linkField.edit.address,
+                                    asksText = linkField.edit.asksText,
+                                    onConfirm = onLinkFieldConfirm,
+                                    onDismiss = onLinkFieldDismiss,
+                                )
+                            }
+                        }
+                        DisposableEffect(linkField) { onDispose { runCatching { fieldFocusRequester.requestFocus() } } }
                     }
                 }
             }

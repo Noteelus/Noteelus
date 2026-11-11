@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.notee.format.LinkEdit
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.notee.NoteeDefinedName
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
@@ -23,7 +26,15 @@ data class EditorUiState(
     val suggestionNamesOf: suspend (String) -> List<NoteeDefinedName> = { emptyList() },
     // A choice taken: the change it makes to the note of that buffer, one step to Annuler
     val onSuggestionTaken: (Long, (TextFieldValue) -> TextFieldValue) -> Unit = { _, _ -> },
+    // The link field open on the editor's selection, and what Enter and Esc do in it
+    val linkFieldStateFlow: StateFlow<EditorLinkField?> = MutableStateFlow(null),
+    val onLinkFieldConfirm: (label: String, address: String) -> Unit = { _, _ -> },
+    val onLinkFieldDismiss: () -> Unit = {},
 )
+
+// The link field of the editor: the note and its text it was opened on, the selection, and what it
+// edits there
+data class EditorLinkField(val bufferId: Long, val text: String, val selection: TextRange, val edit: LinkEdit)
 
 // A hint the editor shows under the text, about the lines its cursor is on, with what it names
 data class EditorHintUiState(

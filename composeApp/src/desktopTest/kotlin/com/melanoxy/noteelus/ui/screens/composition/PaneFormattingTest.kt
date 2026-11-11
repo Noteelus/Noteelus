@@ -39,7 +39,6 @@ import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_graph
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_normal
-import noteelus.composeapp.generated.resources.toolbar_link
 import noteelus.composeapp.generated.resources.toolbar_text_size
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_color_red
@@ -495,7 +494,6 @@ class PaneFormattingTest {
             Triple(Res.string.toolbar_blockquote, null, ">"),
             Triple(Res.string.toolbar_checkbox, null, "- [ ] "),
             Triple(Res.string.toolbar_code, null, "```\n```"),
-            Triple(Res.string.toolbar_link, null, "[](https://)"),
             Triple(Res.string.toolbar_table, null, "| $column1 | $column2 |\n|---|---|\n|  |  |"),
             Triple(Res.string.toolbar_graph, null, "```graph-line $title\nx: [1, 2, 3]\ny: [8, 12, 16]\n```"),
             Triple(Res.string.toolbar_collapsed_section, null, ":::details[$title]\n\n:::"),
