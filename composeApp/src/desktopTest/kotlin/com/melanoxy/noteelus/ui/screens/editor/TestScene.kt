@@ -91,6 +91,25 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         releaseAt(x, y)
     }
 
+    // A press and release with the secondary button, as a right click does
+    fun rightClickAt(x: Float, y: Float) {
+        SwingUtilities.invokeAndWait {
+            val position = Offset(x, y)
+            scene.sendPointerEvent(PointerEventType.Move, position)
+            scene.sendPointerEvent(
+                PointerEventType.Press,
+                position,
+                buttons = PointerButtons(isSecondaryPressed = true),
+                button = PointerButton.Secondary
+            )
+            scene.sendPointerEvent(
+                PointerEventType.Release,
+                position,
+                button = PointerButton.Secondary
+            )
+        }
+    }
+
     // Selects the word there in a text field
     fun doubleClickAt(x: Float, y: Float) {
         clickAt(x, y)

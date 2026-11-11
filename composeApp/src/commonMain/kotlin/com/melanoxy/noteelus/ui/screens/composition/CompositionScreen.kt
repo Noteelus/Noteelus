@@ -149,6 +149,7 @@ fun CompositionScreen(
         // A link of the note opens through the platform, and one it cannot open does nothing
         val platformUriHandler = LocalUriHandler.current
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
+        val itemMenuState = remember { ItemMenuState() }
 
         CompositionLocalProvider(LocalUriHandler provides uriHandler) {
 
@@ -160,7 +161,12 @@ fun CompositionScreen(
             ) {
 
                 items(items = compositionItems, key = { item -> item.key }) { item ->
-                    NoteeCompositionItem(item = item)
+                    NoteeCompositionItem(
+                        item = item,
+                        onEditInEditor = compositionUiState.onEditInEditor,
+                        menus = itemMenuState,
+                        depth = 0
+                    )
                 }
             }
 
@@ -175,8 +181,45 @@ fun CompositionScreen(
 
 // One item of the rendered pane, as the note shows it
 @Composable
-internal fun NoteeCompositionItem(item: CompositionItem) {
+internal fun NoteeCompositionItem(
+    item: CompositionItem,
+    onEditInEditor: ((String) -> Unit)? = null,
+    menus: ItemMenuState? = null,
+    depth: Int = 0,
+) {
+    if (onEditInEditor != null) {
+        val activeMenus = menus ?: remember { ItemMenuState() }
+        NoteeItemMenu(
+            item = item,
+            onEditInEditor = onEditInEditor,
+            menus = activeMenus,
+            depth = depth,
+        ) {
+            NoteeCompositionItemContent(
+                item = item,
+                onEditInEditor = onEditInEditor,
+                menus = activeMenus,
+                depth = depth,
+            )
+        }
+    } else {
+        NoteeCompositionItemContent(
+            item = item,
+            onEditInEditor = onEditInEditor,
+            menus = menus,
+            depth = depth,
+        )
+    }
+}
 
+// Draws the visual elements of one item without the edit-in-editor menu wrapper
+@Composable
+private fun NoteeCompositionItemContent(
+    item: CompositionItem,
+    onEditInEditor: ((String) -> Unit)? = null,
+    menus: ItemMenuState? = null,
+    depth: Int = 0,
+) {
     when (item) {
 
         is CompositionItem.Title -> NoteeTitle(
@@ -230,7 +273,12 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
             isOpen = item.isOpen,
             onOpenChange = item.onOpenChange
         ) {
-            NoteeCompositionItems(items = item.items)
+            NoteeCompositionItems(
+                items = item.items,
+                onEditInEditor = onEditInEditor,
+                menus = menus,
+                depth = depth + 1
+            )
         }
 
         is CompositionItem.Api -> NoteeApi(
@@ -244,7 +292,12 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
             hint = item.hint,
             hintArgs = item.hintArgs
         ) {
-            NoteeCompositionItems(items = item.items)
+            NoteeCompositionItems(
+                items = item.items,
+                onEditInEditor = onEditInEditor,
+                menus = menus,
+                depth = depth + 1
+            )
         }
 
         is CompositionItem.Code -> NoteeCode(
@@ -284,11 +337,21 @@ internal fun NoteeCompositionItem(item: CompositionItem) {
 // The items inside a section or a frame, one under the other as in the pane. The parser puts 8
 // containers at most one inside the other, so that this goes 8 times deep at most
 @Composable
-private fun NoteeCompositionItems(items: List<CompositionItem>) {
+private fun NoteeCompositionItems(
+    items: List<CompositionItem>,
+    onEditInEditor: ((String) -> Unit)? = null,
+    menus: ItemMenuState? = null,
+    depth: Int = 1,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
         items.forEach { item ->
             key(item.key) {
-                NoteeCompositionItem(item = item)
+                NoteeCompositionItem(
+                    item = item,
+                    onEditInEditor = onEditInEditor,
+                    menus = menus,
+                    depth = depth
+                )
             }
         }
     }
