@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -21,6 +19,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import noteelus.composeapp.generated.resources.composition_field_no
+import noteelus.composeapp.generated.resources.composition_field_yes
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -36,6 +38,7 @@ import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.NoteeVariableTextFieldDefaults
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -251,30 +254,23 @@ private fun NoteeVariableInput(
     }
 }
 
+// A yes/no field: « Oui » and « Non » side by side, the one in use raised, as the choices of
+// Réglages are. Both words are on the page, so it reads on paper, and it cannot be taken for a box
+// of a list, which a field is not: a field has a name that formulas read
 @Composable
 private fun NoteeVariableSwitch(uiState: NoteeVariableUiState) {
-    Switch(
-        checked = uiState.value.equals("true", ignoreCase = true),
-        onCheckedChange = { checked ->
-            if (uiState.editType == "edit") {
-                uiState.onValueChange(if (checked) "true" else "false")
-            }
-        },
-        enabled = uiState.editType == "edit",
-        modifier = Modifier.focusProperties { canFocus = false },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.primaryContainer,
-            checkedTrackColor = MaterialTheme.colorScheme.secondary,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = MaterialTheme.colorScheme.surfaceTint,
-            uncheckedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            uncheckedBorderColor = MaterialTheme.colorScheme.surfaceTint,
-            disabledCheckedThumbColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-            disabledCheckedTrackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f),
-            disabledCheckedBorderColor = Color.Transparent,
-            disabledUncheckedThumbColor = MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.38f),
-            disabledUncheckedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            disabledUncheckedBorderColor = MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.38f),
+    val isOn = uiState.value.equals("true", ignoreCase = true)
+    val canEdit = uiState.editType == "edit"
+    Box(
+        modifier = Modifier
+            .focusProperties { canFocus = false }
+            .alpha(if (canEdit) 1f else 0.6f)
+    ) {
+        SettingsSegmented(
+            options = listOf(stringResource(Res.string.composition_field_yes), stringResource(Res.string.composition_field_no)),
+            selectedIndex = if (isOn) 0 else 1,
+            onSelect = { index -> if (canEdit) uiState.onValueChange(if (index == 0) "true" else "false") },
+            fillsWidth = false,
         )
-    )
+    }
 }

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -56,6 +58,7 @@ import noteelus.composeapp.generated.resources.composition_table_column_insert_l
 import noteelus.composeapp.generated.resources.composition_table_column_insert_right
 import noteelus.composeapp.generated.resources.composition_table_column_move_left
 import noteelus.composeapp.generated.resources.composition_table_column_move_right
+import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_row_delete
 import noteelus.composeapp.generated.resources.composition_table_row_duplicate
 import noteelus.composeapp.generated.resources.composition_table_row_insert_above
@@ -64,11 +67,14 @@ import noteelus.composeapp.generated.resources.composition_table_row_move_down
 import noteelus.composeapp.generated.resources.composition_table_row_move_up
 import org.jetbrains.compose.resources.stringResource
 
-// The menu entries of a row of the table
+// The menu entries of a cell of the body: what its row can do, then what its column can do in a
+// sub-menu, so that a column is also reached from any of its cells and not only from its header
 @Composable
 internal fun tableRowMenuEntries(
     row: Int,
     rowCount: Int,
+    column: Int,
+    columnCount: Int,
     onAction: (NoteeTableAction) -> Unit,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.Action(
@@ -98,6 +104,12 @@ internal fun tableRowMenuEntries(
         icon = ActionbarIconPack.ArrowMoveDown,
         isEnabled = row < rowCount - 1,
         onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
+    ),
+    NoteeMenuEntry.Divider,
+    NoteeMenuEntry.SubMenu(
+        label = stringResource(Res.string.composition_table_column),
+        icon = ActionbarIconPack.ColumnInsertRight,
+        entries = tableHeaderMenuEntries(column, columnCount, onAction),
     ),
     NoteeMenuEntry.Divider,
     NoteeMenuEntry.Action(
@@ -172,8 +184,12 @@ internal fun tableHeaderMenuEntries(
 // The « + ligne » control under the table cells
 @Composable
 internal fun NoteeTableAddRow(
+    isShown: Boolean,
     onClick: () -> Unit,
 ) {
+    // It only shows while the pointer is on its table or a cell of it has the focus, and fades in
+    // and out. Its place is kept, so that nothing under the table moves when it comes
+    val alpha by animateFloatAsState(if (isShown) 1f else 0f)
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -181,13 +197,14 @@ internal fun NoteeTableAddRow(
 
     Row(
         modifier = Modifier
-            .padding(top = MediumPadding)
-            .defaultMinSize(minHeight = DefaultBarSize)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(top = DefaultPadding)
+            .graphicsLayer { this.alpha = alpha }
+            .then(if (isShown) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .hoverable(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 showRipple = false,
+                enabled = isShown,
                 role = Role.Button,
                 onClick = onClick,
             ),
