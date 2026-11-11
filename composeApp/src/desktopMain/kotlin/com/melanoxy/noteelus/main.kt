@@ -64,9 +64,9 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == SELF_TEST_ARGUMENT) {
         exitProcess(runSelfTest(args.getOrNull(1)?.let(::File)))
     }
-    // Noteelus --demo: the demonstration notes in the real notes, with no window
+    // Noteelus --demo [report]: the demonstration notes in the real notes, with no window
     if (args.firstOrNull() == DEMO_ARGUMENT) {
-        exitProcess(runDemo())
+        exitProcess(runDemo(args.getOrNull(1)?.let(::File)))
     }
     // Held while the window runs, so that a --demo run can tell the app is open
     holdTheDataFolder()
