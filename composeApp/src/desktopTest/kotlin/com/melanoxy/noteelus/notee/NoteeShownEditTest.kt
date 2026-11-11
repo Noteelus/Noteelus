@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class NoteeShownEditTest {
 
     // The values of the note: a name it does not know shows as a chip
-    private val values = mapOf("budget" to "80", "reste / 3" to "4.5")
+    private val values = mapOf("budget" to "80", "reste / 3" to "4.5", "n" to "88")
 
     private fun valueOf(source: String) = values[source]?.let { NoteeShownValue(it, isChip = false) } ?: NoteeShownValue("#NOM?", isChip = true)
 
@@ -164,6 +164,35 @@ class NoteeShownEditTest {
         assertEquals(":nouveau[texte]{k=1}! fin", typeAfter(source, "texte", "!"))
     }
 
+    @Test
+    fun theAttributesAfterAStyleOrALinkGoOnlyWithIt() {
+        assertEquals(" b", delete(":red[x]{k=1} b", "x"))
+        assertEquals(":red[y]{k=1} b", replace(":red[xy]{k=1} b", "x", ""))
+        assertEquals(" b", delete("[a](https://x.fr){k=1} b", "a"))
+    }
+
+    @Test
+    fun typingInsideAValueWritesNothingEvenWhenItWouldShowTheSame() {
+        // After the value, 8 would show 888 too, but the caret was inside it
+        assertEquals("88", shownOf("\${n}"))
+        assertNull(typeAt("\${n}", 1, "8"))
+        // Without values, $aa shows as typed and has no style: only the caret rule refuses this
+        assertNull(noteeSourceEditOf("\$aa", 2, 2, "a"))
+    }
+
+    @Test
+    fun aReplaceJustAfterAStyleKeepsItsClosingMark() {
+        assertEquals(":red[ax]", replace(":red[a]b", "b", "x"))
+        assertEquals("**a?**", replace("**a**!", "!", "?"))
+    }
+
+    @Test
+    fun aTypedBracketThatWouldMoveAStyleIsEscaped() {
+        // Raw, the [ pairs with the first ], and the underline then runs over the second: same text, other styles
+        assertEquals("a] b", shownOf(":u[a]] b"))
+        assertEquals(":u[a\\[]] b", typeAfter(":u[a]] b", "a", "["))
+    }
+
     // ---- NESTED STYLES, EMPTY STYLES ----
 
     @Test
@@ -277,6 +306,13 @@ class NoteeShownEditTest {
         assertEquals("a\n\n", typeAtEnd("a\n", "\n"))
         assertEquals("**a**\r\n**b!**", typeAtEnd("**a**\r\n**b**", "!"))
         assertEquals("ab", delete("a\nb", "\n"))
+    }
+
+    @Test
+    fun aChangeInsideACrLfWritesNothing() {
+        assertNull(typeAt("a\r\nb", 2, "x"))
+        assertNull(change("a\r\nb", 2, 3, ""))
+        assertEquals("ab", delete("a\r\nb", "\r\n"))
     }
 
     @Test
