@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,19 +46,42 @@ import org.jetbrains.compose.resources.stringResource
 fun NoteeAttachment(
     modifier: Modifier = Modifier,
     uiState: NoteeAttachmentUiState,
+    // The key of its block in the pane, which a tap on a phone selects to show its controls
+    itemKey: String? = null,
 ) {
+    // The controls of its pictures or its video, in the editable pane only
+    val controls = if (uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video) {
+        rememberNoteePictureControls(uiState, itemKey)
+    } else null
 
     Column(modifier = modifier.fillMaxWidth()) {
 
         when (uiState.kind) {
 
-            // The first picture's size and side are the whole gallery's
-            NoteeAttachmentKind.Gallery -> NoteePictureFrame(look = uiState.files.first().look) {
-                NoteePictureCollage(
-                    modifier = Modifier.fillMaxWidth(),
-                    pictures = uiState.files,
-                    onPhotoClicked = {}
-                )
+            // The first picture's size and side are the whole gallery's; the grip's drag shows on it
+            NoteeAttachmentKind.Gallery -> Box(Modifier.fillMaxWidth().noteePictureFrameOf(controls)) {
+                val first = uiState.files.first()
+                val look = controls?.lookOf(first.look) ?: first.look
+                val pictures = if (look == first.look) uiState.files else listOf(first.copy(look = look)) + uiState.files.drop(1)
+                NoteePictureFrame(look = look) {
+                    Box(Modifier.noteePictureHover(controls)) {
+                        NoteePictureCollage(
+                            modifier = Modifier.fillMaxWidth(),
+                            pictures = pictures,
+                            onPhotoClicked = {},
+                            tile = { _, index, tileModifier, picture ->
+                                // The file as the note holds it, not as the grip shows it
+                                val file = uiState.files[index]
+                                NoteePictureTile(controls, file, index, tileModifier) {
+                                    picture()
+                                    NoteePictureMenuButton(controls, file, index)
+                                }
+                            },
+                        )
+                        NoteePictureGripControl(controls)
+                    }
+                }
+                NoteePicturePill(controls)
             }
 
             NoteeAttachmentKind.Audio -> uiState.files.forEach { file ->
@@ -65,8 +89,21 @@ fun NoteeAttachment(
             }
 
             // A video takes the size and side a picture alone on its line would, never narrower than its controls
-            NoteeAttachmentKind.Video -> uiState.files.forEach { file ->
-                NoteePictureFrame(look = file.look, minWidth = noteeVideoCardMinWidth()) { NoteeVideoPlayer(file = file, uiState = uiState) }
+            // Its controls are those of its first file: a video is alone on its item
+            NoteeAttachmentKind.Video -> uiState.files.forEachIndexed { index, file ->
+                val shown = if (index == 0) controls else null
+                val minWidth = noteeVideoCardMinWidth()
+                Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
+                    NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
+                        NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
+                            NoteeVideoPlayer(file = file, uiState = uiState) {
+                                NoteePictureMenuButton(shown, file, index)
+                                NoteePictureGripControl(shown, minWidth = minWidth)
+                            }
+                        }
+                    }
+                    NoteePicturePill(shown)
+                }
             }
 
             // A file chip: its alt text, or its name when it has none. A tap opens the file

@@ -118,6 +118,9 @@ internal class PaneBlocks(val isTouch: Boolean) {
     var hoveredGap by mutableStateOf<String?>(null)
     var selected by mutableStateOf<String?>(null)
 
+    // A block whose controls reach over the next one, as a picture's pill of sizes under it
+    var raised by mutableStateOf<String?>(null)
+
     // Set by a press on the selected block, so that a press anywhere else unselects it
     var isPressOnTheSelected = false
 
@@ -243,7 +246,7 @@ internal fun PaneBlockFrame(
         modifier = Modifier
             .fillMaxWidth()
             // Over the block under it while its + shows, which reaches into that block
-            .zIndex(if (showsPlus || isDragged) 1f else 0f)
+            .zIndex(if (showsPlus || isDragged || blocks.raised == key) 1f else 0f)
             .onGloballyPositioned { coordinates ->
                 val list = blocks.listCoordinates
                 if (list != null && list.isAttached && coordinates.isAttached) {
