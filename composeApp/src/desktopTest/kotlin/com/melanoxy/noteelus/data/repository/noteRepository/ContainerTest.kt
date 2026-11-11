@@ -352,6 +352,35 @@ class ContainerTest {
         assertEquals(listOf(other.id), repository.getTrashFlow().first().map { it.noteId })
     }
 
+    // Otherwise the session would keep a note of the Corbeille open, and every key typed into it
+    // would be refused by the save
+    @Test
+    fun deletingAContainerClosesTheNoteOpenDirectlyInIt() = runTest {
+        val box = container("Box")
+        val loose = inContainer(box, "Loose")
+        session.openNote(loose.id)
+        assertEquals(NotePlace.Container(box), session.editorStateFlow.value.place)
+
+        repository.deleteContainer(box)
+        assertNull(session.editorStateFlow.value.noteId)
+        assertNull(session.editorStateFlow.value.place)
+        assertEquals(listOf(loose.id), repository.getTrashFlow().first().map { it.noteId })
+    }
+
+    // A deleted container that still holds a folder, as a sync can leave one until it repairs it,
+    // stays: the foreign key would take the folder and its notes with it
+    @Test
+    fun emptyingTheCorbeilleNeverTakesAContainerThatStillHoldsAFolder() = runTest {
+        val box = container("Box")
+        val plan = inFolder(folder("Plans", box), "Plan")
+        database.folderDao().softDeleteContainerRow(box, 1_000)
+
+        repository.emptyTrash()
+        repository.emptyTrashDeletedBefore(Instant.fromEpochMilliseconds(Long.MAX_VALUE / 2))
+        assertEquals(1, rowCount("container"))
+        assertEquals(plan, noteDao.getNoteById(plan.id).first())
+    }
+
     @Test
     fun emptyingTheCorbeilleDeletesAContainerLeftWithNothing() = runTest {
         val gone = container("Gone")

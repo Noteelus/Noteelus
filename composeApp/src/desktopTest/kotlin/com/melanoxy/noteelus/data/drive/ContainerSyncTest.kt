@@ -193,4 +193,49 @@ class ContainerSyncTest {
         b.synced()
         assertTrue(a.containers().isEmpty() && b.containers().isEmpty())
     }
+
+    private suspend fun SyncDevice.notesShownIn(container: String): List<String> =
+        repository.getNotesTreeFlow().first().containers.single { it.container.name == container }.notes.map { it.title }
+
+    // A note put in a container the other device deleted meanwhile brings the container back on
+    // both, holding that note: a live note under a deleted container would show nowhere
+    @Test
+    fun aNoteAddedToAContainerDeletedOnTheOtherDeviceBringsItBack() = runBlocking {
+        val box = a.container("Box")
+        a.noteIn(box, "Old", "1")
+        a.synced()
+        b.synced()
+
+        a.repository.deleteContainer(box)
+        a.synced()
+        b.noteIn(b.containers().single().id, "New", "typed on B")
+        b.synced()
+        assertEquals(listOf("New"), b.notesShownIn("Box"))
+        b.synced()
+        a.synced()
+        assertEquals(listOf("New"), a.notesShownIn("Box"))
+        assertEquals("typed on B", a.note("New").content)
+    }
+
+    // Deleted for good on one device while the other, not synced yet, put a note in it: the
+    // container is never deleted with that note, it goes back to Drive with it
+    @Test
+    fun aContainerDeletedForGoodKeepsTheNoteTheOtherDeviceJustPutInIt() = runBlocking {
+        val box = a.container("Box")
+        a.noteIn(box, "Old", "1")
+        a.synced()
+        b.synced()
+
+        a.repository.deleteContainer(box)
+        a.synced()
+        a.repository.emptyTrash()
+        a.synced()
+        b.noteIn(b.containers().single().id, "New", "typed on B")
+        b.synced()
+        b.synced()
+        a.synced()
+        assertEquals(listOf("New"), b.notesShownIn("Box"))
+        assertEquals(listOf("New"), a.notesShownIn("Box"))
+        assertEquals("typed on B", a.note("New").content)
+    }
 }
