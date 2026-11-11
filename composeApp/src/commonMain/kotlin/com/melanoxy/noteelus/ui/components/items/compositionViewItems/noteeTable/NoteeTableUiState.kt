@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
 import androidx.compose.ui.text.AnnotatedString
+import com.melanoxy.noteelus.notee.NoteeCellRect
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import org.jetbrains.compose.resources.StringResource
 
@@ -69,4 +70,9 @@ sealed interface NoteeTableAction {
     data class DeleteColumn(val column: Int) : NoteeTableAction
     data class MoveColumn(val column: Int, val right: Boolean) : NoteeTableAction
     data class AlignColumn(val column: Int, val alignment: NoteeTableAlignment) : NoteeTableAction
+    // The rectangle's writes. The cell said to take the focus is its top left one, given only when
+    // something was written
+    data class Paste(val row: Int, val column: Int, val cells: List<List<String>>) : NoteeTableAction
+    data class FillDown(val rect: NoteeCellRect) : NoteeTableAction
+    data class Clear(val rect: NoteeCellRect) : NoteeTableAction
 }
