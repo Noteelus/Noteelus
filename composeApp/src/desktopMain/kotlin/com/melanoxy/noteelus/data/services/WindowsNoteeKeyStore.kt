@@ -6,6 +6,7 @@ import com.sun.jna.platform.win32.Crypt32
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.WinCrypt
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlin.io.encoding.Base64
@@ -69,8 +70,9 @@ class WindowsNoteeKeyStore(
         }
     }
 
-    // The new file is written beside the old one and then takes its place, so that a write cut short
-    // never leaves half a file. The last key gone, the file goes too
+    // The new file is written beside the old one, flushed to the disk, and then takes its place, so
+    // that a write cut short, even by a power cut, never leaves half a file, which would hold no key
+    // and refuse every later save. The last key gone, the file goes too
     private fun write(keys: Map<String, NoteeKey>): Boolean = guarded(false) {
         if (keys.isEmpty()) return@guarded file.delete() || !file.exists()
         val plain = protectedKeysText(keys, service).encodeToByteArray()
@@ -81,7 +83,10 @@ class WindowsNoteeKeyStore(
         } ?: return@guarded false
         file.parentFile.mkdirs()
         val next = File(file.parentFile, file.name + ".new")
-        next.writeBytes(data)
+        FileOutputStream(next).use { out ->
+            out.write(data)
+            out.fd.sync()
+        }
         Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         true
     }

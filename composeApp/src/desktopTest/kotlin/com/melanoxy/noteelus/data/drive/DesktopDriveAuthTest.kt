@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.SecretToolNoteeKeyStore
+import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.notee.NoteeKey
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -182,6 +183,7 @@ class DesktopDriveAuthTest {
     fun theDriveKeyStoreIsApartFromTheApiKeys() {
         assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<MacKeychainNoteeKeyStore>(driveKeyStore("Mac OS X", hasSecretTool = false)).service)
         assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<SecretToolNoteeKeyStore>(driveKeyStore("Linux", hasSecretTool = true)).service)
+        assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<WindowsNoteeKeyStore>(driveKeyStore("Windows 11", hasSecretTool = false)).service)
         assertTrue(DRIVE_KEYCHAIN_SERVICE != NOTEE_KEYS_SERVICE)
     }
 
