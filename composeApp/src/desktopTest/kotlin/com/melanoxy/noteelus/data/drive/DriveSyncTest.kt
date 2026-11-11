@@ -317,6 +317,23 @@ class DriveSyncTest {
         assertEquals("one\nA\nthree", a.note("Plan").content)
     }
 
+    // The owner's rule, whatever changed: a rename on one side and an edit on the other too
+    @Test
+    fun aRenameHereAndAnEditThereIsAConflictToo() = runBlocking {
+        val (onA, onB) = aSyncedNote()
+        a.repository.renameNote(onA, "Renamed on A")
+        b.edit(onB, "edited on B")
+        a.synced()
+        b.synced()
+        assertEquals("Plan", b.notes().single().title)
+        assertEquals("edited on B", b.notes().single().content)
+        assertEquals("Renamed on A.md", drive.noteFiles().single().name)
+        assertEquals("one\ntwo\nthree", drive.noteFiles().single().content)
+        val conflict = b.conflicts().single()
+        assertEquals("Renamed on A", conflict.drive.title)
+        assertEquals("Plan", conflict.thisDevice.title)
+    }
+
     @Test
     fun aConflictIsKeptAcrossARestart() = runBlocking {
         val path = File(directory, "b.db").path

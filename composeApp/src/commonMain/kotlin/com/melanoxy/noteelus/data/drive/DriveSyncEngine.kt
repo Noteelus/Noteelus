@@ -25,9 +25,7 @@ private const val FOLDER_GONE = "gone"
 private const val NOTE_EDITED_AT = "editedAt"
 
 // A note on one side, what sync compares with its sync row
-internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean) {
-    fun editedSince(base: NoteState) = title != base.title || content != base.content || folderUuid != base.folderUuid
-}
+internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean)
 
 internal data class FolderState(val name: String, val deleted: Boolean)
 
@@ -43,24 +41,6 @@ private fun <T> mergedPart(base: T, local: T, drive: T): Any? = when {
     drive == base -> local
     local == drive -> local
     else -> Clash
-}
-
-// Both sides changed the note since its last sync: their changes together, or null for a conflict.
-// A part changed differently on each side is one, and so is a note moved to the Corbeille on one
-// side and edited on the other
-internal fun mergeNoteStates(base: NoteState, local: NoteState, drive: NoteState): NoteState? {
-    val trashedHere = !base.deleted && local.deleted
-    val trashedThere = !base.deleted && drive.deleted
-    if (trashedHere && !trashedThere && drive.editedSince(base)) return null
-    if (trashedThere && !trashedHere && local.editedSince(base)) return null
-    val parts = listOf(
-        mergedPart(base.title, local.title, drive.title),
-        mergedPart(base.content, local.content, drive.content),
-        mergedPart(base.folderUuid, local.folderUuid, drive.folderUuid),
-        mergedPart(base.deleted, local.deleted, drive.deleted),
-    )
-    if (Clash in parts) return null
-    return NoteState(parts[0] as String, parts[1] as String, parts[2] as String, parts[3] as Boolean)
 }
 
 // Folders hold no text: their changes always go together. A name changed on both sides keeps this
@@ -309,19 +289,25 @@ internal class DriveSyncEngine(
                 val localState = local.state()
                 val contentChangedOnDrive = remote.revision != base.revision
                 val localChanged = localState != baseState
-                val driveChanged = contentChangedOnDrive || driveState(remote, base.content) != baseState
-                if (!localChanged && !driveChanged) return
+                if (!localChanged && !contentChangedOnDrive && driveState(remote, base.content) == baseState) return
                 val driveState = driveState(remote, if (contentChangedOnDrive) drive.download(remote.id) else base.content)
+                val driveChanged = driveState != baseState
+                // The owner's rule: changed on both sides is a conflict, whatever changed, unless
+                // both sides ended up the same, as after a sync cut once Drive had taken the change
                 val merged = when {
                     !driveChanged -> localState
-                    !localChanged -> driveState
-                    else -> mergeNoteStates(baseState, localState, driveState)
+                    !localChanged || localState == driveState -> driveState
+                    else -> null
                 }
                 if (merged == null) {
                     setAside(uuid, local, remote, driveState)
                     return
                 }
-                val editedAt = if (driveChanged) maxOf(local.updatedInstant, remote.editedAt) else local.updatedInstant
+                val editedAt = when {
+                    !driveChanged -> local.updatedInstant
+                    !localChanged -> remote.editedAt
+                    else -> maxOf(local.updatedInstant, remote.editedAt)
+                }
                 if (merged != localState && !pull(local, merged, editedAt)) return
                 if (merged != driveState) push(uuid, merged, remote, driveState, editedAt) else saveRow(uuid, remote, merged)
             }
