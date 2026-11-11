@@ -164,6 +164,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
 |---|---|---|
 | 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
 | 10 Nov, 23:50, batches 1 and 2 merged | 11 % | the two batches cost about 3 % of the week together, well under their share |
+| 11 Nov, 04:30, batches 3 and 4 building, installers done | 14 % | Fable alone: 9 %. The owner reports that the weekly allowance was reset: 86 % of the week is left for 6 days, so batches may spend more on checks and run two at a time |
 
 ## Choices made without asking the owner
 
