@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -65,6 +66,10 @@ data class BonsaiScope<T> internal constructor(
     internal val onClick: OnNodeClick<T>,
     internal val onLongClick: OnNodeClick<T>,
     internal val onDoubleClick: OnNodeClick<T>,
+    // A right click on a row, where the pointer was in the row
+    internal val onContextMenu: ((Node<T>, Offset) -> Unit)? = null,
+    // Drawn over each row, for the row's own menu
+    internal val nodeMenu: (@Composable (Node<T>) -> Unit)? = null,
 )
 
 data class BonsaiStyle<T>(
@@ -90,7 +95,16 @@ data class BonsaiStyle<T>(
     val nodeIconDescription: (Node<T>) -> String = { it.name },
     // Below 1, the row shows faded
     val nodeAlpha: (Node<T>) -> Float = { 1f },
+    // The row's icon in a colour of its own; null keeps the content colour
+    val nodeIconTint: (Node<T>) -> Color? = { null },
+    // A row whose name stands out, as a container's
+    val nodeNameFontWeight: (Node<T>) -> FontWeight? = { null },
+    // A thin bar of this colour down the row's left, as down all a container holds
+    val nodeBarColor: (Node<T>) -> Color? = { null },
 ) {
+
+    fun nameStyleOf(node: Node<T>): TextStyle =
+        nodeNameFontWeight(node)?.let { nodeNameTextStyle.copy(fontWeight = it) } ?: nodeNameTextStyle
 
     companion object {
         val DefaultNodeTextStyle: TextStyle = TextStyle(
@@ -108,6 +122,8 @@ fun <T> Bonsai(
     onLongClick: OnNodeClick<T> = tree::toggleSelection,
     style: BonsaiStyle<T> = BonsaiStyle(),
     listState: LazyListState = rememberLazyListState(),
+    onContextMenu: ((Node<T>, Offset) -> Unit)? = null,
+    nodeMenu: (@Composable (Node<T>) -> Unit)? = null,
 ) {
 
     //val state = rememberLazyListState()
@@ -135,7 +151,7 @@ fun <T> Bonsai(
 
 
     // A new style, as a row cut in the explorer, reaches the rows
-    val scope = remember(tree, style) {
+    val scope = remember(tree, style, nodeMenu) {
         BonsaiScope(
             expandableManager = tree,
             selectableManager = tree,
@@ -143,6 +159,8 @@ fun <T> Bonsai(
             onClick = onClick,
             onLongClick = onLongClick,
             onDoubleClick = onDoubleClick,
+            onContextMenu = onContextMenu,
+            nodeMenu = nodeMenu,
         )
     }
 

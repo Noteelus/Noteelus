@@ -38,12 +38,15 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 
 // showDates: sorted by Date, the rows take the list's width so the dates make a column.
 // clipboard: what Couper remembered shows faded
 @Composable
 fun ExplorerBonsaiStyle(showDates: Boolean = false, clipboard: ExplorerClipboard? = null): BonsaiStyle<ExplorerElement> = BonsaiStyle(
-    useHorizontalScroll = !showDates,
+    // No sideways scroll: a long name is cut by an ellipsis at the explorer's edge
+    useHorizontalScroll = false,
     fillRowWidth = showDates,
     nodeNameStartPadding = 4.dp,
     /* nodeNameTextStyle = BonsaiStyle.DefaultNodeTextStyle.copy(
@@ -58,11 +61,16 @@ fun ExplorerBonsaiStyle(showDates: Boolean = false, clipboard: ExplorerClipboard
     nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
     nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
     nodeAlpha = { node -> if (clipboard.fades(node.content)) CUT_ROW_ALPHA else 1f },
+    // A container: its box in its colour, its name a little bolder, its colour down all it holds
+    nodeIconTint = { node -> (node.content as? ContainerElement)?.let { containerSwatchOf(it.containerEntity.color) } },
+    nodeNameFontWeight = { node -> if (node.content is ContainerElement) FontWeight.SemiBold else null },
+    nodeBarColor = { node -> node.content.container?.let { containerSwatchOf(it.color) } },
 )
 
 private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.isFavorite == true
 
 private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when {
+    node.content is ContainerElement -> ActionbarIconPack.Box
     node.content is FolderElement -> if (expanded && node is BranchNode) ActionbarIconPack.FolderOpen else ActionbarIconPack.Folder
     node.content.isFavoriteNote() -> ActionbarIconPack.BookmarkFilled
     else -> ActionbarIconPack.FileDescription
@@ -71,15 +79,15 @@ private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): Imag
 // showDates: the explorer is sorted by Date, and each row says when it was made
 @Composable
 fun ExplorerTree(
-    folderList: List<FolderElement>,
+    elements: List<ExplorerElement>,
     showDates: Boolean = false,
 ): Tree<ExplorerElement> {
     // The date column is as wide as the widest date, so every row's line sits at the same place
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val dateWidth = remember(showDates, folderList, density) {
+    val dateWidth = remember(showDates, elements, density) {
         if (!showDates) 0.dp else with(density) {
-            folderList.flatMap { folder -> listOf(createdOf(folder)) + folder.children.map(::createdOf) }
+            elements.flatMap { it.withAllItHolds() }.map { it.created }
                 .maxOfOrNull { measurer.measure(explorerDateLabel(it), ExplorerDateStyle).size.width }
                 ?.toDp()?.plus(1.dp) ?: 0.dp
         }
@@ -89,9 +97,9 @@ fun ExplorerTree(
         if (showDates) { node -> NameWithDate(node, dateWidth) } else null
     }
     return Tree {
-        folderList.forEach { folder ->
-            key(folder.id) {  // Add a key for stable identity
-                BranchNode(folder, name)
+        elements.forEach { element ->
+            key(element.key) {  // the kind and the id: ids of different kinds can be equal
+                BranchNode(element, name)
             }
         }
     }
@@ -99,18 +107,18 @@ fun ExplorerTree(
 
 private val ExplorerDateStyle = BonsaiStyle.DefaultNodeTextStyle.copy(fontWeight = FontWeight.Normal, fontSize = 11.sp)
 
-private fun createdOf(element: ExplorerElement) =
-    if (element is NoteElement) element.noteEntity.creationInstant else element.folderEntity.creationInstant
+private fun ExplorerElement.withAllItHolds(): List<ExplorerElement> =
+    listOf(this) + children.orEmpty().flatMap { it.withAllItHolds() }
 
 // The name, cut short if it must, then the owner's line style and the date, right-aligned in its
 // column. The end padding keeps the date clear of the scrollbar
 @Composable
 private fun BonsaiScope<ExplorerElement>.NameWithDate(node: Node<ExplorerElement>, dateWidth: Dp) {
-    val created = createdOf(node.content)
+    val created = node.content.created
     Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = node.name,
-            style = style.nodeNameTextStyle,
+            style = style.nameStyleOf(node),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = style.nodeNameStartPadding),
@@ -137,14 +145,14 @@ private fun TreeScope.BranchNode(
 ) {
     val children = explorerElement.children
     if (children?.isNotEmpty() == true) {
-        key(explorerElement.id) {  // Add a key for stable identity
+        key(explorerElement.key) {
             Branch(
                 content = explorerElement,
                 customName = name,
                 name = explorerElement.name,
             ) {
                 children.forEach { child ->
-                    key(child.id) {  // Add a key for stable identity
+                    key(child.key) {  // a container holds folders and notes, whose ids can be equal
                         BranchNode(child, name)
                     }
                 }
@@ -160,7 +168,7 @@ private fun TreeScope.LeafNode(
     explorerElement: ExplorerElement,
     name: NodeComponent<ExplorerElement>?,
 ) {
-    key(explorerElement.id) {  // Add a key for stable identity
+    key(explorerElement.key) {
         Leaf(
             content = explorerElement,
             customName = name,

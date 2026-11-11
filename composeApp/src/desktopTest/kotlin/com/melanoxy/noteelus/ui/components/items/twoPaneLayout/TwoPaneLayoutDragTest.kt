@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.DrawerState
@@ -52,7 +53,7 @@ class TwoPaneLayoutDragTest {
             explorerToolItem = emptyList(),
             onActionClick = {},
             explorerEventSharedFlow = MutableSharedFlow(),
-            explorerElementsStateFlow = MutableStateFlow(emptyList()),
+            explorerTreeStateFlow = MutableStateFlow(NotesTree()),
         )
         val testScene = TestScene {
             MaterialTheme {

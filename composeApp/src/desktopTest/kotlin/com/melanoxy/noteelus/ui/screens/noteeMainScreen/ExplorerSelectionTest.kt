@@ -7,6 +7,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
+import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -38,8 +39,8 @@ class ExplorerSelectionTest {
     private lateinit var tree: Tree<ExplorerElement>
     private val actionBarUiState = app.sharedComponentViewModel.actionBarUiState
     private val screen = TestScene {
-        val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
-        tree = ExplorerTree(explorerElements)
+        val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
+        tree = ExplorerTree(explorerElementsOf(notesTree))
         BonsaiContent(Modifier, tree, actionBarUiState)
     }
 
