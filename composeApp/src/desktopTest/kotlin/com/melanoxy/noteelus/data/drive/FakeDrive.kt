@@ -30,7 +30,8 @@ import kotlin.time.Instant
 // Google Drive v3 as sync uses it, in memory, behind a Ktor MockEngine: the folders and files,
 // trashing that reaches into a trashed folder as Drive's does, the multipart uploads, the pages of
 // a listing, the tokens it takes. Each device makes its own engine on the same Drive
-class FakeDrive {
+// idPrefix: the ids of another Google account never meet this one's, as on Drive
+class FakeDrive(private val idPrefix: String = "file") {
 
     class File(
         val id: String,
@@ -167,7 +168,7 @@ class FakeDrive {
         val (metadata, content) = bodyOf(request, upload)
         val time = now()
         val file = File(
-            id = "file-${nextId++}",
+            id = "$idPrefix-${nextId++}",
             name = metadata["name"]!!.jsonPrimitive.content,
             isFolder = metadata["mimeType"]?.jsonPrimitive?.content == "application/vnd.google-apps.folder",
             parents = metadata["parents"]?.jsonArray?.map { it.jsonPrimitive.content }?.toMutableList() ?: mutableListOf("my-drive"),

@@ -34,6 +34,14 @@ class DesktopNoteeKeyStoreTest {
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("Linux", hasSecretTool = false))
     }
 
+    // The Drive sign-in's store must reach the keychain under its own service, never the api keys'
+    @Test
+    fun theServiceGivenReachesTheKeychainStore() {
+        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Mac OS X", false, "com.melanoxy.noteelus.drive") as MacKeychainNoteeKeyStore).service)
+        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Linux", true, "com.melanoxy.noteelus.drive") as SecretToolNoteeKeyStore).service)
+        assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Mac OS X", hasSecretTool = false) as MacKeychainNoteeKeyStore).service)
+    }
+
     @Test
     fun windowsAndTheOthersKeepNoKey() {
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("Windows 11", hasSecretTool = true))
