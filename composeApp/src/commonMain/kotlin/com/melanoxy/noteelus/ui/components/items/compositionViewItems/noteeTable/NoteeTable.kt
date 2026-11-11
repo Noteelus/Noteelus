@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +33,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -45,10 +61,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NOTEE_CAPTION_ROW
 import com.melanoxy.noteelus.notee.NOTEE_HEADER_ROW
+import com.melanoxy.noteelus.notee.NoteeCellRect
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
+import com.melanoxy.noteelus.notee.noteeCopiedCells
+import com.melanoxy.noteelus.notee.noteePastedCells
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.screens.composition.LocalPageBreaks
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
+import com.melanoxy.noteelus.ui.screens.composition.PaneTextMenus
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -93,6 +114,8 @@ fun NoteeTable(
 
     // The cell that has the focus, by its row and its column (-2 is caption, -1 is header, >=0 is body)
     var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // The rectangle of body cells selected, null when there is none
+    var selection by remember { mutableStateOf<CellSelection?>(null) }
     val onFocusChange by rememberUpdatedState(uiState.onFocusChange)
 
     // The focus target waiting for the new table state after an action
@@ -167,9 +190,110 @@ fun NoteeTable(
     fun onSelectCell(cell: Pair<Int, Int>) {
         pendingFocus = null
         editing = cell
+        selection = null
     }
 
     val isInPane = LocalPaneMenuScope.current != null && uiState.onAction != null
+    val menus = LocalPaneMenuScope.current?.menus
+    val clipboard = LocalClipboardManager.current
+    // The system may refuse to open its clipboard: nothing is pasted then
+    fun clipboardText(): String? = runCatching { clipboard.getText()?.text }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    // A finger's selection has no field, so the grid takes the focus: a tap that gives it to
+    // anything else ends the selection, as a click elsewhere does with a mouse. The menu a long
+    // press opens takes it for a while, and gives it back
+    var isTouchSelection by remember { mutableStateOf(false) }
+    var gridHadFocus by remember { mutableStateOf(false) }
+    val gridFocus = remember { FocusRequester() }
+    // Only this table's own menus: one opened on another block is somewhere else
+    fun isOwnMenuOpen() = menus?.openMenu?.key?.let { it == uiState.menuKey || it.startsWith("${uiState.menuKey} ") } == true
+    val isMenuOpen = isOwnMenuOpen()
+    LaunchedEffect(selection == null) { if (selection == null) isTouchSelection = false }
+    LaunchedEffect(isTouchSelection, isMenuOpen) {
+        if (isTouchSelection && !isMenuOpen) runCatching { gridFocus.requestFocus() }
+    }
+
+    // An Annuler can take rows or columns away under the selection
+    LaunchedEffect(rowCount, columnCount) { selection = selection?.within(rowCount, columnCount) }
+
+    // A write of the selection's cells. The field of its anchor had the text it typed: it goes, and
+    // comes back once the note holds the cells, with their text, on the same anchor, as a spreadsheet
+    // keeps its active cell. Nothing written keeps it as it is
+    fun writeCells(action: NoteeTableAction, after: CellSelection?) {
+        val written = uiState.onAction?.invoke(action) ?: return
+        val hadField = editing != null
+        editing = null
+        pendingFocus = if (hadField) (after?.anchor ?: written) to (uiState.sources to uiState.headerSources) else null
+        selection = after
+    }
+
+    // What the selected cells show, as tab-separated lines: their values, never their formulas
+    fun copy(rect: NoteeCellRect) {
+        val shown = (rect.top..rect.bottom).map { row ->
+            (rect.left..rect.right).map { column -> uiState.rows.getOrNull(row)?.getOrNull(column)?.text.orEmpty() }
+        }
+        runCatching { clipboard.setText(AnnotatedString(noteeCopiedCells(shown))) }
+    }
+
+    fun paste(at: Pair<Int, Int>, text: String) {
+        val cells = noteePastedCells(text)
+        if (cells.isEmpty()) return
+        val width = cells.maxOf { it.size }.coerceAtLeast(1)
+        val end = at.first + cells.size - 1 to (at.second + width - 1).coerceAtMost(columnCount - 1)
+        writeCells(NoteeTableAction.Paste(at.first, at.second, cells), CellSelection(at, end))
+    }
+
+    fun clear(rect: NoteeCellRect) = writeCells(NoteeTableAction.Clear(rect), selection)
+
+    fun fillDown(rect: NoteeCellRect) {
+        if (rect.bottom > rect.top) writeCells(NoteeTableAction.FillDown(rect), selection)
+    }
+
+    // The keys of a selection, read before the field of its anchor reads them. Without one, a paste
+    // of a spreadsheet's cells into a cell writes them all
+    fun onSelectionKey(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown || event.key in MODIFIER_KEYS) return false
+        val current = selection?.within(rowCount, columnCount)
+        val focused = editing?.takeIf { it.first >= 0 }
+        if (current == null) {
+            if (focused == null || !event.isCommandKey(Key.V)) return false
+            val text = clipboardText()?.takeIf { it.isCells() } ?: return false
+            paste(focused, text)
+            return true
+        }
+        val rect = current.rect
+        val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed
+        val arrow = ARROWS[event.key]
+        return when {
+            event.key == Key.Escape -> { selection = null; true }
+            // One cell is the anchor's text: its field copies, cuts and deletes what it selects
+            event.isCommandKey(Key.C) && !current.isOneCell -> { copy(rect); true }
+            event.isCommandKey(Key.X) && !current.isOneCell -> { copy(rect); clear(rect); true }
+            event.isCommandKey(Key.V) -> {
+                val text = clipboardText()?.takeIf { !current.isOneCell || it.isCells() } ?: return false
+                paste(rect.top to rect.left, text)
+                true
+            }
+            event.isCommandKey(Key.D) -> { fillDown(rect); true }
+            (event.key == Key.Delete || event.key == Key.Backspace) && isPlain && !current.isOneCell -> { clear(rect); true }
+            arrow != null && event.isShiftPressed && isPlain -> {
+                selection = current.copy(
+                    end = (current.end.first + arrow.first).coerceIn(0, rowCount - 1) to
+                        (current.end.second + arrow.second).coerceIn(0, columnCount - 1)
+                )
+                true
+            }
+            // Any other key ends the selection, and goes on to the field
+            else -> { selection = null; false }
+        }
+    }
+
+    // Shift and an arrow at the edge of the anchor's text starts a selection from it
+    fun onExtend(from: Pair<Int, Int>, rows: Int, columns: Int): Boolean {
+        if (from.first < 0 || rowCount == 0) return false
+        selection = CellSelection(from, (from.first + rows).coerceIn(0, rowCount - 1) to (from.second + columns).coerceIn(0, columnCount - 1))
+        return true
+    }
 
     // « + ligne » only shows while the pointer is on the table or one of its cells has the focus
     val hoverSource = remember { MutableInteractionSource() }
@@ -180,6 +304,7 @@ fun NoteeTable(
             .fillMaxWidth()
             .hoverable(hoverSource)
             .onFocusChanged { onFocusChange(it.hasFocus) }
+            .onPreviewKeyEvent(::onSelectionKey)
     ) {
 
         uiState.caption?.let { caption ->
@@ -245,7 +370,22 @@ fun NoteeTable(
             )
         }
 
-        Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusProperties { canFocus = isTouchSelection }
+                .focusRequester(gridFocus)
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        gridHadFocus = true
+                    } else if (gridHadFocus) {
+                        gridHadFocus = false
+                        if (isTouchSelection && !isOwnMenuOpen()) selection = null
+                    }
+                }
+                .focusTarget()
+                .horizontalScroll(rememberScrollState())
+        ) {
             NoteeTableCells(
                 uiState = uiState,
                 editing = editing,
@@ -255,10 +395,35 @@ fun NoteeTable(
                     editing = moved(from, move)
                 },
                 onLeaveCell = { cell ->
-                    if (editing == cell) editing = null
+                    // The menu of a right click takes the focus from the field: the selection stays
+                    if (editing == cell) {
+                        editing = null
+                        if (!isOwnMenuOpen()) selection = null
+                    }
                 },
                 onAction = ::onAction,
                 isInPane = isInPane,
+                selection = selection,
+                onSelect = { selected, isTouch ->
+                    pendingFocus = null
+                    // With a mouse, the anchor keeps a field for the keys; a finger opens no keyboard
+                    editing = if (isTouch) null else selected.anchor
+                    selection = selected
+                    isTouchSelection = isTouch
+                },
+                onEndSelection = { selection = null },
+                onDragAway = { menus?.close() },
+                onExtend = ::onExtend,
+                selectionEntries = { current ->
+                    cellSelectionMenuEntries(
+                        selection = current,
+                        onCopy = ::copy,
+                        onCut = { rect -> copy(rect); clear(rect) },
+                        onPaste = { at -> clipboardText()?.let { paste(at, it) } },
+                        onFillDown = ::fillDown,
+                        onClear = ::clear,
+                    )
+                },
             )
         }
 
@@ -300,13 +465,37 @@ private fun NoteeTableCells(
     onLeaveCell: (Pair<Int, Int>) -> Unit,
     onAction: (NoteeTableAction) -> Unit,
     isInPane: Boolean,
+    selection: CellSelection?,
+    onSelect: (CellSelection, isTouch: Boolean) -> Unit,
+    onEndSelection: () -> Unit,
+    onDragAway: () -> Unit,
+    onExtend: (from: Pair<Int, Int>, rows: Int, columns: Int) -> Boolean,
+    selectionEntries: @Composable (CellSelection) -> List<NoteeMenuEntry>,
 ) {
     val columnCount = uiState.columns.size
     val rowCount = uiState.rows.size
     val shape = RoundedCornerShape(CornerShapeInSize)
+    val lines = remember { GridLines() }
+    val latestSelection by rememberUpdatedState(selection)
+    val latestEditing by rememberUpdatedState(editing)
+    // The selection's menu comes above the menu of each row it covers
+    val selected = selection?.within(rowCount, columnCount)
+    val selectedEntries = selected?.let { selectionEntries(it) }
 
     Layout(
-        modifier = Modifier.clip(shape).border(1.dp, Notee.colors.borderSoft, shape),
+        modifier = Modifier
+            .cellSelection(
+                lines = lines,
+                isEnabled = isInPane && uiState.onCellChange != null,
+                selection = { latestSelection },
+                focused = { latestEditing },
+                onSelect = onSelect,
+                onEnd = onEndSelection,
+                onDragAway = onDragAway,
+            )
+            .clip(shape)
+            .border(1.dp, Notee.colors.borderSoft, shape)
+            .cellSelectionDrawn(lines, { latestSelection }, Notee.colors.accent, DefaultBorderSize, CornerShapeInSize),
         content = {
             // The first cell of a row ends where the row ends: a page of an export may end there
             val reportRowEnd = LocalPageBreaks.current
@@ -324,12 +513,20 @@ private fun NoteeTableCells(
 
             uiState.rows.forEachIndexed { row, cells ->
                 cells.forEachIndexed { index, cell ->
+                    val isSelected = selected?.rect?.contains(row to index) == true
                     TableGridCell(
                         uiState = uiState, row = row, column = index, text = cell, isHeader = false,
                         source = uiState.sources.getOrNull(row)?.getOrNull(index), editing = editing, isInPane = isInPane,
-                        menuKey = "${uiState.menuKey} row $row cell $index", entries = { tableRowMenuEntries(row, rowCount, index, columnCount, onAction) },
+                        menuKey = "${uiState.menuKey} row $row cell $index",
+                        entries = {
+                            val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, onAction)
+                            if (isSelected && selectedEntries != null) selectedEntries + NoteeMenuEntry.Divider + rowEntries else rowEntries
+                        },
                         outer = if (index == 0) rowEnd else Modifier,
                         onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
+                        onExtend = { rows, columns -> onExtend(row to index, rows, columns) },
+                        // The selection's menu has its own Copier and Coller: the anchor's text gives none
+                        hasTextMenu = !isSelected || selected?.isOneCell != false,
                     )
                 }
             }
@@ -351,6 +548,8 @@ private fun NoteeTableCells(
         val placed = cells.mapIndexed { index, cell ->
             cell.measure(Constraints.fixed(widths[index % columnCount], heights[index / columnCount]))
         }
+        lines.columns = IntArray(columnCount + 1).also { edges -> for (column in 0 until columnCount) edges[column + 1] = edges[column] + widths[column] }
+        lines.rows = IntArray(totalRowCount + 1).also { edges -> for (row in 0 until totalRowCount) edges[row + 1] = edges[row] + heights[row] }
         layout(widths.sum().coerceAtMost(constraints.maxWidth), heights.sum().coerceAtMost(constraints.maxHeight)) {
             var y = 0
             for (row in 0 until totalRowCount) {
@@ -373,6 +572,7 @@ private fun TableGridCell(
     uiState: NoteeTableUiState, row: Int, column: Int, text: AnnotatedString, isHeader: Boolean, source: String?,
     editing: Pair<Int, Int>?, isInPane: Boolean, menuKey: String, entries: @Composable () -> List<NoteeMenuEntry>, outer: Modifier,
     onSelectCell: (Pair<Int, Int>) -> Unit, onMoveCell: (Pair<Int, Int>, NoteeCellMove) -> Unit, onLeaveCell: (Pair<Int, Int>) -> Unit,
+    onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false }, hasTextMenu: Boolean = true,
 ) {
     val here = row to column
     val onCellChange = uiState.onCellChange
@@ -395,16 +595,20 @@ private fun TableGridCell(
         modifier = modifier.then(if (canEdit) Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } } else Modifier),
         text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader, ringShape = ringShape,
         field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
-            NoteeTableCellField(
-                source = source!!,
-                style = style,
-                onWrite = { expected, typed -> onCellChange!!(row, column, expected, typed) },
-                onUndo = uiState.onUndo,
-                onRedo = uiState.onRedo,
-                onMove = { move -> onMoveCell(here, move) },
-                onLeave = { onLeaveCell(here) },
-                onRefusedChange = onRefusedChange,
-            )
+            val ownTextMenus = remember { PaneTextMenus() }
+            CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
+                NoteeTableCellField(
+                    source = source!!,
+                    style = style,
+                    onWrite = { expected, typed -> onCellChange!!(row, column, expected, typed) },
+                    onUndo = uiState.onUndo,
+                    onRedo = uiState.onRedo,
+                    onMove = { move -> onMoveCell(here, move) },
+                    onLeave = { onLeaveCell(here) },
+                    onRefusedChange = onRefusedChange,
+                    onExtend = onExtend,
+                )
+            }
         }
     )
 

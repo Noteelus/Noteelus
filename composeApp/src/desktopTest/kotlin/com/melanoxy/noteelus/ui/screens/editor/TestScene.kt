@@ -18,6 +18,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -89,6 +91,20 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
     fun clickAt(x: Float, y: Float) {
         pressAt(x, y)
         releaseAt(x, y)
+    }
+
+    // A click with Shift held down
+    fun shiftClickAt(x: Float, y: Float) {
+        val shift = PointerKeyboardModifiers(isShiftPressed = true)
+        SwingUtilities.invokeAndWait {
+            val position = Offset(x, y)
+            scene.sendPointerEvent(PointerEventType.Move, position, keyboardModifiers = shift)
+            scene.sendPointerEvent(
+                PointerEventType.Press, position,
+                buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary, keyboardModifiers = shift,
+            )
+            scene.sendPointerEvent(PointerEventType.Release, position, button = PointerButton.Primary, keyboardModifiers = shift)
+        }
     }
 
     // A press and release with the secondary button, as a right click does
@@ -202,6 +218,24 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         pressAt(x, y)
         Thread.sleep(LONG_PRESS_MILLIS)
         releaseAt(x, y)
+    }
+
+    // A finger, as on a phone: it goes down on the first point, stays there for a long press when
+    // asked, moves through the others and lifts on the last
+    fun touch(points: List<Offset>, isLongPress: Boolean = false, steps: Int = 10) {
+        fun send(type: PointerEventType, at: Offset, isDown: Boolean) = SwingUtilities.invokeAndWait {
+            scene.sendPointerEvent(
+                type, at, type = PointerType.Touch,
+                buttons = PointerButtons(isPrimaryPressed = isDown), button = PointerButton.Primary,
+            )
+            if (!isFrozen) scene.render(clockMillis * 1_000_000)
+        }
+        send(PointerEventType.Press, points.first(), isDown = true)
+        if (isLongPress) Thread.sleep(LONG_PRESS_MILLIS)
+        points.zipWithNext().forEach { (from, to) ->
+            for (step in 1..steps) send(PointerEventType.Move, from + (to - from) * (step.toFloat() / steps), isDown = true)
+        }
+        send(PointerEventType.Release, points.last(), isDown = false)
     }
 
     // Scrolls down by so many pixels what holds the first element that matches, as a screen reader

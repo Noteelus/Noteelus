@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
@@ -51,6 +54,9 @@ internal fun NoteeTableCellField(
     onMove: (NoteeCellMove) -> Unit,
     onLeave: () -> Unit,
     onRefusedChange: (Boolean) -> Unit,
+    // Shift and an arrow, by its rows and its columns, at the edge of the text: the table grows its
+    // selection of cells from this one, and says whether it did
+    onExtend: (rows: Int, columns: Int) -> Boolean = { _, _ -> false },
 ) {
     // What the cell shows while it has the focus, ahead of the parse. Null after an undo: it shows the
     // note's text, as it comes back from the parse
@@ -98,6 +104,19 @@ internal fun NoteeTableCellField(
                 if (isDown && event.key != Key.Unknown) onMove(NoteeCellMove.Down)
                 true
             }
+            // Up and down always leave the text, which holds one line. Left and right only at its
+            // edge, so that Shift still selects text inside the cell
+            isDown && event.isShiftPressed && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed &&
+                event.key in ARROWS && run {
+                    val now = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
+                    val isAtEdge = when (event.key) {
+                        Key.DirectionLeft -> now.selection.collapsed && now.selection.start == 0
+                        Key.DirectionRight -> now.selection.collapsed && now.selection.end == now.text.length
+                        else -> true
+                    }
+                    val (rows, columns) = ARROWS.getValue(event.key)
+                    isAtEdge && onExtend(rows, columns)
+                } -> true
             event.key == Key.Escape -> {
                 if (isDown) {
                     val restored = atFocus ?: latestSource
@@ -140,6 +159,14 @@ internal fun NoteeTableCellField(
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 }
+
+// The rows and the columns each arrow moves by
+internal val ARROWS = mapOf(
+    Key.DirectionUp to (-1 to 0),
+    Key.DirectionDown to (1 to 0),
+    Key.DirectionLeft to (0 to -1),
+    Key.DirectionRight to (0 to 1),
+)
 
 // Where the caret goes in what the cell wrote, from where it was in what was typed: the written text
 // is the typed one with a \ before some | and a space for each line end
