@@ -25,7 +25,8 @@ import noteelus.composeapp.generated.resources.settings_contact_support
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
-import noteelus.composeapp.generated.resources.settings_start_in_minimalist_mode
+import noteelus.composeapp.generated.resources.settings_note_opening_advanced
+import noteelus.composeapp.generated.resources.settings_note_opening_minimal
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.settings_trash_delete_forever
 import noteelus.composeapp.generated.resources.settings_trash_empty
@@ -117,7 +118,8 @@ class SettingsScreenTest {
         }.use { scene ->
             val reopenLabel = getString(Res.string.settings_reopen_last_note)
             val lineNumbersLabel = getString(Res.string.settings_line_numbers)
-            val minimalistLabel = getString(Res.string.settings_start_in_minimalist_mode)
+            val minimalLabel = getString(Res.string.settings_note_opening_minimal)
+            val advancedLabel = getString(Res.string.settings_note_opening_advanced)
             val alwaysOnTopLabel = getString(Res.string.settings_always_on_top)
 
             // Reopen last note
@@ -132,6 +134,9 @@ class SettingsScreenTest {
 
             // Line numbers
             val initialLineNumbers = preferences.userPreferencesFlow.first().isEditorShowLineNumber
+            scene.scrollIntoView { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == lineNumbersLabel } == true
+            }
             scene.clickOn { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == lineNumbersLabel } == true
             }
@@ -140,15 +145,19 @@ class SettingsScreenTest {
             }
             assertEquals(!initialLineNumbers, preferences.userPreferencesFlow.first().isEditorShowLineNumber)
 
-            // Minimalist mode
-            val initialMinimalist = preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode
+            // How a note opens: the tests start in Avancé, Minimal is one click and Avancé another
+            assertEquals(false, preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode)
+            scene.scrollIntoView { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == minimalLabel } == true
+            }
             scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == minimalistLabel } == true
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == minimalLabel } == true
             }
-            app.waitUntil("minimalist setting toggled") {
-                preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode != initialMinimalist
+            app.waitUntil("Minimal chosen") { preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode }
+            scene.clickOn { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == advancedLabel } == true
             }
-            assertEquals(!initialMinimalist, preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode)
+            app.waitUntil("Avancé chosen") { !preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode }
 
             // Always on top, further down
             val initialAlwaysOnTop = preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop

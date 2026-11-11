@@ -54,6 +54,8 @@ class DriveSyncService(
         conflicts.map { it.toDriveConflict(dao.note(it.noteUuid)?.id) }
     }
 
+    override val folderId: Flow<String?> = dao.rootFolderIdFlow()
+
     @OptIn(FlowPreview::class)
     override fun start() {
         if (started) return // the app's screen can be made again, Android's on a rotation

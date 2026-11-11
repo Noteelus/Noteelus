@@ -50,6 +50,8 @@ fun MacTitleBar(
     isAlwaysOnTop: Boolean,
     onTogglePin: () -> Unit,
     modifier: Modifier = Modifier,
+    // Before the pin, at the right end: Drive's warning, when there is one
+    beforePin: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier.fillMaxWidth().height(MacTitleBarHeight)
@@ -57,6 +59,7 @@ fun MacTitleBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.weight(1f))
+        beforePin()
         TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
         Spacer(Modifier.width(10.dp))
     }

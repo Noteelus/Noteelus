@@ -6,6 +6,7 @@ import noteelus.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
@@ -96,6 +97,7 @@ val repositoryModule = module {
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get()) }
     // DriveAuth and DriveClient come from the platform's module
+    single { DriveConflictQueue() }
     single<DriveSync> { DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }

@@ -34,6 +34,9 @@ import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
+import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
+import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
+import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
@@ -145,6 +148,12 @@ fun main(args: Array<String>) {
                                     isAlwaysOnTop = alwaysOnTop,
                                     onTogglePin = {
                                         scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }
+                                    },
+                                    beforePin = {
+                                        // The band is outside the app's screen: it asks the same queue of conflicts
+                                        ProvideDriveConflictQueue(koin.get<DriveConflictQueue>()) {
+                                            DriveWarning(modifier = Modifier.padding(end = 10.dp))
+                                        }
                                     },
                                 )
                                 if (isDark) {

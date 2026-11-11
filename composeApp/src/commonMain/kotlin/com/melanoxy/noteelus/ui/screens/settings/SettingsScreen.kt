@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.data.services.NoteeManager
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -168,7 +172,9 @@ import noteelus.composeapp.generated.resources.settings_shortcut_redo
 import noteelus.composeapp.generated.resources.settings_shortcut_replace
 import noteelus.composeapp.generated.resources.settings_shortcut_underline
 import noteelus.composeapp.generated.resources.settings_shortcut_undo
-import noteelus.composeapp.generated.resources.settings_start_in_minimalist_mode
+import noteelus.composeapp.generated.resources.settings_note_opening
+import noteelus.composeapp.generated.resources.settings_note_opening_advanced
+import noteelus.composeapp.generated.resources.settings_note_opening_minimal
 import noteelus.composeapp.generated.resources.settings_text_size
 import noteelus.composeapp.generated.resources.settings_theme
 import noteelus.composeapp.generated.resources.settings_theme_dark
@@ -218,6 +224,18 @@ fun SettingsScreen(
     val driveState by remember(driveSync) { driveSync?.state ?: MutableStateFlow<DriveSyncState>(DriveSyncState.Off) }.collectAsState()
     val driveConflicts by remember(driveSync) { driveSync?.conflicts ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val driveConflictQueue = LocalDriveConflictQueue.current
+    val driveFolderId by remember(driveSync) { driveSync?.folderId ?: flowOf(null) }.collectAsState(null)
+
+    // The Drive warning of the window opens Réglages here: the screen scrolls to the Drive section
+    val scrollState = rememberScrollState()
+    var driveTop by remember { mutableStateOf(0f) }
+    val noteeManager = currentKoinScope().getOrNull<NoteeManager>()
+    val driveSectionRequested by remember(noteeManager) { noteeManager?.driveSectionRequestedStateFlow ?: MutableStateFlow(false) }.collectAsState()
+    LaunchedEffect(driveSectionRequested) {
+        if (!driveSectionRequested) return@LaunchedEffect
+        scrollState.animateScrollTo(driveTop.toInt())
+        noteeManager?.driveSectionShown()
+    }
 
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -275,7 +293,7 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
             ) {
                 // GÉNÉRAL
@@ -287,6 +305,21 @@ fun SettingsScreen(
                             checked = preferences.reopenLastNoteAtLaunch,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setReopenLastNoteAtLaunch(checked) } },
                         )
+                    },
+                    // The phone has one layout only
+                    if (!platformIsDesktop()) null else {
+                        {
+                            SettingsRow(label = stringResource(Res.string.settings_note_opening), below = {
+                                SettingsSegmented(
+                                    options = listOf(
+                                        stringResource(Res.string.settings_note_opening_minimal),
+                                        stringResource(Res.string.settings_note_opening_advanced),
+                                    ),
+                                    selectedIndex = if (preferences.isEditorStartInMinimalistMode) 0 else 1,
+                                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setEditorStartInMinimalistMode(index == 0) } },
+                                )
+                            })
+                        }
                     },
                     {
                         // The app's language, at once
@@ -305,7 +338,9 @@ fun SettingsScreen(
                 )
 
                 // GOOGLE DRIVE
-                SettingsSectionHeader(stringResource(Res.string.drive_title))
+                Box(Modifier.onGloballyPositioned { driveTop = it.positionInParent().y }) {
+                    SettingsSectionHeader(stringResource(Res.string.drive_title))
+                }
                 SettingsCard(*driveSettingsRows(
                     account = driveAccount,
                     state = driveState,
@@ -314,6 +349,8 @@ fun SettingsScreen(
                     onSyncNow = { coroutineScope.launch { driveSync?.syncNow() } },
                     onSignOut = { coroutineScope.launch { driveAuth?.signOut() } },
                     onOpenConflict = { conflict -> driveConflictQueue.reopen(conflict.noteUuid) },
+                    folderId = driveFolderId?.takeIf { it.isNotBlank() },
+                    onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
                 ))
 
                 // APPARENCE
@@ -372,13 +409,6 @@ fun SettingsScreen(
                             label = stringResource(Res.string.settings_line_numbers),
                             checked = preferences.isEditorShowLineNumber,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setEditorShowLineNumber(checked) } },
-                        )
-                    },
-                    {
-                        SettingsSwitchRow(
-                            label = stringResource(Res.string.settings_start_in_minimalist_mode),
-                            checked = preferences.isEditorStartInMinimalistMode,
-                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setEditorStartInMinimalistMode(checked) } },
                         )
                     },
                     {

@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Instant
 
 // What the screens show of Google Drive sync
@@ -60,6 +61,9 @@ interface DriveSync {
 
     // Newest first, those being merged by hand too
     val conflicts: Flow<List<DriveConflict>>
+
+    // The id of the « Noteelus » folder on Drive, once it exists
+    val folderId: Flow<String?> get() = flowOf(null)
 
     // The automatic syncs: now, a few seconds after an edit, every few minutes and whenever the
     // account signs in. Once, at launch

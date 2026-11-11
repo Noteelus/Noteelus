@@ -597,7 +597,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         noteeTabUiState = NoteeTabUiState(
             tabListStateFlow = tabListStateFlow,
             onTabClick = ::selectNoteTab,
-            onAdditionalTabAction = ::onAdditionalTabAction
+            onAdditionalTabAction = ::onAdditionalTabAction,
+            isMinimalStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
         ),
         searchBarEditorUiState = SearchBarEditorUiState(
             isSearchBarEditorVisible = isSearchBarForEditorVisibleStateFlow,
