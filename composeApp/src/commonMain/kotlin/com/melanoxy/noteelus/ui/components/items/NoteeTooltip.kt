@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
@@ -54,8 +55,9 @@ internal object NoteeTooltipLook {
 
 // The words that name a button, shown under it once the pointer has rested on it half a second, in
 // the menus' family but quieter: their card and hairline, small words at a normal weight, the keys
-// that do the same after them in the muted colour. It goes at once when the pointer leaves or
-// presses. Under the button, above it when there is no room, centred on it and kept inside the window
+// that do the same after them in the muted colour; a finger holding the button shows it too. It goes
+// at once when the pointer leaves or presses, or the finger lifts. Under the button, above it when
+// there is no room, centred on it and kept inside the window
 @Composable
 fun NoteeTooltip(
     modifier: Modifier = Modifier,
@@ -73,9 +75,11 @@ fun NoteeTooltip(
 
     var isPointerOver by remember { mutableStateOf(false) }
     var isPressed by remember { mutableStateOf(false) }
+    // A finger has no hover: it holds the button, and the tooltip shows until it lifts
+    var isTouchHeld by remember { mutableStateOf(false) }
     val shown = remember { MutableTransitionState(false) }
-    LaunchedEffect(isPointerOver, isPressed) {
-        if (isPointerOver && !isPressed) {
+    LaunchedEffect(isPointerOver, isPressed, isTouchHeld) {
+        if (isTouchHeld || (isPointerOver && !isPressed)) {
             delay(NoteeTooltipLook.DelayMillis)
             shown.targetState = true
         } else {
@@ -90,10 +94,12 @@ fun NoteeTooltip(
                 while (true) {
                     // Seen before the button takes it, without taking it
                     val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val isTouch = event.changes.firstOrNull()?.type == PointerType.Touch
                     when (event.type) {
-                        PointerEventType.Enter -> isPointerOver = true
-                        PointerEventType.Exit -> { isPointerOver = false; isPressed = false }
-                        PointerEventType.Press -> isPressed = true
+                        PointerEventType.Enter -> if (!isTouch) isPointerOver = true
+                        PointerEventType.Exit -> { isPointerOver = false; isPressed = false; isTouchHeld = false }
+                        PointerEventType.Press -> if (isTouch) isTouchHeld = true else isPressed = true
+                        PointerEventType.Release -> if (isTouch) isTouchHeld = false
                     }
                 }
             }
