@@ -70,7 +70,10 @@ Last updated: 11 November 2026, late evening. This file is the one place that sa
 
 ## In progress
 
-Nothing is building.
+Launched on 11 November at 22:40, each in its own worktree, to be merged into `main` together:
+
+- **Batch P + 6g** (workflow run `wf_61cafd70-6ba`, script `noteelus-finish-batch-p-6g.js`): a faster app with the same look (row « P », Opus, measure first); the holes of the app lock (the Mac's title band live under the lock, the Android Recents picture; Sonnet); a picture's crop mode and move (6g-3, 6g-4; Opus); a pass of the merged app on the Android emulator with a report in `docs/android-emulator-report.md` (Sonnet). Each build is checked by an Opus agent, except the emulator pass.
+- **Demo content** (one Opus agent): a tree of containers, folders and about 15 notes in French that shows every kind of the language, created by the app itself with `Noteelus --demo` and by Réglages > « Notes de démonstration ». Asked by the owner on 11 November; once merged, run `--demo` on his data.
 
 ## To do next
 
