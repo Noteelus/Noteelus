@@ -264,6 +264,15 @@
     <string name="composition_graph_chip_no_slice">aucune part à dessiner</string>
 <!-- EXPLORER TOOLBAR ITEMS -->
     <string name="explorer_tool_new_folder">Nouveau dossier</string>
+    <string name="explorer_tool_new_container">Nouveau conteneur</string>
+    <string name="dialog_box_title_create_new_container">Nouveau conteneur</string>
+    <string name="dialog_box_hint_container_name">Nom du conteneur</string>
+    <string name="dialog_box_title_delete_container">Supprimer ce conteneur ?</string>
+    <string name="dialog_box_text_delete_empty_container">« %1$s » ne contient aucune note : il sera supprimé.</string>
+    <plurals name="dialog_box_text_delete_container"><item quantity="one">« %1$s » et sa note iront dans la Corbeille.</item><item quantity="other">« %1$s » et ses %2$d notes iront dans la Corbeille.</item></plurals>
+    <string name="explorer_menu_color">Couleur</string>
+    <string name="explorer_menu_new_note">Nouvelle note</string>
+    <string name="container_color_grey">Gris</string>
     <string name="explorer_tool_copy">Copier</string>
     <string name="explorer_tool_cut">Couper</string>
     <string name="explorer_tool_paste">Coller</string>

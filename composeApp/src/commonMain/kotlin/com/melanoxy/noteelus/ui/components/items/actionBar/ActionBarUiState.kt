@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -14,7 +14,8 @@ data class ActionBarUiState(
     val explorerToolItem: List<ToolbarItem>,
     val onActionClick: (ActionBarAction) -> Unit,
     val explorerEventSharedFlow: SharedFlow<ExplorerEvent>,
-    val explorerElementsStateFlow: StateFlow<List<FolderElement>>,
+    // Every container, folder and note, each level in the order of the sort
+    val explorerTreeStateFlow: StateFlow<NotesTree>,
     // The explorer shows only the favourite notes while this is on
     val favouritesOnlyStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val onToggleFavouritesOnly: () -> Unit = {},
