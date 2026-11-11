@@ -738,10 +738,11 @@ class RenderedPaneTest {
         app.compositionViewModel.refreshKeys()
         openNote("```api gh\nGET https://api.github.com/user\nAuthorization: Bearer {{github}}\n```")
         assertPaneShows("api gh api.github.com …")
-        typeAndWaitFor("```api gh\nGET https://api.github.com/users\nAuthorization: Bearer {{github}}\n```", "api gh api.github.com …")
+        // Its new name is only the edited block's: the pane shows it once it has read the new path
+        typeAndWaitFor("```api hub\nGET https://api.github.com/users\nAuthorization: Bearer {{github}}\n```", "api hub api.github.com …")
         assertEquals(0, app.keyStore.secretsRead.get())
 
-        ask("gh")
+        ask("hub")
         app.waitUntil("the api is asked") { app.apiFetcher.requests.isNotEmpty() }
 
         assertEquals(1, app.keyStore.secretsRead.get())
