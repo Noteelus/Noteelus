@@ -19,11 +19,11 @@ import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_ID
 import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET
 import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.data.drive.driveKeyStore
 import org.koin.dsl.module
 
 actual fun platformModule() = module {
@@ -41,7 +41,7 @@ actual fun platformModule() = module {
             clientId = GOOGLE_DESKTOP_CLIENT_ID,
             clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
             http = driveHttpClient(Java),
-            store = desktopNoteeKeyStore(service = DRIVE_KEYCHAIN_SERVICE),
+            store = driveKeyStore(),
         )
     }
     single { DriveClient(driveHttpClient(Java), get()) }
