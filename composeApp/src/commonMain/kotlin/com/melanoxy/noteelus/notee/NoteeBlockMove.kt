@@ -25,15 +25,18 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     val end = lineEndAt(text, moved.last + 1)
     val lines = text.substring(start, end)
     // The block goes with one of the gaps around it, and the other stays between its two neighbours:
-    // the one with a blank line, so that they never join into one paragraph
+    // the one with a blank line, so that they never join into one paragraph. When neither gap has
+    // one, the neighbours get one (principle 8)
     val previous = siblings.getOrNull(index - 1)
     val next = siblings.getOrNull(index + 1)
+    val isTight = !hasABlankLineOrNothingAfter(text, end) && !hasABlankLineOrNothingBefore(text, start)
+    val kept = if (previous != null && next != null && isTight) lineEndOf(text, start) else ""
     val withTheGapBefore = next == null || previous != null &&
         (hasABlankLineOrNothingAfter(text, end) || !hasABlankLineOrNothingBefore(text, start))
     val cut = if (withTheGapBefore) {
-        NoteeEdit(lineEndAt(text, previous!!.end), end, "")
+        NoteeEdit(lineEndAt(text, previous!!.end), end, kept)
     } else {
-        NoteeEdit(start, next!!.start, "")
+        NoteeEdit(start, next!!.start, kept)
     }
     val place = siblings[targetIndex]
     val put = if (after) insertionAfter(text, place, lines) else insertionBefore(text, place, lines)
@@ -42,7 +45,7 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     // The note is read again: the moved lines must be the same part, in a list of as many parts, so
     // that a move never changes how the lines around it read
     val movedText = text.withNoteeEdits(edits)
-    val newStart = put.start + put.text.indexOf(lines) - if (cut.start < put.start) cut.end - cut.start else 0
+    val newStart = put.start + put.text.indexOf(lines) - if (cut.start < put.start) cut.end - cut.start - cut.text.length else 0
     val newRange = newStart until newStart + moved.last + 1 - moved.first
     val newSiblings = siblingsOf(parseNoteeBlocks(movedText), newRange, newRange) ?: return null
     val isTheSamePart = newSiblings.size == siblings.size &&

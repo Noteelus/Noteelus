@@ -165,4 +165,54 @@ class NoteeBlockMoveTest {
         val (afterA, _) = noteeBlockInsertEdit(crlf, parts(crlf).single(), "B")!!
         assertEquals("A\r\n\r\nB\r\n", crlf.withNoteeEdits(listOf(afterA)))
     }
+
+    @Test
+    fun neighboursWithoutABlankLineGetOneWhenTheBlockBetweenThemLeaves() {
+        val note = "Un\n# T\nDeux"
+        val (one, heading, two) = parts(note)
+        assertEquals("Un\n\nDeux\n\n# T", moved(note, heading, two, after = true))
+        assertEquals("# T\n\nUn\n\nDeux", moved(note, heading, one, after = false))
+    }
+
+    @Test
+    fun aFieldMovesWithTheSpacesAfterIt() {
+        val note = "::var[L]{x=1}   \n\nA"
+        val (field, a) = parts(note)
+        assertEquals("A\n\n::var[L]{x=1}   ", moved(note, field, a, after = true))
+    }
+
+    @Test
+    fun aMoveThatWouldChangeHowTheNoteReadsWritesNothing() {
+        // Under the stray ```, the fence's opener would pair with it and the rest would turn to code
+        val note = "```\ncode\n```\n\nA\n\n```\n\nB"
+        val (fence, _, stray) = parts(note)
+        assertNull(noteeBlockMoveEdits(note, fence, stray, after = true))
+    }
+
+    // Every move of every part of many small notes keeps their lines and the kinds of their parts
+    @Test
+    fun aMoveKeepsEveryLineAndEveryKindOfPart() {
+        val pool = listOf(
+            "# T", "Para", "Two\nlines", "- a\n- b", "> q", "| a |\n|---|\n| 1 |", "Table: P\n| a |\n|---|\n| 1 |",
+            "```\ncode\n\n```", "---", "::var[L]{x=1}", "::var[M]{y=2}   ", ":::details[S]\nIn\n:::", "  indented",
+            "![p](a.png)", "```", ":::", "1. one", "  - sub",
+        )
+        val gaps = listOf("\n", "\n\n", "\n  \n", "\r\n\r\n")
+        val random = kotlin.random.Random(7)
+        repeat(600) {
+            val text = (0 until 2 + random.nextInt(4)).joinToString("") { i ->
+                (if (i > 0) gaps.random(random) else "") + pool.random(random)
+            } + if (random.nextBoolean()) "\n" else ""
+            val blocks = parseNoteeBlocks(text).filter { it !is NoteeBlock.Blank }
+            for (m in blocks.indices) for (t in blocks.indices) for (after in listOf(true, false)) {
+                val edits = noteeBlockMoveEdits(text, blocks[m].start until blocks[m].end, blocks[t].start until blocks[t].end, after) ?: continue
+                val result = text.withNoteeEdits(edits)
+                val movedLines = text.substring(blocks[m].start, blocks[m].end)
+                assertTrue(movedLines in result, "the moved lines of $text are in $result")
+                assertEquals(text.lines().filter { it.isNotBlank() }.sorted(), result.lines().filter { it.isNotBlank() }.sorted(), "$text -> $result")
+                val kinds = { blocks: List<NoteeBlock> -> blocks.map { it::class.simpleName }.sortedBy { it } }
+                assertEquals(kinds(blocks), kinds(parseNoteeBlocks(result).filter { it !is NoteeBlock.Blank }), "$text -> $result")
+            }
+        }
+    }
 }

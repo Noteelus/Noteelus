@@ -153,10 +153,12 @@ fun CompositionScreen(
         val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
+        paneBlocks.isOneBlock = compositionUiState.isOneBlock
+        val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()
         val itemKeys = remember(compositionItems) { compositionItems.map { it.key } }
         PaneBlocksAutoScroll(paneBlocks, scrollState)
 
-        CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks) {
+        CompositionLocalProvider(LocalUriHandler provides uriHandler, LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks }) {
 
             LazyColumn(
                 state = scrollState,
