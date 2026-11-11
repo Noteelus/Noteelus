@@ -17,6 +17,8 @@ import com.melanoxy.noteelus.data.services.DesktopFileOpener
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
@@ -36,6 +38,7 @@ actual fun platformModule() = module {
     single<BackupFolder> { DesktopBackupFolder() }
     single<FileOpener> { DesktopFileOpener() }
     single<SoundPlayer> { JavaSoundPlayer() }
+    single<VideoPlayer> { JavaFxVideoPlayer() }
     // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up.
     // The self-test and the tests build this same graph on notes of their own: with the owner's
     // sign-in from the keychain they would send those notes to his Drive. They say noteelus.drive=off

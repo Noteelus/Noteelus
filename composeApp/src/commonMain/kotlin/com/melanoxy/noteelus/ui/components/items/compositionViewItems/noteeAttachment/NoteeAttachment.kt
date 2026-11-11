@@ -22,13 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureCollage
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePictureFrame
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.RavenBlackColor
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
@@ -39,7 +39,7 @@ import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
 
-// A gallery, a sound, a file chip, or the word that a file is not on this device. A {…} after an
+// A gallery, a sound, a video, a file chip, or the word that a file is not on this device. A {…} after an
 // embed shows a dot and says it is ignored
 @Composable
 fun NoteeAttachment(
@@ -51,14 +51,22 @@ fun NoteeAttachment(
 
         when (uiState.kind) {
 
-            NoteeAttachmentKind.Gallery -> NoteePictureCollage(
-                modifier = Modifier.fillMaxWidth(),
-                photos = uiState.files.map { it.path },
-                onPhotoClicked = {}
-            )
+            // The first picture's size and side are the whole gallery's
+            NoteeAttachmentKind.Gallery -> NoteePictureFrame(look = uiState.files.first().look) {
+                NoteePictureCollage(
+                    modifier = Modifier.fillMaxWidth(),
+                    pictures = uiState.files,
+                    onPhotoClicked = {}
+                )
+            }
 
             NoteeAttachmentKind.Audio -> uiState.files.forEach { file ->
                 NoteeAudioPlayer(file = file, uiState = uiState)
+            }
+
+            // A video takes the size and side a picture alone on its line would, never narrower than its controls
+            NoteeAttachmentKind.Video -> uiState.files.forEach { file ->
+                NoteePictureFrame(look = file.look, minWidth = noteeVideoCardMinWidth()) { NoteeVideoPlayer(file = file, uiState = uiState) }
             }
 
             // A file chip: its alt text, or its name when it has none. A tap opens the file
@@ -83,7 +91,7 @@ fun NoteeAttachment(
                 Text(
                     text = stringResource(Res.string.composition_attachment_missing),
                     style = NoteeStyle().copy(
-                        color = RavenBlackColor.copy(alpha = 0.6f),
+                        color = Notee.colors.textMuted,
                         fontSize = SmallTextSize,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Normal
@@ -97,7 +105,7 @@ fun NoteeAttachment(
             Text(
                 text = "● " + stringResource(Res.string.composition_warning_attributes_ignored),
                 style = NoteeStyle().copy(
-                    color = RavenBlackColor.copy(alpha = 0.6f),
+                    color = Notee.colors.textMuted,
                     fontSize = SmallTextSize,
                     fontStyle = FontStyle.Italic,
                     fontWeight = FontWeight.Normal
@@ -143,7 +151,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
         if (own != null) {
             Text(
                 modifier = Modifier.padding(horizontal = MediumPadding),
-                text = "${timeOf(own.positionMillis)} / ${timeOf(own.durationMillis)}",
+                text = "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
                 color = Notee.colors.textMuted,
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
             )
@@ -152,7 +160,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
 }
 
 // 1:05, or 1:02:05 past an hour
-private fun timeOf(millis: Long): String {
+internal fun noteeTimeOf(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)
     val hours = seconds / 3600
     val minutes = seconds / 60 % 60

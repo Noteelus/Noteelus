@@ -3,7 +3,9 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.notee.NoteeEmbed
+import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.notee.noteeVideoLookOf
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -86,15 +88,28 @@ private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager)
     return if (exists) attachedFile(embed, path) else null
 }
 
-private fun attachedFile(embed: NoteeEmbed, path: String) = NoteeAttachedFile(
-    alt = embed.alt, name = embed.dest, path = path, hasIgnoredAttributes = embed.attributes != null
-)
+// A picture reads its {…} and ignores only what does not read in it, a video reads its width and
+// side; a sound or a file ignores it all
+private fun attachedFile(embed: NoteeEmbed, path: String): NoteeAttachedFile {
+    val type = FileType.fromExtension(embed.dest.substringAfterLast('.', ""))
+    val look = when (type) {
+        FileType.PICTURE -> embed.look
+        FileType.VIDEO -> noteeVideoLookOf(embed.attributes)
+        else -> null
+    }
+    return NoteeAttachedFile(
+        alt = embed.alt, name = embed.dest, path = path,
+        hasIgnoredAttributes = look?.hasIgnoredKeys ?: (embed.attributes != null),
+        look = look ?: NoteePictureLook(),
+    )
+}
 
 private fun kindOf(name: String, isOnTheDevice: Boolean): NoteeAttachmentKind = when {
     !isOnTheDevice -> NoteeAttachmentKind.Missing
     else -> when (FileType.fromExtension(name.substringAfterLast('.', ""))) {
         FileType.PICTURE -> NoteeAttachmentKind.Gallery
         FileType.AUDIO -> NoteeAttachmentKind.Audio
+        FileType.VIDEO -> NoteeAttachmentKind.Video
         FileType.RAW -> NoteeAttachmentKind.File
     }
 }

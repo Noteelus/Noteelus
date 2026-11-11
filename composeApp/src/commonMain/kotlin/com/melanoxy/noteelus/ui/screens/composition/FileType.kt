@@ -5,6 +5,7 @@ enum class FileType {
 
     PICTURE,
     AUDIO,
+    VIDEO,
     RAW;
 
     companion object {
@@ -13,6 +14,7 @@ enum class FileType {
         fun fromExtension(extension: String): FileType = when (extension.lowercase()) {
             "jpg", "jpeg", "png", "heic", "webp", "gif" -> PICTURE
             "mp3", "wav", "m4a", "aac" -> AUDIO
+            "mp4", "m4v", "mov", "webm", "mkv", "avi" -> VIDEO
             else -> RAW
         }
 

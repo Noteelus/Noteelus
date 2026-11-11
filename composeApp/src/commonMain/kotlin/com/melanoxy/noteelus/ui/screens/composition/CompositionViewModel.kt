@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -257,14 +258,16 @@ class CompositionViewModel(
     private val fileStorageManager: FileStorageManager by inject()
     private val fileOpener: FileOpener by inject()
     private val soundPlayer: SoundPlayer by inject()
+    private val videoPlayer: VideoPlayer by inject()
     private val noteEditorSession = noteRepository.noteEditorSession
 
-    // The file chips and the sound players of the pane
+    // The file chips, the sound players and the video players of the pane
     private val attachments = AttachmentActions(
         scope = viewModelScope,
         storage = { fileStorageManager },
         opener = { fileOpener },
         player = { soundPlayer },
+        videos = { videoPlayer },
         say = { text -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(text)) },
     )
 
@@ -273,10 +276,13 @@ class CompositionViewModel(
         if (item !is CompositionItem.Attachment) item else item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
-                // Only a sound asks the player, so that a picture or a chip never needs one
-                playsItself = item.uiState.kind != NoteeAttachmentKind.Audio || item.uiState.files.all { attachments.playsItself(it.name) },
+                // Only a sound or a video asks its player, so that a picture or a chip never needs one
+                playsItself = item.uiState.kind != NoteeAttachmentKind.Audio && item.uiState.kind != NoteeAttachmentKind.Video ||
+                    item.uiState.files.all { attachments.playsItself(it.name) },
                 onOpen = attachments::open,
                 onPlayOrPause = attachments::playOrPause,
+                posterOf = attachments::posterOf,
+                onFullWindow = attachments::openFullWindow,
             )
         )
 
