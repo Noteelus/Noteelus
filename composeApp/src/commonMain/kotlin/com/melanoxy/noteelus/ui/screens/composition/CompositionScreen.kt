@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -307,6 +308,11 @@ private fun NoteeCompositionItemContent(
         )
 
         is CompositionItem.Attachment -> NoteeAttachment(
+            modifier = Modifier,
+            uiState = item.uiState
+        )
+
+        is CompositionItem.NoteLink -> NoteeNoteLink(
             modifier = Modifier,
             uiState = item.uiState
         )

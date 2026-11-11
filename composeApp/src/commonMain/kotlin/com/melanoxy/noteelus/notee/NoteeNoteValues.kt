@@ -7,11 +7,42 @@ package com.melanoxy.noteelus.notee
 // themselves, through others or not, and are #CYCLE
 
 // The values of the note of these blocks. answerOf gives the last answer of an api on this device,
-// read as JSON, or null before its first one
-fun noteeValuesOf(blocks: List<NoteeBlock>, answerOf: (String) -> NoteeData? = { null }): NoteeNoteValues =
-    NoteeNoteValues(blocks, answerOf)
+// read as JSON, or null before its first one. linkedOf gives the note a ::note line links to, as
+// this device holds it: none by default
+fun noteeValuesOf(
+    blocks: List<NoteeBlock>,
+    linkedOf: (NoteeNoteLink) -> NoteeLinked = { NoteeLinked.Absent },
+    answerOf: (String) -> NoteeData? = { null },
+): NoteeNoteValues = NoteeNoteValues(blocks, answerOf, linkedOf)
 
-class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val answerOf: (String) -> NoteeData?) : NoteeNames() {
+// The values of a note another one links to, read one note deep (4.18): its apis are never read,
+// and what reads a third note is a chip that names the link, readerName, of the note that reads it
+fun noteeLinkedValuesOf(blocks: List<NoteeBlock>, readerName: String): NoteeNoteValues = NoteeNoteValues(
+    blocks,
+    answerOf = { NoteeData.Error(NoteeFormulaProblem.OtherNoteApi) },
+    linkedOf = { NoteeLinked.NotFollowed(readerName) },
+)
+
+// The note a ::note line links to
+sealed interface NoteeLinked {
+    // On this device: its title now, whether it is in the Corbeille, and its values on their own
+    class Found(val noteId: Long, val title: String, val isTrashed: Boolean, val values: NoteeNoteValues) : NoteeLinked
+
+    // Deleted for good, or not synced to this device yet
+    data object Absent : NoteeLinked
+
+    // The note the line is in
+    data object Itself : NoteeLinked
+
+    // A link of a linked note, never followed: readerName is the link that reached that note
+    class NotFollowed(val readerName: String) : NoteeLinked
+}
+
+class NoteeNoteValues internal constructor(
+    blocks: List<NoteeBlock>,
+    private val answerOf: (String) -> NoteeData?,
+    private val linkedOf: (NoteeNoteLink) -> NoteeLinked,
+) : NoteeNames() {
 
     // What can be computed: a field, a cell that holds a formula, a column of a table, a whole table,
     // its rows that are no footer, or the answer of an api
@@ -50,8 +81,21 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val
     private val tablesOfBlocks = HashMap<Int, TableValues>()
     private val fieldsOfBlocks = HashMap<Int, Int>()
 
-    // Where each definition of a name already defined starts in the note: a ::var or a Table: line
+    // Where each definition of a name already defined starts in the note: a ::var, a ::note, an api
+    // or a Table: line
     val definedTwice = mutableSetOf<Int>()
+
+    // The notes the ::note lines link to, by name in small letters, and what each line reads as, by
+    // where it starts in the note
+    private val links = HashMap<String, NoteeLinked>()
+    private val linksOfBlocks = HashMap<Int, NoteeLinkOrCard>()
+    private val linkedOfBlocks = HashMap<Int, NoteeLinked>()
+    private var linkCount = 0
+
+    // The uuids of the notes the lines link to, followed or not, in the order of the note
+    val linkedUuids = LinkedHashSet<String>()
+
+    private fun isDefined(name: String) = name in fields || name in tables || name in links
 
     init {
         collect(blocks)
@@ -75,25 +119,52 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val
                 is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
                     val name = noteeApiNameOf(block.title) ?: continue
                     nodes += Node.Api(name)
-                    if (name.lowercase() in fields || name.lowercase() in tables) definedTwice += block.start else fields[name.lowercase()] = nodes.lastIndex
+                    if (isDefined(name.lowercase())) definedTwice += block.start else fields[name.lowercase()] = nodes.lastIndex
                 }
-                is NoteeBlock.Directive -> if (block.name.substringBefore('-').equals("var", ignoreCase = true)) {
+                is NoteeBlock.Directive -> if (isNoteeNoteLink(block)) {
+                    collectLink(block)
+                } else if (block.name.substringBefore('-').equals("var", ignoreCase = true)) {
                     val field = readNoteeField(block) as? NoteeField ?: continue
                     val name = field.name.lowercase()
                     nodes += Node.Field(field)
                     fieldsOfBlocks[block.start] = nodes.lastIndex
-                    if (name in fields || name in tables) definedTwice += block.start else fields[name] = nodes.lastIndex
+                    if (isDefined(name)) definedTwice += block.start else fields[name] = nodes.lastIndex
                 }
                 is NoteeBlock.Table -> {
                     val table = TableValues(block)
                     tablesOfBlocks[block.start] = table
                     addNodesOf(table)
                     val name = block.caption?.name?.lowercase() ?: continue
-                    if (name in fields || name in tables) definedTwice += block.start else tables[name] = table
+                    if (isDefined(name)) definedTwice += block.start else tables[name] = table
                 }
                 else -> {}
             }
         }
+    }
+
+    // A ::note line: a link that names the other note, or a card. Past NOTEE_MAX_LINKS links, or for
+    // the note itself, the line names nothing
+    private fun collectLink(block: NoteeBlock.Directive) {
+        val reading = readNoteeNoteLink(block)
+        if (reading !is NoteeNoteLink) {
+            linksOfBlocks[block.start] = reading
+            return
+        }
+        linkedUuids += reading.uuid
+        if (linkCount >= NOTEE_MAX_LINKS) {
+            linksOfBlocks[block.start] = NoteeLinkCard(NoteeLinkProblem.TooMany, listOf(NOTEE_MAX_LINKS.toString()))
+            return
+        }
+        val linked = linkedOf(reading)
+        if (linked == NoteeLinked.Itself) {
+            linksOfBlocks[block.start] = NoteeLinkCard(NoteeLinkProblem.ItselfLinked)
+            return
+        }
+        linkCount++
+        linksOfBlocks[block.start] = reading
+        linkedOfBlocks[block.start] = linked
+        val name = reading.name.lowercase()
+        if (isDefined(name)) definedTwice += block.start else links[name] = linked
     }
 
     private fun addNodesOf(table: TableValues) {
@@ -180,13 +251,33 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val
 
     override fun valueOf(name: String): NoteeData? {
         fields[name.lowercase()]?.let { return valueOfNode(it) }
+        links[name.lowercase()]?.let { linked ->
+            return if (linked is NoteeLinked.Found) NoteeData.Error(NoteeFormulaProblem.IsANote, listOf(name)) else valueThrough(name, linked, null)
+        }
         return tables[name.lowercase()]?.let { valueOfNode(it.tableNode) }
     }
 
     override fun columnOf(table: String, column: String): NoteeData? {
+        links[table.lowercase()]?.let { return valueThrough(table, it, column) }
         val named = tables[table.lowercase()] ?: return null
         return named.columnOf(column).takeIf { it >= 0 }?.let { valueOfNode(named.columnNodes[it]) }
     }
+
+    // What name.key reads in the note a link names: a value of that note, computed on its own
+    private fun valueThrough(name: String, linked: NoteeLinked, key: String?): NoteeData = when (linked) {
+        is NoteeLinked.Found -> key?.let { linked.values.valueOf(it) } ?: NoteeData.Error(NoteeFormulaProblem.UnknownName, listOf("$name.$key"))
+        is NoteeLinked.NotFollowed -> NoteeData.Error(NoteeFormulaProblem.LinkNotFollowed, listOf(linked.readerName))
+        NoteeLinked.Absent, NoteeLinked.Itself -> NoteeData.Error(NoteeFormulaProblem.NoteAbsent, listOf(name))
+    }
+
+    // What this ::note line reads as: its link or the card that says why it has none
+    fun linkOf(directive: NoteeBlock.Directive): NoteeLinkOrCard? = linksOfBlocks[directive.start]
+
+    // The note this ::note line links to, when it is followed
+    fun linkedOf(directive: NoteeBlock.Directive): NoteeLinked? = linkedOfBlocks[directive.start]
+
+    // Whether the note defines this name: a field, a table, an api or a link, in any case
+    fun defines(name: String): Boolean = isDefined(name.lowercase())
 
     // The value of the field of this ::var line
     fun valueOfField(directive: NoteeBlock.Directive): NoteeData? = fieldsOfBlocks[directive.start]?.let { valueOfNode(it) }

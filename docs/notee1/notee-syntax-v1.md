@@ -501,7 +501,7 @@ prim    = fnum | string | "true" | "false" | "[" [ expr { "," expr } ] "]" | [ "
 
 **Resolution.**
 - In a table cell, the same row's columns come first, then the note's names.
-- The note's names are fields (`::var`), tables (`Table:`), APIs (```` ```api name ````) and, later, linked notes (`::note`).
+- The note's names are fields (`::var`), tables (`Table:`), APIs (```` ```api name ````) and linked notes (`::note`, 4.18).
 - There is one namespace per note. A second definition of a name gives an error chip there.
 
 **Paths.**
@@ -532,7 +532,7 @@ There are no loops, no assignment outside `::var` and no network access.
 | placement | names | body |
 |---|---|---|
 | inline `:x[..]{..}` | `red` `green` `blue` (text colour), `hl` (highlight), `u` (underline) | the label is Markdown |
-| line `::x[..]{..}` | `var` (field), `notee` (version marker); later `note` | none |
+| line `::x[..]{..}` | `var` (field), `notee` (version marker), `note` (linked note, M9) | none |
 | block `:::x[..]{..}` | `details` (collapsible section), flag `open` | Markdown |
 | fence ```` ```x ```` | `graph`, `graph-line`, `graph-bar`, `graph-pie`, `api` | raw: `x:`/`y:` lines, or an HTTP request |
 | reserved fence roots | `graph-…`, `api-…`, `data-…`, `form-…` | code, with a hint, until registered |
@@ -541,7 +541,7 @@ There are no loops, no assignment outside `::var` and no network access.
 
 - Field names, `Table:` names, API names and column names share one namespace per note, compared ignoring case.
 - A name defined twice gives an error chip on the second definition.
-- Values are local to one note in v1. Values from another note come later through `::note`.
+- A note reads the values of another note through `::note` (4.18), one note deep.
 
 ### 4.10 Fields: `::var[-levels][label]{name=value settings}`
 
@@ -728,6 +728,63 @@ Every write by the app (a field, a box, a toolbar insert) follows these rules:
 4. **Nothing computed is written,** and nothing is written into a note whose `::notee{v=N}` is too new.
 5. **The kind, the quote marks and the decimal separator of a value never change** (4.10).
 
+### 4.18 Linked notes: `::note[label]{name=<uuid>}`
+
+```
+notelink = "::note" [ label ] ws* "{" ws* name ws* "=" ws* uuid { ws+ attr } ws* "}" ws*
+uuid     = 8 hex "-" 4 hex "-" 4 hex "-" 4 hex "-" 12 hex     (* any case; compared lowercase *)
+```
+
+**The line.**
+- `note` is a line directive (4.8). The first `name=value` attribute is the link, as for `::var` (4.10): `annuel` is the name and the value is the other note's uuid (`NoteEntity.uuid`). Other attributes are settings. v1 defines none, so they are kept and ignored, with a warning dot.
+- The name joins the note's one namespace (4.9). A field, a table, an api or a link with the same name gives the warning « déjà défini plus haut » on the second definition, which names nothing.
+- No levels in v1. `note-…` levels are reserved for later: `::note-x` is a grey line.
+- A note is found by its uuid, so a link survives a rename and Drive sync, which keeps uuids.
+- **Cards**, each on its own line, the next line read as usual:
+  - no `name=` attribute: « lien vers une note attendu : {nom=…} »;
+  - a value that is not a uuid: « identifiant de note illisible : <value> »;
+  - the note's own uuid: « une note ne se lie pas à elle-même ».
+
+**What the pane shows.**
+- A chip « ↗ <title> », with the other note's **current** title. A tap opens that note, in the editor and the pane, as a tab does.
+- The label is what the chip shows when the note cannot be found. The label is never rewritten when the other note is renamed (principle 5), so the raw text may say an old name. The editor greys the uuid and keeps the label legible.
+- **When the other note cannot be found** (deleted for good, or not yet synced to this device): a greyed chip « ↗ Budget annuel · absente de cet appareil », with the label. Every `$annuel.x` then gives #NOM? « annuel absente ».
+- **When it is in the Corbeille** (`deletedAt` set): the greyed chip « ↗ Budget annuel · dans la corbeille », which a tap does not open: the Corbeille restores it. Its values are still read, since the note is still on the device. Once the Corbeille is emptied, it is absent.
+
+**What `$annuel.<path>` reads.** The other note is computed on its own, as if it were open, and `annuel` stands for its names:
+- **Fields**, of every mode: `$annuel.epargne`. A `-hide` field is read too, which is how a note shares a value without showing it. A computed field gives what it computes.
+- **Tables and their columns**, as in the other note: `$annuel.depenses.total` is a column list, `${sum(annuel.depenses.total)}` its sum, and `annuel.depenses.total[0]` its first item.
+- **Not its apis.** `$annuel.meteo` gives #NOM? « les api d'une autre note ne se lisent pas », and so does a value of the other note that reads one. Nothing fetches on behalf of another note, and keys stay bound to the note that asks.
+- **Not its own links** (one note deep). A value of the other note that reads a third note gives #NOM? « annuel lit une autre note : non suivi ». A cycle (A links B, B links A, or A, B and C in a ring) is therefore impossible by construction. #CYCLE never comes from links.
+- `$annuel` alone gives #TYPE « annuel est une note : écrire $annuel.nom ».
+- A name the other note does not define gives #NOM? « annuel.epargn ? ».
+- Links work wherever a value is read: `$…` and `${…}` in text, `=` cells, field formulas, and graph `x:` and `y:` lines (`y: annuel.depenses.total`).
+- Nothing read from the other note is ever written into this one (4.17.4).
+
+**Writing the link.**
+- The toolbar has a button « Lier une note ». It opens a picker of the notes on this device: a search field over titles, and the notes under the explorer's folders. It leaves out the open note and the Corbeille. With no note clicked, the first note shown is the one linked.
+- Choosing a note writes, at the cursor, with a blank line around it (principle 8), as one step that Annuler takes back: `::note[<title>]{<name>=<uuid>}`.
+  - `<name>` is slug(title) (4.1), `note` when that is empty. When the note already defines that name, it gets `_2`, `_3`, and so on: « Budget annuel » gives `budget_annuel`.
+  - In the title, `\`, `[` and `]` are written `\\`, `\[` and `\]`, so that the label closes where it should (the label counts its brackets), and a line break is written as a space.
+- Nothing else writes a uuid. Typing one by hand works, but is never needed.
+
+**When it recomputes.**
+- The pane of the open note watches the rows of the notes it links to, by uuid. When one changes (an edit in another window, a Drive sync, a rename, the Corbeille), the open note's values are computed again, without the open note being edited.
+- Each linked note is parsed and computed once per change of it, by `(uuid, updatedInstant)`, so a keystroke in the open note does not parse the linked notes again.
+- Only the open note's links are watched. A note that is not open computes nothing.
+
+**Cost limits.**
+- At most 16 `::note` lines are followed per note. Past 16, each further line is a card « 16 notes liées au plus ».
+- A linked note is parsed and computed once per change, linearly (4.5), with its own caps. One note deep keeps the total bounded: one note costs at most 17 parses.
+- No network: a linked note's apis are not fetched.
+
+**How it degrades.**
+- **In an older Noteelus** (any build before M9): a grey line as typed, and `$annuel.epargne` as #NOM?. Nothing is lost, and writes into the note keep the line byte for byte (4.17.2).
+- **In another Markdown viewer:** the line reads as typed, and its label says what it links to.
+- **Import:** imported notes get new uuids, so a link to a note that was exported and imported again must be picked again. Drive sync keeps uuids, so links survive it.
+
+**Registry entry** (section 7): name `note`; placement line; attributes: the link (a name and a uuid), with no settings in v1; renders as the chip above; the editor colours the uuid grey; degrades to a grey line; introduced in Notee 1, M9, additively, with no `::notee{v=2}`.
+
 ---
 
 ## 5. Escaping
@@ -822,7 +879,7 @@ The block parser, the inline parser, the pre-pass, the escaping and the fallback
 
 **Future features, one entry each:**
 - inline: `:kbd[⌘S]`, `:date[2026-11-03]`;
-- line: `::toc`, `::embed[Recette]{id=<uuid>}`, `::var-edit-date[RDV]{rdv=2026-11-03}`, `::timer[Pâtes]{min=9}`, `::note[Budget annuel]{annuel=<uuid>}` (M9, with `$annuel.epargne`);
+- line: `::toc`, `::embed[Recette]{id=<uuid>}`, `::var-edit-date[RDV]{rdv=2026-11-03}`, `::timer[Pâtes]{min=9}`;
 - block: `:::columns`;
 - fence: `api-post`, `data-csv`, `form-…`.
 
@@ -1021,7 +1078,7 @@ Table : sorties
   A device that never fetched shows « … ».
 - The gh card. Without the key on this device it reads « clé github à saisir sur cet appareil ». With it, « J'ai 12 dépôts publics sur GitHub. »
 - A Kotlin block, coloured by prettify's default colouring.
-- (M9, later) A chip « ↗ Budget annuel » with the target's current title, then « Épargne prévue cette année : 1200 €. »
+- (M9) A chip « ↗ Budget annuel » with the target's current title, then « Épargne prévue cette année : 1200 €. » On a device without that note, the greyed chip « ↗ Budget annuel · absente de cet appareil », then the chip #NOM? « annuel absente ».
 - En plus:
   - a Tip callout, « Prendre les sacs : il en faut 2. »;
   - a text field « Pas de sac, merci »;
@@ -1312,10 +1369,11 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 190 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 208 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
+- 191 to 208 are the linked notes of M9 (4.18).
 
 ### Blocks
 
@@ -1545,6 +1603,27 @@ Each line is one test: the input, then what the pane must show or the app must w
 188. ```` ```graph-line Vide⏎``` ```` -> the box titled « Vide » with the chips « aucune ligne x: » and « aucune ligne y: »
 189. (M1 to M4) ```` ```graph-bar Dépenses⏎x: ["Pâtes", "Café"]⏎y: [2.4, 6.5]⏎``` ```` -> drawn by the line renderer: two points labelled Pâtes and Café, joined by a line, under the title « Dépenses »; from M5, bars (test 18)
 190. (M1 to M4) ```` ```graph-pie Parts⏎y: [1, 2]⏎``` ```` -> a code block, shown as typed, with the hint « composant Notee inconnu (version plus récente ?) »; from M5, a pie
+
+### Linked notes (M9, 4.18)
+
+191. `::note[Budget annuel]{annuel=7c9e6679-7425-40de-944b-e07fc1f90ae7}`, with that note on the device and titled « Budget 2027 » -> the chip « ↗ Budget 2027 », which a tap opens
+192. the same line in a note whose own uuid is that one -> the card « une note ne se lie pas à elle-même »
+193. `::note[B]{b=12}` -> the card « identifiant de note illisible : 12 »; `::note[B]` -> « lien vers une note attendu : {nom=…} »
+194. `::note[B]{b=7C9E6679-7425-40DE-944B-E07FC1F90AE7}` -> the same note as 191 (any case)
+195. B holds `::var[Épargne]{epargne=1200}` -> in A, `$b.epargne €` shows « 1200 € »
+196. B also holds `::var-hide{part=${epargne / 12}}` -> `$b.part` shows « 100 »
+197. B holds the sorties table of section 10 -> `${sum(b.sorties.prix)}` shows « 21,50 », and `$b.sorties.prix[1]` shows « 12 »
+198. `$b` alone -> #TYPE « b est une note : écrire $b.nom »; `$b.epargn` -> #NOM? « b.epargn ? »
+199. B holds ```` ```api meteo ```` -> `$b.meteo.current` gives #NOM? « les api d'une autre note ne se lisent pas », and nothing is fetched
+200. A links B and B links A; B holds `::var{x=${a.y}}` -> in A, `$b.x` gives #NOM? « b lit une autre note : non suivi », and no #CYCLE anywhere
+201. a uuid that no note on the device has -> the greyed chip « ↗ B · absente de cet appareil », and `$b.epargne` gives #NOM? « b absente »
+202. B in the Corbeille -> the chip « ↗ B · dans la corbeille », and `$b.epargne` still shows « 1200 »
+203. a field `b` and `::note[B]{b=…}` in one note -> the warning « b est déjà défini plus haut : celui-ci ne nomme rien » on the second one
+204. 17 `::note` lines -> 16 chips, then the card « 16 notes liées au plus »
+205. B's field changes from 1200 to 1300 while A is open -> A shows « 1300 € » without being edited
+206. the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back
+207. a box ticked in a note holding `::note[…]{…}` -> every byte but the box's is identical (as test 132)
+208. `x: [1, 2]` and `y: [b.epargne, b.part]` in a graph-line -> two points, 1200 and 100
 
 ---
 

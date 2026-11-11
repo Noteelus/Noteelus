@@ -1,6 +1,6 @@
 # `::note`: reading values from another note (M9)
 
-**Status: design, for the owner's approval. Nothing is built.** Written on 10 Nov 2026 against main at 68f5a6d.
+**Status: built on 11 Nov 2026, with the recommended answers.** The spec's section 4.18 and its cases 191 to 208 are now the reference; what follows is the design as written on 10 Nov 2026 against main at 68f5a6d.
 
 The spec names this feature only: section 7 has `::note[Budget annuel]{annuel=<uuid>}` with `$annuel.epargne`, and the reference note (section 10) has one, with the chip « ↗ Budget annuel ». Today such a line is an unknown line, shown grey and as typed (`note` is not in `NOTEE_LINE_DIRECTIVES`), and `$annuel.epargne` is the chip #NOM? « annuel ? ». What follows is written to go into the spec as section 4.18, in its own style.
 

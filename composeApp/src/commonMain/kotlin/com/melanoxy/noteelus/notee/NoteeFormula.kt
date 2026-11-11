@@ -54,6 +54,10 @@ enum class NoteeFormulaProblem(val code: String) {
     TooDeep("#SYNTAX"), // more than 64 levels of (, [, not, -, ^ or calls
     NeverClosed("#SYNTAX"), // [the (, the [ or the quote]
     Unreadable("#SYNTAX"), // [what the formula cannot go on with]
+    IsANote("#TYPE"), // [the name of a ::note line], read alone: $annuel and not $annuel.epargne
+    OtherNoteApi("#NOM?"), // an api of a linked note, never read
+    LinkNotFollowed("#NOM?"), // [the name of the linked note], whose value reads a third note
+    NoteAbsent("#NOM?"), // [the name of a ::note line] whose note is not on this device
 }
 
 // The names a formula reads: the values of a note, and in a cell the columns of its row first

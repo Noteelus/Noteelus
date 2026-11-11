@@ -45,6 +45,12 @@ class LangCosmeticNotee : Lang() {
             Regex("^:{1,3}[a-zA-Z][\\w-]*[\\[{]")
         )
 
+        // A uuid, as the one of the note a ::note line links to: greyed, so that its label reads
+        fallthroughStylePatterns.new(
+            Prettify.PR_COMMENT,
+            Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+        )
+
         // divider: --- (or more)
         fallthroughStylePatterns.new(
             Prettify.PR_TAG,
