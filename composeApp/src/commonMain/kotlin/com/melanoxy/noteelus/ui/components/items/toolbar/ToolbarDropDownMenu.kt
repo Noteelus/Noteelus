@@ -1,16 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.toolbar
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.PopupProperties
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -117,6 +113,7 @@ fun ToolbarDropDownMenu(
     }
 }
 
+// The toolbar's entries are the app's menu entries, with the label of their resource
 @Composable
 private fun MenuItemContent(
     label: StringResource,
@@ -126,26 +123,12 @@ private fun MenuItemContent(
     onClick: () -> Unit,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
-    DropdownMenuItem(
-        enabled = isEnabled,
-        text = {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(label))
-                trailingIcon?.invoke()
-            }
-        },
+    NoteeMenuItem(
+        label = stringResource(label),
+        icon = icon,
+        iconTint = iconTint,
+        isEnabled = isEnabled,
         onClick = onClick,
-        leadingIcon = icon?.let { vector ->
-            {
-                Icon(
-                    imageVector = vector,
-                    contentDescription = null,
-                    tint = iconTint ?: MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        trailingIcon = trailingIcon
     )
 }

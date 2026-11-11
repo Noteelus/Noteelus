@@ -1,0 +1,185 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.menu_text_copy
+import noteelus.composeapp.generated.resources.menu_text_paste
+import org.jetbrains.compose.resources.getString
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// A right click in the rendered pane opens one menu, the app's, whatever is under the pointer: a
+// code block, a paragraph, a table cell with the focus or a field
+class PaneMenusTest {
+
+    // The clipboard of this test alone: the Mac's is shared with whatever else runs
+    private class TestClipboard : Clipboard {
+        private val awtClipboard = java.awt.datatransfer.Clipboard("PaneMenusTest")
+
+        var text: String?
+            get() = awtClipboard.getContents(null)?.getTransferData(DataFlavor.stringFlavor) as? String
+            set(value) = awtClipboard.setContents(StringSelection(value), null)
+
+        override val nativeClipboard get() = awtClipboard
+
+        override suspend fun getClipEntry(): ClipEntry? = awtClipboard.getContents(null)?.let { ClipEntry(it) }
+
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+            (clipEntry?.nativeClipEntry as? Transferable)?.let { awtClipboard.setContents(it, null) }
+        }
+    }
+
+    private val app = EditorTestApp()
+    private val clipboard = TestClipboard()
+
+    private val platformUriHandler = object : UriHandler {
+        override fun openUri(uri: String) {}
+    }
+
+    private val scene = TestScene {
+        CompositionLocalProvider(LocalClipboard provides clipboard, LocalUriHandler provides platformUriHandler) {
+            ProvideNoteeContextMenus {
+                NoteeTheme {
+                    CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
+                }
+            }
+        }
+    }
+
+    private val note = listOf(
+        "```kotlin",
+        "val answer = 42",
+        "```",
+        "",
+        "Un paragraphe simple",
+        "",
+        "| a | b |",
+        "|---|---|",
+        "| 1 | 2 |",
+        "",
+        "::var[Age]{age=4}",
+    ).joinToString("\n")
+
+    @AfterTest
+    fun close() {
+        scene.close()
+        app.close()
+    }
+
+    private suspend fun openNote() {
+        val (folder, notes) = app.folder("Folder", "Note" to note)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(note)
+        app.waitUntil("the pane is drawn") { scene.texts.any { it.first == "Un paragraphe simple" } }
+    }
+
+    private fun isText(label: String) = { node: SemanticsNode ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+    }
+
+    private fun boundsOfText(text: String) = scene.texts.first { it.first == text }.second
+
+    // The labels of the open menu, top to bottom, and the check that it is the only one
+    private suspend fun openMenuLabels(vararg expected: String): List<String> {
+        app.waitUntil("one menu with ${expected.toList()} is open") {
+            scene.popupCount == 1 && expected.all { scene.allBoundsOf(isText(it)).size == 1 }
+        }
+        return expected.toList()
+    }
+
+    // The labels in the language the app runs in
+    private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val copy = runBlocking { getString(Res.string.menu_text_copy) }
+    private val paste = runBlocking { getString(Res.string.menu_text_paste) }
+
+    @Test
+    fun aRightClickOnACodeBlockOpensOneMenuAndItsEntryGoesToTheEditor() = runBlocking {
+        openNote()
+        app.select(TextRange(note.length))
+        val code = boundsOfText("val answer = 42")
+        scene.rightClickAt(code.center.x, code.center.y)
+        openMenuLabels(editInEditor)
+        // Nothing is selected: nothing to copy
+        assertEquals(0, scene.allBoundsOf(isText(copy)).size)
+
+        scene.clickOn(isText(editInEditor))
+        app.waitUntil("the cursor is in the code block") { app.cursor == 0 }
+    }
+
+    @Test
+    fun aSelectionInACodeBlockIsCopiedFromTheSameMenu() = runBlocking {
+        openNote()
+        val code = boundsOfText("val answer = 42")
+        scene.drag(code.left + 1f, code.center.y, code.right - 1f, code.center.y)
+        scene.renderFrame()
+        scene.rightClickAt(code.center.x, code.center.y)
+        openMenuLabels(copy, editInEditor)
+
+        scene.clickOn(isText(copy))
+        app.waitUntil("the selection is in the clipboard, it holds '${clipboard.text}'") {
+            clipboard.text?.startsWith("val answer") == true
+        }
+    }
+
+    @Test
+    fun aRightClickOnAParagraphOpensOneMenu() = runBlocking {
+        openNote()
+        val paragraph = boundsOfText("Un paragraphe simple")
+        scene.rightClickAt(paragraph.center.x, paragraph.center.y)
+        openMenuLabels(editInEditor)
+
+        scene.clickOn(isText(editInEditor))
+        app.waitUntil("the cursor is at the paragraph") { app.cursor == note.indexOf("Un paragraphe") }
+    }
+
+    @Test
+    fun aRightClickInACellWithTheFocusOpensOneMenuThatPastesIntoTheCell() = runBlocking {
+        openNote()
+        clipboard.text = "7"
+        val cell = boundsOfText("1")
+        scene.clickAt(cell.center.x, cell.center.y)
+        app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "1" } }
+        val field = scene.textFields.first { it.first == "1" }.second
+        scene.rightClickAt(field.x, field.y)
+        openMenuLabels(paste, editInEditor)
+
+        scene.clickOn(isText(paste))
+        app.waitForEditorText(note.replace("| 1 | 2 |", "| 17 | 2 |"))
+    }
+
+    @Test
+    fun aRightClickInAFieldOpensOneMenuThatCopiesItsSelection() = runBlocking {
+        openNote()
+        val field = scene.textFields.first { it.first == "4" }.second
+        scene.doubleClickAt(field.x, field.y)
+        scene.renderFrame()
+        scene.rightClickAt(field.x, field.y)
+        openMenuLabels(copy, editInEditor)
+
+        scene.clickOn(isText(copy))
+        app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }
+    }
+}

@@ -136,6 +136,14 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
         return bytes
     }
 
+    // The popups open on the scene, as menus: each has semantics of its own, beside the scene's
+    val popupCount: Int
+        get() {
+            var count = 0
+            SwingUtilities.invokeAndWait { count = scene.semanticsOwners.size - 1 }
+            return count
+        }
+
     // Every node that matches, each with its own bounds: the tree before rows merge their texts
     fun allBoundsOf(matches: (SemanticsNode) -> Boolean): List<Rect> {
         val found = mutableListOf<Rect>()

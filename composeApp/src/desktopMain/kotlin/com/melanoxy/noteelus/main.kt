@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
@@ -96,15 +97,18 @@ fun main() {
             alwaysOnTop = alwaysOnTop,
         ) {
             val scope = rememberCoroutineScope()
+            // Compose's own right-click menus take the app's look and language
             val app = @Composable {
-                App(
-                    appConfiguration = AppConfiguration(
-                        // Dialogs are sized on the first window, 800 by 600, whatever its size now
-                        screenWidthInDp = 800.dp,
-                        screenHeightInDp = 600.dp,
-                        platformSettings = FileKitPlatformSettings(this.window),
+                ProvideNoteeContextMenus {
+                    App(
+                        appConfiguration = AppConfiguration(
+                            // Dialogs are sized on the first window, 800 by 600, whatever its size now
+                            screenWidthInDp = 800.dp,
+                            screenHeightInDp = 600.dp,
+                            platformSettings = FileKitPlatformSettings(this.window),
+                        )
                     )
-                )
+                }
             }
 
             if (isMac()) {
