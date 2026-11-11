@@ -143,6 +143,19 @@ fun noteePictureWidthValue(share: Float): String = "${percentOf(share)}%"
 fun noteePictureCropValue(crop: NoteePictureCrop): String =
     listOf(crop.left, crop.top, crop.width, crop.height).joinToString(",") { percentOf(it) }
 
+// The value the crop mode writes for a frame, in whole percents, as 10,5,80,90: its edges are
+// rounded, not its sides, so that a frame against the right or the bottom edge never reads past
+// 100 and stays a crop that reads. null for the whole picture, which needs no crop
+fun noteePictureCropFrameValue(crop: NoteePictureCrop): String? {
+    fun percent(share: Float) = (share * 100).roundToInt().coerceIn(0, 100)
+    val left = percent(crop.left).coerceAtMost(99)
+    val top = percent(crop.top).coerceAtMost(99)
+    val right = percent(crop.left + crop.width).coerceAtLeast(left + 1)
+    val bottom = percent(crop.top + crop.height).coerceAtLeast(top + 1)
+    if (left == 0 && top == 0 && right == 100 && bottom == 100) return null
+    return "$left,$top,${right - left},${bottom - top}"
+}
+
 // A share as a percent with one decimal at most: 0.625 is 62.5, 0.6 is 60
 private fun percentOf(share: Float): String {
     val tenths = (share * 1000).roundToInt().coerceIn(0, 1000)
