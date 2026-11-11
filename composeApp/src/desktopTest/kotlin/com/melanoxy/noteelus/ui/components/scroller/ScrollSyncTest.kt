@@ -71,10 +71,11 @@ class ScrollSyncTest {
         app.close()
     }
 
-    // Twelve blocks under twelve titles, each a tall one: a table, a graph or a picture
+    // Twelve blocks under twelve titles, each a tall one: a table, a graph or a picture. The last,
+    // a table of 40 rows, is taller than the pane
     private val note = (1..12).joinToString("\n\n") { block ->
         val tall = when (block % 3) {
-            0 -> "| a | b |\n|---|---|\n" + (1..12).joinToString("\n") { "| r$block-$it | $it |" }
+            0 -> "| a | b |\n|---|---|\n" + (1..if (block == 12) 40 else 12).joinToString("\n") { "| r$block-$it | $it |" }
             1 -> "```graph-line Courbe $block\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```"
             else -> "![photo $block](absente-$block.png)"
         }
@@ -310,6 +311,33 @@ class ScrollSyncTest {
         repeat(3) { letItMove() }
         assertEquals(still, paneText("Fin du texte"))
         assertEquals(lastLine, lineBounds(finLine))
+    }
+
+    @Test
+    fun typingAtTheEndOfATallLastBlockShowsItsEndInThePane() = runBlocking {
+        openTheNote()
+        // The pane shows the top of the last block, a table taller than the pane, and not its last row
+        repeat(20) {
+            val title = paneText("Bloc 12")
+            val delta = if (title == null) 500f else title.top - scrollerOf(isEditor = false).top
+            if (abs(delta) >= 1f) {
+                scroll(isEditor = false, by = delta)
+                letItMove()
+            }
+        }
+        val pane = scrollerOf(isEditor = false)
+        val lastRow = paneText("r12-40")
+        assertTrue(lastRow == null || lastRow.bottom > pane.bottom, "the last row is already shown at $lastRow")
+        screen.requestFocus { node -> node.config.getOrNull(SemanticsProperties.EditableText) != null && isIn(node, isEditor = true) }
+        app.select(TextRange(note.indexOf("r12-40") + "r12-40".length))
+        letItMove()
+
+        screen.typeText("z")
+        app.waitUntil("the letter is in the note") { app.cursor == note.indexOf("r12-40") + "r12-40".length + 1 }
+        letItMove()
+
+        val row = assertNotNull(paneText("r12-40z"), "the row typed in is not in the pane")
+        assertTrue(row.top >= pane.top && row.bottom <= pane.bottom + 1f, "the row typed in at $row, the pane at $pane")
     }
 
     @Test
