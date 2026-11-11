@@ -92,7 +92,7 @@ class NoteeDatabaseUpgradeTest {
         assertEquals(listOf("New"), reopened.folderDao().getAllFoldersFlow().first().map { it.name })
         assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
         reopened.close()
-        assertEquals(6, withoutRoom { it.readLong("PRAGMA user_version") })
+        assertEquals(7, withoutRoom { it.readLong("PRAGMA user_version") })
     }
 
     // Every column of every row, deleted ones too, as the table holds it
@@ -166,7 +166,7 @@ class NoteeDatabaseUpgradeTest {
                 ),
             )
             assertFalse(connection.hasTable("hook"))
-            assertEquals(6, connection.readLong("PRAGMA user_version"))
+            assertEquals(7, connection.readLong("PRAGMA user_version"))
         }
 
         assertEquals(
@@ -190,6 +190,9 @@ class NoteeDatabaseUpgradeTest {
 
     // The thirteen columns of version 5, as a migrated row holds them: the app as it was
     private val VERSION_5_DEFAULTS = listOf("Light", "Graphite", "Coral", "System", "0", "Mono", "1.0", "0", "0", null, null, "0", "")
+
+    // The column of version 7, Défilement synchronisé, on
+    private val VERSION_7_DEFAULTS = listOf("1")
 
     // Every row of every table, as the table holds it
     private fun SQLiteConnection.readAllRows(): Map<String, List<List<String?>>> {
@@ -238,8 +241,8 @@ class NoteeDatabaseUpgradeTest {
             val after = connection.readAllRows()
             assertEquals(before - "userPreferences", after - "userPreferences")
             // The new column comes last, at 1: the text as it was
-            assertEquals(before.getValue("userPreferences").map { it + "1.0" + VERSION_5_DEFAULTS }, after.getValue("userPreferences"))
-            assertEquals(6, connection.readLong("PRAGMA user_version"))
+            assertEquals(before.getValue("userPreferences").map { it + "1.0" + VERSION_5_DEFAULTS + VERSION_7_DEFAULTS }, after.getValue("userPreferences"))
+            assertEquals(7, connection.readLong("PRAGMA user_version"))
         }
         assertEquals(
             UserPreferencesEntity(
@@ -294,8 +297,8 @@ class NoteeDatabaseUpgradeTest {
             val after = connection.readAllRows()
             assertEquals(before - "userPreferences", after - "userPreferences")
             // The thirteen new columns come last, each at the app as it was
-            assertEquals(before.getValue("userPreferences").map { it + VERSION_5_DEFAULTS }, after.getValue("userPreferences"))
-            assertEquals(6, connection.readLong("PRAGMA user_version"))
+            assertEquals(before.getValue("userPreferences").map { it + VERSION_5_DEFAULTS + VERSION_7_DEFAULTS }, after.getValue("userPreferences"))
+            assertEquals(7, connection.readLong("PRAGMA user_version"))
         }
         // What the app reads: the old settings kept, the new ones at their defaults
         assertEquals(
@@ -348,19 +351,40 @@ class NoteeDatabaseUpgradeTest {
                 assertTrue(connection.hasTable(it))
                 assertEquals(0, connection.readLong("SELECT COUNT(*) FROM $it"))
             }
-            assertEquals(6, connection.readLong("PRAGMA user_version"))
+            assertEquals(7, connection.readLong("PRAGMA user_version"))
         }
     }
 
     @Test
-    fun aFreshInstallIsVersion6AsExported() = runTest {
+    fun aVersion6DatabaseKeepsItsSettingsAndTurnsTheScrollSyncOn() = runTest {
+        writeDatabaseFromSchema(version = 6)
+        withoutRoom { connection ->
+            connection.execSQL(
+                "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
+                    "grantRecordingPermissionTimeAsked, platform, appVersionName, appVersionCode, uniqueId, sortMode, " +
+                    "reopenLastNoteAtLaunch, lastOpenNoteId, textScale, typewriterMode) VALUES (1, 1, 0, 1, 0, NULL, '1.0', 3, 'device', 'Name', 1, 1, 1.25, 1)"
+            )
+        }
+
+        val database = openDatabase()
+        val preferences = assertNotNull(database.userPreferencesDao().getUserPreferences().first())
+        database.close()
+
+        assertEquals(true, preferences.typewriterMode)
+        assertEquals(1.25f, preferences.textScale)
+        assertEquals(true, preferences.scrollSync)
+        assertEquals(7, withoutRoom { it.readLong("PRAGMA user_version") })
+    }
+
+    @Test
+    fun aFreshInstallIsVersion7AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/6.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/7.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(6, connection.readLong("PRAGMA user_version"))
+            assertEquals(7, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             assertFalse(connection.hasTable("hook"))
         }
@@ -385,9 +409,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseWithNoMigrationFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 7") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 8") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 7 to 6 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 8 to 7 was required")
     }
 
     @Test

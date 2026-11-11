@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -96,11 +97,13 @@ fun TextFieldWithLineCount(
     editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
     // Réglages' typewriter mode: the line being written stays in the middle of the editor
     typewriterMode: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.typewriterMode ?: false,
+    // Held by the screen, for the pane beside it to scroll with the note
+    scrollState: ScrollState = rememberScrollState(),
+    onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
 
-    val scrollState = rememberScrollState()
     //var enablePressToScroll by remember { mutableStateOf(false) }
     var isScrollInProgress by remember { mutableStateOf(false) }
     LaunchedEffect(scrollState) {
@@ -344,6 +347,7 @@ fun TextFieldWithLineCount(
                         onValueChange = onValueChange,
                         textStyle = editorStyle,
                         onTextLayout = { result ->
+                            onTextLayout(result)
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
