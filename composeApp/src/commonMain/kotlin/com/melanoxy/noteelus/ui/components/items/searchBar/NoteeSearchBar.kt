@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material3.DropdownMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,7 +108,7 @@ fun NoteeSearchBar(
 
             searchOptionList?.let {
 
-                DropdownMenu(
+                NoteeDropdownMenu(
                     expanded = isSearchOptionExpanded ,
                     onDismissRequest = { isSearchOptionExpanded  = false },
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
