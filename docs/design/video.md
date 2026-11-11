@@ -28,7 +28,8 @@ Either way a video never shows as a bare file chip again.
 - An H.264 and AAC mp4 plays inside the pane on this Mac, and stops when its note is left (AttachmentActions, as a sound).
 - The shrunk app passes tools/self-test.sh with a new check, « video »: a bundled second of blue, 64 by 36, 2.5 KB, opened, its size, length and first picture read, never shown.
 - The installers grow by 6.5 MB on the Mac (the .pkg, 87.9 to 94.4 MB) and 7.2 MB on Windows (the .exe, 57.6 to 64.8 MB).
-- webm, mkv and avi, which JavaFX does not read, open in the system's player, and so does any video JavaFX fails to open. Android plays all six with MediaPlayer, iOS opens them in Quick Look.
+- JavaFX ignores the quarter turn a phone records with a portrait video: the app reads it in the file's track header and turns the view, so the video stands up.
+- webm, mkv and avi, which JavaFX does not read, open in the system's player, and so does any video JavaFX fails to open within 10 seconds. Android plays all six with MediaPlayer, iOS opens them in Quick Look.
 - The full-window button opens the video in the system's player, on every device, after stopping the one of the pane.
 
 ## Lots

@@ -63,6 +63,34 @@ class JavaFxVideoPlayerTest {
         assertTrue(isBlue(picture[32, 18].toArgb()), "the first picture is blue: ${Integer.toHexString(picture[32, 18].toArgb())} ${Integer.toHexString(picture[2, 2].toArgb())}")
     }
 
+    // A phone films upright by recording its pictures lying down and a quarter turn to apply,
+    // which JavaFX ignores: colour bars, black on their left and white on their right, turned
+    // clockwise stand black at the top and white at the bottom
+    @Test
+    fun aPortraitVideoOfAPhoneStandsUp() = runBlocking {
+        val portrait = copied("portrait.mp4")
+        assertEquals(90, mp4QuarterTurnOf(portrait))
+        assertEquals(0, mp4QuarterTurnOf(video))
+        val poster = assertNotNull(player.posterOf(portrait.path, 640))
+        assertEquals(36 to 64, poster.width to poster.height)
+        val picture = assertNotNull(poster.picture).toPixelMap()
+        assertEquals(36 to 64, picture.width to picture.height)
+        assertTrue(picture[18, 2].toArgb().let { (it and 0xFF) < 60 && (it shr 16 and 0xFF) < 60 }, "black at the top")
+        assertTrue(picture[18, 62].toArgb().let { (it and 0xFF) > 190 && (it shr 16 and 0xFF) > 190 }, "white at the bottom")
+    }
+
+    // A file of sound only has no first picture, and says so at once: it never waits for one
+    @Test
+    fun anMp4OfSoundOnlyHasNoFirstPicture() = runBlocking {
+        val started = System.nanoTime()
+        assertEquals(null, player.posterOf(copied("sound-only.mp4").path, 640))
+        assertTrue(System.nanoTime() - started < 5_000_000_000L, "at once")
+    }
+
+    private fun copied(name: String) = File(folder, name).apply {
+        writeBytes(checkNotNull(JavaFxVideoPlayerTest::class.java.getResourceAsStream("/videos/$name")).readBytes())
+    }
+
     // Playing in a pane scrolled by 100 pixels under a band 50 high: the picture moves with the
     // pane, and nothing of it shows over the band
     @Test
