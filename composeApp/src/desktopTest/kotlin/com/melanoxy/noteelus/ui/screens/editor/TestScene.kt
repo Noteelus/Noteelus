@@ -370,6 +370,25 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
             return text
         }
 
+    // What the text field that has the focus in the top layer shows, as a focusable popup's, which
+    // takes the keys while the field under it keeps its own focus, and how many layers there are
+    val topFocusedFieldText: String?
+        get() {
+            var text: String? = null
+            SwingUtilities.invokeAndWait {
+                text = scene.semanticsOwners.reversed().firstNotNullOfOrNull { focusedNode(it.unmergedRootSemanticsNode) }
+                    ?.config?.getOrNull(SemanticsProperties.EditableText)?.text
+            }
+            return text
+        }
+
+    val layerCount: Int
+        get() {
+            var count = 0
+            SwingUtilities.invokeAndWait { count = scene.semanticsOwners.size }
+            return count
+        }
+
     // The cursor of the text field that has the focus, as the field was last composed: the state
     // it shows can already be ahead of it
     val focusedFieldSelection: TextRange?

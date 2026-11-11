@@ -98,6 +98,15 @@ class KeyShortcutTest {
         }
     }
 
+    // The link field: Cmd+K on the Mac, where Ctrl+K deletes to the end of the line, Ctrl+K elsewhere
+    @Test
+    fun cmdKOnTheMacAndCtrlKElsewhereOpenTheLinkField() {
+        assertEquals(KeyShortcut.LINK, keyDown(Key.K, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.K, ctrl = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.LINK, keyDown(Key.K, ctrl = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.K).toShortcut(PlatformOs.WINDOWS))
+    }
+
     // ---- FIND AND REPLACE ----
 
     // Cmd+H hides the app on the Mac, and Ctrl+H deletes the letter before the cursor there
