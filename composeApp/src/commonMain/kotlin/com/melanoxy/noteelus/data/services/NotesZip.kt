@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
-import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerBranch
+import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -21,13 +23,27 @@ fun zipEntriesOfFolder(folderName: String, notes: List<NoteEntity>, untitled: St
     }
 }
 
-// Tout exporter: each folder with its notes, under the name its own download gives it. Finder and
-// Windows would write two folders of one name, or of one name but for the case, into one: the
-// second gets « (2) », in the order of creation. A folder with no note is an empty folder
-fun zipEntriesOfAllFolders(folders: List<Pair<FolderEntity, List<NoteEntity>>>, untitled: String): List<ZipEntry> {
-    val folderNames = UniqueFileNames(untitled, "zip") // the extension of the download's name
-    return folders.sortedBy { (folder, _) -> folder.id }.flatMap { (folder, notes) ->
-        val folderName = folderNames.next(folder.name)
+// Tout exporter: each container and each folder of the root with what it holds, under the name
+// its own download gives it. Finder and Windows would write two folders of one name, or of one
+// name but for the case, into one: the second gets « (2) », in the order of creation, the
+// containers before the folders. A folder or a container with nothing in it is an empty folder
+fun zipEntriesOfTree(tree: NotesTree, untitled: String): List<ZipEntry> {
+    val names = UniqueFileNames(untitled, "zip") // the extension of the download's name
+    return tree.containers.sortedBy { it.container.id }.flatMap { zipEntriesOfContainer(names.next(it.container.name), it, untitled) } +
+        zipEntriesOfFolders(tree.folders, "", names, untitled)
+}
+
+// Télécharger of a container, and its part of Tout exporter: « <name>/ » holding a folder per
+// folder of it and its own notes beside them
+fun zipEntriesOfContainer(name: String, branch: ContainerBranch, untitled: String): List<ZipEntry> {
+    val entries = zipEntriesOfFolders(branch.folders, "$name/", UniqueFileNames(untitled, "zip"), untitled) +
+        zipEntriesOfFolder(name, branch.notes, untitled)
+    return entries.ifEmpty { listOf(ZipEntry("$name/", ByteArray(0), branch.container.updatedInstant)) }
+}
+
+private fun zipEntriesOfFolders(folders: List<FolderBranch>, prefix: String, names: UniqueFileNames, untitled: String): List<ZipEntry> {
+    return folders.sortedBy { it.folder.id }.flatMap { (folder, notes) ->
+        val folderName = prefix + names.next(folder.name)
         zipEntriesOfFolder(folderName, notes, untitled)
             .ifEmpty { listOf(ZipEntry("$folderName/", ByteArray(0), folder.updatedInstant)) }
     }

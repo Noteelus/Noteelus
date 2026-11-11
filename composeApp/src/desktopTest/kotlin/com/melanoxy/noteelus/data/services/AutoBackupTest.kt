@@ -30,7 +30,7 @@ class AutoBackupTest {
     private val database = inMemoryNoteeDatabase()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preferences = UserPreferencesRepositoryImp(database.userPreferencesDao())
-    private val notes = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), applicationScope)
+    private val notes = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope)
     private val noon = Instant.parse("2026-11-05T12:00:00Z")
 
     @AfterTest

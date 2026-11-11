@@ -261,6 +261,7 @@ class EditorTestApp(
         repositoryNoteDao(noteDao),
         database.explorerOrderDao(),
         database.trashDao(),
+        database.containerDao(),
         applicationScope,
         autosaveDebounceMillis,
         appearanceState,
