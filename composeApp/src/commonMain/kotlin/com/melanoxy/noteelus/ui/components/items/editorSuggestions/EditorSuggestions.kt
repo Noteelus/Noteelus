@@ -54,6 +54,9 @@ import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.NoteeSuggestion
 import com.melanoxy.noteelus.notee.NoteeSuggestionKind
+import com.melanoxy.noteelus.notee.NoteeSuggestionPlace
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.notee.NoteeSuggestions
 import com.melanoxy.noteelus.notee.noteeSuggestionTriggerAt
 import com.melanoxy.noteelus.notee.noteeSuggestionsOf
@@ -223,7 +226,12 @@ fun rememberEditorSuggestions(
         if (memory.closedAt != trigger?.start) memory.closedAt = null
     }
 
-    val suggestions = remember(trigger, names) { trigger?.let { noteeSuggestionsOf(it, names, codeLanguages) } }
+    // The languages are read once off the main thread, when the editor opens: reading them builds
+    // the colouring of every language
+    LaunchedEffect(Unit) { withContext(Dispatchers.Default) { codeLanguages } }
+    val suggestions = remember(trigger, names) {
+        trigger?.let { noteeSuggestionsOf(it, names, if (it.place == NoteeSuggestionPlace.Fence) codeLanguages else emptyList()) }
+    }
         ?.takeIf { it.trigger.start != memory.closedAt }
         ?: return null
     return EditorSuggestions(suggestions, asChips = LocalIsSoftKeyboardOpen.current == true, memory, onTake)
