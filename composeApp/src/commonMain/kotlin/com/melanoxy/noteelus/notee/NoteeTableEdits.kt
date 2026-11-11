@@ -18,7 +18,7 @@ fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCe
     if (column !in read.rows.getOrNull(row)?.cells?.indices ?: return null) return null
     val plain = typed.withLineEndsAsSpaces()
     // As typed first, so that a | inside `code` stays as it is, then with each | escaped
-    for (shown in listOf(plain, plain.withEscapedPipes()).distinct()) {
+    for (shown in listOf(plain, plain.withEscapedNoteePipes()).distinct()) {
         val text = shown.trimNoteeSpaces()
         val edits = cellEditsOf(table, read.rows[row], column, text)
         if (edits.isEmpty() || readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)) {
@@ -45,7 +45,7 @@ const val NOTEE_CAPTION_ROW = -2
 private fun noteeHeaderWrite(table: String, read: NoteeBlock.Table, column: Int, typed: String): NoteeCellWrite? {
     val header = read.columns.getOrNull(column)?.header ?: return null
     val plain = typed.withLineEndsAsSpaces()
-    for (shown in listOf(plain, plain.withEscapedPipes()).distinct()) {
+    for (shown in listOf(plain, plain.withEscapedNoteePipes()).distinct()) {
         val text = shown.trimNoteeSpaces()
         val edits = if (header.text == text) emptyList() else listOf(NoteeEdit(header.start, header.end, text))
         if (edits.isEmpty() || headerReadsBack(tableOf(table.withNoteeEdits(edits)), read, column, text)) return NoteeCellWrite(edits, shown)
@@ -133,13 +133,13 @@ private fun readsBack(written: NoteeBlock.Table?, before: NoteeBlock.Table, row:
 private fun String.withLineEndsAsSpaces() = replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ')
 
 // Each | with a \ before it, but the ones a \ already escapes
-private fun String.withEscapedPipes(): String = buildString {
+internal fun String.withEscapedNoteePipes(): String = buildString {
     var index = 0
-    while (index < this@withEscapedPipes.length) {
-        val char = this@withEscapedPipes[index]
+    while (index < this@withEscapedNoteePipes.length) {
+        val char = this@withEscapedNoteePipes[index]
         when {
-            char == '\\' && index + 1 < this@withEscapedPipes.length && this@withEscapedPipes[index + 1] in ASCII_PUNCTUATION -> {
-                append(char).append(this@withEscapedPipes[index + 1])
+            char == '\\' && index + 1 < this@withEscapedNoteePipes.length && this@withEscapedNoteePipes[index + 1] in ASCII_PUNCTUATION -> {
+                append(char).append(this@withEscapedNoteePipes[index + 1])
                 index++
             }
             char == '|' -> append("\\|")
