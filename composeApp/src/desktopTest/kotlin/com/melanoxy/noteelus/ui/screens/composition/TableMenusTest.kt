@@ -278,6 +278,9 @@ class TableMenusTest {
         openNote(note)
         app.waitUntil("the add row control is drawn") { scene.texts.any { it.first == addRowText } }
         val addRow = scene.texts.first { it.first == addRowText }.second
+        // The control shows, and answers, while the pointer is on its table
+        scene.hoverAt(addRow.center.x, addRow.center.y)
+        repeat(20) { scene.renderFrame() }
         scene.clickAt(addRow.center.x, addRow.center.y)
 
         app.waitForEditorText("Table: t\n| qté | prix |\n|---|---|\n| 2 | 3 |\n|  |  |\n| Total | =sum(t.prix) |")
