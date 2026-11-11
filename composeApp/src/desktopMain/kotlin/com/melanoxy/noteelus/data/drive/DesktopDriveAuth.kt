@@ -67,6 +67,8 @@ class DesktopDriveAuth(
     private fun firstAccount(): DriveAccount {
         if (clientSecret.isEmpty()) return DriveAccount.NotSetUp
         val kept = store.keyOf(ACCOUNT_KEY) ?: return DriveAccount.SignedOut
+        // Kept in memory at once: a later keychain read that fails must not look like a lost token
+        refreshToken = kept.secret.takeIf { it.isNotEmpty() }
         return if (kept.secret.isEmpty()) DriveAccount.MustReconnect(kept.host) else DriveAccount.SignedIn(kept.host)
     }
 
