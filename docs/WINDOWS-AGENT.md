@@ -61,6 +61,10 @@ Try each and write what works, what does not, and what looks wrong (a screenshot
 - Close the app with the cross, with Alt+F4, and by signing out of Windows while a note has unsaved typing: after a restart the text is there.
 - Start time from the double click to a usable window, and the memory Noteelus.exe uses once a note is open (Task Manager).
 
+## Videos (the riskiest untried part)
+
+The Windows app carries JavaFX's Windows libraries, put in from the Mac, and none of it has ever run. In the self-test's report, the line `video` must be `OK`. Then add an .mp4 (H.264, from a phone) to a note with the Média button: its first picture shows in the note, play plays it inside the note with its sound, and it stops when another note is opened. A .webm or .mkv opens in Windows's own player instead. Report what each does, and any error.
+
 ## What the Mac agent would like to know back
 
 - The Windows version and whether the machine is x64 or ARM (the build is x64 only).

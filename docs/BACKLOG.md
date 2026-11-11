@@ -39,14 +39,18 @@ Last updated: 11 November 2026, early morning. This file is the one place that s
   - **Table rows and columns:** a row's menu (Insérer au-dessus, au-dessous, Dupliquer, Monter, Descendre, Supprimer), a header's menu (Insérer à gauche, à droite, Déplacer, Aligner, Supprimer), and « + ligne » under the table. **Headers and the caption are edited as cells**; renaming one that formulas read shows « 2 formules lisent encore prix » and never rewrites them.
   - **A + between blocks** inserts what the toolbar inserts at that place, and **any block is dragged up or down** by a handle that shows on hover (a long press on a phone), with a line where it will land; the item's menu has Monter and Descendre.
   - **A paragraph is edited in the pane**, in its laid-out look: a click puts a caret, typing writes the note, a value is stepped over as one character, a burst of keys is one undo step, and a click below the last block starts a new paragraph. One keystroke on a note of 2,000 lines takes about 12 ms on the Mac.
+- **Batch 6a, merged on 11 November (317edabb):**
+  - **A picture takes the size, the side, the crop and the turn its note gives it**: `![Reçu](a7e2….jpg){w=60% align=center crop=10,5,80,90 rot=90}`, drawn in the pane and in the exports; the stored file is never changed. No handles yet: the keys are typed in the editor (the handles are batch 6b).
+  - **A video shows as a video player**: mp4, m4v, mov, webm, mkv, avi. On the Mac and Windows an H.264 mp4, m4v or mov plays inside the note (JavaFX Media, about 7 MB more per installer); the others, and the full-window button, open the system's player. Android plays all of them in the note.
+  - **A note reads another note's values**: `::note[Budget annuel]{annuel=<uuid>}` then `$annuel.epargne`, one note deep, with « Lier une note » in the toolbar and its picker.
+  - **Windows keeps keys**: the api keys and the Drive sign-in, with Windows's own data protection. Never run on Windows.
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 1,796 desktop tests.
+- **Tests:** 1,885 desktop tests; the language has 224 conformance cases.
 
 ## In progress
 
 Building on 11 November:
 
-- **Batch 6a:** pictures read and drawn with their size, alignment, crop and rotation (6g-1), then videos; links between notes (`::note`); a key store for Windows.
 - **Batch 5b:** table selection, copy, paste and fill (6d); titles, lists, quotes, callouts and code edited in the pane (6f), then formatting on the pane's selection (6k); the graph's settings panel (6h).
 
 ## To do next
@@ -56,10 +60,11 @@ The order puts first what needs the owner's hands, so that his part is never wha
 | Batch | Content | What the owner does |
 |---|---|---|
 | 5b | Editable pane: 6d (table selection, copy, paste), 6f (titles, lists, quotes, callouts, code), 6k (formatting on the pane's selection), 6h (the graph panel). | tries them and says what to change |
-| 6a | Pictures drawn with size, alignment, crop and rotation (6g-1). Videos. Links between notes (`::note`, then `$annuel.epargne`). A key store for Windows. | tries them and says what to change |
 | 6b | Pictures' handles, crop mode and move (6g-2 to 6g-4), the field dialog (6i). A real-text PDF on Android. | tries them and says what to change |
 | 6c | **The editor helps while typing** (the owner, 11 November): when a formula or a recognised syntax is being typed in the raw editor, it shows the choices and lets one be picked. After `=` in a cell and inside `${…}`: the functions with their arguments, and the names of the columns, tables and fields of the note. After `$`: the fields and values of the note. After `::`: the directives (`var` with its modes and types, `note`, `notee`). After a fence's ` ``` `: `graph-line`, `graph-bar`, `graph-pie`, `api`, the code languages. After `:` in a text: the colours and highlights. After `[!`: the callout types. Inside `{…}`: the keys the element knows. In the app's menu style, with the arrow keys, Enter or Tab to take one, Esc to close; also on a phone, above the keyboard. | tries it and says what to change |
 | 6c (more) | **The raw editor must read better** (the owner, 11 November, with a screenshot): a graph or an api block, and maybe others, do not stand out. To build: a soft band behind a fenced block with its kind (`graph-line`, `api`, a code language) in the accent, its title, the `x:` and `y:` keys, the HTTP method, the address and the `{{key}}` each in a colour of their own; the same care for `::var`, `::note`, `Table:` lines and callouts; no stray colours (the digits inside a file's name were blue, one address was coloured and the next was not). **The two views scroll together**: moving in the editor brings the same block into view in the rendered pane, and the other way round, without fighting the hand that scrolls. **Rows and columns get a visible grip** (see « Small findings »). | tries it and says what to change |
+| C | **Containers** (`docs/design/containers.md`): the data, the explorer, Drive, the zip and the backup. | tries them and says what to change |
+| 7b | **The desktop app helps install the phone app**: Réglages > « Installer sur mon téléphone » opens a guide. Android: the desktop app carries the Android `.apk` (about 9 MB more per desktop installer); while the guide is open it serves it on the local network only, at an address with a random part, and shows a QR code; the phone scans it, downloads and installs (the guide shows Android's own screens), then the guide ends with the Google Drive sign-in on the phone. The server stops when the guide closes. A « par câble USB » way when adb is there. iPhone: not possible from a desktop app without an Apple developer account; the guide says so. `tools/release.sh` builds the `.apk` before the desktop apps. | installs the phone app from the Mac |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
@@ -85,6 +90,9 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **A cell's menu shows « Ligne » and « Colonne » side by side**, each with its own entries.
 - **The editor must help with formulas and recognised syntax**: show the choices and let one be picked while typing (batch 6c).
 - **A yes/no field shows « Oui | Non » as two small segments**, the one in use raised, as the choices of Réglages. Not a switch (out of place, too big, mute on paper) and not a box with a word (it looked like a list's box).
+- **Containers in the explorer:** a coloured level above folders that holds folders and notes; the colour on the icon and as a thin bar beside what it holds; the box icon. Design: `docs/design/containers.md`, about 22 h.
+- **Nothing existing has to be kept** (said again): the notes of today, the local database and what is on Drive are all test data. No migration, no conversion, and work is never ordered to protect them. A build that empties the local notes says so.
+- **The desktop app helps install the phone app** (batch 7b).
 - **Premium UI, as always:** what is added must look and feel as finished as the rest of the app (see « How the work is organised »).
 - **More of the pane is editable than first designed** (his four answers, in `docs/design/pane-editable.md`): a settings panel on a graph, a settings dialog on a field, a + between blocks with any block dragged to move, and formatting on the pane's selection built with the pane, not later.
 - **A video shows as a video player**, not as a bare file chip (`docs/design/video.md`). On the phone it plays inside the note. On the Mac and Windows, playing inside the note is tried first; if it does not work well, the note shows the first picture and the system's player plays it.
@@ -102,7 +110,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
   - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
   - the Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`, which says why each one is there. **A feature that needs a module missing from that file fails only when it is used: add the module there**;
   - on Windows the runtime is left uncompressed for the installer to compress, and the Mac and Linux native libraries are taken out of the jars.
-- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 22 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
+- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 24 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
   - `tools/self-test.sh` builds the shrunk Mac app and runs it (6 seconds after the build). `tools/release.sh mac` runs it first and stops when it fails.
   - On Windows the agent runs it on the installed app (`docs/WINDOWS-AGENT.md`, round 1).
   - **It found a real bug on its first run:** ProGuard's optimizer wrote code Java refuses, and no note with a graph could be shown or exported in the shrunk build. The optimizer is now off (`-dontoptimize`), shrinking stays; the installers grew by 2 MB.
@@ -257,6 +265,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
 |---|---|---|
 | 10 Nov, 22:15, batches 1 and 2 just launched | 8 % | includes the merge of the two branches |
 | 10 Nov, 23:50, batches 1 and 2 merged | 11 % | the two batches cost about 3 % of the week together, well under their share |
+| 11 Nov, 12:40, batches 5a and 6a merged, 5b building | 42 % | Fable alone: 29 %. **Too fast**: 17 % in five hours, with two batches of eight Opus agents and a long main session. From here: one batch at a time, Sonnet and Gemini for what is not risky, lighter checks (one run, 5 mutations) except on what writes notes or syncs |
 | 11 Nov, 07:45, batches 3 and 4 merged, 5a and 6a building | 25 % | Fable alone: 17 %. Batches 3 and 4, the self-test and the installers cost about 11 % of the week together |
 | 11 Nov, 04:30, batches 3 and 4 building, installers done | 14 % | Fable alone: 9 %. The owner reports that the weekly allowance was reset: 86 % of the week is left for 6 days, so batches may spend more on checks and run two at a time |
 
