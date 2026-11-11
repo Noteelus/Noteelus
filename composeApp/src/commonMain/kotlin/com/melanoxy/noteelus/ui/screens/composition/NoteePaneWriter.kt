@@ -1,0 +1,103 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.areApartWithin
+import com.melanoxy.noteelus.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.notee.isNoteeLineStart
+import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
+
+// The whole lines of the note that one item of the pane writes into: where they start, and their
+// text as the parse saw them
+internal class NoteePaneBlock(val start: Int, val text: String)
+
+// The block of the note from start to the end of the line that holds end
+internal fun noteePaneBlockOf(note: String, start: Int, end: Int): NoteePaneBlock {
+    var lineEnd = end
+    while (!isNoteeLineEnd(note, lineEnd)) lineEnd++
+    return NoteePaneBlock(start, note.substring(start, lineEnd))
+}
+
+// The one writer of the pane. It finds the block again where it was seen, as many whole lines, and
+// writes only if they are still what the parse saw and the note is not of a newer version of Notee,
+// so that nothing this app does not know is lost. owned is the range of the block the item writes
+// on its own, as a cell or the value of a field, in the block's offsets: what it holds may differ,
+// as after the item's earlier keys that the pane has not read yet, but it stays on its line. Null
+// when the whole block must be as seen. edits reads the block's current text and gives the changes,
+// in its offsets, or null to write nothing. They are written in one edit, so one step of Annuler, or
+// one burst with EditKind.FieldKeys, and the editor's cursor stays where it was. Gives the block's
+// text once written, null when nothing could be
+internal fun NoteEditorSession.writeIntoBlock(
+    bufferId: Long,
+    block: NoteePaneBlock,
+    owned: IntRange? = null,
+    kind: EditKind = EditKind.Step,
+    edits: (String) -> List<NoteeEdit>?,
+): String? {
+    // Set by the last run of the change, the one the session keeps: it can run again on a race
+    var written: String? = null
+    edit(bufferId, kind) { value ->
+        val current = currentBlockOf(value.text, block, owned)
+        val changes = current?.let(edits)?.sortedBy { it.start }
+        if (current == null || changes == null || !changes.areApartWithin(current.length)) {
+            written = null
+            value
+        } else {
+            written = current.withEdits(changes)
+            changes.asReversed().fold(value) { changed, edit ->
+                changed.replaceKeepingSelection(block.start + edit.start, block.start + edit.end, edit.text)
+            }
+        }
+    }
+    return written
+}
+
+// The block's text in this note, or null when it is not there as seen: as many lines from the same
+// start, the same apart from what it owns, and a note this app can write into
+internal fun currentBlockOf(note: String, block: NoteePaneBlock, owned: IntRange?): String? {
+    val seen = block.text
+    if (block.start > note.length || !isNoteeLineStart(note, block.start) || isNoteeOfANewerVersion(note)) return null
+    var end = block.start
+    repeat(lineEndsIn(seen) + 1) { line ->
+        if (line > 0) end += if (note.startsWith("\r\n", end)) 2 else 1
+        if (end > note.length) return null
+        while (!isNoteeLineEnd(note, end)) end++
+    }
+    val current = note.substring(block.start, end)
+    if (owned == null) return current.takeIf { it == seen }
+    val before = seen.substring(0, owned.first)
+    val after = seen.substring(owned.last + 1)
+    val isTheSame = current.length >= before.length + after.length && current.startsWith(before) && current.endsWith(after)
+    return current.takeIf { isTheSame }
+}
+
+// How many lines this text ends, \r\n, \r and \n each ending one
+private fun lineEndsIn(text: String): Int {
+    var count = 0
+    text.forEachIndexed { index, char ->
+        if (char == '\n' || (char == '\r' && text.getOrNull(index + 1) != '\n')) count++
+    }
+    return count
+}
+
+private fun String.withEdits(edits: List<NoteeEdit>) =
+    edits.asReversed().fold(this) { text, edit -> text.replaceRange(edit.start, edit.end, edit.text) }
+
+// The text with start until end replaced. The cursor and the selection of the editor stay where they
+// were in the rest of the text, and one that was inside the replaced range stays inside it
+internal fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replacement: String): TextFieldValue {
+    val newEnd = start + replacement.length
+    fun moved(offset: Int) = when {
+        offset <= start -> offset
+        offset >= end -> offset + newEnd - end
+        else -> minOf(offset, newEnd)
+    }
+    return TextFieldValue(
+        text = text.replaceRange(start, end, replacement),
+        selection = TextRange(moved(selection.start), moved(selection.end)),
+        composition = null // what the keyboard was composing has moved
+    )
+}

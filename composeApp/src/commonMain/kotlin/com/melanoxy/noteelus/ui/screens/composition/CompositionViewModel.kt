@@ -8,8 +8,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeColors
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
@@ -47,6 +45,8 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
+import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.noteeCellWrite
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
 import com.melanoxy.noteelus.notee.NoteeFormulaProblem
@@ -56,8 +56,6 @@ import com.melanoxy.noteelus.notee.NoteeShownValue
 import com.melanoxy.noteelus.notee.NoteeValueKind
 import com.melanoxy.noteelus.notee.isNamedAsASetting
 import com.melanoxy.noteelus.notee.isNoteeBoxMark
-import com.melanoxy.noteelus.notee.isNoteeLineEnd
-import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.isUnknownNoteeComponent
@@ -441,6 +439,15 @@ class CompositionViewModel(
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
         // adding a part of another kind before it, keeps it. The parts inside a container count too
         val partsOfKind = mutableMapOf<String, Int>()
+        // The rank among the tables of the one whose cell has the focus, which keeps the key it had:
+        // the one of its text, else the one of its rank, as after an undo in it
+        val pinned = pinnedTable?.takeIf { it.key.startsWith("$bufferId:table:") }
+        val pinnedRank = pinned?.let { pin ->
+            tablesOf(blocks).indexOfFirst { text.substring(it.start, it.end) == pin.text }.takeIf { it >= 0 }
+                ?: pin.key.substringAfterLast(':').toIntOrNull()
+        }
+        // A note of a newer version of Notee is read-only in the pane
+        val isTooNew = isNoteeOfANewerVersion(text)
         // The :::details sections read so far
         var sectionRank = 0
 
@@ -451,8 +458,16 @@ class CompositionViewModel(
 
             val raw = text.substring(block.start, block.end)
             val kind = kindOf(block)
-            val key = "$bufferId:$kind:${partsOfKind[kind] ?: 0}"
-            partsOfKind[kind] = (partsOfKind[kind] ?: 0) + 1
+            val rank = partsOfKind[kind] ?: 0
+            val natural = "$bufferId:$kind:$rank"
+            partsOfKind[kind] = rank + 1
+            // Another table that comes to the rank of the pinned one takes a key of its own
+            val key = when {
+                pinned == null || kind != "table" -> natural
+                rank == pinnedRank -> pinned.key
+                natural == pinned.key -> "$natural~"
+                else -> natural
+            }
 
             // A paragraph with lines of embeds gives the text around them and the attachments
             if (block is NoteeBlock.Paragraph) {
@@ -489,7 +504,7 @@ class CompositionViewModel(
                     } ?: CompositionItem.Quote(key = key, quote = styled(block.text))
 
                     is NoteeBlock.Directive -> directiveItemOf(
-                        bufferId = bufferId, key = key, directive = block, raw = raw,
+                        bufferId = bufferId, key = key, directive = block, raw = raw, block = noteePaneBlockOf(text, block.start, block.end),
                         isOnTheFirstLine = block.start == noteeFirstLineStart(text), shown = shown, styled = ::styled
                     )
 
@@ -533,16 +548,14 @@ class CompositionViewModel(
                     is NoteeBlock.ItemList -> CompositionItem.ItemList(
                         key = key, uiState = NoteeListUiState(
                             items = block.items.map { item ->
-                                val line = text.substring(item.start, item.end)
+                                val lines = noteePaneBlockOf(text, item.start, item.end)
                                 NoteeListItemUiState(
                                     level = item.level,
                                     number = item.number,
                                     isChecked = item.isChecked.takeIf { item.box != null },
                                     text = styled(item.text),
                                     onCheckedChange = { isChecked ->
-                                        item.box?.let { box ->
-                                            replaceTaskBoxInCurrentNote(bufferId, item.start, line, box, isChecked)
-                                        }
+                                        item.box?.let { box -> writeTaskBox(bufferId, lines, box - item.start, isChecked) }
                                     }
                                 )
                             }
@@ -551,7 +564,17 @@ class CompositionViewModel(
 
                     is NoteeBlock.Paragraph -> CompositionItem.Text(key = key, text = styled(raw))
 
-                    is NoteeBlock.Table -> CompositionItem.Table(key = key, uiState = tableUiStateOf(block, shown, ::styled))
+                    is NoteeBlock.Table -> {
+                        val lines = noteePaneBlockOf(text, block.start, block.end)
+                        CompositionItem.Table(
+                            key = key, uiState = tableUiStateOf(block, shown, ::styled).copy(
+                                onCellChange = if (isTooNew) null else { row, column, typed -> writeCell(bufferId, key, lines, block, row, column, typed) },
+                                onUndo = { noteEditorSession.undo(bufferId) },
+                                onRedo = { noteEditorSession.redo(bufferId) },
+                                onFocusChange = { hasFocus -> onTableFocusChange(key, lines, hasFocus) },
+                            )
+                        )
+                    }
 
                     is NoteeBlock.Blank -> CompositionItem.Text(key = key, text = AnnotatedString(raw))
 
@@ -706,6 +729,7 @@ class CompositionViewModel(
                     .takeIf { names[column] == null && headers[column].isNotBlank() }
             },
             columns = table.columns.mapIndexed { column, it -> NoteeTableColumnUiState(header = styled(headers[column]), alignment = it.alignment) },
+            sources = table.rows.map { row -> row.cells.map { it.text } },
             rows = table.rows.mapIndexed { row, cells ->
                 cells.cells.mapIndexed { column, cell ->
                     when {
@@ -737,11 +761,11 @@ class CompositionViewModel(
     // note is written for, and any other name one of a newer version, shown as typed. A directive
     // Notee 1 writes inside a line says so
     private fun directiveItemOf(
-        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, isOnTheFirstLine: Boolean,
+        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock, isOnTheFirstLine: Boolean,
         shown: NoteeShownValues, styled: (String) -> AnnotatedString,
     ): CompositionItem? =
         when (val name = directive.name.substringBefore('-')) {
-            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw, shown = shown, styled = styled)
+            "var" -> fieldItemOf(bufferId = bufferId, key = key, directive = directive, raw = raw, block = block, shown = shown, styled = styled)
             "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
@@ -776,7 +800,8 @@ class CompositionViewModel(
     // A field writes what is typed in it into its ::var line. A line that holds no field is a card
     // that says why, and a hidden field shows nothing
     private fun fieldItemOf(
-        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues, styled: (String) -> AnnotatedString,
+        bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString,
     ): CompositionItem? {
         val field = when (val reading = readNoteeField(directive)) {
             is NoteeFieldCard -> return CompositionItem.Error(
@@ -785,16 +810,14 @@ class CompositionViewModel(
             is NoteeField -> reading
         }
         if (field.mode == "hide") return null
+        // Where its value is in its line: the field writes it on its own
+        val valueRange = (field.value.start - directive.start) until (field.value.end - directive.start)
 
-        // What the field finds again in the note before it writes
-        val lineWithoutValue = raw.withoutValueOf(field, directive.start)
         return CompositionItem.Variable(
             key = key, uiState = NoteeVariableUiState(
                 editType = field.mode,
                 inputType = field.type,
-                onValueChange = { typed ->
-                    replaceVariableValueInCurrentNote(bufferId, directive.start, lineWithoutValue, typed)
-                },
+                onValueChange = { typed -> writeVariableValue(bufferId, block, valueRange, typed) },
                 accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
                 label = styled(field.label),
@@ -820,45 +843,46 @@ class CompositionViewModel(
         )
     }
 
-    // A field can outlive the parse it came from: it writes only into the ::var line that starts
-    // where its own did in the current text, and only if that line is still the same apart from its
-    // value. Only the value changes, as typed: the rest of the line and of the note stays as it is
-    private fun replaceVariableValueInCurrentNote(bufferId: Long, lineStart: Int, lineWithoutValue: String, typed: String) {
-
-        noteEditorSession.edit(bufferId, EditKind.FieldKeys) { textFieldValue ->
-
-            val text = textFieldValue.text
-            if (isNoteeOfANewerVersion(text)) return@edit textFieldValue
-            // Read again: an earlier write may have made the value longer or shorter
-            val directive = noteeDirectiveAt(text, lineStart) ?: return@edit textFieldValue
-            val field = readNoteeField(directive) as? NoteeField ?: return@edit textFieldValue
-            val line = text.substring(directive.start, directive.end)
-            if (line.withoutValueOf(field, lineStart) != lineWithoutValue) return@edit textFieldValue
-
-            val value = noteeFieldValueOf(line, typed) ?: return@edit textFieldValue
-            textFieldValue.replaceKeepingSelection(field.value.start, field.value.end, value)
+    // A field writes only its value, as typed: the rest of its line and of the note stays as it is.
+    // owned is where its value is in its line
+    private fun writeVariableValue(bufferId: Long, block: NoteePaneBlock, owned: IntRange, typed: String) {
+        noteEditorSession.writeIntoBlock(bufferId, block, owned, EditKind.FieldKeys) { line ->
+            val directive = noteeDirectiveAt(line, 0) ?: return@writeIntoBlock null
+            val field = readNoteeField(directive) as? NoteeField ?: return@writeIntoBlock null
+            val value = noteeFieldValueOf(line.substring(directive.start, directive.end), typed) ?: return@writeIntoBlock null
+            listOf(NoteeEdit(field.value.start, field.value.end, value))
         }
     }
 
-    // A box can outlive the parse it came from, as a field can: it writes only if its line is
-    // still there in the current text, the same apart from what is between its [ ]. Neither writes
-    // into a note of a newer version of Notee, so that nothing this app does not know is lost
-    private fun replaceTaskBoxInCurrentNote(bufferId: Long, lineStart: Int, line: String, box: Int, isChecked: Boolean) {
+    // A box writes only what is between its [ ], box being where it is in its item's lines
+    private fun writeTaskBox(bufferId: Long, block: NoteePaneBlock, box: Int, isChecked: Boolean) {
+        noteEditorSession.writeIntoBlock(bufferId, block, box..box) { lines ->
+            if (lines.getOrNull(box)?.isNoteeBoxMark() != true) null else listOf(NoteeEdit(box, box + 1, if (isChecked) "x" else " "))
+        }
+    }
 
-        noteEditorSession.edit(bufferId) { textFieldValue ->
+    // A cell writes only its own range, and gives the text it then holds, or null when it wrote
+    // nothing. The table whose cell has the focus follows what it writes, so that it keeps its key
+    private fun writeCell(bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, typed: String): String? {
+        val cell = table.rows.getOrNull(row)?.cells?.getOrNull(column) ?: return null
+        var text: String? = null
+        val written = noteEditorSession.writeIntoBlock(bufferId, block, (cell.start - block.start) until (cell.end - block.start), EditKind.FieldKeys) { lines ->
+            noteeCellWrite(lines, row, column, typed)?.also { text = it.text }?.edits
+        } ?: return null
+        if (pinnedTable?.key == key) pinnedTable = PinnedTable(key, written)
+        return text
+    }
 
-            val text = textFieldValue.text
-            val lineEnd = lineStart + line.length
-            val isTheSameLine = !isNoteeOfANewerVersion(text) && lineEnd <= text.length &&
-                isNoteeLineStart(text, lineStart) && isNoteeLineEnd(text, lineEnd) &&
-                text[box].isNoteeBoxMark() &&
-                text.substring(lineStart, lineEnd).withEmptyBox(box - lineStart) == line.withEmptyBox(box - lineStart)
+    // While a cell of a table has the focus, that table keeps its key whatever is written above it,
+    // so that the pane keeps its item, its focus and its cursor
+    @Volatile
+    private var pinnedTable: PinnedTable? = null
 
-            if (isTheSameLine) {
-                textFieldValue.replaceKeepingSelection(box, box + 1, if (isChecked) "x" else " ")
-            } else {
-                textFieldValue
-            }
+    private fun onTableFocusChange(key: String, block: NoteePaneBlock, hasFocus: Boolean) {
+        if (hasFocus) {
+            if (pinnedTable?.key != key) pinnedTable = PinnedTable(key, block.text)
+        } else if (pinnedTable?.key == key) {
+            pinnedTable = null
         }
     }
 
@@ -1007,26 +1031,14 @@ private fun chipTextOf(kind: NoteeGraphChipKind): StringResource = when (kind) {
 // Kotlin is no language of its own in prettify: its words are in the one it uses by default
 private val prettifyNameOf = mapOf("kotlin" to "default-code", "kt" to "default-code", "kts" to "default-code")
 
-// The text with start until end replaced. The cursor and the selection of the editor stay where they
-// were in the rest of the text, and one that was inside the replaced range stays inside it
-private fun TextFieldValue.replaceKeepingSelection(start: Int, end: Int, replacement: String): TextFieldValue {
-    val newEnd = start + replacement.length
-    fun moved(offset: Int) = when {
-        offset <= start -> offset
-        offset >= end -> offset + newEnd - end
-        else -> minOf(offset, newEnd)
+// The tables of these parts, those inside a container too, in the order their keys count them
+private fun tablesOf(blocks: List<NoteeBlock>): List<NoteeBlock.Table> = blocks.flatMap { block ->
+    when (block) {
+        is NoteeBlock.Table -> listOf(block)
+        is NoteeBlock.Container -> tablesOf(block.blocks)
+        else -> emptyList()
     }
-    return TextFieldValue(
-        text = text.replaceRange(start, end, replacement),
-        selection = TextRange(moved(selection.start), moved(selection.end)),
-        composition = null // what the keyboard was composing has moved
-    )
 }
 
-// The line with a space between the [ ] of its box, so that two lines are compared apart from it
-private fun String.withEmptyBox(box: Int) = replaceRange(box, box + 1, " ")
-
-// The ::var line of a field without its value, so that two lines are compared apart from it. lineStart
-// is where the line is in the note
-private fun String.withoutValueOf(field: NoteeField, lineStart: Int) =
-    removeRange(field.value.start - lineStart, field.value.end - lineStart)
+// The table a cell of which has the focus: its key, and its text as last seen or written
+private class PinnedTable(val key: String, val text: String)
