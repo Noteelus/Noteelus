@@ -40,11 +40,17 @@ class DesktopNoteeKeyStoreTest {
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Mac OS X", false, "com.melanoxy.noteelus.drive") as MacKeychainNoteeKeyStore).service)
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Linux", true, "com.melanoxy.noteelus.drive") as SecretToolNoteeKeyStore).service)
         assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Mac OS X", hasSecretTool = false) as MacKeychainNoteeKeyStore).service)
+        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Windows 11", false, "com.melanoxy.noteelus.drive") as WindowsNoteeKeyStore).service)
+        assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Windows 11", hasSecretTool = false) as WindowsNoteeKeyStore).service)
     }
 
     @Test
-    fun windowsAndTheOthersKeepNoKey() {
-        assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("Windows 11", hasSecretTool = true))
+    fun windowsKeepsItsKeysWithItsDataProtection() {
+        assertIs<WindowsNoteeKeyStore>(desktopNoteeKeyStore("Windows 11", hasSecretTool = false))
+    }
+
+    @Test
+    fun theOthersKeepNoKey() {
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("FreeBSD", hasSecretTool = true))
     }
 

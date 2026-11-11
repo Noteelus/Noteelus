@@ -50,8 +50,8 @@ private const val EARLY_MILLIS = 60_000L
 
 // The sign-in of the Mac and of Windows: Google's installed-app flow, the consent page in the
 // system's browser, back to a loopback address with PKCE. The refresh token is kept in the
-// device's key store, never in a file. Where the device has none (Windows for now) it is kept in
-// memory only, and the owner signs in again at each launch. Without the client's secret, which the
+// device's key store, never readable in a file. Where the device has none it is kept in memory
+// only, and the owner signs in again at each launch. Without the client's secret, which the
 // build gives, Drive is not set up. No token, no code and no secret goes in a message or a log
 class DesktopDriveAuth(
     private val clientId: String,
