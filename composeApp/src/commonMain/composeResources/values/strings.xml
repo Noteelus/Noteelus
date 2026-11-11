@@ -408,7 +408,7 @@
     <string name="composition_table_row_duplicate">Duplicate</string>
     <string name="composition_table_row_move_up">Move up</string>
     <string name="composition_table_row_move_down">Move down</string>
-    <string name="composition_table_row_delete">Delete</string>
+    <string name="composition_table_row_delete">Delete row</string>
     <string name="composition_table_column_insert_left">Insert column left</string>
     <string name="composition_table_column_insert_right">Insert column right</string>
     <string name="composition_table_column_move_left">Move left</string>
@@ -417,7 +417,10 @@
     <string name="composition_table_align_left">Left</string>
     <string name="composition_table_align_center">Centre</string>
     <string name="composition_table_align_right">Right</string>
-    <string name="composition_table_column_delete">Delete</string>
+    <string name="composition_table_column_delete">Delete column</string>
+    <string name="composition_table_column">Column</string>
+    <string name="composition_field_yes">Yes</string>
+    <string name="composition_field_no">No</string>
     <string name="composition_table_add_row">row</string>
     <string name="composition_table_fill_down">Fill down</string>
     <string name="composition_table_clear">Clear</string>

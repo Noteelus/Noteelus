@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -281,9 +286,14 @@ fun NoteeTable(
         return true
     }
 
+    // « + ligne » only shows while the pointer is on the table or one of its cells has the focus
+    val hoverSource = remember { MutableInteractionSource() }
+    val isHovered by hoverSource.collectIsHoveredAsState()
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .hoverable(hoverSource)
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .onPreviewKeyEvent(::onSelectionKey)
     ) {
@@ -428,7 +438,7 @@ fun NoteeTable(
         }
 
         if (isInPane) {
-            NoteeTableAddRow(onClick = { onAction(NoteeTableAction.AddRow) })
+            NoteeTableAddRow(isShown = isHovered || editing != null, onClick = { onAction(NoteeTableAction.AddRow) })
         }
 
     }
@@ -500,7 +510,7 @@ private fun NoteeTableCells(
                         source = uiState.sources.getOrNull(row)?.getOrNull(index), editing = editing, isInPane = isInPane,
                         menuKey = "${uiState.menuKey} row $row cell $index",
                         entries = {
-                            val rowEntries = tableRowMenuEntries(row, rowCount, onAction)
+                            val rowEntries = tableRowMenuEntries(row, rowCount, index, columnCount, onAction)
                             if (isSelected && selectedEntries != null) selectedEntries + NoteeMenuEntry.Divider + rowEntries else rowEntries
                         },
                         outer = if (index == 0) rowEnd else Modifier,
@@ -557,12 +567,24 @@ private fun TableGridCell(
 ) {
     val here = row to column
     val onCellChange = uiState.onCellChange
+    // The grid is cut to rounded corners: the ring of a cell in a corner follows that corner, or the
+    // cut would take a piece of it
+    val isTop = row == NOTEE_HEADER_ROW
+    val isBottom = row == uiState.rows.lastIndex
+    val isStart = column == 0
+    val isEnd = column == uiState.columns.lastIndex
+    val ringShape = RoundedCornerShape(
+        topStart = if (isTop && isStart) CornerShapeInSize else 0.dp,
+        topEnd = if (isTop && isEnd) CornerShapeInSize else 0.dp,
+        bottomStart = if (isBottom && isStart) CornerShapeInSize else 0.dp,
+        bottomEnd = if (isBottom && isEnd) CornerShapeInSize else 0.dp,
+    )
     val canEdit = source != null && onCellChange != null
 
     @Composable
     fun cell(modifier: Modifier) = NoteeTableCell(
         modifier = modifier.then(if (canEdit) Modifier.pointerInput(here) { detectTapGestures { onSelectCell(here) } } else Modifier),
-        text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader,
+        text = text, alignment = uiState.columns[column].alignment, isHeader = isHeader, ringShape = ringShape,
         field = if (!canEdit || editing != here) null else { style, onRefusedChange ->
             val ownTextMenus = remember { PaneTextMenus() }
             CompositionLocalProvider(LocalPaneTextMenus provides if (hasTextMenu) LocalPaneTextMenus.current else ownTextMenus) {
@@ -592,6 +614,7 @@ private fun NoteeTableCell(
     text: AnnotatedString,
     alignment: NoteeTableAlignment,
     isHeader: Boolean,
+    ringShape: Shape = RectangleShape,
     field: (@Composable (style: TextStyle, onRefusedChange: (Boolean) -> Unit) -> Unit)? = null,
 ) {
     val (boxAlignment, textAlign) = when (alignment) {
@@ -614,7 +637,7 @@ private fun NoteeTableCell(
             .then(if (isHeader) Modifier.background(Notee.colors.insetBg) else Modifier)
             .then(if (field != null && isRefused) Modifier.background(Notee.colors.error.copy(alpha = 0.12f)) else Modifier)
             .border(0.5.dp, Notee.colors.borderSoft)
-            .then(if (ring != null) Modifier.border(DefaultBorderSize, ring) else Modifier)
+            .then(if (ring != null) Modifier.border(DefaultBorderSize, ring, ringShape) else Modifier)
             .padding(horizontal = MediumPadding, vertical = MediumPadding / 2),
         contentAlignment = boxAlignment
     ) {

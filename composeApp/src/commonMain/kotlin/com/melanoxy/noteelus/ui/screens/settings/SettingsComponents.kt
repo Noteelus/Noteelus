@@ -139,16 +139,19 @@ fun SettingsSwitch(checked: Boolean) {
     }
 }
 
-// A few named choices side by side, the one in use raised; each may carry a colour dot
+// A few named choices side by side, the one in use raised; each may carry a colour dot. They share
+// the whole width, as in Réglages, or with fillsWidth = false each takes the width of its word, as
+// the yes/no field of a note does
 @Composable
 fun SettingsSegmented(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     dots: List<Color>? = null,
+    fillsWidth: Boolean = true,
 ) {
     Row(
-        Modifier.fillMaxWidth()
+        (if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
             .clip(RoundedCornerShape(8.dp))
             .background(Notee.colors.insetBg)
             .padding(2.dp),
@@ -157,14 +160,14 @@ fun SettingsSegmented(
         options.forEachIndexed { index, option ->
             val isLit = index == selectedIndex
             Row(
-                Modifier.weight(1f)
+                (if (fillsWidth) Modifier.weight(1f) else Modifier)
                     .then(if (isLit) Modifier.shadow(0.5.dp, RoundedCornerShape(6.dp)) else Modifier)
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (isLit) Notee.colors.selectedBg else Color.Transparent)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .semantics { selected = isLit }
                     .clickable(role = Role.Button) { onSelect(index) }
-                    .padding(vertical = 5.dp, horizontal = 4.dp),
+                    .padding(vertical = 5.dp, horizontal = if (fillsWidth) 4.dp else 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

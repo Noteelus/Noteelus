@@ -5,7 +5,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
@@ -14,6 +13,9 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.toolbar_undo
 import org.jetbrains.compose.resources.StringResource
 import kotlin.test.AfterTest
+import noteelus.composeapp.generated.resources.composition_field_yes
+import noteelus.composeapp.generated.resources.composition_field_no
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -55,54 +57,68 @@ class NoteeVariableFieldTest {
 
     private fun clickUndo() = app.ui { toolbarButton(Res.string.toolbar_undo).action!!() }
 
-    @Test
-    fun yesNoFieldShowsSwitchAndClickingTogglesValueAndUpdatesEditorAndDatabase() = runBlocking {
-        val noteId = openNote("::var[Fait]{fait=false}")
-        app.waitUntil("the switch is rendered off") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
+    private val yes = runBlocking { getString(Res.string.composition_field_yes) }
+    private val no = runBlocking { getString(Res.string.composition_field_no) }
+
+    // Which of the two words of a yes/no field is raised: the one in use is drawn in the text's
+    // colour and the other is muted, so the darker one is the choice
+    private fun raisedWord(): String? {
+        val words = scene.texts.filter { it.first == yes || it.first == no }
+        if (words.size != 2) return null
+        fun darkness(bounds: androidx.compose.ui.geometry.Rect): Float {
+            var darkest = 1f
+            for (x in bounds.left.toInt()..bounds.right.toInt()) for (y in bounds.top.toInt()..bounds.bottom.toInt()) {
+                val c = scene.colorAt(x, y)
+                darkest = minOf(darkest, (c.red + c.green + c.blue) / 3f)
+            }
+            return darkest
         }
+        return words.minBy { darkness(it.second) }.first
+    }
 
-        val toggle = scene.toggles.single()
-        scene.clickAt(toggle.second.x, toggle.second.y)
-
-        app.waitForEditorText("::var[Fait]{fait=true}")
-        app.waitForDatabaseText(noteId, "::var[Fait]{fait=true}")
-        app.waitUntil("the switch is rendered on") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.On
-        }
-
-        val onToggle = scene.toggles.single()
-        scene.clickAt(onToggle.second.x, onToggle.second.y)
-
-        app.waitForEditorText("::var[Fait]{fait=false}")
-        app.waitForDatabaseText(noteId, "::var[Fait]{fait=false}")
-        app.waitUntil("the switch is rendered off again") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
-        }
+    private suspend fun clickWord(word: String) {
+        val bounds = scene.texts.first { it.first == word }.second
+        scene.clickAt(bounds.center.x, bounds.center.y)
     }
 
     @Test
-    fun yesNoFieldWithTrueInAnyCaseShowsSwitchOn() = runBlocking {
+    fun yesNoFieldShowsOuiAndNonAndAClickOnOneWritesItInTheEditorAndTheDatabase() = runBlocking {
+        val noteId = openNote("::var[Fait]{fait=false}")
+        app.waitUntil("Non is raised") { raisedWord() == no }
+
+        clickWord(yes)
+        app.waitForEditorText("::var[Fait]{fait=true}")
+        app.waitForDatabaseText(noteId, "::var[Fait]{fait=true}")
+        app.waitUntil("Oui is raised") { raisedWord() == yes }
+
+        // A click on the word already in use changes nothing
+        clickWord(yes)
+        app.settle()
+        assertEquals("::var[Fait]{fait=true}", app.editorText)
+
+        clickWord(no)
+        app.waitForEditorText("::var[Fait]{fait=false}")
+        app.waitForDatabaseText(noteId, "::var[Fait]{fait=false}")
+        app.waitUntil("Non is raised again") { raisedWord() == no }
+    }
+
+    @Test
+    fun yesNoFieldWithTrueInAnyCaseShowsOuiRaised() = runBlocking {
         openNote("::var[Fait]{fait=True}")
-        app.waitUntil("the switch is rendered on") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.On
-        }
+        app.waitUntil("Oui is raised") { raisedWord() == yes }
     }
 
     @Test
     fun readOnlyYesNoFieldCannotBeToggledAndWritesNothing() = runBlocking {
         val noteId = openNote("::var-ro[Fait]{fait=false}")
-        app.waitUntil("the read-only switch is rendered off") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
-        }
+        app.waitUntil("Non is raised") { raisedWord() == no }
 
-        val toggle = scene.toggles.single()
-        scene.clickAt(toggle.second.x, toggle.second.y)
+        clickWord(yes)
         app.settle()
 
         assertEquals("::var-ro[Fait]{fait=false}", app.editorText)
         assertEquals("::var-ro[Fait]{fait=false}", app.databaseText(noteId))
-        assertEquals(ToggleableState.Off, scene.toggles.single().first)
+        assertEquals(no, raisedWord())
     }
 
     @Test
@@ -132,15 +148,11 @@ class NoteeVariableFieldTest {
     }
 
     @Test
-    fun switchToggleCanBeUndone() = runBlocking {
+    fun aChoiceOfOuiCanBeUndone() = runBlocking {
         val noteId = openNote("::var[Fait]{fait=false}")
-        app.waitUntil("the switch is rendered off") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
-        }
+        app.waitUntil("Non is raised") { raisedWord() == no }
 
-        val toggle = scene.toggles.single()
-        scene.clickAt(toggle.second.x, toggle.second.y)
-
+        clickWord(yes)
         app.waitForEditorText("::var[Fait]{fait=true}")
         app.waitForDatabaseText(noteId, "::var[Fait]{fait=true}")
 
@@ -148,20 +160,15 @@ class NoteeVariableFieldTest {
 
         app.waitForEditorText("::var[Fait]{fait=false}")
         app.waitForDatabaseText(noteId, "::var[Fait]{fait=false}")
-        app.waitUntil("the switch is rendered off after undo") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
-        }
+        app.waitUntil("Non is raised after undo") { raisedWord() == no }
     }
 
     @Test
-    fun switchDoesNotTakeKeyboardFocus() = runBlocking {
+    fun theYesNoChoiceDoesNotTakeKeyboardFocus() = runBlocking {
         openNote("::var[Fait]{fait=false}")
-        app.waitUntil("the switch is rendered off") {
-            scene.toggles.singleOrNull()?.first == ToggleableState.Off
-        }
+        app.waitUntil("Non is raised") { raisedWord() == no }
 
-        val toggle = scene.toggles.single()
-        scene.clickAt(toggle.second.x, toggle.second.y)
+        clickWord(yes)
 
         assertNull(scene.focusedBounds)
         assertNull(scene.focusedFieldSelection)
