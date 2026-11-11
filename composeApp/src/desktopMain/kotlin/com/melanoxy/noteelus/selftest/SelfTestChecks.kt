@@ -10,6 +10,8 @@ import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
@@ -130,9 +132,19 @@ private fun javaRuntime(): String {
 private suspend fun SelfTestApp.dataFolderAndDatabase(): String {
     val database = databaseFile()
     check(database.canonicalFile.startsWith(dataFolder.canonicalFile)) { "the database would be $database, outside of $dataFolder" }
+    val text = "Une note, été comme hiver"
+    // First, so that the note left open is the one of « Base », as before the containers
+    val containerId = noteRepository.createContainer("Boîte", ContainerColor.Green)
+    val inBox = noteRepository.createFolder(FolderEntity(name = "Dans la boîte", containerId = containerId))
+    check(noteRepository.importNotes(NotePlace.Container(containerId), listOf("Note de la boîte" to text))) { "the container took no note" }
+    val box = noteRepository.getNotesTreeFlow().first().containers.singleOrNull { it.container.id == containerId }
+    check(
+        box?.container?.name == "Boîte" && box.container.color == ContainerColor.Green &&
+            box.folders.map { it.folder.id } == listOf(inBox) && box.notes.map { it.title to it.content } == listOf("Note de la boîte" to text)
+    ) { "the container read back is $box" }
+
     val folderId = noteRepository.createFolder(FolderEntity(name = "Base"))
     check(noteRepository.getFolderById(folderId).first()?.name == "Base") { "the folder was not read back" }
-    val text = "Une note, été comme hiver"
     check(noteRepository.importNotes(folderId, listOf("Note de la base" to text))) { "the folder took no note" }
     val note = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first().singleOrNull()
     check(note?.title == "Note de la base" && note.content == text) { "the note read back is $note" }
@@ -143,7 +155,7 @@ private suspend fun SelfTestApp.dataFolderAndDatabase(): String {
     check(noteRepository.restoreNote(note.id)) { "the note was not restored" }
     check(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.id } == listOf(note.id)) { "the restored note is not back in its folder" }
     check(database.isFile) { "$database was never written" }
-    return "${database.name}: a folder, a note, the Corbeille and back"
+    return "${database.name}: a container with a folder and a note, a folder, a note, the Corbeille and back"
 }
 
 // The reference note, typed in at once through the session the editor writes through, saved, then

@@ -10,10 +10,6 @@ import com.melanoxy.noteelus.data.drive.DriveSyncService
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import com.melanoxy.noteelus.data.local.database.MIGRATION_2_3
-import com.melanoxy.noteelus.data.local.database.MIGRATION_3_4
-import com.melanoxy.noteelus.data.local.database.MIGRATION_4_5
-import com.melanoxy.noteelus.data.local.database.MIGRATION_5_6
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
@@ -60,14 +56,9 @@ val appModules = module {
 fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
     return setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Version 1 only ever held throwaway development data, so it may be wiped. It has no
-        // migration and Room would refuse to open it otherwise. From version 2 on, a missing
-        // migration must crash rather than lose notes.
-        .fallbackToDestructiveMigrationFrom(
-            dropAllTables = true,
-            1
-        )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        // Every file of an older version held test data only (the owner, 11 November 2026): it
+        // starts empty rather than being migrated. One from a newer app is refused, never wiped
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6)
         .build()
 }
 
@@ -82,6 +73,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().documentFileDao() }
     single { get<NoteeDatabase>().trashDao() }
     single { get<NoteeDatabase>().driveDao() }
+    single { get<NoteeDatabase>().containerDao() }
 }
 
 val viewModelModule = module {
@@ -102,7 +94,7 @@ val repositoryModule = module {
     single { AppearanceState() }
     single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), appearanceState = get()) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get()) }
     // DriveAuth and DriveClient come from the platform's module
     single<DriveSync> { DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get()) }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }

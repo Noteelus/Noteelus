@@ -2,10 +2,13 @@ package com.melanoxy.noteelus.data.local.domain.entities.folder
 
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
+import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.ColumnTypeConverters
 import com.melanoxy.noteelus.data.local.database.converters.InstantConverter
+import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_ID_ALIAS_FK
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -13,9 +16,18 @@ import kotlin.uuid.Uuid
 const val FOLDER_TABLE_NAME = "folder"
 const val FOLDER_ID_ALIAS_FK = "folderId"
 
-// The defaults are those the migration to version 3 gives the rows it finds
+// At the root, or in one container. Rows are only ever soft deleted while they hold a note, so the
+// CASCADE never takes a note that is still wanted
 @Entity(tableName =  FOLDER_TABLE_NAME,
-    indices = [Index(value = ["uuid"], unique = true)],
+    foreignKeys = [
+        ForeignKey(
+            entity = ContainerEntity::class,
+            parentColumns = ["id"],
+            childColumns = [CONTAINER_ID_ALIAS_FK],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["uuid"], unique = true), Index(value = [CONTAINER_ID_ALIAS_FK])],
 )
 @ColumnTypeConverters(
     InstantConverter::class
@@ -30,5 +42,6 @@ data class FolderEntity(
     @ColumnInfo(defaultValue = "0")
     val creationInstant: Instant = Clock.System.now(), // what the Date sort reads
     @ColumnInfo(defaultValue = "0")
-    val position: Int = 0, // the manual order among the folders, on this device only
+    val position: Int = 0, // the manual order among the folders of its level, on this device only
+    val containerId: Long? = null, // null at the root
 )

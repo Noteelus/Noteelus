@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import java.util.zip.ZipInputStream
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepositoryImp
@@ -30,7 +32,7 @@ class AutoBackupTest {
     private val database = inMemoryNoteeDatabase()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preferences = UserPreferencesRepositoryImp(database.userPreferencesDao())
-    private val notes = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), applicationScope)
+    private val notes = NoteRepositoryImp(database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope)
     private val noon = Instant.parse("2026-11-05T12:00:00Z")
 
     @AfterTest
@@ -92,6 +94,23 @@ class AutoBackupTest {
         assertEquals("Noteelus-auto-2026-10-04.zip", backups.first(), "the three oldest went")
         assertTrue(folder.files.containsKey("mes notes.txt") && folder.files.containsKey("Noteelus-perso.zip"), "the user's files stay")
         assertEquals(9, folder.files.keys.count { it.startsWith("Noteelus-2026-09-") }, "the exports stay, all nine")
+    }
+
+    @Test
+    fun aBackupKeepsTheContainersWithTheirFoldersAndOwnNotes() = runBlocking {
+        val folder = InMemoryBackupFolder()
+        val box = database.containerDao().insertLast(ContainerEntity(name = "Boîte"))
+        val plans = database.folderDao().insertLast(FolderEntity(name = "Plans", containerId = box))
+        database.noteDao().insertLast(NoteEntity(folderId = plans, title = "Plan", content = "1"))
+        database.noteDao().insertLast(NoteEntity(folderId = null, containerId = box, title = "À part", content = "2"))
+        aNote()
+        preferences.setAutoBackup(true, "/backups")
+
+        assertTrue(backup(folder, noon))
+
+        val zip = folder.files.getValue(folder.writes.single())
+        val names = ZipInputStream(zip.inputStream()).use { input -> generateSequence { input.nextEntry?.name }.toList() }
+        assertEquals(listOf("Boîte/Plans/Plan.md", "Boîte/À part.md", "Dossier/Note.md"), names)
     }
 
     @Test

@@ -8,17 +8,23 @@ import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import com.melanoxy.noteelus.ui.theme.AppearanceState
 import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.data.local.domain.model.notesTreeOf
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
-import com.melanoxy.noteelus.data.services.zipEntriesOfAllFolders
+import com.melanoxy.noteelus.data.services.zipEntriesOfTree
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -29,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
@@ -39,10 +46,50 @@ class NoteRepositoryImp(
     private val noteDao: NoteDao,
     private val explorerOrderDao: ExplorerOrderDao,
     private val trashDao: TrashDao,
+    private val containerDao: ContainerDao,
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
     private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
 ) : NoteRepository {
+
+
+    // ---- CONTAINER ----
+
+    override suspend fun createContainer(name: String, color: ContainerColor): Long {
+        return containerDao.insertLast(ContainerEntity(name = name, color = color))
+    }
+
+    override suspend fun renameContainer(containerId: Long, name: String) {
+        containerDao.rename(containerId, name, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun setContainerColor(containerId: Long, color: ContainerColor) {
+        containerDao.setColor(containerId, color, Clock.System.now().toEpochMilliseconds())
+    }
+
+    override suspend fun deleteContainer(containerId: Long) {
+        noteEditorSession.deleteContainer(containerId)
+    }
+
+    override fun getAllContainersFlow(): Flow<List<ContainerEntity>> = containerDao.getAllContainersFlow()
+
+    override fun getContainerById(containerId: Long): Flow<ContainerEntity?> = containerDao.getContainerById(containerId)
+
+    override fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> =
+        noteDao.getNotesDirectlyInContainerFlow(containerId)
+
+    override fun getContainerNoteCountFlow(containerId: Long): Flow<Int> = containerDao.liveNoteCountFlow(containerId)
+
+
+    // ---- TREE ----
+
+    // Four queries for the whole tree, each sent again by Room when its table changes
+    override fun getNotesTreeFlow(): Flow<NotesTree> = combine(
+        containerDao.getAllContainersFlow(),
+        folderDao.getAllFoldersFlow(),
+        containerDao.liveNotesFlow(),
+        explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
+    ) { containers, folders, notes, sortMode -> notesTreeOf(containers, folders, notes, sortMode) }
 
 
     // ---- FOLDER ----
@@ -72,6 +119,10 @@ class NoteRepositoryImp(
 
     // ---- ORDER ----
 
+    override suspend fun moveContainer(containerId: Long, direction: MoveDirection): Boolean {
+        return explorerOrderDao.moveContainer(containerId, direction)
+    }
+
     override suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean {
         return explorerOrderDao.moveFolder(folderId, direction)
     }
@@ -83,23 +134,34 @@ class NoteRepositoryImp(
 
     // ---- COLLER ----
 
-    override suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
+    override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String): PasteOutcome {
         return noteEditorSession.afterSavingTheOpenNote {
             if (isCut) {
-                explorerOrderDao.moveNoteTo(noteId, folderId, Clock.System.now()).also {
-                    if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, folderId)
+                explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now()).also {
+                    if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, target)
                 }
             } else {
-                explorerOrderDao.copyNote(noteId, folderId, copySuffix, Clock.System.now())
+                explorerOrderDao.copyNote(noteId, target, copySuffix, Clock.System.now())
             }
         }
     }
 
-    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
+    // A folder moved keeps the open note open: the note still names the same folder
+    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?): PasteOutcome {
+        return noteEditorSession.afterSavingTheOpenNote {
+            if (isCut) {
+                explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now())
+            } else {
+                explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now())
+            }
+        }
+    }
+
+    override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
         return noteEditorSession.afterSavingTheOpenNote {
             when {
-                isCut -> if (explorerOrderDao.liveFolder(folderId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
-                else -> explorerOrderDao.copyFolder(folderId, copySuffix, Clock.System.now())
+                isCut -> if (explorerOrderDao.liveContainer(containerId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
+                else -> explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now())
             }
         }
     }
@@ -162,10 +224,18 @@ class NoteRepositoryImp(
         return noteEditorSession.createNewNote(selectedFolderId)
     }
 
+    override suspend fun createNewNote(place: NotePlace): Long {
+        return noteEditorSession.createNewNote(place)
+    }
+
     // Title to text. Through the session, so the inserts wait for the open note's save. false
     // when the folder has been deleted in the meantime
     override suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean {
         return noteEditorSession.importNotes(folderId, notes)
+    }
+
+    override suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean {
+        return noteEditorSession.importNotes(place, notes)
     }
 
     override suspend fun renameNote(noteId: Long, title: String) {
@@ -228,9 +298,6 @@ class NoteRepositoryImp(
     // The notes are read once the open one is saved, so its last keys are in the zip
     override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
         noteEditorSession.flush()
-        val folders = folderDao.getAllFoldersFlow().first().map { folder ->
-            folder to noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first()
-        }
-        return zipEntriesOfAllFolders(folders, untitled)
+        return zipEntriesOfTree(getNotesTreeFlow().first(), untitled)
     }
 }

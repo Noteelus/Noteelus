@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.containerId
+import com.melanoxy.noteelus.data.local.domain.model.folderId
+import com.melanoxy.noteelus.data.local.domain.model.place
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -39,7 +43,11 @@ data class NoteEditorState(
     val savedText: String, // what the database holds, so that a save with nothing new is skipped
     val bufferId: Long, // new for each note opened, a draft that becomes a note keeps its own
     val undoHistory: UndoHistory = UndoHistory(), // goes with the text, so an undo stays in its note
-)
+    val containerId: Long? = null, // set instead of folderId for a note directly in a container
+) {
+    // Where Nouvelle note, Importer and Télécharger go: the open note's folder or container
+    val place: NotePlace? get() = folderId?.let { NotePlace.Folder(it) } ?: containerId?.let { NotePlace.Container(it) }
+}
 
 // The open note. All its text goes through here and it alone writes that text to the database
 class NoteEditorSession(
@@ -191,7 +199,7 @@ class NoteEditorSession(
             if (noteId != editorStateFlow.value.noteId) {
                 noteDao.getNoteById(noteId).first()?.let { note ->
                     val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
-                    save(swapTo(note.folderId, note, caret))
+                    save(swapTo(note.place, note, caret))
                 }
             }
         }
@@ -204,28 +212,35 @@ class NoteEditorSession(
             val note = noteDao.getNoteById(noteId).first()
             val open = editorStateFlow.value
             if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
-                save(swapTo(note.folderId, note))
+                save(swapTo(note.place, note))
             }
         }
     }
 
-    suspend fun selectFolder(folderId: Long) {
+    suspend fun selectFolder(folderId: Long) = select(NotePlace.Folder(folderId))
+
+    // A container opens as a folder does, on the first of its own notes
+    suspend fun selectContainer(containerId: Long) = select(NotePlace.Container(containerId))
+
+    private suspend fun select(place: NotePlace) {
         inOrder {
-            if (folderId != editorStateFlow.value.folderId) {
-                save(swapTo(folderId, notesOf(folderId).inExplorerOrder(sortMode()).firstOrNull()))
+            if (place != editorStateFlow.value.place) {
+                save(swapTo(place, notesOf(place).inExplorerOrder(sortMode()).firstOrNull()))
             }
         }
     }
+
+    suspend fun createNewNote(folderId: Long): Long = createNewNote(NotePlace.Folder(folderId))
 
     // A draft becomes the new note, otherwise the new note starts empty and replaces the open one
-    suspend fun createNewNote(folderId: Long): Long {
+    suspend fun createNewNote(place: NotePlace): Long {
         return inOrder {
             val open = editorStateFlow.value
             if (open.noteId == null) {
-                adoptDraft(open, folderId)
+                adoptDraft(open, place)
             } else {
-                val note = insertNote(folderId, content = "")
-                save(swapTo(folderId, note))
+                val note = insertNote(place, content = "")
+                save(swapTo(place, note))
                 note.id
             }
         }
@@ -233,16 +248,23 @@ class NoteEditorSession(
 
     // ---- IMPORT ----
 
-    // Each pair, a title and its text, becomes a new note of the folder, and the last one opens.
-    // false for a folder deleted since the import began, which gets nothing: its notes are hidden
-    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean {
+    suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean =
+        importNotes(NotePlace.Folder(folderId), notes)
+
+    // Each pair, a title and its text, becomes a new note of the folder or the container, and the
+    // last one opens. false for a place deleted since the import began, which gets nothing: its
+    // notes would be hidden
+    suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean {
         return inOrder {
-            val folderIsThere = folderDao.getFolderById(folderId).first() != null
-            if (folderIsThere) {
-                val imported = notes.map { (title, text) -> insertNote(folderId, text, title) }
-                imported.lastOrNull()?.let { save(swapTo(folderId, it)) }
+            val isThere = when (place) {
+                is NotePlace.Folder -> folderDao.getFolderById(place.folderId).first() != null
+                is NotePlace.Container -> folderDao.isContainerLive(place.containerId)
             }
-            folderIsThere
+            if (isThere) {
+                val imported = notes.map { (title, text) -> insertNote(place, text, title) }
+                imported.lastOrNull()?.let { save(swapTo(place, it)) }
+            }
+            isThere
         }
     }
 
@@ -256,9 +278,11 @@ class NoteEditorSession(
         }
     }
 
-    // A note moved while open stays open, and Nouvelle note then goes to its new folder
-    fun noteMoved(noteId: Long, folderId: Long) {
-        editorStateMutableStateFlow.update { if (it.noteId == noteId) it.copy(folderId = folderId) else it }
+    // A note moved while open stays open, and Nouvelle note then goes to its new place
+    fun noteMoved(noteId: Long, place: NotePlace) {
+        editorStateMutableStateFlow.update {
+            if (it.noteId == noteId) it.copy(folderId = place.folderId, containerId = place.containerId) else it
+        }
     }
 
     // ---- DELETE ----
@@ -268,11 +292,11 @@ class NoteEditorSession(
         inOrder {
             val open = editorStateFlow.value
             if (noteId == open.noteId) {
-                val notes = notesOf(open.folderId)
+                val notes = notesOf(open.place)
                 val position = notes.indexOfFirst { it.id == noteId }
                 val remainingNotes = notes.filter { it.id != noteId }
                 noteDao.softDelete(noteId, now())
-                swapTo(open.folderId, remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())
+                swapTo(open.place, remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())
             } else {
                 noteDao.softDelete(noteId, now())
                 save(open)
@@ -286,9 +310,25 @@ class NoteEditorSession(
             val open = editorStateFlow.value
             when {
                 open.folderId != folderId -> save(open)
-                open.noteId != null -> swapTo(folderId = null, note = null)
+                open.noteId != null -> swapTo(place = null, note = null)
                 // A draft does not belong to the folder yet, it moves on to the next one
                 else -> save(editorStateMutableStateFlow.updateAndGet { it.copy(folderId = null) })
+            }
+        }
+    }
+
+    // As for a folder, when the open note is in the container or in one of its folders
+    suspend fun deleteContainer(containerId: Long) {
+        inOrder {
+            val before = editorStateFlow.value
+            val isOpenInIt = before.containerId == containerId ||
+                before.folderId?.let { folderDao.getFolderById(it).first()?.containerId == containerId } == true
+            folderDao.softDeleteContainer(containerId, now())
+            val open = editorStateFlow.value
+            when {
+                !isOpenInIt -> save(open)
+                open.noteId != null -> swapTo(place = null, note = null)
+                else -> save(editorStateMutableStateFlow.updateAndGet { it.copy(folderId = null, containerId = null) })
             }
         }
     }
@@ -339,11 +379,11 @@ class NoteEditorSession(
     suspend fun leaveOpenNote(noteId: Long, expected: String): Boolean {
         val open = editorStateFlow.value
         if (open.noteId != noteId) return false
-        val notes = notesOf(open.folderId)
+        val notes = notesOf(open.place)
         val position = notes.indexOfFirst { it.id == noteId }
         val remainingNotes = notes.filter { it.id != noteId }
         val next = remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()
-        return swapToIf(open.folderId, next) { it.noteId == noteId && it.textFieldValue.text == expected } != null
+        return swapToIf(open.place, next) { it.noteId == noteId && it.textFieldValue.text == expected } != null
     }
 
     // ---- SAVE ----
@@ -364,14 +404,14 @@ class NoteEditorSession(
 
     // Keys typed during the load are in the state until here, so the swap hands them over. It
     // returns the state it replaced, which is saved under its own id
-    private fun swapTo(folderId: Long?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
-        return swapToIf(folderId, note, caret) { true }!!
+    private fun swapTo(place: NotePlace?, note: NoteEntity?, caret: TextRange = TextRange.Zero): NoteEditorState {
+        return swapToIf(place, note, caret) { true }!!
     }
 
     // The same, only while the state replaced passes the check, which is made again if keys come
     // in between. null, with nothing changed, once it fails
     private fun swapToIf(
-        folderId: Long?,
+        place: NotePlace?,
         note: NoteEntity?,
         caret: TextRange = TextRange.Zero,
         check: (NoteEditorState) -> Boolean,
@@ -382,7 +422,8 @@ class NoteEditorSession(
             val current = editorStateMutableStateFlow.value
             if (!check(current)) return null
             val next = NoteEditorState(
-                folderId = folderId,
+                folderId = place?.folderId,
+                containerId = place?.containerId,
                 noteId = note?.id,
                 textFieldValue = textFieldValue,
                 savedText = text,
@@ -406,18 +447,18 @@ class NoteEditorSession(
                 if (current.bufferId == state.bufferId) current.copy(savedText = text) else current
             }
         } else if (text.isNotBlank()) {
-            adoptDraft(state, state.folderId ?: firstFolderId())
+            adoptDraft(state, state.place ?: NotePlace.Folder(firstFolderId()))
         }
     }
 
     // The buffer takes the new id unless it has moved on to another note in the meantime. Keys
     // typed during the insert stay in it, and the next save writes them
-    private suspend fun adoptDraft(draft: NoteEditorState, folderId: Long): Long {
+    private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace): Long {
         val text = draft.textFieldValue.text
-        val note = insertNote(folderId, text)
+        val note = insertNote(place, text)
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == draft.bufferId) {
-                current.copy(folderId = folderId, noteId = note.id, savedText = text)
+                current.copy(folderId = place.folderId, containerId = place.containerId, noteId = note.id, savedText = text)
             } else {
                 current
             }
@@ -430,19 +471,21 @@ class NoteEditorSession(
             ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
-    private suspend fun insertNote(folderId: Long, content: String, title: String? = null): NoteEntity {
+    private suspend fun insertNote(place: NotePlace, content: String, title: String? = null): NoteEntity {
         val note = NoteEntity(
-            folderId = folderId,
+            folderId = place.folderId,
+            containerId = place.containerId,
             // "Note", never "Notee": Notee is the name of the language the notes are written in
-            title = title ?: "Note ${notesOf(folderId).size + 1}",
+            title = title ?: "Note ${notesOf(place).size + 1}",
             content = content,
         )
         return note.copy(id = noteDao.insertLast(note))
     }
 
-    private suspend fun notesOf(folderId: Long?): List<NoteEntity> {
-        if (folderId == null) return emptyList()
-        return noteDao.getNotesAssociatedWithAFolderFlow(folderId).first()
+    private suspend fun notesOf(place: NotePlace?): List<NoteEntity> = when (place) {
+        null -> emptyList()
+        is NotePlace.Folder -> noteDao.getNotesAssociatedWithAFolderFlow(place.folderId).first()
+        is NotePlace.Container -> noteDao.getNotesDirectlyInContainerFlow(place.containerId).first()
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

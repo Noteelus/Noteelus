@@ -26,7 +26,9 @@ import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
+import com.melanoxy.noteelus.data.services.zipEntriesOfContainer
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.services.zipOf
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
@@ -442,11 +444,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
             ActionBarAction.CreateNewNote -> {
 
-                val selectedFolderId = noteEditorSession.editorStateFlow.value.folderId
+                val place = noteEditorSession.editorStateFlow.value.place
 
-                if (selectedFolderId != null) {
+                if (place != null) {
                     viewModelScope.launch {
-                        noteRepository.createNewNote(selectedFolderId)
+                        noteRepository.createNewNote(place)
                     }
                 } else {
 
@@ -680,15 +682,18 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     }
 
     // The open folder as « <dossier>.zip », holding a folder « <dossier> » with one « <titre>.md »
-    // per note. The notes are read once the open one is saved, so its last keys are in the zip
+    // per note. The notes are read once the open one is saved, so its last keys are in the zip.
+    // With a note open directly in a container, the container, its folders inside
     private fun downloadCurrentFolder() {
 
-        val folderId = noteEditorSession.editorStateFlow.value.folderId
+        val place = noteEditorSession.editorStateFlow.value.place
 
-        if (folderId == null) {
+        if (place == null) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
             return
         }
+        if (place is NotePlace.Container) return downloadContainer(place.containerId)
+        val folderId = (place as NotePlace.Folder).folderId
 
         launchWithFileDialog {
             noteEditorSession.flush()
@@ -703,6 +708,25 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 saveFile(
                     bytes = { zipOf(zipEntriesOfFolder(folderName, notes, untitled)) },
                     baseName = folderName,
+                    extension = "zip",
+                    savedMessage = Res.string.snackbar_folder_downloaded,
+                )
+            }
+        }
+    }
+
+    private fun downloadContainer(containerId: Long) {
+        launchWithFileDialog {
+            noteEditorSession.flush()
+            val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }
+            if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
+            } else {
+                val untitled = getString(Res.string.file_name_untitled)
+                val name = fileNameFor(branch.container.name, untitled, "zip")
+                saveFile(
+                    bytes = { zipOf(zipEntriesOfContainer(name, branch, untitled)) },
+                    baseName = name,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
                 )
@@ -769,13 +793,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // Each .md or .txt file picked becomes a note of the open folder, named after the file, and
-    // the last one opens. A file that cannot be read is left out, and the message names it
+    // Each .md or .txt file picked becomes a note of the open folder, or of the container the open
+    // note is directly in, named after the file, and the last one opens. A file that cannot be
+    // read is left out, and the message names it
     private fun importNotes() {
 
-        val folderId = noteEditorSession.editorStateFlow.value.folderId
+        val place = noteEditorSession.editorStateFlow.value.place
 
-        if (folderId == null) {
+        if (place == null) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
             return
         }
@@ -800,7 +825,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 val note = importedNote(file, name, untitled)
                 if (note != null) notes += note else leftOutNames += name
             }
-            if (!noteRepository.importNotes(folderId, notes)) {
+            if (!noteRepository.importNotes(place, notes)) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_import_folder_deleted))
                 return@launchWithFileDialog
             }
@@ -837,8 +862,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     }
 
     // Coller: a note goes into the selected folder, or the folder of the selected note. A folder
-    // needs no target, folders do not go into folders. A copy can be pasted again; a cut is pasted
-    // once, as is something deleted since
+    // goes to the level of the selected row: the root, or that row's container. A copy can be
+    // pasted again; a cut is pasted once, as is something deleted since
     private fun pasteExplorerItem() {
         val clipboard = explorerClipboardMutableStateFlow.value
         if (clipboard == null) return showSnackbar(Res.string.snackbar_paste_nothing_copied)
@@ -850,7 +875,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         viewModelScope.launch {
             val copySuffix = getString(Res.string.explorer_copy_suffix)
             val outcome = when {
-                copied is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix)
+                copied is FolderElement -> noteRepository.pasteFolder(
+                    copied.id, clipboard.isCut, copySuffix,
+                    containerId = explorerElementSelectedStateFlow.value?.folderEntity?.containerId,
+                )
                 targetFolderId != null -> noteRepository.pasteNote(copied.id, targetFolderId, clipboard.isCut, copySuffix)
                 else -> return@launch // said above
             }
