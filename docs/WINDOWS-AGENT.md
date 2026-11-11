@@ -20,27 +20,30 @@ It was put together on the Mac from: the app's jars with the Windows drawing lib
 ## Round 1: does the Mac-built installer work?
 
 1. Run the installer by a double click. It should show only a progress bar, ask nothing, need no administrator password, then start Noteelus.
-2. Check and report each line:
+2. **The self-test, before anything else.** Close the Noteelus window the installer opened, then in PowerShell:
+   `& "$env:LOCALAPPDATA\Programs\Noteelus\Noteelus.exe" --self-test "$env:TEMP\noteelus-self-test.txt"`
+   It opens no window and never touches `%APPDATA%\Noteelus`: it works in a temporary folder it deletes at the end. `Noteelus.exe` is a windowed program, so PowerShell gives the prompt back at once: wait for the process to end (`Wait-Process -Name Noteelus`, well under a minute), then paste the whole file `$env:TEMP\noteelus-self-test.txt` into `docs/windows-report.md`. Its last line is `SELF-TEST PASSED` or `SELF-TEST FAILED (n of m)`; each `FAIL` line names the exception, and the lines under it where it came from. `OK   key store: none on this system` is expected on Windows. If the file is not written at all, run the command of step 4 with `--self-test "$env:TEMP\noteelus-self-test.txt"` added after `MainKt`, and paste what it prints.
+3. Check and report each line:
    - the app window opens, with the Noteelus icon (a coral and blue hashtag) in the title bar and the taskbar, not Java's cup;
    - `%LOCALAPPDATA%\Programs\Noteelus` holds `Noteelus.exe`, `app\`, `runtime\`, `Uninstall.exe`;
    - `Noteelus.exe` shows the Noteelus icon in the Explorer at every size (small list, large icons), and its Propriétés > Détails say Noteelus and the version; Task Manager names the process Noteelus, not « OpenJDK Platform binary »;
    - a Noteelus shortcut is in the start menu and on the desktop, with the right icon;
    - Noteelus is listed in Paramètres > Applications installées, with its version;
    - `%APPDATA%\Noteelus\database\notee_database.db` exists.
-3. **If the app does not start:** get the Java error by starting it from a terminal, in PowerShell:
+4. **If the app does not start:** get the Java error by starting it from a terminal, in PowerShell:
    `cd "$env:LOCALAPPDATA\Programs\Noteelus"; .\runtime\bin\java.exe "-Dskiko.library.path=$PWD\app" -cp "app\*" com.melanoxy.noteelus.MainKt`
    and paste what it prints. If that starts the app, the fault is in the launcher (try the untouched one: copy `jpackageapplauncherw.exe` out of a JDK 21's `jmods\jdk.jpackage.jmod` over `Noteelus.exe`; if that one starts, `brand_exe.py` broke the file) or in `app\Noteelus.cfg`; if it does not, it is in the jars or the runtime. Then build the reference folder on this PC and compare:
    - `.\gradlew.bat :composeApp:createDistributable` (needs a JDK 21 that is not required to be Corretto);
    - compare `composeApp\build\compose\binaries\main\app\Noteelus\` with `%LOCALAPPDATA%\Programs\Noteelus\`: the list of files at the root and in `app\`, and above all `app\Noteelus.cfg` line by line. Paste both `.cfg` files (without the long `app.classpath` list if it is the same) in the report.
-4. Run the installer a second time while Noteelus is open: it must say that Noteelus is open and offer Réessayer. Close the app, Réessayer: it updates and starts again, the notes still there.
-5. Uninstall from Paramètres. It asks « Garder vos notes et vos réglages sur cet ordinateur ? »:
+5. Run the installer a second time while Noteelus is open: it must say that Noteelus is open and offer Réessayer. Close the app, Réessayer: it updates and starts again, the notes still there.
+6. Uninstall from Paramètres. It asks « Garder vos notes et vos réglages sur cet ordinateur ? »:
    - Oui: the program is gone, `%APPDATA%\Noteelus` is still there;
    - install again, uninstall, answer Non, then Oui to the second question **only with the owner's yes or on test notes**: `%APPDATA%\Noteelus` is gone;
    - Non then Non: the notes are kept.
 
 ## What to watch for in a shrunk build
 
-The app's code is shrunk (ProGuard) and its Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`. Both can make one feature fail while the rest works, with an error such as `ClassNotFoundException`, `NoClassDefFoundError`, `NoSuchMethodError` or `module not found`. When a feature fails, start the app from a terminal (round 1, step 3) to read the error, and report the exact class or module named: the fix is one line in `composeApp/proguard-desktop.pro` or in `runtime-modules.txt`.
+The app's code is shrunk (ProGuard) and its Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`. Both can make one feature fail while the rest works, with an error such as `ClassNotFoundException`, `NoClassDefFoundError`, `NoSuchMethodError` or `module not found`. When a feature fails, start the app from a terminal (round 1, step 4) to read the error; the self-test (round 1, step 2) names most such errors by itself, and report the exact class or module named: the fix is one line in `composeApp/proguard-desktop.pro` or in `runtime-modules.txt`.
 
 ## Round 2: the app itself on Windows
 

@@ -2,6 +2,13 @@
 # ProGuard only follows the code it can read: everything below is reached another way, by a name
 # in a text, by native code, or by a library that looks classes up while the app runs.
 
+# No optimization, only shrinking: ProGuard's optimizer wrote bytecode the JVM refuses in the large
+# methods Compose makes. With it the graphs of the rendered pane threw a VerifyError ("Inconsistent
+# stackmap frames" in NoteeGraph), so no note with a graph could be shown or exported; without its
+# reuse of variable slots, the theme's TypeKt threw a ClassFormatError (LocalVariableTable) and no
+# screen could be drawn at all. Both were found by the self-test (tools/self-test.sh).
+-dontoptimize
+
 # Native code calls back into these methods by their exact names.
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;

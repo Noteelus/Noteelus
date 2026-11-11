@@ -1,0 +1,415 @@
+package com.melanoxy.noteelus.selftest
+
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.local.database.databaseFile
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
+import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.canKeepKeys
+import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.windows.jna.Shell32
+import com.melanoxy.noteelus.ui.components.fileTree.formatLocalDate
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
+import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.ui.theme.AppLanguageEnvironment
+import com.melanoxy.noteelus.ui.theme.AppearanceState
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.sun.jna.Native
+import com.sun.jna.platform.win32.Ole32
+import kotlinx.coroutines.flow.first
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_error_cannot_show
+import noteelus.composeapp.generated.resources.composition_keys_title
+import noteelus.composeapp.generated.resources.settings_close
+import noteelus.composeapp.generated.resources.settings_title
+import noteelus.composeapp.generated.resources.toolbar_bold
+import org.jetbrains.compose.resources.getString
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.ZipInputStream
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+import javax.sound.sampled.AudioFileFormat
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
+import javax.sound.sampled.AudioSystem
+
+// One check of the self-test: its name, and what it does. It gives a few words of what it saw, or
+// throws what went wrong
+internal class Check(val name: String, val run: suspend () -> String?)
+
+// The checks, in the order they run. Those that need the app get it from app(), which starts it
+// the first time: when it cannot start, each of them says why, and the others still run
+internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
+    Check("java runtime") { javaRuntime() },
+    Check("data folder and database") { app().dataFolderAndDatabase() },
+    Check("Notee 1 note, undo and redo") { app().noteeReferenceNote() },
+    Check("rendered pane in English") { app().renderedPane(AppLanguage.English, ThemeMode.Light) },
+    Check("rendered pane in French") { app().renderedPane(AppLanguage.French, ThemeMode.Light) },
+    Check("rendered pane in the dark theme") { app().renderedPane(AppLanguage.English, ThemeMode.Dark) },
+    Check("whole app off screen") { app().wholeApp() },
+    Check("export as JPG") { app().export(ActionBarAction.ExportCurrentNoteAsImage, "jpg", byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())) },
+    Check("export as PDF") { app().export(ActionBarAction.ExportCurrentNoteAsPdf, "pdf", "%PDF-".encodeToByteArray()) },
+    Check("download of a note") { app().downloadNote() },
+    Check("zip of everything") { app().zipOfEverything() },
+    Check("import of a .md file") { app().importMarkdown() },
+    Check("api box against a local server") { app().apiBox() },
+    Check("HTTPS without a network") { httpsWithoutNetwork() },
+    Check("key store") { keyStore() },
+    Check("JNA and the file picker") { jna() },
+    Check("sound") { app().sound() },
+    Check("French date") { frenchDate() },
+    Check("charsets") { charsets() },
+    Check("preferences") { app().preferences() },
+)
+
+private val isWindows = System.getProperty("os.name").lowercase().contains("win")
+
+// ---- THE JAVA RUNTIME ----
+
+// Every module of the list the installers read is in the runtime. The list is the one built into
+// the app, so this only catches a runtime that lost a module on the way; a module the list lacks
+// fails in the check of the feature that needs it
+private fun javaRuntime(): String {
+    val present = ModuleLayer.boot().modules().map { it.name }.toSortedSet()
+    val listed = resourceBytes("runtime-modules.txt").decodeToString().lines()
+        .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+    // The Windows build adds the module of the certificates Windows trusts, which only exists there
+    val expected = if (isWindows) listed + "jdk.crypto.mscapi" else listed
+    val missing = expected.filter { it !in present }
+    check(missing.isEmpty()) { "not in this Java runtime: ${missing.joinToString(", ")}" }
+    return "${present.size} modules: ${present.joinToString(" ")}"
+}
+
+// ---- THE DATA ----
+
+private suspend fun SelfTestApp.dataFolderAndDatabase(): String {
+    val database = databaseFile()
+    check(database.canonicalFile.startsWith(dataFolder.canonicalFile)) { "the database would be $database, outside of $dataFolder" }
+    val folderId = noteRepository.createFolder(FolderEntity(name = "Base"))
+    check(noteRepository.getFolderById(folderId).first()?.name == "Base") { "the folder was not read back" }
+    val text = "Une note, été comme hiver"
+    check(noteRepository.importNotes(folderId, listOf("Note de la base" to text))) { "the folder took no note" }
+    val note = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first().singleOrNull()
+    check(note?.title == "Note de la base" && note.content == text) { "the note read back is $note" }
+
+    noteRepository.deleteNote(note.id)
+    check(noteRepository.getTrashFlow().first().any { it.noteId == note.id }) { "the deleted note is not in the Corbeille" }
+    check(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first().isEmpty()) { "the deleted note is still in its folder" }
+    check(noteRepository.restoreNote(note.id)) { "the note was not restored" }
+    check(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first().map { it.id } == listOf(note.id)) { "the restored note is not back in its folder" }
+    check(database.isFile) { "$database was never written" }
+    return "${database.name}: a folder, a note, the Corbeille and back"
+}
+
+// The reference note, typed in at once through the session the editor writes through, saved, then
+// taken back by Annuler and given again by Rétablir, byte for byte
+private suspend fun SelfTestApp.noteeReferenceNote(): String {
+    val reference = resourceBytes("final-reference-note.md")
+    val text = reference.decodeToString()
+    val noteId = session.createNewNote(folderId())
+    val bufferId = session.editorStateFlow.value.bufferId
+    check(session.editorStateFlow.value.noteId == noteId) { "the new note did not open" }
+
+    session.edit(bufferId) { TextFieldValue(text, TextRange(text.length)) }
+    session.flush()
+    check(databaseBytes(noteId).contentEquals(reference)) { "the database does not hold the bytes of the note" }
+
+    session.undo(bufferId)
+    check(session.editorStateFlow.value.textFieldValue.text.isEmpty()) { "Annuler did not take the text back" }
+    session.redo(bufferId)
+    check(session.editorStateFlow.value.textFieldValue.text.encodeToByteArray().contentEquals(reference)) { "Rétablir did not give back the same bytes" }
+    session.flush()
+    check(databaseBytes(noteId).contentEquals(reference)) { "the database does not hold the bytes given back" }
+    referenceNoteId = noteId
+    return "${reference.size} bytes"
+}
+
+// ---- THE SCREENS ----
+
+// What the reference note makes in the pane: one of each kind
+private val referenceNoteKinds = listOf(
+    "Title", "Text", "Variable", "Table", "ItemList", "Quote", "Divider", "Graph", "Attachment", "Api", "Code", "Callout", "Details",
+)
+
+private fun CompositionItem.kind() = this::class.simpleName!!
+
+private fun List<CompositionItem>.everyItem(): List<CompositionItem> = flatMap { item ->
+    listOf(item) + when (item) {
+        is CompositionItem.Details -> item.items.everyItem()
+        is CompositionItem.Frame -> item.items.everyItem()
+        else -> emptyList()
+    }
+}
+
+// A word the pane shows in each language: the title of the tip of the reference note
+private val tipTitle = mapOf(AppLanguage.English to "Tip", AppLanguage.French to "Astuce")
+
+// The rendered pane of the reference note, drawn whole, as App draws it: in the language and the
+// theme of Réglages, its colours published for the parts that are coloured outside of composition
+private suspend fun SelfTestApp.renderedPane(language: AppLanguage, themeMode: ThemeMode): String {
+    open(referenceNote())
+    val appearanceState = koin.get<AppearanceState>()
+    val items = paneItems("the pane shows a part of each kind of the reference note") { items ->
+        items.everyItem().map { it.kind() }.containsAll(referenceNoteKinds)
+    }
+    val cannotShow = items.everyItem().filter { it is CompositionItem.Error && it.reason.key == Res.string.composition_error_cannot_show.key }
+    check(cannotShow.isEmpty()) { "the pane could not show: ${cannotShow.joinToString { (it as CompositionItem.Error).raw.take(40) }}" }
+
+    OffScreenScene(800, 5_000) {
+        AppLanguageEnvironment(language) {
+            NoteeTheme(themeMode = themeMode) {
+                val colors = Notee.colors
+                LaunchedEffect(colors) { appearanceState.publish(colors) }
+                CompositionScreen(compositionUiState = compositionViewModel.compositionUiState)
+            }
+        }
+    }.use { scene ->
+        val tip = tipTitle.getValue(language)
+        waitUntil("the pane says « $tip »", { scene.texts }) { tip in scene.texts }
+        val picture = scene.picture()
+        val inked = picture.inkedShare()
+        check(inked > 0.02 && picture.colourCount() > 32) { "the picture is blank: ${"%.1f".format(Locale.ROOT, inked * 100)} % drawn, ${picture.colourCount()} colours" }
+        val brightness = picture.brightness()
+        if (themeMode == ThemeMode.Dark) check(brightness < 0.4) { "the dark pane is light: brightness ${"%.2f".format(Locale.ROOT, brightness)}" }
+        else check(brightness > 0.6) { "the light pane is dark: brightness ${"%.2f".format(Locale.ROOT, brightness)}" }
+        return "${items.everyItem().size} parts of ${items.everyItem().map { it.kind() }.distinct().size} kinds, « $tip », " +
+            "${"%.1f".format(Locale.ROOT, inked * 100)} % drawn, ${picture.colourCount()} colours"
+    }
+}
+
+// A note with an api box at its top, whose box shows the key button where the device keeps keys.
+// Nothing is asked: the port is one nothing listens on
+private suspend fun SelfTestApp.apiNote(port: Int): Long =
+    newNote("Api", "```api local\nGET https://127.0.0.1:$port/valeur\n```\n\nLe serveur dit \$local.valeur.")
+
+// The description of the menu button is the name of its animation, not a text of the app
+private const val MENU_BUTTON = "MENU"
+
+// The whole app, as the window shows it at its first size: the explorer, the toolbar, Réglages
+// opened as the Mac's menu opens them, and the dialog of the keys opened by its button
+private suspend fun SelfTestApp.wholeApp(): String {
+    open(apiNote(port = 9))
+    val canKeepKeys = koin.get<NoteeKeyStore>().canKeepKeys
+    OffScreenScene(800, 600) { App(AppConfiguration(800.dp, 600.dp)) }.use { scene ->
+        val shown = { scene.texts + scene.descriptions }
+        waitUntil("the toolbar is drawn", shown) { getString(Res.string.toolbar_bold) in scene.descriptions }
+        // The left panel opens on the explorer by the menu button, an animation of its own
+        waitUntil("the menu button is drawn", shown) { MENU_BUTTON in scene.descriptions }
+        scene.clickOn(MENU_BUTTON)
+        waitUntil("the explorer shows the folder « $SELF_TEST_FOLDER »", shown) { SELF_TEST_FOLDER in scene.texts }
+
+        noteeManager.requestSettings()
+        waitUntil("Réglages open", shown) { getString(Res.string.settings_title) in scene.texts }
+        scene.clickOn(getString(Res.string.settings_close))
+        waitUntil("Réglages close", shown) { getString(Res.string.settings_title) !in scene.texts }
+
+        if (!canKeepKeys) return "explorer, toolbar, Réglages; no keys dialog: no key store on this system"
+        val keys = getString(Res.string.composition_keys_title)
+        waitUntil("the api box shows its key button", shown) { keys in scene.descriptions }
+        scene.clickOn(keys)
+        waitUntil("the keys dialog opens", shown) { keys in scene.texts }
+        return "explorer, toolbar, Réglages, keys dialog"
+    }
+}
+
+// Exporter en image or en PDF, from the click to the file, the note drawn by the host the main
+// screen composes
+private suspend fun SelfTestApp.export(action: ActionBarAction, extension: String, start: ByteArray): String {
+    open(referenceNote())
+    val snapshotter = koin.get<NoteSnapshotter>()
+    OffScreenScene(800, 600) { NoteSnapshotHost(snapshotter, compositionViewModel::lightItemsOf) }.use {
+        waitUntil("the host of the pictures is composed") { snapshotter.hosts.value > 0 }
+        val file = savedAfter { newSharedComponentViewModel().onActionClick(action) }
+        check(file.extension == extension) { "the file is ${file.name}" }
+        val bytes = file.readBytes()
+        check(bytes.size > start.size && bytes.copyOf(start.size).contentEquals(start)) { "${file.name} does not start as a .$extension does" }
+        return "${file.name}, ${bytes.size / 1024} KB"
+    }
+}
+
+private suspend fun SelfTestApp.downloadNote(): String {
+    val noteId = referenceNote()
+    open(noteId)
+    val file = savedAfter { newSharedComponentViewModel().onActionClick(ActionBarAction.DownloadCurrentNote) }
+    check(file.extension == "md") { "the file is ${file.name}" }
+    check(file.readBytes().contentEquals(databaseBytes(noteId))) { "${file.name} is not the text of the note" }
+    return file.name
+}
+
+// Tout exporter: a zip that holds the reference note as a .md
+private suspend fun SelfTestApp.zipOfEverything(): String {
+    val reference = databaseBytes(referenceNote())
+    val file = savedAfter { newSharedComponentViewModel().exportAllNotes() }
+    check(file.extension == "zip") { "the file is ${file.name}" }
+    val entries = mutableMapOf<String, ByteArray>()
+    ZipInputStream(file.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.forEach { entry -> if (!entry.isDirectory) entries[entry.name] = zip.readBytes() }
+    }
+    check(entries.any { (name, bytes) -> name.endsWith(".md") && bytes.contentEquals(reference) }) {
+        "the reference note is not in the zip, which holds ${entries.keys.joinToString()}"
+    }
+    return "${file.name}, ${entries.size} notes"
+}
+
+private suspend fun SelfTestApp.importMarkdown(): String {
+    val text = "# Importée\n\nUne note venue d'un fichier, été comme hiver"
+    val markdown = File(folder, "import/Importée.md").apply { parentFile.mkdirs(); writeText(text) }
+    filePicker.files = listOf(markdown)
+    open(referenceNote()) // Importer puts the notes into the open folder
+    val actions = newSharedComponentViewModel()
+    ui { actions.onActionClick(ActionBarAction.ImportNote) }
+    waitUntil("the file is a note of the folder") {
+        noteRepository.getNotesAssociatedWithAFolderFlow(folderId()).first().any { it.title == "Importée" && it.content == text }
+    }
+    check(filePicker.requests.lastOrNull() == listOf("md", "txt")) { "the open dialog was asked for ${filePicker.requests}" }
+    return "Importée.md"
+}
+
+// ---- THE NETWORK ----
+
+// An api box of a note asked by its ↻ button, through the fetcher of the graph (Ktor's Java engine,
+// java.net.http) and HTTPS, of a server on this machine: its value shows in the note. Meanwhile the
+// default TLS context trusts that server only, so that nothing else can be reached
+private suspend fun SelfTestApp.apiBox(): String {
+    LocalHttpsServer("""{"valeur": 4217}""").use { server ->
+        val previous = SSLContext.getDefault()
+        SSLContext.setDefault(server.clientContext)
+        try {
+            open(apiNote(server.port))
+            val api = paneItems("the pane shows the api box") { items -> items.any { it is CompositionItem.Api } }
+                .filterIsInstance<CompositionItem.Api>().single()
+            ui { api.uiState.onRefresh() }
+            paneItems("the value of the api shows in the note") { items ->
+                items.any { it is CompositionItem.Text && "4217" in it.text.text }
+            }
+            check(server.requests.get() == 1) { "the server was asked ${server.requests.get()} times" }
+            return "https://127.0.0.1:${server.port} answered 4217"
+        } finally {
+            SSLContext.setDefault(previous)
+        }
+    }
+}
+
+// What a real api needs before the network: the default TLS context with the authorities Java
+// trusts, a TLS greeting made, and an elliptic-curve key pair (jdk.crypto.ec)
+private fun httpsWithoutNetwork(): String {
+    val context = SSLContext.getDefault()
+    val authorities = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
+        .trustManagers.filterIsInstance<X509TrustManager>().sumOf { it.acceptedIssuers.size }
+    check(authorities > 0) { "Java trusts no authority" }
+    val engine = context.createSSLEngine("example.com", 443).apply { useClientMode = true }
+    val greeting = ByteBuffer.allocate(engine.session.packetBufferSize)
+    engine.wrap(ByteBuffer.allocate(0), greeting)
+    check(greeting.position() > 0) { "no TLS greeting was made" }
+    val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+    check(pair.public.algorithm == "EC") { "the key pair is ${pair.public.algorithm}" }
+    return "$authorities authorities trusted, a TLS greeting of ${greeting.position()} bytes, an EC key pair"
+}
+
+// ---- THE SYSTEM ----
+
+// The store of this platform, asked for a key no one has. Nothing is ever written to it
+private fun keyStore(): String {
+    val store = desktopNoteeKeyStore()
+    if (!store.canKeepKeys) return "none on this system"
+    val name = "noteelus-self-test-${UUID.randomUUID()}"
+    check(store.keyOf(name) == null) { "the store has a key named $name" }
+    return "${store::class.simpleName} has no key named $name"
+}
+
+// JNA's native library, and the platform's file picker with the native parts it calls, loaded
+// without opening a dialog
+private fun jna(): String {
+    val pointerSize = Native.POINTER_SIZE
+    val picker = PlatformFilePicker.current
+    when (PlatformUtil.current) {
+        Platform.MacOS -> check(Foundation.getObjcClass("NSOpenPanel") != null) { "Foundation knows no NSOpenPanel" }
+        Platform.Windows -> {
+            Shell32.INSTANCE
+            Ole32.INSTANCE
+        }
+        Platform.Linux -> Unit
+    }
+    return "${picker::class.simpleName}, pointers of $pointerSize bytes"
+}
+
+// A second of silence, opened by the app's player and released at once, never played
+private fun SelfTestApp.sound(): String {
+    val format = AudioFormat(8_000f, 16, 1, true, false)
+    val wav = ByteArrayOutputStream().also { out ->
+        AudioSystem.write(AudioInputStream(ByteArrayInputStream(ByteArray(16_000)), format, 8_000), AudioFileFormat.Type.WAVE, out)
+    }.toByteArray()
+    val file = File(folder, "silence.wav").apply { writeBytes(wav) }
+    val player = koin.get<SoundPlayer>()
+    check(player.playsItself(file.name)) { "the player does not play a .wav" }
+    val sound = player.load(file.path)
+    try {
+        check(sound.durationMillis in 900..1_100) { "the second lasts ${sound.durationMillis} ms" }
+        check(!sound.isPlaying) { "the sound plays by itself" }
+        return "${sound.durationMillis} ms, never played"
+    } finally {
+        sound.release()
+    }
+}
+
+// The French names of the months, which the explorer's dates use (jdk.localedata)
+private fun frenchDate(): String {
+    val previous = Locale.getDefault()
+    Locale.setDefault(Locale.FRANCE)
+    try {
+        val millis = LocalDate.of(2026, 11, 11).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val text = formatLocalDate(millis, "EEEE d MMMM yyyy")
+        check("novembre" in text) { "« $text »: the French names of the months are missing" }
+        return "« $text »"
+    } finally {
+        Locale.setDefault(previous)
+    }
+}
+
+// The encodings of jdk.charsets and of java.base, each writing and reading back its own letters
+private fun charsets(): String {
+    val samples = mapOf("windows-1252" to "Été œ €", "ISO-8859-15" to "Été œ €", "Shift_JIS" to "日本語のメモ")
+    samples.forEach { (name, text) ->
+        check(Charset.isSupported(name)) { "$name is missing" }
+        val charset = Charset.forName(name)
+        check(String(text.toByteArray(charset), charset) == text) { "$name does not give back « $text »" }
+    }
+    return samples.keys.joinToString(", ")
+}
+
+// A setting of Réglages written, then read back from the database
+private suspend fun SelfTestApp.preferences(): String {
+    val preferences = koin.get<UserPreferencesRepository>()
+    val before = preferences.userPreferencesFlow.first().typewriterMode
+    preferences.setTypewriterMode(!before)
+    check(preferences.userPreferencesFlow.first().typewriterMode == !before) { "the typewriter mode was not written" }
+    preferences.setTypewriterMode(before)
+    return "the typewriter mode, written and read back"
+}
