@@ -195,8 +195,9 @@ internal class NoteeShownTextEditor(
     // starts a new burst, so that it is written on the formatted text
     fun formatSelection(function: (TextAndSelection) -> TextAndSelection) {
         val toolbar = editing.toolbar ?: return
+        // A phone's keyboard composes the word under a tapped caret: it is written as it is first
+        if (isComposing) onValueChange(value.copy(composition = null))
         val block = expected ?: return
-        if (isComposing) return
         when (val result = toolbar.format(block, committed.text, committed.selection, function)) {
             is NoteeShownWritten.Written -> {
                 expected = result.block
