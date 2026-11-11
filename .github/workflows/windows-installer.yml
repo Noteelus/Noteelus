@@ -1,0 +1,43 @@
+# Builds the Windows installer. jpackage only makes an .msi on Windows, so it cannot be built on
+# the Mac. Started by hand, or by tools/release.sh; the .msi is the run's artifact.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the installer
+        run: .\gradlew.bat :composeApp:packageMsi --no-daemon
+
+      # A first sign of life before the owner installs it: the app is started for 25 seconds and
+      # must still be running, with its database created. It never fails the build
+      - name: Start the app once
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = "composeApp\build\compose\binaries\main\app\Noteelus\Noteelus.exe"
+          $app = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 25
+          $db = Join-Path $env:APPDATA "Noteelus\database"
+          if ($app.HasExited) { Write-Output "SMOKE: the app stopped, exit code $($app.ExitCode)" } else { Write-Output "SMOKE: the app is still running" }
+          if (Test-Path $db) { Write-Output "SMOKE: database folder created"; Get-ChildItem $db | Select-Object Name, Length } else { Write-Output "SMOKE: no database folder at $db" }
+          if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Noteelus-windows
+          path: composeApp/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30
