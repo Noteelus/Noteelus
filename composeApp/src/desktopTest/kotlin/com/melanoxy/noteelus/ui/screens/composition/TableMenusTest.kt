@@ -159,6 +159,39 @@ class TableMenusTest {
         app.waitForEditorText(note)
     }
 
+    // The cell that has the focus is the one the menu acts on: the field must follow the row, not
+    // stay where it was with the text of the row that moved away
+    private suspend fun actOnTheFocusedCell(cellText: String, entry: String) {
+        openNote(twoRows)
+        clickCell(cellText)
+        waitForField(cellText)
+        val at = scene.textFields.first { it.first == cellText }.second
+        scene.rightClickAt(at.x, at.y)
+        app.waitUntil("the row menu is open") { scene.menuLabels().contains(entry) }
+        scene.clickOn(isText(entry))
+    }
+
+    @Test
+    fun insertAboveTheFocusedCellGivesTheFocusToTheNewRow() = runBlocking {
+        actOnTheFocusedCell("Musée", rowInsertAbove)
+        val inserted = "| Quoi | Prix |\n|---|---|\n|  |  |\n| Musée | 12 |\n| Café | 3 |"
+        app.waitForEditorText(inserted)
+        waitForTheMenuToGo()
+        waitForField("")
+        scene.typeText("x")
+        app.waitUntil("x is written in the new row, the note is ${app.editorText}") { app.editorText != inserted }
+        assertEquals("| Quoi | Prix |\n|---|---|\n|  x|  |\n| Musée | 12 |\n| Café | 3 |", app.editorText)
+    }
+
+    @Test
+    fun deletingTheFocusedRowLeavesNoFieldOnAnotherRow() = runBlocking {
+        actOnTheFocusedCell("Musée", rowDelete)
+        app.waitForEditorText("| Quoi | Prix |\n|---|---|\n| Café | 3 |")
+        waitForTheMenuToGo()
+        app.settle()
+        assertTrue(scene.textFields.none { it.first == "Musée" }, "no field still shows the deleted row: ${scene.textFields.map { it.first }}")
+    }
+
     private val twoRows = "| Quoi | Prix |\n|---|---|\n| Musée | 12 |\n| Café | 3 |"
 
     private suspend fun clickDisabledEntryOfRowMenu(cellText: String, entry: String) {
@@ -310,6 +343,20 @@ class TableMenusTest {
 
         // The formulas of the note are never changed
         assertTrue(app.editorText.contains("=qté * prix"))
+    }
+
+    @Test
+    fun aTableWithoutATableLineWarnsWhenItsOwnFormulasLoseAColumn() = runBlocking {
+        openNote("| qté | prix | total |\n|---|---|---|\n| 2 | 3 | =qté * prix |")
+        clickCell("prix")
+        waitForField("prix")
+        val before = scene.textFields.single().second
+        scene.typeText("x")
+        waitForField("prixx")
+        val warning = getPluralString(Res.plurals.composition_warning_formulas_read, 1, 1, "prix")
+        app.waitUntil("the warning shows for prix") { scene.texts.any { it.first == warning } }
+        // The warning comes under the cells: the cell being typed in stays where it was
+        assertEquals(before.y, scene.textFields.single().second.y)
     }
 
     @Test
