@@ -186,6 +186,10 @@ fun NoteeDialogBox(
                     Button(
                         onClick = { onConfirmation() },
                         enabled = isConfirmEnabled,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = Notee.colors.controlRestBg,
+                            disabledContentColor = Notee.colors.textHint,
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(CornerShapeInSize)
                     ) {
