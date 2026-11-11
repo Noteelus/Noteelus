@@ -185,6 +185,26 @@ internal class PaneBlockMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
 
 internal val LocalPaneBlockMoves = staticCompositionLocalOf<PaneBlockMoves?> { null }
 
+// Told each time a block of the pane is measured or drawn, for the test that measures the app's
+// work. Always null in the app, which then adds nothing to the blocks
+internal interface PaneBlockProbe {
+    fun measured(key: String)
+    fun drawn(key: String)
+}
+
+internal val LocalPaneBlockProbe = staticCompositionLocalOf<PaneBlockProbe?> { null }
+
+private fun Modifier.probed(probe: PaneBlockProbe?, key: String): Modifier = if (probe == null) this else this
+    .layout { measurable, constraints ->
+        probe.measured(key)
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    .drawWithContent {
+        probe.drawn(key)
+        drawContent()
+    }
+
 // One block of the pane, in its list: groupId names the list, the section that holds it or empty,
 // and group is the keys of its blocks in order. Outside the pane, as in an export, it is only its
 // content
@@ -320,6 +340,7 @@ internal fun PaneBlockFrame(
         Box(
             Modifier
                 .graphicsLayer { alpha = contentAlpha }
+                .probed(LocalPaneBlockProbe.current, key)
                 // The baseline of the block's first line of text, which its handle stands level with
                 .onGloballyPositioned { coordinates ->
                     firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
