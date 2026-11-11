@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -124,6 +125,14 @@ class VideoPaneTest {
         assertNear(Box(100, 0, 300, 112), boxOf(frame, FIRST))
     }
 
+    // A quarter of a phone's pane would leave no room for its buttons and its time: the card keeps
+    // the 200 pixels they need, and the time stays on one line
+    @Test
+    fun onAPhoneASmallVideoKeepsRoomForItsControls() = runBlocking {
+        val frame = drawn("![Court](v.mp4){w=25%}", "v.mp4", width = 400)
+        assertNear(Box(0, 0, 200, 112), boxOf(frame, FIRST))
+    }
+
     @Test
     fun aPortraitVideoOfAPhoneStandsUp() = runBlocking {
         app.videoPlayer.size = 1080 to 1920
@@ -138,6 +147,33 @@ class VideoPaneTest {
         // Across the pane, whole, not turned
         assertNear(Box(0, 0, 800, 450), boxOf(frame, FIRST))
         assertTrue(attachmentOf("v.mp4").files.single().hasIgnoredAttributes)
+    }
+
+    // A video whose first picture the device cannot read still shows, at the proportions of most
+    // videos, and still plays
+    @Test
+    fun aVideoWhoseFirstPictureCannotBeReadStillShowsAndPlays() = runBlocking {
+        app.videoPlayer.posterFails = true
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        val state = attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Column(Modifier.width(800.dp)) { NoteeAttachment(uiState = state) }
+                }
+            }
+        }.use { scene ->
+            app.settle()
+            delay(300)
+            val frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+            val bar = lightNoteeColors().inverseBar.toArgb() and 0xFFFFFF
+            // 16 by 9 across the 800 pixels: 450 high
+            assertTrue(isNear(frame.getRGB(10, 10), bar) && isNear(frame.getRGB(790, 440), bar), "the frame shows")
+            assertFalse(isNear(frame.getRGB(10, 470), bar), "16 by 9")
+        }
+        app.ui { state.onPlayOrPause(state.files.single()) }
+        waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
     }
 
     // ---- HOW IT PLAYS ----
@@ -260,6 +296,27 @@ class VideoPaneTest {
             val pdf = checkNotNull(capture.pdf) { "the PDF fell back to pictures of its pages" }
             val text = String(pdf, Charsets.ISO_8859_1)
             assertTrue("/Subtype /Image" in text && "/Subtype /Type3" in text, "the PDF draws the first picture, and its text as text")
+        }
+    }
+
+    // A video playing in the pane is still its first picture and play mark in the export, which
+    // never takes the pane's player: on Android a second view of it would take its pictures away
+    @Test
+    fun theExportOfANoteWhoseVideoPlaysDrawsItsFirstPicture(): Unit = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("Un film\n\n![Vacances](v.mp4){w=50%}")
+        val v = attachmentOf("v.mp4")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("v plays") { app.videoPlayer.playing.isNotEmpty() }
+        TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }.use {
+            app.fileSaver.files.clear()
+            app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
+            app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
+            val image = ImageIO.read(ByteArrayInputStream(app.fileSaver.files.single().bytes))
+            assertEquals(null, boxOf(image, PLAYING), "not the pictures of the pane's player")
+            val first = assertNotNull(boxOf(image, FIRST), "the first picture is drawn")
+            assertFalse(isNear(image.getRGB((first.left + first.right) / 2, (first.top + first.bottom) / 2), FIRST), "with its play mark")
+            assertEquals(listOf("$storage/v.mp4"), app.videoPlayer.playing, "and the pane's video plays on")
         }
     }
 

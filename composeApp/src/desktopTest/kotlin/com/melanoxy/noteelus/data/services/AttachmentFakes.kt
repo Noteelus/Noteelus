@@ -79,11 +79,15 @@ class FakeVideoPlayer : VideoPlayer {
     // How long a first picture takes to read, as a long video's on a slow disk
     @Volatile var posterMillis = 0L
 
+    // Whether reading a first picture throws, as for a file the device cannot decode
+    @Volatile var posterFails = false
+
     override fun playsItself(name: String) = name.substringAfterLast('.').lowercase() !in opensOutside
 
     override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster {
         posters += path to maxWidth
         kotlinx.coroutines.delay(posterMillis)
+        check(!posterFails) { "The device cannot read this video" }
         val (width, height) = size
         return VideoPoster(firstPicture(width, height), width, height, 75_000L)
     }

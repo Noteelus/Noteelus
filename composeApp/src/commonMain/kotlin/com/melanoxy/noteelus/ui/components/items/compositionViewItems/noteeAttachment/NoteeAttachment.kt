@@ -65,9 +65,9 @@ fun NoteeAttachment(
                 NoteeAudioPlayer(file = file, uiState = uiState)
             }
 
-            // A video takes the size and side a picture alone on its line would
+            // A video takes the size and side a picture alone on its line would, never narrower than its controls
             NoteeAttachmentKind.Video -> uiState.files.forEach { file ->
-                NoteePictureFrame(look = file.look) { NoteeVideoPlayer(file = file, uiState = uiState) }
+                NoteePictureFrame(look = file.look, minWidth = noteeVideoCardMinWidth()) { NoteeVideoPlayer(file = file, uiState = uiState) }
             }
 
             // A file chip: its alt text, or its name when it has none. A tap opens the file
