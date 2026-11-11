@@ -45,8 +45,18 @@ import com.melanoxy.noteelus.data.services.SaveOnExit
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
+import com.melanoxy.noteelus.selftest.SELF_TEST_ARGUMENT
+import com.melanoxy.noteelus.selftest.runSelfTest
+import java.io.File
+import kotlin.system.exitProcess
 
-fun main() {
+fun main(args: Array<String>) {
+    // Noteelus --self-test [report]: the checks of a shrunk build, with no window and away from the
+    // notes. Before anything else, so that nothing is opened in the real data folder
+    if (args.firstOrNull() == SELF_TEST_ARGUMENT) {
+        exitProcess(runSelfTest(args.getOrNull(1)?.let(::File)))
+    }
+
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()
 

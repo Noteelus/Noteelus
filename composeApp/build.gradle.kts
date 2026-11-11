@@ -133,6 +133,17 @@ dependencies {
 val runtimeModules = rootProject.file("tools/installer/runtime-modules.txt").readLines()
     .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
 
+// The self-test of the desktop app (Noteelus --self-test) compares its Java runtime with the list
+// the installers read, and writes the reference note of Notee 1: both files go into the app as they
+// are, so that neither is ever typed twice
+val selfTestResources = tasks.register<Sync>("selfTestResources") {
+    from(rootProject.files("tools/installer/runtime-modules.txt", "docs/notee1/final-reference-note.md")) {
+        into("selftest")
+    }
+    into(layout.buildDirectory.dir("generated/selfTestResources"))
+}
+kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
+
 compose.desktop {
     application {
         mainClass = "com.melanoxy.noteelus.MainKt"
