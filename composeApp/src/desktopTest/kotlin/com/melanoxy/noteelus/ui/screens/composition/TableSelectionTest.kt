@@ -271,4 +271,73 @@ class TableSelectionTest {
         scene.pressKey(Key.Enter)
         waitForField("")
     }
+
+    // Shift and a click on the cell with the focus is a selection of one cell: Backspace there is its
+    // text's, and takes one letter, never the whole cell
+    @Test
+    fun backspaceInAOneCellSelectionTakesOneLetter() = runBlocking {
+        openNote(note)
+        val musee = cell("Musée").center
+        scene.clickAt(musee.x, musee.y)
+        waitForField("Musée")
+        scene.shiftClickAt(musee.x, musee.y)
+        app.settle()
+        scene.pressKey(Key.Backspace)
+        waitForField("Musé")
+        app.waitUntil("one letter is gone from the note") { app.editorText.contains("| Musé |") }
+    }
+
+    // Plain text, with no tab or line end, pastes into the cell's text and never replaces it
+    @Test
+    fun aPlainPasteGoesIntoTheCellsText() = runBlocking {
+        openNote(note)
+        scene.clickAt(cell("Musée").center.x, cell("Musée").center.y)
+        waitForField("Musée")
+        clipboard.text = "x"
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.settle()
+        assertTrue(app.editorText.contains("Musée"), "the cell keeps its text: ${app.editorText}")
+    }
+
+    // What was typed in the cell and the paste of cells over it are two steps of Annuler, even when
+    // the paste changes one character only, as a key would
+    @Test
+    fun anUndoAfterAPasteGivesBackWhatWasTyped() = runBlocking {
+        openNote(note)
+        scene.clickAt(cell("12").center.x, cell("12").center.y)
+        waitForField("12")
+        scene.typeText("5")
+        val typed = note.replace("| 12 |", "| 125 |")
+        app.waitForEditorText(typed)
+        // The pane reads the note again before a paste can find its table as it is
+        app.waitUntil("the pane shows the typed text") { scene.texts.any { it.first == "250" } }
+        clipboard.text = "126\n"
+        scene.pressKey(Key.V, withCommandKey = true)
+        app.waitForEditorText(note.replace("| 12 |", "| 126 |"))
+        waitForTheFieldToComeBack("126")
+        scene.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText(typed)
+    }
+
+    // After the menu's action, the selection still ends on a click elsewhere
+    @Test
+    fun aClickOnAParagraphEndsTheSelectionAfterItsMenu() = runBlocking {
+        openNote("Un paragraphe.\n\n$note")
+        val inside = cell("3").let { Offset(it.left - 4, it.top - 2) }
+        val before = scene.colorAt(inside.x.toInt(), inside.y.toInt())
+        selectByDrag("Musée", cell("3").center)
+        val anchor = scene.textFields.first { it.first == "Musée" }.second
+        scene.rightClickAt(anchor.x, anchor.y)
+        val fillDown = getString(Res.string.composition_table_fill_down)
+        app.waitUntil("the selection's menu is open") { scene.popupTexts.any { it.first == fillDown } }
+        scene.clickOn(isText(fillDown))
+        app.waitUntil("the cells are filled") { app.editorText.contains("| Musée | 12 |  |") }
+        app.settle()
+        scene.clockMillis += 5_000
+        app.waitUntil("the menu is gone") { scene.popupTexts.isEmpty() }
+        app.settle()
+        val paragraph = scene.texts.first { it.first.startsWith("Un paragraphe") }.second
+        scene.clickAt(paragraph.center.x, paragraph.center.y)
+        app.waitUntil("a click on the paragraph ends the selection") { scene.colorAt(inside.x.toInt(), inside.y.toInt()) == before }
+    }
 }
