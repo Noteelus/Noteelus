@@ -326,9 +326,12 @@ private class LinkMenuTarget {
         val laidOut = layout?.takeIf { it.layoutInput.text.text == text.text } ?: return null
         val local = placed.windowToLocal(at)
         if (local.x < 0 || local.y < 0 || local.x > placed.size.width || local.y > placed.size.height) return null
+        // The nearest boundary, which is after the letter under a pointer on its second half: the
+        // letters on both sides of it are looked at
         val offset = laidOut.getOffsetForPosition(local)
-        val link = text.getLinkAnnotations(offset, offset + 1).firstOrNull { it.item is LinkAnnotation.Url } ?: return null
-        if (!laidOut.getPathForRange(link.start, link.end).getBounds().contains(local)) return null
+        val link = text.getLinkAnnotations(maxOf(0, offset - 1), offset + 1)
+            .firstOrNull { it.item is LinkAnnotation.Url && laidOut.getPathForRange(it.start, it.end).getBounds().contains(local) }
+            ?: return null
         return TextRange(link.start, link.end)
     }
 }
