@@ -14,6 +14,11 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.toggleBold
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
@@ -364,23 +369,7 @@ class PaneFormattingTest {
     fun eachBlockButtonWritesItsBlockAfterTheList() = runBlocking {
         val note = "- a\n- b\n\nfin"
         openNote(note)
-        val title = getString(Res.string.toolbar_word_title)
-        val column1 = getString(Res.string.toolbar_word_column_1)
-        val column2 = getString(Res.string.toolbar_word_column_2)
-        val label = getString(Res.string.toolbar_word_label)
-        val name = getString(Res.string.toolbar_word_field_name)
-        val buttons = listOf(
-            Triple(Res.string.toolbar_text_size, Res.string.toolbar_heading_2, "## $title"),
-            Triple(Res.string.toolbar_blockquote, null, ">"),
-            Triple(Res.string.toolbar_checkbox, null, "- [ ] "),
-            Triple(Res.string.toolbar_code, null, "```\n```"),
-            Triple(Res.string.toolbar_link, null, "[](https://)"),
-            Triple(Res.string.toolbar_table, null, "| $column1 | $column2 |\n|---|---|\n|  |  |"),
-            Triple(Res.string.toolbar_graph, null, "```graph-line $title\nx: [1, 2, 3]\ny: [8, 12, 16]\n```"),
-            Triple(Res.string.toolbar_collapsed_section, null, ":::details[$title]\n\n:::"),
-            Triple(Res.string.toolbar_field, null, "::var[$label]{$name=}"),
-        )
-        buttons.forEach { (button, entry, block) ->
+        eachBlockButton().forEach { (button, entry, block) ->
             focusThePaneText("b")
             clickToolbar(button, entry)
             app.waitForEditorText("- a\n- b\n\n$block\n\nfin")
@@ -391,6 +380,127 @@ class PaneFormattingTest {
         clickToolbar(Res.string.toolbar_text_size, Res.string.toolbar_heading_normal)
         app.settle()
         assertEquals(note, app.editorText)
+    }
+
+    // A new paragraph is an empty line: each block button writes its block there, as on an empty
+    // line of the editor, and nothing else
+    @Test
+    fun eachBlockButtonWritesInANewEmptyParagraph() = runBlocking {
+        val note = "# Courses\n\nFin"
+        val opened = "# Courses\n\n\n\nFin"
+        openNote(note)
+        eachBlockButton().forEach { (button, entry, block) ->
+            focusThePaneText("Courses")
+            scene.pressKey(Key.Enter)
+            scene.renderFrame()
+            app.waitForEditorText(opened)
+            app.waitUntil("the new paragraph has the focus") { field == "" && session.paneFocus != null }
+            clickToolbar(button, entry)
+            app.waitForEditorText("# Courses\n\n$block\n\nFin")
+            undo(opened)
+            undo(note)
+        }
+    }
+
+    // The paragraph below the last block is not in the note yet: the block goes after the last part
+    @Test
+    fun aBlockButtonInTheParagraphBelowTheLastBlockWritesAfterIt() = runBlocking {
+        openNote("# Courses\n\nFin")
+        app.waitUntil("the note is drawn") { paneTexts().any { it.first == "Fin" } }
+        scene.clickAt(400f, 560f)
+        app.waitUntil("the paragraph below the last block has the focus") { field == "" && session.paneFocus != null }
+        clickToolbar(Res.string.toolbar_blockquote)
+        app.waitUntil("a quote is written after the last paragraph, the note is '${app.editorText}'") {
+            app.editorText.startsWith("# Courses\n\nFin\n\n>")
+        }
+        undo("# Courses\n\nFin")
+    }
+
+    // A colour or an underline would rename a column, and the formulas that read it by its name
+    // would read it no more: only the marks that keep the name are written in a header
+    @Test
+    fun aHeaderTakesOnlyTheMarksThatKeepItsName() = runBlocking {
+        val note = "| prix | b |\n|---|---|\n| 1 | 2 |"
+        openNote(note)
+        app.waitUntil("the header is drawn") { paneTexts().any { it.first == "prix" } }
+        val header = paneTexts().first { it.first == "prix" }.second
+        scene.clickAt(header.center.x, header.center.y)
+        waitForField("prix")
+        select(0, 4)
+        clickToolbar(Res.string.toolbar_text_color, Res.string.toolbar_color_red)
+        pressWithCommand(Key.U)
+        app.settle()
+        assertEquals(note, app.editorText)
+        pressWithCommand(Key.B)
+        app.waitForEditorText("| **prix** | b |\n|---|---|\n| 1 | 2 |")
+    }
+
+    // What was typed in a cell and the mark put on it after are two steps of Annuler
+    @Test
+    fun aMarkInACellIsAStepOfItsOwnAfterItsKeys() = runBlocking {
+        val note = "| a | b |\n|---|---|\n| Total | 2 |"
+        openNote(note)
+        app.waitUntil("the cell is drawn") { paneTexts().any { it.first == "Total" } }
+        val cell = paneTexts().first { it.first == "Total" }.second
+        scene.clickAt(cell.center.x, cell.center.y)
+        waitForField("Total")
+        select(5, 5)
+        scene.typeText("s")
+        app.waitForEditorText("| a | b |\n|---|---|\n| Totals | 2 |")
+        pressWithCommand(Key.B)
+        app.waitForEditorText("| a | b |\n|---|---|\n| **Totals** | 2 |")
+        undo("| a | b |\n|---|---|\n| Totals | 2 |")
+        undo(note)
+    }
+
+    // A format seen on a text the note no longer shows, as a value changed meanwhile, writes nothing
+    @Test
+    fun aFormatOnATextTheNoteNoLongerShowsWritesNothing() = runBlocking {
+        openNote("alpha beta")
+        val writer = NoteePaneTextWriter(session)
+        var result: NoteeShownWritten? = null
+        app.ui {
+            result = writer.format(
+                app.bufferId, kind = null, NoteePaneBlock(0, "alpha beta"), "alpha beto", TextRange(6, 10),
+                TextAndSelection::toggleBold, valueOf = { NoteeShownValue(it, isChip = false) }, styled = { AnnotatedString(it) },
+            )
+        }
+        assertEquals(NoteeShownWritten.Stale, result)
+        app.settle()
+        assertEquals("alpha beta", app.editorText)
+    }
+
+    // A text that leaves the screen with the focus gives the toolbar back to the editor
+    @Test
+    fun aTextThatLeavesTheScreenGivesTheToolbarBack() = runBlocking {
+        openNote("alpha\n\nbeta")
+        focusThePaneText("beta")
+        app.ui { session.edit(app.bufferId) { TextFieldValue("alpha") } }
+        app.waitForEditorText("alpha")
+        app.waitUntil("beta is no longer drawn") { paneTexts().none { it.first == "beta" } }
+        app.settle()
+        assertEquals(null, session.paneFocus)
+    }
+
+    // Each block button, its menu entry, and what it writes on an empty line, its words in the
+    // app's language
+    private suspend fun eachBlockButton(): List<Triple<StringResource, StringResource?, String>> {
+        val title = getString(Res.string.toolbar_word_title)
+        val column1 = getString(Res.string.toolbar_word_column_1)
+        val column2 = getString(Res.string.toolbar_word_column_2)
+        val label = getString(Res.string.toolbar_word_label)
+        val name = getString(Res.string.toolbar_word_field_name)
+        return listOf(
+            Triple(Res.string.toolbar_text_size, Res.string.toolbar_heading_2, "## $title"),
+            Triple(Res.string.toolbar_blockquote, null, ">"),
+            Triple(Res.string.toolbar_checkbox, null, "- [ ] "),
+            Triple(Res.string.toolbar_code, null, "```\n```"),
+            Triple(Res.string.toolbar_link, null, "[](https://)"),
+            Triple(Res.string.toolbar_table, null, "| $column1 | $column2 |\n|---|---|\n|  |  |"),
+            Triple(Res.string.toolbar_graph, null, "```graph-line $title\nx: [1, 2, 3]\ny: [8, 12, 16]\n```"),
+            Triple(Res.string.toolbar_collapsed_section, null, ":::details[$title]\n\n:::"),
+            Triple(Res.string.toolbar_field, null, "::var[$label]{$name=}"),
+        )
     }
 
     private fun SemanticsNode.isLabelled(text: String): Boolean =

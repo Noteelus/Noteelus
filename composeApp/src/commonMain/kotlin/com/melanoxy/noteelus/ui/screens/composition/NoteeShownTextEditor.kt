@@ -52,8 +52,9 @@ class NoteeShownToolbar(
     // Writes what a toolbar function makes of the selection of shown, the text the field shows of the
     // block expected, as one step of Annuler
     val format: (expected: NoteePaneBlock, shown: String, selection: TextRange, function: (TextAndSelection) -> TextAndSelection) -> NoteeShownWritten,
-    // Writes the block a toolbar function writes on an empty line, after the block expected
-    val insertAfter: (expected: NoteePaneBlock, function: (TextAndSelection) -> TextAndSelection) -> Unit,
+    // Writes the block a toolbar function writes on an empty line, after the block expected. Null
+    // for a new paragraph that is not in the note yet
+    val insertAfter: (expected: NoteePaneBlock?, function: (TextAndSelection) -> TextAndSelection) -> Unit,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
@@ -185,8 +186,7 @@ internal class NoteeShownTextEditor(
         override val bufferId get() = editing.toolbar?.bufferId ?: -1L
         override fun format(function: (TextAndSelection) -> TextAndSelection) = formatSelection(function)
         override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
-            val block = expected ?: return
-            editing.toolbar?.insertAfter?.invoke(block, function)
+            editing.toolbar?.insertAfter?.invoke(expected, function)
         }
     }
 
