@@ -76,7 +76,9 @@ class GraphBarPieDrawTest {
         assertTrue(drawn.tallestColumn(green) >= 60, "The tallest column of the bars is ${drawn.tallestColumn(green)} px")
         // Two bars with a gap between them
         val gap = columns.zipWithNext().maxOf { (a, b) -> b - a }
-        assertTrue(gap > 100, "Bars are $gap px apart")
+        // The x axis of bars keeps half a step of room on each side, so two bars share the width with
+        // that room: they stand closer than when the first and the last one hung over the edges
+        assertTrue(gap > 40, "Bars are $gap px apart")
     }
 
     // The bars stand on the 0 line: a bar of a higher number is a taller block
