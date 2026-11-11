@@ -1,0 +1,402 @@
+package com.melanoxy.noteelus.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+// Containers through the explorer: its bar, its rows' menus, Copier, Couper and Coller, the
+// search, the favourites filter and the sorts inside each level
+class ExplorerContainerTest {
+
+    private val app = EditorTestApp()
+    private val viewModel = app.sharedComponentViewModel
+    private val repository = app.noteRepository
+    private val realLocale = Locale.getDefault()
+
+    @BeforeTest
+    fun setLocale() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Locale.setDefault(realLocale)
+        app.close()
+    }
+
+    // ---- WHAT THE USER DOES ----
+
+    private suspend fun container(name: String, color: ContainerColor = ContainerColor.Grey): ContainerEntity =
+        repository.getContainerById(repository.createContainer(name, color)).first()!!
+
+    private suspend fun folderIn(container: ContainerEntity?, name: String): FolderEntity =
+        repository.getFolderById(repository.createFolder(FolderEntity(name = name, containerId = container?.id))).first()!!
+
+    private suspend fun noteIn(place: NotePlace, title: String): NoteEntity {
+        val id = repository.createNewNote(place)
+        repository.renameNote(id, title)
+        return repository.getNoteById(id).first()!!
+    }
+
+    private fun element(container: ContainerEntity) = ContainerElement(container.id, container.name, emptyList(), container)
+    private fun element(folder: FolderEntity) = FolderElement(folder.id, folder.name, emptyList(), folder)
+    private fun element(note: NoteEntity, folder: FolderEntity? = null) = NoteElement(note.id, note.title, folder, note)
+
+    private fun highlight(element: ExplorerElement?) = app.ui { viewModel.onActionClick(ActionBarAction.ExplorerHighlightChanged(element)) }
+
+    private suspend fun click(action: ActionBarAction) {
+        app.noteeManager.snackbars.clear()
+        app.ui { viewModel.onActionClick(action) }
+        app.settle()
+    }
+
+    private suspend fun snackbars() = app.noteeManager.snackbars.map { it.toTextString() }
+
+    // The last dialog's own fields, drawn alone: its name typed, then a colour dot clicked
+    private suspend fun fillTheDialog(name: String, colorName: String? = null) {
+        app.waitUntil("a dialog is shown") { app.noteeManager.dialogs.isNotEmpty() }
+        val dialog = app.noteeManager.dialogs.last()
+        TestScene { NoteeTheme { dialog.additionalContent!!() } }.use { scene ->
+            app.settle()
+            val field = scene.textFields.single().second
+            scene.clickAt(field.x, field.y)
+            app.settle()
+            scene.typeText(name)
+            colorName?.let { scene.clickOn(described(it)) }
+            app.settle()
+        }
+        withContext(Dispatchers.Main) { dialog.onConfirmation() }
+        app.noteeManager.dialogs.clear()
+        app.settle()
+    }
+
+    private fun described(name: String): (SemanticsNode) -> Boolean =
+        { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true }
+
+    private fun text(value: String): (SemanticsNode) -> Boolean =
+        { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == value } == true }
+
+    private suspend fun liveContainers() = repository.getAllContainersFlow().first()
+
+    // ---- THE BAR ----
+
+    @Test
+    fun nouveauConteneurMakesAContainerWithTheNameAndTheColourChosen() = runBlocking {
+        click(ActionBarAction.CreateNewContainer)
+        fillTheDialog("Work", colorName = "Green")
+
+        val made = liveContainers().single()
+        assertEquals("Work", made.name)
+        assertEquals(ContainerColor.Green, made.color)
+    }
+
+    @Test
+    fun withAContainerHighlightedNouveauDossierAndNouvelleNoteGoInIt() = runBlocking {
+        val work = container("Work")
+        highlight(element(work))
+
+        click(ActionBarAction.CreateNewFolder)
+        fillTheDialog("Plans")
+        click(ActionBarAction.CreateNewNote)
+
+        val tree = repository.getNotesTreeFlow().first()
+        assertEquals(listOf("Plans"), tree.containers.single().folders.map { it.folder.name })
+        assertEquals(1, tree.containers.single().notes.size, "the note is directly in the container")
+        assertEquals(emptyList(), tree.folders)
+    }
+
+    @Test
+    fun aFolderHighlightedInAContainerTakesTheNewFolderBesideIt() = runBlocking {
+        val work = container("Work")
+        val plans = folderIn(work, "Plans")
+        highlight(element(plans).copy(container = work))
+
+        click(ActionBarAction.CreateNewFolder)
+        fillTheDialog("Ideas")
+
+        assertEquals(listOf("Plans", "Ideas"), repository.getNotesTreeFlow().first().containers.single().folders.map { it.folder.name })
+    }
+
+    // ---- COPIER, COUPER, COLLER ----
+
+    @Test
+    fun couperAndCollerMoveAFolderIntoAContainerThenBackToTheRoot() = runBlocking {
+        val work = container("Work")
+        val loose = folderIn(null, "Loose")
+        noteIn(NotePlace.Folder(loose.id), "Inside")
+        val other = folderIn(null, "Other")
+
+        highlight(element(loose))
+        click(ActionBarAction.CutExplorerSelectedItem)
+        highlight(element(work))
+        click(ActionBarAction.PasteExplorerSelectedItem)
+
+        var tree = repository.getNotesTreeFlow().first()
+        assertEquals(listOf("Loose"), tree.containers.single().folders.map { it.folder.name })
+        assertEquals(listOf("Inside"), tree.containers.single().folders.single().notes.map { it.title })
+        assertEquals(listOf("Other"), tree.folders.map { it.folder.name })
+
+        highlight(element(repository.getFolderById(loose.id).first()!!).copy(container = work))
+        click(ActionBarAction.CutExplorerSelectedItem)
+        highlight(element(other))
+        click(ActionBarAction.PasteExplorerSelectedItem)
+
+        tree = repository.getNotesTreeFlow().first()
+        assertEquals(emptyList(), tree.containers.single().folders)
+        assertEquals(setOf("Loose", "Other"), tree.folders.map { it.folder.name }.toSet())
+        assertEquals(emptyList(), snackbars())
+    }
+
+    @Test
+    fun couperAndCollerMoveANoteDirectlyIntoAContainerThenIntoAnotherOnesFolder() = runBlocking {
+        val work = container("Work")
+        val home = container("Home")
+        val recipes = folderIn(home, "Recipes")
+        val loose = folderIn(null, "Loose")
+        val note = noteIn(NotePlace.Folder(loose.id), "Soup")
+
+        highlight(element(note, loose))
+        click(ActionBarAction.CutExplorerSelectedItem)
+        highlight(element(work))
+        click(ActionBarAction.PasteExplorerSelectedItem)
+
+        var moved = repository.getNoteById(note.id).first()!!
+        assertEquals(work.id, moved.containerId)
+        assertNull(moved.folderId)
+
+        highlight(element(moved))
+        click(ActionBarAction.CutExplorerSelectedItem)
+        highlight(element(recipes).copy(container = home))
+        click(ActionBarAction.PasteExplorerSelectedItem)
+
+        moved = repository.getNoteById(note.id).first()!!
+        assertEquals(recipes.id, moved.folderId)
+        assertNull(moved.containerId)
+        assertEquals(note.uuid, moved.uuid)
+    }
+
+    @Test
+    fun copierOnAContainerCopiesItWithAllItHoldsAsItsCopie() = runBlocking {
+        Locale.setDefault(Locale.FRANCE)
+        val work = container("Travail", ContainerColor.Coral)
+        noteIn(NotePlace.Folder(folderIn(work, "Projets").id), "Plan")
+        noteIn(NotePlace.Container(work.id), "Idée")
+
+        highlight(element(work))
+        click(ActionBarAction.CopyExplorerSelectedItem)
+        click(ActionBarAction.PasteExplorerSelectedItem)
+
+        val copy = repository.getNotesTreeFlow().first().containers.last()
+        assertEquals("Travail (copie)", copy.container.name)
+        assertEquals(ContainerColor.Coral, copy.container.color)
+        assertEquals(listOf("Projets"), copy.folders.map { it.folder.name })
+        assertEquals(listOf("Plan"), copy.folders.single().notes.map { it.title })
+        assertEquals(listOf("Idée"), copy.notes.map { it.title })
+    }
+
+    // ---- RENAME, MOVE, DELETE ----
+
+    @Test
+    fun renommerAndMonterActOnTheContainer() = runBlocking {
+        container("First")
+        val second = container("Second")
+
+        highlight(element(second))
+        click(ActionBarAction.EditExplorerSelectedItem)
+        fillTheDialog(" box") // typed after the name the field starts with
+        click(ActionBarAction.MoveExplorerSelectedItemUp)
+
+        assertEquals(listOf("Second box", "First"), liveContainers().map { it.name })
+    }
+
+    @Test
+    fun supprimerAsksFirstSayingHowManyNotesGoToTheCorbeille() = runBlocking {
+        val work = container("Work")
+        noteIn(NotePlace.Folder(folderIn(work, "Plans").id), "One")
+        noteIn(NotePlace.Container(work.id), "Two")
+
+        highlight(element(work))
+        click(ActionBarAction.DeleteExplorerSelectedItem)
+        app.waitUntil("the question is asked") { app.noteeManager.dialogs.isNotEmpty() }
+        assertEquals("“Work” and its 2 notes will go to the Trash.", app.noteeManager.dialogs.single().dialogTextArgument)
+        assertEquals(1, liveContainers().size, "nothing is deleted before the answer")
+
+        app.confirmDialog()
+        app.waitUntil("the container is gone") { liveContainers().isEmpty() }
+        assertEquals(setOf("One", "Two"), repository.getTrashFlow().first().map { it.title }.toSet())
+    }
+
+    // ---- THE TREE ON THE SCREEN ----
+
+    private fun explorerScene(onTree: (Tree<ExplorerElement>) -> Unit) = TestScene {
+        NoteeTheme { Column(Modifier.fillMaxSize()) { ExplorerContent(viewModel.actionBarUiState) { onTree(it) } } }
+    }
+
+    private fun rowsOf(tree: Tree<ExplorerElement>): List<String> {
+        var names = emptyList<String>()
+        app.ui { names = tree.nodes.map { it.name } }
+        return names
+    }
+
+    @Test
+    fun theSearchAndTheFavouritesShowANoteUnderItsContainerAndFolder() = runBlocking {
+        val home = container("Home")
+        val recipes = folderIn(home, "Recipes")
+        val soup = noteIn(NotePlace.Folder(recipes.id), "Été soup")
+        noteIn(NotePlace.Container(home.id), "Shopping")
+        noteIn(NotePlace.Folder(folderIn(null, "Loose").id), "Other")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { screen ->
+            app.waitUntil("the rows show, they are ${rowsOf(tree)}") { rowsOf(tree) == listOf("Home", "Loose") }
+
+            val search = screen.textFields.single().second
+            screen.clickAt(search.x, search.y)
+            screen.typeText("ete")
+            app.waitUntil("the note found shows under its container and folder, rows are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Home", "Recipes", "Été soup")
+            }
+
+            screen.pressKey(androidx.compose.ui.input.key.Key.Escape)
+            repository.setFavorite(soup.id, true)
+            app.ui { viewModel.actionBarUiState.onToggleFavouritesOnly() }
+            app.waitUntil("only the favourite shows, rows are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Home", "Recipes", "Été soup")
+            }
+        }
+    }
+
+    @Test
+    fun nomSortsEachLevelOnItsOwnAndAContainerOpensAsAFolder() = runBlocking {
+        val zeta = container("Zeta")
+        container("Alpha")
+        folderIn(zeta, "b folder")
+        folderIn(zeta, "a folder")
+        noteIn(NotePlace.Container(zeta.id), "A note")
+        folderIn(null, "Root")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { screen ->
+            app.waitUntil("the rows show") { rowsOf(tree) == listOf("Zeta", "Alpha", "Root") }
+            app.settle() // the open rows of last time are put back first
+
+            screen.clickOn(text("Zeta"))
+            app.waitUntil("the container opens, rows are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Zeta", "b folder", "a folder", "A note", "Alpha", "Root")
+            }
+            app.waitUntil("the open container is remembered by its kind") {
+                app.userPreferencesRepository.userPreferencesFlow.first().explorerOpenFolderIds == "c${zeta.id}"
+            }
+
+            app.userPreferencesRepository.setSortMode(com.melanoxy.noteelus.data.local.domain.model.SortMode.Name)
+            app.waitUntil("each level is sorted, rows are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Alpha", "Zeta", "a folder", "b folder", "A note", "Root")
+            }
+        }
+    }
+
+    @Test
+    fun aRightClickOnAContainerOpensItsMenuAndADotChangesItsColour() = runBlocking {
+        val work = container("Work", ContainerColor.Grey)
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { screen ->
+            app.waitUntil("the row shows") { rowsOf(tree) == listOf("Work") }
+            val row = screen.boundsOf(text("Work"))!!
+            screen.rightClickAt(row.center.x, row.center.y)
+            app.waitUntil("the menu opens") { screen.popupCount == 1 }
+            assertEquals(
+                listOf("Rename", "Colour", "New folder", "New note", "Copy", "Cut", "Paste", "Delete"),
+                screen.popupTexts.map { it.first },
+            )
+
+            screen.clickOn(described("Violet"))
+            app.waitUntil("the colour is stored") { repository.getContainerById(work.id).first()!!.color == ContainerColor.Violet }
+        }
+    }
+
+    @Test
+    fun aRightClickOnAFolderOffersWhatAFolderCanDoAndItsNewNoteGoesInIt() = runBlocking {
+        val plans = folderIn(null, "Plans")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { screen ->
+            app.waitUntil("the row shows") { rowsOf(tree) == listOf("Plans") }
+            val row = screen.boundsOf(text("Plans"))!!
+            screen.rightClickAt(row.center.x, row.center.y)
+            app.waitUntil("the menu opens") { screen.popupCount == 1 }
+            assertEquals(
+                listOf("Rename", "New note", "Copy", "Cut", "Paste", "Delete"),
+                screen.popupTexts.map { it.first },
+            )
+
+            screen.clickOn(text("New note"))
+            app.waitUntil("the note is made in the folder") {
+                repository.getNotesAssociatedWithAFolderFlow(plans.id).first().size == 1
+            }
+        }
+    }
+
+    // A container and a folder can have the same id: only the one stored as open opens. A folder
+    // in a container opens once the container is open
+    @Test
+    fun theOpenContainersAndFoldersComeBackByTheirKind() = runBlocking {
+        val work = container("Work")
+        val plans = folderIn(work, "Plans")
+        noteIn(NotePlace.Folder(plans.id), "Deep")
+        val ideas = folderIn(work, "Ideas")
+        noteIn(NotePlace.Folder(ideas.id), "Bright")
+        assertEquals(work.id, plans.id, "the ids of the two kinds start at the same number")
+        app.userPreferencesRepository.setExplorerOpenFolderIds(folderIds = setOf(ideas.id), containerIds = setOf(work.id))
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { _ ->
+            app.waitUntil("the container and its open folder show, rows are ${rowsOf(tree)}") {
+                rowsOf(tree) == listOf("Work", "Plans", "Ideas", "Bright")
+            }
+        }
+    }
+
+    @Test
+    fun montrerLaNoteOuverteOpensItsContainerAndFolderToIt() = runBlocking {
+        val work = container("Work")
+        val plans = folderIn(work, "Plans")
+        val note = noteIn(NotePlace.Folder(plans.id), "Deep")
+        lateinit var tree: Tree<ExplorerElement>
+        explorerScene { tree = it }.use { _ ->
+            app.waitUntil("the row shows") { rowsOf(tree) == listOf("Work") }
+            repository.noteEditorSession.openNote(note.id)
+            app.settle()
+
+            click(ActionBarAction.FocusSelectedExplorerElementOnExplorer)
+            app.waitUntil("the note is shown and highlighted, rows are ${rowsOf(tree)}") {
+                var highlighted = emptyList<String>()
+                app.ui { highlighted = tree.selectedNodes.map { it.name } }
+                rowsOf(tree) == listOf("Work", "Plans", "Deep") && highlighted == listOf("Deep")
+            }
+        }
+    }
+}
