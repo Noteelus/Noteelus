@@ -28,10 +28,9 @@ import com.melanoxy.noteelus.data.services.exportFileBaseName
 import com.melanoxy.noteelus.data.services.noteTitleFor
 import com.melanoxy.noteelus.data.services.zipEntriesOfFolder
 import com.melanoxy.noteelus.data.services.zipOf
-import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorState
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
-import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
@@ -458,8 +457,11 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
             ActionBarAction.ImportNote -> importNotes()
-            ActionBarAction.ExportCurrentNoteAsImage -> exportCurrentNote("jpg", ::jpegOfNote)
-            ActionBarAction.ExportCurrentNoteAsPdf -> exportCurrentNote("pdf", ::pdfOfNote)
+            ActionBarAction.ExportCurrentNoteAsImage -> exportCurrentNote("jpg") { open ->
+                val raster = noteSnapshotter.snapshot(open);
+                { jpegOfNote(raster) }
+            }
+            ActionBarAction.ExportCurrentNoteAsPdf -> exportCurrentNote("pdf", noteSnapshotter::pdf)
             ActionBarAction.ShareCurrentNote -> shareCurrentNote()
 
             // ---- EXPLORER ----
@@ -650,7 +652,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
     // The open note as the rendered pane shows it, whole, as « <titre>.jpg » or « <titre>.pdf », saved
     // as Télécharger saves it. A note with nothing in it is not exported: its picture would be blank
-    private fun exportCurrentNote(extension: String, bytesOf: (NoteRaster) -> ByteArray) {
+    // The screen draws the note, then the file is written from what it drew
+    private fun exportCurrentNote(extension: String, draw: suspend (NoteEditorState) -> () -> ByteArray) {
         launchWithFileDialog {
             noteEditorSession.flush()
             val open = noteEditorSession.editorStateFlow.value // one value: its id goes with its text
@@ -659,8 +662,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 return@launchWithFileDialog
             }
             val title = open.noteId?.let { noteRepository.getNoteById(it).first()?.title } ?: ""
-            val raster = try {
-                noteSnapshotter.snapshot(open)
+            val bytesOf = try {
+                draw(open)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) { // a note too long for one picture, a screen that never drew it
@@ -668,7 +671,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 return@launchWithFileDialog
             }
             saveFile(
-                bytes = { bytesOf(raster) },
+                bytes = bytesOf,
                 baseName = fileNameFor(title, getString(Res.string.file_name_untitled), extension),
                 extension = extension,
                 savedMessage = Res.string.snackbar_note_downloaded,
