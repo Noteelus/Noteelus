@@ -21,12 +21,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-
-private val SYNC_AFTER_AN_EDIT = 5.seconds
-private val SYNC_EVERY = 5.minutes
 
 // Google Drive sync as the screens see it. Every sync and every choice runs off the main thread,
 // one at a time
@@ -38,6 +36,8 @@ class DriveSyncService(
     private val scope: CoroutineScope, // as long as the app lives
     private val context: CoroutineContext = Dispatchers.Default,
     private val clock: Clock = Clock.System,
+    private val afterAnEdit: Duration = 5.seconds, // shorter only in tests
+    private val every: Duration = 5.minutes,
 ) : DriveSync {
 
     private val engine = DriveSyncEngine(drive, dao, session, clock)
@@ -60,10 +60,10 @@ class DriveSyncService(
         started = true
         scope.launch(context) {
             launch { auth.account.collect { syncNow() } }
-            launch { dao.changes().drop(1).debounce(SYNC_AFTER_AN_EDIT).collect { syncNow() } }
+            launch { dao.changes().drop(1).debounce(afterAnEdit).collect { syncNow() } }
             launch {
                 while (true) {
-                    delay(SYNC_EVERY)
+                    delay(every)
                     syncNow()
                 }
             }

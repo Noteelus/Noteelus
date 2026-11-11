@@ -172,3 +172,12 @@ Change any of them by saying so.
 - The Windows installer is built on GitHub's Windows machine and not cross-built on the Mac as the design of 3 November planned: there it can be installed and started before the owner tries it.
 - The installers bundle the whole Java runtime (about 115 MB), so that no feature fails later for a missing module.
 - The Windows installer shows no page and asks no question; it starts the app when it is done.
+- **Google Drive sync** (`composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/data/drive/`):
+  - On Drive a note is « <titre>.md », a text file, in the folder of its folder; the title is read back from the file name, so a rename on Drive's site renames the note.
+  - A note in the Corbeille is in Drive's trash. A folder in the Corbeille stays a folder on Drive, marked: Drive's trash would take its notes with it. A note deleted for good is deleted on Drive; an emptied folder goes to Drive's trash.
+  - A note changed on both sides is a conflict only when the same part changed differently (text, title, folder), or when one side put it in the Corbeille and the other edited it. A rename on one device and an edit on the other just go together. A folder renamed on both keeps this device's name.
+  - « The most recent » compares when each side was edited, not when it was sent.
+  - A live note that another device deleted for good, unchanged here, goes to this device's Corbeille rather than disappearing; it goes back to Drive only if it is restored.
+  - If the « Noteelus » folder is deleted on Drive, the next sync makes a new one and sends every note again; nothing is deleted on the devices.
+  - Sync runs at launch, 5 seconds after an edit, every 5 minutes, at each sign-in and on return to the app.
+  - Attachments are not synced yet: on the other device the note shows the attachment line as a file that is not on this device.
