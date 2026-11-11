@@ -111,6 +111,9 @@ class NoteEditorSession(
     }
 
     // The colours change, the text does not: the theme changed. Annuler and the save see nothing
+    // The colouring of a text, for what puts search marks on top of it
+    fun highlighted(text: String): AnnotatedString = highlight(text)
+
     fun restyle() {
         editorStateMutableStateFlow.update { current ->
             current.copy(textFieldValue = current.textFieldValue.copy(annotatedString = highlight(current.textFieldValue.text)))

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.codeDetector.utils
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
@@ -110,11 +111,12 @@ fun highlightSearchText(
         currentMatch++
     }
 
+    // append keeps the annotations of the base, such as a fenced block's band
     return SearchHighlightResult(
-        annotatedString = AnnotatedString(
-            text = baseAnnotatedString.text,
-            spanStyles = baseAnnotatedString.spanStyles + highlightSpans
-        ), matchPositions = matchPositions
+        annotatedString = buildAnnotatedString {
+            append(baseAnnotatedString)
+            highlightSpans.forEach { addStyle(it.item, it.start, it.end) }
+        }, matchPositions = matchPositions
     )
 }
 
