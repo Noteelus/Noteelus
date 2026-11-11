@@ -156,3 +156,30 @@ compose.desktop {
         }
     }
 }
+
+// The jars of the Windows app, gathered on the Mac for tools/installer/build-windows.sh:
+// everything the desktop app runs with, where the drawing library (skiko) built for this
+// machine gives way to the one built for Windows
+val windowsSkiko by configurations.creating { isTransitive = false }
+windowsSkiko.dependencies.addLater(provider {
+    val skiko = configurations["desktopRuntimeClasspath"].incoming.resolutionResult.allComponents
+        .mapNotNull { it.moduleVersion }
+        .first { it.group == "org.jetbrains.skiko" && it.name == "skiko-awt" }
+    dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:${skiko.version}")
+})
+
+tasks.register<Sync>("windowsAppJars") {
+    from(tasks.named("desktopJar"))
+    from(configurations["desktopRuntimeClasspath"]) {
+        exclude("skiko-awt-runtime-*", "desktop-jvm-*")
+    }
+    from(windowsSkiko)
+    // Two libraries can have a jar of the same name (library-desktop): in one folder each jar is
+    // named after its group, module and version, read from its path in Gradle's cache
+    eachFile {
+        val path = file.toPath().map { it.toString() }
+        val cache = path.indexOf("files-2.1")
+        if (cache >= 0) name = "${path[cache + 1]}.${path[cache + 2]}-${path[cache + 3]}.jar"
+    }
+    into(layout.buildDirectory.dir("windows/jars"))
+}

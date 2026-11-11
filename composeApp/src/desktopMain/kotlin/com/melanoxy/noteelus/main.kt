@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus
 
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Image
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
@@ -76,9 +79,19 @@ fun main() {
         // Hoisted so the Mac's band can tell when the window is in full screen
         val windowState = rememberWindowState()
 
+        // On Windows and Linux a window with no icon shows Java's in the taskbar. The Mac shows
+        // the app's own icon in the Dock and needs none
+        val windowIcon = remember {
+            if (isMac()) null
+            else Thread.currentThread().contextClassLoader.getResourceAsStream("noteelus-icon.png")?.use {
+                BitmapPainter(Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap())
+            }
+        }
+
         Window(
             onCloseRequest = { closeWindow(saveOnExit) },
             title = "Noteelus",
+            icon = windowIcon,
             state = windowState,
             alwaysOnTop = alwaysOnTop,
         ) {

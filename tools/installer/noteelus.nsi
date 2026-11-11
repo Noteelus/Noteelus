@@ -1,11 +1,11 @@
 ; The Windows installer of Noteelus, made by NSIS from the app folder that
-; `gradlew :composeApp:createDistributable` builds on Windows.
+; tools/installer/build-windows.sh puts together on the Mac.
 ;
 ;   makensis /DAPPDIR=<folder holding Noteelus.exe> /DVERSION=1.0.0 /DOUTFILE=<installer.exe> noteelus.nsi
 ;
 ; It asks nothing: it installs for the current user (no administrator password), adds the start
 ; menu and desktop shortcuts, and starts the app. The notes are in %APPDATA%\Noteelus and are never
-; touched, neither by an update nor by the uninstaller.
+; touched by an update. The uninstaller asks whether to keep them, and keeps them unless told not to.
 
 Unicode true
 !include "MUI2.nsh"
@@ -51,6 +51,10 @@ ShowUninstDetails nevershow
 
 LangString CloseApp ${LANG_ENGLISH} "Noteelus is open. Close it, then choose Retry."
 LangString CloseApp ${LANG_FRENCH} "Noteelus est ouvert. Fermez-le, puis choisissez Réessayer."
+LangString KeepData ${LANG_ENGLISH} "Keep your notes and settings on this computer?$\n$\nYes: they stay, and a later install finds them again.$\nNo: they are deleted."
+LangString KeepData ${LANG_FRENCH} "Garder vos notes et vos réglages sur cet ordinateur ?$\n$\nOui : ils restent, et une prochaine installation les retrouvera.$\nNon : ils sont supprimés."
+LangString ConfirmDelete ${LANG_ENGLISH} "Your notes will be deleted for good and cannot be recovered. Delete them?"
+LangString ConfirmDelete ${LANG_FRENCH} "Vos notes seront supprimées définitivement et ne pourront pas être récupérées. Les supprimer ?"
 
 ; Windows keeps the program file of a running app locked: opening it for writing fails while
 ; Noteelus runs. The files are replaced only once it is closed
@@ -107,7 +111,7 @@ FunctionEnd
 Section "Uninstall"
   !insertmacro WaitUntilClosed
 
-  ; Only what the installer wrote is removed, by name: never the whole folder blindly
+  ; Of the program, only what the installer wrote is removed, by name: never the whole folder blindly
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\runtime"
   Delete "$INSTDIR\${APP}.exe"
@@ -119,4 +123,12 @@ Section "Uninstall"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "Software\${APP}"
+
+  ; The notes: kept unless the person answers No, then Yes to a second question. Enter keeps them
+  ; both times, and a silent uninstall (/S) never deletes them
+  IfSilent keep_data
+  MessageBox MB_YESNO|MB_ICONQUESTION "$(KeepData)" IDYES keep_data
+  MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$(ConfirmDelete)" IDNO keep_data
+  RMDir /r "$APPDATA\${APP}"
+  keep_data:
 SectionEnd

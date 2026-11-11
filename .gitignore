@@ -22,3 +22,6 @@ captures
 
 # The installers tools/release.sh builds
 dist/
+
+# The Windows JDK that tools/installer/build-windows.sh downloads
+tools/installer/cache/

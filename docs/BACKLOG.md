@@ -65,24 +65,35 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **The PDF must be the best possible, not a picture:** real text that can be selected and searched, sharp at any zoom.
 - **A note changed on two devices:** the app warns and asks. Three choices: keep the most recent, keep this device's, or settle it as a merge conflict (both versions side by side). This replaces « keep both as two notes ».
 - **Installers** (his choice of 3 November, applied on 11 November): a `.pkg` on the Mac and an NSIS installer on Windows. No `.dmg`, no `.msi`.
+- **The Windows installer is built on the Mac, not on GitHub.**
+- **The Windows uninstaller asks whether to keep the data.**
+- **Windows is checked by a Claude agent on his PC**, in a clone of the project: what it must know goes in a file of the project.
 
 ## Installers
 
 - `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
 - **Mac:** `Noteelus-<version>-mac.pkg`, unsigned. At the first opening the Mac refuses a double click: right-click the file, Ouvrir, or allow it in Réglages Système > Confidentialité et sécurité.
-- **Windows:** `Noteelus-<version>-windows.exe`, made by NSIS from `tools/installer/noteelus.nsi`. It asks nothing, installs for the current user without an administrator password, adds the start menu and desktop shortcuts, then starts Noteelus. The uninstaller never removes the notes (`%APPDATA%\Noteelus`).
-- **The Windows installer is built on GitHub** (`.github/workflows/windows-installer.yml`), because the app folder with `Noteelus.exe` can only be made on Windows. The run then installs it silently, starts the app for 25 seconds and uninstalls it; its log lines starting with `SMOKE:` say what it saw. The repo is private: each run uses about 30 of the 2,000 free minutes a month.
-- The Mac's `makensis` only works with `LC_ALL=en_US.UTF-8`. Packaging needs a JDK 21 that is not Homebrew's (Corretto 21 is used).
+- **Windows:** `Noteelus-<version>-windows.exe`, built on the Mac by `tools/installer/build-windows.sh`, with nothing from a Windows machine and nothing from GitHub (the owner's decision of 11 November):
+  - the app's jars with the Windows drawing library (`:composeApp:windowsAppJars`);
+  - a Windows Java runtime linked on the Mac by `jlink`, from the Windows build of the same Corretto release as the Mac's (21.0.6.7.1; `jlink` refuses any other);
+  - `Noteelus.exe`, the launcher jpackage itself uses, taken out of the Windows JDK, with `app\Noteelus.cfg` written by the script;
+  - NSIS (`tools/installer/noteelus.nsi`) for the installer.
+- **What the installer does:** it asks nothing, installs for the current user without an administrator password, adds the start menu and desktop shortcuts, then starts Noteelus. An update waits until the app is closed. **The uninstaller asks whether to keep the notes and settings** (`%APPDATA%\Noteelus`): they are kept unless the answer is Non, then Oui to a second question.
+- **Checked on a real Windows machine (GitHub's, 11 November, before that build was removed):** the app built there installs with this NSIS script, starts, creates its database, and uninstalls cleanly.
+- **Never run anywhere: the app folder built on the Mac.** The launcher's exe keeps Java's icon inside the file (it cannot be changed from a Mac); the shortcuts and the window show Noteelus's.
+- **A Claude agent on the owner's Windows PC** does the Windows checks: its instructions are `docs/WINDOWS-AGENT.md`, its findings come back in `docs/windows-report.md`.
+- The Mac's `makensis` only works with `LC_ALL=en_US.UTF-8`. Packaging the `.pkg` needs a JDK 21 that is not Homebrew's (Corretto 21 is used).
 
 ## Google Drive, what is already set up
 
 - The Google Cloud project, its consent screen (in production, `drive.file` only) and the three clients were made on 4 November: `docs/design/google-oauth-ids.md`. The research is `docs/design/drive-recherche.md`.
-- **The Desktop client's secret is never in git.** It is read at build time from `local.properties` (`google.desktop.clientSecret=`) or from the environment. The Windows build on GitHub will need it as a repository secret, which only the owner can set.
+- **The Desktop client's secret is never in git.** It is read at build time from `local.properties` (`google.desktop.clientSecret=`) or from the environment.
 - **Not known until the owner signs in on two devices:** whether the phone sees the files the Mac created (two clients of the same project, `drive.file`).
 
 ## Downloads
 
 - 11 November: `makensis` 3.12 to 3.13, with Homebrew (`brew upgrade makensis`).
+- 11 November: Amazon Corretto 21.0.6.7.1 for Windows x64 (192 MB), from `corretto.aws`, into `tools/installer/cache/` (not in git). The build script checks its SHA-256.
 
 ## Never checked on a device
 
@@ -102,6 +113,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **One timing test can fail when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length, and failed once (4.66 against a limit of 4.5) while Android and iOS were building beside the suite. It passes alone. Run the suite on its own, not together with the other builds.
 - **The PDF has no selectable text.** Each page is an image. Batch 4 replaces it by a PDF with real text.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
+- **Windows has no key store:** the keys of the api boxes, and soon the Drive sign-in, have nowhere safe to be kept there (`DesktopNoteeKeyStore` knows the Mac keychain and Linux's `secret-tool` only). To build with Windows's own data protection.
 - **Gemini's best model (Argon) is out of quota until about 15 November.** Until then Gemini work runs on 3.8 Flash, which needs more precise briefs.
 - **A link to another note shows an error chip** (`$annuel` is unknown) until `::note` is built.
 
@@ -169,6 +181,5 @@ Change any of them by saying so.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
 - The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
-- The Windows installer is built on GitHub's Windows machine and not cross-built on the Mac as the design of 3 November planned: there it can be installed and started before the owner tries it.
 - The installers bundle the whole Java runtime (about 115 MB), so that no feature fails later for a missing module.
 - The Windows installer shows no page and asks no question; it starts the app when it is done.

@@ -1,12 +1,11 @@
 #!/bin/bash
-# Builds the installers into dist/: the Mac .pkg and the Android .apk here, the Windows installer
-# on GitHub's Windows machine (the app folder with Noteelus.exe can only be made on Windows), by
-# NSIS from tools/installer/noteelus.nsi. Nothing is signed.
+# Builds the installers into dist/, all three on the Mac: the .pkg, the Android .apk and the
+# Windows installer (tools/installer/build-windows.sh). Nothing is signed.
 #
 #   tools/release.sh              all three
 #   tools/release.sh mac          only the .pkg
 #   tools/release.sh android      only the .apk (debug key)
-#   tools/release.sh windows      only the installer, built from what is pushed on origin/main
+#   tools/release.sh windows      only the Windows installer
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,24 +32,7 @@ if [ "$what" = all ] || [ "$what" = android ]; then
 fi
 
 if [ "$what" = all ] || [ "$what" = windows ]; then
-    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
-        echo "Warning: the Windows installer is built from origin/main, which is not what is checked out here"
-    fi
-    before=$(gh run list --workflow windows-installer.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-    gh workflow run windows-installer.yml --ref main
-    # The new run takes a few seconds to appear in the list
-    run="$before"
-    for _ in $(seq 1 30); do
-        run=$(gh run list --workflow windows-installer.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-        [ "$run" != "$before" ] && break
-        sleep 2
-    done
-    [ "$run" != "$before" ] || { echo "The Windows build did not start"; exit 1; }
-    gh run watch "$run" --exit-status --interval 30
-    # What the run saw when it installed, started and uninstalled the app
-    gh run view "$run" --log | grep -o "SMOKE: .*" | sort -u || true
-    rm -f dist/Noteelus-*-windows.exe
-    gh run download "$run" --name Noteelus-windows --dir dist
+    tools/installer/build-windows.sh "dist/Noteelus-$version-windows.exe"
 fi
 
 ls -lh dist
