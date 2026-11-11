@@ -22,9 +22,11 @@ sealed class CompositionItem {
         val uiState: NoteeTitleUiState
     ) : CompositionItem ()
 
+    // editing is null when it is read-only, as in a note of a newer version
     data class Quote(
         override val key: String,
-        val quote: AnnotatedString
+        val quote: AnnotatedString,
+        val editing: NoteeShownEditing? = null,
     ) : CompositionItem ()
 
     // A quote whose first line is [!tip]: its title is null when that line gives none
@@ -32,11 +34,17 @@ sealed class CompositionItem {
         override val key: String,
         val type: NoteeCalloutType,
         val title: AnnotatedString?,
-        val text: AnnotatedString
+        val text: AnnotatedString,
+        // What typing in its title and in its lines writes, and what its menu's types write
+        val titleEditing: NoteeShownEditing? = null,
+        val textEditing: NoteeShownEditing? = null,
+        val onType: ((NoteeCalloutType) -> Unit)? = null,
     ) : CompositionItem ()
 
+    // onDelete takes its line out, null when it is read-only
     data class Divider(
         override val key: String,
+        val onDelete: (() -> Unit)? = null,
     ) : CompositionItem ()
 
     // A paragraph. editing is null when it is read-only, as in a note of a newer version
@@ -83,7 +91,9 @@ sealed class CompositionItem {
         val title: AnnotatedString?,
         val isOpen: Boolean,
         val onOpenChange: (Boolean) -> Unit,
-        val items: List<CompositionItem>
+        val items: List<CompositionItem>,
+        // What typing in its title writes, null when it is read-only
+        val titleEditing: NoteeShownEditing? = null,
     ) : CompositionItem ()
 
     // A ::note line: a chip that names the other note, and opens it
@@ -114,7 +124,9 @@ sealed class CompositionItem {
         override val key: String,
         val language: String,
         val code: AnnotatedString,
-        val hint: StringResource? = null
+        val hint: StringResource? = null,
+        // What typing in its lines writes, null when it is read-only, as a component of a newer version
+        val editing: NoteeShownEditing? = null,
     ) : CompositionItem ()
 
     // A line across the top of the pane, as the one of a note written for a newer version of Notee

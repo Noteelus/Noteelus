@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.AmberGoldColor
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.ForestGreenColor
@@ -46,6 +48,10 @@ fun NoteeCallout(
     type: NoteeCalloutType,
     title: AnnotatedString?,
     text: AnnotatedString,
+    // What typing in its title and in its text writes, null when they are read-only
+    titleEditing: NoteeShownEditing? = null,
+    textEditing: NoteeShownEditing? = null,
+    menuKey: String? = null,
 ) {
 
     Row(
@@ -71,15 +77,17 @@ fun NoteeCallout(
             modifier = Modifier.weight(1f)
         ) {
 
-            NoteeInlineText(
-                text = title ?: AnnotatedString(stringResource(type.nameResource())),
-                style = NoteeStyle().copy(color = type.color(), textAlign = TextAlign.Start, fontWeight = FontWeight.Bold)
-            )
+            // A callout with no title shows the name of its type, where a typed title goes
+            val typeName = AnnotatedString(stringResource(type.nameResource()))
+            val titleStyle = NoteeStyle().copy(color = type.color(), textAlign = TextAlign.Start, fontWeight = FontWeight.Bold)
+            if (titleEditing != null) NoteeShownTextField(
+                text = title ?: AnnotatedString(""), style = titleStyle, editing = titleEditing, menuKey = menuKey, placeholder = typeName,
+            ) else NoteeInlineText(text = title ?: typeName, style = titleStyle)
 
-            if (text.isNotEmpty()) NoteeInlineText(
-                text = text,
-                style = NoteeStyle().copy(color = Notee.colors.text, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
-            )
+            val textStyle = NoteeStyle().copy(color = Notee.colors.text, textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
+            if (textEditing != null) NoteeShownTextField(
+                text = text, style = textStyle, editing = textEditing, menuKey = menuKey, showsNothingWhenEmpty = true,
+            ) else if (text.isNotEmpty()) NoteeInlineText(text = text, style = textStyle)
 
         }
     }
@@ -94,7 +102,7 @@ private fun NoteeCalloutType.color(): Color = when (this) {
     NoteeCalloutType.Caution -> PhoenixRedColor
 }
 
-private fun NoteeCalloutType.nameResource() = when (this) {
+internal fun NoteeCalloutType.nameResource() = when (this) {
     NoteeCalloutType.Note -> Res.string.composition_callout_note
     NoteeCalloutType.Tip -> Res.string.composition_callout_tip
     NoteeCalloutType.Important -> Res.string.composition_callout_important

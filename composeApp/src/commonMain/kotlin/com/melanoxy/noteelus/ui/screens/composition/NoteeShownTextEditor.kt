@@ -28,7 +28,31 @@ data class NoteeShownEditing(
     val onRedo: () -> Unit,
     // The text has the focus, or has lost it: the item keeps its key while it has it
     val onFocusChange: (hasFocus: Boolean, block: NoteePaneBlock?) -> Unit,
+    // A key this kind of text has a rule of its own for, as Enter in a list: given the block as the
+    // note holds it now, where the caret is and the text shown. True when it took the key, and the
+    // field then writes nothing for it. A rule that rewrote the block and leaves the focus here, as
+    // Tab in a list, gives it to wrote. Null for a paragraph, whose keys are all text
+    val onKey: ((key: NoteeShownKey, block: NoteePaneBlock?, caret: Int, shown: String, wrote: (NoteePaneBlock) -> Unit) -> Boolean)? = null,
+    // What Tab types, as the 4 spaces of a code block. Null leaves Tab to onKey
+    val tabText: String? = null,
+    // The focus this text is asked to take once, as the item Enter opened
+    val focus: NoteeFocusRequest? = null,
+    // The focus a key of this text sent to another text that has not taken it yet, or null: what is
+    // typed here meanwhile is held for that text, so that a fast key after Enter lands in the new item
+    val focusSentElsewhere: () -> NoteeFocusRequest? = { null },
 )
+
+// The keys a kind of text may give a rule of its own: Enter, Backspace at the very start, Tab and
+// Shift+Tab
+enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab }
+
+// Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE.
+// Each request is its own object, so that the field takes it once
+class NoteeFocusRequest(val caret: Int) {
+    // What was typed in the text the focus left before this one took it, typed here once taken
+    internal val held = StringBuilder()
+    internal var isTaken = false
+}
 
 // What a write did: Written with the block and the shown text once written, Refused when the note
 // would read otherwise than what is seen, Stale when the block is no longer where it was seen
@@ -72,6 +96,10 @@ internal class NoteeShownTextEditor(
     private var burst: NoteeShownBurst? = null
 
     private val isComposing get() = value.composition != null
+
+    // The request of another text this one holds typed text for, until that text takes it
+    var holdsFor by mutableStateOf<NoteeFocusRequest?>(null)
+        private set
 
     // The text as the pane shows it once it has no focus: what was last written until the parse
     // has read it, so that nothing flashes back when the focus goes. shown and editing are those of
@@ -141,6 +169,41 @@ internal class NoteeShownTextEditor(
         burst = null
     }
 
+    // A key's rule rewrote the block this text is in, its text the same: the next key writes into
+    // the block as written, before the pane has read it
+    fun onKeyWrote(block: NoteePaneBlock) {
+        expected = block
+        editingAtLastWrite = editing
+        burst = null
+    }
+
+    // Types what was held for request here, once: in the text that took the focus, or in the one
+    // that held it when the focus never came
+    fun typeHeld(request: NoteeFocusRequest) {
+        if (holdsFor === request) holdsFor = null
+        if (request.isTaken) return
+        request.isTaken = true
+        val text = request.held.toString().replace("\r\n", "\n").replace('\r', '\n')
+        request.held.clear()
+        // Each line end on its own, as the key it was, so that Enter keeps its rule and the letters
+        // around it are not refused with it. Those after it are held for the text it opens
+        var start = 0
+        text.forEachIndexed { index, char ->
+            if (char == '\n') {
+                if (index > start) typeAtSelection(text.substring(start, index))
+                typeAtSelection("\n")
+                start = index + 1
+            }
+        }
+        if (start < text.length) typeAtSelection(text.substring(start))
+    }
+
+    // Types text over the selection, as a key would
+    fun typeAtSelection(text: String) {
+        val selection = committed.selection
+        onValueChange(TextFieldValue(committed.text.replaceRange(selection.min, selection.max, text), TextRange(selection.min + text.length)))
+    }
+
     fun onValueChange(changed: TextFieldValue) {
         if (changed.composition != null) {
             // Shown in the styles around it, never written until it is committed
@@ -161,6 +224,26 @@ internal class NoteeShownTextEditor(
     private fun write(changed: TextFieldValue) {
         val old = committed.text
         val (editStart, editEnd, typed) = editOf(old, changed.text, changed.selection.min)
+        // A key's rule sent the focus to another text, which the pane has not drawn yet: what is
+        // typed until then goes there, and nothing here. A line end alone is not held: the field
+        // may hand the Enter its rule took once more, and that one must not reach the new text
+        val elsewhere = editing.focusSentElsewhere()
+        val isText = typed.any { it != '\n' && it != '\r' }
+        if (elsewhere != null && !elsewhere.isTaken && editStart == editEnd && isText) {
+            elsewhere.held.append(typed)
+            holdsFor = elsewhere
+            burst = null
+            value = committed
+            return
+        }
+        // Enter comes as a typed line end, as a phone's keyboard gives it: a kind with a rule for
+        // it writes what the rule says, and the field writes nothing
+        val isEnter = editStart == editEnd && (typed == "\n" || typed == "\r\n" || typed == "\r")
+        if (isEnter && editing.onKey?.invoke(NoteeShownKey.Enter, expected, editStart, old, ::onKeyWrote) == true) {
+            burst = null
+            value = committed
+            return
+        }
         // A value is deleted whole: a key that cuts into one takes all of it
         var a = editStart
         var b = editEnd
