@@ -335,6 +335,8 @@ fun NoteeTable(
                         source = uiState.captionSource!!,
                         style = NoteeStyle().copy(color = Notee.colors.text, fontStyle = FontStyle.Italic),
                         onWrite = { expected, typed -> uiState.onCellChange!!(NOTEE_CAPTION_ROW, 0, expected, typed) },
+                        toolbar = uiState.toolbar,
+                        onFormat = uiState.toolbar?.let { toolbar -> { expected, text -> toolbar.onFormat(NOTEE_CAPTION_ROW, 0, expected, text) } },
                         onUndo = uiState.onUndo,
                         onRedo = uiState.onRedo,
                         onMove = { move ->
@@ -606,6 +608,8 @@ private fun TableGridCell(
                     source = source!!,
                     style = style,
                     onWrite = { expected, typed -> onCellChange!!(row, column, expected, typed) },
+                    toolbar = uiState.toolbar,
+                    onFormat = uiState.toolbar?.let { toolbar -> { expected, text -> toolbar.onFormat(row, column, expected, text) } },
                     onUndo = uiState.onUndo,
                     onRedo = uiState.onRedo,
                     onMove = { move -> onMoveCell(here, move) },

@@ -12,7 +12,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
+import androidx.compose.runtime.key
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import com.melanoxy.noteelus.ui.screens.composition.PaneItemPartMenuArea
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_indent
+import noteelus.composeapp.generated.resources.composition_menu_outdent
+import org.jetbrains.compose.resources.stringResource
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -31,42 +42,78 @@ fun NoteeList(
         verticalArrangement = Arrangement.spacedBy(DefaultPadding)
     ) {
 
-        uiState.items.forEach { item ->
-
-            Row(
-                modifier = Modifier.padding(start = BigPadding * item.level),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                val isChecked = item.isChecked
-                if (isChecked != null) {
-                    RoundedCornerCheckbox(
-                        isChecked = isChecked,
-                        onValueChange = item.onCheckedChange,
-                        size = 18f
-                    )
-                } else {
-                    Text(
-                        modifier = Modifier.widthIn(min = BigPadding),
-                        text = item.number ?: if (item.level == 0) "•" else "◦",
-                        style = NoteeStyle().copy(
-                            fontWeight = FontWeight.Normal
-                        )
-                    )
-                }
-
-                NoteeInlineText(
-                    modifier = Modifier.padding(start = MediumPadding),
-                    text = item.text,
-                    style = NoteeStyle().copy(
-                        fontWeight = FontWeight.Normal
-                    )
-                )
-
+        uiState.items.forEachIndexed { index, item ->
+            // Each item keeps its field and its focus while the items around it come and go
+            key(index) {
+                NoteeListItemMenu(item, index) { NoteeListItemRow(item) }
             }
-
         }
 
     }
 
+}
+
+// One item: its bullet, its number or its box, then its text
+@Composable
+private fun NoteeListItemRow(item: NoteeListItemUiState) {
+    Row(
+        modifier = Modifier.padding(start = BigPadding * item.level),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        val isChecked = item.isChecked
+        if (isChecked != null) {
+            RoundedCornerCheckbox(
+                isChecked = isChecked,
+                onValueChange = item.onCheckedChange,
+                size = 18f
+            )
+        } else {
+            Text(
+                modifier = Modifier.widthIn(min = BigPadding),
+                text = item.number ?: if (item.level == 0) "•" else "◦",
+                style = NoteeStyle().copy(
+                    fontWeight = FontWeight.Normal
+                )
+            )
+        }
+
+        val textModifier = Modifier.padding(start = MediumPadding)
+        val textStyle = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+        val editing = item.editing
+        if (editing != null) NoteeShownTextField(
+            modifier = textModifier, text = item.text, style = textStyle, editing = editing, menuKey = item.menuKey,
+        ) else NoteeInlineText(modifier = textModifier, text = item.text, style = textStyle)
+
+    }
+}
+
+
+// An item that can be typed in has a menu of its own: Indenter and Désindenter, what Tab and
+// Shift+Tab do on a keyboard, above its list's entries
+@Composable
+private fun NoteeListItemMenu(item: NoteeListItemUiState, index: Int, content: @Composable () -> Unit) {
+    val onIndent = item.onIndent
+    if (onIndent == null) {
+        content()
+        return
+    }
+    PaneItemPartMenuArea(
+        key = item.menuKey,
+        entries = listOf(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_menu_indent),
+                icon = ActionbarIconPack.ArrowRight,
+                isEnabled = index > 0,
+                onClick = { onIndent(true) },
+            ),
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_menu_outdent),
+                icon = ActionbarIconPack.ArrowLeft,
+                isEnabled = item.level > 0,
+                onClick = { onIndent(false) },
+            ),
+        ),
+        content = content,
+    )
 }

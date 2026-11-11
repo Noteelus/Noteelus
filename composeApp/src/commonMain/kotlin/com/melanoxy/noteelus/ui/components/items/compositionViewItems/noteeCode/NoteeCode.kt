@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -28,7 +30,24 @@ fun NoteeCode(
     modifier: Modifier = Modifier,
     code: AnnotatedString,
     hint: StringResource? = null,
+    // What typing in it writes, null when it is read-only, as a component of a newer version
+    editing: NoteeShownEditing? = null,
+    menuKey: String? = null,
 ) {
+
+    if (editing != null) {
+        // Typed in as plain text, in the same box and font as at rest
+        NoteeShownTextField(
+            modifier = modifier.fillMaxWidth()
+                .background(Notee.colors.insetBg, RoundedCornerShape(CornerShapeInSize))
+                .padding(MediumPadding),
+            text = code,
+            style = EditorStyle().copy(color = Notee.colors.text, fontWeight = FontWeight.Normal),
+            editing = editing,
+            menuKey = menuKey,
+        )
+        return
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
 
