@@ -25,6 +25,7 @@ class SyncDevice(
     val database: NoteeDatabase = inMemoryNoteeDatabase(),
     val auth: FakeDriveAuth = FakeDriveAuth(),
     afterAnEdit: Duration = 5.seconds,
+    syncHeld: () -> Boolean = { false },
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
@@ -35,7 +36,7 @@ class SyncDevice(
     val dao = database.driveDao()
     val pauses = mutableListOf<Long>()
     val sync = DriveSyncService(
-        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit,
+        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit, isHeld = syncHeld,
     )
 
     suspend fun syncNow(): DriveSyncState {

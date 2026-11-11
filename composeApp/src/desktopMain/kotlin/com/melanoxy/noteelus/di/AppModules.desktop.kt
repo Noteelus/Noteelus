@@ -28,6 +28,10 @@ import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import com.melanoxy.noteelus.data.drive.driveKeyStore
 import org.koin.dsl.module
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -53,6 +57,13 @@ actual fun platformModule() = module {
         )
     }
     single { DriveClient(driveHttpClient(Java), get()) }
+    // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
+    // the owner set on this machine never meets them, and theirs never reaches his keychain
+    single {
+        val store = if (System.getProperty(LOCK_STORE_SWITCH) == "memory") InMemoryLockStore()
+        else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
+        AppLock(store, get(), get())
+    }
 }
 
 // The system property that takes Drive out of this process: "off" for the self-test and the tests

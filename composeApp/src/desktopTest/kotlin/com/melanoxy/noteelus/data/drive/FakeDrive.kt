@@ -234,11 +234,17 @@ class FakeDriveAuth(var token: String = "token-1") : DriveAuth {
         return token
     }
 
+    var signInEmail = "owner@example.com" // the account the next sign-in picks
+
     override suspend fun signIn() {
-        accountState.value = DriveAccount.SignedIn("owner@example.com")
+        accountState.value = DriveAccount.SignedIn(signInEmail)
     }
 
+    // A real sign-out first revokes the token with Google: the account still reads signed in meanwhile
+    var signOutDelayMillis = 0L
+
     override suspend fun signOut() {
+        kotlinx.coroutines.delay(signOutDelayMillis)
         accountState.value = DriveAccount.SignedOut
     }
 }

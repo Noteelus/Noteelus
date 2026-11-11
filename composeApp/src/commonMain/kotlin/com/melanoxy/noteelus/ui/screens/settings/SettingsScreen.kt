@@ -199,6 +199,7 @@ import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.currentKoinScope
+import com.melanoxy.noteelus.data.lock.AppLock
 
 @Composable
 fun SettingsScreen(
@@ -212,6 +213,7 @@ fun SettingsScreen(
     backupFolder: BackupFolder? = currentKoinScope().getOrNull(),
     driveAuth: DriveAuth? = currentKoinScope().getOrNull(),
     driveSync: DriveSync? = currentKoinScope().getOrNull(),
+    appLock: AppLock? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -356,6 +358,9 @@ fun SettingsScreen(
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
                     onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
                 ))
+
+                // VERROUILLAGE
+                if (appLock != null) LockSection(appLock)
 
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
