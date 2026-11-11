@@ -116,6 +116,10 @@ private suspend fun SelfTestApp.demoContent(): String {
     check(outcome is DemoContent.Outcome.Created) { "the demo was not made: $outcome" }
     val missing = DEMO_FILES.filterNot { File(dataFolder, it.storageName).isFile }
     check(missing.isEmpty()) { "not in the data folder: ${missing.joinToString { it.resource }}" }
+    // The demo's video, as the note shows it before it plays: this system's player reads it
+    val video = File(dataFolder, DEMO_FILES.single { it.resource.endsWith(".mp4") }.storageName)
+    val poster = checkNotNull(koin.get<VideoPlayer>().posterOf(video.path, 320)) { "no first picture of the demo's video" }
+    check(poster.picture != null && poster.durationMillis in 2_500..3_500) { "the demo's video gives ${poster.width} by ${poster.height}, ${poster.durationMillis} ms" }
     val reference = DEMO_NOTES.single { it.file == "syntaxe.md" }
     open(noteRepository.getNotesByUuidsFlow(listOf(reference.uuid)).first().single().id)
     val items = paneItems("the pane shows « ${reference.title} »") { items -> items.everyItem().any { it is CompositionItem.Graph } }
@@ -129,8 +133,9 @@ private suspend fun SelfTestApp.demoContent(): String {
         waitUntil("the pane draws the graph « $graph »", { scene.texts }) { graph in scene.texts }
         val picture = scene.picture()
         check(picture.colourCount() > 32) { "the picture is blank" }
-        return "${outcome.containers} containers, ${outcome.folders} folders, ${outcome.notes} notes, ${outcome.files} files; " +
-            "« ${reference.title} » in ${items.everyItem().size} parts of ${items.everyItem().map { it.kind() }.distinct().size} kinds"
+        return "${outcome.containers} containers, ${outcome.folders} folders, ${outcome.notes} notes, ${outcome.files} files, " +
+            "a video of ${poster.width} by ${poster.height}; « ${reference.title} » in ${items.everyItem().size} parts of " +
+            "${items.everyItem().map { it.kind() }.distinct().size} kinds"
     }
 }
 
