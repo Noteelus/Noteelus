@@ -11,6 +11,11 @@ internal fun noteeBlocksAndHintsOf(text: String): Pair<List<NoteeBlock>, List<No
     return parser.parse() to parser.hints
 }
 
+// The cells of one line of a table, each from its start until its end with its spaces in, as the
+// parser cuts them: a | at the start or at the end of the line only opens or closes it, a \| and a
+// | inside `code` cut nothing. None when no | cuts the line
+internal fun noteeTableLineCells(line: String): List<Pair<Int, Int>> = NoteeBlockParser(line).cellsOfFirstLine()
+
 // Whether a line of the note starts at offset. The first line starts after the BOM some editors
 // save at the start of a text
 fun isNoteeLineStart(text: String, offset: Int): Boolean =
@@ -358,6 +363,8 @@ private class NoteeBlockParser(private val text: String) {
         val found = lineStarts.binarySearch(offset)
         return if (found >= 0) found else -found - 2
     }
+
+    fun cellsOfFirstLine() = cellsOf(0)
 
     // The cells of this line in a table, each from its start until its end, its spaces in. None when
     // no | cuts the line. A | at its start or at its end only opens or closes the row: | a | b |

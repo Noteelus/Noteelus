@@ -211,7 +211,7 @@ class NoteeNoteValues internal constructor(blocks: List<NoteeBlock>, private val
 }
 
 // The formula of a field written ${…}, null for a field of a value as typed
-private fun formulaOf(field: NoteeField): NoteeFormula? =
+internal fun formulaOf(field: NoteeField): NoteeFormula? =
     if (field.value.kind == NoteeValueKind.Computed) readNoteeFormula(field.value.text.removePrefix("\${").removeSuffix("}")) else null
 
 // The value a field writes as typed, read as its type says: a number for num and int, yes or no for

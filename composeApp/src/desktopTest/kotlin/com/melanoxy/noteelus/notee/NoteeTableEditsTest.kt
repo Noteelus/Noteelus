@@ -78,4 +78,26 @@ class NoteeTableEditsTest {
         assertNull(written("| a |\n|---|\n| x |", 0, 1, "y"))
         assertNull(written("not a table", 0, 0, "y"))
     }
+
+    @Test
+    fun aHeaderIsWrittenAsACell() {
+        val table = "| Quoi | Prix |\n|---|---|\n| Musée | 12 |"
+        assertEquals("| Quoi | Coût |\n|---|---|\n| Musée | 12 |", written(table, -1, 1, "Coût"))
+        assertEquals("| Quoi | A \\| B |\n|---|---|\n| Musée | 12 |", written(table, -1, 1, "A | B"))
+        assertEquals("| Quoi |  |\n|---|---|\n| Musée | 12 |", written(table, -1, 1, ""))
+        assertEquals("Quoi", noteeCellText(table, -1, 0))
+        assertNull(written(table, -1, 2, "x"))
+    }
+
+    @Test
+    fun theCaptionIsWrittenWhereTheTableLineHoldsIt() {
+        val table = "Table: courses\n| a |\n|---|\n| 1 |"
+        assertEquals("Table: dépenses\n| a |\n|---|\n| 1 |", table.withNoteeEdits(noteeCaptionWrite(table, "dépenses")!!.edits))
+        assertEquals("dépenses", noteeCaptionWrite(table, "dépenses")!!.text)
+        val withSettings = "table : x {id=1}\n| a |\n|---|\n| 1 |"
+        assertEquals("table : y\n| a |\n|---|\n| 1 |", withSettings.withNoteeEdits(noteeCaptionWrite(withSettings, "y")!!.edits))
+        assertNull(noteeCaptionWrite(table, ""))
+        assertNull(noteeCaptionWrite("| a |\n|---|\n| 1 |", "x"))
+        assertEquals("courses", noteeCaptionText(table))
+    }
 }
