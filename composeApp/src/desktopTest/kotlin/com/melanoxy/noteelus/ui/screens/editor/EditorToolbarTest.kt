@@ -39,6 +39,7 @@ import noteelus.composeapp.generated.resources.toolbar_highlight
 import noteelus.composeapp.generated.resources.toolbar_italic
 import noteelus.composeapp.generated.resources.toolbar_join_file
 import noteelus.composeapp.generated.resources.toolbar_link
+import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.toolbar_media
 import noteelus.composeapp.generated.resources.toolbar_redo
 import noteelus.composeapp.generated.resources.toolbar_remove_syntax
@@ -71,8 +72,8 @@ class EditorToolbarTest {
         Locale.setDefault(realLocale)
     }
 
-    // Fichier joint alone is not built yet. Media opens a dialog, Undo and Redo with nothing to
-    // undo or redo do nothing, and the others write in the note
+    // Fichier joint alone is not built yet. Media and Lier une note open a dialog, Undo and Redo
+    // with nothing to undo or redo do nothing, and the others write in the note
     @Test
     fun onlyTheJoinedFileSaysItIsComingSoon() = runBlocking {
         val toolbarItems = app.editorViewModel.editorUiState.toolbarItemList.value
@@ -82,7 +83,7 @@ class EditorToolbarTest {
         actions.forEach { app.ui(it) }
         app.settle()
 
-        assertEquals(1, app.noteeManager.dialogs.size)
+        app.waitUntil("Media and Lier une note open their dialogs") { app.noteeManager.dialogs.size == 2 }
         assertEquals(listOf("Coming soon"), app.noteeManager.snackbars.map { it.toTextString() })
     }
 
@@ -142,7 +143,9 @@ class EditorToolbarTest {
         val actions = toolbarItems.filter { it.action != null }.associate { it.labelResourceId!! to it.action!! } +
                 toolbarItems.flatMap { it.dropdownItems.orEmpty() }.associate { it.labelResourceId to it.action }
         val notFormatting = setOf(
-            Res.string.toolbar_undo, Res.string.toolbar_redo, Res.string.toolbar_media, Res.string.toolbar_join_file
+            Res.string.toolbar_undo, Res.string.toolbar_redo, Res.string.toolbar_media, Res.string.toolbar_join_file,
+            // Its picker and the line it writes are NoteLinkTest's
+            Res.string.toolbar_note_link,
         )
         assertEquals(actions.keys - notFormatting, cases.keys, "A button has no case, or a case no button")
 

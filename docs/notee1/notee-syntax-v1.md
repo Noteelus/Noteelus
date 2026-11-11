@@ -764,7 +764,7 @@ uuid     = 8 hex "-" 4 hex "-" 4 hex "-" 4 hex "-" 12 hex     (* any case; compa
 **Writing the link.**
 - The toolbar has a button « Lier une note ». It opens a picker of the notes on this device: a search field over titles, and the notes under the explorer's folders. It leaves out the open note and the Corbeille. With no note clicked, the first note shown is the one linked.
 - Choosing a note writes, at the cursor, with a blank line around it (principle 8), as one step that Annuler takes back: `::note[<title>]{<name>=<uuid>}`.
-  - `<name>` is slug(title) (4.1), `note` when that is empty. When the note already defines that name, it gets `_2`, `_3`, and so on: « Budget annuel » gives `budget_annuel`.
+  - `<name>` is slug(title) (4.1), `note` when that is empty. When the note already defines that name, or it is a reserved word (4.1), it gets `_2`, `_3`, and so on: « Budget annuel » gives `budget_annuel`, and « Or » gives `or_2`.
   - In the title, `\`, `[` and `]` are written `\\`, `\[` and `\]`, so that the label closes where it should (the label counts its brackets), and a line break is written as a space.
 - Nothing else writes a uuid. Typing one by hand works, but is never needed.
 
@@ -1621,7 +1621,7 @@ Each line is one test: the input, then what the pane must show or the app must w
 203. a field `b` and `::note[B]{b=…}` in one note -> the warning « b est déjà défini plus haut : celui-ci ne nomme rien » on the second one
 204. 17 `::note` lines -> 16 chips, then the card « 16 notes liées au plus »
 205. B's field changes from 1200 to 1300 while A is open -> A shows « 1300 € » without being edited
-206. the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back
+206. the picker on « Budget annuel » in a note that already has `budget_annuel` -> writes `::note[Budget annuel]{budget_annuel_2=<uuid>}`, with a blank line before and after it, as one step that Annuler takes back; the picker on « Or » writes `::note[Or]{or_2=<uuid>}`, since `or` is a reserved word
 207. a box ticked in a note holding `::note[…]{…}` -> every byte but the box's is identical (as test 132)
 208. `x: [1, 2]` and `y: [b.epargne, b.part]` in a graph-line -> two points, 1200 and 100
 
