@@ -6,6 +6,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList.NoteeListUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLinkUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitleUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeVariable.NoteeVariableUiState
@@ -83,6 +84,12 @@ sealed class CompositionItem {
         val isOpen: Boolean,
         val onOpenChange: (Boolean) -> Unit,
         val items: List<CompositionItem>
+    ) : CompositionItem ()
+
+    // A ::note line: a chip that names the other note, and opens it
+    data class NoteLink(
+        override val key: String,
+        val uiState: NoteeNoteLinkUiState
     ) : CompositionItem ()
 
     // A ```api fence: its name, its host and its last answer, with ↻

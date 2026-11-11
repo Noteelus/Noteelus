@@ -45,6 +45,10 @@ class FakeNoteDao : NoteDao {
         replace(noteId) { it.copy(deletedAt = Instant.fromEpochMilliseconds(deletedInstant)) }
     }
 
+    override fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.uuid in uuids })
+    }
+
     override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> = flow {
         emit(notes.filter { it.folderId == folderId && it.deletedAt == null })
     }

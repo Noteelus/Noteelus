@@ -60,6 +60,17 @@ import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItemAction
 import com.melanoxy.noteelus.ui.screens.composition.PanePlace
 import com.melanoxy.noteelus.ui.screens.composition.writePaneInsert
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPicker
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerState
+import com.melanoxy.noteelus.notee.format.insertNoteLink
+import com.melanoxy.noteelus.notee.noteeValuesOf
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import kotlinx.coroutines.flow.first
+import noteelus.composeapp.generated.resources.toolbar_note_link
+import noteelus.composeapp.generated.resources.note_link_picker_title
+import noteelus.composeapp.generated.resources.note_link_picker_confirm
 import com.melanoxy.noteelus.ui.navigation.Navigator
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.HardDrive
@@ -532,6 +543,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
             action = { onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked) }
         ),
         ToolbarItem(
+            icon = ToolbarIconPack.NoteLink,
+            labelResourceId = Res.string.toolbar_note_link,
+            action = { onToolbarItemAction(ToolbarItemAction.OnNoteLinkButtonClicked) }
+        ),
+        ToolbarItem(
             isSpacer = true
         ),
         ToolbarItem(
@@ -986,6 +1002,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnCodeButtonClicked -> format { it.toggleCode() }
             ToolbarItemAction.OnLinkButtonClicked -> format { it.insertLink() }
+            ToolbarItemAction.OnNoteLinkButtonClicked -> openNoteLinkPicker()
             ToolbarItemAction.OnGraphButtonClicked ->
                 formatWithWords(Res.string.toolbar_word_title) { (title) -> insertGraph(title) }
             ToolbarItemAction.OnCollapsedSectionButtonClicked ->
@@ -1048,6 +1065,43 @@ class EditorViewModel : ViewModel(), KoinComponent {
     fun joinFilesAsABlock(place: PanePlace) {
         pictureBlockPlace = place
         triggerJoinFileDialogBox()
+    }
+
+    // « Lier une note »: the notes of this device but the open one, under their folders as in the
+    // explorer, those of the Corbeille left out. The note picked is written as one ::note line at
+    // the cursor, one step that Annuler takes back, into the note the click was on
+    private fun openNoteLinkPicker() {
+        val open = editorStateFlow.value
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return
+        }
+        viewModelScope.launch {
+            val choices = noteRepository.getAllFoldersFlow().first().flatMap { folder ->
+                noteRepository.getNotesAssociatedWithAFolderFlow(folder.id).first()
+                    .filter { it.id != open.noteId }
+                    .map { NoteLinkChoice(noteId = it.id, uuid = it.uuid, title = it.title, folder = folder.name) }
+            }
+            val picker = NoteLinkPickerState(choices)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    topCenterImageVector = ToolbarIconPack.NoteLink,
+                    dialogTitleResourceId = Res.string.note_link_picker_title,
+                    dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                    confirmTextResourceId = Res.string.note_link_picker_confirm,
+                    onConfirmation = { picker.chosen()?.let { linkNote(open.bufferId, it) } },
+                    additionalContent = { NoteLinkPicker(picker) },
+                )
+            )
+        }
+    }
+
+    // Writes the ::note line of this note. Its name is one the note does not define yet
+    fun linkNote(bufferId: Long, choice: NoteLinkChoice) {
+        format(bufferId) { selected ->
+            val values = noteeValuesOf(parseNoteeBlocks(selected.text))
+            selected.insertNoteLink(choice.title, choice.uuid, values::defines)
+        }
     }
 
     private fun triggerJoinFileDialogBox() {
