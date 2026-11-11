@@ -9,6 +9,7 @@ You work alone and cannot ask a question. Read these rules, then the task below.
 - Change only the files the task names, plus new files it allows. If the task cannot be done within them, that is a CONFLICT.
 - commonMain is common Kotlin: no `.java`, no reflection, no JVM-only API. Never add a hook to main code that only a test uses.
 - Texts shown to the user are string resources, in `composeResources/values/strings.xml` (English) and `values-fr-rFR/strings.xml` (French). Colours come from `Notee.colors` or `MaterialTheme.colorScheme`, never a hard-coded colour.
+- New UI must look like it was always part of the app, and as finished: before drawing anything, read how the nearest existing element is built (its composable, `ui/theme/Style.kt`, `Dimension.kt`, `Type.kt`) and reuse its shapes, spacings, text styles, icons and animations. No default Material look next to a styled neighbour, no size or radius typed as a new number when `Dimension.kt` has one, a hover, pressed and focused state where the neighbours have them, and it must fit a phone's width.
 - Comments are short full sentences that say why, as the code around them does.
 - Write the tests the task asks for first, see them fail, then make them pass.
 
