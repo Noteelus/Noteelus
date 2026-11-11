@@ -40,9 +40,7 @@ import com.melanoxy.noteelus.notee.format.toggleTextColor
 import com.melanoxy.noteelus.notee.format.toggleUnderline
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeEditorHints
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
@@ -206,7 +204,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    private val editorParser = noteRepository.provideEditorParserForNote()
     private val editorTheme get() = noteRepository.provideEditorThemeForNote() // the theme in use, read each time
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -741,12 +738,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val editorState = editorStateFlow.value
 
         val highlightAnnotatedResult = highlightSearchText(
-            baseAnnotatedString = parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = editorTheme,
-                lang = CodeLang.Notee,
-                code = editorState.textFieldValue.text
-            ),
+            baseAnnotatedString = noteEditorSession.highlighted(editorState.textFieldValue.text),
             searchOptions = leadingIconSearchOptionListStateFlow.value,
             searchText = searchOnEditorStringValueStateFlow.value,
             theme = editorTheme,

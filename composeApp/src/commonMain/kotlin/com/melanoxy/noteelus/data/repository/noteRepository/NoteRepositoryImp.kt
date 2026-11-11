@@ -19,12 +19,11 @@ import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
 import com.melanoxy.noteelus.data.services.zipEntriesOfAllFolders
-import com.melanoxy.noteelus.ui.components.codeDetector.model.CodeLang
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
-import com.melanoxy.noteelus.ui.components.codeDetector.utils.parseCodeAsAnnotatedString
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +107,6 @@ class NoteRepositoryImp(
     // ---- NOTE ----
 
     private val editorParser = PrettifyParser()
-    private val editorLang = CodeLang.Notee
 
 
     override val noteEditorSession = NoteEditorSession(
@@ -118,12 +116,8 @@ class NoteRepositoryImp(
         debounceMillis = autosaveDebounceMillis,
         sortMode = { explorerOrderDao.sortMode() ?: SortMode.Manual },
         highlight = { noteContent ->
-            parseCodeAsAnnotatedString(
-                parser = editorParser,
-                theme = codeThemeOf(appearanceState.colorsStateFlow.value),
-                lang = editorLang,
-                code = noteContent,
-            )
+            val colors = appearanceState.colorsStateFlow.value
+            highlightNotee(noteContent, colors, codeThemeOf(colors))
         },
     )
 
