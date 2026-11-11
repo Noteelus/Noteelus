@@ -169,7 +169,8 @@ class NoteeTableTest {
             "Poste=poste ¦ 2025=_2025 ¦ 2026=_2026 ¦ Écart=écart ¦ Prix unitaire=prix_unitaire",
             tableOf("Poste | 2025 | 2026 | Écart | Prix unitaire\n---|---|---|---|---")
         )
-        assertEquals("Prix {width=80}=prix", tableOf("| Prix {width=80} |\n|---|"))
+        // The {settings} that end a header are its own part, not its text
+        assertEquals("Prix=prix", tableOf("| Prix {width=80} |\n|---|"))
     }
 
     // Two headers that would have one name keep their (…) part, and one still repeated has no name

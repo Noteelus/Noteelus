@@ -444,6 +444,8 @@
     <string name="composition_table_fill_down">Remplir vers le bas</string>
     <string name="composition_table_clear">Effacer</string>
     <string name="composition_table_clear_keys">Suppr</string>
+    <string name="composition_table_colour">Couleur</string>
+    <string name="composition_table_colour_none">Aucune</string>
     <plurals name="composition_warning_formulas_read">
         <item quantity="one">%1$d formule lit encore %2$s</item>
         <item quantity="other">%1$d formules lisent encore %2$s</item>
