@@ -23,6 +23,7 @@ dbus-java = "5.2.2"
 jna = "5.19.1"
 coil = "3.6.3" # https://github.com/coil-kt/coil
 ktor = "3.6.1" # https://ktor.io/docs/client-engines.html
+play-services-auth = "22.0.0" # Google Identity Services, the Drive sign-in on Android: https://developer.android.com/identity/authorization
 
 
 [libraries]
@@ -77,6 +78,8 @@ ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+# the Drive sign-in on Android, from Google's Maven
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

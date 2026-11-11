@@ -5,12 +5,17 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
+import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveStateEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -21,8 +26,12 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         FolderEntity::class,
         NoteEntity::class,
         DocumentFileEntity::class,
+        NoteSyncEntity::class,
+        FolderSyncEntity::class,
+        DriveConflictEntity::class,
+        DriveStateEntity::class,
     ],
-    version = 5,
+    version = 6,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -34,6 +43,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun explorerOrderDao() : ExplorerOrderDao
     abstract fun documentFileDao() : DocumentFileDao
     abstract fun trashDao() : TrashDao
+    abstract fun driveDao() : DriveDao
 
 
 }

@@ -235,3 +235,12 @@ Change any of them by saying so.
 - The released apps are shrunk but their names are not scrambled (no obfuscation): smaller, and a crash report stays readable.
 - The Android release is signed with the debug key, the one Google knows for the Drive sign-in.
 - The Windows installer shows no page and asks no question; it starts the app when it is done.
+- **Google Drive sync** (`composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/data/drive/`):
+  - On Drive a note is « <titre>.md », a text file, in the folder of its folder; the title is read back from the file name, so a rename on Drive's site renames the note.
+  - A note in the Corbeille is in Drive's trash. A folder in the Corbeille stays a folder on Drive, marked: Drive's trash would take its notes with it. A note deleted for good is deleted on Drive; an emptied folder goes to Drive's trash.
+  - A note changed on both sides is always a conflict, whatever changed (text, title, folder, Corbeille), unless both sides ended up the same. Sync could instead put a rename on one side and an edit on the other together by itself: say so if you want it. Merge by hand merges the texts and keeps this device's title and folder. A folder renamed on both keeps this device's name.
+  - « The most recent » compares when each side was edited, not when it was sent.
+  - A live note that another device deleted for good, unchanged here, goes to this device's Corbeille rather than disappearing; it goes back to Drive only if it is restored.
+  - If the « Noteelus » folder is deleted on Drive, the next sync makes a new one and sends every note again; nothing is deleted on the devices.
+  - Sync runs at launch, 5 seconds after an edit, every 5 minutes, at each sign-in and on return to the app.
+  - Attachments are not synced yet: on the other device the note shows the attachment line as a file that is not on this device.

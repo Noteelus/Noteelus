@@ -18,6 +18,10 @@ import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.IntentFileOpener
 import com.melanoxy.noteelus.data.services.MediaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.DriveClient
+import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
+import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 
 actual fun platformModule(
@@ -30,4 +34,6 @@ actual fun platformModule(
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
     single<FileOpener> { IntentFileOpener() }
     single<SoundPlayer> { MediaSoundPlayer() }
+    single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
+    single { DriveClient(driveHttpClient(OkHttp), get()) }
 }
