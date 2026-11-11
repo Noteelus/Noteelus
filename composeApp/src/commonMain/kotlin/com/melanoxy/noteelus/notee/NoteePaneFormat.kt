@@ -93,6 +93,15 @@ fun noteeFormattedCellOf(cell: String, selection: TextRange, format: (TextAndSel
     return formatted
 }
 
+// Whether a cell of the header (row -1) or the Table: line (row -2) still gives the name formulas
+// read it by once formatted: bold keeps prix, a colour would make it red_prix. A row's cell names
+// nothing
+fun noteeFormatKeepsTheName(row: Int, before: String, after: String): Boolean = when (row) {
+    NOTEE_HEADER_ROW -> noteeColumnNamesOf(listOf(before)) == noteeColumnNamesOf(listOf(after))
+    NOTEE_CAPTION_ROW -> noteeTableNameOf(before) == noteeTableNameOf(after)
+    else -> true
+}
+
 // Any value: only where the values of a cell are matters, not what they show
 @Suppress("UNUSED_PARAMETER")
 private fun anyValue(source: String) = NoteeShownValue("0", isChip = false)

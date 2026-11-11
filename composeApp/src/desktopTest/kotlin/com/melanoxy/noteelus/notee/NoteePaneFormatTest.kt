@@ -12,7 +12,9 @@ import com.melanoxy.noteelus.notee.format.toggleTextColor
 import com.melanoxy.noteelus.notee.format.toggleUnderline
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // What the toolbar's functions write into a text of the pane for a selection of what it shows
 // (docs/design/pane-editable.md, lot 6k)
@@ -120,5 +122,13 @@ class NoteePaneFormatTest {
         assertNull(noteeFormattedCellOf("=qté * prix", TextRange(1, 4), bold))
         assertNull(noteeFormattedCellOf("12", TextRange(0, 2), bold))
         assertNull(noteeFormattedCellOf("a  b", TextRange(2), bold))
+    }
+
+    @Test
+    fun aHeaderOrATableLineKeepsTheNameFormulasReadItBy() {
+        assertTrue(noteeFormatKeepsTheName(NOTEE_HEADER_ROW, "Prix", "**Prix**"))
+        assertFalse(noteeFormatKeepsTheName(NOTEE_HEADER_ROW, "Prix", ":red[Prix]"))
+        assertFalse(noteeFormatKeepsTheName(NOTEE_CAPTION_ROW, "t", ":u[t]"))
+        assertTrue(noteeFormatKeepsTheName(0, "a", ":red[a]"))
     }
 }

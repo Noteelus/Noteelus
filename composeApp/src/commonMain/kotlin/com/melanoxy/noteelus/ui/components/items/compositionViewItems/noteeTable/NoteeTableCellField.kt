@@ -97,8 +97,8 @@ internal fun NoteeTableCellField(
     val latestFormat by rememberUpdatedState(onFormat)
     fun formatCell(function: (TextAndSelection) -> TextAndSelection) {
         val write = latestFormat ?: return
-        val shown = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
-        if (shown.composition != null) return
+        // What a phone's keyboard composes is written already: the composing mark only goes
+        val shown = (typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))).copy(composition = null)
         val formatted = noteeFormattedCellOf(shown.text, shown.selection, function) ?: return
         when (val result = write(base ?: latestSource, formatted.text)) {
             is NoteeCellWritten.Written -> {

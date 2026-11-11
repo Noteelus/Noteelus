@@ -27,6 +27,15 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.toolbar_blockquote
+import noteelus.composeapp.generated.resources.toolbar_checkbox
+import noteelus.composeapp.generated.resources.toolbar_code
+import noteelus.composeapp.generated.resources.toolbar_collapsed_section
+import noteelus.composeapp.generated.resources.toolbar_field
+import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_heading_2
+import noteelus.composeapp.generated.resources.toolbar_heading_normal
+import noteelus.composeapp.generated.resources.toolbar_link
+import noteelus.composeapp.generated.resources.toolbar_text_size
 import noteelus.composeapp.generated.resources.toolbar_bold
 import noteelus.composeapp.generated.resources.toolbar_color_red
 import noteelus.composeapp.generated.resources.toolbar_highlight
@@ -36,6 +45,11 @@ import noteelus.composeapp.generated.resources.toolbar_strikethrough
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_text_color
 import noteelus.composeapp.generated.resources.toolbar_underline
+import noteelus.composeapp.generated.resources.toolbar_word_column_1
+import noteelus.composeapp.generated.resources.toolbar_word_column_2
+import noteelus.composeapp.generated.resources.toolbar_word_field_name
+import noteelus.composeapp.generated.resources.toolbar_word_label
+import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
@@ -100,6 +114,8 @@ class PaneFormattingTest {
 
     // A click at the end of the pane's text that shows this, which then has the focus
     private suspend fun focusThePaneText(shown: String) {
+        // It has the focus already, after a block button
+        if (field == shown && session.paneFocus != null) return
         app.waitUntil("'$shown' is drawn in the pane") { paneTexts().any { it.first == shown } }
         val bounds = paneTexts().first { it.first == shown }.second
         scene.clickAt(bounds.right - 2, bounds.bottom - 4)
@@ -340,6 +356,41 @@ class PaneFormattingTest {
         app.settle()
         clickToolbar(Res.string.toolbar_bold)
         app.waitForEditorText("- a\n- b\n\n**fin**")
+    }
+
+    // Each block button, its words in the app's language: what the toolbar writes on an empty line,
+    // after the whole list whose item has the focus, a blank line on each side
+    @Test
+    fun eachBlockButtonWritesItsBlockAfterTheList() = runBlocking {
+        val note = "- a\n- b\n\nfin"
+        openNote(note)
+        val title = getString(Res.string.toolbar_word_title)
+        val column1 = getString(Res.string.toolbar_word_column_1)
+        val column2 = getString(Res.string.toolbar_word_column_2)
+        val label = getString(Res.string.toolbar_word_label)
+        val name = getString(Res.string.toolbar_word_field_name)
+        val buttons = listOf(
+            Triple(Res.string.toolbar_text_size, Res.string.toolbar_heading_2, "## $title"),
+            Triple(Res.string.toolbar_blockquote, null, ">"),
+            Triple(Res.string.toolbar_checkbox, null, "- [ ] "),
+            Triple(Res.string.toolbar_code, null, "```\n```"),
+            Triple(Res.string.toolbar_link, null, "[](https://)"),
+            Triple(Res.string.toolbar_table, null, "| $column1 | $column2 |\n|---|---|\n|  |  |"),
+            Triple(Res.string.toolbar_graph, null, "```graph-line $title\nx: [1, 2, 3]\ny: [8, 12, 16]\n```"),
+            Triple(Res.string.toolbar_collapsed_section, null, ":::details[$title]\n\n:::"),
+            Triple(Res.string.toolbar_field, null, "::var[$label]{$name=}"),
+        )
+        buttons.forEach { (button, entry, block) ->
+            focusThePaneText("b")
+            clickToolbar(button, entry)
+            app.waitForEditorText("- a\n- b\n\n$block\n\nfin")
+            undo(note)
+        }
+        // Normal text has no block to write
+        focusThePaneText("b")
+        clickToolbar(Res.string.toolbar_text_size, Res.string.toolbar_heading_normal)
+        app.settle()
+        assertEquals(note, app.editorText)
     }
 
     private fun SemanticsNode.isLabelled(text: String): Boolean =

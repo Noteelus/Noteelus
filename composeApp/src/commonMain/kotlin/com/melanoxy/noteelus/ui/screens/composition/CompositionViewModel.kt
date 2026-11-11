@@ -121,6 +121,7 @@ import com.melanoxy.noteelus.notee.isNoteeBoxMark
 import com.melanoxy.noteelus.notee.isNoteeNumber
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeBlockAt
+import com.melanoxy.noteelus.notee.noteeFormatKeepsTheName
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellToolbar
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
@@ -863,8 +864,10 @@ class CompositionViewModel(
                                 onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
                                 toolbar = if (isTooNew) null else NoteeCellToolbar(
                                     bufferId = bufferId,
+                                    // A header or the Table: line keeps the name formulas read it by
                                     onFormat = { row, column, expected, typed ->
-                                        writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
+                                        if (!noteeFormatKeepsTheName(row, expected, typed)) NoteeCellWritten.Refused
+                                        else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
                                     },
                                     insertAfter = { function -> insertAfterPart(bufferId, block.start, function) },
                                     onFocus = ::onToolbarFocus,
