@@ -80,8 +80,10 @@ class PaneMenusTest {
         }
     }
 
+    // A component of a newer version: a code block read-only in the pane, whose text is selected
+    // as it is, since a code block that can be typed in takes a tap as a caret
     private val note = listOf(
-        "```kotlin",
+        "```data-kotlin",
         "val answer = 42",
         "```",
         "",

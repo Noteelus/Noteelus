@@ -21,6 +21,11 @@ import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.input.pointer.pointerInput
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -41,6 +46,9 @@ fun NoteeDetails(
     title: AnnotatedString?,
     isOpen: Boolean,
     onOpenChange: (Boolean) -> Unit,
+    // What typing in its title writes, null when it is read-only
+    titleEditing: NoteeShownEditing? = null,
+    menuKey: String? = null,
     content: @Composable () -> Unit,
 ) {
 
@@ -69,10 +77,24 @@ fun NoteeDetails(
 
             Spacer(modifier = Modifier.width(MediumPadding))
 
-            NoteeInlineText(
+            // A section with no title is called Détails, where a typed title goes. A tap on the title
+            // types in it, and one on the arrow or the rest of the row opens or closes the section
+            val placeholder = AnnotatedString(stringResource(Res.string.composition_details_title))
+            val style = NoteeStyle().copy(color = Notee.colors.text)
+            if (titleEditing != null) Box(modifier = Modifier.weight(1f)) {
+                NoteeShownTextField(
+                    // Its presses are its own: the row neither ripples nor opens under them
+                    modifier = Modifier.width(IntrinsicSize.Max).pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent().changes.forEach { if (it.pressed != it.previousPressed) it.consume() }
+                        }
+                    },
+                    text = title ?: AnnotatedString(""), style = style, editing = titleEditing, menuKey = menuKey, placeholder = placeholder,
+                )
+            } else NoteeInlineText(
                 modifier = Modifier.weight(1f),
-                text = title ?: AnnotatedString(stringResource(Res.string.composition_details_title)),
-                style = NoteeStyle().copy(color = Notee.colors.text)
+                text = title ?: placeholder,
+                style = style
             )
 
         }

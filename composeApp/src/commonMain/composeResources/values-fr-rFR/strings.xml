@@ -191,6 +191,14 @@
     <string name="composition_menu_edit_in_editor">Modifier dans l'éditeur</string>
     <string name="composition_menu_move_up">Monter</string>
     <string name="composition_menu_move_down">Descendre</string>
+    <string name="composition_menu_title_level">Niveau</string>
+    <string name="composition_menu_callout_type">Type</string>
+    <string name="composition_menu_indent">Augmenter le retrait</string>
+    <string name="composition_menu_outdent">Diminuer le retrait</string>
+    <string name="composition_menu_edit_caption">Modifier la légende</string>
+    <string name="composition_menu_delete">Supprimer</string>
+    <string name="composition_attachment_caption_title">Modifier la légende</string>
+    <string name="composition_attachment_caption_hint">Légende</string>
     <string name="composition_insert_block">Insérer un bloc</string>
     <string name="composition_move_block">Déplacer le bloc</string>
     <string name="composition_insert_text">Texte</string>

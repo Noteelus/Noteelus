@@ -1,8 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -23,12 +25,17 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
@@ -52,9 +59,18 @@ internal fun NoteeShownTextField(
     // field's own menu, Couper, Copier, Coller, takes its place
     isItemMenuOpen: Boolean = false,
     closeItemMenu: () -> Unit = {},
+    // The key of the pane's menu this text is in, when it gives that menu's state itself
+    menuKey: String? = null,
+    // What shows while the text is empty, in its style, as a callout's type: nothing is written for it
+    placeholder: AnnotatedString? = null,
+    // An empty text draws nothing at rest, as the body of a callout that has none
+    showsNothingWhenEmpty: Boolean = false,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.block, editing) }
     var isEditing by remember { mutableStateOf(startsFocused) }
+    val menuScope = LocalPaneMenuScope.current
+    val isMenuOpen = isItemMenuOpen || menuKey != null && menuScope?.menus?.openMenu?.key == menuKey
+    val closeMenu: () -> Unit = if (menuKey != null) ({ menuScope?.menus?.close() }) else closeItemMenu
 
     // Each new reading of the note, once
     val read = remember { arrayOfNulls<Any>(2) }
@@ -66,13 +82,26 @@ internal fun NoteeShownTextField(
         }
     }
 
+    // The item Enter opened, or the one a Backspace went back to, takes the focus where it asks
+    val focus = editing.focus
+    LaunchedEffect(focus) {
+        if (focus != null) {
+            editor.startAt(focus.caret)
+            isEditing = true
+        }
+    }
+
     if (!isEditing) {
+        val rest = editor.restText(text, editing)
+        if (rest.isEmpty() && showsNothingWhenEmpty) return
+        // A title of spaces shows its placeholder too, as it did before it could be typed in
+        val showsPlaceholder = rest.isBlank() && placeholder != null
         NoteeInlineText(
             modifier = modifier,
-            text = editor.restText(text, editing),
+            text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
-                editor.startAt(at)
+                editor.startAt(if (showsPlaceholder) rest.length else at)
                 isEditing = true
             },
         )
@@ -85,19 +114,41 @@ internal fun NoteeShownTextField(
     var hadFocus by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val dotsColor = Notee.colors.textFaded
-    val latestCloseItemMenu by rememberUpdatedState(closeItemMenu)
+    val latestCloseItemMenu by rememberUpdatedState(closeMenu)
+    // Whether the last Tab pressed was taken, so that its other events are taken too
+    val tabTaken = remember { BooleanArray(1) }
 
-    // Annuler and Rétablir go to the note's history, never to the field's own
+    // Annuler and Rétablir go to the note's history, never to the field's own. Backspace at the very
+    // start and Tab follow the rules of the kind of text, when it has some
     val keys: (KeyEvent) -> Boolean = { event ->
-        when (event.toShortcut()) {
-            KeyShortcut.UNDO -> {
-                if (event.type == KeyEventType.KeyDown) { editing.onUndo(); editor.onUndoOrRedo() }
+        val current = editor.editing
+        val onKey = current.onKey
+        val isTab = event.key == Key.Tab || event.utf16CodePoint == 9
+        when {
+            event.toShortcut() == KeyShortcut.UNDO -> {
+                if (event.type == KeyEventType.KeyDown) { current.onUndo(); editor.onUndoOrRedo() }
                 true
             }
-            KeyShortcut.REDO -> {
-                if (event.type == KeyEventType.KeyDown) { editing.onRedo(); editor.onUndoOrRedo() }
+            event.toShortcut() == KeyShortcut.REDO -> {
+                if (event.type == KeyEventType.KeyDown) { current.onRedo(); editor.onUndoOrRedo() }
                 true
             }
+            isTab && event.type == KeyEventType.KeyDown && event.key == Key.Tab -> {
+                val tabText = current.tabText
+                tabTaken[0] = when {
+                    // Shift+Tab types nothing, and the focus stays
+                    tabText != null -> { if (!event.isShiftPressed) editor.typeAtSelection(tabText); true }
+                    onKey != null -> onKey(
+                        if (event.isShiftPressed) NoteeShownKey.ShiftTab else NoteeShownKey.Tab,
+                        editor.expectedBlock, editor.value.selection.min, editor.value.text, editor::onKeyWrote,
+                    )
+                    else -> false
+                }
+                tabTaken[0]
+            }
+            isTab -> tabTaken[0]
+            event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
+                event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
             else -> false
         }
     }
@@ -138,11 +189,18 @@ internal fun NoteeShownTextField(
         cursorBrush = SolidColor(Notee.colors.text),
         visualTransformation = NoteeShownTransformation,
         onTextLayout = { layout = it },
+        decorationBox = { field ->
+            // The placeholder where it was at rest, under the caret
+            Box {
+                if (placeholder != null && editor.value.text.isEmpty()) Text(text = placeholder, style = fieldStyle)
+                field()
+            }
+        },
     )
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
-    LaunchedEffect(isItemMenuOpen) { if (isItemMenuOpen) closeItemMenu() }
+    LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
 }
 
 // What the field draws of its text: the styles of its links too, which a field does not draw from

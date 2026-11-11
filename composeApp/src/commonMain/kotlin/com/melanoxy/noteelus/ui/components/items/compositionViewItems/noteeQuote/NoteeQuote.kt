@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownTextField
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
@@ -31,6 +33,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeStyle
 fun NoteeQuote(
     modifier: Modifier = Modifier,
     quote: AnnotatedString,
+    // What typing in it writes, null when it is read-only
+    editing: NoteeShownEditing? = null,
+    menuKey: String? = null,
 ) {
 
     BoxWithConstraints(
@@ -55,20 +60,19 @@ fun NoteeQuote(
                 modifier = Modifier.width(MediumPadding)
             )
 
-            NoteeInlineText(
-                modifier = Modifier
-                    .wrapContentHeight()
-                    .weight(1f),
-                text = quote,
-                style = NoteeStyle().copy(
-                    color = Notee.colors.text,
-                    fontSize = MediumTitleTextSize,
-                    textAlign = TextAlign.Start,
-                    lineHeight = MediumTitleTextSize * 1.2,
-                    fontWeight = FontWeight.SemiBold,
-                    fontStyle = FontStyle.Italic
-                )
+            val textModifier = Modifier
+                .wrapContentHeight()
+                .weight(1f)
+            val style = NoteeStyle().copy(
+                color = Notee.colors.text,
+                fontSize = MediumTitleTextSize,
+                textAlign = TextAlign.Start,
+                lineHeight = MediumTitleTextSize * 1.2,
+                fontWeight = FontWeight.SemiBold,
+                fontStyle = FontStyle.Italic
             )
+            if (editing != null) NoteeShownTextField(modifier = textModifier, text = quote, style = style, editing = editing, menuKey = menuKey)
+            else NoteeInlineText(modifier = textModifier, text = quote, style = style)
 
         }
     }
