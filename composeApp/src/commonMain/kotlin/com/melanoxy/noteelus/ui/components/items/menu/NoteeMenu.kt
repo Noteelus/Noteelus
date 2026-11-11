@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.menu
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -165,7 +166,8 @@ private fun NoteeMenuPopup(
 }
 
 // One entry: its icon in the accent, its label, and at the right its shortcut or an arrow. The
-// toolbar's menu draws its entries with it too
+// toolbar's menu draws its entries with it too. A lit entry is the one Enter takes, in a menu the
+// keys go through while the focus stays in a text, as the editor's suggestions
 @Composable
 internal fun NoteeMenuItem(
     label: String,
@@ -174,10 +176,13 @@ internal fun NoteeMenuItem(
     isEnabled: Boolean = true,
     shortcut: String? = null,
     isDestructive: Boolean = false,
+    isLit: Boolean = false,
     onClick: () -> Unit,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
     DropdownMenuItem(
+        // Lit as Material lights an entry the keyboard has reached: its focus layer, a tenth of its text
+        modifier = if (isLit) Modifier.background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)) else Modifier,
         enabled = isEnabled,
         text = {
             Row(

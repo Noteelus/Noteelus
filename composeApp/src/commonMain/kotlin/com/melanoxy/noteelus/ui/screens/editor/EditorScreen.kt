@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
@@ -101,6 +103,13 @@ fun EditorScreen(
 
         // ---- EDITOR ----
 
+        val suggestions = rememberEditorSuggestions(
+            bufferId = editorState.bufferId,
+            value = editorState.textFieldValue,
+            namesOf = editorUiState.suggestionNamesOf,
+            onTake = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
+        )
+
         TextFieldWithLineCount(
             modifier = Modifier
                 .weight(1f)
@@ -111,8 +120,13 @@ fun EditorScreen(
             textFieldValue = editorState.textFieldValue,
             onValueChange = { onEditorTextFieldValueChange(editorState.bufferId, it) },
             onKeyShortcutPressed = onKeyShortcutPressed,
-            focusRequester = focusRequester
+            focusRequester = focusRequester,
+            suggestions = suggestions,
         )
+
+        // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
+
+        if (suggestions != null && suggestions.asChips) EditorSuggestionChips(suggestions)
 
         // ---- HINT ABOUT THE LINES OF THE CURSOR ----
 

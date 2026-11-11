@@ -444,4 +444,32 @@
         <item quantity="one">%1$d formula still reads %2$s</item>
         <item quantity="other">%1$d formulas still read %2$s</item>
     </plurals>
+    <!-- The editor's suggestions: the hint at the right of each choice -->
+    <string name="editor_suggestion_args_values">(list, …)</string>
+    <string name="editor_suggestion_args_list">(list)</string>
+    <string name="editor_suggestion_args_round">(number, decimals)</string>
+    <string name="editor_suggestion_args_number">(number)</string>
+    <string name="editor_suggestion_args_if">(test, then, else)</string>
+    <string name="editor_suggestion_args_len">(list or text)</string>
+    <string name="editor_suggestion_args_text">(text)</string>
+    <string name="editor_suggestion_column">column</string>
+    <string name="editor_suggestion_field">field</string>
+    <string name="editor_suggestion_table">table</string>
+    <string name="editor_suggestion_api">api</string>
+    <string name="editor_suggestion_api_key">in its answer</string>
+    <string name="editor_suggestion_link">linked note</string>
+    <string name="editor_suggestion_linked_name">in the linked note</string>
+    <string name="editor_suggestion_section">collapsible section</string>
+    <string name="editor_suggestion_graph">graph</string>
+    <string name="editor_suggestion_code">code</string>
+    <string name="editor_suggestion_colour">colour</string>
+    <string name="editor_suggestion_highlight">highlight</string>
+    <string name="editor_suggestion_underline">underline</string>
+    <string name="editor_suggestion_callout">callout</string>
+    <string name="editor_suggestion_key_width">width, %</string>
+    <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_crop">left, top, width, height in %</string>
+    <string name="editor_suggestion_key_rotation">90, 180, 270</string>
+    <string name="editor_suggestion_key_options">the choices</string>
+    <string name="editor_suggestion_key_open">shown open</string>
 </resources>

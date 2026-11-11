@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,6 +56,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionMenu
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestions
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -98,6 +103,8 @@ fun TextFieldWithLineCount(
     editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
     // Réglages' typewriter mode: the line being written stays in the middle of the editor
     typewriterMode: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.typewriterMode ?: false,
+    // The choices at the caret while a formula or a construct is typed: a menu there, and its keys
+    suggestions: EditorSuggestions? = null,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -260,10 +267,11 @@ fun TextFieldWithLineCount(
     // field's own, so that the two cannot both act on one key. On Android a key reaches the soft
     // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
     // taken before it there. A desktop has no such step and takes it in the preview
+    // The list of choices goes first: while it shows, the arrows, Enter, Tab and Esc are its own
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent(takeShortcut)
+            .onPreviewKeyEvent { suggestions?.onKey(it) == true || takeShortcut(it) }
     ) {
         Box(
             modifier = Modifier
@@ -387,6 +395,21 @@ fun TextFieldWithLineCount(
                             keyboardType = KeyboardType.Text
                         ),
                     )
+
+                    // The menu of choices opens under the word being typed, or above its line near the
+                    // bottom: its anchor is the word's line. It is in the text that scrolls, so that
+                    // it follows that line
+                    val layout = textLayoutResultState.value
+                    if (suggestions != null && !suggestions.asChips && layout != null && layout.layoutInput.text.text == textFieldValue.text) {
+                        val word = layout.getCursorRect(suggestions.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length))
+                        Box(
+                            Modifier
+                                .offset { IntOffset((linePadding.toPx() + word.left).roundToInt(), word.top.roundToInt()) }
+                                .size(width = 0.dp, height = with(LocalDensity.current) { word.height.toDp() })
+                        ) {
+                            EditorSuggestionMenu(suggestions)
+                        }
+                    }
                 }
             }
         }

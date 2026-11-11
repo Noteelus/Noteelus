@@ -437,4 +437,32 @@
         <item quantity="one">%1$d formule lit encore %2$s</item>
         <item quantity="other">%1$d formules lisent encore %2$s</item>
     </plurals>
+    <!-- The editor's suggestions: the hint at the right of each choice -->
+    <string name="editor_suggestion_args_values">(liste, …)</string>
+    <string name="editor_suggestion_args_list">(liste)</string>
+    <string name="editor_suggestion_args_round">(nombre, décimales)</string>
+    <string name="editor_suggestion_args_number">(nombre)</string>
+    <string name="editor_suggestion_args_if">(test, alors, sinon)</string>
+    <string name="editor_suggestion_args_len">(liste ou texte)</string>
+    <string name="editor_suggestion_args_text">(texte)</string>
+    <string name="editor_suggestion_column">colonne</string>
+    <string name="editor_suggestion_field">champ</string>
+    <string name="editor_suggestion_table">tableau</string>
+    <string name="editor_suggestion_api">api</string>
+    <string name="editor_suggestion_api_key">dans sa réponse</string>
+    <string name="editor_suggestion_link">note liée</string>
+    <string name="editor_suggestion_linked_name">dans la note liée</string>
+    <string name="editor_suggestion_section">section repliable</string>
+    <string name="editor_suggestion_graph">graphique</string>
+    <string name="editor_suggestion_code">code</string>
+    <string name="editor_suggestion_colour">couleur</string>
+    <string name="editor_suggestion_highlight">surligné</string>
+    <string name="editor_suggestion_underline">souligné</string>
+    <string name="editor_suggestion_callout">encadré</string>
+    <string name="editor_suggestion_key_width">largeur, %</string>
+    <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_crop">gauche, haut, largeur, hauteur en %</string>
+    <string name="editor_suggestion_key_rotation">90, 180, 270</string>
+    <string name="editor_suggestion_key_options">les choix</string>
+    <string name="editor_suggestion_key_open">affichée ouverte</string>
 </resources>
