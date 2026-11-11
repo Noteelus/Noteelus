@@ -34,6 +34,7 @@ import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
+import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteTabMenuAction
 import com.melanoxy.noteelus.ui.components.items.toolbar.DefaultResponsiveToolbarStyle
 import com.melanoxy.noteelus.ui.components.items.toolbar.ResponsiveToolbar
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -51,6 +52,8 @@ fun EditorScreen(
     onKeyShortcutPressed: (KeyShortcut) -> Unit,
     focusRequester: FocusRequester = remember { FocusRequester() }, // gives the note the focus
     scrollSync: ScrollSync? = null, // the split's editor scrolls with the pane beside it
+    // What a tab's menu does to its note: the explorer does it (NoteeMainScreen)
+    onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
 ) {
 
     // ---- FILE PICKER / SAVER ----
@@ -98,7 +101,8 @@ fun EditorScreen(
 
         NoteeTabContent(
             modifier = Modifier,
-            noteeTabUiState = editorUiState.noteeTabUiState
+            noteeTabUiState = editorUiState.noteeTabUiState,
+            onTabMenuAction = onTabMenuAction,
         )
 
         // ---- SEARCH BAR & REPLACE BAR ----

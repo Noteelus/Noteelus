@@ -115,6 +115,8 @@ class DriveWarningTest {
     fun aClickOnTheIconIsPassedOn() = runBlocking {
         val clicks = AtomicInteger(0)
         TestScene { NoteeTheme { DriveWarningIcon(problem = DriveProblem.SyncFailed, onClick = { clicks.incrementAndGet() }) } }.use { scene ->
+            // Its label may be known before it is laid out: the click waits for its size
+            app.waitUntil("the icon is laid out") { scene.warning()?.isEmpty == false }
             val bounds = checkNotNull(scene.warning())
             scene.clickAt(bounds.center.x, bounds.center.y)
             app.waitUntil("the click") { clicks.get() == 1 }

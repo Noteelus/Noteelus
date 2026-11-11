@@ -45,6 +45,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.containerKey
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
+import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
+import com.melanoxy.noteelus.ui.components.fileTree.keysFromTheRoot
+import com.melanoxy.noteelus.ui.components.fileTree.noteElement
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BoxPlus
@@ -388,6 +391,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             explorerClipboardStateFlow = explorerClipboardStateFlow,
             isSettingsOpenStateFlow = isSettingsOpenStateFlow,
             onCloseSettings = ::closeSettings,
+            noteToRevealStateFlow = noteToRevealMutableStateFlow,
+            onNoteRevealed = { noteToRevealMutableStateFlow.value = null },
             onToggleFavouritesOnly = {
                 viewModelScope.launch {
                     userPreferencesRepository.setExplorerFavouritesOnly(!favouritesOnlyStateFlow.value)
@@ -622,6 +627,27 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.FocusSelectedExplorerElementOnExplorer -> {
                 val keys = explorerKeysOf(noteEditorSession.editorStateFlow.value)
                 if (keys.isNotEmpty()) emitExplorerEvent(ExplorerEvent.FocusElement(keys))
+            }
+
+            // A tab's note, highlighted as the explorer's menu highlights its row, then the
+            // explorer's own dialog
+            is ActionBarAction.RenameNote -> withNoteHighlighted(actionBarAction.noteId) {
+                onActionClick(ActionBarAction.EditExplorerSelectedItem)
+            }
+            is ActionBarAction.DeleteNote -> withNoteHighlighted(actionBarAction.noteId) {
+                onActionClick(ActionBarAction.DeleteExplorerSelectedItem)
+            }
+            is ActionBarAction.ToggleFavouriteNote -> viewModelScope.launch {
+                val note = noteRepository.getNoteById(actionBarAction.noteId).first() ?: return@launch
+                noteRepository.setFavorite(note.id, !note.isFavorite)
+            }
+            // The panel or the drawer opens, then the explorer opens the rows down to the note
+            is ActionBarAction.RevealNote -> viewModelScope.launch {
+                val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(actionBarAction.noteId)
+                    ?: return@launch
+                closeSettings()
+                noteToRevealMutableStateFlow.value = element.keysFromTheRoot
+                _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
             }
         }
 
@@ -999,6 +1025,18 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private fun togglePane() {
         if (indexTwoPaneViewStateFlow.value == 0) indexTwoPaneViewMutableStateFlow.value = 1
         else indexTwoPaneViewMutableStateFlow.value = 0
+    }
+
+    // The keys down to the note a tab's menu asked the explorer to show, until it has
+    private val noteToRevealMutableStateFlow = MutableStateFlow<List<String>?>(null)
+
+    // Highlights the row of a note, from the tree as it is now, then does what follows
+    private fun withNoteHighlighted(noteId: Long, then: () -> Unit) {
+        viewModelScope.launch {
+            val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(noteId) ?: return@launch
+            explorerElementSelectedMutableStateFlow.value = element
+            then()
+        }
     }
 
     private fun emitExplorerEvent(event: ExplorerEvent) {

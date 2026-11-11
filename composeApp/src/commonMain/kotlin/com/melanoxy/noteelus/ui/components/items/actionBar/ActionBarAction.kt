@@ -22,6 +22,12 @@ sealed class ActionBarAction {
     object CreateNewContainer : ActionBarAction()
     // A row's menu: a new note in that folder or container
     data class CreateNewNoteIn(val place: NotePlace) : ActionBarAction()
+    // What a tab's menu does to its note, which need not be the open one: the explorer's own
+    // rename and delete, the favourite, and showing it in the explorer
+    data class RenameNote(val noteId: Long) : ActionBarAction()
+    data class DeleteNote(val noteId: Long) : ActionBarAction()
+    data class ToggleFavouriteNote(val noteId: Long) : ActionBarAction()
+    data class RevealNote(val noteId: Long) : ActionBarAction()
     data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()

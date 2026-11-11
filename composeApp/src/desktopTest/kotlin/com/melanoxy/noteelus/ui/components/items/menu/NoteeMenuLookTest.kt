@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -85,6 +86,13 @@ class NoteeMenuLookTest {
         error("Timed out waiting until $what")
     }
 
+    // A colour laid over another, as the lit band over the menu
+    private fun over(top: Color, under: Color) = Color(
+        red = top.red * top.alpha + under.red * (1 - top.alpha),
+        green = top.green * top.alpha + under.green * (1 - top.alpha),
+        blue = top.blue * top.alpha + under.blue * (1 - top.alpha),
+    )
+
     // The colour the text with that label is laid out in
     private fun TestScene.textColor(label: String): Color {
         val node = fullNode(label) ?: return Color.Unspecified
@@ -132,15 +140,17 @@ class NoteeMenuLookTest {
             val first = scene.boundsOf(isText("Copier"))!!
             val last = scene.boundsOf(isText("Supprimer"))!!
 
-            // The container is the toolbar's menu's colour, inside the item's own padding
-            val container = scene.colorAt(first.right.toInt() - 3, first.center.y.toInt())
-            assertTrue(near(container, colors.cardBg), "the container is the card's colour, it is $container")
+            // The container is the menu's colour, raised over the card in the dark theme, in the
+            // inset that runs around the entries
+            val container = scene.colorAt(first.left.toInt() - 2, first.center.y.toInt())
+            assertTrue(near(container, colors.menuBg), "the container is the menu's colour, it is $container")
             // Its corners are rounded: the colour under it shows at the very corner of the surface,
-            // 8 dp above the first entry
-            val surfaceTop = first.top.toInt() - 8
-            assertTrue(!near(scene.colorAt(first.left.toInt(), surfaceTop), colors.cardBg), "the top left corner is rounded")
-            assertTrue(near(scene.colorAt(first.left.toInt() + 8, surfaceTop + 2), colors.cardBg), "the surface starts there")
-            assertTrue(!near(scene.colorAt(last.right.toInt() - 1, last.bottom.toInt() + 7), colors.cardBg), "the bottom right corner is rounded")
+            // the inset above the first entry
+            val surfaceTop = first.top.toInt() - 4
+            val surfaceLeft = first.left.toInt() - 4
+            assertTrue(!near(scene.colorAt(surfaceLeft, surfaceTop), colors.menuBg), "the top left corner is rounded")
+            assertTrue(near(scene.colorAt(surfaceLeft + 10, surfaceTop + 2), colors.menuBg), "the surface starts there")
+            assertTrue(!near(scene.colorAt(last.right.toInt() + 3, last.bottom.toInt() + 3), colors.menuBg), "the bottom right corner is rounded")
 
             // The texts are the theme's: the label's, the shortcut's muted, the destructive one's red
             assertEquals(colors.text, scene.textColor("Copier"))
@@ -192,6 +202,124 @@ class NoteeMenuLookTest {
         }
     }
 
+    // The measures of docs/design/menus.md, so that a menu never goes back to Material's look: an
+    // entry 32 dp high and not 48, a container rounded by 10 dp and not 4, an entry lit in a rounded
+    // band inset from the edges and not across the whole width. Then the keys light an entry too
+    private fun checkTheMeasures(themeMode: ThemeMode, colors: NoteeColors) {
+        val scene = menuScene(themeMode)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Copier")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val entry = scene.boundsOf(isText("Copier"))!!
+            assertEquals(PointerMenuSizes.entryHeight.value, entry.height, "an entry's height")
+
+            // At 2 px from the container's corner, a radius of 4 is still inside the surface, one of
+            // 10 is not
+            val left = entry.left.toInt() - 4
+            val top = entry.top.toInt() - 4
+            assertTrue(!near(scene.colorAt(left + 2, top + 2), colors.menuBg), "the container's corners are rounded by 10 dp")
+            assertTrue(near(scene.colorAt(left + 10, top + 10), colors.menuBg), "the container is there")
+
+            // Under the pointer, the band is lit inside the inset, the inset is not, nor the band's corner
+            val y = entry.center.y.toInt()
+            assertTrue(near(scene.colorAt(entry.left.toInt() + 4, y), colors.menuBg), "no band before the pointer comes")
+            scene.hoverAt(entry.center.x, entry.center.y)
+            scene.renderFrame()
+            val lit = over(colors.menuLit, colors.menuBg)
+            waitFor("the entry is lit") { near(scene.colorAt(entry.left.toInt() + 4, y), lit) }
+            assertTrue(near(scene.colorAt(entry.left.toInt() - 2, y), colors.menuBg), "the band stops at the inset")
+            assertTrue(near(scene.colorAt(entry.left.toInt() + 1, entry.top.toInt() + 1), colors.menuBg), "the band's corners are rounded")
+
+            // The pointer leaves; the down arrow gives the first entry the focus, which lights it
+            scene.hoverAt(5f, 5f)
+            scene.renderFrame()
+            waitFor("the entry is no longer lit") { near(scene.colorAt(entry.left.toInt() + 4, y), colors.menuBg) }
+            scene.pressKey(Key.DirectionDown)
+            scene.renderFrame()
+            waitFor("the focus lights the entry") { near(scene.colorAt(entry.left.toInt() + 4, y), lit) }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun theMenuKeepsItsMeasuresInTheLightTheme() = checkTheMeasures(ThemeMode.Light, lightNoteeColors())
+
+    @Test
+    fun theMenuKeepsItsMeasuresInTheDarkTheme() = checkTheMeasures(ThemeMode.Dark, darkNoteeColors(DarkBackground.Graphite))
+
+    // A sub-menu opens when the pointer rests on its entry, and closes when it rests on another
+    @Test
+    fun aSubMenuOpensUnderThePointer() {
+        val scene = menuScene(ThemeMode.Light)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            assertEquals(aligner.top, scene.boundsOf(isText("Centre"))!!.top, 1f, "its first entry is level with its entry")
+            val copier = scene.boundsOf(isText("Copier"))!!
+            scene.hoverAt(copier.center.x, copier.center.y)
+            waitFor("the sub-menu is closed") { scene.renderFrame(); scene.clockMillis += 1_000; scene.boundsOf(isText("Centre")) == null }
+            assertTrue(chosen.isEmpty(), "nothing was chosen")
+        } finally {
+            scene.close()
+        }
+    }
+
+    // The pointer rests on « Aligner », goes into its sub-menu and clicks « Centre »: chosen, all closed
+    @Test
+    fun anEntryOfASubMenuThePointerOpenedIsChosenByAClick() {
+        val scene = menuScene(ThemeMode.Light)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val centre = scene.boundsOf(isText("Centre"))!!
+            scene.hoverAt(centre.center.x, centre.center.y)
+            scene.clickAt(centre.center.x, centre.center.y)
+            waitFor("Centre is chosen") { scene.renderFrame(); chosen == listOf("Centre") }
+            assertEquals(1, dismissed, "the menu closed")
+        } finally {
+            scene.close()
+        }
+    }
+
+    // A click on « Aligner » while the pointer has opened its sub-menu keeps it open: the keys go into it
+    @Test
+    fun aClickOnTheEntryOfASubMenuThePointerOpenedKeepsItOpen() {
+        val scene = menuScene(ThemeMode.Light)
+        try {
+            scene.renderFrame()
+            waitFor("the menu is open") { scene.boundsOf(isText("Aligner")) != null }
+            scene.clockMillis += 5_000
+            scene.renderFrame()
+            val aligner = scene.boundsOf(isText("Aligner"))!!
+            scene.hoverAt(aligner.center.x, aligner.center.y)
+            waitFor("the sub-menu is open") { scene.renderFrame(); scene.boundsOf(isText("Centre")) != null }
+            scene.clickAt(aligner.center.x, aligner.center.y)
+            repeat(5) { scene.renderFrame(); scene.clockMillis += 500; Thread.sleep(50) }
+            assertTrue(scene.boundsOf(isText("Centre")) != null, "the sub-menu is still open")
+            scene.clickOn(isText("Centre"))
+            waitFor("Centre is chosen") { scene.renderFrame(); chosen == listOf("Centre") }
+        } finally {
+            scene.close()
+        }
+    }
+
     // Outside the pane, as in the editor, Compose's own text menu is the app's menu, in its language
     @Test
     fun aRightClickInATextFieldOpensTheAppsMenu() = runBlocking {
@@ -220,7 +348,7 @@ class NoteeMenuLookTest {
             scene.clockMillis += 5_000
             scene.renderFrame()
             val entry = scene.boundsOf(isText(selectAll))!!
-            assertTrue(near(scene.colorAt(entry.right.toInt() - 3, entry.center.y.toInt()), lightNoteeColors().cardBg))
+            assertTrue(near(scene.colorAt(entry.right.toInt() + 2, entry.center.y.toInt()), lightNoteeColors().menuBg))
             assertNotEquals(Color.Unspecified, scene.textColor(selectAll))
 
             scene.clickOn(isText(selectAll))

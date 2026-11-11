@@ -59,6 +59,11 @@ class ActionBarActionTest {
                     // A row's menu: the row's own place, and a container that is not there for the others
                     ActionBarAction.CreateNewNoteIn::class.java -> element?.let { ActionBarAction.CreateNewNoteIn(it.notePlace) }
                     ActionBarAction.SetContainerColor::class.java -> ActionBarAction.SetContainerColor((element as? ContainerElement)?.id ?: 4242, ContainerColor.Blue)
+                    // A tab's menu: the element's note, and a note that is not there for the others
+                    ActionBarAction.RenameNote::class.java -> ActionBarAction.RenameNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.DeleteNote::class.java -> ActionBarAction.DeleteNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
                     else -> actionClass.fields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? ActionBarAction
                         ?: fail("Give a sample of ${actionClass.simpleName}")
                 }
@@ -76,8 +81,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 27 actions: a list that misses some would let them through
-        assertEquals(27, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 31 actions: a list that misses some would let them through
+        assertEquals(31, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them

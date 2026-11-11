@@ -1,25 +1,18 @@
 package com.melanoxy.noteelus.ui.window
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pin
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.PinFilled
@@ -28,8 +21,6 @@ import noteelus.composeapp.generated.resources.lock_padlock
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.window_always_on_top
-import org.jetbrains.compose.resources.stringResource
-import java.awt.Cursor
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 
@@ -63,29 +54,26 @@ fun MacTitleBar(
     ) {
         Spacer(Modifier.weight(1f))
         beforePin()
+        // The buttons are 24 dp around their 16 dp icons: the icons stay where they were
         if (onLock != null) {
             TitleBarPadlock(onLock)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(2.dp))
         }
         TitleBarPin(isAlwaysOnTop = isAlwaysOnTop, onToggle = onTogglePin)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(6.dp))
     }
 }
 
-// The padlock beside the pin, in its grey and size: locks the app at once
+// The padlock beside the pin, in its grey and size: locks the app at once. Both are the bars' icon
+// buttons, lit softly around the icon under the pointer
 @Composable
 fun TitleBarPadlock(onLock: () -> Unit) {
-    val label = stringResource(Res.string.lock_padlock)
-    NoteeTooltip(labelResourceId = Res.string.lock_padlock) {
-        Icon(
-            imageVector = ActionbarIconPack.Lock,
-            contentDescription = label,
-            tint = Notee.colors.icon.copy(alpha = 0.45f),
-            modifier = Modifier.size(16.dp)
-                .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
-                .clickable { onLock() }
-        )
-    }
+    NoteeIconButton(
+        icon = ActionbarIconPack.Lock,
+        onClick = onLock,
+        tooltip = Res.string.lock_padlock,
+        tint = Notee.colors.icon.copy(alpha = 0.45f),
+    )
 }
 
 // The pin's click: it reads the stored value when it acts, not the one on screen
@@ -95,16 +83,11 @@ suspend fun UserPreferencesRepository.toggleAlwaysOnTop() =
 // Filled while the window stays above the others, an outline otherwise, in the same grey
 @Composable
 fun TitleBarPin(isAlwaysOnTop: Boolean, onToggle: () -> Unit) {
-    val label = stringResource(Res.string.window_always_on_top)
-    NoteeTooltip(labelResourceId = Res.string.window_always_on_top) {
-        Icon(
-            imageVector = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
-            contentDescription = label,
-            tint = Notee.colors.icon.copy(alpha = 0.45f),
-            modifier = Modifier.size(16.dp)
-                .semantics { selected = isAlwaysOnTop }
-                .pointerHoverIcon(PointerIcon(Cursor(Cursor.HAND_CURSOR)))
-                .clickable { onToggle() }
-        )
-    }
+    NoteeIconButton(
+        icon = if (isAlwaysOnTop) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,
+        onClick = onToggle,
+        tooltip = Res.string.window_always_on_top,
+        tint = Notee.colors.icon.copy(alpha = 0.45f),
+        isSelected = isAlwaysOnTop,
+    )
 }

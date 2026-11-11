@@ -18,14 +18,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
-import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import noteelus.composeapp.generated.resources.action_item_new_note
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.tab_bar_to_advanced
+import noteelus.composeapp.generated.resources.tab_bar_to_minimal
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ChevronRight
+import noteelus.composeapp.generated.resources.tab_bar_next_note
+import noteelus.composeapp.generated.resources.tab_bar_previous_note
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIcon
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimation
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretLeft
-import com.melanoxy.noteelus.ui.icons.noteeiconpack.CaretRight
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
@@ -53,42 +60,60 @@ fun AdditionalTabOptionContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if(!platformIsDesktop() || iconIsClicked)
-        HoverAccentIcon(
-            imageVector =  NoteeIconPack.FilePlus2 ,
-            modifier = Modifier.padding(1.dp),
-            tint =  MaterialTheme.colorScheme.onTertiaryContainer,
-            accentColor = MaterialTheme.colorScheme.primary,
-            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) }
+        NoteeIconButton(
+            icon = NoteeIconPack.FilePlus2,
+            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) },
+            tooltip = Res.string.action_item_new_note,
+            size = DefaultBarSize,
+            iconSize = if (platformIsDesktop()) 18.dp else 24.dp,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
 
         Spacer(Modifier.width(DefaultPadding))
 
-        LeftRightSelector(
-            modifier = Modifier.padding(SmallPadding),
-            leftIcon = NoteeIconPack.CaretLeft,
-            leftLabel = "previousNote",
-            onLeftClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked)},
-            rightIcon = NoteeIconPack.CaretRight,
-            rightLabel = "nextNote",
-            onRightClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) }
+        // The note of the tab before or after the open one, round the tabs: two chevrons in the
+        // bars' icon buttons, side by side, in place of a stepper's pill
+        val chevronSize = if (platformIsDesktop()) 16.dp else 24.dp
+        NoteeIconButton(
+            icon = ActionbarIconPack.ChevronLeft,
+            onClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked) },
+            tooltip = Res.string.tab_bar_previous_note,
+            size = DefaultBarSize,
+            iconSize = chevronSize,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        NoteeIconButton(
+            icon = ActionbarIconPack.ChevronRight,
+            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) },
+            tooltip = Res.string.tab_bar_next_note,
+            size = DefaultBarSize,
+            iconSize = chevronSize,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
 
         Spacer(Modifier.width(DefaultPadding))
 
         if(platformIsDesktop()){
 
-            AnimatedIcon(
-                animatedIconAnimation = AnimatedIconAnimation.MAXIMIZE_MINIMIZE,
-                iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                animationType = AnimationType.CLICK,
-                withReverseAnimation = true,
-                active = isMinimal,
-                modifier = Modifier.size(IconSize),
-                onClick = {
-                    iconIsClicked = !iconIsClicked
-                    onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
-                }
-            )
+            // The bars' icon button around the animation, which takes the click itself
+            NoteeIconButtonBox(
+                onClick = null,
+                size = DefaultBarSize,
+                tooltip = if (isMinimal) Res.string.tab_bar_to_advanced else Res.string.tab_bar_to_minimal,
+            ) {
+                AnimatedIcon(
+                    animatedIconAnimation = AnimatedIconAnimation.MAXIMIZE_MINIMIZE,
+                    iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    animationType = AnimationType.CLICK,
+                    withReverseAnimation = true,
+                    active = isMinimal,
+                    modifier = Modifier.size(IconSize),
+                    onClick = {
+                        iconIsClicked = !iconIsClicked
+                        onAdditionalTabAction(AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked)
+                    }
+                )
+            }
 
         } else { // mobile
 
