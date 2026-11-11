@@ -83,6 +83,10 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(typewriterMode = enabled) }
     }
 
+    override suspend fun setScrollSync(enabled: Boolean) {
+        userPreferencesDao.update { it.copy(scrollSync = enabled) }
+    }
+
     // Off forgets nothing: the folder stays for the next time the switch goes on
     override suspend fun setAutoBackup(enabled: Boolean, folder: String?) {
         userPreferencesDao.update { it.copy(autoBackupEnabled = enabled, autoBackupFolder = folder ?: it.autoBackupFolder) }
@@ -96,7 +100,8 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(explorerFavouritesOnly = favouritesOnly) }
     }
 
-    override suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>) {
-        userPreferencesDao.update { it.copy(explorerOpenFolderIds = folderIds.sorted().joinToString(",")) }
+    override suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>, containerIds: Set<Long>) {
+        val keys = folderIds.sorted().map { "$it" } + containerIds.sorted().map { "c$it" }
+        userPreferencesDao.update { it.copy(explorerOpenFolderIds = keys.joinToString(",")) }
     }
 }

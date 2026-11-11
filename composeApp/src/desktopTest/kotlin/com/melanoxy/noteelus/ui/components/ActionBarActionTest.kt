@@ -3,6 +3,11 @@ package com.melanoxy.noteelus.ui.components
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
+import com.melanoxy.noteelus.ui.components.fileTree.notePlace
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +56,9 @@ class ActionBarActionTest {
                 when (actionClass) {
                     ActionBarAction.SelectExplorerItem::class.java -> element?.let { ActionBarAction.SelectExplorerItem(it) }
                     ActionBarAction.ExplorerHighlightChanged::class.java -> ActionBarAction.ExplorerHighlightChanged(element)
+                    // A row's menu: the row's own place, and a container that is not there for the others
+                    ActionBarAction.CreateNewNoteIn::class.java -> element?.let { ActionBarAction.CreateNewNoteIn(it.notePlace) }
+                    ActionBarAction.SetContainerColor::class.java -> ActionBarAction.SetContainerColor((element as? ContainerElement)?.id ?: 4242, ContainerColor.Blue)
                     else -> actionClass.fields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? ActionBarAction
                         ?: fail("Give a sample of ${actionClass.simpleName}")
                 }
@@ -63,12 +71,17 @@ class ActionBarActionTest {
         val noteElement = NoteElement(note.id, note.title, folder, note)
         val failures = mutableListOf<String>()
 
-        // ActionBarAction has 24 actions: a list that misses some would let them through
-        assertEquals(24, everyAction(noteElement).size, "the actions found")
+        val containerId = app.noteRepository.createContainer("Box", ContainerColor.Green)
+        val container = app.noteRepository.getContainerById(containerId).first()!!
+        app.noteRepository.createNewNote(NotePlace.Container(containerId))
+        val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
+
+        // ActionBarAction has 27 actions: a list that misses some would let them through
+        assertEquals(27, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
-        listOf(null, noteElement,
+        listOf(null, containerElement, noteElement,
             FolderElement(folder.id, folder.name, emptyList(), folder)).forEach { element ->
 
             everyAction(element).forEach { action ->

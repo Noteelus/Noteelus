@@ -4,6 +4,7 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import com.melanoxy.noteelus.data.local.dao.ContainerDao
 import com.melanoxy.noteelus.data.local.dao.DocumentFileDao
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
@@ -11,7 +12,9 @@ import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveStateEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
@@ -30,8 +33,11 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         FolderSyncEntity::class,
         DriveConflictEntity::class,
         DriveStateEntity::class,
+        ContainerEntity::class,
+        ContainerSyncEntity::class,
     ],
-    version = 6,
+    // 7: the containers and the scroll sync. Everything kept until then was test data: older files start empty
+    version = 7,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -44,6 +50,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun documentFileDao() : DocumentFileDao
     abstract fun trashDao() : TrashDao
     abstract fun driveDao() : DriveDao
+    abstract fun containerDao() : ContainerDao
 
 
 }

@@ -29,8 +29,10 @@ interface UserPreferencesRepository {
     suspend fun setEditorFont(editorFont: EditorFont)
     suspend fun setEditorLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
     suspend fun setTypewriterMode(enabled: Boolean)
+    suspend fun setScrollSync(enabled: Boolean)
     suspend fun setAutoBackup(enabled: Boolean, folder: String?)
     suspend fun setLastAutoBackupMillis(millis: Long)
     suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean)
-    suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>)
+    // A container's id is written after a « c », since its ids and the folders' can be equal
+    suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>, containerIds: Set<Long> = emptySet())
 }

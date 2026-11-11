@@ -53,6 +53,14 @@ class FakeNoteDao : NoteDao {
         emit(notes.filter { it.folderId == folderId && it.deletedAt == null })
     }
 
+    override suspend fun nextPositionInContainer(containerId: Long): Int {
+        return notes.filter { it.folderId == null && it.containerId == containerId }.maxOfOrNull { it.position + 1 } ?: 0
+    }
+
+    override fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> = flow {
+        emit(notes.filter { it.folderId == null && it.containerId == containerId && it.deletedAt == null })
+    }
+
     override suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long) {
         delay(writeMillis.removeFirstOrNull() ?: 0)
         if (writesToFail > 0) {
@@ -103,7 +111,17 @@ class FakeFolderDao(private val noteDao: FakeNoteDao) : FolderDao {
         return id
     }
 
-    override suspend fun nextPosition(): Int = folders.maxOfOrNull { it.position + 1 } ?: 0
+    override suspend fun nextPosition(containerId: Long?): Int =
+        folders.filter { it.containerId == containerId }.maxOfOrNull { it.position + 1 } ?: 0
+
+    // The sessions tested here hold no container: none is ever live
+    override suspend fun isContainerLive(containerId: Long): Boolean = false
+
+    override suspend fun softDeleteNotesOfContainer(containerId: Long, deletedInstant: Long) = Unit
+
+    override suspend fun softDeleteFoldersOfContainer(containerId: Long, deletedInstant: Long) = Unit
+
+    override suspend fun softDeleteContainerRow(containerId: Long, deletedInstant: Long) = Unit
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> = flow {
         emit(folders.filter { it.deletedAt == null })

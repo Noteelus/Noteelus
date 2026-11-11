@@ -63,6 +63,8 @@ data class UserPreferencesEntity (
     val editorLineSpacing: Float = EDITOR_LINE_SPACING_DEFAULT,
     @ColumnInfo(defaultValue = "0")
     val typewriterMode: Boolean = false,
+    @ColumnInfo(defaultValue = "1")
+    val scrollSync: Boolean = true, // the editor and the pane scroll together
     @ColumnInfo(defaultValue = "0")
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null, // where the user chose, as the platform names it
@@ -70,5 +72,5 @@ data class UserPreferencesEntity (
     @ColumnInfo(defaultValue = "0")
     val explorerFavouritesOnly: Boolean = false,
     @ColumnInfo(defaultValue = "")
-    val explorerOpenFolderIds: String = "", // the ids of the open folders, comma separated
+    val explorerOpenFolderIds: String = "", // the ids of the open folders, then « c » and the id of each open container, comma separated
 )

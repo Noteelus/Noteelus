@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.semantics
 import com.melanoxy.noteelus.ui.components.utils.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,9 +77,13 @@ sealed interface NoteeMenuEntry {
     ) : NoteeMenuEntry
 
     // A row of colour dots, as Réglages' accents: the one in use ringed in its own colour, null when
-    // none is. Choosing one closes the menu, as an entry does
+    // none is. With a label, the dots follow it on the entry's line, as the explorer's « Couleur »;
+    // without, they are a line of their own, as in a table's « Couleur » sub-menu. Choosing one
+    // closes the menu, as an entry does
     data class Swatches(
-        val swatches: List<Pair<Color, String>>,
+        val label: String? = null,
+        val icon: ImageVector? = null,
+        val swatches: List<Pair<Color, String>>, // each colour and its name, for a screen reader
         val selectedIndex: Int?,
         val onSelect: (Int) -> Unit,
     ) : NoteeMenuEntry
@@ -194,11 +201,36 @@ private fun NoteeMenuPopup(
     }
 }
 
-// The dots of a Swatches entry, at the menu's own inner margins and as high as an entry, so that
-// they sit level with the entry that opened them. A dot the pointer is on, or that has the
-// keyboard's focus, is ringed faintly in its colour; the one in use fully
+// A Swatches entry with its label is laid out as a menu item is: the same padding, height, icon and
+// label, the dots at the right
 @Composable
 private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
+    val label = entry.label
+    if (label == null) NoteeMenuSwatchDots(entry, onSelect) else Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .padding(MenuDefaults.DropdownMenuItemContentPadding),
+    ) {
+        entry.icon?.let {
+            Icon(imageVector = it, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(end = BigPadding),
+        )
+        SettingsAccentDots(entry.swatches, entry.selectedIndex ?: -1, onSelect)
+    }
+}
+
+// The dots of a Swatches entry without a label, at the menu's own inner margins and as high as an
+// entry, so that they sit level with the entry that opened them. A dot the pointer is on, or that
+// has the keyboard's focus, is ringed faintly in its colour; the one in use fully
+@Composable
+private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -230,7 +262,8 @@ private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) ->
 }
 
 // One entry: its icon in the accent, its label, and at the right its shortcut or an arrow. The
-// toolbar's menu draws its entries with it too
+// toolbar's menu draws its entries with it too. A lit entry is the one Enter takes, in a menu the
+// keys go through while the focus stays in a text, as the editor's suggestions
 @Composable
 internal fun NoteeMenuItem(
     label: String,
@@ -239,10 +272,13 @@ internal fun NoteeMenuItem(
     isEnabled: Boolean = true,
     shortcut: String? = null,
     isDestructive: Boolean = false,
+    isLit: Boolean = false,
     onClick: () -> Unit,
     trailingIcon: @Composable (() -> Unit)? = null
 ) {
     DropdownMenuItem(
+        // Lit as Material lights an entry the keyboard has reached: its focus layer, a tenth of its text
+        modifier = if (isLit) Modifier.background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)) else Modifier,
         enabled = isEnabled,
         text = {
             Row(

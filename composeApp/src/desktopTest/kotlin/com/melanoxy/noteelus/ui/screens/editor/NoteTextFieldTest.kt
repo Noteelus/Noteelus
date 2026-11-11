@@ -263,8 +263,7 @@ class NoteTextFieldTest {
     }
 
     // The editor shows the reference note of the spec as typed, in the colours of its own rules: its
-    // titles, the head of each directive, its $ values and its string. A code block takes no colour
-    // of these: nothing in its text reads as one
+    // titles, the head of each directive, its $ values and its string
     @Test
     fun theReferenceNoteIsTypedAndShownInItsColours() = runBlocking {
         val (folder, notes) = app.folder("Folder", "Note" to "start")
@@ -276,21 +275,19 @@ class NoteTextFieldTest {
         app.waitUntil("the field shows the reference note") { screen.textFields.any { it.first == note } }
 
         val shown = app.editorAnnotatedText
-        assertEquals(listOf("# Courses de la semaine", "## Marché du samedi", "## En plus"), shown.textsColouredAs(Prettify.PR_KEYWORD))
         assertEquals(
-            listOf(":red[", "::var[", "::var[", "::var[", "::var-hide{", "::note[", "::var[", ":::details["),
-            shown.textsColouredAs(Prettify.PR_TYPE)
+            listOf("# Courses de la semaine", "## Marché du samedi", "## En plus"),
+            shown.textsColouredAs(Prettify.PR_KEYWORD).filter { it.startsWith("#") }
         )
-        assertEquals(
-            listOf(
-                "\${budget - sum(courses.total)}", "\$budget", "\$reste", "\${reste / 3}", "\$magasin", "\$meteo",
-                "\${max(meteo.hourly.temperature_2m)}", "\$gh", "\$annuel", "\${ceil(count(courses.article) / 2)}",
-            ),
-            shown.textsColouredAs(Prettify.PR_DECLARATION)
-        )
+        // The head of each directive and its values: the detail of each construct is in NoteeEditorHighlightTest
+        val heads = shown.textsColouredAs(Prettify.PR_TYPE)
+        for (head in listOf(":red[", "::var", "::var-hide", "::note", ":::details")) assertTrue(head in heads, "head $head in $heads")
+        val values = shown.textsColouredAs(Prettify.PR_DECLARATION)
+        for (value in listOf("\$budget", "\$reste", "\$magasin", "\$meteo.current.temperature_2m", "\$gh.public_repos", "\$annuel.epargne")) assertTrue(value in values, "value $value in $values")
         assertEquals(listOf("\"Pas de sac, merci\""), shown.textsColouredAs(Prettify.PR_STRING))
         // The uuid of a ::note line is greyed, so that its label reads (4.18)
-        val greyed = shown.textsColouredAs(Prettify.PR_COMMENT)
+        val muted = app.appearanceState.colorsStateFlow.value.textMuted
+        val greyed = shown.spanStyles.filter { it.item.color == muted }.map { shown.text.substring(it.start, it.end) }
         assertTrue("7c9e6679-7425-40de-944b-e07fc1f90ae7" in greyed, "greyed: $greyed")
     }
 

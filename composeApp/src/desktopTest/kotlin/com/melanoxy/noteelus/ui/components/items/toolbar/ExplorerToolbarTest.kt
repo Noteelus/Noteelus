@@ -47,6 +47,7 @@ class ExplorerToolbarTest {
     private var frameNanos = 0L
 
     private val expectedFrenchButtons = listOf(
+        "Nouveau conteneur",
         "Nouveau dossier",
         "Copier",
         "Couper",
@@ -61,6 +62,7 @@ class ExplorerToolbarTest {
     )
 
     private val expectedEnglishButtons = listOf(
+        "New container",
         "New folder",
         "Copy",
         "Cut",
