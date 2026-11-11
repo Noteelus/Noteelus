@@ -132,6 +132,30 @@ class TableGripsTest {
         app.waitForEditorText("| Quoi |\n|---|\n| Musée |\n| Café |")
     }
 
+    // The pointer comes onto the table right where a row's grip shows: the grip appears under it and
+    // stays, and a click there opens the row's menu, not the cell under the grip
+    @Test
+    fun aGripThatAppearsUnderThePointerStaysAndOpensItsMenu() = runBlocking {
+        openNote(twoRows)
+        hoverOn("Café")
+        waitForGrips(rows = 1, columns = 1)
+        val row = grips(rowGrip).single()
+        scene.hoverAt(790f, 590f)
+        app.waitUntil("the grips are gone") {
+            scene.clockMillis += 100
+            grips(rowGrip).isEmpty() && grips(columnGrip).isEmpty()
+        }
+        // No time passes: the grip has not faded in yet when the pointer is on it
+        scene.hoverAt(row.center.x, row.center.y)
+        repeat(5) { app.settle() }
+        assertEquals(listOf(row), grips(rowGrip), "the grip stays under the pointer")
+        scene.clickAt(row.center.x, row.center.y)
+        app.waitUntil("the grip's menu is open") {
+            scene.clockMillis += 100
+            scene.popupCount == 1 && menuLabels().contains(rowDelete)
+        }
+    }
+
     @Test
     fun theGripsDeleteARowAfterAKeyTypedInACell() = runBlocking {
         openNote(twoRows)

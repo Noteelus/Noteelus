@@ -140,11 +140,13 @@ fun NoteeTable(
     var selection by remember { mutableStateOf<CellSelection?>(null) }
     val onFocusChange by rememberUpdatedState(uiState.onFocusChange)
 
-    // The focus target waiting for the new table state after an action
-    var pendingFocus by remember { mutableStateOf<Pair<Pair<Int, Int>, Pair<List<List<String>>, List<String>>>?>(null) }
+    // The focus target waiting for the new table state after an action, with the state it waits to
+    // change from
+    var pendingFocus by remember { mutableStateOf<Pair<Pair<Int, Int>, List<Any>>?>(null) }
 
-    // When the note's sources change after an action, the targeted cell takes the focus
-    val currentSources = uiState.sources to uiState.headerSources
+    // When the note's cells change after an action, the targeted cell takes the focus. Their colours
+    // count: a colour changes no text, and the cell must still get the focus back
+    val currentSources = sourcesOf(uiState)
     LaunchedEffect(pendingFocus, currentSources) {
         val pending = pendingFocus
         if (pending != null && pending.second != currentSources) {
@@ -205,7 +207,7 @@ fun NoteeTable(
         editing = null
         val targetCell = latest.onAction?.invoke(action)
         if (targetCell != null) {
-            pendingFocus = targetCell to (latest.sources to latest.headerSources)
+            pendingFocus = targetCell to sourcesOf(latest)
         }
     }
 
@@ -246,7 +248,7 @@ fun NoteeTable(
         val written = latest.onAction?.invoke(action) ?: return
         val hadField = editing != null
         editing = null
-        pendingFocus = if (hadField) (after?.anchor ?: written) to (latest.sources to latest.headerSources) else null
+        pendingFocus = if (hadField) (after?.anchor ?: written) to sourcesOf(latest) else null
         selection = after
     }
 
@@ -418,7 +420,28 @@ fun NoteeTable(
             )
         }
 
-        Box(Modifier.fillMaxWidth()) {
+        // The pointer is followed over the grid and its grips alike, so that the pointer reaching a grip
+        // still is on its row or column and the grip stays shown
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .pointerInput(lines) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            // A finger has no hover: a phone shows the grips of the focused cell
+                            if (event.changes.firstOrNull()?.type != PointerType.Mouse) continue
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    val at = event.changes.first().position
+                                    pointerCell = lines.cellAt(Offset(at.x + scroll.value, at.y))
+                                }
+                                PointerEventType.Exit -> pointerCell = null
+                            }
+                        }
+                    }
+                }
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -434,19 +457,6 @@ fun NoteeTable(
                 }
                 .focusTarget()
                 .horizontalScroll(scroll)
-                .pointerInput(lines) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            // A finger has no hover: a phone shows the grips of the focused cell
-                            if (event.changes.firstOrNull()?.type != PointerType.Mouse) continue
-                            when (event.type) {
-                                PointerEventType.Enter, PointerEventType.Move -> pointerCell = lines.cellAt(event.changes.first().position)
-                                PointerEventType.Exit -> pointerCell = null
-                            }
-                        }
-                    }
-                }
         ) {
             NoteeTableCells(
                 lines = lines,
@@ -760,6 +770,10 @@ private fun NoteeTableCell(
         if (field != null) field(style) { isRefused = it } else NoteeInlineText(text = text, style = style)
     }
 }
+
+// What the cells hold, as typed, and their colours: an action that changed the table changed it
+private fun sourcesOf(table: NoteeTableUiState): List<Any> =
+    listOf(table.sources, table.headerSources, table.backgrounds, table.headerBackgrounds)
 
 // The cell under a point of the grid: its row (-1 is the header) and its column
 private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {

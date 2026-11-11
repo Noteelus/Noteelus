@@ -187,6 +187,31 @@ class TableColoursTest {
         }
     }
 
+    // A colour changes no text, and the selection's anchor still gets the focus back: the keys undo
+    // it at once, with no click first
+    @Test
+    fun aColourChosenFromTheMenuIsUndoneAtOnceByTheKeys() = runBlocking {
+        with(sceneIn(ThemeMode.Light)) {
+            openNote(note, "Musée")
+            drag(cell("Musée").center, cell("12").center)
+            app.waitUntil("the anchor has the focus") { textFields.singleOrNull()?.first == "Musée" }
+            app.settle()
+            val colour = getString(Res.string.composition_table_colour)
+            val red = getString(Res.string.composition_graph_color_red)
+            val anchor = textFields.first { it.first == "Musée" }.second
+            rightClickAt(anchor.x, anchor.y)
+            app.waitUntil("the selection's menu is open") { popupTexts.any { it.first == colour } }
+            clickOn(isText(colour))
+            app.waitUntil("the colours are open") { boundsOf(isDescribed(red)) != null }
+            clickOn(isDescribed(red))
+            app.waitForEditorText(note.replace("| Musée | 12 |", "| Musée {bg=red} | 12 {bg=red} |"))
+            waitForTheMenuToGo()
+            app.waitUntil("the anchor has the focus again, it shows '$focusedFieldText'") { focusedFieldText == "Musée" }
+            pressKey(Key.Z, withCommandKey = true)
+            app.waitForEditorText(note)
+        }
+    }
+
     // Cells copied in the app paste back with their colours; the same cells from another app keep
     // the colours of the cells they land on; a cut empties the cells and keeps their colours
     @Test
