@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,6 +56,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionMenu
+import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestions
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
@@ -100,6 +107,8 @@ fun TextFieldWithLineCount(
     // Held by the screen, for the pane beside it to scroll with the note
     scrollState: ScrollState = rememberScrollState(),
     onTextLayout: (TextLayoutResult) -> Unit = {},
+    // The choices at the caret while a formula or a construct is typed: a menu there, and its keys
+    suggestions: EditorSuggestions? = null,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -247,6 +256,15 @@ fun TextFieldWithLineCount(
         }
     }
 
+    // The choices as a menu, at the word being typed, while its line is in sight: scrolled away, the
+    // menu goes with it until it comes back, and its keys go to the note meanwhile
+    val menuWord = suggestions?.takeIf { !it.asChips }?.let { shown ->
+        textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+            ?.getCursorRect(shown.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length))
+            ?.takeIf { it.bottom > scrollState.value && it.top < scrollState.value + scrollState.viewportSize }
+    }
+    val menu = suggestions?.takeIf { menuWord != null }
+
     val takeShortcut: (KeyEvent) -> Boolean = { keyEvent ->
         val shortcut = keyEvent.toShortcut()
         if (shortcut != null) {
@@ -261,10 +279,11 @@ fun TextFieldWithLineCount(
     // field's own, so that the two cannot both act on one key. On Android a key reaches the soft
     // keyboard before the field, and Gboard undoes a letter of its own with Ctrl+Z: the shortcut is
     // taken before it there. A desktop has no such step and takes it in the preview
+    // The list of choices goes first: while it shows, the arrows, Enter, Tab and Esc are its own
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent(takeShortcut)
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) }
     ) {
         Box(
             modifier = Modifier
@@ -303,6 +322,7 @@ fun TextFieldWithLineCount(
                 val accentColor = MaterialTheme.colorScheme.primary
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
+                val bandColor = Notee.colors.insetBg
 
                 // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
@@ -321,6 +341,20 @@ fun TextFieldWithLineCount(
                             .focusRequester(focusRequester)
                             .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {
+                                // A fenced block's band, the whole width of the text and not only behind its letters
+                                val layout = textLayoutResultState.value
+                                if (layout != null && layout.layoutInput.text.text == textFieldValue.text) {
+                                    for (band in textFieldValue.annotatedString.getStringAnnotations(EditorBandTag, 0, textFieldValue.text.length)) {
+                                        val top = layout.getLineTop(layout.getLineForOffset(band.start))
+                                        val bottom = layout.getLineBottom(layout.getLineForOffset(band.end))
+                                        drawRoundRect(
+                                            color = bandColor,
+                                            topLeft = Offset(linePadding.toPx(), top),
+                                            size = Size(size.width - linePadding.toPx(), bottom - top),
+                                            cornerRadius = CornerRadius(4f, 4f),
+                                        )
+                                    }
+                                }
                                 val yOffset = currentLine * lineHeight
                                 drawRect(
                                     color = onBackgroundColor.copy(alpha = 0.02f),
@@ -374,6 +408,17 @@ fun TextFieldWithLineCount(
                             keyboardType = KeyboardType.Text
                         ),
                     )
+
+                    // The menu of choices opens under the word being typed, or above its line near the
+                    // bottom: its anchor is the word's line. It is in the text that scrolls, so that
+                    // it follows that line
+                    if (menu != null && menuWord != null) Box(
+                        Modifier
+                            .offset { IntOffset((linePadding.toPx() + menuWord.left).roundToInt(), menuWord.top.roundToInt()) }
+                            .size(width = 0.dp, height = with(LocalDensity.current) { menuWord.height.toDp() })
+                    ) {
+                        EditorSuggestionMenu(menu)
+                    }
                 }
             }
         }
