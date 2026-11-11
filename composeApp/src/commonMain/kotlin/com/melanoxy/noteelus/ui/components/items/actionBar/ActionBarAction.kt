@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
 sealed class ActionBarAction {
@@ -17,6 +19,10 @@ sealed class ActionBarAction {
     object EditExplorerSelectedItem : ActionBarAction()
     object DeleteExplorerSelectedItem : ActionBarAction()
     object CreateNewFolder : ActionBarAction()
+    object CreateNewContainer : ActionBarAction()
+    // A row's menu: a new note in that folder or container
+    data class CreateNewNoteIn(val place: NotePlace) : ActionBarAction()
+    data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()

@@ -64,10 +64,19 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerBonsaiStyle
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerTree
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.filterExplorerFolders
-import com.melanoxy.noteelus.ui.components.fileTree.favouriteExplorerFolders
+import com.melanoxy.noteelus.ui.components.fileTree.containerKey
+import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
+import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
+import com.melanoxy.noteelus.ui.components.fileTree.folderKey
+import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
+import com.melanoxy.noteelus.data.local.domain.model.matching
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
@@ -316,128 +325,98 @@ fun ExplorerContent(
     val sortMode = userPreferences?.sortMode ?: SortMode.Manual
     val coroutineScope = rememberCoroutineScope()
 
-    val explorerElements by actionBarUiState.explorerElementsStateFlow.collectAsState()
+    val notesTree by actionBarUiState.explorerTreeStateFlow.collectAsState()
     val searchFieldValueMutableStateFlow = remember { MutableStateFlow("") }
     val searchQuery by searchFieldValueMutableStateFlow.collectAsState()
     val favouritesOnly by actionBarUiState.favouritesOnlyStateFlow.collectAsState()
-    var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<Long>?>(null) }
+    var expandedFoldersBeforeSearch by remember { mutableStateOf<Set<String>?>(null) }
     var hasRestoredOpenFolders by remember { mutableStateOf(false) }
-    val displayedFolders = remember(explorerElements, searchQuery, favouritesOnly) {
-        filterExplorerFolders(
-            if (favouritesOnly) favouriteExplorerFolders(explorerElements) else explorerElements,
-            searchQuery,
+    // The search and the favourites filter both narrow each level of the tree
+    val displayedElements = remember(notesTree, searchQuery, favouritesOnly) {
+        explorerElementsOf(
+            (if (favouritesOnly) notesTree.favouritesOnly() else notesTree).matching(searchQuery, ::matchesExplorerQuery)
         )
     }
-    // The search and the favourites filter both narrow the tree
     val isFiltered = searchQuery.isNotEmpty() || favouritesOnly
-    val explorerTree = ExplorerTree(displayedFolders, showDates = sortMode == SortMode.Date)
+    val explorerTree = ExplorerTree(displayedElements, showDates = sortMode == SortMode.Date)
     val listState = rememberLazyListState()
     onTreeComposed(explorerTree)
 
-    // The folders left by a filter open by themselves; once no filter is on, the open/closed state
-    // from before comes back
+    // The containers and folders left by a filter open by themselves; once no filter is on, the
+    // open/closed state from before comes back
     fun rememberOpenFolders() {
-        if (expandedFoldersBeforeSearch == null) {
-            expandedFoldersBeforeSearch = explorerTree.nodes
-                .filterIsInstance<BranchNode<ExplorerElement>>()
-                .filter { it.isExpanded && it.content is FolderElement }
-                .map { it.content.id }
-                .toSet()
-        }
+        if (expandedFoldersBeforeSearch == null) expandedFoldersBeforeSearch = explorerTree.openKeys()
     }
-    LaunchedEffect(isFiltered, displayedFolders, userPreferences) {
+    LaunchedEffect(isFiltered, displayedElements, userPreferences) {
         val prefs = userPreferences ?: return@LaunchedEffect
-        val currentFolderNodes = explorerTree.nodes
-            .filterIsInstance<BranchNode<ExplorerElement>>()
-            .filter { it.content is FolderElement }
 
         if (!hasRestoredOpenFolders) {
-            val canRestore = currentFolderNodes.isNotEmpty() || (isFiltered && explorerElements.isNotEmpty())
-            if (canRestore) {
-                val existingFolderIds = explorerElements.map { it.id }.toSet()
-                val validStoredIds = prefs.explorerOpenFolderIds
-                    .split(",")
-                    .mapNotNull { it.trim().toLongOrNull() }
-                    .filter { it in existingFolderIds }
-                    .toSet()
-
-                if (isFiltered) {
-                    expandedFoldersBeforeSearch = validStoredIds
-                    explorerTree.expandUntil(0)
-                } else {
-                    currentFolderNodes.forEach { node ->
-                        if (node.content.id in validStoredIds) {
-                            explorerTree.expandNode(node)
-                        } else {
-                            explorerTree.collapseNode(node)
-                        }
-                    }
-                }
+            if (notesTree.containers.isNotEmpty() || notesTree.folders.isNotEmpty()) {
+                // An id of a container or a folder deleted since is left out
+                val validStoredKeys = prefs.explorerOpenFolderIds.split(",").map { it.trim() }.toSet() intersect notesTree.branchKeys()
                 hasRestoredOpenFolders = true
+                if (isFiltered) {
+                    expandedFoldersBeforeSearch = validStoredKeys
+                    explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
+                } else {
+                    // Out of this effect, which a new emission restarts: the folders of the
+                    // containers open a frame later, and must not be left half done
+                    coroutineScope.launch { explorerTree.openOnly(validStoredKeys) }
+                }
             }
         } else {
             if (isFiltered) {
-                explorerTree.expandUntil(0)
+                explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
             } else if (expandedFoldersBeforeSearch != null) {
                 val toExpand = expandedFoldersBeforeSearch!!
                 expandedFoldersBeforeSearch = null
-                currentFolderNodes.forEach { node ->
-                    if (node.content.id in toExpand) {
-                        explorerTree.expandNode(node)
-                    } else {
-                        explorerTree.collapseNode(node)
-                    }
-                }
+                coroutineScope.launch { explorerTree.openOnly(toExpand) }
             }
         }
     }
 
-    // Write open folders to preferences whenever the user opens or closes a folder, but only while no filter is on
+    // Write the open containers and folders to the preferences whenever the user opens or closes
+    // one, but only while no filter is on
     LaunchedEffect(hasRestoredOpenFolders, isFiltered) {
         if (!hasRestoredOpenFolders || isFiltered) return@LaunchedEffect
-        var previousOpenIds: Set<Long>? = null
-        snapshotFlow {
-            explorerTree.nodes
-                .filterIsInstance<BranchNode<ExplorerElement>>()
-                .filter { it.content is FolderElement && it.isExpanded }
-                .map { it.content.id }
-                .toSet()
-        }.collect { openIds ->
-            if (previousOpenIds == null) {
-                previousOpenIds = openIds
-            } else if (openIds != previousOpenIds) {
-                previousOpenIds = openIds
-                userPreferencesRepository.setExplorerOpenFolderIds(openIds)
+        var previousOpenKeys: Set<String>? = null
+        snapshotFlow { explorerTree.openKeys() }.collect { openKeys ->
+            if (previousOpenKeys == null) {
+                previousOpenKeys = openKeys
+            } else if (openKeys != previousOpenKeys) {
+                previousOpenKeys = openKeys
+                val (containerKeys, folderKeys) = openKeys.partition { it.startsWith("c") }
+                userPreferencesRepository.setExplorerOpenFolderIds(
+                    folderIds = folderKeys.mapNotNull { it.toLongOrNull() }.toSet(),
+                    containerIds = containerKeys.mapNotNull { it.drop(1).toLongOrNull() }.toSet(),
+                )
             }
         }
     }
 
+    // Read by the events below, which are collected once for all
+    val currentElements by rememberUpdatedState(displayedElements)
     LaunchedEffect(true) {
 
         actionBarUiState.explorerEventSharedFlow.collectLatest { event ->
             when (event) {
-                ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(0) // the folders, the only rows with something under them
+                ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
                 ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
                 is ExplorerEvent.FocusElement -> {
-                    val folderNode = explorerTree.nodes.firstOrNull {
-                        it.content is FolderElement && it.content.id == event.folderId
-                    } ?: return@collectLatest
-                    explorerTree.expandNode(folderNode)
-                    val targetNode = if (event.noteId != null &&
-                        (folderNode.content as? FolderElement)?.children?.any { it.id == event.noteId } == true
-                    ) {
-                        snapshotFlow {
-                            explorerTree.nodes.firstOrNull {
-                                it.content is NoteElement && it.content.id == event.noteId
-                            }
-                        }.first { it != null }!!
-                    } else {
-                        folderNode
+                    // Each row from the root down is opened in turn: what a row holds joins the
+                    // tree once it is open. A row the filters hide stops the way there
+                    var target: Node<ExplorerElement>? = null
+                    for (key in event.keys) {
+                        if (!currentElements.holdsKey(key)) break
+                        val node = snapshotFlow { explorerTree.nodes.firstOrNull { it.content.key == key } }.first { it != null }!!
+                        explorerTree.expandNode(node)
+                        target = node
                     }
+                    if (target == null) return@collectLatest
                     explorerTree.clearSelection()
-                    explorerTree.selectNode(targetNode)
-                    val index = explorerTree.nodes.indexOf(targetNode)
+                    explorerTree.selectNode(target)
+                    val index = explorerTree.nodes.indexOf(target)
                     if (index >= 0) listState.scrollToItem(index)
                 }
             }
@@ -557,7 +536,7 @@ fun ExplorerContent(
             showDates = sortMode == SortMode.Date,
         )
 
-        if (isFiltered && displayedFolders.isEmpty()) {
+        if (isFiltered && displayedElements.isEmpty()) {
             Text(
                 text = stringResource(
                     if (searchQuery.isEmpty()) Res.string.explorer_no_favourite else Res.string.explorer_search_no_result
@@ -599,6 +578,11 @@ fun BonsaiContent(
         tree.selectNode(node)
     }
 
+    // The row whose menu is open, and where; the last one stays drawn while its menu fades out
+    var openMenu by remember { mutableStateOf<ExplorerRowMenu?>(null) }
+    var shownMenu by remember { mutableStateOf<ExplorerRowMenu?>(null) }
+    val showMenu: (ExplorerRowMenu) -> Unit = { openMenu = it; shownMenu = it }
+
     Bonsai(
         tree = tree,
         style = ExplorerBonsaiStyle(showDates, clipboard),
@@ -616,6 +600,55 @@ fun BonsaiContent(
                 tree.toggleExpansion(node)
             }
         },
-        onLongClick = { selectNode(it, false) }
+        // On a phone, where there is no right click, a long press opens the row's menu too, under it
+        onLongClick = { node ->
+            selectNode(node, false)
+            if (!platformIsDesktop()) showMenu(ExplorerRowMenu(node.key, null))
+        },
+        // A right click highlights the row and opens its menu where the pointer is
+        onContextMenu = { node, offset ->
+            tree.clearSelection()
+            tree.selectNode(node)
+            showMenu(ExplorerRowMenu(node.key, offset))
+        },
+        nodeMenu = { node ->
+            val shown = shownMenu
+            if (shown != null && shown.nodeKey == node.key) {
+                NoteeMenu(
+                    expanded = openMenu?.nodeKey == node.key,
+                    onDismissRequest = { openMenu = null },
+                    entries = explorerMenuEntries(node.content, clipboard != null, actionBarUiState.onActionClick),
+                    at = shown.offset,
+                )
+            }
+        },
     )
+}
+
+// The menu of the row of this node, at this point of the row, or under the row when null
+private data class ExplorerRowMenu(val nodeKey: String, val offset: Offset?)
+
+// Containers at depth 0 and the folders they hold at depth 1: Tout déplier and the filters open both
+private const val EXPLORER_BRANCH_DEPTH = 1
+
+private fun Tree<ExplorerElement>.openKeys(): Set<String> =
+    nodes.filterIsInstance<BranchNode<ExplorerElement>>().filter { it.isExpanded }.map { it.content.key }.toSet()
+
+// Every container and folder, those in a container included, by key
+private fun NotesTree.branchKeys(): Set<String> =
+    (containers.map { containerKey(it.container.id) } +
+        (containers.flatMap { it.folders } + folders).map { folderKey(it.folder.id) }).toSet()
+
+private fun List<ExplorerElement>.holdsKey(key: String): Boolean =
+    any { it.key == key || it.children.orEmpty().holdsKey(key) }
+
+// Opens these containers and folders and closes the others. The folders of a container join the
+// tree only once it is open, so the containers go first, then the folders a frame later
+private suspend fun Tree<ExplorerElement>.openOnly(open: Set<String>) {
+    for (depth in 0..EXPLORER_BRANCH_DEPTH) {
+        nodes.toList().filterIsInstance<BranchNode<ExplorerElement>>().filter { it.depth == depth }.forEach { node ->
+            if (node.content.key in open) expandNode(node) else collapseNode(node)
+        }
+        if (depth < EXPLORER_BRANCH_DEPTH) repeat(2) { withFrameNanos { } }
+    }
 }

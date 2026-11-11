@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import com.melanoxy.noteelus.data.local.domain.entities.container.CONTAINER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FOLDER_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -19,10 +20,16 @@ interface NoteDao {
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $NOTE_TABLE_NAME WHERE folderId = :folderId")
     suspend fun nextPosition(folderId: Long): Int
 
-    // A new note goes last in its folder, whatever order the moves left
+    // Among the notes directly in the container, those of its folders apart
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM $NOTE_TABLE_NAME WHERE folderId IS NULL AND containerId = :containerId")
+    suspend fun nextPositionInContainer(containerId: Long): Int
+
+    // A new note goes last in its folder, or among its container's notes, whatever order the moves left
     @Transaction
     suspend fun insertLast(noteEntity: NoteEntity): Long {
-        return upsert(noteEntity.copy(position = nextPosition(noteEntity.folderId)))
+        val folderId = noteEntity.folderId
+        val position = if (folderId != null) nextPosition(folderId) else nextPositionInContainer(checkNotNull(noteEntity.containerId))
+        return upsert(noteEntity.copy(position = position))
     }
 
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
@@ -36,6 +43,10 @@ interface NoteDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId = :folderId AND deletedAt IS NULL ORDER BY position, id")
     fun getNotesAssociatedWithAFolderFlow(folderId : Long) : Flow<List<NoteEntity>>
 
+    // The notes directly in a container, those of its folders apart, in their manual order
+    @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId IS NULL AND containerId = :containerId AND deletedAt IS NULL ORDER BY position, id")
+    fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>>
+
     // A late autosave must not touch a deleted note, sync would read it as an edit
     @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long)
@@ -45,11 +56,16 @@ interface NoteDao {
     @Query("UPDATE $NOTE_TABLE_NAME SET isFavorite = :isFavorite WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun setFavorite(noteId: Long, isFavorite: Boolean)
 
-    // Those of every folder, in the explorer's manual order
+    // Those of every folder and container, in the explorer's manual order: the containers first, in
+    // each its folders then its own notes, then the folders of the root
     @Query(
-        "SELECT $NOTE_TABLE_NAME.* FROM $NOTE_TABLE_NAME JOIN $FOLDER_TABLE_NAME ON $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId " +
+        "SELECT $NOTE_TABLE_NAME.* FROM $NOTE_TABLE_NAME " +
+            "LEFT JOIN $FOLDER_TABLE_NAME ON $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId " +
+            "LEFT JOIN $CONTAINER_TABLE_NAME ON $CONTAINER_TABLE_NAME.id = COALESCE($FOLDER_TABLE_NAME.containerId, $NOTE_TABLE_NAME.containerId) " +
             "WHERE $NOTE_TABLE_NAME.isFavorite = 1 AND $NOTE_TABLE_NAME.deletedAt IS NULL AND $FOLDER_TABLE_NAME.deletedAt IS NULL " +
-            "ORDER BY $FOLDER_TABLE_NAME.position, $FOLDER_TABLE_NAME.id, $NOTE_TABLE_NAME.position, $NOTE_TABLE_NAME.id"
+            "AND $CONTAINER_TABLE_NAME.deletedAt IS NULL " +
+            "ORDER BY $CONTAINER_TABLE_NAME.id IS NULL, $CONTAINER_TABLE_NAME.position, $CONTAINER_TABLE_NAME.id, " +
+            "$FOLDER_TABLE_NAME.id IS NULL, $FOLDER_TABLE_NAME.position, $FOLDER_TABLE_NAME.id, $NOTE_TABLE_NAME.position, $NOTE_TABLE_NAME.id"
     )
     fun getFavoriteNotesFlow(): Flow<List<NoteEntity>>
 

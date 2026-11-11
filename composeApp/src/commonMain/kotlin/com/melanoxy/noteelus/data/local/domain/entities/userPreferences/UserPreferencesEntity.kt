@@ -70,5 +70,5 @@ data class UserPreferencesEntity (
     @ColumnInfo(defaultValue = "0")
     val explorerFavouritesOnly: Boolean = false,
     @ColumnInfo(defaultValue = "")
-    val explorerOpenFolderIds: String = "", // the ids of the open folders, comma separated
+    val explorerOpenFolderIds: String = "", // the ids of the open folders, then « c » and the id of each open container, comma separated
 )

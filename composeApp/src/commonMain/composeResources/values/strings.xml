@@ -279,6 +279,16 @@
     <string name="composition_graph_chip_no_slice">no slice to draw</string>
 <!-- EXPLORER TOOLBAR ITEMS -->
     <string name="explorer_tool_new_folder">New folder</string>
+    <string name="explorer_tool_new_container">New container</string>
+    <string name="dialog_box_title_create_new_container">New container</string>
+    <string name="dialog_box_hint_container_name">Container name</string>
+    <string name="dialog_box_title_delete_container">Delete this container?</string>
+    <string name="dialog_box_text_delete_empty_container">“%1$s” holds no note: it will be deleted.</string>
+    <plurals name="dialog_box_text_delete_container"><item quantity="one">“%1$s” and its note will go to the Trash.</item><item quantity="other">“%1$s” and its %2$d notes will go to the Trash.</item></plurals>
+    <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
+    <string name="explorer_menu_color">Colour</string>
+    <string name="explorer_menu_new_note">New note</string>
+    <string name="container_color_grey">Grey</string>
     <string name="explorer_tool_copy">Copy</string>
     <string name="explorer_tool_cut">Cut</string>
     <string name="explorer_tool_paste">Paste</string>

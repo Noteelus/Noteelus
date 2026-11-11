@@ -23,32 +23,3 @@ internal fun String.unaccentedLowercase(): String = buildString(length) {
 fun matchesExplorerQuery(text: String, query: String): Boolean {
     return text.unaccentedLowercase().contains(query.unaccentedLowercase())
 }
-
-// Keeps folders whose name matches (with all their notes) and folders that hold a matching note
-fun filterExplorerFolders(
-    folders: List<FolderElement>,
-    query: String,
-): List<FolderElement> {
-    if (query.isEmpty()) return folders
-    return folders.mapNotNull { folder ->
-        if (matchesExplorerQuery(folder.name, query)) {
-            folder
-        } else {
-            val matchingNotes = folder.children.filter { note ->
-                matchesExplorerQuery(note.name, query)
-            }
-            if (matchingNotes.isNotEmpty()) {
-                folder.copy(children = matchingNotes)
-            } else {
-                null
-            }
-        }
-    }
-}
-
-// Only the favourite notes, under the folders that hold one
-fun favouriteExplorerFolders(folders: List<FolderElement>): List<FolderElement> =
-    folders.mapNotNull { folder ->
-        val favourites = folder.children.filter { it.isFavorite }
-        if (favourites.isEmpty()) null else folder.copy(children = favourites)
-    }

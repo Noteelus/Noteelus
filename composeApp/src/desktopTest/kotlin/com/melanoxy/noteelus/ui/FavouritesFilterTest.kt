@@ -7,9 +7,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
-import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
-import com.melanoxy.noteelus.ui.components.fileTree.favouriteExplorerFolders
+import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.screens.noteeMainScreen.ExplorerContent
@@ -42,19 +42,19 @@ class FavouritesFilterTest {
     fun onlyTheFavouritesStayAndAFolderWithoutOneGoes() {
         val folderA = FolderEntity(id = 1, name = "A")
         val folderB = FolderEntity(id = 2, name = "B")
-        fun note(id: Long, folder: FolderEntity, favourite: Boolean) = NoteElement(
-            id = id, name = "N$id", folderEntity = folder,
-            noteEntity = NoteEntity(id = id, folderId = folder.id, title = "N$id", content = "", isFavorite = favourite),
-        )
-        val folders = listOf(
-            FolderElement(1, "A", listOf(note(1, folderA, true), note(2, folderA, false)), folderA),
-            FolderElement(2, "B", listOf(note(3, folderB, false)), folderB),
+        fun note(id: Long, folder: FolderEntity, favourite: Boolean) =
+            NoteEntity(id = id, folderId = folder.id, title = "N$id", content = "", isFavorite = favourite)
+        val tree = NotesTree(
+            folders = listOf(
+                FolderBranch(folderA, listOf(note(1, folderA, true), note(2, folderA, false))),
+                FolderBranch(folderB, listOf(note(3, folderB, false))),
+            )
         )
 
-        val kept = favouriteExplorerFolders(folders)
+        val kept = tree.favouritesOnly().folders
 
-        assertEquals(listOf("A"), kept.map { it.name })
-        assertEquals(listOf("N1"), kept.single().children.map { it.name })
+        assertEquals(listOf("A"), kept.map { it.folder.name })
+        assertEquals(listOf("N1"), kept.single().notes.map { it.title })
     }
 
     @Test

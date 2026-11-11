@@ -1,9 +1,13 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
 import kotlin.time.Instant
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
@@ -15,21 +19,44 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface NoteRepository {
 
+    // ---- CONTAINER ----
+    // A container holds folders, and notes directly; it never holds another container
+    suspend fun createContainer(name: String, color: ContainerColor = ContainerColor.Grey): Long // last among them
+    suspend fun renameContainer(containerId: Long, name: String)
+    suspend fun setContainerColor(containerId: Long, color: ContainerColor)
+    // Its notes to the Corbeille, each remembering its folder or the container, its folders with them
+    suspend fun deleteContainer(containerId: Long)
+    fun getAllContainersFlow(): Flow<List<ContainerEntity>>
+    fun getContainerById(containerId: Long): Flow<ContainerEntity?>
+    fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>>
+    // What its deletion sends to the Corbeille, for the question asked first
+    fun getContainerNoteCountFlow(containerId: Long): Flow<Int>
+    // ---- TREE ----
+    // Every live container, folder and note, each level in the order of the sort, again at each change
+    fun getNotesTreeFlow(): Flow<NotesTree>
+
     // ---- FOLDER ----
-    suspend fun createFolder(folder: FolderEntity): Long
+    suspend fun createFolder(folder: FolderEntity): Long // in folder.containerId, or at the root
     suspend fun renameFolder(folderId: Long, name: String)
     suspend fun deleteFolder(folderId: Long)
-    fun getAllFoldersFlow(): Flow<List<FolderEntity>>
+    fun getAllFoldersFlow(): Flow<List<FolderEntity>> // of every level
     fun getFolderById(folderId: Long): Flow<FolderEntity?>
     // ---- ORDER ----
-    // Monter and Descendre. false at the top, at the bottom, or for a row deleted meanwhile
+    // Monter and Descendre, among the rows of its level. false at the top, at the bottom, or for a
+    // row deleted meanwhile
+    suspend fun moveContainer(containerId: Long, direction: MoveDirection): Boolean
     suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean
     suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean
     // ---- COLLER ----
-    // Each in one transaction. A copy is named « <nom> <copySuffix> »; a cut note moves, a cut
-    // folder stays where it is, since folders do not go into folders
-    suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
-    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
+    // Each in one transaction. A copy is named « <nom> <copySuffix> » and goes last at its target;
+    // a cut item moves there. A note goes into a folder or directly into a container, a folder
+    // into a container or to the root (containerId null). A cut container stays where it is,
+    // since containers do not go into containers
+    suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String): PasteOutcome
+    suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome =
+        pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
+    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null): PasteOutcome
+    suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
@@ -37,7 +64,9 @@ interface NoteRepository {
     fun setParseResultList(parseResultList: List<ParseResult>)
     val parseResultListStateFlow: StateFlow<List<ParseResult>>
     suspend fun createNewNote(folderId: Long):Long
+    suspend fun createNewNote(place: NotePlace): Long
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
+    suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
     suspend fun renameNote(noteId: Long, title: String)
     suspend fun deleteNote(noteId: Long)
     fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>>
@@ -50,14 +79,15 @@ interface NoteRepository {
     // ---- TRASH ----
     // The Corbeille, newest deletion first. None of these opens a note or changes the open one
     fun getTrashFlow(): Flow<List<TrashedNote>>
-    // Back where it was, with its folder if that was deleted too. false for a note no longer there
+    // Back where it was, with its folder and its container if they were deleted too. false for a
+    // note no longer there
     suspend fun restoreNote(noteId: Long): Boolean
     suspend fun deleteNoteForever(noteId: Long) // a note of the Corbeille only, its row goes
     suspend fun emptyTrashDeletedBefore(cutoff: Instant) // the Corbeille's automatic emptying
     suspend fun emptyTrash() // every note of the Corbeille, then every folder deleted left empty
     // ---- EXPORT ----
-    // Tout exporter: every folder as a folder of the zip, one « <titre>.md » per note, the open
-    // note's last keys included. For zipOf, saved under exportFileBaseName() and « zip ».
+    // Tout exporter: every container and folder as a folder of the zip, a container's folders
+    // inside its own, one « <titre>.md » per note, the open note's last keys included. For zipOf, saved under exportFileBaseName() and « zip ».
     // untitled names a title with nothing left, as for Télécharger
     suspend fun exportAllEntries(untitled: String): List<ZipEntry>
 

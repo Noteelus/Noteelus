@@ -32,7 +32,7 @@ class TrashTest {
     private val noteDao = database.noteDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val repository =
-        NoteRepositoryImp(folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), applicationScope)
+        NoteRepositoryImp(folderDao, noteDao, database.explorerOrderDao(), database.trashDao(), database.containerDao(), applicationScope)
     private val session = repository.noteEditorSession
 
     @AfterTest
@@ -100,10 +100,10 @@ class TrashTest {
 
         assertEquals(
             listOf(
-                TrashedNote(third, "Third", "Work", Instant.fromEpochMilliseconds(4000)),
-                TrashedNote(third + 2, "Garden", "Home", Instant.fromEpochMilliseconds(3000)),
-                TrashedNote(third + 1, "Groceries", "Home", Instant.fromEpochMilliseconds(3000)),
-                TrashedNote(first, "First", "Work", Instant.fromEpochMilliseconds(2000)),
+                TrashedNote(third, "Third", "Work", null, Instant.fromEpochMilliseconds(4000)),
+                TrashedNote(third + 2, "Garden", "Home", null, Instant.fromEpochMilliseconds(3000)),
+                TrashedNote(third + 1, "Groceries", "Home", null, Instant.fromEpochMilliseconds(3000)),
+                TrashedNote(first, "First", "Work", null, Instant.fromEpochMilliseconds(2000)),
             ),
             trash(),
         )

@@ -9,12 +9,14 @@ data class ExplorerClipboard(
     val isCut: Boolean,
 )
 
-// A note and a folder can share an id, so the kind is compared too. A cut folder fades its notes
+// Rows are told by their key, which names their kind: a note, a folder and a container can share
+// an id. A cut folder fades its notes, a cut container all it holds
 fun ExplorerClipboard?.fades(element: ExplorerElement): Boolean {
     if (this == null || !isCut) return false
+    if (element.key == this.element.key) return true
     return when (val cut = this.element) {
-        is FolderElement -> element.folderEntity.id == cut.id
-        is NoteElement -> element is NoteElement && element.id == cut.id
-        else -> false
+        is ContainerElement -> element.container?.id == cut.id
+        is FolderElement -> element is NoteElement && element.folderEntity?.id == cut.id
+        is NoteElement -> false
     }
 }

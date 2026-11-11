@@ -96,7 +96,8 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(explorerFavouritesOnly = favouritesOnly) }
     }
 
-    override suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>) {
-        userPreferencesDao.update { it.copy(explorerOpenFolderIds = folderIds.sorted().joinToString(",")) }
+    override suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>, containerIds: Set<Long>) {
+        val keys = folderIds.sorted().map { "$it" } + containerIds.sorted().map { "c$it" }
+        userPreferencesDao.update { it.copy(explorerOpenFolderIds = keys.joinToString(",")) }
     }
 }

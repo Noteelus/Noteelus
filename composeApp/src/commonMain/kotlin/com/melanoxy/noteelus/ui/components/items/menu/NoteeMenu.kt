@@ -3,6 +3,10 @@ package com.melanoxy.noteelus.ui.components.items.menu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +62,15 @@ sealed interface NoteeMenuEntry {
     ) : NoteeMenuEntry
 
     data object Divider : NoteeMenuEntry
+
+    // A row of colour dots after its label, the one in use ringed, as Réglages' accent colours
+    data class Swatches(
+        val label: String,
+        val icon: ImageVector? = null,
+        val swatches: List<Pair<Color, String>>, // each colour and its name, for a screen reader
+        val selectedIndex: Int,
+        val onSelect: (Int) -> Unit,
+    ) : NoteeMenuEntry
 }
 
 // The keys of a shortcut as a menu names them: Cmd's symbol on the Mac, Ctrl elsewhere. Copy, cut
@@ -155,12 +168,41 @@ private fun NoteeMenuPopup(
                     }
                 }
 
+                is NoteeMenuEntry.Swatches -> NoteeMenuSwatches(entry) { index ->
+                    openSubMenu = null
+                    onChosen()
+                    entry.onSelect(index)
+                }
+
                 NoteeMenuEntry.Divider -> HorizontalDivider(
                     modifier = Modifier.padding(vertical = DefaultPadding),
                     color = Notee.colors.divider
                 )
             }
         }
+    }
+}
+
+// Laid out as a menu item is: the same padding, height, icon and label, the dots at the right
+@Composable
+private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .padding(MenuDefaults.DropdownMenuItemContentPadding),
+    ) {
+        entry.icon?.let {
+            Icon(imageVector = it, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            text = entry.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(end = BigPadding),
+        )
+        SettingsAccentDots(entry.swatches, entry.selectedIndex, onSelect)
     }
 }
 

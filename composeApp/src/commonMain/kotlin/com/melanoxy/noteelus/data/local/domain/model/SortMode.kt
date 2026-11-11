@@ -1,11 +1,12 @@
 package com.melanoxy.noteelus.data.local.domain.model
 
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import kotlin.jvm.JvmName
 import kotlin.time.Instant
 
-// How the explorer lists the folders, and the notes of each. One mode for the whole tree, kept on
+// How the explorer lists each level: the containers, the folders, the notes. One mode for the whole tree, kept on
 // this device. Manual is the order of the rows' position: the order of creation until a move
 enum class SortMode {
     Manual,
@@ -15,6 +16,11 @@ enum class SortMode {
 
 // The order shown, which a move freezes into the positions. Nom goes from A to Z without minding
 // case or accents, Date shows the newest created first. Twins stay in their order of creation
+@JvmName("containersInExplorerOrder")
+fun List<ContainerEntity>.inExplorerOrder(sortMode: SortMode): List<ContainerEntity> {
+    return sortedWith(explorerOrder(sortMode, { it.id }, { it.position }, { it.name }, { it.creationInstant }))
+}
+
 @JvmName("foldersInExplorerOrder")
 fun List<FolderEntity>.inExplorerOrder(sortMode: SortMode): List<FolderEntity> {
     return sortedWith(explorerOrder(sortMode, { it.id }, { it.position }, { it.name }, { it.creationInstant }))
