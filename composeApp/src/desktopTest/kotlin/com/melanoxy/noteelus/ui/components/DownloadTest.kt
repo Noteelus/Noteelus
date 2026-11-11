@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
@@ -167,6 +168,38 @@ class DownloadTest {
             ),
             unzip(file.bytes)
         )
+        waitForSnackbar("Dossier enregistré")
+    }
+
+    @Test
+    fun aFolderInAContainerIsSavedWithItsOwnNotesOnly() = runBlocking {
+        val box = app.noteRepository.createContainer("Boîte")
+        val (folder, notes) = app.folder("Plans", "Plan" to "le plan")
+        app.noteRepository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = box)
+        app.noteRepository.importNotes(NotePlace.Container(box), listOf("À part" to "dans la boîte"))
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText("le plan")
+
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        val file = savedFile()
+        assertEquals("Plans", file.baseName)
+        assertEquals(listOf("Plans/Plan.md" to "le plan"), unzip(file.bytes))
+    }
+
+    @Test
+    fun aNoteDirectlyInAContainerDownloadsTheContainerWithItsFolders() = runBlocking {
+        val box = app.noteRepository.createContainer("Boîte")
+        val (folder, _) = app.folder("Plans", "Plan" to "le plan")
+        app.noteRepository.pasteFolder(folder.id, isCut = true, copySuffix = "(copie)", containerId = box)
+        app.noteRepository.importNotes(NotePlace.Container(box), listOf("À part" to "dans la boîte")) // opens it
+        app.waitForEditorText("dans la boîte")
+
+        click(ActionBarAction.DownloadCurrentFolder)
+
+        val file = savedFile()
+        assertEquals("Boîte", file.baseName)
+        assertEquals(listOf("Boîte/Plans/Plan.md" to "le plan", "Boîte/À part.md" to "dans la boîte"), unzip(file.bytes))
         waitForSnackbar("Dossier enregistré")
     }
 
