@@ -2,7 +2,8 @@
 # Builds the Windows installer on the Mac, with nothing from a Windows machine:
 #   1. the app's jars, with the Windows build of the drawing library (Gradle);
 #   2. a Windows Java runtime, linked here by jlink from the Windows JDK's modules;
-#   3. Noteelus.exe: the launcher jpackage itself uses, taken out of the Windows JDK;
+#   3. Noteelus.exe: the launcher jpackage itself uses, taken out of the Windows JDK, with the
+#      app's icon and name written into it (brand_exe.py);
 #   4. the installer, made by NSIS from tools/installer/noteelus.nsi.
 #
 #   tools/installer/build-windows.sh [output.exe]
@@ -51,7 +52,10 @@ cp composeApp/build/windows/jars/*.jar "$image/app/"
 # The launcher reads app\Noteelus.cfg and starts the Java runtime of the folder runtime
 rm -rf "$cache/jpackage"
 "$mac_jdk/bin/jmod" extract --dir "$cache/jpackage" "$win_jdk/jmods/jdk.jpackage.jmod"
-cp "$cache/jpackage/classes/jdk/jpackage/internal/resources/jpackageapplauncherw.exe" "$image/Noteelus.exe"
+# It is given the app's icon and name, which jpackage can only do on Windows
+python3 tools/installer/brand_exe.py \
+    "$cache/jpackage/classes/jdk/jpackage/internal/resources/jpackageapplauncherw.exe" \
+    composeApp/icons/noteelus.ico "$image/Noteelus.exe" Noteelus "$version"
 cp composeApp/icons/noteelus.ico "$image/Noteelus.ico"
 
 # The drawing library is put next to the jars, as Compose's own packaging does, so that nothing

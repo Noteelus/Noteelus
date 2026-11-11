@@ -13,7 +13,7 @@ You are on the owner's Windows PC, in a clone of Noteelus. The app is built and 
 
 `dist/Noteelus-<version>-windows.exe` is built on the Mac by `tools/installer/build-windows.sh` and is not in git. The owner brings the file over (USB key, his Drive, a share). If you do not have it, ask him.
 
-It was put together on the Mac from: the app's jars with the Windows drawing library, a Windows Java runtime linked by `jlink` from Corretto 21.0.6 for Windows, the launcher `jpackageapplauncherw.exe` taken out of that JDK and renamed `Noteelus.exe`, and `app\Noteelus.cfg` written by hand. NSIS (`tools/installer/noteelus.nsi`) makes the installer.
+It was put together on the Mac from: the app's jars with the Windows drawing library, a Windows Java runtime linked by `jlink` from Corretto 21.0.6 for Windows, the launcher `jpackageapplauncherw.exe` taken out of that JDK as `Noteelus.exe`, with the icon and the name written into the file by `tools/installer/brand_exe.py` (which rewrites its resource section and removes the JDK vendor's signature), and `app\Noteelus.cfg` written by hand. NSIS (`tools/installer/noteelus.nsi`) makes the installer.
 
 **What is already known:** on 11 November a build made *on* Windows (by `gradlew createDistributable`) was installed with this same NSIS script on a clean Windows machine: silent install, start menu shortcut, uninstall entry, the app alive after 25 seconds with its database created, uninstall clean with the notes kept. **What has never run anywhere: the app folder built on the Mac.** That is the first thing to check.
 
@@ -23,12 +23,13 @@ It was put together on the Mac from: the app's jars with the Windows drawing lib
 2. Check and report each line:
    - the app window opens, with the Noteelus icon (a coral and blue hashtag) in the title bar and the taskbar, not Java's cup;
    - `%LOCALAPPDATA%\Programs\Noteelus` holds `Noteelus.exe`, `app\`, `runtime\`, `Uninstall.exe`;
+   - `Noteelus.exe` shows the Noteelus icon in the Explorer at every size (small list, large icons), and its Propriétés > Détails say Noteelus and the version; Task Manager names the process Noteelus, not « OpenJDK Platform binary »;
    - a Noteelus shortcut is in the start menu and on the desktop, with the right icon;
    - Noteelus is listed in Paramètres > Applications installées, with its version;
    - `%APPDATA%\Noteelus\database\notee_database.db` exists.
 3. **If the app does not start:** get the Java error by starting it from a terminal, in PowerShell:
    `cd "$env:LOCALAPPDATA\Programs\Noteelus"; .\runtime\bin\java.exe "-Dskiko.library.path=$PWD\app" -cp "app\*" com.melanoxy.noteelus.MainKt`
-   and paste what it prints. If that starts the app, the fault is in the launcher or in `app\Noteelus.cfg`; if it does not, it is in the jars or the runtime. Then build the reference folder on this PC and compare:
+   and paste what it prints. If that starts the app, the fault is in the launcher (try the untouched one: copy `jpackageapplauncherw.exe` out of a JDK 21's `jmods\jdk.jpackage.jmod` over `Noteelus.exe`; if that one starts, `brand_exe.py` broke the file) or in `app\Noteelus.cfg`; if it does not, it is in the jars or the runtime. Then build the reference folder on this PC and compare:
    - `.\gradlew.bat :composeApp:createDistributable` (needs a JDK 21 that is not required to be Corretto);
    - compare `composeApp\build\compose\binaries\main\app\Noteelus\` with `%LOCALAPPDATA%\Programs\Noteelus\`: the list of files at the root and in `app\`, and above all `app\Noteelus.cfg` line by line. Paste both `.cfg` files (without the long `app.classpath` list if it is the same) in the report.
 4. Run the installer a second time while Noteelus is open: it must say that Noteelus is open and offer Réessayer. Close the app, Réessayer: it updates and starts again, the notes still there.

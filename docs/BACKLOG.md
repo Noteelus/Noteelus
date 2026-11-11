@@ -76,11 +76,12 @@ The order puts first what needs the owner's hands, so that his part is never wha
 - **Windows:** `Noteelus-<version>-windows.exe`, built on the Mac by `tools/installer/build-windows.sh`, with nothing from a Windows machine and nothing from GitHub (the owner's decision of 11 November):
   - the app's jars with the Windows drawing library (`:composeApp:windowsAppJars`);
   - a Windows Java runtime linked on the Mac by `jlink`, from the Windows build of the same Corretto release as the Mac's (21.0.6.7.1; `jlink` refuses any other);
-  - `Noteelus.exe`, the launcher jpackage itself uses, taken out of the Windows JDK, with `app\Noteelus.cfg` written by the script;
+  - `Noteelus.exe`, the launcher jpackage itself uses, taken out of the Windows JDK and given the app's icon and name, with `app\Noteelus.cfg` written by the script;
   - NSIS (`tools/installer/noteelus.nsi`) for the installer.
 - **What the installer does:** it asks nothing, installs for the current user without an administrator password, adds the start menu and desktop shortcuts, then starts Noteelus. An update waits until the app is closed. **The uninstaller asks whether to keep the notes and settings** (`%APPDATA%\Noteelus`): they are kept unless the answer is Non, then Oui to a second question.
 - **Checked on a real Windows machine (GitHub's, 11 November, before that build was removed):** the app built there installs with this NSIS script, starts, creates its database, and uninstalls cleanly.
-- **Never run anywhere: the app folder built on the Mac.** The launcher's exe keeps Java's icon inside the file (it cannot be changed from a Mac); the shortcuts and the window show Noteelus's.
+- **Never run anywhere: the app folder built on the Mac.**
+- **`Noteelus.exe` carries the Noteelus icon and name** (`tools/installer/brand_exe.py` writes them into the launcher on the Mac; before, the file had no icon and called itself « OpenJDK Platform binary »). Checked on the Mac with an independent tool (`wrestool`), which reads the resources and gives the icon back; not yet seen on Windows. The icon file is made by `tools/installer/make_ico.py`.
 - **A Claude agent on the owner's Windows PC** does the Windows checks: its instructions are `docs/WINDOWS-AGENT.md`, its findings come back in `docs/windows-report.md`.
 - The Mac's `makensis` only works with `LC_ALL=en_US.UTF-8`. Packaging the `.pkg` needs a JDK 21 that is not Homebrew's (Corretto 21 is used).
 
@@ -93,6 +94,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 ## Downloads
 
 - 11 November: `makensis` 3.12 to 3.13, with Homebrew (`brew upgrade makensis`).
+- 11 November: `icoutils` 0.32.3, with Homebrew, only to check the icon written into `Noteelus.exe`.
 - 11 November: Amazon Corretto 21.0.6.7.1 for Windows x64 (192 MB), from `corretto.aws`, into `tools/installer/cache/` (not in git). The build script checks its SHA-256.
 
 ## Never checked on a device
