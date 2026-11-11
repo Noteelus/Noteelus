@@ -54,6 +54,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
+import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
@@ -300,6 +302,7 @@ fun TextFieldWithLineCount(
                 val accentColor = MaterialTheme.colorScheme.primary
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
+                val bandColor = Notee.colors.insetBg
 
                 // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
@@ -318,6 +321,20 @@ fun TextFieldWithLineCount(
                             .focusRequester(focusRequester)
                             .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {
+                                // A fenced block's band, the whole width of the text and not only behind its letters
+                                val layout = textLayoutResultState.value
+                                if (layout != null && layout.layoutInput.text.text == textFieldValue.text) {
+                                    for (band in textFieldValue.annotatedString.getStringAnnotations(EditorBandTag, 0, textFieldValue.text.length)) {
+                                        val top = layout.getLineTop(layout.getLineForOffset(band.start))
+                                        val bottom = layout.getLineBottom(layout.getLineForOffset(band.end))
+                                        drawRoundRect(
+                                            color = bandColor,
+                                            topLeft = Offset(linePadding.toPx(), top),
+                                            size = Size(size.width - linePadding.toPx(), bottom - top),
+                                            cornerRadius = CornerRadius(4f, 4f),
+                                        )
+                                    }
+                                }
                                 val yOffset = currentLine * lineHeight
                                 drawRect(
                                     color = onBackgroundColor.copy(alpha = 0.02f),
