@@ -72,6 +72,13 @@ The order puts first what needs the owner's hands, so that his part is never wha
 ## Installers
 
 - `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
+- **Sizes on 11 November, after shrinking** (the owner asked for a smaller installer and for minification): Windows 52 MB (was 122), Mac 81 MB (was 115), Android 8.7 MB (was 26).
+- **What makes them smaller:**
+  - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
+  - the Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`, which says why each one is there. **A feature that needs a module missing from that file fails only when it is used: add the module there**;
+  - on Windows the runtime is left uncompressed for the installer to compress, and the Mac and Linux native libraries are taken out of the jars.
+- **How the shrunk builds were checked:** the Mac app starts on a copy of the owner's notes with nothing in its log (not clicked through: the owner declined the screen access that day). The Android app, on an emulator, shows a typed note (title, box, bold, field, table) exactly as the unshrunk build does, pixel for pixel. The Windows app has not run.
+- **Compose 1.12.2 cannot start ProGuard under Gradle 9.7** (its own bug): `composeApp/build.gradle.kts` starts it instead, from the configuration the plugin writes. Remove that block when the plugin is fixed.
 - **Mac:** `Noteelus-<version>-mac.pkg`, unsigned. At the first opening the Mac refuses a double click: right-click the file, Ouvrir, or allow it in Réglages Système > Confidentialité et sécurité.
 - **Windows:** `Noteelus-<version>-windows.exe`, built on the Mac by `tools/installer/build-windows.sh`, with nothing from a Windows machine and nothing from GitHub (the owner's decision of 11 November):
   - the app's jars with the Windows drawing library (`:composeApp:windowsAppJars`);
@@ -89,8 +96,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 Hydraulic Conveyor builds Windows apps from a Mac the same way this script does: a JDK of the target system is fetched, `jlink` is run on the Mac against that JDK's modules, a native launcher starts the Java runtime, and the icon is written into the `.exe` by Conveyor's own code, with no Windows tool. Its documentation does not describe the code itself. Where it differs:
 
-- It only bundles the Java modules the app needs (found by `jdeps`), where this build bundles all of them. That would take the installer from about 122 MB to about 80 MB. To do once the full build has run on the PC, with the modules `jdeps` cannot see added by hand (`jdk.crypto.ec` and `jdk.crypto.mscapi` for HTTPS, `jdk.localedata`, `jdk.charsets`).
-- It removes from the jars the native libraries of the other systems (here: the Mac and Linux builds of SQLite and JNA, a few MB).
+- It only bundles the Java modules the app needs. Done here too on 11 November (see above).
+- It removes from the jars the native libraries of the other systems. Done here too for Windows.
 - It packages as MSIX with its own updater; the owner chose NSIS, which has no automatic update.
 - Its own launcher shows an error box when the app fails at start; jpackage's only says that the Java runtime could not be started.
 
@@ -103,6 +110,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 ## Downloads
 
 - 11 November: `makensis` 3.12 to 3.13, with Homebrew (`brew upgrade makensis`).
+- 11 November: `sevenzip` 26.05, with Homebrew, to unpack an installer and compare its content.
 - 11 November: `icoutils` 0.32.3, with Homebrew, only to check the icon written into `Noteelus.exe`.
 - 11 November: Amazon Corretto 21.0.6.7.1 for Windows x64 (192 MB), from `corretto.aws`, into `tools/installer/cache/` (not in git). The build script checks its SHA-256.
 
@@ -193,5 +201,6 @@ Change any of them by saying so.
 - A PDF page may end up to a fifth of a page early to avoid cutting a line.
 - The api answers are keyed by the note's local number, so they stay on this device and do not follow the note to another one.
 - A choice field is a drop-down list. The chips of the Notee 1 branch were removed in the merge of 10 November.
-- The installers bundle the whole Java runtime (about 115 MB), so that no feature fails later for a missing module.
+- The released apps are shrunk but their names are not scrambled (no obfuscation): smaller, and a crash report stays readable.
+- The Android release is signed with the debug key, the one Google knows for the Drive sign-in.
 - The Windows installer shows no page and asks no question; it starts the app when it is done.

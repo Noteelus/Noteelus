@@ -22,7 +22,13 @@ android {
     }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // The released app is shrunk by R8: code and resources no path reaches are left out
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key for now: it is the key Google knows for the Drive sign-in.
+            // A key of its own comes when the app is published to others
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

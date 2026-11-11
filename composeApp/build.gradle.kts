@@ -130,9 +130,19 @@ dependencies {
     add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
+val runtimeModules = rootProject.file("tools/installer/runtime-modules.txt").readLines()
+    .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+
 compose.desktop {
     application {
         mainClass = "com.melanoxy.noteelus.MainKt"
+
+        // The released app is shrunk by ProGuard: the code no path reaches is left out. Names are
+        // kept as they are, so an error report still reads like the source
+        buildTypes.release.proguard {
+            obfuscate.set(false)
+            configurationFiles.from(project.file("proguard-desktop.pro"))
+        }
 
         nativeDistributions {
             // The owner's choice of 3 November: a .pkg on the Mac. The Windows installer is made by
@@ -141,9 +151,10 @@ compose.desktop {
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
             packageVersion = "1.0.0"
-            // The whole Java runtime goes in the installer: a module left out only fails later,
-            // when the feature that needs it is first used (an api box, the keychain)
-            includeAllModules = true
+            // Only the Java modules the app needs go in the installer. The list is a file, shared
+            // with the Windows build; a module missing from it only fails when the feature that
+            // needs it is first used, so it says why each one is there
+            modules(*runtimeModules.toTypedArray())
             macOS {
                 bundleID = "com.melanoxy.noteelus"
                 // Made from branding/icon-macos.svg, the owner's hashtag
@@ -157,9 +168,10 @@ compose.desktop {
     }
 }
 
-// The jars of the Windows app, gathered on the Mac for tools/installer/build-windows.sh:
-// everything the desktop app runs with, where the drawing library (skiko) built for this
-// machine gives way to the one built for Windows
+// The Windows app's jars and native drawing library, gathered on the Mac for
+// tools/installer/build-windows.sh. The jars are the release's, shrunk by ProGuard, without the
+// drawing library (skiko) built for this machine; the one built for Windows is unpacked beside
+// them, as Compose's own packaging does on Windows.
 val windowsSkiko by configurations.creating { isTransitive = false }
 windowsSkiko.dependencies.addLater(provider {
     val skiko = configurations["desktopRuntimeClasspath"].incoming.resolutionResult.allComponents
@@ -169,17 +181,47 @@ windowsSkiko.dependencies.addLater(provider {
 })
 
 tasks.register<Sync>("windowsAppJars") {
-    from(tasks.named("desktopJar"))
-    from(configurations["desktopRuntimeClasspath"]) {
-        exclude("skiko-awt-runtime-*", "desktop-jvm-*")
-    }
-    from(windowsSkiko)
-    // Two libraries can have a jar of the same name (library-desktop): in one folder each jar is
-    // named after its group, module and version, read from its path in Gradle's cache
-    eachFile {
-        val path = file.toPath().map { it.toString() }
-        val cache = path.indexOf("files-2.1")
-        if (cache >= 0) name = "${path[cache + 1]}.${path[cache + 2]}-${path[cache + 3]}.jar"
+    dependsOn("proguardReleaseJars")
+    from(layout.buildDirectory.dir("compose/tmp/main-release/proguard")) {
+        include("*.jar")
+        exclude("skiko-awt-runtime-*")
     }
     into(layout.buildDirectory.dir("windows/jars"))
+}
+
+tasks.register<Sync>("windowsSkikoNatives") {
+    from({ windowsSkiko.map { zipTree(it) } }) {
+        include("skiko-windows-x64.dll", "skiko-windows-x64.dll.sha256", "icudtl.dat")
+    }
+    into(layout.buildDirectory.dir("windows/natives"))
+}
+
+// Compose 1.12.2 cannot start ProGuard under Gradle 9.7: after it has written ProGuard's
+// configuration, its runner reads an output stream that Gradle no longer gives
+// ("getStandardOutput(...) must not be null"). Until the plugin is fixed, ProGuard is started here
+// from that configuration. Once the plugin's own run works again, this does nothing.
+abstract class ProcessRunner @javax.inject.Inject constructor(val exec: org.gradle.process.ExecOperations)
+
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask>().configureEach {
+    val pluginActions = actions.toList()
+    val runner = project.objects.newInstance<ProcessRunner>()
+    val rootConfiguration = layout.buildDirectory.file("compose/tmp/$name/root-config.pro")
+    val proguardJars = proguardFiles
+    val heap = maxHeapSize
+    actions.clear()
+    doLast {
+        try {
+            pluginActions.forEach { it.execute(this) }
+        } catch (failure: Exception) {
+            val isThePluginBug = generateSequence<Throwable>(failure) { it.cause }
+                .any { it.message?.contains("getStandardOutput") == true }
+            if (!isThePluginBug) throw failure
+            runner.exec.javaexec {
+                classpath(proguardJars)
+                mainClass.set("proguard.ProGuard")
+                maxHeapSize = heap.orNull ?: "3g"
+                args("@${rootConfiguration.get().asFile.absolutePath}")
+            }
+        }
+    }
 }

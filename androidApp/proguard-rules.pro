@@ -1,0 +1,13 @@
+# What R8 must keep in the Android app, beyond the rules the libraries bring themselves.
+
+# Room finds the classes it generates by their name.
+-keep class * extends androidx.room3.RoomDatabase { <init>(); }
+-keep class **_Impl { *; }
+-keep class **DatabaseConstructor { *; }
+-keep class androidx.sqlite.driver.bundled.** { *; }
+
+# Libraries that mention classes Android does not have; none is used on a phone.
+-dontwarn org.slf4j.**
+-dontwarn java.lang.management.**
+-dontwarn java.awt.**
+-dontwarn javax.swing.**
