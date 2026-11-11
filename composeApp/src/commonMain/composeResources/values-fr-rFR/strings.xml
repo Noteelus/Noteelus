@@ -189,6 +189,15 @@
     <string name="editor_hint_table_number_for_a_column">%1$s est un nombre ; la colonne s'écrit %2$s</string>
     <string name="editor_hint_api_dollar">écrire ${%1$s}</string>
     <string name="composition_menu_edit_in_editor">Modifier dans l'éditeur</string>
+    <string name="composition_menu_move_up">Monter</string>
+    <string name="composition_menu_move_down">Descendre</string>
+    <string name="composition_insert_block">Insérer un bloc</string>
+    <string name="composition_move_block">Déplacer le bloc</string>
+    <string name="composition_insert_text">Texte</string>
+    <string name="composition_insert_title">Titre</string>
+    <string name="composition_insert_list">Liste</string>
+    <string name="composition_insert_picture">Image</string>
+    <string name="composition_insert_divider">Séparateur</string>
     <string name="menu_text_cut">Couper</string>
     <string name="menu_text_copy">Copier</string>
     <string name="menu_text_paste">Coller</string>
