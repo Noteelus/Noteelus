@@ -70,12 +70,13 @@ Last updated: 11 November 2026, late evening. This file is the one place that sa
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
+- **Elegant menus and bars, merged on 12 November.** One redesigned menu card for every menu (rules in `docs/design/menus.md`, before and after pictures in `docs/design/menus/`): compact rows on desktop, an inset rounded highlight, muted icons that take the accent when lit, shortcuts at the right, destructive last. Tooltips and icon buttons share one look (`NoteeIconButton`); the « + » after the last tab is a real button; the ◀ ▶ control (previous and next note) is two thin chevrons; the collapsible section is one outlined container; a right click on a note's tab opens Renommer, favourites, Afficher dans l'explorateur, Supprimer.
+
 ## In progress
 
 Launched on 11 November at 22:40, each in its own worktree, to be merged into `main` together:
 
 - **Batch P + 6g** (workflow run `wf_61cafd70-6ba`, script `noteelus-finish-batch-p-6g.js`): a faster app with the same look (row « P », Opus, measure first); the holes of the app lock (the Mac's title band live under the lock, the Android Recents picture; Sonnet); a picture's crop mode and move (6g-3, 6g-4; Opus); a pass of the merged app on the Android emulator with a report in `docs/android-emulator-report.md` (Sonnet). Each build is checked by an Opus agent, except the emulator pass.
-- **Elegant menus** (one Opus agent, launched at 23:10): the owner finds the app's context menus lacking elegance. The shared menu (`NoteeMenu.kt`) is redesigned in the app's own style so that every menu gains; before and after pictures in `docs/design/menus/`, rules in `docs/design/menus.md`. Show him the pictures.
 
 ## To do next
 
@@ -231,6 +232,8 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+- `ExplorerSortTest.dateShowsTheNewestCreatedFirst` failed once in a loaded run of 924 tests and passes alone (12 November): two notes created in the same instant, probably.
+
 Found while writing the demo notes (11 November):
 - A gallery of two pictures is stacked top and bottom; the spec (4.2) says side by side. To settle in lot G's mosaic.
 - « +N more » in `NoteePictureCollage` is hard-coded English, and hides pictures: lot G removes it.
@@ -311,6 +314,8 @@ The owner's rule (10 November): the project is finished within one week of Claud
 | 11 Nov, 04:30, batches 3 and 4 building, installers done | 14 % | Fable alone: 9 %. The owner reports that the weekly allowance was reset: 86 % of the week is left for 6 days, so batches may spend more on checks and run two at a time |
 
 ## Choices made without asking the owner
+
+- **Menus (12 November).** Icons are grey at rest and take the accent under the pointer (they were all accent); one line in `NoteeMenuItem` to go back. The « + » after the last tab still shows only when the pointer comes there. The tab's menu has no Fermer entries and no middle click: a tab is a note of the open folder and the app has no notion of closing one; no Dupliquer either, the app cannot duplicate a note yet.
 
 Change any of them by saying so.
 
