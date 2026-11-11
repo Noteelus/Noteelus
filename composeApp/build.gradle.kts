@@ -44,6 +44,18 @@ val driveSecretSource = tasks.register<DriveSecretSource>("driveSecretSource") {
     outputDir.set(layout.buildDirectory.dir("generated/driveSecret/kotlin"))
 }
 
+// The JavaFX modules the videos need, and the build of them for the machine that builds the app
+val javaFxModules = listOf("base", "graphics", "media")
+val javaFxPlatform = run {
+    val os = System.getProperty("os.name").lowercase()
+    val isArm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+    when {
+        "mac" in os -> if (isArm) "mac-aarch64" else "mac"
+        "win" in os -> "win"
+        else -> if (isArm) "linux-aarch64" else "linux"
+    }
+}
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
@@ -136,6 +148,9 @@ kotlin {
             implementation(libs.dbus.java.core)
             implementation(libs.dbus.java.transport.native.unixsocket)
             implementation(libs.ktor.client.java)
+            // The videos: JavaFX Media plays them with the system's decoders. Its jars hold the
+            // natives of one platform each, this machine's here; the Windows app gets its own
+            javaFxModules.forEach { implementation("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:$javaFxPlatform") { isTransitive = false } }
         }
 
         desktopTest.dependencies {
@@ -229,12 +244,20 @@ windowsSkiko.dependencies.addLater(provider {
     dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:${skiko.version}")
 })
 
+// JavaFX's jars of Windows hold its natives and its own Windows classes: they replace the ones of
+// this machine as they are, not shrunk, as ProGuard keeps every JavaFX class anyway
+val windowsJavaFx by configurations.creating { isTransitive = false }
+dependencies {
+    javaFxModules.forEach { windowsJavaFx("org.openjfx:javafx-$it:${libs.versions.javafx.get()}:win") }
+}
+
 tasks.register<Sync>("windowsAppJars") {
     dependsOn("proguardReleaseJars")
     from(layout.buildDirectory.dir("compose/tmp/main-release/proguard")) {
         include("*.jar")
-        exclude("skiko-awt-runtime-*")
+        exclude("skiko-awt-runtime-*", "javafx-*")
     }
+    from(windowsJavaFx)
     into(layout.buildDirectory.dir("windows/jars"))
 }
 

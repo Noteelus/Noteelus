@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.data.services.DesktopFileOpener
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.JavaFxVideoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import org.koin.core.context.stopKoin
@@ -107,6 +109,7 @@ class InitKoinTest {
 
         assertTrue(KoinPlatform.getKoin().getOrNull<FileOpener>() is DesktopFileOpener)
         assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
+        assertTrue(KoinPlatform.getKoin().getOrNull<VideoPlayer>() is JavaFxVideoPlayer)
     }
 
     // The sync the app starts at launch is built. In the tests Drive does not exist, whatever the
