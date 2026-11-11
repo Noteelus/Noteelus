@@ -196,6 +196,10 @@
     <string name="editor_hint_table_number_for_a_column">%1$s is a number; the column is written %2$s</string>
     <string name="editor_hint_api_dollar">write ${%1$s} to fill it in</string>
     <string name="composition_menu_edit_in_editor">Edit in editor</string>
+    <string name="menu_text_cut">Cut</string>
+    <string name="menu_text_copy">Copy</string>
+    <string name="menu_text_paste">Paste</string>
+    <string name="menu_text_select_all">Select all</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>
@@ -389,4 +393,25 @@
     <string name="drive_conflict_keep_this_device">Keep this device's</string>
     <string name="drive_conflict_merge_by_hand">Merge by hand</string>
     <string name="drive_conflict_later">Later</string>
+<!-- TABLE MENUS AND CONTROLS -->
+    <string name="composition_table_row_insert_above">Insert row above</string>
+    <string name="composition_table_row_insert_below">Insert row below</string>
+    <string name="composition_table_row_duplicate">Duplicate</string>
+    <string name="composition_table_row_move_up">Move up</string>
+    <string name="composition_table_row_move_down">Move down</string>
+    <string name="composition_table_row_delete">Delete</string>
+    <string name="composition_table_column_insert_left">Insert column left</string>
+    <string name="composition_table_column_insert_right">Insert column right</string>
+    <string name="composition_table_column_move_left">Move left</string>
+    <string name="composition_table_column_move_right">Move right</string>
+    <string name="composition_table_column_align">Align</string>
+    <string name="composition_table_align_left">Left</string>
+    <string name="composition_table_align_center">Centre</string>
+    <string name="composition_table_align_right">Right</string>
+    <string name="composition_table_column_delete">Delete</string>
+    <string name="composition_table_add_row">row</string>
+    <plurals name="composition_warning_formulas_read">
+        <item quantity="one">%1$d formula still reads %2$s</item>
+        <item quantity="other">%1$d formulas still read %2$s</item>
+    </plurals>
 </resources>
