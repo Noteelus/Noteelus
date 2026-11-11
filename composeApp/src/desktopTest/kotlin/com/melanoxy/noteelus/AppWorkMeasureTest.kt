@@ -154,7 +154,7 @@ class AppWorkMeasureTest {
 
     // What one step cost
     data class Work(
-        val parses: Int, val parsesOnTheMainThread: Int, val composables: Int, val blocksComposed: Int,
+        val parses: Int, val parsesOnTheMainThread: Int, val composables: Int, val blocksComposed: Int, val framesComposed: Int,
         val blocksMeasured: Int, val distinctBlocksMeasured: Int, val blocksDrawn: Int, val mainThreadMillis: Long, val mainThreadEvents: Int, val millis: Long,
     )
 
@@ -218,7 +218,7 @@ class AppWorkMeasureTest {
         sampler.join()
         return Work(
             parses = parses.get(), parsesOnTheMainThread = parsesOnTheMainThread.get(), composables = composedCount(),
-            blocksComposed = composedCount(BLOCK), blocksMeasured = measured.get(), distinctBlocksMeasured = measuredKeys.size, blocksDrawn = drawn.get(),
+            blocksComposed = composedCount(BLOCK), framesComposed = composedCount(FRAME), blocksMeasured = measured.get(), distinctBlocksMeasured = measuredKeys.size, blocksDrawn = drawn.get(),
             mainThreadMillis = mainThreadNanos.get() / 1_000_000, mainThreadEvents = mainThreadEvents.get(), millis = millis,
         )
     }
@@ -484,6 +484,8 @@ class AppWorkMeasureTest {
         // the blocks on the screen again at each turn
         fun first(name: String) = table.getValue(name).first()
         assertTrue(first("pane: pointer top to bottom").blocksComposed <= 5, "the pointer composes blocks again: ${first("pane: pointer top to bottom")}")
+        // Nor their frames: only the one the pointer leaves and the one it comes to
+        assertTrue(first("pane: pointer top to bottom").framesComposed <= FRAMES_UNDER_THE_POINTER, "the pointer composes the frames again: ${first("pane: pointer top to bottom")}")
         // Each block that comes into the pane is composed once, and not again while it scrolls
         val wheel = first("pane: wheel top to bottom")
         assertTrue(wheel.blocksComposed <= wheel.distinctBlocksMeasured + 10, "the wheel composes blocks again: $wheel")
@@ -503,6 +505,10 @@ class AppWorkMeasureTest {
         private const val PANE_X = 650f
         private val SHOTS = File("build/app-work").apply { mkdirs() }
         private const val BLOCK = "com.melanoxy.noteelus.ui.screens.composition.NoteeCompositionItem"
+        // The frame around each block, with its handle and its +
+        private const val FRAME = "com.melanoxy.noteelus.ui.screens.composition.PaneBlockFrame"
+        // 24 on 12 November, where reading the pointer in every frame composed 128 of them
+        private const val FRAMES_UNDER_THE_POINTER = 40
 
         // A week of notes, as the owner writes them: about 300 lines that hold every kind of block
         fun richNote(): String {
