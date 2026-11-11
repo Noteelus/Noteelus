@@ -53,6 +53,8 @@ private val M6_CASES = (67..70).toSet()
 private val M7_CASES = setOf(153, 154) + (159..171)
 // The size, alignment, crop and rotation of a picture, lot 6g-1
 private val PICTURE_CASES = (191..201).toSet()
+// The videos, docs/design/video.md
+private val VIDEO_CASES = (202..206).toSet()
 
 // The texts the spec gives the pane, in French
 private const val UNCLOSED_FENCE = "bloc ``` jamais fermé"
@@ -717,6 +719,19 @@ class ConformanceTest {
             assertEquals("![p](p.jpg){w=60%}", set("![p](p.jpg)", "w", "60%"))
             assertEquals("![p](p.jpg)", "![p](p.jpg){w=60%}".withNoteeEdits(listOf(noteePictureReset("![p](p.jpg){w=60%}", 0)!!)))
         }
+
+        // ---- VIDEOS ----
+        // What the pane reads; VideoPaneTest checks how it draws and plays it
+        listOf("v.mp4", "v.MOV", "v.m4v", "w.webm", "k.MKV", "x.avi").forEach { name ->
+            shows(202, "![v]($name)", "Attachment(Video)['v' $name]")
+        }
+        shows(203, "![v](v.mp4){w=50% align=center}", "Attachment(Video w=50% align=center)['v' v.mp4]")
+        shows(204, "![v](v.mp4){w=50% rot=90}", "Attachment(Video w=50%)['v' v.mp4⚠]")
+        shows(204, "![v](v.mp4){crop=0,0,50,50}", "Attachment(Video)['v' v.mp4⚠]")
+        listOf("![a](a.jpg)\n![v](v.mp4)\n![b](b.jpg)", "![a](a.jpg) ![v](v.mp4) ![b](b.jpg)").forEach { note ->
+            shows(205, note, "Attachment(Gallery)[a.jpg]", "Attachment(Video)['v' v.mp4]", "Attachment(Gallery)[b.jpg]")
+        }
+        shows(206, "![v](absent.mp4){w=50%}", "Attachment(Missing)['v' absent.mp4]")
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -724,13 +739,13 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(201, listLines.size)
+        assertEquals(206, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..201).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..206).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
-        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + PICTURE_CASES), "M2 to M7 and the pictures are built")
+        assertTrue(builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + PICTURE_CASES + VIDEO_CASES), "M2 to M7, the pictures and the videos are built")
     }
 
     // ---- THE TESTS OF M1 TO M7 ----
@@ -744,7 +759,7 @@ class ConformanceTest {
             val (folder, notes) = app.folder("Folder", "Note" to "# Conformance")
             app.ui { app.clickNote(folder, notes[0]) }
             app.waitForEditorText("# Conformance")
-            listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf", "p.jpg", "s.mp3", "t.pdf").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
+            listOf("a.jpg", "b.jpg", "x.M4A", "x.pdf", "p.jpg", "s.mp3", "t.pdf", "v.mp4", "v.MOV", "v.m4v", "w.webm", "k.MKV", "x.avi").forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
 
             // A test fails at its first part that fails, the next parts are not run
             val failures = mutableMapOf<Int, String>()
@@ -756,10 +771,10 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - PICTURE_CASES
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - PICTURE_CASES - VIDEO_CASES
             listOf(
                 "M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES,
-                "6g-1" to PICTURE_CASES,
+                "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES,
             ).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
@@ -995,7 +1010,7 @@ class ConformanceTest {
         // A gallery shows the w and align of its first picture, then each picture's crop and rot
         is CompositionItem.Attachment -> with(uiState) {
             val isGallery = kind == NoteeAttachmentKind.Gallery
-            val frame = files.first().look.takeIf { isGallery }?.let { look ->
+            val frame = files.first().look.takeIf { isGallery || kind == NoteeAttachmentKind.Video }?.let { look ->
                 listOfNotNull(look.width?.let { " w=" + noteePictureWidthValue(it) }, look.align?.let { " align=" + it.name.lowercase() }).joinToString("")
             } ?: ""
             "Attachment($kind$frame)[" + files.joinToString(" · ") { file ->

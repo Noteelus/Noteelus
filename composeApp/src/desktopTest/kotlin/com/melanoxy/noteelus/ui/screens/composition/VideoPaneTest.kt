@@ -1,0 +1,292 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.services.FakeVideoPlayer
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachment
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_pause
+import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_video_full_window
+import org.jetbrains.compose.resources.getString
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+// A video in a note (4.14, docs/design/video.md): a player at the video's proportions and at the
+// size and side a picture would take, playing one video or sound at a time, with fakes that draw
+// one colour for the first picture and another while playing. The scene is 800 pixels wide at
+// density 1
+class VideoPaneTest {
+
+    private val app = EditorTestApp()
+    private val storage get() = app.fileStorageManager.getStoragePath()
+
+    @AfterTest
+    fun closeApp() {
+        app.close()
+    }
+
+    private fun onTheDevice(vararg names: String) {
+        names.forEach { app.fileStorageManager.files["$storage/$it"] = byteArrayOf(1) }
+    }
+
+    private suspend fun openNote(text: String, inFolder: String = "Folder") {
+        val (folder, notes) = app.folder(inFolder, "Note" to text)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(text)
+    }
+
+    private suspend fun attachmentOf(name: String): NoteeAttachmentUiState {
+        withTimeoutOrNull(3_000) { while (find(name) == null) delay(10) }
+        return checkNotNull(find(name)) { "No attachment of $name in the pane" }
+    }
+
+    private fun find(name: String) = app.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+        .map { it.uiState }.firstOrNull { state -> state.files.any { it.name == name } }
+
+    private suspend fun waitUntil(what: String, condition: () -> Boolean) {
+        withTimeoutOrNull(3_000) { while (!condition()) delay(10) }
+        assertTrue(condition(), what)
+    }
+
+    private fun withDescription(text: String): (SemanticsNode) -> Boolean =
+        { node -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(text) == true }
+
+    // The card of the note's only video, drawn on white in a pane of that width, once its first
+    // picture shows
+    private suspend fun drawn(note: String, name: String, width: Int = 800): BufferedImage {
+        onTheDevice(name)
+        openNote(note)
+        val state = attachmentOf(name)
+        return TestScene {
+            NoteeTheme {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    Column(Modifier.width(width.dp)) { NoteeAttachment(uiState = state) }
+                }
+            }
+        }.use { scene -> frameOnce(scene) { boxOf(it, FIRST) != null } }
+    }
+
+    private suspend fun frameOnce(scene: TestScene, isReady: (BufferedImage) -> Boolean): BufferedImage {
+        var frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+        withTimeoutOrNull(5_000) {
+            while (!isReady(frame)) {
+                delay(20)
+                frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+            }
+            // A frame more, once the frame is laid out at the video's proportions
+            delay(200)
+            frame = ImageIO.read(ByteArrayInputStream(scene.png()))
+        }
+        return frame
+    }
+
+    // ---- HOW IT SHOWS ----
+
+    @Test
+    fun theFirstPictureShowsAtTheVideoProportionsWithThePictureWidthAndSide() = runBlocking {
+        // 1280 by 720, at half the 800 pixels, in the middle: 400 by 225
+        val frame = drawn("![Vacances](v.mp4){w=50% align=center}", "v.mp4")
+        assertNear(Box(200, 0, 600, 225), boxOf(frame, FIRST))
+        assertTrue(app.videoPlayer.posters.single().second >= 400, "read at least as wide as it shows")
+    }
+
+    @Test
+    fun onAPhoneItIsHalfOfItsPane() = runBlocking {
+        val frame = drawn("![Vacances](v.mp4){w=50% align=center}", "v.mp4", width = 400)
+        assertNear(Box(100, 0, 300, 112), boxOf(frame, FIRST))
+    }
+
+    @Test
+    fun aPortraitVideoOfAPhoneStandsUp() = runBlocking {
+        app.videoPlayer.size = 1080 to 1920
+        // A quarter of 800 wide: 200 by 356
+        val frame = drawn("![Debout](v.mov){w=25%}", "v.mov")
+        assertNear(Box(0, 0, 200, 356), boxOf(frame, FIRST))
+    }
+
+    @Test
+    fun aCropOrATurnIsIgnoredAndSaysSo() = runBlocking {
+        val frame = drawn("![v](v.mp4){rot=90 crop=0,0,50,50}", "v.mp4")
+        // Across the pane, whole, not turned
+        assertNear(Box(0, 0, 800, 450), boxOf(frame, FIRST))
+        assertTrue(attachmentOf("v.mp4").files.single().hasIgnoredAttributes)
+    }
+
+    // ---- HOW IT PLAYS ----
+
+    @Test
+    fun thePlayMarkPlaysTheVideoInThePaneAndTheButtonPausesIt() = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        attachmentOf("v.mp4")
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            val first = frameOnce(screen) { boxOf(it, FIRST) != null }
+            val poster = assertNotNull(boxOf(first, FIRST), "the first picture shows")
+            // The round mark in the middle of the picture
+            screen.clickAt((poster.left + poster.right) / 2f, (poster.top + poster.bottom) / 2f)
+            waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
+            val playing = frameOnce(screen) { boxOf(it, PLAYING) != null }
+            assertNear(poster, boxOf(playing, PLAYING), slack = 6)
+
+            app.videoPlayer.loaded.single().positionMillis = 12_000
+            waitUntil("The player shows where v is, and its length") {
+                screen.boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "0:12 / 1:15" } == true } != null
+            }
+            screen.clickOn(withDescription(getString(Res.string.composition_audio_pause)))
+            waitUntil("The button pauses v") { app.videoPlayer.playing.isEmpty() }
+            val play = getString(Res.string.composition_audio_play)
+            waitUntil("The button can play it again") { screen.boundsOf(withDescription(play)) != null }
+        }
+    }
+
+    @Test
+    fun oneVideoOrSoundPlaysAtATime() = runBlocking {
+        onTheDevice("v.mp4", "w.mov", "a.m4a")
+        openNote("![v](v.mp4)\n![w](w.mov)\n![a](a.m4a)")
+        val v = attachmentOf("v.mp4")
+        val w = attachmentOf("w.mov")
+        val a = attachmentOf("a.m4a")
+        assertEquals(NoteeAttachmentKind.Video, v.kind)
+        assertTrue(v.playsItself)
+
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("v plays") { app.videoPlayer.playing == listOf("$storage/v.mp4") }
+        assertEquals(app.videoPlayer.loaded.single(), v.playback.value?.video)
+        app.ui { w.onPlayOrPause(w.files.single()) }
+        waitUntil("w plays, and v was let go") { app.videoPlayer.playing == listOf("$storage/w.mov") && app.videoPlayer.loaded[0].isReleased }
+        app.ui { a.onPlayOrPause(a.files.single()) }
+        waitUntil("a plays, and w was let go") { app.soundPlayer.playing == listOf("$storage/a.m4a") && app.videoPlayer.loaded[1].isReleased }
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("v plays again, and a was let go") { app.videoPlayer.playing == listOf("$storage/v.mp4") && app.soundPlayer.loaded.single().isReleased }
+    }
+
+    @Test
+    fun leavingItsNoteStopsTheVideo() = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![v](v.mp4)")
+        val v = attachmentOf("v.mp4")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("v plays") { app.videoPlayer.playing.isNotEmpty() }
+
+        openNote("another note", inFolder = "Other")
+        waitUntil("v is let go, and no player shows it") { app.videoPlayer.loaded.single().isReleased && v.playback.value == null }
+    }
+
+    @Test
+    fun aVideoTheAppCannotPlayOpensInTheSystemsPlayer() = runBlocking {
+        app.videoPlayer.opensOutside += "webm"
+        onTheDevice("w.webm")
+        openNote("![w](w.webm)")
+        val w = attachmentOf("w.webm")
+        assertFalse(w.playsItself)
+
+        app.ui { w.onPlayOrPause(w.files.single()) }
+        waitUntil("The system's player opens w") { app.fileOpener.opened.toList() == listOf("$storage/w.webm") }
+        assertTrue(app.videoPlayer.loaded.isEmpty())
+    }
+
+    @Test
+    fun fullWindowStopsTheVideoAndShowsItInTheSystemsPlayer() = runBlocking {
+        onTheDevice("v.mp4")
+        openNote("![Vacances](v.mp4)")
+        val v = attachmentOf("v.mp4")
+        app.ui { v.onPlayOrPause(v.files.single()) }
+        waitUntil("v plays") { app.videoPlayer.playing.isNotEmpty() }
+        TestScene {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+        }.use { screen ->
+            app.settle()
+            screen.clickOn(withDescription(getString(Res.string.composition_video_full_window)))
+            waitUntil("The system's player shows v, and the pane's stopped") {
+                app.fileOpener.opened.toList() == listOf("$storage/v.mp4") && app.videoPlayer.loaded.single().isReleased
+            }
+        }
+    }
+
+    // ---- IN AN EXPORT ----
+
+    // The image of the note draws the first picture with its play mark and its caption, once the
+    // picture is read, however long that takes
+    @Test
+    fun theExportDrawsTheFirstPictureWithAPlayMarkAndItsCaption(): Unit = runBlocking {
+        app.videoPlayer.posterMillis = 1_500
+        onTheDevice("v.mp4")
+        openNote("Un film\n\n![Vacances](v.mp4){w=50%}")
+        TestScene { NoteSnapshotHost(app.noteSnapshotter, app.compositionViewModel::lightItemsOf) }.use {
+            app.fileSaver.files.clear()
+            app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ExportCurrentNoteAsImage) }
+            app.waitUntil("a file is given to the save dialog") { app.fileSaver.files.isNotEmpty() }
+            val image = ImageIO.read(ByteArrayInputStream(app.fileSaver.files.single().bytes))
+            // Half of the 736 pixels of the note's content: 368 by 207
+            val first = assertNotNull(boxOf(image, FIRST), "the first picture is drawn")
+            assertNear(Box(32, first.top, 400, first.top + 207), first)
+            // The play mark in its middle is not the picture's colour
+            assertFalse(isNear(image.getRGB((first.left + first.right) / 2, (first.top + first.bottom) / 2), FIRST))
+            val caption = (first.bottom until first.bottom + 40).sumOf { y -> (32 until 400).count { x -> isInk(image.getRGB(x, y)) } }
+            assertTrue(caption > 20, "the caption under it")
+        }
+    }
+
+    // ---- COLOURS ----
+
+    private data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    private fun boxOf(image: BufferedImage, colour: Int, area: Box = Box(0, 0, image.width, image.height)): Box? {
+        var left = Int.MAX_VALUE
+        var top = Int.MAX_VALUE
+        var right = -1
+        var bottom = -1
+        for (y in area.top until minOf(area.bottom, image.height)) for (x in area.left until minOf(area.right, image.width)) {
+            if (isNear(image.getRGB(x, y), colour)) {
+                left = minOf(left, x); top = minOf(top, y); right = maxOf(right, x + 1); bottom = maxOf(bottom, y + 1)
+            }
+        }
+        return if (right < 0) null else Box(left, top, right, bottom)
+    }
+
+    private fun isInk(pixel: Int) = (0..16 step 8).all { (pixel shr it and 0xFF) < 120 }
+
+    private fun isNear(pixel: Int, colour: Int) = (0..16 step 8).all { abs((pixel shr it and 0xFF) - (colour shr it and 0xFF)) < 40 }
+
+    private fun assertNear(expected: Box, actual: Box?, slack: Int = 4) {
+        assertNotNull(actual, "nothing of that colour, $expected expected")
+        val off = listOf(expected.left - actual.left, expected.top - actual.top, expected.right - actual.right, expected.bottom - actual.bottom)
+        assertTrue(off.all { abs(it) <= slack }, "$actual, $expected expected")
+    }
+
+    private companion object {
+        val FIRST = FakeVideoPlayer.FIRST_PICTURE.toArgb() and 0xFFFFFF
+        val PLAYING = FakeVideoPlayer.PLAYING.toArgb() and 0xFFFFFF
+    }
+}

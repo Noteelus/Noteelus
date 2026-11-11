@@ -17,6 +17,8 @@ import com.melanoxy.noteelus.data.services.AvSoundPlayer
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.QuickLookFileOpener
 import com.melanoxy.noteelus.data.services.SoundPlayer
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.OutsideVideoPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
@@ -32,6 +34,7 @@ actual fun platformModule() = module {
     single<BackupFolder> { IosBackupFolder() }
     single<FileOpener> { QuickLookFileOpener() }
     single<SoundPlayer> { AvSoundPlayer() }
+    single<VideoPlayer> { OutsideVideoPlayer }
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
     single<DriveAuth> { UnavailableDriveAuth() }
     single { DriveClient(driveHttpClient(Darwin), get()) }

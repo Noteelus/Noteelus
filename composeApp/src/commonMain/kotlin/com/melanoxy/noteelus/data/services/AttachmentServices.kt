@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.data.services
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+
 // Opens a file of a note in the app the system gives its kind: the default app on a computer, the
 // one Android picks, Quick Look on iOS, a fake in the tests. Each platform binds its own in
 // platformModule
@@ -30,4 +34,38 @@ interface Sound {
     fun play()
     fun pause()
     fun release()
+}
+
+// Plays the videos of a note inside it. A loaded video is a Sound, so that the pane plays one video
+// or sound at a time and stops it when its note is left, as it does a sound
+interface VideoPlayer {
+    // Whether the app plays a file of this name inside the note. When it cannot, the play button
+    // opens the file in the system's player instead
+    fun playsItself(name: String): Boolean
+
+    // The video's first picture, at most maxWidth pixels wide, with its proportions and length.
+    // null when this device cannot read them
+    suspend fun posterOf(path: String, maxWidth: Int): VideoPoster?
+
+    // Throws when the file cannot be played
+    suspend fun load(path: String): Video
+}
+
+// What a video shows before it plays: its first picture, null where the device gives none, and the
+// size of its pictures as they show, a phone's quarter turn applied
+class VideoPoster(val picture: ImageBitmap?, val width: Int, val height: Int, val durationMillis: Long)
+
+// A video loaded by a VideoPlayer, until it is released
+interface Video : Sound {
+    // Its picture of now, filling the place it is given, which has the video's proportions
+    @Composable
+    fun Picture(modifier: Modifier)
+}
+
+// For a device that plays no video inside a note: its play button opens the file in the system's
+// player
+object OutsideVideoPlayer : VideoPlayer {
+    override fun playsItself(name: String) = false
+    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? = null
+    override suspend fun load(path: String): Video = error("Videos play in the system's player here")
 }

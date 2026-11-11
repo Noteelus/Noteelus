@@ -105,7 +105,7 @@ fun NoteePicture(path: String, look: NoteePictureLook, fill: Boolean, modifier: 
 
 // While a picture decodes in a note drawn for an export, the export waits for it
 @Composable
-private fun PictureLoad(isLoading: Boolean) {
+internal fun PictureLoad(isLoading: Boolean) {
     val loads = LocalPictureLoads.current ?: return
     if (!isLoading) return
     DisposableEffect(loads) {

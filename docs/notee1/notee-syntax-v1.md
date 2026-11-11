@@ -123,7 +123,7 @@ C1 to C19 come from the merged draft. C20 to C30 are new, from the second attack
 | C10 | `-> ` at a line start | `->` with a space or the line edge on both sides, anywhere | arrows mid-sentence are common; `a->b` stays code-like |
 | C11 | (none) | `> [!tip]` callouts: note, tip, important, warning, caution | GitHub and Obsidian write them so; about 2 h, optional in v1 |
 | C12 | (none) | `:::details[Titre]` … `:::`, a collapsible section; open or closed is device state | the toolbar's collapsed-section button; about 1 day (M2) |
-| C13 | images only | `![légende](nom.ext)` embeds a picture, an audio player or a file chip by extension | FileType.fromExtension already sorts by extension; M6 widens it (4.14) |
+| C13 | images only | `![légende](nom.ext)` embeds a picture, an audio player, a video player or a file chip by extension | FileType.fromExtension already sorts by extension; M6 widens it (4.14) |
 | C14 | (none) | `::notee{v=N}` on the first line; an older app turns its write-backs off | Mac and phone may run different versions |
 | C15 | (none) | `"`, `“` and `”` all open and close one kind of string; `«…»` is another; `—-` is a divider | iOS smart punctuation, which may also type `”` to open |
 | C16 | names exact | **every name ignores case**: values, columns, directive names and levels, fence words, callout types, `Table:`, functions, `true`/`false` and keywords. Accents still count. JSON keys stay exact. | iOS capitalises the first word; one rule for everything |
@@ -329,7 +329,7 @@ ref      = "$" name { "." name | "[" digit {digit} "]" }   (* "." continues only
 idir     = ":" dname label [ attrs ]                        (* the label is required inline *)
 label    = "[" inline "]"        (* same line; balanced [ ] inside; \] escapes; nothing between the name and "[" *)
 attrs    = "{" ws* [ attr { ws+ attr } ] ws* "}"           (* same line; nothing between "]" and "{" inline *)
-image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); a picture reads w, align, crop and rot in its attrs, a sound or a file keeps them and ignores them *)
+image    = "![" text "](" dest ")" [ attrs ]                (* an embed (4.14); a picture reads w, align, crop and rot in its attrs, a video w and align, a sound or a file keeps them and ignores them *)
 link     = "[" inline "](" dest ")" [ attrs ]               (* no link inside a link; attrs kept and ignored in v1 *)
 dest     = no whitespace, parentheses balanced: a storage name, https://…, mailto:…, later note:<uuid>
 autolink = ( "https://" | "http://" ) { non-ws, not "<" }  (* not right after a letter or digit *)
@@ -381,7 +381,7 @@ bchar  = any character except ws, " “ ” « » { } `
 - **This list is frozen forever.** `2026-11-03`, `10:30` and `20%` are text in v1 and stay text in every later version. A date field needs `-date`.
 
 **Backslashes and characters:**
-- In the braces of a line directive, a fence line or a caption, a `\` outside strings is a plain character: `{d=D:\}` and `{d=C:\Users\Moi}` work. Inline attributes follow the inline escape rule; the only ones defined in v1 are a picture's (4.14), whose values never hold a `\`.
+- In the braces of a line directive, a fence line or a caption, a `\` outside strings is a plain character: `{d=D:\}` and `{d=C:\Users\Moi}` work. Inline attributes follow the inline escape rule; the only ones defined in v1 are a picture's and a video's (4.14), whose values never hold a `\`.
 - `'`, `=` (after the first character), `<`, `>`, `:`, `/`, `?`, `&` and `%` are ordinary characters in a bare value: `{lieu=l'école}` and `{url=https://ex.com/?id=3}` work (checked, F5 and final.out).
 
 **Malformed or extra:**
@@ -685,8 +685,9 @@ header    = hname ":" ws* hvalue                     hname = aletter { aletter |
 - **By extension**, in any case:
   - jpg, jpeg, png, heic, webp and gif show a picture;
   - mp3, wav, m4a and aac show an audio player;
+  - mp4, m4v, mov, webm, mkv and avi show a video player;
   - anything else shows a file chip that opens the file.
-- **In the code.** FileType.fromExtension (TagCode.kt:93-97 at 1d3863c) knows jpg, jpeg and png (a picture) and mp3 and wav (audio), compared exactly. M6 adds heic, webp, gif, m4a and aac, and makes it ignore case. It moves to a file of its own when TagCode.kt is deleted in M1.
+- **In the code.** FileType.fromExtension (TagCode.kt:93-97 at 1d3863c) knows jpg, jpeg and png (a picture) and mp3 and wav (audio), compared exactly. M6 adds heic, webp, gif, m4a and aac, and makes it ignore case; the video lot adds the six of a video (docs/design/video.md). It moves to a file of its own when TagCode.kt is deleted in M1.
 - Consecutive picture-only lines form one gallery (4.2).
 - A file not yet on this device shows « fichier absent de cet appareil » with the alt text.
 - An `https://` image shows as a link in v1, because Coil's network module was removed (31de040).
@@ -709,6 +710,12 @@ header    = hname ":" ws* hvalue                     hname = aletter { aletter |
 - **A sound or a file** ignores the group, with the warning dot. **A picture not on this device** shows as such, its keys kept; only a key that does not read gives the dot.
 - **The JPG and PDF exports** draw each picture as the pane does.
 - **Decoding.** A picture is decoded near the size it shows at: its width, or its tile, over the share its crop keeps, never the whole file of a large photo.
+
+**A video** shows as a player: a frame at the video's proportions with its first picture where the device can give one, a play button, the position and the length, and a button that shows it full window. One video or sound plays at a time, and it stops when its note is left. A video is never part of a gallery: it ends the one before it.
+
+- It reads `w` and `align` as a picture alone on its line does. `crop` and `rot` are kept and ignored, with the warning dot, as is any key that does not read.
+- A video not on this device shows « fichier absent de cet appareil » with the alt text, as a picture does.
+- The JPG and PDF exports draw a video as its first picture, with a play mark and its caption.
 
 ### 4.15 Callouts and collapsible sections
 
@@ -844,7 +851,7 @@ The block parser, the inline parser, the pre-pass, the escaping and the fallback
 - block: `:::columns`;
 - fence: `api-post`, `data-csv`, `form-…`.
 
-**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys (4.14):
+**Where new settings go.** New settings on an existing directive are new attributes, which older apps ignore and keep: `{unit=€}`, `{height=200}`, `{every=1h}`. Markdown blocks take settings in three places only, all parsed, kept and ignored in v1 but for a picture's four keys and a video's two (4.14):
 - a caption's trailing `{attrs}`;
 - a header cell's trailing `{attrs}`;
 - `{…}` right after an image or a link.
@@ -1330,11 +1337,12 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 201 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 206 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12).
-- 191 to 201 pin the size, alignment, crop and rotation of a picture (4.14, lot 6g-1 of docs/design/pane-pictures.md). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
+- 191 to 201 pin the size, alignment, crop and rotation of a picture (4.14, lot 6g-1 of docs/design/pane-pictures.md).
+- 202 to 206 pin the videos (4.14, docs/design/video.md). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
 
 ### Blocks
 
@@ -1580,6 +1588,17 @@ In these tests p.jpg is a picture on the device, 400 by 200, its four quarters r
 199. `![son](s.mp3){w=50%}` and `![t](t.pdf){rot=90}` -> an audio player and a file chip, as without the group, each with the warning dot
 200. `![a](absent.jpg){w=50%}` -> « fichier absent de cet appareil » and « a », no warning dot; `![b](absent.jpg){w=2%}` -> the same with the warning dot
 201. setting w to 60 % in `![p](p.jpg){ rot=90  #x zoom=2 }` -> `![p](p.jpg){ rot=90  #x zoom=2 w=60% }`; then rot to 180 -> only « 90 » becomes « 180 »; `![p](p.jpg)` -> `![p](p.jpg){w=60%}`; Réinitialiser -> `![p](p.jpg)`
+
+
+### Videos (4.14)
+
+In these tests v.mp4, v.MOV, v.m4v, w.webm, k.MKV and x.avi are videos on the device, and a.jpg and b.jpg pictures; absent.mp4 is not.
+
+202. `![v](v.mp4)`, `![v](v.MOV)`, `![v](v.m4v)`, `![w](w.webm)`, `![k](k.MKV)` and `![x](x.avi)` -> a video player each, no warning dot
+203. `![v](v.mp4){w=50% align=center}` -> a video player half the pane wide, in its middle, no warning dot
+204. `![v](v.mp4){w=50% rot=90}` -> a video player half the pane wide, not turned, with the warning dot; `![v](v.mp4){crop=0,0,50,50}` -> a video player across the pane, whole, with the warning dot
+205. `![a](a.jpg)⏎![v](v.mp4)⏎![b](b.jpg)` and `![a](a.jpg) ![v](v.mp4) ![b](b.jpg)` -> a gallery of a, a video player, a gallery of b
+206. `![v](absent.mp4){w=50%}` -> « fichier absent de cet appareil » and « v », no warning dot
 
 ---
 

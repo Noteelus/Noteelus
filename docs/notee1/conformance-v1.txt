@@ -199,3 +199,8 @@ PICTURES | `![a](p.jpg){w=50% align=right rot=180}⏎![b](p.jpg){crop=0,0,50,50 
 PICTURES | `![son](s.mp3){w=50%}` and `![t](t.pdf){rot=90}` -> an audio player and a file chip, as without the group, each with the warning dot
 PICTURES | `![a](absent.jpg){w=50%}` -> « fichier absent de cet appareil » and « a », no warning dot; `![b](absent.jpg){w=2%}` -> the same with the warning dot
 PICTURES | setting w to 60 % in `![p](p.jpg){ rot=90  #x zoom=2 }` -> `![p](p.jpg){ rot=90  #x zoom=2 w=60% }`; then rot to 180 -> only « 90 » becomes « 180 »; `![p](p.jpg)` -> `![p](p.jpg){w=60%}`; Réinitialiser -> `![p](p.jpg)`
+VIDEOS | `![v](v.mp4)`, `![v](v.MOV)`, `![v](v.m4v)`, `![w](w.webm)`, `![k](k.MKV)` and `![x](x.avi)` -> a video player each, no warning dot
+VIDEOS | `![v](v.mp4){w=50% align=center}` -> a video player half the pane wide, in its middle, no warning dot
+VIDEOS | `![v](v.mp4){w=50% rot=90}` -> a video player half the pane wide, not turned, with the warning dot; `![v](v.mp4){crop=0,0,50,50}` -> a video player across the pane, whole, with the warning dot
+VIDEOS | `![a](a.jpg)⏎![v](v.mp4)⏎![b](b.jpg)` and `![a](a.jpg) ![v](v.mp4) ![b](b.jpg)` -> a gallery of a, a video player, a gallery of b
+VIDEOS | `![v](absent.mp4){w=50%}` -> « fichier absent de cet appareil » and « v », no warning dot
