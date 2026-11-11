@@ -1,0 +1,176 @@
+package com.melanoxy.noteelus.ui.components.items.drive
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.ConflictSide
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncError
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.drive_warning_conflict
+import noteelus.composeapp.generated.resources.drive_warning_failed
+import noteelus.composeapp.generated.resources.drive_warning_reconnect
+import org.jetbrains.compose.resources.getString
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+// The warning icon of the window's top right: it shows for the three problems of Drive only, says
+// which in its tooltip, and a click opens what settles it
+class DriveWarningTest {
+
+    private val app = EditorTestApp()
+
+    @AfterTest
+    fun closeApp() = app.close()
+
+    private val at = Instant.parse("2026-03-05T10:20:00Z")
+
+    private fun conflict(uuid: String = "u1", mergingByHand: Boolean = false) = DriveConflict(
+        noteUuid = uuid, noteId = 1,
+        thisDevice = ConflictSide("Courses", "lait", false, at),
+        drive = ConflictSide("Courses", "pain", false, at),
+        driveDeletedForGood = false, mergingByHand = mergingByHand,
+    )
+
+    private class FakeSync(
+        state: DriveSyncState,
+        conflicts: List<DriveConflict>,
+    ) : DriveSync {
+        override val state = MutableStateFlow(state)
+        val list = MutableStateFlow(conflicts)
+        override val conflicts: Flow<List<DriveConflict>> = list
+        override fun start() {}
+        override suspend fun syncNow() {}
+        override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+    }
+
+    private fun TestScene.warning() = boundsOf { node ->
+        node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.isNotBlank() } == true
+    }
+
+    @Test
+    fun theProblemIsChosenFromTheStateAndTheConflicts() {
+        val synced = DriveSyncState.Synced(at)
+        // Nothing to tell
+        for (state in listOf(DriveSyncState.Off, DriveSyncState.Syncing, synced, DriveSyncState.Offline)) {
+            assertNull(driveProblemOf(state, emptyList()), "nothing for $state")
+        }
+        // A note merged by hand is in the owner's hands already
+        assertNull(driveProblemOf(synced, listOf(conflict(mergingByHand = true))))
+        assertEquals(DriveProblem.Conflict, driveProblemOf(synced, listOf(conflict())))
+        // A conflict comes before a failure: its dialog is the first thing to settle
+        assertEquals(DriveProblem.Conflict, driveProblemOf(DriveSyncState.Error(DriveSyncError.Drive), listOf(conflict())))
+        assertEquals(DriveProblem.SignIn, driveProblemOf(DriveSyncState.Error(DriveSyncError.MustReconnect), emptyList()))
+        for (error in listOf(DriveSyncError.RateLimited, DriveSyncError.Drive, DriveSyncError.Unexpected)) {
+            assertEquals(DriveProblem.SyncFailed, driveProblemOf(DriveSyncState.Error(error), emptyList()))
+        }
+    }
+
+    @Test
+    fun nothingIsDrawnWithoutAProblemAndEachProblemSaysWhichInItsDescription() = runBlocking {
+        TestScene { NoteeTheme { DriveWarningIcon(problem = null, onClick = {}) } }.use { scene ->
+            assertNull(scene.warning())
+        }
+        val said = mapOf(
+            DriveProblem.Conflict to getString(Res.string.drive_warning_conflict),
+            DriveProblem.SignIn to getString(Res.string.drive_warning_reconnect),
+            DriveProblem.SyncFailed to getString(Res.string.drive_warning_failed),
+        )
+        assertEquals(3, said.values.toSet().size, "three problems, three different sentences")
+        for ((problem, sentence) in said) {
+            TestScene { NoteeTheme { DriveWarningIcon(problem = problem, onClick = {}) } }.use { scene ->
+                assertNotNull(scene.warning(), "the icon for $problem")
+                val described = scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(sentence) == true
+                }
+                assertNotNull(described, "the sentence for $problem")
+            }
+        }
+    }
+
+    @Test
+    fun aClickOnTheIconIsPassedOn() = runBlocking {
+        val clicks = AtomicInteger(0)
+        TestScene { NoteeTheme { DriveWarningIcon(problem = DriveProblem.SyncFailed, onClick = { clicks.incrementAndGet() }) } }.use { scene ->
+            val bounds = checkNotNull(scene.warning())
+            scene.clickAt(bounds.center.x, bounds.center.y)
+            app.waitUntil("the click") { clicks.get() == 1 }
+        }
+    }
+
+    private fun scene(queue: DriveConflictQueue) = TestScene {
+        NoteeTheme { ProvideDriveConflictQueue(queue) { DriveWarning() } }
+    }
+
+    @Test
+    fun theWiredIconStaysAwayWhileSyncingSyncedOrOffline() = runBlocking {
+        val sync = FakeSync(DriveSyncState.Syncing, emptyList())
+        loadKoinModules(module { single<DriveSync> { sync } })
+        scene(DriveConflictQueue()).use { scene ->
+            app.settle()
+            for (state in listOf(DriveSyncState.Syncing, DriveSyncState.Synced(at), DriveSyncState.Offline, DriveSyncState.Off)) {
+                sync.state.value = state
+                app.settle()
+                assertNull(scene.warning(), "nothing for $state")
+            }
+            // And it comes and goes with a failure
+            sync.state.value = DriveSyncState.Error(DriveSyncError.Drive)
+            app.waitUntil("the icon for a failed sync") { scene.warning() != null }
+            sync.state.value = DriveSyncState.Synced(at)
+            app.waitUntil("the icon gone once synced") { scene.warning() == null }
+        }
+    }
+
+    @Test
+    fun aFailedSyncOrASignInToMakeAgainOpensReglagesAtTheDriveSection() = runBlocking {
+        for (error in listOf(DriveSyncError.Drive, DriveSyncError.MustReconnect)) {
+            val sync = FakeSync(DriveSyncState.Error(error), emptyList())
+            loadKoinModules(module { single<DriveSync> { sync } })
+            scene(DriveConflictQueue()).use { scene ->
+                app.waitUntil("the icon for $error") { scene.warning() != null }
+                assertFalse(app.noteeManager.driveSectionRequestedStateFlow.value)
+                val bounds = checkNotNull(scene.warning())
+                scene.clickAt(bounds.center.x, bounds.center.y)
+                app.waitUntil("Réglages asked at Drive for $error") { app.noteeManager.driveSectionRequestedStateFlow.value }
+                app.noteeManager.driveSectionShown()
+            }
+        }
+    }
+
+    @Test
+    fun aConflictWaitingOpensItsDialogAgainAndNotReglages() = runBlocking {
+        val sync = FakeSync(DriveSyncState.Error(DriveSyncError.Drive), listOf(conflict("u1"), conflict("u2", mergingByHand = true)))
+        loadKoinModules(module { single<DriveSync> { sync } })
+        val queue = DriveConflictQueue()
+        queue.putOff("u1")
+        queue.putOff("u2")
+        scene(queue).use { scene ->
+            app.waitUntil("the icon") { scene.warning() != null }
+            val bounds = checkNotNull(scene.warning())
+            scene.clickAt(bounds.center.x, bounds.center.y)
+            app.waitUntil("the conflict to answer is back in the queue") { "u1" !in queue.putOff }
+            assertTrue("u2" in queue.putOff, "the one merged by hand has no dialog to bring back")
+            assertFalse(app.noteeManager.driveSectionRequestedStateFlow.value, "a conflict does not open Réglages")
+        }
+    }
+}

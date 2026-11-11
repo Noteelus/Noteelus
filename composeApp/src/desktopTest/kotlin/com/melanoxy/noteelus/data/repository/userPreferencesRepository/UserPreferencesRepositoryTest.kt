@@ -49,7 +49,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(true, preferences.reopenLastNoteAtLaunch) // the owner said yes
         assertEquals(null, preferences.lastOpenNoteId)
         assertEquals(true, preferences.isEditorShowLineNumber)
-        assertEquals(false, preferences.isEditorStartInMinimalistMode)
+        assertEquals(true, preferences.isEditorStartInMinimalistMode) // a note opens compact
         assertEquals(false, preferences.noteeIsAlwaysOnTop)
         assertEquals(1.0f, preferences.textScale)
     }
@@ -60,7 +60,7 @@ class UserPreferencesRepositoryTest {
         repository.setReopenLastNoteAtLaunch(false)
         repository.setLastOpenNoteId(42)
         repository.setEditorShowLineNumber(false)
-        repository.setEditorStartInMinimalistMode(true)
+        repository.setEditorStartInMinimalistMode(false)
         repository.setAlwaysOnTop(true)
         repository.setTextScale(1.25f)
 
@@ -69,7 +69,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, preferences.reopenLastNoteAtLaunch)
         assertEquals(42L, preferences.lastOpenNoteId)
         assertEquals(false, preferences.isEditorShowLineNumber)
-        assertEquals(true, preferences.isEditorStartInMinimalistMode)
+        assertEquals(false, preferences.isEditorStartInMinimalistMode)
         assertEquals(true, preferences.noteeIsAlwaysOnTop)
         assertEquals(1.25f, preferences.textScale)
 

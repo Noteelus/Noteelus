@@ -284,6 +284,11 @@ class EditorTestApp(
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
 
     init {
+        // The tests draw the whole window, with its explorer and pane: Avancé. A note opens
+        // in Minimal by default, which a test of that asks for
+        kotlinx.coroutines.runBlocking {
+            database.userPreferencesDao().update { it.copy(isEditorStartInMinimalistMode = false) }
+        }
         startKoin {
             modules(module {
                 single<NoteRepository> { noteRepository }

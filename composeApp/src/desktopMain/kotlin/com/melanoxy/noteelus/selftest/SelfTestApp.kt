@@ -80,6 +80,11 @@ internal class SelfTestApp(val folder: File, val dataFolder: File, private val c
             single<FilePicker> { filePicker }
         })
         noteeManager = koin.get()
+        // The checks draw the whole window, explorer and pane: Avancé, since a note opens in Minimal
+        kotlinx.coroutines.runBlocking {
+            koin.get<com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository>()
+                .setEditorStartInMinimalistMode(false)
+        }
         screens.launch {
             noteeManager.eventFlow.collect { event ->
                 if (event is NoteeEvent.DisplaySnackBar) snackbars += event.messageNativeText.toTextString()

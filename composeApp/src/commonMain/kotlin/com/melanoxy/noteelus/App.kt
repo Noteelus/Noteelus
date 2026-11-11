@@ -70,6 +70,12 @@ fun App(
         val driveSync = currentKoinScope().get<DriveSync>()
 
 
+        // The layout the app opens in follows the setting, once: a change in Réglages is for the
+        // next launch, as the two arrows switch the open window and Réglages do not hide themselves
+        LaunchedEffect(userPreferencesRepository) {
+            noteeManager.setIsOnMinimalistVersion(userPreferencesRepository.userPreferencesFlow.first().isEditorStartInMinimalistMode)
+        }
+
         LaunchedEffect(Unit) {
             initUserPreferences(
                 getUserPreferencesUseCase,
@@ -129,7 +135,8 @@ fun App(
 
             noteeManager.setSnackbarHostState(snackbarHostState)
 
-            val driveConflictQueue = remember { DriveConflictQueue() }
+            // The window's Drive warning, outside this screen on the Mac, asks the same queue
+            val driveConflictQueue = currentKoinScope().getOrNull<DriveConflictQueue>() ?: remember { DriveConflictQueue() }
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,

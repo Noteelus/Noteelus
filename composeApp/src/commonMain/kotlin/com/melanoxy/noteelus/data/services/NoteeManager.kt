@@ -19,9 +19,14 @@ interface NoteeManager {
     val eventFlow: Flow<NoteeEvent>
     val userPreferencesStateFlow: StateFlow<UserPreferencesEntity>
     fun toggleIsOnMinimalistVersion()
+    fun setIsOnMinimalistVersion(minimalist: Boolean)
     // The Mac's app menu asks for Réglages from outside the screens; the screen that shows them opens them
     val settingsRequestedSharedFlow: SharedFlow<Unit>
     fun requestSettings()
+    // Réglages opened by the Drive warning scroll to the Drive section; the screen says when it has
+    val driveSectionRequestedStateFlow: StateFlow<Boolean>
+    fun requestSettingsAtDrive()
+    fun driveSectionShown()
     fun toggleIsCompositionScreenMaximized()
     fun toggleIsSecondScreenToFold()
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
@@ -49,6 +54,16 @@ class NoteeManagerImpl : NoteeManager {
     override val settingsRequestedSharedFlow = settingsRequestedMutableSharedFlow.asSharedFlow()
     override fun requestSettings() {
         settingsRequestedMutableSharedFlow.tryEmit(Unit)
+    }
+
+    private val driveSectionRequestedMutableStateFlow = MutableStateFlow(false)
+    override val driveSectionRequestedStateFlow = driveSectionRequestedMutableStateFlow.asStateFlow()
+    override fun requestSettingsAtDrive() {
+        driveSectionRequestedMutableStateFlow.value = true
+        requestSettings()
+    }
+    override fun driveSectionShown() {
+        driveSectionRequestedMutableStateFlow.value = false
     }
 
     // ---- PRIVATE MEMBERS ----
@@ -88,9 +103,6 @@ class NoteeManagerImpl : NoteeManager {
 
     override fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity) {
         this.userPreferencesMutableStateFlow.value = userPreferencesEntity
-        if (userPreferencesEntity.isEditorStartInMinimalistMode) {
-            isOnMinimalistVersionMutableStateFlow.value = true
-        }
     }
 
     override suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity) {
@@ -101,6 +113,9 @@ class NoteeManagerImpl : NoteeManager {
 
     override fun toggleIsOnMinimalistVersion() {
         isOnMinimalistVersionMutableStateFlow.value = !isOnMinimalistVersionStateFlow.value
+    }
+    override fun setIsOnMinimalistVersion(minimalist: Boolean) {
+        isOnMinimalistVersionMutableStateFlow.value = minimalist
     }
     override fun toggleIsCompositionScreenMaximized() {
         isCompositionScreenMaximizedMutableStateFlow.value = !isCompositionScreenMaximizedStateFlow.value
