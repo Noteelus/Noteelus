@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The api fences and Google Drive -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".MainApplication"
         android:allowBackup="true"
@@ -21,6 +24,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Shows Google's account picker and consent screen for the Drive sign-in, with no screen of its own -->
+        <activity
+            android:name="com.melanoxy.noteelus.data.drive.DriveSignInActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Lends a file of a note to the app that opens it, for as long as it shows it -->
         <provider
             android:name="androidx.core.content.FileProvider"

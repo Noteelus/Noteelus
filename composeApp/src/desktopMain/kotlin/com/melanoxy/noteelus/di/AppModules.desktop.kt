@@ -19,7 +19,10 @@ import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
-import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
+import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.drive.DesktopDriveAuth
+import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_ID
+import com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET
 import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 
@@ -32,7 +35,14 @@ actual fun platformModule() = module {
     single<BackupFolder> { DesktopBackupFolder() }
     single<FileOpener> { DesktopFileOpener() }
     single<SoundPlayer> { JavaSoundPlayer() }
-    // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
-    single<DriveAuth> { UnavailableDriveAuth() }
+    // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up
+    single<DriveAuth> {
+        DesktopDriveAuth(
+            clientId = GOOGLE_DESKTOP_CLIENT_ID,
+            clientSecret = GOOGLE_DESKTOP_CLIENT_SECRET,
+            http = driveHttpClient(Java),
+            store = desktopNoteeKeyStore(service = DRIVE_KEYCHAIN_SERVICE),
+        )
+    }
     single { DriveClient(driveHttpClient(Java), get()) }
 }

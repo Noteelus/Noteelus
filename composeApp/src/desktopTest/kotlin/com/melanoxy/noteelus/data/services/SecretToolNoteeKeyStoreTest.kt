@@ -86,7 +86,7 @@ class SecretToolNoteeKeyStoreTest {
 
     @Test
     fun noStoreThrowsWhateverTheRunnerDoes() {
-        val store = SecretToolNoteeKeyStore { _, _ -> throw SecurityException("no") }
+        val store = SecretToolNoteeKeyStore(runner = { _, _ -> throw SecurityException("no") })
         assertNull(store.keyOf("github"))
         assertEquals(emptyList(), store.keys())
         assertFalse(store.save("github", github))
