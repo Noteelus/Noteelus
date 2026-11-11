@@ -84,7 +84,7 @@ fun noteeSourceEditOf(
     val (inline, map) = parseNoteeInlineWithMap(source, valueOf)
     val shown = inline.text
     require(from in 0..to && to <= shown.length) { "$from until $to is not in a shown text of ${shown.length}" }
-    if (map.isInsideAtomic(from) || map.isInsideAtomic(to) || shown.splitsAPair(from) || shown.splitsAPair(to)) return null
+    if (map.isInsideAtomic(from) || map.isInsideAtomic(to) || shown.splitsACharacter(from) || shown.splitsACharacter(to)) return null
 
     val deleted = BooleanArray(source.length)
     for (index in from until to) for (at in map.sourceStart(index) until map.sourceEnd(index)) deleted[at] = true
@@ -105,6 +105,7 @@ fun noteeSourceEditOf(
     val start = if (firstDeleted < 0) insertAt else minOf(insertAt, firstDeleted)
     val end = if (firstDeleted < 0) insertAt else maxOf(insertAt, deleted.indexOfLast { it } + 1)
     val expected = shown.substring(0, from) + typed + shown.substring(to)
+    val stylesBefore = inline.styleKinds()
 
     fun editWith(text: String): NoteeSourceEdit? {
         val replacement = buildString {
@@ -115,7 +116,13 @@ fun noteeSourceEditOf(
             if (insertAt == end) append(text)
         }
         val changed = source.substring(0, start) + replacement + source.substring(end)
-        val isWhatIsSeen = keepsKind(changed) && parseNoteeInline(changed, valueOf).text == expected
+        val after = parseNoteeInline(changed, valueOf)
+        // The same text can come with other styles: a typed [ can pair with the ] that closed a style
+        val isWhatIsSeen = keepsKind(changed) && after.text == expected && after.styleKinds().let { stylesAfter ->
+            val shift = typed.length - (to - from)
+            (0 until from).all { stylesBefore[it] == stylesAfter[it] } &&
+                (to until shown.length).all { stylesBefore[it] == stylesAfter[it + shift] }
+        }
         return if (isWhatIsSeen) NoteeSourceEdit(start, end, replacement) else null
     }
 
@@ -124,5 +131,24 @@ fun noteeSourceEditOf(
     )
 }
 
-// Whether an offset falls between the two halves of a character outside the BMP
-private fun String.splitsAPair(offset: Int) = offset in 1 until length && this[offset - 1].isHighSurrogate() && this[offset].isLowSurrogate()
+// Whether an offset falls inside one character: between the two halves of one outside the BMP, or
+// between the \r and the \n of a line end, where typing would add a line
+private fun String.splitsACharacter(offset: Int) = offset in 1 until length &&
+    (this[offset - 1].isHighSurrogate() && this[offset].isLowSurrogate() || this[offset - 1] == '\r' && this[offset] == '\n')
+
+// The styles over each shown character. A link's is left out, since typing into a bare address
+// changes where it ends
+private fun NoteeInline.styleKinds(): List<Set<Any>> {
+    val kinds = List(text.length) { mutableSetOf<Any>() }
+    spans.forEach { span ->
+        val kind: Any = when (span) {
+            is NoteeSpan.Link -> return@forEach
+            is NoteeSpan.Colored -> span.color
+            is NoteeSpan.UnknownDirective -> "directive ${span.name}"
+            is NoteeSpan.Value -> if (span.isChip) "chip" else "value"
+            else -> span::class
+        }
+        for (index in span.start until span.end) kinds[index] += kind
+    }
+    return kinds
+}
