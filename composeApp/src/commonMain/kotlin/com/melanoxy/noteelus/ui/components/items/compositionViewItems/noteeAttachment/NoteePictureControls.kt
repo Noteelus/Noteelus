@@ -344,15 +344,21 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     }
 }
 
-// Lays the pill out under the pictures' box, its middle under theirs, kept inside the frame's width
+// Lays the pill out under the pictures' box, its middle under theirs, kept inside the frame's width.
+// Under the last picture of a note, where the pane cannot scroll further, it goes inside the
+// picture's bottom edge instead of being cut by the pane
 private fun Modifier.underThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
     val frameWidth = constraints.maxWidth
     val box = controls.picturesBox
     val centre = box?.center?.x ?: (frameWidth / 2f)
     val x = (centre - placeable.width / 2f).roundToInt().coerceAtMost(frameWidth - placeable.width).coerceAtLeast(0)
-    val y = (box?.bottom ?: constraints.maxHeight.toFloat()).roundToInt()
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y) }
+    val bottom = box?.bottom ?: constraints.maxHeight.toFloat()
+    val list = controls.blocks?.listCoordinates?.takeIf { it.isAttached }
+    val frame = controls.frame?.takeIf { it.isAttached }
+    val isCut = list != null && frame != null && list.localPositionOf(frame, Offset(0f, bottom)).y + placeable.height > list.size.height
+    val y = if (isCut) bottom - placeable.height - MediumPadding.toPx() else bottom
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y.roundToInt()) }
 }
 
 // The round grip that a drag sizes the picture by, keeping its proportions: the frame follows the
