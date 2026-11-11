@@ -133,7 +133,7 @@ class BarPicturesTest {
 
     // The tab bar, the pointer after the last tab where the « + » shows
     @Test
-    fun tabBarNewNote() = shoot("bar-02-tabs-new-note", 800, 120, crop = intArrayOf(0, 0, 800, 44), act = {
+    fun tabBarNewNote() = shoot("bar-02-tabs-new-note", 800, 120, crop = intArrayOf(0, 0, 800, 64), act = {
         val last = boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Projets" } == true }!!
         hoverAt(last.right + 16f * 2, last.center.y)
         renderFrame()

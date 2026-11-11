@@ -5,18 +5,12 @@ import androidx.compose.foundation.background
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.action_item_new_note
 import org.jetbrains.compose.resources.stringResource
@@ -34,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -113,27 +109,32 @@ fun NoteeTabContent(
 
 }
 
+// The « + » after the last tab: shown once the pointer comes past it, as the owner wants, in a
+// square of the tab's height lit around the pointer, so that the hand does not hide it
 @Composable
 private fun NewNoteAfterTabs(onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    Box(
-        modifier = Modifier
-            .size(width = 32.dp, height = 24.dp)
-            .hoverable(interactionSource)
-            .pointerHoverIcon(PointerIcon.Hand)
-            // For the mouse only: an invisible stop would catch Tab
-            .focusProperties { canFocus = false }
-            .clickable(interactionSource = interactionSource, indication = null) { onClick() },
-        contentAlignment = Alignment.Center,
+    NoteeIconButtonBox(
+        onClick = onClick,
+        modifier = Modifier.padding(start = 4.dp),
+        size = NewNoteButtonSize,
+        label = stringResource(Res.string.action_item_new_note),
+        tooltip = Res.string.action_item_new_note,
+        // For the mouse only: an invisible stop would catch Tab
+        canFocus = false,
+        interactionSource = interactionSource,
     ) {
         if (isHovered) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = stringResource(Res.string.action_item_new_note),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
+                contentDescription = null,
+                tint = Notee.colors.accent,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
 }
+
+// As high as a tab
+internal val NewNoteButtonSize = 24.dp

@@ -18,7 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.HoverAccentIcon
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
+import noteelus.composeapp.generated.resources.action_item_new_note
 import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.tab_bar_to_advanced
@@ -57,12 +58,13 @@ fun AdditionalTabOptionContent(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if(!platformIsDesktop() || iconIsClicked)
-        HoverAccentIcon(
-            imageVector =  NoteeIconPack.FilePlus2 ,
-            modifier = Modifier.padding(1.dp),
-            tint =  MaterialTheme.colorScheme.onTertiaryContainer,
-            accentColor = MaterialTheme.colorScheme.primary,
-            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) }
+        NoteeIconButton(
+            icon = NoteeIconPack.FilePlus2,
+            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) },
+            tooltip = Res.string.action_item_new_note,
+            size = DefaultBarSize,
+            iconSize = if (platformIsDesktop()) 18.dp else 24.dp,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
 
         Spacer(Modifier.width(DefaultPadding))
