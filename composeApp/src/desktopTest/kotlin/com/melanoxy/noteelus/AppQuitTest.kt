@@ -2,8 +2,13 @@ package com.melanoxy.noteelus
 
 import androidx.room3.Room
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.drive.UnavailableDriveAuth
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.repository.noteRepository.AUTOSAVE_DEBOUNCE_MILLIS
+import com.melanoxy.noteelus.di.DRIVE_SWITCH
+import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -45,6 +50,20 @@ class AppQuitTest {
         assertSavedOnTheWayOut()
     }
 
+    // The app a test starts never reads the owner's keychain nor his Drive sign-in: on a Mac where
+    // he signed in, macOS would ask him to let this JVM read his Google account's item. It is told
+    // so on its command line, refuses to start without it, and its graph keeps every key in memory
+    @Test
+    fun theAppATestStartsKeepsOutOfTheKeychainAndOfDrive() {
+        startApp("exit")
+        assertTrue(app.waitFor(60, TimeUnit.SECONDS), "The app did not end:\n${output()}")
+        appOutputReader.join(5_000)
+
+        assertEquals(MemoryNoteeKeyStore::class.java.name, valueSaid("KEYS"))
+        assertEquals(UnavailableDriveAuth::class.java.name, valueSaid("DRIVE"))
+        assertEquals("memory", valueSaid("LOCK"))
+    }
+
     // destroy sends SIGTERM on macOS and Linux
     @Test
     fun aKillSavesTheOpenNote() {
@@ -62,6 +81,10 @@ class AppQuitTest {
             java,
             "-Duser.home=${home.path}",
             "-Dapple.awt.UIElement=true", // no Dock icon while it runs
+            // As the tests' own JVM (composeApp/build.gradle.kts): no Drive, no keychain, a lock in memory
+            "-D$DRIVE_SWITCH=off",
+            "-D$KEY_STORE_SWITCH=memory",
+            "-D$LOCK_STORE_SWITCH=memory",
             "-cp", System.getProperty("java.class.path"),
             QuittingApp::class.java.name,
             quit,

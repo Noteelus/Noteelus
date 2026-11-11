@@ -2,12 +2,18 @@ package com.melanoxy.noteelus
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.di.DRIVE_SWITCH
+import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
 import org.koin.mp.KoinPlatform
 import java.awt.EventQueue
@@ -37,6 +43,12 @@ object QuittingApp {
     }
 
     private fun run(quit: String) {
+        // Nor the owner's keychain and Drive sign-in: without the switches the app would read his
+        // items as it starts, and macOS would ask him for them
+        check(System.getProperty(DRIVE_SWITCH) == "off" && System.getProperty(KEY_STORE_SWITCH) == "memory" &&
+            System.getProperty(LOCK_STORE_SWITCH) == "memory") {
+            "Started without -D$DRIVE_SWITCH=off -D$KEY_STORE_SWITCH=memory -D$LOCK_STORE_SWITCH=memory"
+        }
         // The test gives it a home of its own: nothing may reach the real app data folder
         check(databaseFile().startsWith(File(System.getProperty("user.home")))) {
             "The database would be ${databaseFile()}, outside of the test's home"
@@ -46,6 +58,10 @@ object QuittingApp {
         thread(name = "app") { com.melanoxy.noteelus.main(emptyArray()) }
         waitUntil("the window shows") { Window.getWindows().any { it.isShowing } }
         val koin = KoinPlatform.getKoin()
+        // Where the graph keeps its keys, by the classes' names: never what a key holds
+        println("KEYS ${koin.get<NoteeKeyStore>()::class.java.name}")
+        println("DRIVE ${koin.get<DriveAuth>()::class.java.name}")
+        println("LOCK ${if (koin.get<AppLock>().keepsItsPasswordInMemoryOnly) "memory" else "device"}")
         val noteEditorSession = koin.get<NoteRepository>().noteEditorSession
 
         val noteId = runBlocking {

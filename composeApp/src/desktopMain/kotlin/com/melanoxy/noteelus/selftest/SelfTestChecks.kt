@@ -99,6 +99,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("charsets") { charsets() },
     Check("preferences") { app().preferences() },
     Check("Drive kept out") { app(); driveKeptOut() },
+    Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
 )
 
@@ -127,6 +128,17 @@ private fun driveKeptOut(): String {
     val auth = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.drive.DriveAuth>()
     check(auth is com.melanoxy.noteelus.data.drive.UnavailableDriveAuth) { "the graph holds ${auth::class.simpleName}: it could reach Drive" }
     return "no sign-in is read and nothing is sent"
+}
+
+// The self-test must never read the owner's keychain: a process that is not the app he installed
+// makes macOS ask him for each item. The graph keeps the api keys, the Drive sign-in and the lock in
+// memory
+private fun keyStoreKeptOut(): String {
+    val koin = org.koin.mp.KoinPlatform.getKoin()
+    val keys = koin.get<NoteeKeyStore>()
+    check(keys is com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore) { "the graph's api keys are in ${keys::class.simpleName}" }
+    check(koin.get<com.melanoxy.noteelus.data.lock.AppLock>().keepsItsPasswordInMemoryOnly) { "the graph's lock reads the device's key store" }
+    return "the api keys and the lock in memory, no keychain item read"
 }
 
 private val isWindows = System.getProperty("os.name").lowercase().contains("win")
@@ -385,9 +397,10 @@ private fun httpsWithoutNetwork(): String {
 
 // ---- THE SYSTEM ----
 
-// The store of this platform, asked for a key no one has. Nothing is ever written to it
+// The store of this platform, asked for a key no one has, under a service of the self-test's own:
+// never the app's, whose items the owner's keychain holds. Nothing is ever written to it
 private fun keyStore(): String {
-    val store = desktopNoteeKeyStore()
+    val store = desktopNoteeKeyStore(service = "com.melanoxy.noteelus.self-test")
     if (!store.canKeepKeys) return "none on this system"
     val name = "noteelus-self-test-${UUID.randomUUID()}"
     check(store.keyOf(name) == null) { "the store has a key named $name" }

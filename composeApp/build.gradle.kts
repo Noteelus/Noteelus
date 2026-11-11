@@ -171,6 +171,9 @@ tasks.named<Test>("desktopTest") {
     systemProperty("noteelus.drive", "off")
     // Nor the lock the owner may have set in it (data/lock/AppLock.kt)
     systemProperty("noteelus.lock", "memory")
+    // Nor any item of his keychain: the api keys and the Drive sign-in stay in memory (di/AppModules.desktop.kt).
+    // An app a test starts in a JVM of its own is given the three on its command line (AppQuitTest)
+    systemProperty("noteelus.keystore", "memory")
 }
 
 room3 {

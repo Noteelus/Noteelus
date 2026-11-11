@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
+import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -42,6 +43,8 @@ fun runSelfTest(reportFile: File? = null): Int {
     System.setProperty(DRIVE_SWITCH, "off")
     // Nor meet the lock the owner set: its password stays in memory, out of his keychain
     System.setProperty(LOCK_STORE_SWITCH, "memory")
+    // Nor read anything of his keychain: the api keys and the Drive sign-in stay in memory too
+    System.setProperty(KEY_STORE_SWITCH, "memory")
 
     report.printWriter().use { out ->
         fun say(line: String) {
