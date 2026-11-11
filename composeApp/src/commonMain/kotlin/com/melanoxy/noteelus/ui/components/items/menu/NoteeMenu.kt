@@ -1,77 +1,101 @@
 package com.melanoxy.noteelus.ui.components.items.menu
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
-import com.melanoxy.noteelus.ui.theme.BigPadding
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-// One line of a menu of the app. The pane's menus (items, rows, columns, titles, pictures) and the
-// desktop's text menus are lists of these, so they all look like the toolbar's menu
+// One line of a menu of the app. The pane's menus (items, rows, columns, titles, pictures), the
+// explorer's, the toolbar's and the desktop's text menus are lists of these, so they all look alike
 sealed interface NoteeMenuEntry {
 
-    // A shortcut is the keys that do the same, as « ⌘C »; a destructive entry, as Supprimer, is red
+    // A shortcut is the keys that do the same, as « ⌘C »; a destructive entry, as Supprimer, is red.
+    // An icon with a tint of its own keeps it, as the toolbar's text colours
     data class Action(
         val label: String,
         val icon: ImageVector? = null,
         val shortcut: String? = null,
         val isDestructive: Boolean = false,
         val isEnabled: Boolean = true,
+        val iconTint: Color? = null,
         val onClick: () -> Unit,
     ) : NoteeMenuEntry
 
-    // Opens its own entries beside it, as the toolbar's overflow does
+    // Opens its own entries beside it, when the pointer rests on it or on a click
     data class SubMenu(
         val label: String,
         val icon: ImageVector? = null,
@@ -93,10 +117,77 @@ sealed interface NoteeMenuEntry {
     data object Divider : NoteeMenuEntry
 }
 
+private val NoteeMenuEntry.icon: ImageVector?
+    get() = when (this) {
+        is NoteeMenuEntry.Action -> icon
+        is NoteeMenuEntry.SubMenu -> icon
+        is NoteeMenuEntry.Swatches -> icon
+        NoteeMenuEntry.Divider -> null
+    }
+
 // The keys of a shortcut as a menu names them: Cmd's symbol on the Mac, Ctrl elsewhere. Copy, cut
 // and paste are not KeyShortcuts, since the text fields handle those keys themselves
 fun commandKeysName(letter: Char): String =
     if (getPlatform().platformOs == PlatformOs.MAC) "⌘$letter" else "Ctrl+$letter"
+
+// ---- THE LOOK ----
+
+// What changes between a pointer and a finger: a pointer is precise, so a desktop's entries are as
+// compact as its other lists; a finger needs a target of 48 dp and larger words
+@Immutable
+internal class NoteeMenuSizes(
+    val entryHeight: Dp,
+    val labelSize: TextUnit,
+    val shortcutSize: TextUnit,
+    val iconSize: Dp,
+    val dotSize: Dp, // a colour dot with its ring
+    val maxWidth: Dp, // longer words end in « … »
+)
+
+internal val PointerMenuSizes = NoteeMenuSizes(
+    entryHeight = 32.dp, labelSize = 13.sp, shortcutSize = 12.sp, iconSize = 16.dp, dotSize = 22.dp, maxWidth = 300.dp,
+)
+internal val TouchMenuSizes = NoteeMenuSizes(
+    entryHeight = 48.dp, labelSize = 15.sp, shortcutSize = 13.sp, iconSize = 20.dp, dotSize = 26.dp, maxWidth = 320.dp,
+)
+
+internal val LocalNoteeMenuSizes = staticCompositionLocalOf {
+    if (getPlatform().platformCategory == PlatformCategory.MOBILE) TouchMenuSizes else PointerMenuSizes
+}
+
+// The measures every menu shares, in both themes and on every platform (docs/design/menus.md)
+internal object NoteeMenuLook {
+    val CornerRadius = 10.dp // Réglages' cards
+    val Inset = 4.dp // between the container's edge and a lit entry, on every side
+    val LitRadius = CornerRadius - Inset // so that a lit entry's corners follow the container's
+    val EntryPadding = 10.dp // inside an entry, before its icon and after its last word
+    val IconGap = 10.dp
+    val MinWidth = 180.dp
+    val Border = 0.5.dp // Réglages' hairline
+    val Shadow = 8.dp
+    val WindowMargin = 24.dp // a long menu scrolls rather than touch the window's top and bottom
+    val HoverDelayMillis = 180L // the pointer passing over a sub-menu's entry on its way opens nothing
+}
+
+// The style of a menu's words: Inter, as the rest of the app, at Réglages' weight
+@Composable
+private fun menuText(size: TextUnit, color: Color, weight: FontWeight = FontWeight.Normal): TextStyle =
+    NoteeStyle().copy(fontSize = size, lineHeight = size * 1.3f, fontWeight = weight, color = color, letterSpacing = 0.sp)
+
+// Material keeps 8 dp above the first entry and under the last: a menu of the app keeps its inset
+// on every side, so that a lit entry sits as far from each edge of the container
+private fun Modifier.insetVertically(): Modifier = layout { measurable, constraints ->
+    val extra = (8.dp - NoteeMenuLook.Inset).roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(
+            minHeight = constraints.minHeight + extra * 2,
+            maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + extra * 2 else Constraints.Infinity,
+        )
+    )
+    layout(placeable.width, (placeable.height - extra * 2).coerceAtLeast(0)) { placeable.place(0, -extra) }
+}
+
+// ---- THE MENU ----
 
 // A menu of the app. With at, it opens where the pointer was, in the coordinates of its parent, as
 // a right click's menu does; without, it opens under its parent, as a button's menu does. Choosing
@@ -128,29 +219,43 @@ private fun Modifier.pointAt(at: Offset): Modifier = layout { measurable, constr
     }
 }
 
-// Material's menu, kept in the composition only while its popup is on the screen, fading in, open or
-// fading out, and started afresh at each opening. A menu closed before it had finished fading in
-// drops its popup at once, and its animation, cut short, leaves the menu set to open: kept, it would
-// show its popup again by itself at its next drawing, to fade it out, and the popup would take the
-// keys. Every menu of the app goes through this one, never through DropdownMenu itself
+// The container of every menu of the app: Material's popup, which places it, moves the focus with
+// the arrows and fades it in, in the app's own card. It is kept in the composition only while its
+// popup is on the screen, fading in, open or fading out, and started afresh at each opening. A menu
+// closed before it had finished fading in drops its popup at once, and its animation, cut short,
+// leaves the menu set to open: kept, it would show its popup again by itself at its next drawing, to
+// fade it out, and the popup would take the keys. Every menu of the app goes through this one,
+// never through DropdownMenu itself
 @Composable
 fun NoteeDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(0.dp, 0.dp),
     properties: PopupProperties = PopupProperties(focusable = true),
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var isPopupShown by remember { mutableStateOf(false) }
     if (!expanded && !isPopupShown) return
 
+    val sizes = LocalNoteeMenuSizes.current
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val maxHeight = (windowHeight - NoteeMenuLook.WindowMargin * 2).coerceAtLeast(sizes.entryHeight * 3)
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        // As wide as its longest entry, between these two
+        modifier = modifier
+            .widthIn(min = NoteeMenuLook.MinWidth, max = sizes.maxWidth)
+            .heightIn(max = maxHeight)
+            .insetVertically(),
+        offset = offset,
         properties = properties,
-        containerColor = containerColor,
+        shape = RoundedCornerShape(NoteeMenuLook.CornerRadius),
+        containerColor = Notee.colors.menuBg,
+        tonalElevation = 0.dp,
+        shadowElevation = NoteeMenuLook.Shadow,
+        border = BorderStroke(NoteeMenuLook.Border, Notee.colors.menuBorder),
     ) {
         DisposableEffect(Unit) {
             isPopupShown = true
@@ -160,6 +265,18 @@ fun NoteeDropdownMenu(
     }
 }
 
+// A line between two groups of entries, as Réglages' between two rows
+@Composable
+internal fun NoteeMenuDivider() {
+    HorizontalDivider(
+        thickness = NoteeMenuLook.Border,
+        color = Notee.colors.menuBorder,
+        modifier = Modifier.padding(horizontal = NoteeMenuLook.Inset + NoteeMenuLook.EntryPadding, vertical = NoteeMenuLook.Inset),
+    )
+}
+
+// A menu's entries, its sub-menus beside it. A sub-menu opens when the pointer rests on its entry,
+// on a click, or on → from the keys; ← or Esc closes it
 @Composable
 private fun NoteeMenuPopup(
     expanded: Boolean,
@@ -167,8 +284,27 @@ private fun NoteeMenuPopup(
     onChosen: () -> Unit,
     entries: List<NoteeMenuEntry>,
     isFocusable: Boolean,
+    isSubMenu: Boolean = false,
 ) {
     var openSubMenu by remember { mutableStateOf<Int?>(null) }
+    // A sub-menu opened by a click or the keys takes them; one the pointer opened leaves them here
+    // and lets the pointer go on over this menu: an open popup that takes the keys holds the pointer
+    // too, and the pointer could no longer close it by resting on another entry
+    var subMenuTakesKeys by remember { mutableStateOf(false) }
+    // The entry the pointer rests on: once it has stayed there a moment, its sub-menu opens, or the
+    // sub-menu of another entry closes
+    var hovered by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(hovered) {
+        val index = hovered ?: return@LaunchedEffect
+        delay(NoteeMenuLook.HoverDelayMillis)
+        val shown = index.takeIf { entries.getOrNull(it) is NoteeMenuEntry.SubMenu }
+        if (shown != openSubMenu) {
+            subMenuTakesKeys = false
+            openSubMenu = shown
+        }
+    }
+    // When one entry has an icon, the words of all of them start at the same place
+    val reservesIcon = entries.any { it.icon != null }
 
     NoteeDropdownMenu(
         expanded = expanded,
@@ -176,16 +312,30 @@ private fun NoteeMenuPopup(
             openSubMenu = null
             onDismissRequest()
         },
+        // A sub-menu's first entry is level with the entry that opened it
+        offset = if (isSubMenu) DpOffset(0.dp, -(NoteeMenuLook.Inset + NoteeMenuLook.Border)) else DpOffset(0.dp, 0.dp),
+        modifier = if (isSubMenu) Modifier.onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+                onDismissRequest()
+                true
+            } else false
+        } else Modifier,
         properties = PopupProperties(focusable = isFocusable),
     ) {
         entries.forEachIndexed { index, entry ->
+            val onHover = { isOver: Boolean ->
+                if (isOver) hovered = index else if (hovered == index) hovered = null
+            }
             when (entry) {
                 is NoteeMenuEntry.Action -> NoteeMenuItem(
                     label = entry.label,
                     icon = entry.icon,
+                    iconTint = entry.iconTint,
                     isEnabled = entry.isEnabled,
                     shortcut = entry.shortcut,
                     isDestructive = entry.isDestructive,
+                    reservesIcon = reservesIcon,
+                    onHover = onHover,
                     onClick = {
                         openSubMenu = null
                         onChosen()
@@ -197,10 +347,14 @@ private fun NoteeMenuPopup(
                     NoteeMenuItem(
                         label = entry.label,
                         icon = entry.icon,
-                        onClick = { openSubMenu = index },
-                        trailingIcon = {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                        }
+                        hasSubMenu = true,
+                        isLit = openSubMenu == index,
+                        reservesIcon = reservesIcon,
+                        onHover = onHover,
+                        onClick = {
+                            subMenuTakesKeys = true
+                            openSubMenu = index
+                        },
                     )
                     // The sub-menu opens at the entry's right edge, level with it
                     Box(Modifier.matchParentSize()) {
@@ -213,60 +367,71 @@ private fun NoteeMenuPopup(
                                     onChosen()
                                 },
                                 entries = entry.entries,
-                                isFocusable = isFocusable,
+                                isFocusable = isFocusable && subMenuTakesKeys,
+                                isSubMenu = true,
                             )
                         }
                     }
                 }
 
-                is NoteeMenuEntry.Swatches -> NoteeMenuSwatches(entry) { index ->
+                is NoteeMenuEntry.Swatches -> NoteeMenuSwatches(entry, reservesIcon, onHover) { index ->
                     openSubMenu = null
                     onChosen()
                     entry.onSelect(index)
                 }
 
-                NoteeMenuEntry.Divider -> HorizontalDivider(
-                    modifier = Modifier.padding(vertical = DefaultPadding),
-                    color = Notee.colors.divider
-                )
+                NoteeMenuEntry.Divider -> NoteeMenuDivider()
             }
         }
     }
 }
 
-// A Swatches entry with its label is laid out as a menu item is: the same padding, height, icon and
-// label, the dots at the right
+// A Swatches entry with its label is laid out as an entry is: the same height, icon and label, the
+// dots at the right. Without, the dots start where the words of the entries do
 @Composable
-private fun NoteeMenuSwatches(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
+private fun NoteeMenuSwatches(
+    entry: NoteeMenuEntry.Swatches,
+    reservesIcon: Boolean,
+    onHover: (Boolean) -> Unit,
+    onSelect: (Int) -> Unit,
+) {
+    val sizes = LocalNoteeMenuSizes.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    LaunchedEffect(isHovered) { onHover(isHovered) }
     val label = entry.label
-    if (label == null) NoteeMenuSwatchDots(entry, onSelect) else Row(
+    Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .padding(MenuDefaults.DropdownMenuItemContentPadding),
+            .fillMaxWidth()
+            .height(sizes.entryHeight)
+            .hoverable(interactionSource)
+            .padding(horizontal = NoteeMenuLook.Inset)
+            // The dot's ring is 3.5 dp out from its colour: the colour lines up with the words
+            .padding(start = if (label == null) NoteeMenuLook.EntryPadding - 3.5.dp else NoteeMenuLook.EntryPadding, end = NoteeMenuLook.EntryPadding - 3.5.dp),
     ) {
-        entry.icon?.let {
-            Icon(imageVector = it, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
+        if (label != null) {
+            MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
+            Text(
+                text = label,
+                style = menuText(sizes.labelSize, Notee.colors.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 16.dp),
+            )
+        } else if (reservesIcon) {
+            Spacer(Modifier.width(sizes.iconSize + NoteeMenuLook.IconGap))
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(end = BigPadding),
-        )
-        SettingsAccentDots(entry.swatches, entry.selectedIndex ?: -1, onSelect)
+        NoteeMenuSwatchDots(entry, onSelect)
     }
 }
 
-// The dots of a Swatches entry without a label, at the menu's own inner margins and as high as an
-// entry, so that they sit level with the entry that opened them. A dot the pointer is on, or that
-// has the keyboard's focus, is ringed faintly in its colour; the one in use fully
+// The dots of a Swatches entry. A dot the pointer is on, or that has the keyboard's focus, is
+// ringed faintly in its colour; the one in use fully
 @Composable
 private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
     Row(
-        modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         entry.swatches.forEachIndexed { index, (color, name) ->
@@ -280,7 +445,7 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
                 else -> Color.Transparent
             }
             Box(
-                Modifier.size(22.dp)
+                Modifier.size(LocalNoteeMenuSizes.current.dotSize)
                     .border(1.5.dp, ring, CircleShape)
                     .padding(3.5.dp)
                     .clip(CircleShape)
@@ -288,15 +453,33 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
                     .pointerHoverIcon(PointerIcon.Hand)
                     .hoverable(interactionSource)
                     .semantics { selected = isLit; contentDescription = name }
-                    .clickable(interactionSource = interactionSource, role = Role.Button) { onSelect(index) }
+                    .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onSelect(index) }
             )
         }
     }
 }
 
-// One entry: its icon in the accent, its label, and at the right its shortcut or an arrow. The
-// toolbar's menu draws its entries with it too. A lit entry is the one Enter takes, in a menu the
-// keys go through while the focus stays in a text, as the editor's suggestions
+// The icon at the left of an entry, or the room for one when another entry of the menu has one
+@Composable
+private fun MenuIconSlot(icon: ImageVector?, tint: Color, reserves: Boolean) {
+    val sizes = LocalNoteeMenuSizes.current
+    when {
+        icon != null -> Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(sizes.iconSize))
+        reserves -> Spacer(Modifier.width(sizes.iconSize))
+        else -> return
+    }
+    Spacer(Modifier.width(NoteeMenuLook.IconGap))
+}
+
+// One entry: its icon, its label, and at the right its shortcut or the arrow of its sub-menu.
+//
+// It is lit, in a rounded band inset from the container's edges, while the pointer is on it, while
+// it has the keyboard's focus, while a sub-menu it opened is open, or when isLit says so: the entry
+// Enter takes in a menu the keys go through while the focus stays in a text, as the editor's
+// suggestions. A lit entry's icon takes the accent; a destructive entry is red, lit in a red band.
+//
+// isChecked makes it a choice that stays, as a search option: ✓ in the icon's place when it is on,
+// and choosing it leaves the menu open
 @Composable
 internal fun NoteeMenuItem(
     label: String,
@@ -306,41 +489,103 @@ internal fun NoteeMenuItem(
     shortcut: String? = null,
     isDestructive: Boolean = false,
     isLit: Boolean = false,
+    hasSubMenu: Boolean = false,
+    isChecked: Boolean? = null,
+    reservesIcon: Boolean = false,
+    onHover: (Boolean) -> Unit = {},
     onClick: () -> Unit,
-    trailingIcon: @Composable (() -> Unit)? = null
 ) {
-    DropdownMenuItem(
-        // Lit as Material lights an entry the keyboard has reached: its focus layer, a tenth of its text
-        modifier = if (isLit) Modifier.background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.1f)) else Modifier,
-        enabled = isEnabled,
-        text = {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(label)
-                if (shortcut != null) Text(
-                    text = shortcut,
-                    modifier = Modifier.padding(start = BigPadding),
-                    color = Notee.colors.textMuted
-                )
-                trailingIcon?.invoke()
+    val sizes = LocalNoteeMenuSizes.current
+    val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    LaunchedEffect(isHovered) { onHover(isHovered) }
+    val shows = isEnabled && (isLit || isHovered || isFocused || isPressed)
+
+    val band = when {
+        !shows -> Color.Transparent
+        isDestructive -> colors.error.copy(alpha = if (isPressed) 0.16f else 0.10f)
+        isPressed -> colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.7f)
+        else -> colors.menuLit
+    }
+    val disabled = colors.text.copy(alpha = 0.38f)
+    val labelColor = when {
+        !isEnabled -> disabled
+        isDestructive -> colors.error
+        else -> colors.text
+    }
+    val iconColor = when {
+        !isEnabled -> iconTint?.copy(alpha = 0.38f) ?: disabled
+        isDestructive -> colors.error
+        iconTint != null -> iconTint
+        shows -> colors.accent
+        else -> colors.textMuted
+    }
+
+    val action = Modifier.clip(RoundedCornerShape(NoteeMenuLook.LitRadius)).let { clipped ->
+        if (isChecked != null) clipped.toggleable(
+            value = isChecked,
+            enabled = isEnabled,
+            role = Role.Checkbox,
+            interactionSource = interactionSource,
+            indication = null,
+            onValueChange = { onClick() },
+        ) else clipped.clickable(
+            enabled = isEnabled,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
+    }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(sizes.entryHeight)
+            .padding(horizontal = NoteeMenuLook.Inset)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .hoverable(interactionSource, enabled = isEnabled)
+                // → opens the sub-menu, as a click does
+                .onPreviewKeyEvent { event ->
+                    if (hasSubMenu && event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                        onClick()
+                        true
+                    } else false
+                }
+                .then(action)
+                .background(band)
+                .padding(horizontal = NoteeMenuLook.EntryPadding),
+        ) {
+            if (isChecked != null) {
+                MenuIconSlot(if (isChecked) Icons.Filled.Check else null, if (isEnabled) colors.accent else disabled, reserves = true)
+            } else {
+                MenuIconSlot(icon, iconColor, reservesIcon)
             }
-        },
-        onClick = onClick,
-        leadingIcon = icon?.let { vector ->
-            {
-                Icon(
-                    imageVector = vector,
-                    contentDescription = null,
-                    tint = if (isDestructive) Notee.colors.error else iconTint ?: MaterialTheme.colorScheme.primary
-                )
-            }
-        },
-        colors = if (isDestructive) {
-            MenuDefaults.itemColors(textColor = Notee.colors.error, leadingIconColor = Notee.colors.error)
-        } else {
-            MenuDefaults.itemColors()
+            Text(
+                text = label,
+                style = menuText(sizes.labelSize, labelColor),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (shortcut != null) Text(
+                text = shortcut,
+                style = menuText(sizes.shortcutSize, if (isEnabled) colors.textMuted else disabled),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 24.dp),
+            )
+            if (hasSubMenu) Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (shows) colors.text else colors.textMuted,
+                modifier = Modifier.padding(start = 16.dp).size(sizes.iconSize),
+            )
         }
-    )
+    }
 }

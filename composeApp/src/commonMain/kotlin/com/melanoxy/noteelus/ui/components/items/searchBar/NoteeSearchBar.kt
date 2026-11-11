@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,13 +41,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import com.melanoxy.noteelus.ui.components.items.RoundedCornerCheckbox
-import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.EditorStyle
-import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.utils.platformIsDesktop
@@ -108,40 +105,17 @@ fun NoteeSearchBar(
 
             searchOptionList?.let {
 
+                // The options are choices that stay: each shows ✓ when it is on, and the menu
+                // stays open while they are set
                 NoteeDropdownMenu(
-                    expanded = isSearchOptionExpanded ,
-                    onDismissRequest = { isSearchOptionExpanded  = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    expanded = isSearchOptionExpanded,
+                    onDismissRequest = { isSearchOptionExpanded = false },
                 ) {
                     searchOptionList.value.forEach { searchOption ->
-                        DropdownMenuItem(
-                            onClick = {
-                                searchOption.onCheckedChange()
-                            },
-                            modifier = Modifier.height(IconSize),
-                            text = {
-
-                                Row(
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-
-                                    Text(
-                                        modifier = Modifier.padding(end = MaxPadding),
-                                        text = stringResource(searchOption.searchOptionNameResourceId),
-                                        style = NoteeStyle(),
-                                    )
-
-                                    RoundedCornerCheckbox(
-                                        isChecked = searchOption.isChecked,
-                                        onValueChange = { searchOption.onCheckedChange() },
-                                        modifier = Modifier.padding(end = DefaultPadding),
-                                        size = IconSize.value * 0.5f
-                                    )
-
-                                }
-                            }
+                        NoteeMenuItem(
+                            label = stringResource(searchOption.searchOptionNameResourceId),
+                            isChecked = searchOption.isChecked,
+                            onClick = { searchOption.onCheckedChange() },
                         )
                     }
                 }

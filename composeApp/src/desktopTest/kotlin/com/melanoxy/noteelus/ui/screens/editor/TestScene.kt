@@ -42,7 +42,14 @@ private const val LONG_PRESS_MILLIS = 800L
 // The size of every test scene, in pixels at density 1
 private const val SCENE_HEIGHT = 600f
 
-class TestScene(content: @Composable () -> Unit) : AutoCloseable {
+// A picture can ask for another size, in pixels, and more pixels to a dp, as a phone's width at a
+// Retina density for the menus' design
+class TestScene(
+    private val width: Int = 800,
+    private val height: Int = 600,
+    private val density: Float = 1f,
+    content: @Composable () -> Unit,
+) : AutoCloseable {
 
     private lateinit var scene: ImageComposeScene
 
@@ -61,7 +68,7 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
 
     init {
         SwingUtilities.invokeAndWait {
-            scene = ImageComposeScene(800, 600, Density(1f), Dispatchers.Main) {
+            scene = ImageComposeScene(width, height, Density(density), Dispatchers.Main) {
                 val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
                 DisposableEffect(dispatcher) {
                     dispatcher.addInput(backInput)
@@ -168,6 +175,18 @@ class TestScene(content: @Composable () -> Unit) : AutoCloseable {
                 texts = scene.semanticsOwners.drop(1).flatMap { textsIn(it.unmergedRootSemanticsNode) }
             }
             return texts.sortedWith(compareBy({ it.second.top }, { it.second.left }))
+        }
+
+    // The bounds of every node of the open popups, as a menu's container and its entries
+    val popupNodeBounds: List<Rect>
+        get() {
+            val found = mutableListOf<Rect>()
+            fun collect(node: SemanticsNode) {
+                found += node.boundsInRoot
+                node.children.forEach(::collect)
+            }
+            SwingUtilities.invokeAndWait { scene.semanticsOwners.drop(1).forEach { collect(it.unmergedRootSemanticsNode) } }
+            return found
         }
 
     // Every node that matches, each with its own bounds: the tree before rows merge their texts

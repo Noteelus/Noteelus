@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -223,16 +223,10 @@ fun NoteeFieldSettingsDialog(
                         NoteeDropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false },
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             FIELD_TYPE_DESCRIPTORS.forEach { descriptor ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(descriptor.labelRes),
-                                            style = NoteeStyle().copy(fontSize = MediumTextSize),
-                                        )
-                                    },
+                                NoteeMenuItem(
+                                    label = stringResource(descriptor.labelRes),
                                     onClick = {
                                         expanded = false
                                         currentType = descriptor.type

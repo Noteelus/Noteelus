@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeDropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -243,11 +243,10 @@ fun rememberEditorSuggestions(
 // the window. It never takes the focus, so the keys go on reaching the note
 @Composable
 fun EditorSuggestionMenu(suggestions: EditorSuggestions) {
-    DropdownMenu(
+    NoteeDropdownMenu(
         expanded = true,
         onDismissRequest = suggestions::close,
         properties = PopupProperties(focusable = false),
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
     ) {
         suggestions.shown.forEach { (index, choice) ->
             val look = lookOf(suggestions, choice)
