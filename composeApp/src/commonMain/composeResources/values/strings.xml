@@ -195,6 +195,7 @@
     <string name="editor_hint_table_caption_after_blank_line">Table: line kept apart from the table by a blank line</string>
     <string name="editor_hint_table_number_for_a_column">%1$s is a number; the column is written %2$s</string>
     <string name="editor_hint_api_dollar">write ${%1$s} to fill it in</string>
+    <string name="composition_menu_edit_in_editor">Edit in editor</string>
 
 <!-- GRAPH CHIPS -->
     <string name="composition_graph_chip_decimal_comma">#SYNTAX %1$s,%2$s: decimal comma? write %1$s.%2$s, or %1$s, %2$s for two numbers</string>

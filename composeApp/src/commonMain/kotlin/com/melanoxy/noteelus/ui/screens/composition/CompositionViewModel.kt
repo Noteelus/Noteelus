@@ -338,6 +338,7 @@ class CompositionViewModel(
             .mapLatest { (editorState, sections, answers) ->
                 val words = noteeValueWords()
                 withContext(Dispatchers.Default) {
+                    val starts = mutableMapOf<String, Int>()
                     compositionItemsOf(
                         bufferId = editorState.bufferId,
                         // A draft has no id yet: its sections are known by its buffer
@@ -347,7 +348,8 @@ class CompositionViewModel(
                         answers = answers,
                         words = words,
                         colors = paneColors,
-                    )
+                        starts = starts,
+                    ).also { sourceStarts = ItemSourceStarts(editorState.bufferId, editorState.textFieldValue.text, starts) }
                 }
             }
             //.distinctUntilChanged() // Only emit if the result actually changed
@@ -372,7 +374,25 @@ class CompositionViewModel(
         isFullScreenStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow,
         onLeaveFullScreen = ::onLeaveFullScreen,
         keysStateFlow = keysDialog,
+        onEditInEditor = ::moveEditorCursorToItem,
     )
+
+    // Where each item of the pane starts in the text it was built from. Replaced whole by each build
+    private class ItemSourceStarts(val bufferId: Long, val text: String, val starts: Map<String, Int>)
+
+    @Volatile
+    private var sourceStarts = ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap())
+
+    // « Modifier dans l'éditeur »: the editor's cursor goes to the start of the item's text, and the
+    // editor scrolls to it. Nothing is written. If the note moved on since the pane was built, the
+    // offset would point at other text, so the cursor stays where it is
+    private fun moveEditorCursorToItem(itemKey: String) {
+        val built = sourceStarts
+        val offset = built.starts[itemKey] ?: return
+        noteEditorSession.edit(built.bufferId) { current ->
+            if (current.text == built.text) current.copy(selection = TextRange(offset)) else current
+        }
+    }
 
     // The items of a note as the pane shows them, its sections opened or closed as they are, but in
     // the light colours whatever the theme: an image or a PDF of a note is printed on white
@@ -430,7 +450,7 @@ class CompositionViewModel(
     // on this device, by note and rank. The values of the note are computed once, before its items
     private suspend fun compositionItemsOf(
         bufferId: Long, note: String, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
-        words: NoteeValueWords, colors: NoteeColors,
+        words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, Int>? = null,
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
@@ -453,6 +473,7 @@ class CompositionViewModel(
             val kind = kindOf(block)
             val key = "$bufferId:$kind:${partsOfKind[kind] ?: 0}"
             partsOfKind[kind] = (partsOfKind[kind] ?: 0) + 1
+            starts?.put(key, block.start)
 
             // A paragraph with lines of embeds gives the text around them and the attachments
             if (block is NoteeBlock.Paragraph) {
@@ -463,7 +484,7 @@ class CompositionViewModel(
                 } catch (e: Exception) {
                     null
                 }
-                if (parts != null) return@flatMap parts.map(::withActions)
+                if (parts != null) return@flatMap parts.map { part -> starts?.put(part.key, block.start); withActions(part) }
             }
 
             listOfNotNull(compositionItemOrError(key = key, raw = raw) {

@@ -12,4 +12,7 @@ data class CompositionUiState(
     val onLeaveFullScreen: () -> Unit,
     // The dialog of the keys of this device, while it is open
     val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
+    // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
+    // the item's text, the editor is shown and takes the focus
+    val onEditInEditor: (itemKey: String) -> Unit = {},
 )
