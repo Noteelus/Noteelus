@@ -2,12 +2,19 @@ package com.melanoxy.noteelus.ui.components
 
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.ui.screens.composition.NOTE_PDF_WIDTH
 import com.melanoxy.noteelus.ui.screens.composition.NOTE_SNAPSHOT_WIDTH
+import com.melanoxy.noteelus.ui.screens.composition.PDF_BAND_HEIGHT
+import com.melanoxy.noteelus.ui.screens.composition.PDF_PAGE_HEIGHT
+import com.melanoxy.noteelus.ui.screens.composition.PDF_SCALE
+import com.melanoxy.noteelus.ui.screens.composition.PDF_SIDE_MARGIN
+import com.melanoxy.noteelus.ui.screens.composition.PDF_TOP_MARGIN
 import com.melanoxy.noteelus.ui.screens.composition.NoteRaster
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
 import com.melanoxy.noteelus.ui.screens.composition.pageEndsOf
+import com.melanoxy.noteelus.ui.screens.composition.pdfOfNote
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.RecordingFileSaver
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -16,10 +23,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.Inflater
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -28,6 +37,11 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.math.abs
+
+// How far, on average, a page of a PDF may differ from the pane, out of 255: it is about 1.9, and
+// a page whose glyphs lose their kerning or their slant is about 3.6
+private const val PANE_LIKENESS = 2.75
 
 // Exporter en image and en PDF, from the click to the bytes the save dialog is given: the rendered
 // pane of the whole note, drawn out of sight by the host the screen composes
@@ -113,9 +127,9 @@ class NoteExportTest {
     }
 
     @Test
-    fun aLongNoteMakesAWellFormedPdfOfSeveralA4Pages() = runBlocking {
-        openNote("Été/2026", manyLines)
-        val jpeg = imageOf(export(ActionBarAction.ExportCurrentNoteAsImage).bytes)
+    fun aLongNoteMakesAWellFormedPdfOfSeveralA4PagesOfText() = runBlocking {
+        val code = "```kotlin\n" + (1..30).joinToString("\n") { "val ligne$it = \"été\" // a -> b == c" } + "\n```"
+        openNote("Été/2026", "$manyLines\n\n$code\n\nLa dernière ligne")
 
         val file = export(ActionBarAction.ExportCurrentNoteAsPdf)
 
@@ -136,25 +150,54 @@ class NoteExportTest {
             assertTrue(text.startsWith("${index + 1} 0 obj\n", line.take(10).toInt()), "object ${index + 1}")
         }
 
-        // Several pages, each with its picture across the width; together they are the whole note
+        // A4 pages of text in fonts the file holds, and no picture of the note
         val count = Regex("/Count (\\d+)").find(text)!!.groupValues[1].toInt()
         assertTrue(count >= 3, "$count pages")
-        assertEquals(count, Regex("/Type /Page ").findAll(text).count())
+        assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
+        assertTrue("/Subtype /Type3" in text, "the fonts are in the file")
+        assertTrue("/Subtype /Image" !in text, "a picture in a note of text")
+
+        val pages = pagesOf(pdf) ?: return@runBlocking
+        assertEquals(count, pages.size)
+        // Each line on one page, whole, and the lines in their order from the first page to the last
+        val all = pages.joinToString("\n")
+        (1..60).forEach { line ->
+            assertEquals(1, pages.count { "Ligne $line de la note, écrite pour la remplir" in it.lines() }, "line $line: $pages")
+        }
+        (1..30).forEach { line ->
+            assertEquals(1, pages.count { "val ligne$line = \"été\" // a -> b == c" in it.lines() }, "code line $line: $pages")
+        }
+        val order = (1..60).map { all.indexOf("Ligne $it de la note") } + (1..30).map { all.indexOf("val ligne$it =") } +
+                all.indexOf("La dernière ligne")
+        assertEquals(order.sorted(), order, "the lines in their order")
+
+        openedByTheMac(pdf)
+    }
+
+    // The PDF of pictures, which iOS, Android and a note the desktop cannot draw as text write: A4
+    // pages, each with its band of the note's picture across its width; together the whole note
+    @Test
+    fun aPdfOfPicturesIsWellFormedA4PagesOfTheWholeNote() = runBlocking {
+        openNote("Images", manyLines)
+        val raster = app.noteSnapshotter.snapshot(app.noteRepository.noteEditorSession.editorStateFlow.value)
+
+        val pdf = pdfOfNote(raster)
+
+        val text = String(pdf, Charsets.ISO_8859_1)
+        assertTrue(text.startsWith("%PDF-1.4\n") && text.endsWith("%%EOF\n"))
+        val count = Regex("/Count (\\d+)").find(text)!!.groupValues[1].toInt()
+        assertTrue(count >= 3, "$count pages")
+        assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
         val images = Regex("/Width (\\d+) /Height (\\d+) .*?/Length (\\d+) >>\nstream\n").findAll(text).toList()
         assertEquals(count, images.size)
         images.forEach { image ->
             val (width, height, length) = image.destructured
             assertEquals(NOTE_SNAPSHOT_WIDTH, width.toInt())
-            assertTrue(height.toInt() <= 1_132, "a page holds 1132 rows at most, not $height")
             val start = image.range.last + 1
-            assertEquals("\nendstream", text.substring(start + length.toInt(), start + length.toInt() + 10))
             val decoded = imageOf(pdf.copyOfRange(start, start + length.toInt()))
             assertEquals(width.toInt() to height.toInt(), decoded.width to decoded.height)
         }
-        assertEquals(jpeg.height, images.sumOf { it.groupValues[2].toInt() })
-
-        // Each page is A4, its picture across its width from its top, the last and shorter one too
-        assertEquals(count, Regex("/MediaBox \\[0 0 595 842] ").findAll(text).count())
+        assertEquals(raster.height, images.sumOf { it.groupValues[2].toInt() })
         val drawings = Regex("595 0 0 ([\\d.]+) 0 ([\\d.]+) cm").findAll(text).toList()
         assertEquals(count, drawings.size)
         drawings.zip(images).forEach { (drawing, image) ->
@@ -162,8 +205,138 @@ class NoteExportTest {
             assertEquals(image.groupValues[2].toDouble() * 595 / NOTE_SNAPSHOT_WIDTH, height.toDouble(), 0.01)
             assertEquals(842.0, height.toDouble() + bottom.toDouble(), 0.02)
         }
-
         openedByTheMac(pdf)
+    }
+
+    // The PDF holds the text of the note, as a reader copies it: accents, symbols and emoji, the
+    // words of each line in order, each table row on a line of its own
+    @Test
+    fun thePdfHoldsTheTextOfTheNote(): Unit = runBlocking {
+        val table = "| Article | Prix |\n|---|---:|\n| Pâtes | 1,20 |\n| Crème brûlée | 3,50 |"
+        val symbols = "Un *mot* penché, l’été d’un “ami” à 10:42 (2026), A-B, 3×4."
+        openNote("Texte", "# L'été\n\nUn cœur, une œuvre à 12 € 😀 et *encore* **plus**.\n\n$symbols\n\n$table\n\n> Une citation, à l'œil")
+
+        val pdf = export(ActionBarAction.ExportCurrentNoteAsPdf).bytes
+
+        val pages = pagesOf(pdf) ?: return@runBlocking
+        assertEquals(1, pages.size)
+        val lines = pages.single().lines().map { it.trim() }
+        listOf(
+            "L'été", "Un cœur, une œuvre à 12 € 😀 et encore plus.",
+            // Spaces the SVG drops, a glyph two characters share, glyphs Inter swaps by context
+            "Un mot penché, l’été d’un “ami” à 10:42 (2026), A-B, 3×4.", "Article Prix", "Pâtes 1,20", "Crème brûlée 3,50",
+            "Une citation, à l'œil",
+        ).fold(-1) { previous, expected ->
+            val at = lines.indexOf(expected)
+            assertTrue(at > previous, "« $expected » after line $previous in $lines")
+            at
+        }
+    }
+
+    // Each page draws its band of the note as the pane does: text in its fonts, italic slanted,
+    // each glyph where the pane puts it. Every run is real text, none an outline over unseen text
+    @Test
+    fun aPdfPageLooksLikeThePane(): Unit = runBlocking {
+        val paragraph = (1..6).joinToString(" ") { "Une *phrase* en **gras** et en italique, avec des mots assez longs $it." }
+        val table = "| Article | Prix (€) |\n|---|---:|\n| *Pâtes* | 1,20 |\n| Crème brûlée | 3,50 |"
+        openNote("Pane", "# Un titre\n\n$paragraph\n\n$table\n\n```kotlin\nval x = a -> b // 10:42\n```\n\n> Une citation")
+        val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+        val pdf = checkNotNull(capture.pdf)
+        val raster = capture.raster
+        assertTrue(streamsOf(pdf).none { "3 Tr" in it }, "a run of text drawn as an outline")
+
+        val page = pageOneOf(pdf, raster.width, pageEndsOf(raster, PDF_BAND_HEIGHT).first()) ?: return@runBlocking
+        // The mean difference of each channel, out of 255: the two are drawn by two renderers,
+        // whose edges differ a little; a glyph a pixel off, or upright, differs far more
+        var sum = 0L
+        for (y in 0 until page.height) for (x in 0 until page.width) {
+            val a = raster.pixels[y * raster.width + x]
+            val b = page.getRGB(x, y)
+            sum += (0..16 step 8).sumOf { abs((a shr it and 0xFF) - (b shr it and 0xFF)) }
+        }
+        val mean = sum.toDouble() / (3L * page.width * page.height)
+        assertTrue(mean < PANE_LIKENESS, "page 1 differs from the pane by $mean")
+    }
+
+    // The first page of a PDF as PDFKit draws it, its band of the note at one pixel per dp, or null
+    // where there is no swift
+    private fun pageOneOf(pdf: ByteArray, width: Int, height: Int): BufferedImage? {
+        val swift = File("/usr/bin/swift")
+        if (!swift.canExecute()) return null
+        val folder = Files.createTempDirectory("note-pdf-page").toFile()
+        try {
+            val file = File(folder, "note.pdf").apply { writeBytes(pdf) }
+            val png = File(folder, "page.png")
+            val script = File(folder, "page.swift").apply {
+                writeText(
+                    """
+                    import PDFKit
+                    import AppKit
+                    let a = CommandLine.arguments
+                    let page = PDFDocument(url: URL(fileURLWithPath: a[1]))!.page(at: 0)!
+                    let (w, h, scale) = (Int(a[3])!, Int(a[4])!, CGFloat(Double(a[5])!))
+                    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                    let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+                    cg.setFillColor(NSColor.white.cgColor)
+                    cg.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                    cg.scaleBy(x: 1 / scale, y: 1 / scale)
+                    cg.translateBy(x: -CGFloat(Double(a[6])!), y: -(CGFloat(Double(a[7])!) - CGFloat(h) * scale))
+                    page.draw(with: .mediaBox, to: cg)
+                    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[2]))
+                    """.trimIndent()
+                )
+            }
+            val process = ProcessBuilder(
+                swift.path, script.path, file.path, png.path, "$width", "$height", "$PDF_SCALE", "$PDF_SIDE_MARGIN",
+                "${PDF_PAGE_HEIGHT - PDF_TOP_MARGIN}",
+            ).redirectErrorStream(true).start()
+            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+            assertTrue(process.waitFor(120, TimeUnit.SECONDS), "PDFKit never drew the PDF")
+            assertTrue(png.length() > 0, output)
+            return imageOf(png.readBytes())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    // The streams of a PDF, inflated
+    private fun streamsOf(pdf: ByteArray): List<String> {
+        val text = String(pdf, Charsets.ISO_8859_1)
+        return Regex("/FlateDecode /Length (\\d+) >>\nstream\n").findAll(text).map { stream ->
+            val inflater = Inflater()
+            inflater.setInput(pdf, stream.range.last + 1, stream.groupValues[1].toInt())
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(1 shl 16)
+            while (!inflater.finished()) out.write(buffer, 0, inflater.inflate(buffer))
+            inflater.end()
+            out.toString(Charsets.ISO_8859_1)
+        }.toList()
+    }
+
+    // The text of each page of a PDF, as the PDFKit of the Mac reads it, or null where there is none
+    private fun pagesOf(pdf: ByteArray): List<String>? {
+        val swift = File("/usr/bin/swift")
+        if (!swift.canExecute()) return null
+        val folder = Files.createTempDirectory("note-pdf-text").toFile()
+        try {
+            val file = File(folder, "note.pdf").apply { writeBytes(pdf) }
+            val script = File(folder, "text.swift").apply {
+                writeText(
+                    """
+                    import PDFKit
+                    let document = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!
+                    for index in 0..<document.pageCount { print("\u{0C}" + (document.page(at: index)?.string ?? "")) }
+                    """.trimIndent()
+                )
+            }
+            val process = ProcessBuilder(swift.path, script.path, file.path).start()
+            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+            process.errorStream.readBytes()
+            assertTrue(process.waitFor(120, TimeUnit.SECONDS), "PDFKit never read the PDF")
+            return output.split('\u000C').drop(1).map { it.trimEnd('\n') }
+        } finally {
+            folder.deleteRecursively()
+        }
     }
 
     // Quick Look draws the first page of a PDF it can read: no picture, no PDF
@@ -251,6 +424,27 @@ class NoteExportTest {
         // Some page ends inside the code block or the quote, whose rows are never all background
         assertTrue(ends.dropLast(1).any { !raster.isBlankRow(it) && raster.tableRows.none { row -> it == row.last || it == row.first } },
             "a page ends inside a block: $ends")
+    }
+
+    // The note of a PDF, 700 dp wide and read at one pixel per dp, ends its pages as the picture does
+    @Test
+    fun aPdfPageEndsBetweenTwoLinesAndBetweenTwoTableRows() = runBlocking {
+        val code = "```kotlin\n" + (1..60).joinToString("\n") { "val ligne$it = \"été $it\" // commentaire" } + "\n```"
+        val table = "| Nom | Valeur |\n|---|---|\n" + (1..80).joinToString("\n") { "| Ligne $it | ${it * 3} |" }
+        openNote("Tableau", "$manyLines\n\n$code\n\n$table")
+        val capture = app.noteSnapshotter.capture(app.noteRepository.noteEditorSession.editorStateFlow.value, forPdf = true)
+        val raster = capture.raster
+
+        assertEquals(NOTE_PDF_WIDTH, raster.width)
+        assertEquals(81, raster.tableRows.size, "the rows of the table, its header too")
+        val ends = pageEndsOf(raster, PDF_BAND_HEIGHT)
+        assertTrue(ends.size >= 4, "$ends")
+        ends.dropLast(1).forEach { end ->
+            assertTrue(raster.tableRows.none { end > it.first && end < it.last }, "the page that ends at $end cuts a table row")
+            assertTrue(!raster.isInked(end - 1) || !raster.isInked(end), "the page that ends at $end cuts a line")
+        }
+        assertTrue(ends.any { end -> raster.tableRows.any { end == it.last } }, "a page ends between two table rows: $ends")
+        assertEquals(ends.size, Regex("/Type /Page ").findAll(String(capture.pdf!!, Charsets.ISO_8859_1)).count())
     }
 
     private fun NoteRaster.isBlankRow(y: Int) = (0 until width).all { pixels[y * width + it] == pixels[0] }
