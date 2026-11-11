@@ -506,7 +506,6 @@
     <string name="composition_table_row">Ligne</string>
     <string name="composition_field_yes">Oui</string>
     <string name="composition_field_no">Non</string>
-    <string name="composition_table_add_row">ligne</string>
     <string name="composition_table_fill_down">Remplir vers le bas</string>
     <string name="composition_table_clear">Effacer</string>
     <string name="composition_table_clear_keys">Suppr</string>

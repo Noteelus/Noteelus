@@ -514,7 +514,6 @@
     <string name="composition_table_row">Row</string>
     <string name="composition_field_yes">Yes</string>
     <string name="composition_field_no">No</string>
-    <string name="composition_table_add_row">row</string>
     <string name="composition_table_fill_down">Fill down</string>
     <string name="composition_table_clear">Clear</string>
     <string name="composition_table_clear_keys">Del</string>

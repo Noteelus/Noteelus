@@ -14,7 +14,6 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
-import noteelus.composeapp.generated.resources.composition_table_add_row
 import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_align_left
 import noteelus.composeapp.generated.resources.composition_table_align_right
@@ -144,7 +143,6 @@ class TableMenusTest {
     private val colDelete = runBlocking { getString(Res.string.composition_table_column_delete) }
     private val colColour = runBlocking { getString(Res.string.composition_table_colour) }
 
-    private val addRowText = runBlocking { getString(Res.string.composition_table_add_row) }
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
 
     @Test
@@ -361,24 +359,19 @@ class TableMenusTest {
     }
 
     @Test
-    fun addRowAddsRowBeforeFooterAndIsNotDrawnInNewerVersion() = runBlocking {
-        val note = "Table: t\n| qté | prix |\n|---|---|\n| 2 | 3 |\n| Total | =sum(t.prix) |"
-        openNote(note)
-        app.waitUntil("the add row control is drawn") { scene.texts.any { it.first == addRowText } }
-        val addRow = scene.texts.first { it.first == addRowText }.second
-        // The control shows, and answers, while the pointer is on its table
-        scene.hoverAt(addRow.center.x, addRow.center.y)
-        repeat(20) { scene.renderFrame() }
-        scene.clickAt(addRow.center.x, addRow.center.y)
+    fun noRowControlUnderATableAndANewerNoteOpensTheItemMenu() = runBlocking {
+        // A row is added from a row's menu or its grip: nothing is drawn under the table
+        openNote("Table: t\n| qté | prix |\n|---|---|\n| 2 | 3 |\n| Total | =sum(t.prix) |")
+        app.waitUntil("the table is drawn") { scene.texts.any { it.first == "Total" } }
+        val cells = scene.texts.filter { it.first in setOf("qté", "prix", "2", "3", "Total") }
+        val tableBottom = cells.maxOf { it.second.bottom }
+        val below = scene.texts.filter { it.second.top >= tableBottom }.map { it.first }
+        assertTrue(below.none { it.contains("ligne") || it.contains("row") }, "nothing to add a row under the table, found $below")
 
-        app.waitForEditorText("Table: t\n| qté | prix |\n|---|---|\n| 2 | 3 |\n|  |  |\n| Total | =sum(t.prix) |")
-        waitForField("")
-
-        // In a note of a newer version, add row is not drawn and cell right-click opens item menu
+        // In a note of a newer version a cell's right click opens the item's menu
         val newVersionNote = "::notee{v=99}\n| a |\n|---|\n| 1 |"
         openNote(newVersionNote)
         app.waitUntil("cell 1 is drawn") { scene.texts.any { it.first == "1" } }
-        assertTrue(scene.texts.none { it.first == addRowText }, "add row is not drawn in newer version")
 
         val cell = scene.texts.first { it.first == "1" }.second
         scene.rightClickAt(cell.center.x, cell.center.y)
@@ -469,7 +462,7 @@ class TableMenusTest {
     }
 
     @Test
-    fun tableOutsidePaneMenusDrawsWithoutAddRowControlOrWrapper() = runBlocking {
+    fun tableOutsidePaneMenusDrawsWithoutWrapper() = runBlocking {
         val note = "| Quoi | Prix |\n|---|---|\n| Musée | 12 |"
         openNote(note)
         val tableItem = tables.single()
@@ -481,7 +474,6 @@ class TableMenusTest {
         }
         try {
             bareScene.renderFrame()
-            assertTrue(bareScene.texts.none { it.first == addRowText })
             assertEquals(listOf("Quoi", "Prix", "Musée", "12"), bareScene.texts.map { it.first })
         } finally {
             bareScene.close()

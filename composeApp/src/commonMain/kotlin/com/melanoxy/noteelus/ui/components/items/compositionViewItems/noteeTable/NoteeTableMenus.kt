@@ -1,27 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.semantics.Role
 import com.melanoxy.noteelus.notee.NoteeColor
 import com.melanoxy.noteelus.notee.NoteeTableAlignment
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -33,7 +12,6 @@ import noteelus.composeapp.generated.resources.composition_graph_color_red
 import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_colour_none
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
@@ -45,19 +23,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RowInsertBottom
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RowInsertTop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
-import com.melanoxy.noteelus.ui.theme.DefaultBarSize
-import com.melanoxy.noteelus.ui.theme.DefaultPadding
-import com.melanoxy.noteelus.ui.theme.MediumPadding
-import com.melanoxy.noteelus.ui.theme.Notee
-import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_table_add_row
 import noteelus.composeapp.generated.resources.composition_table_align_center
 import noteelus.composeapp.generated.resources.composition_table_align_left
 import noteelus.composeapp.generated.resources.composition_table_align_right
@@ -241,49 +210,3 @@ internal fun tableHeaderMenuEntries(
         onClick = { onAction(NoteeTableAction.DeleteColumn(column)) },
     ),
 )
-
-// The « + ligne » control under the table cells
-@Composable
-internal fun NoteeTableAddRow(
-    isShown: Boolean,
-    onClick: () -> Unit,
-) {
-    // It only shows while the pointer is on its table or a cell of it has the focus, and fades in
-    // and out. Its place is kept, so that nothing under the table moves when it comes
-    val alpha by animateFloatAsState(if (isShown) 1f else 0f)
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val color = if (isHovered || isPressed) Notee.colors.accent else Notee.colors.textFaded
-
-    Row(
-        modifier = Modifier
-            .padding(top = DefaultPadding)
-            .graphicsLayer { this.alpha = alpha }
-            .then(if (isShown) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-            .hoverable(interactionSource)
-            .clickable(
-                interactionSource = interactionSource,
-                showRipple = false,
-                enabled = isShown,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = ActionbarIconPack.Plus,
-            contentDescription = null,
-            modifier = Modifier.size(SmallIconSize),
-            tint = color,
-        )
-        Spacer(modifier = Modifier.width(DefaultPadding))
-        Text(
-            text = stringResource(Res.string.composition_table_add_row),
-            style = NoteeStyle().copy(
-                color = color,
-                fontSize = SmallTextSize,
-            ),
-        )
-    }
-}

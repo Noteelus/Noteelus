@@ -69,7 +69,7 @@ Examples, in section 13's form (shown text in « »):
   - Without the focus, the cell shows its value again. That value is never written.
 - **Rows.** The row menu (right-click, or a long press on a phone) gives Insérer au-dessus, Insérer au-dessous, Dupliquer and Supprimer.
   - A new row is empty cells in the table's own style: `| Musée | 12 |` + Insérer au-dessous -> a new line `|  |  |` under it, with the focus in its first cell.
-  - A « + ligne » button under the table adds a row before the footer when there is one, so the Total row stays last.
+  - No « + ligne » button under the table (removed on 11 November at the owner's word: it doubled the row's menu and grip, which add a row above or below).
   - Supprimer removes the row's line, its line end included. The header and the `|---|` line have no row menu.
 - **Columns.** The header menu gives Insérer à gauche, Insérer à droite, Supprimer and Aligner (gauche, centre, droite).
   - Inserting writes one cell on every line of the table: an empty header cell, `---` in the delimiter row, and an empty cell in each row long enough to reach it. It is one `edit` call, so it is one undo step. The focus goes to the new header.

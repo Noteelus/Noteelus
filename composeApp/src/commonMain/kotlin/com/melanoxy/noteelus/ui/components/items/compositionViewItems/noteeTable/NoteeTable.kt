@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -21,11 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,12 +81,13 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
-import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_warning_formulas_read
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 
 // How wide a column grows at most: past it, the text of its cells goes on over several lines
 private val MaxCellWidth = 240.dp
@@ -333,10 +329,6 @@ fun NoteeTable(
         return true
     }
 
-    // « + ligne » only shows while the pointer is on the table or one of its cells has the focus
-    val hoverSource = remember { MutableInteractionSource() }
-    val isHovered by hoverSource.collectIsHoveredAsState()
-
     // The grips of rows and columns: the cell the mouse is on, the one grip hovered or with its menu
     // open (false for a column), and the grid's lines, which place them
     val lines = remember { GridLines() }
@@ -350,7 +342,6 @@ fun NoteeTable(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .hoverable(hoverSource)
             .onFocusChanged { onFocusChange(it.hasFocus) }
             .onPreviewKeyEvent(::onSelectionKey)
     ) {
@@ -545,10 +536,6 @@ fun NoteeTable(
                     fontWeight = FontWeight.Normal
                 )
             )
-        }
-
-        if (isInPane) {
-            NoteeTableAddRow(isShown = isHovered || editing != null, onClick = { onAction(NoteeTableAction.AddRow) })
         }
 
     }
