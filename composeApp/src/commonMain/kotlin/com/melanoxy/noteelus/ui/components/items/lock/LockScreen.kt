@@ -192,7 +192,8 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
                 onClick = { tryToUnlock() },
                 enabled = canTry(),
                 colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = Notee.colors.controlRestBg,
+                    // The grey of a selector's track, as the dialogs' button
+                    disabledContainerColor = Notee.colors.insetBg,
                     disabledContentColor = Notee.colors.textHint,
                 ),
                 modifier = Modifier.fillMaxWidth(),

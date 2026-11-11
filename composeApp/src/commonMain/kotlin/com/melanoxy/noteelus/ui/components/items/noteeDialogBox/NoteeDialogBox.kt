@@ -187,7 +187,8 @@ fun NoteeDialogBox(
                         onClick = { onConfirmation() },
                         enabled = isConfirmEnabled,
                         colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = Notee.colors.controlRestBg,
+                            // The grey of a selector's track: on a white dialog the rest colour of a control does not show
+                            disabledContainerColor = Notee.colors.insetBg,
                             disabledContentColor = Notee.colors.textHint,
                         ),
                         modifier = Modifier.fillMaxWidth(),
