@@ -21,6 +21,8 @@ data class UndoHistory(
     val redoSteps: List<TextFieldValue> = emptyList(), // before each undo, the latest last
     val openKeys: EditKind? = null, // keys of this kind still join the latest step...
     val lastKeyAt: ComparableTimeMark? = null, // ...until a pause after the last one
+    // The burst of keys of the rendered pane that the latest step is, whatever its keys and pauses
+    val openBurst: Any? = null,
 ) {
     val canUndo: Boolean get() = undoSteps.isNotEmpty()
     val canRedo: Boolean get() = redoSteps.isNotEmpty()
@@ -28,9 +30,15 @@ data class UndoHistory(
     // A new step, unless a key joins the one being typed. A cursor that moves starts the next
     // step but keeps what can be redone: on desktop the field drops its selection on a click
     // on Rétablir, before the click comes
-    fun after(before: TextFieldValue, after: TextFieldValue, kind: EditKind, now: ComparableTimeMark): UndoHistory {
+    // A burst of the pane is one step: it is written again against its start at each key, so that a
+    // key can change more than one character, as a typed $ that gets its \ with the next letter
+    fun after(before: TextFieldValue, after: TextFieldValue, kind: EditKind, now: ComparableTimeMark, burst: Any? = null): UndoHistory {
         if (after.text == before.text) {
             return if (after.selection == before.selection) this else copy(openKeys = null, lastKeyAt = null)
+        }
+        if (burst != null) {
+            if (burst === openBurst) return this
+            return UndoHistory(undoSteps = (undoSteps + before.withoutColours()).takeLast(MAX_UNDO_STEPS), openBurst = burst)
         }
         val isAKey = kind != EditKind.Step && isOneKey(before.text, after.text)
         val joinsTheLatestStep = isAKey && kind == openKeys &&

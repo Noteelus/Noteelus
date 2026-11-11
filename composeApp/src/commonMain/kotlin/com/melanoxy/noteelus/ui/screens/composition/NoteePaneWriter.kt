@@ -12,7 +12,7 @@ import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 
 // The whole lines of the note that one item of the pane writes into: where they start, and their
 // text as the parse saw them
-internal class NoteePaneBlock(val start: Int, val text: String)
+class NoteePaneBlock(val start: Int, val text: String)
 
 // The block of the note from start to the end of the line that holds end
 internal fun noteePaneBlockOf(note: String, start: Int, end: Int): NoteePaneBlock {
@@ -28,20 +28,31 @@ internal fun noteePaneBlockOf(note: String, start: Int, end: Int): NoteePaneBloc
 // as after the item's earlier keys that the pane has not read yet, but it stays on its line. Null
 // when the whole block must be as seen. edits reads the block's current text and gives the changes,
 // in its offsets, or null to write nothing. They are written in one edit, so one step of Annuler, or
-// one burst with EditKind.FieldKeys, and the editor's cursor stays where it was. Gives the block's
-// text once written, null when nothing could be
+// one burst with EditKind.FieldKeys or one burst token, and the editor's cursor stays where it was.
+// Gives the block's text once written, null when nothing could be
 internal fun NoteEditorSession.writeIntoBlock(
     bufferId: Long,
     block: NoteePaneBlock,
     owned: IntRange? = null,
     kind: EditKind = EditKind.Step,
+    burst: Any? = null,
     edits: (String) -> List<NoteeEdit>?,
+): String? = writeIntoBlockOfNote(bufferId, block, owned, kind, burst) { _, current -> edits(current) }
+
+// The same, edits reading the whole note too: a paragraph checks what the note reads once changed
+internal fun NoteEditorSession.writeIntoBlockOfNote(
+    bufferId: Long,
+    block: NoteePaneBlock,
+    owned: IntRange? = null,
+    kind: EditKind = EditKind.Step,
+    burst: Any? = null,
+    edits: (note: String, current: String) -> List<NoteeEdit>?,
 ): String? {
     // Set by the last run of the change, the one the session keeps: it can run again on a race
     var written: String? = null
-    edit(bufferId, kind) { value ->
+    edit(bufferId, kind, burst) { value ->
         val current = currentBlockOf(value.text, block, owned)
-        val changes = current?.let(edits)?.sortedBy { it.start }
+        val changes = current?.let { edits(value.text, it) }?.sortedBy { it.start }
         if (current == null || changes == null || !changes.areApartWithin(current.length)) {
             written = null
             value

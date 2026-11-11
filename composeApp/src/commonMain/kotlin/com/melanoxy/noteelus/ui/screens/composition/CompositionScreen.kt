@@ -34,6 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -151,16 +158,41 @@ fun CompositionScreen(
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
 
+        // The empty paragraph a click below the last block opened, until it loses the focus or the
+        // note has the paragraph it wrote, on the same key: the item, its focus and its caret stay
+        var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
+        val shownItems = endParagraph?.takeIf { end -> compositionItems.none { it.key == end.key } }
+            ?.let { compositionItems + it } ?: compositionItems
+        LaunchedEffect(compositionItems) {
+            if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
+        }
+        val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
+
         CompositionLocalProvider(LocalUriHandler provides uriHandler) {
 
             LazyColumn(
                 state = scrollState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                    // A tap below the last block, that no item took
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
+                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        val layout = scrollState.layoutInfo
+                        val last = layout.visibleItemsInfo.lastOrNull()
+                        val isBelow = last == null || last.index == layout.totalItemsCount - 1 &&
+                            down.position.y > topPadding + last.offset + last.size
+                        if (isBelow && endParagraph == null) {
+                            endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null }
+                        }
+                        if (isBelow) up.consume()
+                    }
+                },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
                 contentPadding = PaddingValues(BigPadding)
             ) {
 
-                items(items = compositionItems, key = { item -> item.key }) { item ->
+                items(items = shownItems, key = { item -> item.key }) { item ->
                     NoteeCompositionItem(
                         item = item,
                         onEditInEditor = compositionUiState.onEditInEditor,
@@ -239,10 +271,13 @@ private fun NoteeCompositionItemContent(
         )
 
         is CompositionItem.Text -> {
-            if (item.text.isNotEmpty()) NoteeInlineText(
-                modifier = Modifier, style = NoteeStyle().copy(
-                    fontWeight = FontWeight.Normal
-                ), text = item.text
+            val style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+            if (item.editing != null) NoteeShownTextField(
+                text = item.text, style = style, editing = item.editing, startsFocused = item.isNew,
+                isItemMenuOpen = menus?.openMenu?.key == item.key,
+                closeItemMenu = { menus?.close() },
+            ) else if (item.text.isNotEmpty()) NoteeInlineText(
+                modifier = Modifier, style = style, text = item.text
             )
         }
 
