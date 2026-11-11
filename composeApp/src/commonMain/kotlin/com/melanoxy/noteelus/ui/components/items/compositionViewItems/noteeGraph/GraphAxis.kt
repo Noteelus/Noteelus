@@ -52,6 +52,11 @@ internal fun graphLabelAxis(count: Int): GraphAxis = GraphAxis(
     step = 1.0,
 )
 
+// The x axis of bars: half a step more on each side. A group of bars is drawn around its tick, so
+// without that room the first group stands over the y axis and its labels, and the last one goes
+// out of the graph; it showed most in a narrow pane
+internal fun GraphAxis.withRoomForBars(): GraphAxis = copy(start = start - step / 2, end = end + step / 2)
+
 // The ticks are counted in whole steps rather than added up until the end: a step added to a large
 // value can leave it as it is, and the loop would never end. Never more than MAX_TICK_COUNT of them
 internal fun graphTicks(start: Double, end: Double, step: Double): List<Double> {
