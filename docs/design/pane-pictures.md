@@ -6,16 +6,24 @@ It belongs to the editable pane (`pane-editable.md`) and follows its rules: ever
 
 ## What a picture can do
 
-| Action | How | What is written |
-|---|---|---|
-| Select | a click or a tap on the picture: a frame with four corner handles and a small bar of buttons | nothing |
-| Size | drag a corner handle; the picture keeps its proportions. The bar also gives 25 %, 50 %, 75 %, 100 % | `w=60%` |
-| Align | the bar's left, centre and right buttons; or drag the picture sideways | `align=center` |
-| Crop | Rogner in the bar: the whole picture shows with a crop frame and its handles; Valider or Annuler | `crop=10,5,80,90` |
-| Rotate | Pivoter in the bar: a quarter turn each time | `rot=90` |
-| Move | drag the selected picture up or down: a line shows between which blocks it will land. In a gallery, drag sideways to change the order. On a phone a long press starts the move | the picture's line moves |
-| Reset | Réinitialiser in the bar: the picture as it was added | the `{…}` group is removed |
-| Caption, delete | already in lot 6f's menu | as in `pane-editable.md` |
+The owner showed another notes app for the idea only (11 Nov 2026): a menu button on the picture, one grip at a corner, a choice of three sizes under it. Everything is drawn in Noteelus's own components. Lot 6g-2 built the rows marked « built ».
+
+**At rest nothing shows.** While the pointer is over a picture, or after a tap of a finger on it (its block is then the selected one, until a press elsewhere), the controls fade in: the « ··· » at the top right of the picture, the round grip at its bottom right corner (bottom left for a picture held to the right, the corner that moves), and under the picture the pill of three sizes. The pill floats over what follows, its block raised over the next one, kept inside the pane on a narrow picture. The « ··· » and the grip are in the family of the block's « + »: round, the card's colour with a soft rim, the accent under the pointer. The pill is Réglages' small segmented choice on a card. None of it is drawn in an export or in a read-only note.
+
+| Action | How | What is written | State |
+|---|---|---|---|
+| Size, three choices | the pill: « Petit », « Moyen », « Grand ». The one that matches the picture's w is raised; a size set by hand raises none | `w=33%`, `w=66%`, no `w` (only that key is taken out) | built |
+| Size, by hand | drag the grip; the picture keeps its proportions and follows the pointer; nothing is written while the pointer is down. A centred picture grows on both sides | on release, `w=` a whole percent of the pane, 5 to 100 | built |
+| Align | « ··· » or a right click (a long press on a phone): Aligner, then Gauche, Centre, Droite | `align=center` | built |
+| Rotate | the same menu: Pivoter, a quarter turn clockwise each time; the fourth takes the key out | `rot=90` | built |
+| Reset | the same menu: Réinitialiser, the picture as it was added | the `{…}` group is removed | built |
+| Caption, delete | the same menu: Modifier la légende, Supprimer | as in `pane-editable.md` | built |
+| Crop | Rogner in the same menu: the whole picture shows with a crop frame and its handles; Valider or Annuler | `crop=10,5,80,90` | lot 6g-3 |
+| Move | drag the picture up or down: a line shows between which blocks it will land. In a gallery, drag sideways to change the order. On a phone a long press starts the move | the picture's line moves | lot 6g-4 |
+
+Each write is one step of Annuler, through the pane's writer. The menu of the « ··· » and of a right click is the same: the picture's entries, then those of its block (Monter, Descendre, Modifier dans l'éditeur). **In a gallery** the « ··· » is that of the picture under the pointer, and its Pivoter, Réinitialiser, caption and Supprimer act on that picture; the pill, the grip and Aligner act on the gallery, written on its first picture (see below). **A video** has the pill, the grip and Aligner, Réinitialiser, caption and Supprimer, no Pivoter; its grip is on the corner of its picture, above its buttons, and never makes it narrower than its buttons. Pictures and videos have the rounded corners of the app's cards.
+
+A plain picture, with no `{…}`, shows as a 16:9 tile as before; once it has a `w`, it shows at its own proportions. So the grip's drag on a plain picture, and Grand on a picture whose group holds only `w`, change its proportions too.
 
 ## In the note's text
 
@@ -47,7 +55,7 @@ The JPG and PDF exports draw the pictures as the pane does.
 | lot | what | hours | who |
 |---|---|---|---|
 | 6g-1 | The `{…}` keys in the spec with their conformance cases, the parser, and the pane and the exports drawing size, alignment, crop and rotation | 6 | Opus (parser and spec) |
-| 6g-2 | Selection, the bar, the corner handles, the size and align buttons, Pivoter, Réinitialiser | 5 | Gemini for the bar and the handles, Opus for the writes |
+| 6g-2 | The controls on hover: the « ··· » and its menu, the grip, the pill of three sizes (built) | 5 | Opus |
 | 6g-3 | The crop mode | 4 | Gemini for the frame, Opus for the gesture and the write |
 | 6g-4 | Moving a picture in the note and in a gallery | 5 | Opus (drag in a lazy list, long press against scrolling on a phone) |
 

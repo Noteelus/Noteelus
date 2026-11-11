@@ -1,0 +1,531 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
+import com.melanoxy.noteelus.notee.NoteePictureAlign
+import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.composition.PaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
+import com.melanoxy.noteelus.ui.screens.composition.paneDeleteEntry
+import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
+import com.melanoxy.noteelus.ui.theme.DefaultElevation
+import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_edit_caption
+import noteelus.composeapp.generated.resources.composition_menu_reset
+import noteelus.composeapp.generated.resources.composition_menu_rotate
+import noteelus.composeapp.generated.resources.composition_picture_large
+import noteelus.composeapp.generated.resources.composition_picture_medium
+import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_resize
+import noteelus.composeapp.generated.resources.composition_picture_small
+import noteelus.composeapp.generated.resources.composition_table_align_center
+import noteelus.composeapp.generated.resources.composition_table_align_left
+import noteelus.composeapp.generated.resources.composition_table_align_right
+import noteelus.composeapp.generated.resources.composition_table_column_align
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+// The three sizes of the pill, as the share of the pane each writes: Grand writes no w at all
+private val PILL_SHARES = listOf(0.33f, 0.66f, null)
+
+// The narrowest a grip's drag makes a picture, as w reads it (4.14)
+private const val MIN_SHARE = 0.05f
+
+// The controls of the pictures of a gallery, or of a video, in the editable pane: while the pointer
+// is over them, or after a tap on a phone, the « ··· » of the picture under it, the pill of the three
+// sizes and the grip that sizes it. Size and side are those of sized, the first picture of a gallery
+// (4.14). Nothing is written while the grip is held
+internal class NoteePictureControls(val isTouch: Boolean) {
+    var uiState by mutableStateOf<NoteeAttachmentUiState?>(null)
+    var itemKey: String? = null
+    // The pane's blocks, whose selected one is the block a finger tapped last
+    var blocks: PaneBlocks? = null
+
+    var isHovered by mutableStateOf(false)
+    var isPillHovered by mutableStateOf(false)
+    var isTapped by mutableStateOf(false)
+    var pointed by mutableStateOf(0) // the index of the picture under the pointer, or tapped
+    var openMenu by mutableStateOf<Int?>(null)
+    var isDragging by mutableStateOf(false)
+
+    // The share of the pane the grip's drag shows, until the note holds what it wrote
+    var preview by mutableStateOf<Float?>(null)
+
+    // The pane's width, where the frame of w is measured from, in pixels
+    var frame: LayoutCoordinates? = null
+
+    // Where the pictures' box is in the frame, which the pill is laid out under
+    var picturesBox by mutableStateOf<Rect?>(null)
+
+    val sized get() = uiState?.files?.firstOrNull()
+
+    // The look the frame shows: the grip's preview over the note's w
+    fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
+}
+
+// The controls of an attachment, or null where it has none: in an export, in a read-only note, or
+// outside the pane's menus
+@Composable
+internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemKey: String?): NoteePictureControls? {
+    val blocks = LocalPaneBlocks.current
+    val controls = remember { NoteePictureControls(isTouch = blocks?.isTouch ?: !platformIsDesktop()) }
+    controls.uiState = uiState
+    controls.itemKey = itemKey
+    controls.blocks = blocks
+    val width = uiState.files.firstOrNull()?.look?.width
+    // The note now holds what the grip wrote, or it changed otherwise: the preview gives way to it
+    LaunchedEffect(width) { if (!controls.isDragging) controls.preview = null }
+    val isEditable = uiState.onPictureKey != null && uiState.onPictureReset != null
+    return controls.takeIf { isEditable && LocalPictureLoads.current == null && LocalPaneMenuScope.current != null }
+}
+
+// Whether the controls show now: the pointer over the pictures, the tap of a phone on them while
+// their block is the one selected, an open menu or a held grip
+@Composable
+private fun NoteePictureControls.isShown(): Boolean {
+    val blocks = LocalPaneBlocks.current
+    val isTapShown = isTapped && (blocks == null || blocks.selected == itemKey)
+    return isHovered || isPillHovered || isTapShown || openMenu != null || isDragging
+}
+
+// Where the pane measures w from: the whole width a picture's frame can take
+internal fun Modifier.noteePictureFrameOf(controls: NoteePictureControls?): Modifier =
+    if (controls == null) this else onGloballyPositioned { controls.frame = it }
+
+// The pictures' box: the pointer over it shows the controls. Read without consuming, so that a
+// click, a scroll or a long press goes on as without it
+internal fun Modifier.noteePictureHover(controls: NoteePictureControls?): Modifier =
+    if (controls == null) this else onGloballyPositioned { coordinates ->
+        val frame = controls.frame
+        if (frame != null && frame.isAttached && coordinates.isAttached) controls.picturesBox = frame.localBoundingBoxOf(coordinates, clipBounds = false)
+    }.pointerInput(controls) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val isMouse = event.changes.firstOrNull()?.type != PointerType.Touch
+                when (event.type) {
+                    PointerEventType.Enter, PointerEventType.Move -> if (isMouse) controls.isHovered = true
+                    PointerEventType.Exit -> controls.isHovered = false
+                }
+            }
+        }
+    }
+
+// One picture of the box: the pointer over it, or a tap of a finger on it, makes its « ··· » the one
+// that shows. A finger that moves past the slop scrolls, or stays down for the long press of the
+// item's menu, and is no tap
+internal fun Modifier.noteePicturePointed(controls: NoteePictureControls?, index: Int): Modifier =
+    if (controls == null) this else pointerInput(controls, index) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull() ?: continue
+                if (change.type != PointerType.Touch) {
+                    if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) controls.pointed = index
+                    continue
+                }
+                if (event.type != PointerEventType.Press) continue
+                var isTap = true
+                while (true) {
+                    val next = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == change.id } ?: break
+                    if ((next.position - change.position).getDistance() > viewConfiguration.touchSlop ||
+                        next.uptimeMillis - change.uptimeMillis > viewConfiguration.longPressTimeoutMillis
+                    ) isTap = false
+                    if (!next.pressed) break
+                }
+                if (isTap) {
+                    val blocks = controls.blocks
+                    // Without the pane's blocks nothing unselects them: a second tap hides them
+                    controls.isTapped = blocks != null || !(controls.isTapped && controls.pointed == index)
+                    controls.pointed = index
+                    // The block is selected on the release, after a press elsewhere unselected another
+                    blocks?.selected = controls.itemKey
+                }
+            }
+        }
+    }
+
+// One picture of a gallery, or a video's card: its menu on a right click or a long press, the same
+// one its « ··· » opens. index is its rank among the attachment's files
+@Composable
+internal fun NoteePictureTile(
+    controls: NoteePictureControls?,
+    file: NoteeAttachedFile,
+    index: Int,
+    modifier: Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (controls == null) {
+        Box(modifier) { content() }
+        return
+    }
+    val entries = noteePictureMenuEntries(controls, file)
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index)) {
+        Box { content() }
+    }
+}
+
+// The « ··· » of the picture at index, at the top right of its box, when the controls show and
+// that picture is the one pointed at
+@Composable
+internal fun BoxScope.NoteePictureMenuButton(controls: NoteePictureControls?, file: NoteeAttachedFile, index: Int) {
+    if (controls == null) return
+    val shows = controls.isShown() && controls.pointed == index || controls.openMenu == index
+    val alpha by animateFloatAsState(if (shows) 1f else 0f)
+    if (!shows && alpha == 0f) return
+    val entries = noteePictureMenuEntries(controls, file)
+    val isMenuOpen = controls.openMenu == index
+    Box(Modifier.align(Alignment.TopEnd).padding(MediumPadding).alpha(alpha)) {
+        NoteeRoundControl(
+            size = if (controls.isTouch) 32.dp else 24.dp,
+            isLit = isMenuOpen,
+            label = stringResource(Res.string.composition_picture_options),
+            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                controls.openMenu = index
+            },
+        ) { tint ->
+            Icon(ActionbarIconPack.Dots, contentDescription = null, tint = tint, modifier = Modifier.size(if (controls.isTouch) 20.dp else 16.dp))
+        }
+        NoteeMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = { if (controls.openMenu == index) controls.openMenu = null },
+            entries = entries,
+            at = null,
+        )
+    }
+}
+
+// The grip at the corner of the pictures' box that moves: the bottom right, or the bottom left of
+// a picture held to the right
+@Composable
+internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, minWidth: Dp = 0.dp) {
+    if (controls == null) return
+    val sized = controls.sized ?: return
+    val shows = controls.isShown()
+    val alpha by animateFloatAsState(if (shows) 1f else 0f)
+    if (!shows && alpha == 0f) return
+    val isRight = sized.look.align == NoteePictureAlign.Right
+    NoteePictureGrip(
+        controls = controls,
+        minWidth = minWidth,
+        modifier = Modifier.align(if (isRight) Alignment.BottomStart else Alignment.BottomEnd).alpha(alpha),
+    )
+}
+
+// The pill of the three sizes, under the pictures' box, across its middle but never out of the
+// pane. It floats over what follows, its block raised over the next one while it shows
+@Composable
+internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
+    if (controls == null) return
+    val sized = controls.sized ?: return
+    val shows = controls.isShown()
+    val alpha by animateFloatAsState(if (shows) 1f else 0f)
+    val isShowing = shows || alpha > 0f
+    val blocks = controls.blocks
+    val key = controls.itemKey
+    DisposableEffect(blocks, key, isShowing) {
+        if (isShowing && blocks != null) blocks.raised = key
+        onDispose { if (blocks != null && blocks.raised == key) blocks.raised = null }
+    }
+    if (!isShowing) return
+    val width = sized.look.width
+    val selected = if (controls.preview != null) -1 else PILL_SHARES.indexOfFirst { share ->
+        if (share == null) width == null else width != null && abs(width - share) < 0.0005f
+    }
+    val options = listOf(
+        stringResource(Res.string.composition_picture_small),
+        stringResource(Res.string.composition_picture_medium),
+        stringResource(Res.string.composition_picture_large),
+    )
+    Box(
+        Modifier
+            .matchParentSize()
+            .underThePictures(controls)
+            // The pointer goes on from the pictures to the pill through the gap above it
+            .pointerInput(controls) {
+                awaitPointerEventScope {
+                    while (true) {
+                        when (awaitPointerEvent(PointerEventPass.Initial).type) {
+                            PointerEventType.Enter, PointerEventType.Move -> controls.isPillHovered = true
+                            PointerEventType.Exit -> controls.isPillHovered = false
+                            // A finger on the pill, out of its block's bounds, keeps the block selected
+                            PointerEventType.Press -> controls.blocks?.isPressOnTheSelected = true
+                        }
+                    }
+                }
+            }
+            .padding(top = DefaultPadding * 1.5f)
+            .alpha(alpha)
+            // A choice of Réglages on its card, floating
+            .shadow(DefaultElevation, RoundedCornerShape(8.dp))
+            .background(Notee.colors.cardBg, RoundedCornerShape(8.dp))
+    ) {
+        SettingsSegmented(
+            options = options,
+            selectedIndex = selected,
+            onSelect = { index ->
+                val uiState = controls.uiState ?: return@SettingsSegmented
+                val file = controls.sized ?: return@SettingsSegmented
+                val share = PILL_SHARES[index]
+                if (share == null) {
+                    if (file.look.width != null) uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, null)
+                } else if (index != selected) {
+                    uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, "${(share * 100).roundToInt()}%")
+                }
+            },
+            fillsWidth = false,
+        )
+    }
+}
+
+// Lays the pill out under the pictures' box, its middle under theirs, kept inside the frame's width
+private fun Modifier.underThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
+    val placeable = measurable.measure(Constraints())
+    val frameWidth = constraints.maxWidth
+    val box = controls.picturesBox
+    val centre = box?.center?.x ?: (frameWidth / 2f)
+    val x = (centre - placeable.width / 2f).roundToInt().coerceAtMost(frameWidth - placeable.width).coerceAtLeast(0)
+    val y = (box?.bottom ?: constraints.maxHeight.toFloat()).roundToInt()
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y) }
+}
+
+// The round grip that a drag sizes the picture by, keeping its proportions: the frame follows the
+// pointer, and on release w is written as a whole percent of the pane's width
+@Composable
+private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modifier: Modifier) {
+    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val minWidthPx = with(LocalDensity.current) { minWidth.toPx() }
+    val currentMinWidth by rememberUpdatedState(minWidthPx)
+    val label = stringResource(Res.string.composition_picture_resize)
+    val hitSize = if (controls.isTouch) 36.dp else 28.dp
+
+    // The pointer's x in the frame, which does not move while the picture is sized
+    fun xInFrame(position: Offset): Float? {
+        val frame = controls.frame?.takeIf { it.isAttached } ?: return null
+        val here = coordinates?.takeIf { it.isAttached } ?: return null
+        return frame.localPositionOf(here, position).x
+    }
+
+    Box(
+        modifier = modifier
+            .padding(MediumPadding / 2)
+            .size(hitSize)
+            .onGloballyPositioned { coordinates = it }
+            .pointerHoverIcon(PointerIcon.Hand)
+            .semantics { contentDescription = label }
+            .pointerInput(controls) {
+                var startX = 0f
+                var startShare = 1f
+                var factor = 1f
+                fun end(write: Boolean) {
+                    val share = controls.preview
+                    controls.isDragging = false
+                    val file = controls.sized
+                    val uiState = controls.uiState
+                    if (!write || share == null || file == null || uiState == null) {
+                        controls.preview = null
+                        return
+                    }
+                    val percent = (share * 100).roundToInt().coerceIn(5, 100)
+                    val current = file.look.width?.let { (it * 100).roundToInt() }
+                    controls.preview = percent / 100f
+                    val isWritten = percent != current && uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, "$percent%") == true
+                    if (!isWritten) controls.preview = null
+                }
+                try {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val x = xInFrame(start) ?: return@detectDragGestures
+                            val look = controls.sized?.look ?: return@detectDragGestures
+                            val pane = controls.frame?.size?.width?.toFloat()?.takeIf { it > 0f } ?: return@detectDragGestures
+                            startX = x
+                            startShare = controls.preview ?: look.width ?: 1f
+                            // The corner moves as much as the pointer: a centred picture grows on
+                            // both sides, one held to the right grows to the left
+                            factor = when (look.align) {
+                                NoteePictureAlign.Center -> 2f
+                                NoteePictureAlign.Right -> -1f
+                                else -> 1f
+                            } / pane
+                            controls.isDragging = true
+                            controls.preview = startShare
+                        },
+                        onDrag = { change, _ ->
+                            if (!controls.isDragging) return@detectDragGestures
+                            change.consume()
+                            val x = xInFrame(change.position) ?: return@detectDragGestures
+                            val pane = controls.frame?.size?.width?.toFloat() ?: return@detectDragGestures
+                            val narrowest = maxOf(MIN_SHARE, currentMinWidth / pane).coerceAtMost(1f)
+                            controls.preview = (startShare + (x - startX) * factor).coerceIn(narrowest, 1f)
+                        },
+                        onDragEnd = { end(write = true) },
+                        onDragCancel = { end(write = false) },
+                    )
+                } finally {
+                    if (controls.isDragging) end(write = false)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        NoteeRoundControl(size = if (controls.isTouch) 18.dp else 14.dp, isLit = controls.isDragging, label = null) { tint ->
+            Box(Modifier.size(if (controls.isTouch) 6.dp else 5.dp).background(tint, CircleShape))
+        }
+    }
+}
+
+// A round control in the family of the pane's « + »: the card's colour with a soft rim at rest, the
+// accent once the pointer is over it or it is held
+@Composable
+private fun NoteeRoundControl(
+    size: Dp,
+    isLit: Boolean,
+    label: String?,
+    modifier: Modifier = Modifier,
+    content: @Composable (tint: Color) -> Unit,
+) {
+    var isHovered by remember { mutableStateOf(false) }
+    val lit = isLit || isHovered
+    val background by animateColorAsState(if (lit) Notee.colors.accent else Notee.colors.cardBg)
+    val tint by animateColorAsState(if (lit) Notee.colors.onAccent else Notee.colors.textMuted)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .shadow(DefaultElevation, CircleShape)
+            .background(background, CircleShape)
+            .border(1.dp, if (lit) Color.Transparent else Notee.colors.borderSoft, CircleShape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        when (awaitPointerEvent(PointerEventPass.Initial).type) {
+                            PointerEventType.Enter -> isHovered = true
+                            PointerEventType.Exit -> isHovered = false
+                        }
+                    }
+                }
+            }
+            .then(modifier)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        content(tint)
+    }
+}
+
+// The menu of one picture, the same from its « ··· » and from a right click: Aligner, Pivoter,
+// Réinitialiser, then Modifier la légende and Supprimer, then what its block's menu does. Size and
+// side are written on the first picture of a gallery, which holds them for all of it (4.14)
+@Composable
+internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: NoteeAttachedFile): List<NoteeMenuEntry> {
+    val uiState = controls.uiState ?: return emptyList()
+    val onKey = uiState.onPictureKey ?: return emptyList()
+    val onReset = uiState.onPictureReset ?: return emptyList()
+    val sized = controls.sized ?: file
+    val isVideo = uiState.kind == NoteeAttachmentKind.Video
+    val side = sized.look.align ?: NoteePictureAlign.Left
+    val align = NoteeMenuEntry.SubMenu(
+        label = stringResource(Res.string.composition_table_column_align),
+        icon = ActionbarIconPack.AlignLeft,
+        entries = listOf(
+            Triple(NoteePictureAlign.Left, Res.string.composition_table_align_left, ActionbarIconPack.AlignLeft),
+            Triple(NoteePictureAlign.Center, Res.string.composition_table_align_center, ActionbarIconPack.AlignCenter),
+            Triple(NoteePictureAlign.Right, Res.string.composition_table_align_right, ActionbarIconPack.AlignRight),
+        ).map { (to, words, icon) ->
+            NoteeMenuEntry.Action(
+                label = stringResource(words),
+                icon = icon,
+                isEnabled = to != side,
+                onClick = { onKey(sized, NOTEE_PICTURE_ALIGN, to.name.lowercase()) },
+            )
+        },
+    )
+    // A quarter turn clockwise; back at the start, the key goes
+    val turn = (file.look.rotation + 90) % 360
+    val rotate = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_menu_rotate),
+        icon = ActionbarIconPack.RotateClockwise,
+        onClick = { onKey(file, NOTEE_PICTURE_ROTATION, turn.takeIf { it != 0 }?.toString()) },
+    )
+    // Rogner, the crop mode of lot 6g-3, comes here, after Pivoter
+    val reset = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_menu_reset),
+        icon = ToolbarIconPack.Eraser,
+        isEnabled = !file.look.isPlain || file.hasIgnoredAttributes,
+        onClick = { onReset(file) },
+    )
+    val looks = if (isVideo) listOf(align, reset) else listOf(align, rotate, reset)
+    val own = buildList {
+        uiState.onEditCaption?.let { onEditCaption ->
+            add(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
+        }
+        uiState.onDelete?.let { onDelete -> add(paneDeleteEntry { onDelete(file) }) }
+    }
+    val itemEntries = LocalPaneItemMenuEntries.current
+    return listOf(looks, own, itemEntries).filter { it.isNotEmpty() }.reduce { above, below -> above + NoteeMenuEntry.Divider + below }
+}

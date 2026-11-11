@@ -221,6 +221,13 @@
     <string name="composition_menu_outdent">Decrease indent</string>
     <string name="composition_menu_edit_caption">Edit caption</string>
     <string name="composition_menu_delete">Delete</string>
+    <string name="composition_menu_rotate">Rotate</string>
+    <string name="composition_menu_reset">Reset</string>
+    <string name="composition_picture_options">Picture options</string>
+    <string name="composition_picture_resize">Resize</string>
+    <string name="composition_picture_small">Small</string>
+    <string name="composition_picture_medium">Medium</string>
+    <string name="composition_picture_large">Large</string>
     <string name="composition_attachment_caption_title">Edit caption</string>
     <string name="composition_attachment_caption_hint">Caption</string>
     <string name="composition_insert_block">Insert a block</string>

@@ -33,6 +33,7 @@ import noteelus.composeapp.generated.resources.composition_menu_callout_type
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import noteelus.composeapp.generated.resources.composition_menu_title_level
@@ -214,7 +215,8 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> = when (
         )
     }.orEmpty()
     is CompositionItem.Divider -> item.onDelete?.let { onDelete -> listOf(paneDeleteEntry(onDelete)) }.orEmpty()
-    is CompositionItem.Attachment -> attachmentMenuEntries(item.uiState)
+    // A gallery's pictures and a video have menus of their own, which end with this one
+    is CompositionItem.Attachment -> if (item.uiState.hasPictureControls) emptyList() else attachmentMenuEntries(item.uiState)
     else -> emptyList()
 }
 
@@ -236,6 +238,10 @@ private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMe
         NoteeMenuEntry.SubMenu(label = file.alt.ifEmpty { file.name }, icon = ActionbarIconPack.FileTypeJpg, entries = entriesOf(file))
     }
 }
+
+// Whether the attachment's pictures, or its video, have their own controls and menus in the pane
+private val NoteeAttachmentUiState.hasPictureControls
+    get() = (kind == NoteeAttachmentKind.Gallery || kind == NoteeAttachmentKind.Video) && onPictureKey != null
 
 // Supprimer, in red, as in every menu of the pane
 @Composable
