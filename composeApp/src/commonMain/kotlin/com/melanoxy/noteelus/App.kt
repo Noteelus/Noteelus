@@ -23,6 +23,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
 import com.melanoxy.noteelus.ui.components.items.lock.SetPasswordDialog
+import com.melanoxy.noteelus.ui.screens.settings.LockSettingsDialogHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictHost
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
@@ -213,6 +214,7 @@ fun App(
             } // the lock
 
             if (appLock != null && lockState.isAskingForPassword && !lockState.isLocked) SetPasswordDialog(appLock)
+            if (appLock != null && !lockState.isLocked) lockState.settingsDialog?.let { LockSettingsDialogHost(appLock, it) }
 
         }
         } // AppLanguageEnvironment

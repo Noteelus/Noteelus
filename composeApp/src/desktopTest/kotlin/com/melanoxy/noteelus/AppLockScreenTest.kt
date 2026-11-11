@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_account_reset_note
+import noteelus.composeapp.generated.resources.lock_change_button
+import noteelus.composeapp.generated.resources.lock_settings_change
 import noteelus.composeapp.generated.resources.lock_forgot
 import noteelus.composeapp.generated.resources.lock_no_account_warning
 import noteelus.composeapp.generated.resources.lock_other_account
@@ -190,6 +192,47 @@ class AppLockScreenTest {
             app.waitUntil("unlocked", WAIT) { !lock.state.value.isLocked }
             assertFalse(lock.state.value.hasPassword)
             app.waitUntil("a new password is asked for", WAIT) { screen.shows(getString(Res.string.lock_set_password)) }
+        }
+    }
+
+    @Test
+    fun reglagesChangeThePasswordOnlyWithTheCurrentOne() = runBlocking {
+        val lock = appWithLock()
+        lock.setPassword("ancien", lockNow = false)
+        scene().use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.noteeManager.requestSettings()
+            val change = getString(Res.string.lock_settings_change)
+            app.waitUntil("Verrouillage", WAIT) { screen.shows(change) }
+            // Verrouillage is near the top of Réglages: in sight once the panel has opened, which the
+            // clock of the frames has to move for
+            app.waitUntil("Verrouillage in sight", WAIT) {
+                screen.clockMillis += 1_000
+                delay(50)
+                screen.allBoundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == change } == true }
+                    .any { it.width > 0 && it.bottom < 600 }
+            }
+            screen.clockMillis += 5_000
+            app.settle()
+            screen.clickText(change)
+            val button = getString(Res.string.lock_change_button)
+            app.waitUntil("the dialog", WAIT) { screen.shows(button) }
+
+            screen.typeInField(2, "faux")
+            screen.typeInField(1, "neuf")
+            screen.typeInField(0, "neuf")
+            screen.clickText(button)
+            app.waitUntil("the wrong one is said", WAIT) { screen.texts.any { it.first.startsWith(getString(Res.string.lock_wrong_password).removeSuffix(".")) } }
+            assertTrue(screen.shows(button), "the dialog stays")
+
+            delay(lock.millisUntilRetry() + 100)
+            screen.typeInField(2, "ancien")
+            screen.typeInField(1, "neuf")
+            screen.typeInField(0, "neuf")
+            screen.pressKey(Key.Enter)
+            app.waitUntil("the dialog closes", WAIT) { !screen.shows(button) }
+            lock.lock()
+            assertEquals(com.melanoxy.noteelus.data.lock.PasswordCheck.Right, lock.unlock("neuf"))
         }
     }
 }

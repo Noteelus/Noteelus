@@ -19,6 +19,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -163,7 +168,17 @@ fun LockPasswordDialog(
                         ),
                         keyboardActions = KeyboardActions(onDone = { confirm() }),
                         colors = NoteeKeysTextFieldDefaults.colors(),
-                        modifier = Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(firstField) else Modifier),
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (index == 0) Modifier.focusRequester(firstField) else Modifier)
+                            // Enter in the last field confirms, as Done does on a phone
+                            .onPreviewKeyEvent { event ->
+                                if (isLast && event.key == Key.Enter && event.type == KeyEventType.KeyDown) {
+                                    confirm()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                     )
                 }
                 val reason = error ?: if (differ) stringResource(Res.string.lock_passwords_differ) else null

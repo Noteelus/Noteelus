@@ -8,9 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -18,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_AWAY_MINUTES
+import com.melanoxy.noteelus.data.lock.LockSettingsDialog
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.ui.components.items.lock.LockPasswordDialog
 import com.melanoxy.noteelus.ui.components.items.lock.lockCheckMessage
@@ -37,6 +35,7 @@ import noteelus.composeapp.generated.resources.lock_settings_away
 import noteelus.composeapp.generated.resources.lock_settings_away_minutes
 import noteelus.composeapp.generated.resources.lock_settings_away_never
 import noteelus.composeapp.generated.resources.lock_settings_change
+import noteelus.composeapp.generated.resources.lock_settings_lock_now
 import noteelus.composeapp.generated.resources.lock_settings_no_password
 import noteelus.composeapp.generated.resources.lock_settings_password
 import noteelus.composeapp.generated.resources.lock_settings_privacy
@@ -51,8 +50,6 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun LockSection(appLock: AppLock) {
     val state by appLock.state.collectAsState()
-    var isChanging by remember { mutableStateOf(false) }
-    var isRemoving by remember { mutableStateOf(false) }
 
     SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
     when {
@@ -68,8 +65,14 @@ fun LockSection(appLock: AppLock) {
             {
                 SettingsRow(
                     label = stringResource(Res.string.lock_settings_password),
-                    trailing = { SettingsAction(stringResource(Res.string.lock_settings_change), onClick = { isChanging = true }) },
+                    trailing = { SettingsAction(stringResource(Res.string.lock_settings_change), onClick = { appLock.openSettingsDialog(LockSettingsDialog.Change) }) },
                 )
+            },
+            {
+                // In full screen the Mac hides its title band, and the padlock with it: this one stays
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsAction(text = stringResource(Res.string.lock_settings_lock_now), onClick = appLock::lock)
+                }
             },
             {
                 SettingsSwitchRow(
@@ -97,7 +100,7 @@ fun LockSection(appLock: AppLock) {
                     SettingsAction(
                         text = stringResource(Res.string.lock_settings_remove),
                         color = MaterialTheme.colorScheme.error,
-                        onClick = { isRemoving = true },
+                        onClick = { appLock.openSettingsDialog(LockSettingsDialog.Remove) },
                     )
                 }
             },
@@ -109,33 +112,39 @@ fun LockSection(appLock: AppLock) {
         style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
     )
+}
 
-    if (isChanging) {
+// The dialogs of Verrouillage, which App shows: in Réglages' scrolling list a dialog would have no
+// room to measure. Each asks for the current password first
+@Composable
+fun LockSettingsDialogHost(appLock: AppLock, dialog: LockSettingsDialog) {
+    val close = { appLock.openSettingsDialog(null) }
+    if (dialog == LockSettingsDialog.Change) {
         LockPasswordDialog(
             title = Res.string.lock_change_title,
             text = null,
             labels = listOf(Res.string.lock_current_password, Res.string.lock_new_password, Res.string.lock_confirm_password),
             confirmText = Res.string.lock_change_button,
             lastTwoMustMatch = true,
-            onDismiss = { isChanging = false },
+            onDismiss = close,
             onConfirm = { values ->
                 val result = appLock.changePassword(current = values[0], new = values[1])
-                if (result == PasswordCheck.Right) isChanging = false
+                if (result == PasswordCheck.Right) close()
                 lockCheckMessage(result, appLock)
             },
         )
     }
-    if (isRemoving) {
+    if (dialog == LockSettingsDialog.Remove) {
         LockPasswordDialog(
             title = Res.string.lock_remove_title,
             text = Res.string.lock_remove_text,
             labels = listOf(Res.string.lock_current_password),
             confirmText = Res.string.lock_remove_button,
             lastTwoMustMatch = false,
-            onDismiss = { isRemoving = false },
+            onDismiss = close,
             onConfirm = { values ->
                 val result = appLock.removeLock(values[0])
-                if (result == PasswordCheck.Right) isRemoving = false
+                if (result == PasswordCheck.Right) close()
                 lockCheckMessage(result, appLock)
             },
         )

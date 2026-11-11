@@ -387,6 +387,7 @@
     <string name="lock_settings_no_password">None yet: the padlock asks for one</string>
     <string name="lock_settings_set">Set…</string>
     <string name="lock_settings_change">Change…</string>
+    <string name="lock_settings_lock_now">Lock now</string>
     <string name="lock_settings_remove">Remove the lock…</string>
     <string name="lock_settings_at_launch">Lock at launch</string>
     <string name="lock_settings_away">Lock after being away</string>
