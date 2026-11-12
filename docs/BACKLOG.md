@@ -236,6 +236,8 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
+Fixed in the sweep of 12 November: the .md import under the lock, the picture controls test's wait, the French strings (and a names test), a list's bullet on the first line, a graph's empty legend and its y ticks at a small height, the six title sizes, and on Android the language change, landscape with the keyboard, the explorer's search, the desktop rows of Réglages, the Drive row, three French typos. What is left of the emulator's findings is in `docs/android-emulator-report.md` (pictures, touch targets, menus under the status bar, the unlock button, Gboard's autocorrect to try on a phone).
+
 - `ExplorerSortTest.dateShowsTheNewestCreatedFirst` failed once in a loaded run of 924 tests and passes alone (12 November). Not an order: the Date sort already puts the higher id first between twins, and the test's three notes have different dates, so it was a wait running out under load. `PictureControlsTest.nothingShowsAtRestAndAllShowsUnderThePointer` did the same once in the run of 2,316 (12 November): its last wait draws frames without moving the clock.
 
 Found on the Android emulator (12 November), by weight (`docs/android-emulator-report.md`):
@@ -254,10 +256,6 @@ Found on the Android emulator (12 November), by weight (`docs/android-emulator-r
 Found while writing the demo notes (11 November):
 - A gallery of two pictures is stacked top and bottom; the spec (4.2) says side by side. To settle in lot G's mosaic.
 - « +N more » in `NoteePictureCollage` is hard-coded English, and hides pictures: lot G removes it.
-- A list's bullet is centred on a wrapped item instead of on its first line.
-- A graph whose series have no name shows a lone colour square as legend: hide the legend then.
-- Y-axis labels crowd at `height=200`.
-- Title level 3 is the same size as levels 4 to 6.
 - No date field exists in the language (`-date`): the demo could not show one.
 
 - A bar graph drew its first bars over the y axis and its labels and cut the last one, most visibly in a narrow pane (the owner, 11 November). Fixed: the x axis of bars has half a step of room on each side. Other things to check at narrow widths: the legend, long x labels, a pie's labels.
