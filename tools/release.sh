@@ -4,7 +4,8 @@
 # identity (tools/signing/sign-mac.sh), not Apple's; nothing else is signed.
 #
 #   tools/release.sh              all three
-#   tools/release.sh mac          only the .pkg, once the shrunk app has passed its self-test
+#   tools/release.sh mac          only the .pkg, once the shrunk app has passed its self-test: for Apple
+#                                 silicon, or for Intel Macs with NOTEELUS_JDK=<an Intel JDK 21> (needs Rosetta)
 #   tools/release.sh android      only the .apk (shrunk, signed with the debug key)
 #   tools/release.sh windows      only the Windows installer
 set -euo pipefail
@@ -39,8 +40,10 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     pkgbuild --root "$work/root" --component-plist "$work/component.plist" --install-location /Applications \
         --scripts "$work/gradle/Noteelus-app.pkg/Scripts" --identifier com.melanoxy.noteelus --version "$version" \
         "$work/parts/Noteelus-app.pkg" >/dev/null
+    # One installer per kind of Mac: the Java runtime inside is built for one processor
+    if file "$jdk/bin/java" | grep -q x86_64; then mac=mac-intel; else mac=mac-apple-silicon; fi
     productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
-        --package-path "$work/parts" "dist/Noteelus-$version-mac.pkg" >/dev/null
+        --package-path "$work/parts" "dist/Noteelus-$version-$mac.pkg" >/dev/null
     rm -rf "$work"
 fi
 

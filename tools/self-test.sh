@@ -11,6 +11,14 @@ source tools/jdk21.sh
 [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
 report="${1:-${TMPDIR:-/tmp}/noteelus-self-test.txt}"
 
+# Gradle does not see that the JDK is for another processor (an Intel one after an Apple silicon
+# one, or back): it would keep the Java runtime it built last, which the new launcher cannot load
+runtime=composeApp/build/compose/tmp/main/runtime
+processor=$(file -b "$jdk/bin/java" | grep -o 'x86_64\|arm64' | head -1)
+if [ -f "$runtime/lib/libjli.dylib" ] && ! file -b "$runtime/lib/libjli.dylib" | grep -q "$processor"; then
+    rm -rf "$runtime"
+fi
+
 JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable
 # Signed as the installed app is, so that the Keychain knows every build as the same program
 tools/signing/sign-mac.sh composeApp/build/compose/binaries/main-release/app/Noteelus.app
