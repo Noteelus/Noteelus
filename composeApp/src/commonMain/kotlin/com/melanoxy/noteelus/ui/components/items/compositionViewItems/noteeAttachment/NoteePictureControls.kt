@@ -59,6 +59,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowBarToDown
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
@@ -79,7 +80,6 @@ import com.melanoxy.noteelus.ui.screens.composition.PaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
 import com.melanoxy.noteelus.ui.screens.composition.paneDeleteEntry
 import com.melanoxy.noteelus.ui.screens.composition.groupedMenuEntries
-import com.melanoxy.noteelus.ui.screens.settings.SettingsSegmented
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -95,6 +95,7 @@ import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_picture_add_beside
 import noteelus.composeapp.generated.resources.composition_picture_take_out
+import noteelus.composeapp.generated.resources.composition_menu_frame
 import noteelus.composeapp.generated.resources.composition_picture_resize
 import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_table_align_center
@@ -177,8 +178,11 @@ internal class NoteePictureControls(val isTouch: Boolean) {
     var galleryTarget: PaneGalleryTarget? = null
     var joining: PaneGalleryTarget? = null
 
-    // The rank of the picture framed in its tile (« Cadrer »), until Valider or Annuler
+    // The rank of the picture framed in its tile (« Cadrer »), until Valider or Annuler, the part
+    // of it that shows as it is moved and zoomed, and what the framing began with
     var framing by mutableStateOf<Int?>(null)
+    var frameDraft by mutableStateOf<NoteePictureCrop?>(null)
+    var framingOf: NoteeFraming? = null
 
     // The block's drag, the pane's menus a move closes, and where the pictures and each tile are
     var dragger: PaneBlockDragger? = null
@@ -222,6 +226,8 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
     // The note holds the order a drop wrote, or it changed otherwise: the mosaic shows it
     LaunchedEffect(uiState.files) {
         controls.settled = null
+        // A framing begun on what the note held before shows nothing it can write
+        if (controls.framing != null) controls.endFrame()
         if (!controls.isMoving) controls.arrangement = null
     }
     // A mosaic is a place a picture alone dragged over the pane joins
@@ -330,7 +336,16 @@ internal fun NoteePictureTile(
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index)) {
+    // In a mosaic a double click frames the picture in its tile
+    val isMosaic = controls.uiState?.kind == NoteeAttachmentKind.Gallery && (controls.uiState?.files?.size ?: 0) > 1
+    val focus = rememberFramingFocus(controls, index)
+    val label = framingLabel()
+    val framing = when {
+        !isMosaic -> Modifier
+        controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
+        else -> Modifier.noteeDoubleClickFrames(controls, index).noteeFramingDims(controls, index)
+    }
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing)) {
         Box { content() }
     }
 }
@@ -426,25 +441,22 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
             }
             .padding(top = DefaultPadding * 1.5f)
             .alpha(alpha)
-            // A choice of Réglages on its card, floating
-            .shadow(DefaultElevation, RoundedCornerShape(8.dp))
-            .background(Notee.colors.cardBg, RoundedCornerShape(8.dp))
     ) {
-        SettingsSegmented(
-            options = options,
-            selectedIndex = selected,
-            onSelect = { index ->
-                val uiState = controls.uiState ?: return@SettingsSegmented
-                val file = controls.sized ?: return@SettingsSegmented
-                val share = PILL_SHARES[index]
-                if (share == null) {
-                    if (file.look.width != null) uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, null)
-                } else if (index != selected) {
-                    uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, "${(share * 100).roundToInt()}%")
+        // The card of the crop bar, floating, the size the picture has lit
+        NoteeBarCard {
+            options.forEachIndexed { index, option ->
+                NoteeBarButton(option, isMain = false, isEnabled = true, isSelected = index == selected) {
+                    val uiState = controls.uiState ?: return@NoteeBarButton
+                    val file = controls.sized ?: return@NoteeBarButton
+                    val share = PILL_SHARES[index]
+                    if (share == null) {
+                        if (file.look.width != null) uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, null)
+                    } else if (index != selected) {
+                        uiState.onPictureKey?.invoke(file, NOTEE_PICTURE_WIDTH, "${(share * 100).roundToInt()}%")
+                    }
                 }
-            },
-            fillsWidth = false,
-        )
+            }
+        }
     }
 }
 
@@ -634,7 +646,6 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         isEnabled = !file.look.isPlain || file.hasIgnoredAttributes,
         onClick = { onReset(file) },
     )
-    val looks = if (isVideo) listOf(align, reset) else listOf(align, rotate, crop, reset)
     // The gallery's own: a picture added beside this one, this one taken out of it
     val index = uiState.files.indexOf(file)
     val addBeside = uiState.onAddBeside?.takeIf { controls.blocks != null }?.let { onAddBeside ->
@@ -651,6 +662,13 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
             onClick = { onTakeOut(index, false) },
         )
     }
+    // « Cadrer »: the picture moved and zoomed in its tile, in a mosaic only, whose tiles keep their shape
+    val frame = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_menu_frame),
+        icon = ActionbarIconPack.Focus2,
+        onClick = { controls.startFrame(index) },
+    ).takeIf { !isVideo && uiState.files.size > 1 && index >= 0 }
+    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))

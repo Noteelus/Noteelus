@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -369,43 +371,57 @@ internal fun NoteePictureControls.resetCrop(file: NoteeAttachedFile) {
     endCrop()
 }
 
-// Annuler, Réinitialiser and Valider under the picture, on the card of the menus (menuBg, its
-// hairline, its corners and inset; docs/design/menus.md). Never narrower than its words: under a
-// narrow picture it reaches past the picture's free side, as the picture is aligned
+// Annuler, Réinitialiser and Valider under the picture, on the card of the menus. Under a narrow
+// picture it reaches past the picture's free side, as the picture is aligned
 @Composable
 private fun CropBar(controls: NoteePictureControls, file: NoteeAttachedFile) {
-    val shape = RoundedCornerShape(NoteeMenuLook.CornerRadius)
-    val overflow = when (controls.sized?.look?.align) {
+    NoteeBarUnder(controls.sized?.look?.align) {
+        NoteeBarButton(stringResource(Res.string.composition_crop_cancel), isMain = false, isEnabled = true) { controls.endCrop() }
+        NoteeBarButton(stringResource(Res.string.composition_crop_reset), isMain = false, isEnabled = file.look.crop != null) {
+            controls.resetCrop(file)
+        }
+        NoteeBarButton(stringResource(Res.string.composition_crop_apply), isMain = true, isEnabled = true) { controls.applyCrop(file) }
+    }
+}
+
+// A bar of the pictures under them, its middle under theirs: the crop mode's, the framing's
+@Composable
+internal fun NoteeBarUnder(align: NoteePictureAlign?, content: @Composable RowScope.() -> Unit) {
+    val overflow = when (align) {
         NoteePictureAlign.Center -> Alignment.CenterHorizontally
         NoteePictureAlign.Right -> Alignment.End
         NoteePictureAlign.Left, null -> Alignment.Start
     }
     Box(Modifier.fillMaxWidth().padding(top = DefaultPadding * 2), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier
-                .wrapContentWidth(overflow, unbounded = true)
-                .shadow(CropBarShadow, shape)
-                .background(Notee.colors.menuBg, shape)
-                .border(NoteeMenuLook.Border, Notee.colors.menuBorder, shape)
-                .padding(NoteeMenuLook.Inset),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            CropBarButton(stringResource(Res.string.composition_crop_cancel), isMain = false, isEnabled = true) { controls.endCrop() }
-            CropBarButton(stringResource(Res.string.composition_crop_reset), isMain = false, isEnabled = file.look.crop != null) {
-                controls.resetCrop(file)
-            }
-            CropBarButton(stringResource(Res.string.composition_crop_apply), isMain = true, isEnabled = true) { controls.applyCrop(file) }
-        }
+        NoteeBarCard(Modifier.wrapContentWidth(overflow, unbounded = true), content = content)
     }
 }
 
+// The card of the menus (menuBg, its hairline, its corners and inset; docs/design/menus.md) holding
+// words side by side, never narrower than them: the crop bar, the framing's, the picture's sizes
+@Composable
+internal fun NoteeBarCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(NoteeMenuLook.CornerRadius)
+    Row(
+        modifier
+            .shadow(NoteeBarShadow, shape)
+            .background(Notee.colors.menuBg, shape)
+            .border(NoteeMenuLook.Border, Notee.colors.menuBorder, shape)
+            .padding(NoteeMenuLook.Inset),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
 // The bar's shadow: the tooltip's, softer than a menu's, since the bar sits in the note
-private val CropBarShadow = 4.dp
+private val NoteeBarShadow = 4.dp
 
 // A word of the bar, lit as a menu's entry (menuLit, its corners, a finger's height on a phone),
-// in a menu's words; Valider in the accent
+// in a menu's words; the main one in the accent. A choice of several shows the chosen one lit, as
+// a menu's entry under the pointer, its word heavier
 @Composable
-private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
+internal fun NoteeBarButton(text: String, isMain: Boolean, isEnabled: Boolean, isSelected: Boolean? = null, onClick: () -> Unit) {
     val sizes = LocalNoteeMenuSizes.current
     val colors = Notee.colors
     val interaction = remember { MutableInteractionSource() }
@@ -416,7 +432,7 @@ private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onC
             isMain && (isHovered || isPressed) -> colors.accent.copy(alpha = 0.85f)
             isMain -> colors.accent
             !isEnabled -> Color.Transparent
-            isPressed -> colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.7f)
+            isPressed || isSelected == true -> colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.7f)
             isHovered -> colors.menuLit
             else -> colors.menuLit.copy(alpha = 0f)
         },
@@ -425,6 +441,7 @@ private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onC
     val color = when {
         isMain -> colors.onAccent
         !isEnabled -> colors.text.copy(alpha = 0.38f)
+        isSelected == false -> colors.textMuted
         else -> colors.text
     }
     Box(
@@ -434,6 +451,7 @@ private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onC
             .background(background)
             .hoverable(interaction)
             .then(if (isEnabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .then(if (isSelected != null) Modifier.semantics { selected = isSelected } else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = isEnabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = NoteeMenuLook.EntryPadding + 2.dp),
         contentAlignment = Alignment.Center,
@@ -446,7 +464,7 @@ private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onC
                 fontSize = sizes.labelSize,
                 lineHeight = sizes.labelSize * 1.3f,
                 letterSpacing = 0.sp,
-                fontWeight = if (isMain) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (isMain || isSelected == true) FontWeight.Medium else FontWeight.Normal,
                 color = color,
             ),
         )

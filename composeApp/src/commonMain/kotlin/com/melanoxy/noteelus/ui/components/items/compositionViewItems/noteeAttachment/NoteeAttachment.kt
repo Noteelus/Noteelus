@@ -68,23 +68,31 @@ fun NoteeAttachment(
                 if (cropped != null) NoteePictureFrame(look = look) {
                     NoteePictureCropper(requireNotNull(controls), cropped)
                 } else NoteePictureFrame(look = look) {
-                    Box(Modifier.noteePictureHover(controls).noteePictureMove(controls)) {
-                        NoteePictureCollage(
-                            modifier = Modifier.fillMaxWidth(),
-                            pictures = pictures,
-                            onPhotoClicked = {},
-                            arrangement = controls?.arrangement,
-                            onSlots = controls?.let { { slots -> it.slots = slots } },
-                            tile = { _, index, tileModifier, picture ->
-                                // The file as the note holds it, not as the grip shows it
-                                val file = uiState.files[index]
-                                NoteePictureTile(controls, file, index, tileModifier) {
-                                    picture()
-                                    NoteePictureMenuButton(controls, file, index)
-                                }
-                            },
-                        )
-                        NoteePictureGripControl(controls)
+                    // The picture framed in its tile shows the part being chosen, the framing's bar under the mosaic
+                    val framedIndex = controls?.framing
+                    val framed = framedIndex?.let { uiState.files.getOrNull(it) }
+                    Column {
+                        Box(Modifier.noteePictureHover(controls).noteePictureMove(controls)) {
+                            NoteePictureCollage(
+                                modifier = Modifier.fillMaxWidth(),
+                                pictures = pictures,
+                                onPhotoClicked = {},
+                                arrangement = controls?.arrangement,
+                                onSlots = controls?.let { { slots -> it.slots = slots } },
+                                framed = framedIndex,
+                                framedLook = framed?.let { file -> controls.frameDraft?.let { file.look.copy(crop = it) } },
+                                tile = { _, index, tileModifier, picture ->
+                                    // The file as the note holds it, not as the grip shows it
+                                    val file = uiState.files[index]
+                                    NoteePictureTile(controls, file, index, tileModifier) {
+                                        picture()
+                                        NoteePictureMenuButton(controls, file, index)
+                                    }
+                                },
+                            )
+                            NoteePictureGripControl(controls)
+                        }
+                        if (framed != null) NoteeFrameBar(requireNotNull(controls), framed)
                     }
                 }
                 NoteePicturePill(controls)
