@@ -252,6 +252,36 @@ class PictureCropTest {
         undo("![a](q.png){crop=10,10,50,50}")
     }
 
+    // Shift and arrows size the frame down to the handles' minimum: on a small picture 32 points,
+    // more than a tenth of it, so that the keys never make a frame the handles could not
+    @Test
+    fun shiftArrowsStopAtTheHandlesMinimum() = runBlocking {
+        val note = "Avant\n\n![a](q.png){w=25%}"
+        openNote(note)
+        app.settle()
+        scene.renderFrame()
+        val above = scene.texts.first { it.first == "Avant" }.second
+        val point = Offset(above.left + 40f, above.bottom + 40f)
+        val box = openCrop(point)
+        assertTrue(box.width * 0.1f < 32f && box.height * 0.1f < 32f, "a picture small enough, it is $box")
+        repeat(100) { scene.pressKey(Key.DirectionLeft, withShift = true) }
+        repeat(100) { scene.pressKey(Key.DirectionUp, withShift = true) }
+        scene.pressKey(Key.Enter)
+        app.waitUntil("the crop is written") { "crop=" in app.editorText }
+        val byKeys = app.editorText
+        val (width, height) = checkNotNull(Regex("crop=0,0,(\\d+),(\\d+)").find(byKeys)) { byKeys }.destructured
+        assertTrue(width.toInt() / 100f * box.width >= 31f, "the frame is ${width.toInt() / 100f * box.width} points wide: $byKeys")
+        assertTrue(height.toInt() / 100f * box.height >= 31f, "the frame is ${height.toInt() / 100f * box.height} points high: $byKeys")
+        undo(note)
+
+        // The corner's handle dragged far past the other corner stops at the same frame
+        val again = openCrop(point)
+        scene.drag(at(again, 1f, 1f), at(again, -0.5f, -0.5f), steps = 20)
+        clickText(APPLY)
+        app.waitUntil("the crop is written") { "crop=" in app.editorText }
+        assertEquals(byKeys, app.editorText)
+    }
+
     // ---- A GALLERY ----
 
     // In a gallery, the picture under the pointer is cropped, alone while its mode shows
