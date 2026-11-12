@@ -4,6 +4,7 @@ import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.ID
 import com.sun.jna.Callback
 import com.sun.jna.CallbackReference
+import com.sun.jna.Function
 import com.sun.jna.Memory
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
@@ -67,8 +68,14 @@ class MacSystemUnlock : SystemUnlock {
     // device can verify, with no prompt
     fun selfCheck(): String {
         check(isLoaded) { "LocalAuthentication does not load" }
-        val block = ReplyBlock { _, _ -> }
-        check(block.literal.getPointer(16) != null) { "the reply block has no function" }
+        // The block called as the system calls it: a success, then a cancel with its NSError
+        val answers = mutableListOf<SystemAnswer>()
+        val block = ReplyBlock { success, code -> answers += answerOf(success, code) }
+        val reply = Function.getFunction(checkNotNull(block.literal.getPointer(16)) { "the reply block has no function" })
+        reply.invokeVoid(arrayOf<Any?>(block.literal, 1.toByte(), null))
+        val cancel = Foundation.invoke("NSError", "errorWithDomain:code:userInfo:", Foundation.nsString("LAErrorDomain"), -2L, null)
+        reply.invokeVoid(arrayOf<Any?>(block.literal, 0.toByte(), cancel))
+        check(answers == listOf(SystemAnswer.Verified, SystemAnswer.Cancelled)) { "the reply block answers $answers" }
         return kind()?.name ?: "cannot verify"
     }
 

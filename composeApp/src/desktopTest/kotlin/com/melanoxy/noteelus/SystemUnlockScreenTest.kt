@@ -131,11 +131,17 @@ class SystemUnlockScreenTest {
     }
 
     @Test
-    fun aRefusedPromptLeavesThePasswordToOpenTheApp() = runBlocking {
+    fun aRefusedPromptLeavesThePasswordToOpenTheApp() = thePasswordOpensAfter(SystemAnswer.Refused)
+
+    // Touch ID taken out of the Mac while the switch was on
+    @Test
+    fun anUnavailableSystemLeavesThePasswordToOpenTheApp() = thePasswordOpensAfter(SystemAnswer.Unavailable)
+
+    private fun thePasswordOpensAfter(answer: SystemAnswer) = runBlocking {
         val system = FakeSystemUnlock()
         val lock = appWithLock(system)
         withTheSwitch(lock, system)
-        system.answer = SystemAnswer.Refused
+        system.answer = answer
         scene().use { screen ->
             app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
             lock.lock()
