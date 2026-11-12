@@ -12,6 +12,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -331,4 +333,11 @@ class InMemoryLockStore : NoteeKeyStore {
 
     // What the store holds, as the device's would: for the tests that look for the password in it
     fun rawSecrets(): List<String> = items.values.map { it.secret }
+}
+
+// Tells whether the window must be kept out of screenshots and the Recents screen: as long as a
+// password exists, from its first value (so before the first frame), and again each time a
+// password is created or removed. Runs until its scope ends
+suspend fun AppLock.keepWindowSecure(secure: (Boolean) -> Unit) {
+    state.map { it.hasPassword }.distinctUntilChanged().collect(secure)
 }

@@ -38,6 +38,9 @@ import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.AppLockState
+import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
@@ -98,7 +101,7 @@ fun main(args: Array<String>) {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
                 // Locked, Cmd+, does nothing: Réglages would open behind the lock and show once it lifts
                 Desktop.getDesktop().setPreferencesHandler {
-                    if (koin.getOrNull<AppLock>()?.state?.value?.isLocked != true) koin.get<NoteeManager>().requestSettings()
+                    requestSettingsUnlessLocked(koin.getOrNull<AppLock>(), koin.get<NoteeManager>())
                 }
             }
         }
@@ -156,8 +159,11 @@ fun main(args: Array<String>) {
                             LaunchedEffect(isDark) {
                                 window.rootPane.putClientProperty("apple.awt.windowTitleVisible", !isDark)
                             }
+                            // The band is outside App's gate: it follows the lock itself
+                            val lockState by remember { koin.getOrNull<AppLock>()?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
                             Box(Modifier.fillMaxWidth().height(MacTitleBarHeight)) {
                                 MacTitleBar(
+                                    isLocked = lockState.isLocked,
                                     isAlwaysOnTop = alwaysOnTop,
                                     onTogglePin = {
                                         scope.launch { koin.get<UserPreferencesRepository>().toggleAlwaysOnTop() }

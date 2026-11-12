@@ -2,7 +2,7 @@ package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
+import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptScrollState
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedEditor
@@ -89,7 +89,7 @@ fun EditorScreen(
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
     val linkField by editorUiState.linkFieldStateFlow.collectAsState()
 
-    val textScrollState = rememberScrollState()
+    val textScrollState = rememberKeptScrollState("editor")
     if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
 
     Column(
