@@ -209,6 +209,25 @@ class AttachmentSyncTest {
         assertEquals(emptyMap(), b.sync.attachments.value)
     }
 
+    // A file that comes at another size than Drive says is thrown away, tried once more, and never
+    // put in place: the pane says it failed, and the next pass brings it
+    @Test
+    fun aFileOfAnotherSizeThanDrivesIsNeverPutInPlace() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        val file = drive.attachmentFiles().single()
+        file.reportedSize = pictureBytes.size + 1L
+        drive.requests.clear()
+        b.syncedWithFiles()
+        assertNull(b.fileOrNull(picture))
+        assertEquals(2, drive.requests.count { it.endsWith(file.id) }, "tried twice: ${drive.requests}")
+        assertEquals(mapOf(picture to AttachmentTransfer.Failed), b.sync.attachments.value)
+
+        file.reportedSize = null
+        b.sync.syncFilesNow()
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+    }
+
     @Test
     fun aFileOnItsWayIsComingWhileItDownloads() = runBlocking {
         aNoteWithAPicture()

@@ -92,6 +92,21 @@ class FileStorageManagerTest {
         assertEquals(listOf(name), filesUnderHome().map { it.name })
     }
 
+    // A stream shorter or longer than the size Drive gave is thrown away, and the file there stays
+    @Test
+    fun aStreamOfAnotherSizeIsThrownAway() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        fileStorageManager.saveFileNamed(name, byteArrayOf(7))
+        for (size in listOf(999L, 1001L)) {
+            val failure = runCatching { fileStorageManager.saveFileNamed(name, io.ktor.utils.io.ByteReadChannel(ByteArray(1000)), size) }.exceptionOrNull()
+            assertTrue(failure is WrongSizeException, "$failure")
+        }
+        assertEquals(listOf(name), filesUnderHome().map { it.name })
+        assertContentEquals(byteArrayOf(7), fileStorageManager.readFile("${fileStorageManager.getStoragePath()}/$name"))
+        fileStorageManager.saveFileNamed(name, io.ktor.utils.io.ByteReadChannel(ByteArray(1000)), 1000L)
+        assertEquals(1000L, File(fileStorageManager.getStoragePath(), name).length())
+    }
+
     // A stream cut in the middle leaves the file as it was, and nothing written aside
     @Test
     fun aStreamCutInTheMiddleLeavesNothingHalfWritten() = runTest {

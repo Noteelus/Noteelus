@@ -41,7 +41,7 @@ private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
-private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties"
+private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size"
 private const val MAX_RETRIES = 5
 private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 
@@ -70,6 +70,7 @@ data class DriveFile(
     val modifiedTime: Instant,
     val createdTime: Instant,
     val appProperties: Map<String, String>,
+    val size: Long? = null, // in bytes, for a file sent as bytes; null for a folder or a note
 )
 
 // What a call to Drive can end with, never with a url, a token or a text in it
@@ -387,6 +388,7 @@ private data class FileJson(
     val modifiedTime: String? = null,
     val createdTime: String? = null,
     val appProperties: Map<String, String> = emptyMap(),
+    val size: String? = null, // Drive writes its int64 as a string
 ) {
     fun toDriveFile() = DriveFile(
         id = id,
@@ -398,6 +400,7 @@ private data class FileJson(
         modifiedTime = modifiedTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
         createdTime = createdTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
         appProperties = appProperties,
+        size = size?.toLongOrNull(),
     )
 }
 
