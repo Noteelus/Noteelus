@@ -8,10 +8,12 @@ import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
+import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import kotlinx.coroutines.runBlocking
@@ -63,6 +65,9 @@ object QuittingApp {
         println("DRIVE ${koin.get<DriveAuth>()::class.java.name}")
         println("LOCK ${if (koin.get<AppLock>().keepsItsPasswordInMemoryOnly) "memory" else "device"}")
         val noteEditorSession = koin.get<NoteRepository>().noteEditorSession
+        // A new home opens on the rendered pane alone, with no editor on the screen: what is typed
+        // is saved on the way out all the same
+        check(koin.get<NoteeManager>().layoutModeStateFlow.value == LayoutMode.Rendered) { "Not on the pane alone" }
 
         val noteId = runBlocking {
             val folderId = koin.get<FolderDao>().upsert(FolderEntity(name = "Folder"))

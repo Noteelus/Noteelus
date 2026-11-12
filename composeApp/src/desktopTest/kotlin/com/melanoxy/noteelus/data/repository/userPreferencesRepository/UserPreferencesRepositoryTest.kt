@@ -92,6 +92,16 @@ class UserPreferencesRepositoryTest {
         assertEquals(DesktopLayout(), DesktopLayout.decode("nonsense;;=;split=abc;window0=1,2"))
         assertEquals(DesktopLayout(isExplorerOpen = true), DesktopLayout.decode("explorer=1;split=9999;future=7"))
         assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(42))
+        assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(-1))
+        // Cut in the middle of a window: what was whole before it is read
+        assertEquals(
+            DesktopLayout(splitPosition = 0.62f, isExplorerOpen = true, windows = mapOf(LayoutMode.Advanced to WindowBounds(1, 2, 3, 4))),
+            DesktopLayout.decode("split=620;explorer=1;folded=0;window0=1,2,3,4;window1=30,40,5"),
+        )
+        // Numbers no Int holds, a mode that does not exist, a split at an end or not a number
+        assertEquals(DesktopLayout(), DesktopLayout.decode("window0=99999999999,1,2,3;window7=1,2,3,4;split=1000"))
+        assertEquals(DesktopLayout(), DesktopLayout.decode("split=NaN;explorer=true;folded=yes;window2=1,2,3,4,5"))
+        assertEquals(DesktopLayout(), DesktopLayout.decode("\u0000\n=;===;window1==,,,"))
     }
 
     private suspend fun rawColumn(name: String): String? {
