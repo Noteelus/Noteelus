@@ -35,24 +35,35 @@ class LockScreenKeyboardRoomTest {
         { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true }
 
     @Test
-    fun theUnlockButtonStaysClearOfTheWindowsEdgeAfterAWrongPassword() = runBlocking {
+    fun theUnlockButtonStaysClearOfTheWindowsEdgeAfterAWrongPassword() = afterAWrongPassword(height = 290, clearance = 40f)
+
+    // Shorter still, the screen does not fit without the padlock either: it goes down to its end, the
+    // way to a forgotten password under the unlock button
+    @Test
+    fun aWindowTooShortForTheScreenGoesDownToItsEnd() = afterAWrongPassword(height = 180, clearance = 24f)
+
+    private fun afterAWrongPassword(height: Int, clearance: Float) = runBlocking {
         val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
         lock.setPassword("bon", lockNow = true)
-        val height = 290
         TestScene(width = 400, height = height) {
             NoteeTheme { LockScreen(lock) }
         }.use { scene ->
             delay(500)
+            // Typed in the field once it is clicked, and seen there before the button reads it
+            val field = scene.textFields.single().second
+            scene.clickAt(field.x, field.y)
             scene.typeText("mauvais")
+            withTimeoutOrNull(10_000) { while (scene.textFields.single().first.length < 7) delay(20) }
             scene.clickOn(text(getString(Res.string.lock_unlock)))
             val wrongSaid = getString(Res.string.lock_wrong_password).removeSuffix(".")
             withTimeoutOrNull(10_000) { while (scene.texts.none { it.first.startsWith(wrongSaid) }) delay(20) }
+            assertTrue(scene.texts.any { it.first.startsWith(wrongSaid) }, "the wrong password is said")
             // The scroll to the end takes a moment
             repeat(30) { scene.clockMillis += 100; scene.renderFrame(); delay(30) }
             val unlock = checkNotNull(scene.boundsOf(text(getString(Res.string.lock_unlock)))) { "the button shows" }
             val forgot = checkNotNull(scene.boundsOf(text(getString(Res.string.lock_forgot)))) { "the forgotten password's button shows" }
             assertTrue(forgot.bottom <= height, "the forgotten password's button is inside the window: $forgot")
-            assertTrue(unlock.bottom <= height - 40f, "the unlock button keeps clear of the window's edge: $unlock in $height")
+            assertTrue(unlock.bottom <= height - clearance, "the unlock button keeps clear of the window's edge: $unlock in $height")
         }
         scope.cancel()
     }
