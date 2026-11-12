@@ -47,6 +47,8 @@ import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.screens.composition.landingLine
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -303,6 +305,24 @@ fun TextFieldWithLineCount(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
             .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) || it.isPasteKey() && onPasteFiles() }
+            // The whole editor takes files, also under the last line of a short note, where they
+            // go at the end. The pointer is read in the text's own place, wherever it is scrolled
+            .onGloballyPositioned { fileDrop.area = it }
+            .filesDropTarget(
+                canDrop = acceptsFiles,
+                onMove = { pointer ->
+                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                    val y = fileDrop.inField(pointer)?.y
+                    fileDrop.at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y)
+                },
+                onExit = { fileDrop.at = null },
+                onDrop = { files, pointer ->
+                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                    val y = fileDrop.inField(pointer)?.y
+                    val at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y)
+                    onDropFiles(files, textFieldValue.text, at?.offset ?: textFieldValue.selection.max)
+                },
+            )
     ) {
         Box(
             modifier = Modifier
@@ -395,19 +415,7 @@ fun TextFieldWithLineCount(
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
                             }
-                            .filesDropTarget(
-                                canDrop = acceptsFiles,
-                                onMove = { pointer ->
-                                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
-                                    fileDrop.at = if (layout == null) null else editorDropLineAt(layout, textFieldValue.text, pointer.y)
-                                },
-                                onExit = { fileDrop.at = null },
-                                onDrop = { files, pointer ->
-                                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
-                                    val at = if (layout == null) null else editorDropLineAt(layout, textFieldValue.text, pointer.y)
-                                    onDropFiles(files, textFieldValue.text, at?.offset ?: textFieldValue.selection.max)
-                                },
-                            )
+                            .onGloballyPositioned { fileDrop.field = it }
                             // Above the text, where files dragged over the field would land. Read
                             // while drawing only: the field is not composed again as they move
                             .drawWithContent {
@@ -542,6 +550,15 @@ fun TextFieldWithLineCount(
 // The line files dragged over the editor would land at, while they are over it
 class EditorFileDrop {
     var at by mutableStateOf<EditorDropLine?>(null)
+
+    // The editor that takes the drop and its text field, to read the pointer in the text's place
+    internal var area: LayoutCoordinates? = null
+    internal var field: LayoutCoordinates? = null
+
+    internal fun inField(pointer: Offset): Offset? {
+        val from = area?.takeIf { it.isAttached } ?: return null
+        return field?.takeIf { it.isAttached }?.localPositionOf(from, pointer)
+    }
 }
 
 // A boundary between two lines of the note, at offset, drawn y from the top of the text
