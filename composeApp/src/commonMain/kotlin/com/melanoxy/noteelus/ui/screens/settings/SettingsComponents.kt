@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,8 +85,32 @@ fun SettingsRow(
     labelColor: Color = Notee.colors.text,
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
+    // A button that would squeeze the description into a few lines goes under it on a narrow row
+    trailingGoesUnderWhenNarrow: Boolean = false,
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp)) {
+    // Measured only for the rows that ask: a row that measures its width in a subcomposition is
+    // not on the screen at the first frame
+    if (trailingGoesUnderWhenNarrow && trailing != null) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            SettingsRowContent(label, description, labelColor, trailing, below, underneath = maxWidth < NarrowRow)
+        }
+    } else {
+        Box(modifier.fillMaxWidth()) {
+            SettingsRowContent(label, description, labelColor, trailing, below, underneath = false)
+        }
+    }
+}
+
+@Composable
+private fun SettingsRowContent(
+    label: String,
+    description: String?,
+    labelColor: Color,
+    trailing: (@Composable () -> Unit)?,
+    below: (@Composable () -> Unit)?,
+    underneath: Boolean,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Normal, color = labelColor))
@@ -97,10 +122,14 @@ fun SettingsRow(
                     )
                 }
             }
-            if (trailing != null) {
+            if (trailing != null && !underneath) {
                 Spacer(Modifier.width(10.dp))
                 trailing()
             }
+        }
+        if (trailing != null && underneath) {
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.align(Alignment.End)) { trailing() }
         }
         if (below != null) {
             Spacer(Modifier.height(8.dp))
@@ -108,6 +137,8 @@ fun SettingsRow(
         }
     }
 }
+
+private val NarrowRow = 380.dp
 
 // A row with a switch: the whole row switches it, as a click on its label does
 @Composable
