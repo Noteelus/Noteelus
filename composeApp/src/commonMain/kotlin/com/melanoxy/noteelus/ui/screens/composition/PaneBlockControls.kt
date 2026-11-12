@@ -149,6 +149,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
     fun dragTo(pointerY: Float) {
         val current = drag ?: return
         current.pointerY = pointerY
+        current.isOverPictures = false
         current.landing = landingOf(current)
     }
 
@@ -179,6 +180,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
         if (filesTarget !== onto) filesTarget?.joinAt = null
         filesTarget = onto
         onto?.joinAt = list?.let { onto.rankAt(it, pointer) }
+        current.isOverPictures = onto != null
         current.landing = if (onto == null) landingOf(current) else null
     }
 
@@ -206,6 +208,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
 
     // No line while the dragged block would go elsewhere than between two blocks, as into a mosaic
     fun hideLanding() {
+        drag?.isOverPictures = true
         drag?.landing = null
     }
 
@@ -278,6 +281,9 @@ internal class PaneGalleryTarget(
 internal class PaneDrag(val key: String, val groupId: String, val group: List<String>, val index: Int) {
     var pointerY by mutableFloatStateOf(0f)
     var landing by mutableStateOf<Int?>(null)
+    // Over pictures it would join instead, whose accent line shows: no line between the blocks then,
+    // even as the pane scrolls under the pointer
+    var isOverPictures = false
 }
 
 internal val LocalPaneBlocks = staticCompositionLocalOf<PaneBlocks?> { null }
@@ -789,7 +795,7 @@ internal fun PaneBlocksAutoScroll(blocks: PaneBlocks, state: LazyListState) {
                 else -> 0f
             }
             if (step != 0f) state.scrollBy(step)
-            drag.landing = blocks.landingOf(drag)
+            drag.landing = if (drag.isOverPictures) null else blocks.landingOf(drag)
         }
     }
 }

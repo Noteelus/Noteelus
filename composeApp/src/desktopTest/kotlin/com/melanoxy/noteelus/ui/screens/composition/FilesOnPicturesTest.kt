@@ -161,6 +161,9 @@ class FilesOnPicturesTest {
         assertEquals(1, picture.joinAt)
         assertNull(blocks?.drag?.landing, "no landing line while the files are over the picture")
         assertTrue(close(scene.colorAt(edge.x.toInt(), edge.y.toInt()), accent), "the accent line at the picture's right edge")
+        // Nor a few frames later, when the pane's scroll under the drag has looked at its line again
+        repeat(5) { scene.renderFrame(); Thread.sleep(20) }
+        assertNull(blocks?.drag?.landing, "no landing line comes back over the picture")
 
         // The left half: before it
         dragFilesTo(picture.inScene(size.width * 0.25f, size.height / 2f))
