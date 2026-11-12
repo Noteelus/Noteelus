@@ -32,6 +32,10 @@ data class NoteeColors(
     val border: Color,
     val inverseBar: Color, // the editor's bottom toolbar and the phone's bottom bar
     val inverseBarContent: Color,
+    // The long part of the phone's bottom bar and the menu sign drawn on it: light on the dark bar
+    // in the light theme; in a dark theme a grey that still stands out of the bar, with a light sign
+    val inverseBarGrip: Color,
+    val inverseBarGripContent: Color,
     val accent: Color,
     val onAccent: Color,
     val selectionRowBg: Color, // the explorer's selected row
@@ -95,6 +99,8 @@ fun lightNoteeColors(accent: AccentColor = AccentColor.Coral) = NoteeColors(
     border = StormGrayColor.copy(alpha = 0.2f),
     inverseBar = RavenBlackColor,
     inverseBarContent = SteelGrayColor,
+    inverseBarGrip = SteelGrayColor,
+    inverseBarGripContent = RavenBlackColor,
     accent = accentColorOf(accent),
     onAccent = PureWhiteColor,
     selectionRowBg = SteelBlueColor.copy(alpha = 0.8f),
@@ -163,6 +169,8 @@ fun darkNoteeColors(background: DarkBackground, accent: AccentColor = AccentColo
         border = Color(p.line),
         inverseBar = Color(p.bar),
         inverseBarContent = Color(p.barContent),
+        inverseBarGrip = Color(p.hint),
+        inverseBarGripContent = Color(p.barContent),
         accent = accentColorOf(accent),
         onAccent = PureWhiteColor,
         selectionRowBg = SteelBlueColor.copy(alpha = 0.8f),
