@@ -103,6 +103,7 @@ class LongFrameWhere(
     val innermost: List<Pair<String, Int>>,
     val innermostAppOrCompose: List<Pair<String, Int>>,
     val app: List<Pair<String, Int>>,
+    val caller: List<Pair<String, Int>> = emptyList(),
 )
 
 fun longFrameWhere(samples: List<Watchdog.Sample>, names: (Int) -> String, top: Int = 10): LongFrameWhere {
@@ -110,16 +111,25 @@ fun longFrameWhere(samples: List<Watchdog.Sample>, names: (Int) -> String, top: 
     val innermost = HashMap<String, Int>()
     val appOrCompose = HashMap<String, Int>()
     val app = HashMap<String, Int>()
+    val caller = HashMap<String, Int>()
     samples.forEach { sample ->
         val stack = sample.functions.map(names)
         kinds.merge(kindOf(stack), 1, Int::plus)
         stack.firstOrNull()?.let { innermost.merge(it, 1, Int::plus) }
         stack.firstOrNull { it.startsWith("com.melanoxy") || it.startsWith("androidx.compose") }?.let { appOrCompose.merge(it, 1, Int::plus) }
+        stack.firstOrNull { name -> LIBRARIES.none { name.startsWith(it) } }?.let { caller.merge(withoutLambda(it), 1, Int::plus) }
         stack.filter { it.startsWith("com.melanoxy") && ".perf." !in it }.map(::withoutLambda).distinct().forEach { app.merge(it, 1, Int::plus) }
     }
     fun ranked(counts: Map<String, Int>) = counts.entries.sortedByDescending { it.value }.take(top).map { it.key to it.value }
-    return LongFrameWhere(samples.size, ranked(kinds), ranked(innermost), ranked(appOrCompose), ranked(app))
+    return LongFrameWhere(samples.size, ranked(kinds), ranked(innermost), ranked(appOrCompose), ranked(app), ranked(caller))
 }
+
+// The text, drawing and runtime libraries a frame's work ends in: the first function outside them is
+// what asked for that work, a text field's layout or a composable's drawing
+private val LIBRARIES = listOf(
+    "org.jetbrains.skia", "org.jetbrains.skiko", "androidx.compose.ui.text", "androidx.compose.ui.graphics", "androidx.compose.runtime",
+    "androidx.collection", "java.", "jdk.", "sun.", "kotlin.", "kotlinx.",
+)
 
 // What the main thread was doing, as the off-screen measure tells it
 fun kindOf(stack: List<String>): String = when {
