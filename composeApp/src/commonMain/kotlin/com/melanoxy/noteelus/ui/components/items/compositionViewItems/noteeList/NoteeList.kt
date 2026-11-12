@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,16 +61,22 @@ fun NoteeList(
 private fun NoteeListItemRow(item: NoteeListItemUiState) {
     Row(
         modifier = Modifier.padding(start = BigPadding * item.level),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top // the bullet sits on the first line of a wrapped item
     ) {
 
         val isChecked = item.isChecked
         if (isChecked != null) {
-            RoundedCornerCheckbox(
-                isChecked = isChecked,
-                onValueChange = item.onCheckedChange,
-                size = 18f
-            )
+            // One line high, so that the box is centred on the first line, not on the whole item
+            Box(
+                modifier = Modifier.height(with(LocalDensity.current) { NoteeStyle().lineHeight.toDp() }),
+                contentAlignment = Alignment.Center,
+            ) {
+                RoundedCornerCheckbox(
+                    isChecked = isChecked,
+                    onValueChange = item.onCheckedChange,
+                    size = 18f
+                )
+            }
         } else {
             Text(
                 modifier = Modifier.widthIn(min = BigPadding),
