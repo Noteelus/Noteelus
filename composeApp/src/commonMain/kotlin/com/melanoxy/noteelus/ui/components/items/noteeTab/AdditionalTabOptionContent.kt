@@ -34,6 +34,8 @@ import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimatedIconAnimat
 import com.melanoxy.noteelus.ui.components.items.animatedIcon.AnimationType
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
+import com.melanoxy.noteelus.ui.icons.noteeiconpack.FullWindow
+import noteelus.composeapp.generated.resources.tab_bar_to_rendered
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -100,6 +102,18 @@ fun AdditionalTabOptionContent(
         }
 
         if(platformIsDesktop()){
+
+            // Minimal has no pane, and so not its light to show it alone: the way there is here
+            if (isMinimal) {
+                NoteeIconButton(
+                    icon = NoteeIconPack.FullWindow,
+                    onClick = { onAdditionalTabAction(AdditionalTabAction.OnToRenderedClicked) },
+                    tooltip = Res.string.tab_bar_to_rendered,
+                    size = DefaultBarSize,
+                    iconSize = 18.dp,
+                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
 
             // The bars' icon button around the animation, which takes the click itself
             NoteeIconButtonBox(
