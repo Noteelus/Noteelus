@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -130,6 +131,26 @@ class ExplorerDragTest {
             app.waitUntil("the note is highlighted where it landed, rows are ${rows()}") {
                 highlighted() == "Plan" && rows() == listOf("Plans", "Ideas", "First", "Plan")
             }
+        }
+    }
+
+    @Test
+    fun aCutRowMovedByADragNoLongerWaitsForColler() = runBlocking {
+        val plans = folderIn(null, "Plans")
+        noteIn(plans, "Plan")
+        folderIn(null, "Ideas")
+        val viewModel = app.sharedComponentViewModel
+        explorer().use { scene ->
+            app.waitUntil("the rows show") { rows() == listOf("Plans", "Ideas") }
+            app.settle()
+            scene.open("Plans")
+            scene.clickOn(text("Plan"))
+            app.waitUntil("Plan is highlighted") { highlighted() == "Plan" }
+            app.ui { viewModel.actionBarUiState.onActionClick(ActionBarAction.CutExplorerSelectedItem) }
+            app.waitUntil("Plan is cut") { viewModel.explorerClipboardStateFlow.value?.isCut == true }
+            scene.dragTo("Plan", scene.on("Ideas"))
+            waitForOutline("Plans() Ideas(Plan)")
+            app.waitUntil("the cut is over") { viewModel.explorerClipboardStateFlow.value == null }
         }
     }
 
