@@ -127,6 +127,66 @@ class DragKeepsTheKeysTest {
         theKeysAreIn({ screen.focusedFieldText }, app.editorText)
     }
 
+    // The caret at the end of a paragraph of the pane, which then has the keys
+    private suspend fun intoThePane(text: String) {
+        val paragraph = boundsOf(text)
+        screen.clickAt(paragraph.right - 1f, paragraph.center.y)
+        app.waitUntil("« $text » is typed in, the keys are in ${screen.focusedFieldText}") { screen.renderFrame(); screen.focusedFieldText == text }
+    }
+
+    private suspend fun dragALine(paragraph: Rect = boundsOf("Un")) {
+        val lines = handlesUnder(Offset(paragraph.center.x, paragraph.top + paragraph.height / 2f), line)
+        dragFrom(lines[0].center, Offset(paragraph.center.x, paragraph.bottom - 2f))
+        app.waitForEditorText(note.replace("Un\nDeux\nTrois", "Deux\nTrois\nUn"))
+    }
+
+    private suspend fun dragAnItem() {
+        val items = handlesUnder(boundsOf("a").center, item)
+        dragFrom(items[0].center, Offset(items[0].center.x, boundsOf("b").bottom - 2f))
+        app.waitForEditorText(note.replace("- a\n- b", "- b\n- a"))
+    }
+
+    private suspend fun dragTheGrip() {
+        val listTop = boundsOf("a").center.y
+        val grip = handlesUnder(boundsOf("a").center, block).single { listTop in it.top..it.bottom }
+        dragFrom(grip.center, Offset(grip.center.x, boundsOf("Un").top - 4f))
+        app.waitForEditorText("- a\n- b\n\nUn\nDeux\nTrois\n\nFin\n\nAutre")
+    }
+
+    // Each of the three drags of a block's pieces, the keys first in the editor, then in another
+    // paragraph of the pane: after the drop a field has them, the one that had them before
+    private fun theKeysStayThrough(drag: suspend () -> Unit) = runBlocking {
+        open()
+        intoTheEditor()
+        drag()
+        theKeysAreIn({ screen.focusedFieldText }, app.editorText)
+        undoTo(note)
+        intoThePane("Fin")
+        drag()
+        theKeysAreIn({ screen.focusedFieldText }, "Fin")
+    }
+
+    @Test
+    fun aLinesHandleLeavesTheKeysWhereTheyWere() = theKeysStayThrough { dragALine() }
+
+    @Test
+    fun anItemsHandleLeavesTheKeysWhereTheyWere() = theKeysStayThrough { dragAnItem() }
+
+    @Test
+    fun theGripLeavesTheKeysWhereTheyWere() = theKeysStayThrough { dragTheGrip() }
+
+    // The paragraph typed in is itself the one whose line is taken: the keys are still in it after
+    @Test
+    fun aLineOfTheParagraphTypedInLeavesTheKeysInIt() = runBlocking {
+        open()
+        val paragraph = boundsOf("Un")
+        screen.clickAt(paragraph.right - 1f, paragraph.bottom - 4f)
+        app.waitUntil("the paragraph is typed in, the keys are in ${screen.focusedFieldText}") { screen.renderFrame(); screen.focusedFieldText == "Un\nDeux\nTrois" }
+        // Typed in, the paragraph is a field, where it was
+        dragALine(paragraph)
+        theKeysAreIn({ screen.focusedFieldText }, "Deux\nTrois\nUn")
+    }
+
     @Test
     fun escDuringADragCancelsItAndTheEditorKeepsTheKeys() = runBlocking {
         open()
