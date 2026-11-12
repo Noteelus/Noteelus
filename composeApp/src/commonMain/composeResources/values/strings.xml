@@ -615,4 +615,6 @@
     <string name="tab_menu_add_favourite">Add to favourites</string>
     <string name="tab_menu_remove_favourite">Remove from favourites</string>
     <string name="tab_menu_reveal">Show in the explorer</string>
+    <string name="action_bar_drawer">Open the notes list</string>
+    <string name="action_bar_switch_view">Switch between the editor and the note</string>
 </resources>

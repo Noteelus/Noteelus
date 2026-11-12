@@ -610,4 +610,6 @@
     <string name="app_name" translatable="false">Noteelus</string>
     <string name="dialog_box_confirm_button" translatable="false">Ok</string>
     <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
+    <string name="action_bar_drawer">Ouvrir la liste des notes</string>
+    <string name="action_bar_switch_view">Passer de l\'éditeur à la note</string>
 </resources>
