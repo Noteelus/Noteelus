@@ -124,6 +124,7 @@ import com.melanoxy.noteelus.notee.noteeRowDuplicated
 import com.melanoxy.noteelus.notee.noteeRowInserted
 import com.melanoxy.noteelus.notee.noteeRowMoved
 import com.melanoxy.noteelus.notee.noteeCellWrite
+import com.melanoxy.noteelus.notee.tableOf
 import com.melanoxy.noteelus.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.notee.NoteeField
 import com.melanoxy.noteelus.notee.NoteeFieldCard
@@ -1011,10 +1012,12 @@ class CompositionViewModel(
 
                         is NoteeBlock.Table -> {
                             val lines = noteePaneBlockOf(text, block.start, block.end)
+                            // The table as its own lines read: a key in a cell of these lines reads none
+                            val read = tableOf(lines.text)
                             CompositionItem.Table(
                                 key = key, uiState = tableUiStateOf(block, shown, ::styled).copy(
                                     onCellChange = if (isTooNew) null else { row, column, expected, typed ->
-                                        writeCell(bufferId, key, lines, block, row, column, expected, typed)
+                                        writeCell(bufferId, key, lines, block, row, column, expected, typed, read = read)
                                     },
                                     onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
                                     toolbar = if (isTooNew) null else NoteeCellToolbar(
@@ -1022,14 +1025,14 @@ class CompositionViewModel(
                                         // A header or the Table: line keeps the name formulas read it by
                                         onFormat = { row, column, expected, typed ->
                                             if (!noteeFormatKeepsTheName(row, expected, typed)) NoteeCellWritten.Refused
-                                            else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step)
+                                            else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step, read)
                                         },
                                         insertAfter = { function -> insertAfterPart(bufferId, block.start, function) },
                                         onFocus = ::onToolbarFocus,
                                     ),
                                     menuKey = key,
                                     headerSources = block.columns.map { it.header.text },
-                                    captionSource = noteeCaptionText(lines.text),
+                                    captionSource = noteeCaptionText(lines.text, read),
                                     columnNames = noteeColumnNamesOf(block.columns.map { it.header.text }),
                                     readers = { row, column -> formulasReadingNameOf(text, block, row, column) },
                                     onUndo = { noteEditorSession.undo(bufferId) },
@@ -1479,24 +1482,27 @@ class CompositionViewModel(
     // A cell writes only its own range, and only while the note's cell still holds expected, the text
     // the cell showed before this key: a row written above it, or an Annuler, must not get what was
     // typed on another text. The table whose cell has the focus follows what it writes, so that it
-    // keeps its key. The header is row -1 and the Table: line row -2
+    // keeps its key. The header is row -1 and the Table: line row -2. read is the table as the
+    // block's lines read when the pane was built: while the note holds them so, nothing reads it again
     private fun writeCell(
         bufferId: Long, key: String, block: NoteePaneBlock, table: NoteeBlock.Table, row: Int, column: Int, expected: String, typed: String,
-        kind: EditKind = EditKind.FieldKeys,
+        kind: EditKind = EditKind.FieldKeys, read: NoteeBlock.Table? = tableOf(block.text),
     ): NoteeCellWritten {
         val isCaption = row == NOTEE_CAPTION_ROW
         val cell = if (row == NOTEE_HEADER_ROW) table.columns.getOrNull(column)?.header else table.rows.getOrNull(row)?.cells?.getOrNull(column)
-        val owned = if (isCaption) noteeCaptionRange(block.text) else cell?.let { (it.start - block.start) until (it.end - block.start) }
+        val owned = if (isCaption) noteeCaptionRange(block.text, read) else cell?.let { (it.start - block.start) until (it.end - block.start) }
         if (owned == null) return NoteeCellWritten.Stale
         // Stale unless the change runs on the block as seen: it may not run at all
         var result: NoteeCellWritten = NoteeCellWritten.Stale
         val written = noteEditorSession.writeIntoBlock(bufferId, block, owned, kind) { lines ->
-            val now = if (isCaption) noteeCaptionText(lines) else noteeCellText(lines, row, column)
-            if (now != expected.trimNoteeSpaces()) {
+            // The cell's earlier keys the pane has not read yet: the table is read as the note holds it
+            val now = read?.takeIf { lines == block.text } ?: tableOf(lines)
+            val held = if (isCaption) noteeCaptionText(lines, now) else now?.let { noteeCellText(it, row, column) }
+            if (held != expected.trimNoteeSpaces()) {
                 result = NoteeCellWritten.Stale
                 return@writeIntoBlock null
             }
-            val write = if (isCaption) noteeCaptionWrite(lines, typed) else noteeCellWrite(lines, row, column, typed)
+            val write = if (isCaption) noteeCaptionWrite(lines, typed) else now?.let { noteeCellWrite(lines, it, row, column, typed) }
             result = write?.let { NoteeCellWritten.Written(it.text) } ?: NoteeCellWritten.Refused
             write?.edits
         }
