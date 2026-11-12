@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.lock_padlock
-import noteelus.composeapp.generated.resources.tab_bar_next_note
 import org.jetbrains.compose.resources.getString
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -140,19 +139,6 @@ class BarPicturesTest {
         renderFrame()
         Thread.sleep(1_200)
         renderFrame()
-    }) { TabBar() }
-
-    // The tab bar, the pointer on the next note's chevron until its tooltip shows
-    @Test
-    fun tabBarNextNote() = shoot("bar-03-tabs-next-note", 800, 120, crop = intArrayOf(500, 0, 300, 64), act = {
-        val next = runBlocking { getString(Res.string.tab_bar_next_note) }
-        val chevron = boundsOf(hasDescription(next))!!
-        hoverAt(chevron.center.x, chevron.center.y)
-        renderFrame()
-        Thread.sleep(1_200)
-        clockMillis += 5_000
-        renderFrame()
-        Thread.sleep(200)
     }) { TabBar() }
 
     // The menu of a tab that is not the open one, on a right click

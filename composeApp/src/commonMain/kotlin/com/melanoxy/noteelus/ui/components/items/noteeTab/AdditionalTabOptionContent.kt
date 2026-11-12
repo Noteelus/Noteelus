@@ -48,6 +48,10 @@ fun AdditionalTabOptionContent(
     modifier: Modifier = Modifier,
     onAdditionalTabAction: (AdditionalTabAction) -> Unit = {},
     isMinimal: Boolean = false,
+    // New note, previous note, next note: for a phone, which has no tabs to click and no explorer
+    // beside the note. On a desktop the owner finds them needless (12 November): the tabs, the
+    // « + » after them and the explorer do it
+    showsNoteButtons: Boolean = !platformIsDesktop(),
 ) {
 
 
@@ -59,39 +63,40 @@ fun AdditionalTabOptionContent(
         modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if(!platformIsDesktop() || iconIsClicked)
-        NoteeIconButton(
-            icon = NoteeIconPack.FilePlus2,
-            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) },
-            tooltip = Res.string.action_item_new_note,
-            size = DefaultBarSize,
-            iconSize = if (platformIsDesktop()) 18.dp else 24.dp,
-            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-        )
+        if (showsNoteButtons) {
+            NoteeIconButton(
+                icon = NoteeIconPack.FilePlus2,
+                onClick = { onAdditionalTabAction(AdditionalTabAction.OnNewNoteClicked) },
+                tooltip = Res.string.action_item_new_note,
+                size = DefaultBarSize,
+                iconSize = if (platformIsDesktop()) 18.dp else 24.dp,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
 
-        Spacer(Modifier.width(DefaultPadding))
+            Spacer(Modifier.width(DefaultPadding))
 
-        // The note of the tab before or after the open one, round the tabs: two chevrons in the
-        // bars' icon buttons, side by side, in place of a stepper's pill
-        val chevronSize = if (platformIsDesktop()) 16.dp else 24.dp
-        NoteeIconButton(
-            icon = ActionbarIconPack.ChevronLeft,
-            onClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked) },
-            tooltip = Res.string.tab_bar_previous_note,
-            size = DefaultBarSize,
-            iconSize = chevronSize,
-            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-        )
-        NoteeIconButton(
-            icon = ActionbarIconPack.ChevronRight,
-            onClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) },
-            tooltip = Res.string.tab_bar_next_note,
-            size = DefaultBarSize,
-            iconSize = chevronSize,
-            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-        )
+            // The note of the tab before or after the open one, round the tabs: two chevrons in the
+            // bars' icon buttons, side by side, in place of a stepper's pill
+            val chevronSize = if (platformIsDesktop()) 16.dp else 24.dp
+            NoteeIconButton(
+                icon = ActionbarIconPack.ChevronLeft,
+                onClick = { onAdditionalTabAction(AdditionalTabAction.OnPreviousNoteClicked) },
+                tooltip = Res.string.tab_bar_previous_note,
+                size = DefaultBarSize,
+                iconSize = chevronSize,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            NoteeIconButton(
+                icon = ActionbarIconPack.ChevronRight,
+                onClick = { onAdditionalTabAction(AdditionalTabAction.OnNextNoteClicked) },
+                tooltip = Res.string.tab_bar_next_note,
+                size = DefaultBarSize,
+                iconSize = chevronSize,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
 
-        Spacer(Modifier.width(DefaultPadding))
+            Spacer(Modifier.width(DefaultPadding))
+        }
 
         if(platformIsDesktop()){
 

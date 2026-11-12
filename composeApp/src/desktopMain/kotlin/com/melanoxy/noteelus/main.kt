@@ -125,6 +125,9 @@ fun main(args: Array<String>) {
             state = windowState,
             alwaysOnTop = alwaysOnTop,
         ) {
+            // The window cannot be dragged smaller than what the compact layout needs: under it the
+            // bars and the explorer were crushed into a strip (the owner, 12 November)
+            remember { window.minimumSize = java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT) }
             val scope = rememberCoroutineScope()
             // Compose's own right-click menus take the app's look and language
             val app = @Composable {
@@ -210,3 +213,7 @@ fun clearDatabaseForDevelopment() {
         dbFile.delete()
     }
 }
+
+// The smallest window, in points: the compact layout with its tab bar, a few lines and the toolbar
+private const val MIN_WINDOW_WIDTH = 440
+private const val MIN_WINDOW_HEIGHT = 480

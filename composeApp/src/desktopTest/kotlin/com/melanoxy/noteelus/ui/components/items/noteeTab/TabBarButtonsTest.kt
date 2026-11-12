@@ -95,15 +95,37 @@ class TabBarButtonsTest {
         }
     }
 
-    // The two chevrons go to the note of the tab before and after the open one, and say so
+    // On a desktop the bar has no new-note button and no chevrons: the tabs and the « + » do it
     @Test
-    fun theChevronsGoToThePreviousAndTheNextNote() {
+    fun aDesktopsTabBarHasNoNoteButtons() {
         val previous = runBlocking { getString(Res.string.tab_bar_previous_note) }
         val next = runBlocking { getString(Res.string.tab_bar_next_note) }
         val scene = scene(ThemeMode.Light)
         try {
             fun named(words: String) = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(words) == true }
+            repeat(5) { scene.renderFrame() }
+            assertTrue(scene.boundsOf(named(previous)) == null, "no previous-note chevron on a desktop")
+            assertTrue(scene.boundsOf(named(next)) == null, "no next-note chevron on a desktop")
+            assertTrue(scene.boundsOf(::isNewNote) == null, "no new-note button at rest on a desktop")
+        } finally {
+            scene.close()
+        }
+    }
+
+    // A phone keeps them: the two chevrons go to the note before and after the open one, and say so
+    @Test
+    fun aPhonesChevronsGoToThePreviousAndTheNextNote() {
+        val previous = runBlocking { getString(Res.string.tab_bar_previous_note) }
+        val next = runBlocking { getString(Res.string.tab_bar_next_note) }
+        val scene = TestScene {
+            NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                AdditionalTabOptionContent(onAdditionalTabAction = { actions += it }, showsNoteButtons = true)
+            }
+        }
+        try {
+            fun named(words: String) = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(words) == true }
             waitFor("the chevrons are there") { scene.renderFrame(); scene.boundsOf(named(next))?.isEmpty == false }
+            assertTrue(scene.boundsOf(::isNewNote)?.isEmpty == false, "the new-note button is there")
             val left = scene.boundsOf(named(previous))!!
             val right = scene.boundsOf(named(next))!!
             assertTrue(left.right <= right.left, "the previous note's chevron comes first")
