@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.screens.settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.data.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.install.QrCode
 import com.melanoxy.noteelus.data.install.QrMatrix
@@ -48,6 +53,7 @@ import noteelus.composeapp.generated.resources.phone_install_expired
 import noteelus.composeapp.generated.resources.phone_install_iphone
 import noteelus.composeapp.generated.resources.phone_install_no_apk
 import noteelus.composeapp.generated.resources.phone_install_no_network
+import noteelus.composeapp.generated.resources.phone_install_preparing
 import noteelus.composeapp.generated.resources.phone_install_qr_description
 import noteelus.composeapp.generated.resources.phone_install_same_network
 import noteelus.composeapp.generated.resources.phone_install_step_allow
@@ -56,18 +62,34 @@ import noteelus.composeapp.generated.resources.phone_install_step_scan
 import noteelus.composeapp.generated.resources.phone_install_title
 import noteelus.composeapp.generated.resources.settings_close
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlin.math.floor
 import kotlin.math.round
 
 // The guide of Réglages > Installer sur mon téléphone. The installer's session lives as long as the
 // guide is on the screen: the Android app is offered on the local network meanwhile, and the
-// server stops with the guide
+// server stops with the guide, or with the lock, which takes Réglages off the screen
 @Composable
 fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
-    val session = remember(installer) { installer.open() }
-    DisposableEffect(session) { onDispose { session.close() } }
-    val isOpen by session.isOpen.collectAsState()
-    val offer = session.offer
+    val opening = remember(installer) { GuideSession() }
+    DisposableEffect(opening) { onDispose { opening.forget() } }
+    // Off the main thread: the .apk is read whole and a server starts. Not cancelled when the guide
+    // leaves meanwhile, so that the session it opened is closed rather than lost while it listens
+    LaunchedEffect(opening) {
+        withContext(NonCancellable) {
+            val session = withContext(Dispatchers.IO) { installer.open() }
+            // Back on the main thread, where the guide leaves
+            opening.opened(session)
+        }
+    }
+    val session = opening.session
+    val isOpen by (session?.isOpen ?: notOpenYet).collectAsState()
+    val offer = session?.offer
 
     NoteeDialogBox(
         topCenterImageVector = null,
@@ -91,6 +113,15 @@ fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
                     style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp, color = Notee.colors.textMuted),
                 )
                 when {
+                    // A quiet wait while the link is made: the code's place, and a word under it
+                    offer == null -> {
+                        Box(
+                            Modifier.size(QrTileSize)
+                                .clip(RoundedCornerShape(CornerShapeInSize))
+                                .background(Notee.colors.insetBg)
+                        )
+                        Note(stringResource(Res.string.phone_install_preparing))
+                    }
                     offer is PhoneInstallOffer.Serving && isOpen -> {
                         QrTile(QrCode.encode(offer.url))
                         // Selectable, for a phone whose camera does not read the code
@@ -119,6 +150,27 @@ fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
     )
 }
 
+private val notOpenYet: StateFlow<Boolean> = MutableStateFlow(false)
+
+// The session the guide opened, kept by the main thread: one that comes after the guide left is
+// closed at once
+private class GuideSession {
+    var session by mutableStateOf<PhoneInstallSession?>(null)
+        private set
+    private var isGone = false
+
+    fun opened(opened: PhoneInstallSession) {
+        if (isGone) opened.close() else session = opened
+    }
+
+    fun forget() {
+        isGone = true
+        session?.close()
+    }
+}
+
+private val QrTileSize = 188.dp
+
 // A scanner needs a dark code on a light ground with a margin of four modules, whatever the theme:
 // these two colours are the code's own and do not follow it
 private val QrLight = Color.White
@@ -130,7 +182,7 @@ private fun QrTile(matrix: QrMatrix) {
     val description = stringResource(Res.string.phone_install_qr_description)
     Canvas(
         modifier = Modifier
-            .size(188.dp)
+            .size(QrTileSize)
             .clip(RoundedCornerShape(CornerShapeInSize))
             .background(QrLight)
             .semantics { contentDescription = description },
