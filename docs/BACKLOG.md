@@ -101,11 +101,13 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The phone install guide** (row « 7b »): Réglages > « Installer sur mon téléphone » shows a QR code the app draws and serves the `.apk` the desktop app carries, GET only, on the local network, for ten minutes, until the guide closes or the lock falls; on a phone a note first opens on its rendered pane. Only his hands: a real phone scanning the code and installing, and the Mac's question about incoming connections the first time.
   - **Found and fixed at the merge:** ProGuard opened the carried `.apk` as an archive and wrote it again without its signature, so a phone would have refused it: it is now carried as `install/Noteelus.apk.bin`, a test compares it with the built one and the self-test checks its signature; the guide reads the `.apk` and starts its server off the main thread, with a quiet wait; a missing file's block asks Drive once per sync, not each time it is composed; « Se connecter » tapped during Android's quiet attempt connects once the attempt ends; `tools/release.sh mac` or `windows` goes on without the `.apk` when the Android build fails, and its guide says so. The database is unchanged (version 7).
 
+- **Handles per line, merged on 12 November.** Each line of a paragraph and each item of a list moves by its own handle (an item with the items under it; the pointer's left and right choose its indent); what a handle will move is lit before and during the drag; the whole block is taken by a thin grip along its left or by Monter and Descendre; a drop after the note changed under the drag moves nothing (this also closed a stale block drag that main had). Reviewed with a property test (3,958 notes, 98,950 moves) and 16 mutations. Pictures in `docs/design/handles/`. Open for the owner: the grip or a tab above the block (drawn, not built); a one-line paragraph may now be dropped into another paragraph.
+
 ## In progress
 
-- **Handles per line**, one Opus agent in its own worktree: the extent of what moves shown on hover and during the drag, a handle per list item and per line of a paragraph. Pictures for the owner before its merge.
+Nothing is building (12 November, 18:30). The whole suite on the merged `main`, machine quiet: 2,671 tests, 1 failure, `PictureCropTest.aPictureLowInThePaneIsBroughtIntoViewWithItsBar`, which passes alone three times out of three (to stabilise); conformance case 173 passed.
 
-Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
+Next: the owner's choices from pictures (the explorer selection's look, the whole-block grip), what only his hands can try (Touch ID, the fingerprint, the QR code, attachments on real Drive), the Windows agent's pass, then the small findings (first: after a drag by a handle no field has the keys until a click).
 
 ## To do next
 
