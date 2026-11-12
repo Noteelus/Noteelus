@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.FolderBranch
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.allRows
@@ -273,6 +274,55 @@ class ExplorerMultiSelectionTest {
         }
     }
 
+    // A folder and a note it holds: one row, which carries its note with it
+    @Test
+    fun aRowInsideAFolderSelectedTooIsCountedOnce() = runBlocking {
+        explorer().use { scene ->
+            scene.twoOpenFolders()
+            scene.clickRow("A")
+            scene.commandClick("Ideas")
+            scene.commandClick("X")
+            waitForSelection("A", "Ideas", "X")
+            assertEquals(listOf("Copy", "Cut", "Delete 2 items"), scene.menuOn("A"))
+        }
+    }
+
+    // A filter that changes leaves nothing selected out of sight
+    @Test
+    fun theFavouritesFilterLeavesNoRowSelected() = runBlocking {
+        explorer().use { scene ->
+            scene.twoOpenFolders()
+            scene.clickRow("A")
+            scene.commandClick("C")
+            waitForSelection("A", "C")
+            app.ui { viewModel.actionBarUiState.onToggleFavouritesOnly() }
+            waitForSelection()
+            app.ui { viewModel.actionBarUiState.onToggleFavouritesOnly() }
+        }
+    }
+
+    // Coller with nothing highlighted: the notes have nowhere to go, so nothing is pasted, not even
+    // the folder copied with them
+    @Test
+    fun collerOfNotesAndAFolderWithNoRowHighlightedPastesNone() = runBlocking {
+        val plans = folderIn(null, "Plans")
+        noteIn(plans, "A")
+        folderIn(null, "Ideas")
+        val keys = explorerElementsOf(repository.getNotesTreeFlow().first()).allRows()
+            .filter { it.name == "A" || it.name == "Ideas" }.map { it.key }.toSet()
+        app.ui { viewModel.onActionClick(ActionBarAction.SetExplorerSelection(keys)) }
+        app.ui { viewModel.onActionClick(ActionBarAction.CopyExplorerSelectedItem) }
+        app.waitUntil("both are copied") { viewModel.explorerClipboardStateFlow.value?.elements?.size == 2 }
+        app.ui {
+            viewModel.onActionClick(ActionBarAction.SetExplorerSelection(emptySet()))
+            viewModel.onActionClick(ActionBarAction.ExplorerHighlightChanged(null))
+            viewModel.onActionClick(ActionBarAction.PasteExplorerSelectedItem)
+        }
+        app.waitUntil("a word says so") { app.noteeManager.snackbars.isNotEmpty() }
+        app.settle()
+        assertEquals("Plans(A) Ideas()", outline())
+    }
+
     @Test
     fun aRightClickOutOfTheSelectionGoesBackToThatRow() = runBlocking {
         explorer().use { scene ->
@@ -338,6 +388,13 @@ class ExplorerMultiSelectionTest {
             // Between two rows: together, in their order
             scene.drag(listOf(scene.on("D"), scene.between("X", "Y")), steps = 20)
             waitForOutline("Plans(C) Ideas(X,A,B,D,Y)")
+            // After a row: the first lands after it, each next after the one before
+            app.ui {
+                val carried = listOf("A", "B", "D").map { name -> tree.nodes.first { it.name == name }.content }
+                val c = tree.nodes.first { it.name == "C" }.content
+                viewModel.onActionClick(ActionBarAction.DropExplorerItems(carried, ExplorerDrop.Beside(c, isAfter = true)))
+            }
+            waitForOutline("Plans(C,A,B,D) Ideas(X,Y)")
         }
     }
 
@@ -347,8 +404,9 @@ class ExplorerMultiSelectionTest {
         val plans = folderIn(null, "Plans")
         noteIn(plans, "A")
         folderIn(null, "Ideas")
+        folderIn(null, "Other")
         explorer().use { scene ->
-            app.waitUntil("the rows show") { rows() == listOf("Box", "Plans", "Ideas") }
+            app.waitUntil("the rows show") { rows() == listOf("Box", "Plans", "Ideas", "Other") }
             app.settle()
             scene.open("Plans")
             scene.clickRow("A")
@@ -357,18 +415,23 @@ class ExplorerMultiSelectionTest {
             // A folder goes in no folder: neither moves
             scene.drag(listOf(scene.on("A"), scene.on("Ideas")), steps = 20)
             app.settle()
-            assertEquals("Box() Plans(A) Ideas()", outline())
+            assertEquals("Box() Plans(A) Ideas() Other()", outline())
+            // Nor onto another folder, which would take the note alone
+            scene.drag(listOf(scene.on("A"), scene.on("Other")), steps = 20)
+            app.settle()
+            assertEquals("Box() Plans(A) Ideas() Other()", outline())
+            waitForSelection("A", "Ideas")
             // Déplacer says so, and moves nothing
             app.noteeManager.snackbars.clear()
             app.ui {
-                val ideas = tree.nodes.first { it.name == "Ideas" }.content
-                viewModel.onActionClick(ActionBarAction.MoveExplorerSelectionInto(ideas))
+                val other = tree.nodes.first { it.name == "Other" }.content
+                viewModel.onActionClick(ActionBarAction.MoveExplorerSelectionInto(other))
             }
             app.waitUntil("a word says so") { app.noteeManager.snackbars.isNotEmpty() }
-            assertEquals("Box() Plans(A) Ideas()", outline())
+            assertEquals("Box() Plans(A) Ideas() Other()", outline())
             // A container takes them both
             scene.drag(listOf(scene.on("A"), scene.on("Box")), steps = 20)
-            waitForOutline("Box(Ideas(),A) Plans()")
+            waitForOutline("Box(Ideas(),A) Plans() Other()")
             assertEquals(box.id, repository.getAllFoldersFlow().first().single { it.name == "Ideas" }.containerId)
         }
     }
@@ -391,8 +454,8 @@ class ExplorerMultiSelectionTest {
             scene.touch(listOf(scene.on("A")))
             waitForSelection("C", "Y")
             app.waitUntil("the bar says how many") { scene.boundsOf(text("2 notes")) != null }
-            // Back leaves the mode
-            scene.pressKey(Key.Escape)
+            // Back leaves the mode, through the bar's own back handler
+            scene.back()
             app.waitUntil("the mode is off") { !viewModel.explorerPickingStateFlow.value }
             waitForSelection()
 

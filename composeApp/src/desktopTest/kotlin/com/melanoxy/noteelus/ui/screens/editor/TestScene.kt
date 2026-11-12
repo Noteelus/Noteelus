@@ -134,6 +134,9 @@ class TestScene(
         }
     }
 
+    // Back on a phone, whatever has the keys: the back handlers alone answer it
+    fun back() = SwingUtilities.invokeAndWait { backInput.backCompleted() }
+
     // A press and release with the secondary button, as a right click does
     fun rightClickAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {

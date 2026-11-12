@@ -332,7 +332,8 @@
     <string name="dialog_box_text_delete_rows_holding">They will be deleted, and the notes they hold will go to the Trash.</string>
     <string name="explorer_selection_move">Move</string>
     <string name="explorer_selection_move_to_root">To the root</string>
-    <string name="snackbar_explorer_move_refused">Not all of them can go there: nothing moved</string>    <string name="explorer_copy_suffix">(copy)</string>
+    <string name="snackbar_explorer_move_refused">Not all of them can go there: nothing moved</string>
+    <string name="explorer_copy_suffix">(copy)</string>
 
 <!-- EXPLORER SORT -->
     <string name="explorer_sort_by_name">Name</string>
