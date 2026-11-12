@@ -24,8 +24,8 @@ class DesktopNoteeKeyStoreTest {
     }
 
     @Test
-    fun macOsKeepsItsKeysInTheLoginKeychain() {
-        assertIs<MacKeychainNoteeKeyStore>(desktopNoteeKeyStore("Mac OS X", hasSecretTool = false))
+    fun macOsKeepsItsKeysInAPrivateFile() {
+        assertIs<MacFileNoteeKeyStore>(desktopNoteeKeyStore("Mac OS X", hasSecretTool = false))
     }
 
     @Test
@@ -37,9 +37,9 @@ class DesktopNoteeKeyStoreTest {
     // The Drive sign-in's store must reach the keychain under its own service, never the api keys'
     @Test
     fun theServiceGivenReachesTheKeychainStore() {
-        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Mac OS X", false, "com.melanoxy.noteelus.drive") as MacKeychainNoteeKeyStore).service)
+        assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Mac OS X", false, "com.melanoxy.noteelus.drive") as MacFileNoteeKeyStore).service)
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Linux", true, "com.melanoxy.noteelus.drive") as SecretToolNoteeKeyStore).service)
-        assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Mac OS X", hasSecretTool = false) as MacKeychainNoteeKeyStore).service)
+        assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Mac OS X", hasSecretTool = false) as MacFileNoteeKeyStore).service)
         assertEquals("com.melanoxy.noteelus.drive", (desktopNoteeKeyStore("Windows 11", false, "com.melanoxy.noteelus.drive") as WindowsNoteeKeyStore).service)
         assertEquals(NOTEE_KEYS_SERVICE, (desktopNoteeKeyStore("Windows 11", hasSecretTool = false) as WindowsNoteeKeyStore).service)
     }
@@ -52,19 +52,6 @@ class DesktopNoteeKeyStoreTest {
     @Test
     fun theOthersKeepNoKey() {
         assertSame(NoNoteeKeyStore, desktopNoteeKeyStore("FreeBSD", hasSecretTool = true))
-    }
-
-    // Off a Mac the frameworks cannot be loaded: the store of a Mac still throws nothing
-    @Test
-    fun theKeychainStoreThrowsNothingWhenTheFrameworksCannotBeLoaded() {
-        if (System.getProperty("os.name").lowercase().contains("mac")) return
-        val store = MacKeychainNoteeKeyStore("com.melanoxy.noteelus.test") // never the app's service
-        repeat(2) { // the second time, the Keychain object has failed to start
-            assertNull(store.keyOf("github"))
-            assertEquals(emptyList(), store.keys())
-            assertFalse(store.save("github", NoteeKey("api.github.com", "ghp_secret")))
-            store.delete("github")
-        }
     }
 
     @Test

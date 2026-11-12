@@ -2,10 +2,11 @@
 # Signs a built Noteelus.app with this Mac's own signing identity, a self-signed certificate kept
 # in ~/.noteelus/signing (made on first use, never in git, as Android's debug key is).
 #
-# Why: the app keeps the Google sign-in and the api keys in the Keychain, and macOS gives an item
-# back only to the program that stored it. An unsigned app is another program at each build, so
-# each update asked for the session's password again. Signed with one certificate, every build
-# has the same designated requirement and the Keychain knows it.
+# Why: macOS ties what it grants an app (access to a folder, to the microphone) to who signed it.
+# An unsigned app is another program at each build; signed with one certificate, every build has
+# the same designated requirement. It was first meant to stop the Keychain asking at each update
+# and did not: the Keychain wants Apple's team or the exact program, so the Mac's keys now live
+# in a private file (MacFileNoteeKeyStore) and the Keychain is no longer read.
 # This is not Apple's signature: Gatekeeper still says the developer is not identified.
 #
 #   tools/signing/sign-mac.sh path/to/Noteelus.app

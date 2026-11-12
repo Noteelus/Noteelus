@@ -97,7 +97,7 @@ Launched on 12 November at 10:00 at 90 % of the week, at the owner's word (« fi
 
 Then, with what is left of the week: unlocking with the system (row « L (more) »). Not launched: Drive part 2 (row « 7 »), the phone install guide (row « 7b »).
 
-**The Mac's keychain still asks after an update** (the owner, 12 November 10:00, after the second locally signed build). The local signature did not settle it: my reading, not yet proven, is that since macOS Sierra a keychain item is tied to a partition, the team of an Apple-issued certificate or else the program's exact hash, so a self-signed build is still another program at each build. Waiting for the owner's choice between keeping the sign-in in a file of the app's data folder readable by his account only (no prompt ever, less protected) and living with one « Toujours autoriser » per update.
+**The Mac's keys left the Keychain (12 November, the owner's choice « garder la connexion dans un fichier »).** The local signature did not stop the Keychain asking at each update. The Google sign-in, the api keys and the lock now live in `~/Library/Application Support/Noteelus/<service>.keys`: a file readable by its owner only, encrypted with AES-256-GCM under a key made of the Mac's hardware id and the user's name (`MacFileNoteeKeyStore`), so a copy on another Mac or in a backup holds no key; another program run by the same user on this Mac can read it, where the Keychain would have asked. The old Keychain items are left where they are and no longer read: the owner signs in to Drive once more on the Mac. The local signature stays (it keeps macOS's other grants stable across builds).
 
 ## To do next
 

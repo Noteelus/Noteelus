@@ -9,6 +9,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.encoding.Base64
 
 // What protects the bytes of a store so that only this user of this system can read them back.
@@ -20,18 +22,28 @@ interface DataProtector {
 
 // The keys of a Windows desktop: one file per service in the app's data folder, holding only what
 // Windows's data protection (DPAPI) made of them, which only the same Windows user can read back.
+class WindowsNoteeKeyStore(
+    service: String = NOTEE_KEYS_SERVICE,
+    protector: DataProtector = DpapiProtector,
+    folder: () -> File = ::appDataDirectory,
+) : ProtectedFileNoteeKeyStore(service, protector, "dpapi", isForItsOwnerOnly = false, folder)
+
+// Keys kept in one file per service, holding only what a DataProtector made of them.
 // Nothing readable is ever written. A file that cannot be read back (another user, a copied disk,
 // a refused call) holds no key for the app, and is left as it is: a save then fails rather than
 // write over the keys it may still hold, so that a passing failure never costs every other key.
 // A store that fails keeps nothing, says nothing and throws nothing
-class WindowsNoteeKeyStore(
-    internal val service: String = NOTEE_KEYS_SERVICE,
-    private val protector: DataProtector = DpapiProtector,
-    folder: () -> File = ::appDataDirectory,
+open class ProtectedFileNoteeKeyStore(
+    internal val service: String,
+    private val protector: DataProtector,
+    private val extension: String,
+    // On a system with file permissions, the file is the user's alone from before its first byte
+    private val isForItsOwnerOnly: Boolean,
+    folder: () -> File,
 ) : NoteeKeyStore {
 
     // Found the first time a key is read or kept: building the store touches no disk
-    internal val file by lazy { File(folder(), "$service.dpapi") }
+    internal val file by lazy { File(folder(), "$service.$extension") }
 
     override fun keyOf(name: String): NoteeKey? = synchronized(this) {
         (read() as? Contents.Keys)?.keys?.get(name.lowercase())
@@ -83,6 +95,10 @@ class WindowsNoteeKeyStore(
         } ?: return@guarded false
         file.parentFile.mkdirs()
         val next = File(file.parentFile, file.name + ".new")
+        if (isForItsOwnerOnly) {
+            Files.deleteIfExists(next.toPath())
+            Files.createFile(next.toPath(), PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+        }
         FileOutputStream(next).use { out ->
             out.write(data)
             out.fd.sync()
@@ -99,6 +115,8 @@ class WindowsNoteeKeyStore(
         failed
     }
 }
+
+private val OWNER_ONLY = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
 
 // The first line of what a store protects: it names the service, so that the file of one service
 // put in the place of the other's holds no key for it

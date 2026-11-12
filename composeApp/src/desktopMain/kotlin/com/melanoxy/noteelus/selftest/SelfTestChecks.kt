@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.selftest
 
+import java.nio.file.Files
+import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -440,7 +442,20 @@ private fun keyStore(): String {
     if (!store.canKeepKeys) return "none on this system"
     val name = "noteelus-self-test-${UUID.randomUUID()}"
     check(store.keyOf(name) == null) { "the store has a key named $name" }
-    return "${store::class.simpleName} has no key named $name"
+    if (store !is MacFileNoteeKeyStore) return "${store::class.simpleName} has no key named $name"
+    // On a Mac, a random key kept through the real hardware id and the runtime's AES-GCM, in a file
+    // of its own in a temporary folder that is removed after
+    val folder = Files.createTempDirectory("noteelus-self-test-keys").toFile()
+    try {
+        val secret = UUID.randomUUID().toString()
+        val kept = MacFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }
+        check(kept.save(name, NoteeKey("example.org", secret))) { "the key was not kept: no hardware id, or no AES-GCM in this runtime" }
+        check(MacFileNoteeKeyStore("com.melanoxy.noteelus.self-test") { folder }.keyOf(name)?.secret == secret) { "the key was not read back" }
+        check(secret !in kept.file.readBytes().toString(Charsets.ISO_8859_1)) { "the file holds the secret" }
+        return "MacFileNoteeKeyStore kept a key in a private file of ${kept.file.length()} bytes and read it back"
+    } finally {
+        folder.deleteRecursively()
+    }
 }
 
 // On Windows, a random key kept through the real CryptProtectData and read back through
