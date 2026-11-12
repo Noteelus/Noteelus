@@ -68,6 +68,8 @@ class DemoPdfLayoutTest {
                 assertTrue(band === bands.last() || band.end - band.top >= PDF_BAND_HEIGHT * 4 / 5, "$title: a page ends too early")
                 // At the top of the page within its margins, across its width
                 assertEquals(PDF_TOP_MARGIN, band.yOnPage(band.top.toFloat()))
+                // Its end lower down the page by its height in points
+                assertEquals(PDF_TOP_MARGIN + (band.end - band.top) * PDF_SCALE, band.yOnPage(band.end.toFloat()), 0.01f)
                 assertTrue(band.yOnPage(band.end.toFloat()) <= PDF_PAGE_HEIGHT - PDF_TOP_MARGIN + 0.01f, "$title: below the margin")
                 assertEquals(PDF_SIDE_MARGIN, band.xOnPage(0f))
                 assertEquals(PDF_PAGE_WIDTH - PDF_SIDE_MARGIN, band.xOnPage(NOTE_PDF_WIDTH.toFloat()), 0.01f)

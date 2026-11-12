@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -178,6 +179,9 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // The last drawing the platform recorded for the PDF, not a state: reading it draws nothing again
     val recording = remember { PdfRecording() }
+    // A part of the note drawn in its own layer, as a video's first picture once read, draws again
+    // without the note: counted here, it makes the note draw again, and so record what it shows now
+    var redraws by remember { mutableIntStateOf(0) }
     val density = Density(if (request.forPdf) NOTE_PDF_DENSITY else NOTE_SNAPSHOT_DENSITY)
     val width = if (request.forPdf) (NOTE_PDF_WIDTH * NOTE_PDF_DENSITY).roundToInt() else NOTE_SNAPSHOT_WIDTH // in pixels
 
@@ -196,7 +200,10 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                     // Drawn into the layer only, never on the screen
                     .drawWithContent {
                         content.record { this@drawWithContent.drawContent() }
-                        if (request.forPdf) recording.drawing = recordedForPdf()
+                        if (request.forPdf) {
+                            redraws
+                            recording.drawing = recordedForPdf()
+                        }
                     }
                     .background(Notee.colors.cardBg)
                     .padding(BigPadding),
@@ -214,6 +221,10 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                 withTimeoutOrNull(PICTURES_TIMEOUT_MILLIS) { pictureLoads.first { it == 0 } }
                 // The decoded pictures are laid out at their proportions, then drawn
                 repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
+            }
+            if (request.forPdf) {
+                redraws++
+                repeat(2) { withFrameNanos { } }
             }
             val placed = checkNotNull(host) { "The note was not laid out" }
             // The pixels of a PDF's note are read at one per dp, its rows too
