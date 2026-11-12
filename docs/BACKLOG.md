@@ -80,7 +80,15 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 ## In progress
 
-Nothing is building.
+Launched on 12 November at 02:00, each in its own worktree, to be merged into `main` together (script `noteelus-finish-batch-b-d-e-g.js`; weekly usage 76 % at launch, the owner does not want a reset before it is nearly used up: no further batch above about 90 %):
+
+- **line-for-line** (row « B », Opus): one empty line in the editor is one empty line in the pane and the exports; a section's body is read as blocks.
+- **files-dropped** (row « D », Opus): files dropped on the pane or the editor, a picture pasted, the paperclip.
+- **explorer-drag-drop** (row « E », Opus): reorder and move in the tree by drag and drop.
+- **picture-mosaic** (row « G », Opus): the handle at a tall block's top, a mosaic that hides no picture, add beside, reorder, frame in a tile, a caret around a picture.
+- **small-sweep** (Sonnet): the `.md` import under the lock, a flaky test, missing French strings, the bullet of a wrapped item, a nameless legend, title sizes, the Android emulator's plain bugs.
+
+Not in this batch, next: the rest of row « P » (every visible block composed again at each key), which rewrites the pane's item models and would collide with these; a file dropped ON a picture or gallery joining it (rows D and G meet).
 
 ## To do next
 
