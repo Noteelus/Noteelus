@@ -161,6 +161,9 @@
     <string name="composition_warning_setting_first">%1$s is a setting: write the field first</string>
     <string name="composition_warning_attributes_ignored">{…} ignored in this version</string>
     <string name="composition_attachment_missing">file not on this device</string>
+    <string name="composition_attachment_coming">Coming from Google Drive…</string>
+    <string name="composition_attachment_failed">Could not come from Google Drive</string>
+    <string name="composition_attachment_retry">Retry</string>
     <string name="composition_audio_play">Play</string>
     <string name="composition_audio_pause">Pause</string>
     <string name="composition_audio_plays_outside">Plays in the system's player</string>

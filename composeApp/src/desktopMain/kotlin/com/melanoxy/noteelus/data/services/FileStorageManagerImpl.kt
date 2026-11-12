@@ -28,8 +28,15 @@ class FileStorageManagerImpl : FileStorageManager {
         requirePlainFileName(fileName)
         return withContext(Dispatchers.IO) {
             try {
+                // Written aside, then put in place whole: a file cut by a crash or a full disk must
+                // not look there, as sync would then never bring it again
                 val file = File(fileDir, fileName)
-                file.writeBytes(data)
+                val part = File(fileDir, "$fileName.part")
+                part.writeBytes(data)
+                java.nio.file.Files.move(
+                    part.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                )
                 file.absolutePath
             } catch (e: Exception) {
                 throw Exception("Failed to save file: ${e.message}")

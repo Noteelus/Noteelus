@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.services.FileStorageManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,11 +42,23 @@ class DriveSyncService(
     // True while no account may sync, as the lock's wait for the account that resets its password:
     // another one that signs in there must not get the notes in the moment before it is signed out
     private val isHeld: () -> Boolean = { false },
+    // Where the notes' files are on this device; without it they are not synced
+    storage: FileStorageManager? = null,
+    // Whether a sync of the notes starts a pass of their files by itself. Off only in tests, which
+    // run each pass themselves
+    private val filesAfterNotes: Boolean = true,
 ) : DriveSync {
 
     private val engine = DriveSyncEngine(drive, dao, session, clock)
     private val oneAtATime = Mutex()
     private var started = false
+
+    private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+    override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
+    private val files = storage?.let { DriveAttachments(drive, dao, it, transfers) }
+    private val filesOneAtATime = Mutex()
+    @kotlin.concurrent.Volatile
+    private var filesAgain = false
 
     // The last failure no sync expected, for the tests: the state alone says nothing of it
     internal var lastUnexpected: Exception? = null
@@ -87,6 +100,9 @@ class DriveSyncService(
                 stateFlow.value = DriveSyncState.Syncing
                 stateFlow.value = try {
                     engine.syncOnce()
+                    // The notes are synced already: their files go after, out of this lock, so
+                    // that a large one never holds back the next sync of the notes
+                    if (filesAfterNotes) startFiles()
                     DriveSyncState.Synced(clock.now())
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -103,6 +119,54 @@ class DriveSyncService(
                 }
             }
         }
+    }
+
+    // A pass of the files, unless one runs: that one then makes another once it is over
+    private fun startFiles() {
+        if (files == null) return
+        filesAgain = true
+        scope.launch(context) {
+            while (filesAgain && filesOneAtATime.tryLock()) {
+                try {
+                    while (filesAgain) {
+                        filesAgain = false
+                        filesPass()
+                    }
+                } finally {
+                    filesOneAtATime.unlock()
+                }
+            }
+        }
+    }
+
+    // One pass of the files now, once the one running is over. For the tests
+    internal suspend fun syncFilesNow() {
+        withContext(context) { filesOneAtATime.withLock { filesPass() } }
+    }
+
+    // Inside filesOneAtATime. A pass that fails leaves every file still coming as failed: the next
+    // sync or Réessayer tries again
+    private suspend fun filesPass() {
+        val files = files ?: return
+        if (isHeld()) return
+        if (auth.account.value !is DriveAccount.SignedIn) {
+            transfers.value = emptyMap()
+            return
+        }
+        try {
+            files.syncOnce()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            if (failed !is DriveException) lastUnexpected = failed
+            transfers.value = transfers.value.mapValues { AttachmentTransfer.Failed }
+        }
+    }
+
+    override fun fetchAttachments(names: Set<String>) {
+        if (files == null || names.isEmpty()) return
+        files.wantFirst(names)
+        startFiles()
     }
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {

@@ -1,0 +1,203 @@
+package com.melanoxy.noteelus.data.drive
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// The files of the notes, between two devices through one fake Drive
+class AttachmentSyncTest {
+
+    private val drive = FakeDrive()
+    private val devices = mutableListOf<SyncDevice>()
+
+    private fun device(filesAfterNotes: Boolean = false) = SyncDevice(drive, filesAfterNotes = filesAfterNotes).also { devices += it }
+
+    private val a = device()
+    private val b = device()
+
+    @AfterTest
+    fun close() = devices.forEach { it.close() }
+
+    private val picture = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+    private val pictureBytes = ByteArray(3000) { (it * 7).toByte() }
+
+    // A note on A that shows a picture kept on A
+    private suspend fun aNoteWithAPicture(title: String = "Voyage", name: String = picture): Long {
+        a.file(name, pictureBytes)
+        return a.note(a.folder("Photos"), title, "Lisbonne\n\n![Le tram]($name)")
+    }
+
+    private fun uploadsOf(name: String) = drive.attachmentFiles().count { it.appProperties[DRIVE_STORED_NAME] == name }
+
+    @Test
+    fun aPictureGoesToItsFolderOnDriveOnceAndComesToTheOtherDevice() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+
+        val file = drive.attachmentFiles().single()
+        assertEquals(picture, file.name)
+        assertContentEquals(pictureBytes, file.bytes)
+        val folder = drive.files.getValue(file.parents.single())
+        assertEquals(DRIVE_ATTACHMENTS_NAME, folder.name)
+        assertEquals(DRIVE_KIND_ATTACHMENTS, folder.appProperties[DRIVE_KIND])
+        assertEquals(drive.root()!!.id, folder.parents.single())
+
+        b.syncedWithFiles()
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+        assertEquals(emptyMap(), b.sync.attachments.value)
+        // The folder of the files is not a folder of notes
+        assertEquals(listOf("Photos"), b.folders().map { it.name })
+    }
+
+    @Test
+    fun aFileTwoNotesUseIsSentOnceAndASecondPassSendsNothing() = runBlocking {
+        aNoteWithAPicture()
+        a.note(a.folder("Autres"), "Encore", "![Même]($picture)")
+        a.syncedWithFiles()
+        assertEquals(1, uploadsOf(picture))
+
+        b.syncedWithFiles()
+        b.syncedWithFiles()
+        a.syncedWithFiles()
+        assertEquals(1, uploadsOf(picture))
+        drive.requests.clear()
+        a.sync.syncFilesNow()
+        // One listing, nothing sent, nothing fetched
+        assertEquals(listOf("GET /drive/v3/files"), drive.requests)
+    }
+
+    @Test
+    fun aFileNoNoteUsesAnyMoreIsLeftOnDrive() = runBlocking {
+        val note = aNoteWithAPicture()
+        a.syncedWithFiles()
+        a.edit(note, "Lisbonne, sans photo")
+        a.syncedWithFiles()
+        a.repository.deleteNote(note)
+        a.repository.deleteNoteForever(note)
+        a.syncedWithFiles()
+
+        assertEquals(1, uploadsOf(picture))
+        assertTrue(drive.requests.none { it.startsWith("DELETE") && drive.attachmentFiles().any { file -> it.endsWith(file.id) } })
+    }
+
+    @Test
+    fun withoutAnyFileInTheNotesAPassAsksDriveNothing() = runBlocking {
+        a.note(a.folder("Work"), "Plan", "No picture here, only ![a web one](https://example.com/a.png)")
+        a.synced()
+        drive.requests.clear()
+        a.sync.syncFilesNow()
+        assertEquals(emptyList(), drive.requests)
+    }
+
+    @Test
+    fun aDownloadThatFailsSaysSoAndComesWithTheNextTry() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        drive.failDownloads = true
+        b.syncedWithFiles()
+        assertNull(b.fileOrNull(picture))
+        assertEquals(mapOf(picture to AttachmentTransfer.Failed), b.sync.attachments.value)
+
+        drive.failDownloads = false
+        b.sync.syncFilesNow()
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+        assertEquals(emptyMap(), b.sync.attachments.value)
+    }
+
+    @Test
+    fun aFileOnItsWayIsComingWhileItDownloads() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        var seen: Map<String, AttachmentTransfer>? = null
+        drive.beforeAnswer = { method, path -> if (method == "GET" && path.endsWith(drive.attachmentFiles().single().id)) seen = b.sync.attachments.value }
+        b.syncedWithFiles()
+        assertEquals(mapOf(picture to AttachmentTransfer.Coming), seen)
+    }
+
+    @Test
+    fun aFileNeitherHereNorOnDriveIsNotComing() = runBlocking {
+        a.note(a.folder("Work"), "Plan", "![Perdu](93593688-7f1b-45eb-b03d-639ba4ec1cee.png)")
+        a.syncedWithFiles()
+        b.syncedWithFiles()
+        assertEquals(emptyMap(), b.sync.attachments.value)
+        assertTrue(drive.attachmentFiles().isEmpty())
+    }
+
+    @Test
+    fun aFileOfANoteInTheCorbeilleGoesToDriveButDoesNotComeToTheOtherDevice() = runBlocking {
+        val note = aNoteWithAPicture()
+        a.repository.deleteNote(note)
+        a.syncedWithFiles()
+        assertEquals(1, uploadsOf(picture))
+        b.syncedWithFiles()
+        assertNull(b.fileOrNull(picture))
+    }
+
+    @Test
+    fun theSameDemoFileOnBothDevicesStaysOneFile() = runBlocking {
+        aNoteWithAPicture()
+        b.file(picture, pictureBytes)
+        b.note(b.folder("Démo"), "Bienvenue", "![Le tram]($picture)")
+        a.syncedWithFiles()
+        b.syncedWithFiles()
+        a.syncedWithFiles()
+        assertEquals(1, uploadsOf(picture))
+    }
+
+    @Test
+    fun offlineInTheMiddleOfTheFilesIsFinishedByTheNextPass() = runBlocking {
+        aNoteWithAPicture()
+        a.synced()
+        drive.requestsBeforeCut = 1 // the listing, then the network goes
+        a.sync.syncFilesNow()
+        assertEquals(0, uploadsOf(picture))
+        drive.offline = false
+        drive.requestsBeforeCut = null
+        a.sync.syncFilesNow()
+        assertEquals(1, uploadsOf(picture))
+    }
+
+    @Test
+    fun aLargeFileNeverHoldsBackTheNotes() = runBlocking {
+        val slow = device(filesAfterNotes = true)
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        val release = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path.endsWith(drive.attachmentFiles().single().id)) release.await()
+        }
+        slow.synced()
+        // The download waits on Drive: a note made meanwhile still goes across at once
+        withTimeout(5_000) { while (slow.sync.attachments.value[picture] != AttachmentTransfer.Coming) delay(10) }
+        slow.note(slow.folders().single().id, "Pendant", "typed meanwhile")
+        withTimeout(5_000) { assertIs<DriveSyncState.Synced>(slow.syncNow()) }
+        assertTrue(drive.noteFiles().any { it.name == noteFileName("Pendant") })
+        release.complete(Unit)
+        withTimeout(5_000) { while (slow.fileOrNull(picture) == null) delay(10) }
+        assertContentEquals(pictureBytes, slow.fileOrNull(picture))
+    }
+
+    @Test
+    fun theOpenNotesFilesComeFirst() = runBlocking {
+        val other = "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"
+        a.file(other, ByteArray(10) { 1 })
+        a.note(a.folder("Autres"), "Avant", "![Autre]($other)")
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        b.synced()
+        val order = mutableListOf<String>()
+        val ids = drive.attachmentFiles().associate { it.id to it.name }
+        drive.beforeAnswer = { method, path -> if (method == "GET") ids[path.substringAfterLast('/')]?.let { order += it } }
+        b.sync.fetchAttachments(setOf(picture))
+        withTimeout(5_000) { while (b.fileOrNull(picture) == null || b.fileOrNull(other) == null) delay(10) }
+        assertEquals(picture, order.first())
+    }
+}

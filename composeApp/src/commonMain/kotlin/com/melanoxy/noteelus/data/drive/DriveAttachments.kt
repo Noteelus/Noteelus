@@ -1,0 +1,161 @@
+package com.melanoxy.noteelus.data.drive
+
+import com.melanoxy.noteelus.data.local.dao.DriveDao
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+// The folder of « Noteelus » that holds the files of the notes, by their stored names
+const val DRIVE_ATTACHMENTS_NAME = "Pièces jointes"
+
+// So many files go across at once: a large video never holds back the others for long
+private const val FILES_AT_ONCE = 3
+
+private val STORED_NAME = Regex("[A-Za-z0-9._-]+")
+
+// Where a file a note uses and this device lacks stands with Drive. A file that is in neither
+// state is not on Drive either: the pane says it is not on this device
+enum class AttachmentTransfer {
+    Coming, // on Drive, on its way here
+    Failed, // on Drive, its download failed: the next pass or Réessayer tries again
+}
+
+// The stored names of the files a note's embeds use, ![légende](nom.ext): only plain names, as the
+// app stores them, never an address or a path
+fun attachmentNamesOf(content: String): Set<String> {
+    if ("![" !in content) return emptySet()
+    val names = mutableSetOf<String>()
+    for (line in content.lineSequence()) {
+        if ("![" !in line) continue
+        readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
+            if (STORED_NAME.matches(embed.dest) && ".." !in embed.dest && embed.dest != ".") names += embed.dest
+        }
+    }
+    return names
+}
+
+// The files of the notes, after the notes: each one a note uses goes to Drive once, by its stored
+// name, which is unique; each one a live note here lacks comes from Drive. Nothing is kept of it
+// in the database: each pass compares the notes, this device's folder and Drive's listing, so a pass
+// cut anywhere is finished by the next. Sync never deletes a file on Drive: a note in a Corbeille or
+// on another device may still want it
+internal class DriveAttachments(
+    private val drive: DriveClient,
+    private val dao: DriveDao,
+    private val storage: FileStorageManager,
+    private val transfers: MutableStateFlow<Map<String, AttachmentTransfer>>,
+) {
+
+    // Those of the note open on the screen, which go first
+    @kotlin.concurrent.Volatile
+    var first: Set<String> = emptySet()
+
+    suspend fun syncOnce() {
+        val rootId = dao.rootFolderId() ?: return
+        val notes = dao.allNotes()
+        val wanted = mutableSetOf<String>() // by the live notes, to have here
+        val used = mutableSetOf<String>() // by every note, the Corbeille's too, to have on Drive
+        for (note in notes) {
+            val names = attachmentNamesOf(note.content)
+            used += names
+            if (note.deletedAt == null) wanted += names
+        }
+        // Nothing to ask Drive: no note has a file
+        if (used.isEmpty()) {
+            transfers.value = emptyMap()
+            return
+        }
+        val here = used.filterTo(mutableSetOf()) { isHere(it) }
+        // Two devices that sent one file at the same moment: the oldest, as for a note
+        val onDrive = drive.listAttachments()
+            .filter { it.appProperties[DRIVE_STORED_NAME] != null }
+            .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+            .mapValues { (_, same) -> same.minBy { it.createdTime } }
+        val downloads = (wanted - here).filter { it in onDrive }
+        val uploads = (used intersect here) - onDrive.keys
+        transfers.value = downloads.associateWith { AttachmentTransfer.Coming }
+        val atOnce = Semaphore(FILES_AT_ONCE)
+        // Those of the open note before any other
+        val (firstOnes, others) = downloads.partition { it in first }
+        coroutineScope {
+            for (name in firstOnes) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
+        }
+        val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
+        coroutineScope {
+            for (name in others) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
+            if (folderId != null) for (name in uploads) launch { atOnce.withPermit { upload(name, folderId) } }
+        }
+    }
+
+    // The files of a note just opened go before the others at the next pass
+    fun wantFirst(names: Set<String>) {
+        first = names
+    }
+
+    private fun pathOf(name: String) = "${storage.getStoragePath()}/$name"
+
+    private suspend fun isHere(name: String): Boolean = try {
+        storage.fileExists(pathOf(name))
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun attachmentsFolder(rootId: String): String =
+        (drive.findAttachmentsFolder(rootId) ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))).id
+
+    // A download that fails says so in the pane and is tried again at the next pass. One cut by the
+    // network stops the pass: the files left wait for the next one
+    private suspend fun download(name: String, file: DriveFile) {
+        try {
+            val bytes = drive.downloadBytes(file.id)
+            storage.saveFileNamed(name, bytes)
+            transfers.update { it - name }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            transfers.update { it + (name to AttachmentTransfer.Failed) }
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+        }
+    }
+
+    // A file that cannot be read here, or that Drive refused, waits for the next pass
+    private suspend fun upload(name: String, folderId: String) {
+        try {
+            val bytes = storage.readFile(pathOf(name)) ?: return
+            drive.uploadFile(
+                name, folderId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
+                bytes, mimeTypeOf(name),
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+        }
+    }
+}
+
+// What Drive is told a file is, so that its site shows it; any other is plain bytes
+private fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+    "jpg", "jpeg" -> "image/jpeg"
+    "png" -> "image/png"
+    "gif" -> "image/gif"
+    "webp" -> "image/webp"
+    "heic" -> "image/heic"
+    "mp3" -> "audio/mpeg"
+    "wav" -> "audio/wav"
+    "m4a", "aac" -> "audio/mp4"
+    "mp4", "m4v" -> "video/mp4"
+    "mov" -> "video/quicktime"
+    "webm" -> "video/webm"
+    "pdf" -> "application/pdf"
+    else -> "application/octet-stream"
+}

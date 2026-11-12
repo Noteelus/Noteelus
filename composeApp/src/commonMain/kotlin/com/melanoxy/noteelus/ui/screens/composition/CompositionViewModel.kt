@@ -337,6 +337,9 @@ class CompositionViewModel(
     private val fileOpener: FileOpener by inject()
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
+    // Brings the files of a note from Drive; none where Drive is not in the graph
+    private val driveSync: com.melanoxy.noteelus.data.drive.DriveSync? = getKoin().getOrNull()
+    private val driveTransfers = driveSync?.attachments ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
     private val noteEditorSession = noteRepository.noteEditorSession
 
     // The file chips, the sound players and the video players of the pane
@@ -383,6 +386,10 @@ class CompositionViewModel(
                 onPictureKey = paragraph?.let { block -> calls.of3(item.key, "picture key") { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
                 onPictureReset = paragraph?.let { block -> calls.of1(item.key, "picture reset") { file -> writePictureReset(bufferId, block, file) } },
                 onPictureOrder = paragraph?.let { block -> calls.of2(item.key, "picture order") { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
+                transfers = driveTransfers,
+                onFetch = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
+                    calls.of1(item.key, "fetch") { file -> drive.fetchAttachments(setOf(file.name)) }
+                },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
                     calls.of1(item.key, "add beside") { file ->
@@ -551,6 +558,8 @@ class CompositionViewModel(
             // A paragraph that leaves the focus gives back the key it kept
             .combine(paragraphPinChanges) { state, _ -> state }
             .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
+            // A file that came from Drive leaves the transfers: its note is read again to show it
+            .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
