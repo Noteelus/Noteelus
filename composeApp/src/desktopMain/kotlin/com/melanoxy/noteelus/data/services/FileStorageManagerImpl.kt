@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -24,18 +27,11 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
-    override suspend fun saveFileNamed(fileName: String, data: ByteArray): String {
-        requirePlainFileName(fileName)
-        return withContext(Dispatchers.IO) {
-            try {
-                val file = File(fileDir, fileName)
-                file.writeBytes(data)
-                file.absolutePath
-            } catch (e: Exception) {
-                throw Exception("Failed to save file: ${e.message}")
-            }
-        }
-    }
+    override suspend fun saveFileNamed(fileName: String, data: ByteArray): String =
+        saveWhole(fileDir, fileName) { it.write(data) }
+
+    override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel): String =
+        saveWhole(fileDir, fileName) { data.copyWholeTo(it) }
 
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
@@ -77,4 +73,40 @@ class FileStorageManagerImpl : FileStorageManager {
             false
         }
     }
+}
+
+// Written aside, then put in place whole: a file cut by a crash, a full disk or a network that goes
+// in the middle must not look there, as sync would then never bring it again. Nothing is left aside
+private suspend fun saveWhole(folder: File, fileName: String, write: suspend (java.io.OutputStream) -> Unit): String {
+    requirePlainFileName(fileName)
+    return withContext(Dispatchers.IO) {
+        val file = File(folder, fileName)
+        val part = File(folder, "$fileName.part")
+        try {
+            part.outputStream().use { write(it) }
+            java.nio.file.Files.move(
+                part.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+            file.absolutePath
+        } catch (cancelled: CancellationException) {
+            part.delete()
+            throw cancelled
+        } catch (e: Exception) {
+            part.delete()
+            throw Exception("Failed to save file: ${e.message}")
+        }
+    }
+}
+
+// The stream to the disk a piece at a time. A stream the network cut ends with its cause, never as if
+// it were whole
+private suspend fun ByteReadChannel.copyWholeTo(out: java.io.OutputStream) {
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val read = readAvailable(buffer, 0, buffer.size)
+        if (read == -1) break
+        out.write(buffer, 0, read)
+    }
+    closedCause?.let { throw it }
 }

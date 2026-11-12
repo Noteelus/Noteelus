@@ -1,0 +1,110 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlertTriangle
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileDownload
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.theme.SmallTextSize
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_attachment_coming
+import noteelus.composeapp.generated.resources.composition_attachment_failed
+import noteelus.composeapp.generated.resources.composition_attachment_retry
+import org.jetbrains.compose.resources.stringResource
+
+// A file of the note that Drive is bringing, or failed to bring: a quiet panel set into the pane
+// as a file chip is, its icon breathing while the file comes, and Réessayer once it failed. The
+// breath is read in a layer: the pane composes nothing again while it runs
+@Composable
+internal fun NoteeAttachmentOnItsWay(label: String, failed: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .padding(horizontal = MediumPadding + 4.dp, vertical = MediumPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MediumPadding + 4.dp),
+    ) {
+        if (failed) {
+            Icon(ActionbarIconPack.AlertTriangle, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(18.dp))
+        } else {
+            val breath = rememberInfiniteTransition()
+            val alpha = breath.animateFloat(
+                initialValue = 0.35f, targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+            )
+            Icon(
+                ActionbarIconPack.FileDownload, contentDescription = null, tint = Notee.colors.textMuted,
+                modifier = Modifier.size(18.dp).graphicsLayer { this.alpha = alpha.value },
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = Notee.colors.text,
+                style = NoteeStyle().copy(fontWeight = FontWeight.Normal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(if (failed) Res.string.composition_attachment_failed else Res.string.composition_attachment_coming),
+                color = Notee.colors.textMuted,
+                style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
+            )
+        }
+        if (failed) NoteeRetryButton(onRetry)
+    }
+}
+
+// A small text button with the icon buttons' look: lit under the pointer, more while pressed
+@Composable
+private fun NoteeRetryButton(onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Text(
+        text = stringResource(Res.string.composition_attachment_retry),
+        color = Notee.colors.accent,
+        style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
+        modifier = Modifier
+            .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
+            .background(iconButtonBackground(interactionSource))
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = MediumPadding, vertical = 4.dp),
+    )
+}

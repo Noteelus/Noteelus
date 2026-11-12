@@ -257,6 +257,8 @@ class EditorTestApp(
     notePaneParser: (String) -> List<NoteeBlock> = ::noteeSharedBlocksOf,
     // What the screens and the tests reach the preferences through, for a test to hold them back
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
+    // Drive as the screens see it: off, unless a test gives its own
+    private val driveSync: DriveSync = OffDriveSync,
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
@@ -315,7 +317,7 @@ class EditorTestApp(
                 single { UpsertUserPreferencesUseCase(database.userPreferencesDao()) }
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
-                single<DriveSync> { OffDriveSync }
+                single<DriveSync> { driveSync }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }
                 viewModel { compositionViewModel }

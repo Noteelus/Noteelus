@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import com.melanoxy.noteelus.data.services.Video
 import com.melanoxy.noteelus.data.services.VideoPoster
 import com.melanoxy.noteelus.notee.NoteePictureLook
@@ -48,7 +49,13 @@ data class NoteeAttachmentUiState(
     val onTakeOut: ((index: Int, above: Boolean) -> Boolean)? = null,
     // A picture alone dropped on the gallery: it joins it at the rank at
     val onJoin: ((picture: NoteeGalleryPlace, at: Int) -> Boolean)? = null,
+    // For a file missing here: where its download from Drive stands, by stored name, kept out of
+    // the items as playback is; and what asks Drive for it first, now, as when its note opens
+    val transfers: StateFlow<Map<String, AttachmentTransfer>> = noTransfers,
+    val onFetch: ((NoteeAttachedFile) -> Unit)? = null,
 )
+
+private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())
 
 // Where the pictures of a gallery are in the note it was read from, found again in the note as it
 // is now: each embed's span, in the gallery's order, or null when it no longer holds them there.

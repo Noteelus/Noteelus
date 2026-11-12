@@ -6,10 +6,15 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.request.prepareRequest
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.http.takeFrom
 import io.ktor.client.statement.bodyAsText
@@ -46,7 +51,14 @@ const val DRIVE_KIND_ROOT = "root"
 const val DRIVE_KIND_FOLDER = "folder"
 const val DRIVE_KIND_CONTAINER = "container" // a folder of « Noteelus » that holds folders and notes
 const val DRIVE_KIND_NOTE = "note"
+const val DRIVE_KIND_ATTACHMENTS = "attachments" // the folder of « Noteelus » that holds the notes' files
+const val DRIVE_KIND_ATTACHMENT = "attachment"
 const val DRIVE_UUID = "uuid"
+const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
+
+// A picture, a sound or a video can take minutes to go across, where a note takes a moment
+private const val FILE_TIMEOUT_MILLIS = 30 * 60_000L
+private const val UPLOAD_HOST = "https://www.googleapis.com/"
 
 // A file or a folder on Drive, as sync reads it
 data class DriveFile(
@@ -133,6 +145,16 @@ class DriveClient(
         return files
     }
 
+    // The folder of the notes' files in the « Noteelus » folder rootId, null until one is made
+    suspend fun findAttachmentsFolder(rootId: String): DriveFile? {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENTS' } and '$rootId' in parents and trashed = false").firstOrNull()
+    }
+
+    // Every file of a note on Drive, out of the trash, oldest first
+    suspend fun listAttachments(): List<DriveFile> {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ATTACHMENT' } and trashed = false")
+    }
+
     suspend fun createFolder(name: String, parentId: String?, appProperties: Map<String, String>): DriveFile {
         val metadata = metadata(name, appProperties) {
             put("mimeType", FOLDER_MIME_TYPE)
@@ -169,6 +191,43 @@ class DriveClient(
             method = HttpMethod.Get
             url.takeFrom("$FILES_URL/$fileId")
             parameter("alt", "media")
+        }
+    }
+
+    // A file of any size, its bytes as they are, in a resumable upload: Drive's multipart upload is
+    // for small files only. The first call gives the address the bytes go to, which must be Google's
+    suspend fun uploadFile(name: String, parentId: String, appProperties: Map<String, String>, bytes: ByteArray, mimeType: String): DriveFile {
+        val metadata = metadata(name, appProperties) {
+            put("mimeType", mimeType)
+            put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
+        }
+        val session = callFor({ it.headers[HttpHeaders.Location] }) {
+            method = HttpMethod.Post
+            url.takeFrom(UPLOAD_URL)
+            parameter("uploadType", "resumable")
+            parameter("fields", FIELDS)
+            header("X-Upload-Content-Type", mimeType)
+            header("X-Upload-Content-Length", bytes.size.toString())
+            setBody(TextContent(metadata.toString(), ContentType.Application.Json))
+        }
+        if (session == null || !session.startsWith(UPLOAD_HOST)) throw DriveException.Http(502, "noUploadSession")
+        return parse(
+            call {
+                method = HttpMethod.Put
+                url.takeFrom(session)
+                timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
+                setBody(ByteArrayContent(bytes, ContentType.parse(mimeType)))
+            }
+        )
+    }
+
+    // A file's bytes as they are, handed to save as they come: a large video is never held whole
+    suspend fun downloadTo(fileId: String, save: suspend (ByteReadChannel) -> Unit) {
+        callFor({ save(it.bodyAsChannel()) }) {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId")
+            parameter("alt", "media")
+            timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
         }
     }
 
@@ -240,26 +299,37 @@ class DriveClient(
     }
 
     // One call, with its token and its tries. The body of a success
-    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String {
+    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String = callFor({ it.bodyAsText() }, setUp)
+
+    // The same, read from a success by read
+    private suspend fun <T> callFor(read: suspend (HttpResponse) -> T, setUp: HttpRequestBuilder.() -> Unit): T {
         var refreshed = false
         var forceRefresh = false
         var retries = 0
         while (true) {
             val token = auth.accessToken(forceRefresh) ?: throw DriveException.Unauthorized()
             forceRefresh = false
+            // Read inside the call, where its body still streams: a file is not held whole
+            var success: Result<T>? = null
             val (status, body) = try {
-                val response = http.request {
+                http.prepareRequest {
                     setUp() // not build(), which is HttpRequestBuilder's own
                     header(HttpHeaders.Authorization, "Bearer $token")
+                }.execute { response ->
+                    if (response.status.value in 200..299) {
+                        success = Result.success(read(response))
+                        response.status.value to ""
+                    } else {
+                        response.status.value to response.bodyAsText()
+                    }
                 }
-                response.status.value to response.bodyAsText()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: IOException) {
                 throw DriveException.Offline()
             }
+            success?.let { return it.getOrThrow() }
             when {
-                status in 200..299 -> return body
                 status == 401 && !refreshed -> {
                     refreshed = true
                     forceRefresh = true

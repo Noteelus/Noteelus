@@ -102,7 +102,10 @@ val repositoryModule = module {
     single<DriveSync> {
         // The lock comes from the platform's module, and is read only when a sync starts
         val koinScope = this
-        DriveSyncService(get(), get(), get(), get<NoteRepository>().noteEditorSession, get(), isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true })
+        DriveSyncService(
+            get(), get(), get(), get<NoteRepository>().noteEditorSession, get(),
+            isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true }, storage = get(),
+        )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
     single<UserPreferencesRepository> { UserPreferencesRepositoryImp(get()) }

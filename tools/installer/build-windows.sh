@@ -40,6 +40,23 @@ fi
 
 JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSkikoNatives
 
+# The Google sign-in's client secret reaches the jars from local.properties
+# (google.desktop.clientSecret) or NOTEELUS_GOOGLE_DESKTOP_SECRET, never from git. Without it the
+# Windows app says Drive is not set up: stop, unless that is wanted. Only whether it is there is
+# said, never the secret
+secret_source=composeApp/build/generated/driveSecret/kotlin/com/melanoxy/noteelus/data/drive/DriveBuildSecret.kt
+[ -f "$secret_source" ] || { echo "The build wrote no $secret_source: whether Drive is set up cannot be told"; exit 1; }
+if grep -q 'GOOGLE_DESKTOP_CLIENT_SECRET = ""' "$secret_source"; then
+    if [ "${NOTEELUS_NO_DRIVE:-}" != 1 ]; then
+        echo "No Google client secret reached this build: Drive would not be set up on Windows."
+        echo "Put google.desktop.clientSecret in local.properties, or set NOTEELUS_NO_DRIVE=1 to build without Drive."
+        exit 1
+    fi
+    echo "Building without Drive (NOTEELUS_NO_DRIVE=1)"
+else
+    echo "Drive: the client secret is in this build"
+fi
+
 rm -rf "$image"
 mkdir -p "$image/app"
 cp composeApp/build/windows/jars/*.jar "$image/app/"
