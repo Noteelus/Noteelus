@@ -104,6 +104,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("charsets") { charsets() },
     Check("preferences") { app().preferences() },
     Check("Drive kept out") { app(); driveKeptOut() },
+    Check("Drive sign-in parts") { driveSignInParts() },
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
     // Last: its containers and notes would change what the explorer and the zip checks see
@@ -166,6 +167,23 @@ private fun driveKeptOut(): String {
     val auth = org.koin.mp.KoinPlatform.getKoin().get<com.melanoxy.noteelus.data.drive.DriveAuth>()
     check(auth is com.melanoxy.noteelus.data.drive.UnavailableDriveAuth) { "the graph holds ${auth::class.simpleName}: it could reach Drive" }
     return "no sign-in is read and nothing is sent"
+}
+
+// What the Google sign-in needs of this build and this system, with nothing sent to Google and no
+// key read: whether the build holds the client's secret (never shown), the small web server the
+// browser comes back to answering on 127.0.0.1 alone, and whether the system can open a browser.
+// A build without the secret is said, not failed: the Windows agent reads it in the report
+private fun driveSignInParts(): String {
+    val setUp = if (com.melanoxy.noteelus.data.drive.GOOGLE_DESKTOP_CLIENT_SECRET.isNotEmpty()) "set up in this build" else "NOT set up in this build (no client secret)"
+    val status = com.melanoxy.noteelus.data.drive.LoopbackReceiver("self-test-state").use { receiver ->
+        check(receiver.boundAddress.isLoopbackAddress) { "the sign-in's server listens on ${receiver.boundAddress}" }
+        val client = java.net.http.HttpClient.newHttpClient()
+        val request = java.net.http.HttpRequest.newBuilder(java.net.URI("${receiver.redirectUri}/?state=another&code=x")).GET().build()
+        client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode()
+    }
+    check(status == 400) { "the sign-in's server answered $status to a wrong state" }
+    val browser = if (com.melanoxy.noteelus.data.drive.canOpenABrowser()) "a browser can be opened" else "NO browser can be opened"
+    return "$setUp; the loopback server answers on 127.0.0.1; $browser"
 }
 
 // The self-test must never read the owner's keychain: a process that is not the app he installed
