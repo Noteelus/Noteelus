@@ -78,6 +78,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -662,6 +663,18 @@ private fun PaneBlockHandle(
             .pointerHoverIcon(PointerIcon.Hand)
             .onGloballyPositioned { coordinates = it }
             .semantics { contentDescription = label }
+            // A phone's handle is at the screen's edge: a drag of it is the app's, never Back's
+            .then(if (blocks.isTouch) Modifier.notSystemGestures() else Modifier)
+            // The handle stands in the margin, out of its block's bounds: a finger that rests on it
+            // keeps the block selected, or its handle would fade out under the finger, with the drag
+            .pointerInput(blocks, key) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && blocks.selected == key) blocks.isPressOnTheSelected = true
+                    }
+                }
+            }
             .pointerInput(blocks, key) {
                 try {
                     detectDragGestures(

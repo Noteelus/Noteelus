@@ -259,8 +259,9 @@ class TestScene(
     }
 
     // A finger, as on a phone: it goes down on the first point, stays there for a long press when
-    // asked, moves through the others and lifts on the last
-    fun touch(points: List<Offset>, isLongPress: Boolean = false, steps: Int = 10) {
+    // asked, moves through the others and lifts on the last. The clock moves on by clockWhileHeld
+    // during the long press, so that what fades meanwhile does fade, as on a phone
+    fun touch(points: List<Offset>, isLongPress: Boolean = false, steps: Int = 10, clockWhileHeld: Long = 0) {
         fun send(type: PointerEventType, at: Offset, isDown: Boolean) = SwingUtilities.invokeAndWait {
             scene.sendPointerEvent(
                 type, at, type = PointerType.Touch,
@@ -269,7 +270,12 @@ class TestScene(
             if (!isFrozen) scene.render(clockMillis * 1_000_000)
         }
         send(PointerEventType.Press, points.first(), isDown = true)
-        if (isLongPress) Thread.sleep(LONG_PRESS_MILLIS)
+        if (isLongPress) {
+            Thread.sleep(LONG_PRESS_MILLIS / 2)
+            clockMillis += clockWhileHeld
+            Thread.sleep(LONG_PRESS_MILLIS / 2)
+            renderFrame()
+        }
         points.zipWithNext().forEach { (from, to) ->
             for (step in 1..steps) send(PointerEventType.Move, from + (to - from) * (step.toFloat() / steps), isDown = true)
         }
