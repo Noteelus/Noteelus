@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +49,8 @@ class DriveSyncService(
     // Whether a sync of the notes starts a pass of their files by itself. Off only in tests, which
     // run each pass themselves
     private val filesAfterNotes: Boolean = true,
+    // The first wait before Drive is looked at again for a file on the screen that is not there yet
+    private val lookAgainFirst: Duration = 15.seconds,
 ) : DriveSync {
 
     private val engine = DriveSyncEngine(drive, dao, session, clock)
@@ -63,6 +66,11 @@ class DriveSyncService(
     // The files the pane asked for since the last sync of the notes: asked again, they start no
     // other pass, and no other listing of Drive
     private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
+    // While a file on the screen is not on Drive yet, the files are looked at again after this
+    // wait, twice as long each time, until it reaches every: then the regular sync goes on alone
+    @kotlin.concurrent.Volatile
+    private var lookAgainIn: Duration = Duration.ZERO
+    private var lookAgainJob: Job? = null
 
     // The last failure no sync expected, for the tests: the state alone says nothing of it
     internal var lastUnexpected: Exception? = null
@@ -174,7 +182,28 @@ class DriveSyncService(
             throw cancelled
         } catch (failed: Exception) {
             if (failed !is DriveException) lastUnexpected = failed
-            transfers.value = transfers.value.mapValues { AttachmentTransfer.Failed }
+            transfers.value = transfers.value.mapValues { (_, transfer) ->
+                if (transfer == AttachmentTransfer.Coming) AttachmentTransfer.Failed else transfer
+            }
+        }
+        lookAgainSoon(files)
+    }
+
+    // Inside filesOneAtATime: a file the pane shows and Drive does not have yet is looked for
+    // again sooner than the next sync, each time later, never in a loop
+    private fun lookAgainSoon(files: DriveAttachments) {
+        val waiting = transfers.value.any { (name, transfer) -> transfer == AttachmentTransfer.NotOnDrive && name in files.asked }
+        if (!waiting) {
+            lookAgainIn = Duration.ZERO
+            return
+        }
+        val wait = if (lookAgainIn == Duration.ZERO) lookAgainFirst else lookAgainIn * 2
+        if (wait >= every) return
+        lookAgainIn = wait
+        lookAgainJob?.cancel()
+        lookAgainJob = scope.launch(context) {
+            delay(wait)
+            startFiles()
         }
     }
 
@@ -187,6 +216,7 @@ class DriveSyncService(
         }
         if (fresh.isEmpty()) return
         files.wantFirst(names)
+        lookAgainIn = Duration.ZERO
         startFiles()
     }
 
@@ -194,6 +224,7 @@ class DriveSyncService(
         if (files == null || names.isEmpty()) return
         askedSinceSync.update { it + names }
         files.wantFirst(names)
+        lookAgainIn = Duration.ZERO
         startFiles()
     }
 

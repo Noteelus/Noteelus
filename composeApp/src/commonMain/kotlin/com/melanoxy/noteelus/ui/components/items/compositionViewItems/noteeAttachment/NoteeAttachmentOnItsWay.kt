@@ -44,14 +44,22 @@ import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_coming
 import noteelus.composeapp.generated.resources.composition_attachment_failed
+import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
 import noteelus.composeapp.generated.resources.composition_attachment_retry
 import org.jetbrains.compose.resources.stringResource
 
 // A file of the note that Drive is bringing, or failed to bring: a quiet panel set into the pane
 // as a file chip is, its icon breathing while the file comes, and Réessayer once it failed. The
-// breath is read in a layer: the pane composes nothing again while it runs
+// breath is read in a layer: the pane composes nothing again while it runs. A file not on Drive
+// yet has the same panel at rest: nothing is on its way, it will once Drive has it
 @Composable
-internal fun NoteeAttachmentOnItsWay(label: String, failed: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun NoteeAttachmentOnItsWay(
+    label: String,
+    failed: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    notOnDriveYet: Boolean = false,
+) {
     Row(
         modifier = modifier.fillMaxWidth()
             .clip(RoundedCornerShape(CornerShapeInSize))
@@ -62,10 +70,15 @@ internal fun NoteeAttachmentOnItsWay(label: String, failed: Boolean, onRetry: ()
     ) {
         if (failed) {
             Icon(ActionbarIconPack.AlertTriangle, contentDescription = null, tint = Notee.colors.textMuted, modifier = Modifier.size(18.dp))
+        } else if (notOnDriveYet) {
+            Icon(
+                ActionbarIconPack.FileDownload, contentDescription = null, tint = Notee.colors.textMuted,
+                modifier = Modifier.size(18.dp).graphicsLayer { alpha = RestingAlpha },
+            )
         } else {
             val breath = rememberInfiniteTransition()
             val alpha = breath.animateFloat(
-                initialValue = 0.35f, targetValue = 1f,
+                initialValue = RestingAlpha, targetValue = 1f,
                 animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
             )
             Icon(
@@ -82,7 +95,13 @@ internal fun NoteeAttachmentOnItsWay(label: String, failed: Boolean, onRetry: ()
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(if (failed) Res.string.composition_attachment_failed else Res.string.composition_attachment_coming),
+                text = stringResource(
+                    when {
+                        failed -> Res.string.composition_attachment_failed
+                        notOnDriveYet -> Res.string.composition_attachment_not_on_drive
+                        else -> Res.string.composition_attachment_coming
+                    }
+                ),
                 color = Notee.colors.textMuted,
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
             )
@@ -90,6 +109,9 @@ internal fun NoteeAttachmentOnItsWay(label: String, failed: Boolean, onRetry: ()
         if (failed) NoteeRetryButton(onRetry)
     }
 }
+
+// The breath's low point, and the icon of a file that waits for Drive
+private const val RestingAlpha = 0.35f
 
 // A small text button with the icon buttons' look: lit under the pointer, more while pressed
 @Composable

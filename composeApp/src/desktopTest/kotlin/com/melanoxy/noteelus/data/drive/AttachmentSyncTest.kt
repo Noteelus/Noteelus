@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 // The files of the notes, between two devices through one fake Drive
@@ -238,13 +239,51 @@ class AttachmentSyncTest {
         assertEquals(mapOf(picture to AttachmentTransfer.Coming), seen)
     }
 
+    // Not on Drive yet, as a large video still going up from the other device: the pane says so
     @Test
-    fun aFileNeitherHereNorOnDriveIsNotComing() = runBlocking {
-        a.note(a.folder("Work"), "Plan", "![Perdu](93593688-7f1b-45eb-b03d-639ba4ec1cee.png)")
+    fun aFileNeitherHereNorOnDriveIsNotOnDriveYet() = runBlocking {
+        val lost = "93593688-7f1b-45eb-b03d-639ba4ec1cee.png"
+        a.note(a.folder("Work"), "Plan", "![Perdu]($lost)")
         a.syncedWithFiles()
         b.syncedWithFiles()
-        assertEquals(emptyMap(), b.sync.attachments.value)
+        assertEquals(mapOf(lost to AttachmentTransfer.NotOnDrive), b.sync.attachments.value)
         assertTrue(drive.attachmentFiles().isEmpty())
+    }
+
+    // A file on the screen that Drive does not have yet: Drive is looked at again sooner than the
+    // next sync, so the file comes soon after the other device sent it
+    @Test
+    fun aFileOnTheScreenNotOnDriveYetComesSoonAfterItIsSent() = runBlocking {
+        val soon = SyncDevice(drive, lookAgainFirst = 200.milliseconds).also { devices += it }
+        a.note(a.folder("Photos"), "Voyage", "Lisbonne\n\n![Le tram]($picture)")
+        a.synced()
+        soon.synced()
+        soon.sync.fetchAttachments(setOf(picture))
+        withTimeout(5_000) { while (soon.sync.attachments.value[picture] != AttachmentTransfer.NotOnDrive) delay(10) }
+        // The video has finished going up from A; no sync of the notes on this device meanwhile
+        a.file(picture, pictureBytes)
+        a.syncedWithFiles()
+        withTimeout(5_000) { while (soon.fileOrNull(picture) == null) delay(10) }
+        assertContentEquals(pictureBytes, soon.fileOrNull(picture))
+        assertEquals(emptyMap(), soon.sync.attachments.value)
+    }
+
+    // Looked at again each time later, and no more once the wait reaches the regular sync's
+    @Test
+    fun aFileThatNeverComesIsLookedForEachTimeLaterThenNoMore() = runBlocking {
+        val soon = SyncDevice(drive, lookAgainFirst = 100.milliseconds, every = 1600.milliseconds).also { devices += it }
+        a.note(a.folder("Photos"), "Voyage", "![Le tram]($picture)")
+        a.synced()
+        soon.synced()
+        val listings = java.util.concurrent.CopyOnWriteArrayList<Long>()
+        drive.beforeAnswer = { method, path -> if (method == "GET" && path == "/drive/v3/files") listings += System.nanoTime() / 1_000_000 }
+        soon.sync.fetchAttachments(setOf(picture))
+        // The pass asked for, then after 100, 200, 400 and 800 ms: 1,600 is the regular sync's
+        delay(3_500)
+        assertEquals(5, listings.size, "listings: $listings")
+        val gaps = listings.zipWithNext { before, after -> after - before }
+        listOf(100L, 200L, 400L, 800L).zip(gaps).forEach { (wait, gap) -> assertTrue(gap >= wait, "gaps $gaps") }
+        assertTrue(gaps.zipWithNext().all { (one, next) -> next > one }, "each wait longer: $gaps")
     }
 
     @Test

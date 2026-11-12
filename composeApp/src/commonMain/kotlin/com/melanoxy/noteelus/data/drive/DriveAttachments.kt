@@ -23,11 +23,12 @@ private const val FILES_AT_ONCE = 3
 // written by a note that names it
 private val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
 
-// Where a file a note uses and this device lacks stands with Drive. A file that is in neither
-// state is not on Drive either: the pane says it is not on this device
+// Where a file a note uses and this device lacks stands with Drive. A file in no state is not
+// looked for on Drive, as without an account: the pane says it is not on this device
 enum class AttachmentTransfer {
     Coming, // on Drive, on its way here
     Failed, // on Drive, its download failed: the next pass or Réessayer tries again
+    NotOnDrive, // not on Drive yet, as a large video still going up from another device
 }
 
 // The stored names of the files a note's embeds use, ![légende](nom.ext): only names as the app
@@ -81,7 +82,8 @@ internal class DriveAttachments(
         first.update { asked -> asked intersect missing }
         val downloads = missing.filter { it in onDrive }
         val uploads = (used intersect here) - onDrive.keys
-        transfers.value = downloads.associateWith { AttachmentTransfer.Coming }
+        transfers.value = (missing - onDrive.keys).associateWith { AttachmentTransfer.NotOnDrive } +
+            downloads.associateWith { AttachmentTransfer.Coming }
         val atOnce = Semaphore(FILES_AT_ONCE)
         // Those of the open note before any other
         val firstNames = first.value
@@ -103,6 +105,9 @@ internal class DriveAttachments(
     fun wantFirst(names: Set<String>) {
         first.update { it + names }
     }
+
+    // Those the pane asked for and still missing at the last pass: the files of a note on the screen
+    val asked: Set<String> get() = first.value
 
     private fun pathOf(name: String) = "${storage.getStoragePath()}/$name"
 
