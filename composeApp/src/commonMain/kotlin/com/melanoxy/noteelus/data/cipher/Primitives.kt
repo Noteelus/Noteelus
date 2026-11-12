@@ -7,16 +7,17 @@ import kotlin.math.min
 // published vector, and keep the others real. The platform gives them: Java's javax.crypto on the
 // Mac, Windows and Android; nothing on iOS, which has no public AES-GCM. HKDF and PBKDF2 are written
 // here, once, over the platform's HMAC, so that every device turns a password into the same bytes.
+// All of it is internal: the app calls ContainerCipher, which never takes a key's bytes or a nonce.
 
 // Bytes from the system's secure random source
-fun interface RandomSource {
+internal fun interface RandomSource {
     fun nextBytes(count: Int): ByteArray
 }
 
 // AES-256-GCM with a 12-byte nonce and a 16-byte tag, the associated data bound to what it seals.
 // A new cipher object for every call: Java refuses to encrypt twice with one key and nonce on the
 // same object, and must never be given the chance
-interface AesGcm {
+internal interface AesGcm {
     // Writes the sealed bytes, inputLength + 16 of them, at output[outputOffset]
     fun seal(
         key: ByteArray, nonce: ByteArray, associatedData: ByteArray,
@@ -32,14 +33,14 @@ interface AesGcm {
 }
 
 // SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104)
-interface Sha256 {
+internal interface Sha256 {
     fun digest(data: ByteArray): ByteArray
 
     // An HMAC under one key, fed message after message: each finish starts the next
     fun hmac(key: ByteArray): Hmac
 }
 
-interface Hmac {
+internal interface Hmac {
     fun update(data: ByteArray, offset: Int = 0, length: Int = data.size)
 
     // Writes the 32 bytes of the message fed since the last finish at output[offset]
@@ -48,11 +49,11 @@ interface Hmac {
 
 // The password's characters in Unicode's composed form (NFC), so that « é » typed as one character
 // or as « e » and its accent gives the same key on every device. Gives a new array the caller wipes
-fun interface PasswordNormalizer {
+internal fun interface PasswordNormalizer {
     fun nfc(password: CharArray): CharArray
 }
 
-class CipherSuite(
+internal class CipherSuite(
     val random: RandomSource,
     val aesGcm: AesGcm,
     val sha256: Sha256,
@@ -135,6 +136,15 @@ internal fun pbkdf2HmacSha256(sha256: Sha256, password: ByteArray, salt: ByteArr
         u.fill(0)
         t.fill(0)
     }
+}
+
+// Whether two arrays hold the same bytes, compared whole: the time it takes says nothing of where
+// they part, which matters when one of them is a key or a MAC someone is trying to guess
+internal fun sameBytes(first: ByteArray, second: ByteArray): Boolean {
+    if (first.size != second.size) return false
+    var difference = 0
+    for (i in first.indices) difference = difference or (first[i].toInt() xor second[i].toInt())
+    return difference == 0
 }
 
 // The bytes PBKDF2 takes for a password: UTF-8 of its NFC form. No String is made on the way, and

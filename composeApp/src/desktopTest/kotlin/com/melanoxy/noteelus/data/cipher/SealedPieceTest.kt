@@ -33,17 +33,90 @@ class SealedPieceTest {
         assertEquals(1, sealed[0].toInt())
         assertContentEquals(nonce, sealed.copyOfRange(1, 13))
         assertEquals(1 + 12 + text.size + 16, sealed.size)
-        // What GCM gives under the key, the nonce, and the associated data of section 2 written out
+        // What GCM gives under the piece's own key, the nonce, and the associated data of section 2
+        // written out; the piece's key is HKDF of the container key, no salt, that data as info
         val expected = ByteArray(text.size + 16)
         val associatedData = "noteelus/1/$CONTAINER/note-head/$NOTE".encodeToByteArray()
-        platform.aesGcm.seal(key.bytes(), nonce, associatedData, text, 0, text.size, expected, 0)
+        val pieceKey = hkdfSha256(platform.sha256, key.bytes(), ByteArray(0), associatedData, 32)
+        platform.aesGcm.seal(pieceKey, nonce, associatedData, text, 0, text.size, expected, 0)
         assertContentEquals(expected, sealed.copyOfRange(13, sealed.size))
+    }
+
+    // The container key is only ever HKDF's input: it never reaches AES, and every key that does is
+    // wiped once used
+    @Test
+    fun theContainerKeyIsNeverAnAesKeyAndDerivedKeysAreWiped() {
+        val spy = SpySuite()
+        val spied = ContainerCipher(spy.suite, TEST_ITERATIONS)
+        val sealed = spied.seal(key, PieceKind.NoteHead, NOTE, text)
+        assertIs<PieceOpening.Opened>(spied.open(key, PieceKind.NoteHead, NOTE, sealed))
+        assertEquals(PieceOpening.Damaged, spied.open(key, PieceKind.NoteBody, NOTE, sealed))
+        val file = java.io.ByteArrayOutputStream().also { spied.sealFile(key, NOTE, java.io.ByteArrayInputStream(ByteArray(70_000))::read, it::write) }.toByteArray()
+        assertIs<PieceOpening.Opened>(spied.openFileInMemory(key, NOTE, java.io.ByteArrayInputStream(file)::read))
+        assertEquals(PieceOpening.Damaged, spied.openFileInMemory(key, NOTE, java.io.ByteArrayInputStream(file.copyOf(file.size - 1))::read))
+        assertEquals(3 + 2 + 2 + 2, spy.aesKeys.size)
+        val containerKey = key.bytes()
+        for ((used, held) in spy.aesKeys) {
+            assertTrue(!held.contentEquals(containerKey), "the container key itself was given to AES")
+            assertContentEquals(ByteArray(32), used, "a derived key was left in memory")
+        }
+        // A head's key, a body's, a file's: all different
+        assertEquals(3, spy.aesKeys.map { it.second.toHex() }.toSet().size)
+        // HKDF's pseudorandom key, the only HMAC key that is a secret here, is wiped as well
+        for ((used, held) in spy.hmacKeys) {
+            if (!held.contentEquals(ByteArray(32)) && held.size == 32) assertContentEquals(ByteArray(32), used, "HKDF's key was left in memory")
+        }
+    }
+
+    // A file is not a piece: nothing sealed as a piece can ever share a file's label, and with it
+    // the info of a file key's derivation
+    @Test
+    fun noPieceKindIsAFile() {
+        assertEquals(listOf("note-head", "note-body", "folder-head"), PieceKind.entries.map { it.label })
+        assertEquals("file", FILE_LABEL)
+    }
+
+    @Test
+    fun twoSealsOfTheSameTextDiffer() {
+        val first = cipher.seal(key, PieceKind.NoteBody, NOTE, text)
+        val second = cipher.seal(key, PieceKind.NoteBody, NOTE, text)
+        assertTrue(!first.contentEquals(second))
+        assertTrue(!first.copyOfRange(1, 13).contentEquals(second.copyOfRange(1, 13)), "the same nonce twice")
+        // Not only the nonce: no run of 8 bytes of the first ciphertext is in the second
+        val secondHex = second.copyOfRange(13, second.size).toHex()
+        for (start in 13..first.size - 8) assertTrue(first.copyOfRange(start, start + 8).toHex() !in secondHex, "bytes $start repeat")
+        assertContentEquals(opened(cipher.open(key, PieceKind.NoteBody, NOTE, first)), opened(cipher.open(key, PieceKind.NoteBody, NOTE, second)))
     }
 
     @Test
     fun everyWriteHasAFreshNonce() {
-        val nonces = (1..200).map { cipher.seal(key, PieceKind.NoteBody, NOTE, text).copyOfRange(1, 13).toHex() }.toSet()
-        assertEquals(200, nonces.size)
+        val nonces = (1..10_000).map { cipher.seal(key, PieceKind.NoteBody, NOTE, text).copyOfRange(1, 13).toHex() }.toSet()
+        assertEquals(10_000, nonces.size)
+        // And none is a counter or a clock: the bits of 10 000 nonces are half ones, each of the 96
+        // set between 45 % and 55 % of the time
+        val ones = IntArray(96)
+        for (nonce in nonces) hex(nonce).forEachIndexed { i, byte -> for (bit in 0 until 8) if ((byte.toInt() shr bit) and 1 == 1) ones[i * 8 + bit]++ }
+        assertTrue(ones.all { it in 4_500..5_500 }, "nonce bits set ${ones.min()} to ${ones.max()} times of 10 000")
+    }
+
+    // The source of every nonce, salt and key is the system's SecureRandom, not a seeded generator
+    @Test
+    fun theRandomSourceIsTheSystemsSecureOne() {
+        val first = platform.random.nextBytes(32)
+        val second = platform.random.nextBytes(32)
+        assertEquals(32, first.size)
+        assertTrue(!first.contentEquals(second) && !first.contentEquals(ByteArray(32)))
+        val source = java.io.File("src/desktopMain/kotlin/com/melanoxy/noteelus/data/lock/LockHash.desktop.kt").readText()
+        assertTrue("private val random = SecureRandom()" in source && "ByteArray(count).also(random::nextBytes)" in source)
+        val android = java.io.File("src/androidMain/kotlin/com/melanoxy/noteelus/data/lock/LockHash.android.kt").readText()
+        assertTrue("private val random = SecureRandom()" in android && "ByteArray(count).also(random::nextBytes)" in android)
+        // And the Android file of the primitives is the desktop's, comments apart: what is proved here
+        // is what runs there
+        fun code(path: String) = java.io.File(path).readLines().filterNot { it.trimStart().startsWith("//") }
+        assertEquals(
+            code("src/desktopMain/kotlin/com/melanoxy/noteelus/data/cipher/Primitives.desktop.kt"),
+            code("src/androidMain/kotlin/com/melanoxy/noteelus/data/cipher/Primitives.android.kt"),
+        )
     }
 
     @Test
@@ -55,7 +128,7 @@ class SealedPieceTest {
         // Another container: another key, and another container uuid in the associated data
         assertEquals(PieceOpening.Damaged, cipher.open(containerKey(OTHER_CONTAINER), PieceKind.NoteHead, NOTE, sealed), "another container")
         // The same key bytes under another container's uuid: the associated data alone refuses it
-        val sameBytes = ContainerKey(OTHER_CONTAINER, key.bytes().copyOf())
+        val sameBytes = ContainerKey(OTHER_CONTAINER, key.bytes())
         assertEquals(PieceOpening.Damaged, cipher.open(sameBytes, PieceKind.NoteHead, NOTE, sealed), "another container, the same key")
     }
 
@@ -124,6 +197,25 @@ class SealedPieceTest {
         assertTrue(wiped.isWiped)
         assertEquals("the container key was wiped", assertFailsWith<IllegalStateException> { cipher.seal(wiped, PieceKind.NoteBody, NOTE, text) }.message)
         assertFailsWith<IllegalStateException> { cipher.open(wiped, PieceKind.NoteBody, NOTE, sealed) }
+        assertFailsWith<IllegalStateException> { wiped.isSameKeyAs(key) }
+        // The bytes themselves are gone, not only refused
+        val bytes = ByteArray(32) { (it + 1).toByte() }
+        ContainerKey(CONTAINER, bytes).wipe()
+        assertContentEquals(ByteArray(32), bytes)
+    }
+
+    @Test
+    fun twoOpeningsOfOneKeyFileAreTheSameKey() {
+        val made = cipher.newKey(CONTAINER, "mot de passe".toCharArray(), 0)
+        val again = assertIs<KeyFileOpening.Opened>(cipher.openKeyFile(made.keyFile, CONTAINER, "mot de passe".toCharArray())).key
+        assertTrue(made.key.isSameKeyAs(again) && again.isSameKeyAs(made.key))
+        assertTrue(!made.key.isSameKeyAs(key), "another key of the same container")
+        for (bit in listOf(0, 7, 100, 255)) {
+            val other = ContainerKey(CONTAINER, made.key.bytes().also { it[bit / 8] = (it[bit / 8].toInt() xor (1 shl (bit % 8))).toByte() })
+            assertTrue(!made.key.isSameKeyAs(other), "bit $bit")
+        }
+        assertTrue(!made.key.isSameKeyAs(ContainerKey(OTHER_CONTAINER, made.key.bytes())), "the same bytes for another container")
+        assertFailsWith<IllegalArgumentException> { ContainerKey(CONTAINER, ByteArray(16)) }
     }
 
     // The lock wiping a key while a seal runs on another thread, played in order: the key is zeroed

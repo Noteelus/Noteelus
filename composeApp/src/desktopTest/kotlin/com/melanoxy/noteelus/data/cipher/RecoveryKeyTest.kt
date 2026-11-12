@@ -4,6 +4,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -136,7 +137,7 @@ class RecoveryKeyTest {
     // n'ouvre pas »)
     @Test
     fun twoGroupsSwappedReadButDoNotOpen() {
-        val made = cipher.newKey(CONTAINER, "mot de passe".toCharArray(), 0, TEST_ITERATIONS)
+        val made = cipher.newKey(CONTAINER, "mot de passe".toCharArray(), 0)
         val groups = String(made.recoveryKey.formatted()).split('-').toMutableList()
         val swapped = groups.also { val first = it[0]; it[0] = it[1]; it[1] = first }.joinToString("-")
         val read = assertIs<RecoveryKeyReading.Read>(read(swapped))
@@ -145,9 +146,15 @@ class RecoveryKeyTest {
 
     @Test
     fun aWipedKeyIsZerosAndNothingPrintsIt() {
-        val copy = RecoveryKey(key.bytes().copyOf())
+        val bytes = key.bytes().copyOf()
+        val copy = RecoveryKey(bytes)
         copy.wipe()
-        assertContentEquals(ByteArray(20), copy.bytes())
+        assertContentEquals(ByteArray(20), bytes)
+        // A wiped key is 20 zeros, a key like another: it throws rather than « n'ouvre pas »
+        assertEquals("the recovery key was wiped", assertFailsWith<IllegalStateException> { copy.formatted() }.message)
+        val made = cipher.newKey(CONTAINER, "mot de passe".toCharArray(), 0)
+        assertFailsWith<IllegalStateException> { cipher.openKeyFile(made.keyFile, CONTAINER, copy) }
+        assertFailsWith<IllegalStateException> { cipher.resetPassword(made.keyFile, CONTAINER, copy, "nouveau".toCharArray(), 1) }
         assertEquals("RecoveryKey", key.toString())
         assertEquals("Read", read(shown).toString())
     }

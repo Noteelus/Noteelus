@@ -23,9 +23,16 @@ fun interface ByteSink {
     fun write(buffer: ByteArray, offset: Int, length: Int)
 }
 
-// What opening a sealed file gives. The chunks are opened one by one and each is checked before its
-// bytes are written, but a cut file shows only at its end: on a refusal, everything already written
-// to the sink must be thrown away, never shown or kept
+// Where an opened file is written. The chunks are opened one by one and each is checked before its
+// bytes are written, but a cut file shows only at its end: until Opened comes back, what the sink
+// holds is the start of a file nobody vouches for. So the sink says how to throw itself away, and
+// the cipher calls discard() itself on every refusal and on every exception, the source's and the
+// sink's own included: delete the file, empty the buffer, show nothing of it
+interface OpenedFileSink : ByteSink {
+    fun discard()
+}
+
+// What opening a sealed file gives. On Damaged and NewerFormat the sink was discarded
 sealed interface FileOpening {
     class Opened(val size: Long) : FileOpening {
         override fun toString() = "Opened($size bytes)"
@@ -58,7 +65,7 @@ internal fun sealFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
     check(salt.size == FILE_SALT_BYTES && prefix.size == PREFIX_BYTES) { "the random source gave a salt or a prefix of another size" }
     val header = MAGIC + byteArrayOf(FILE_FORMAT.toByte()) + salt + prefix
     // Derived once, from a key checked whole before and after: no chunk is ever sealed under zeros
-    val fileKey = containerKey.withBytes { hkdfSha256(suite.sha256, it, salt, binding, KEY_BYTES) }
+    val fileKey = containerKey.withBytes { derivedKey(suite, it, salt, binding) }
     val associatedData = header + binding
     val plain = ByteArray(CHUNK_BYTES + 1)
     val sealed = ByteArray(SEALED_CHUNK_BYTES)
@@ -87,6 +94,7 @@ internal fun sealFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
     }
 }
 
+// Does not discard: ContainerCipher.openFile, the only caller, does
 internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, binding: ByteArray, from: ByteSource, to: ByteSink): FileOpening {
     val header = ByteArray(FILE_HEADER_BYTES)
     val got = fill(from, header, 0, FILE_HEADER_BYTES)
@@ -97,7 +105,7 @@ internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
     val salt = header.copyOfRange(MAGIC.size + 1, MAGIC.size + 1 + FILE_SALT_BYTES)
     val prefix = header.copyOfRange(FILE_HEADER_BYTES - PREFIX_BYTES, FILE_HEADER_BYTES)
     // A key wiped meanwhile throws here, rather than calling a whole file damaged
-    val fileKey = containerKey.withBytes { hkdfSha256(suite.sha256, it, salt, binding, KEY_BYTES) }
+    val fileKey = containerKey.withBytes { derivedKey(suite, it, salt, binding) }
     val associatedData = header + binding
     val sealed = ByteArray(SEALED_CHUNK_BYTES + 1)
     val plain = ByteArray(CHUNK_BYTES)
@@ -116,6 +124,8 @@ internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, bind
             if (length < TAG_BYTES || index >= MAX_CHUNKS) return FileOpening.Damaged
             chunkNonce(prefix, index, last, nonce)
             if (!suite.aesGcm.open(fileKey, nonce, associatedData, sealed, 0, length, plain, 0)) return FileOpening.Damaged
+            // The container locked meanwhile: nothing more of it comes out in clear
+            containerKey.checkWhole()
             to.write(plain, 0, length - TAG_BYTES)
             size += length - TAG_BYTES
             if (last) return FileOpening.Opened(size)
@@ -148,4 +158,30 @@ private fun fill(from: ByteSource, buffer: ByteArray, held: Int, want: Int): Int
         count += read
     }
     return count
+}
+
+// An opened file kept in memory, for a picture: its bytes are given only once the whole file is
+// checked, and wiped if it is not
+internal class MemorySink : OpenedFileSink {
+    private var bytes = ByteArray(0)
+    private var size = 0
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        if (size + length > bytes.size) {
+            val grown = bytes.copyOf(maxOf(size + length, 2 * bytes.size))
+            bytes.fill(0)
+            bytes = grown
+        }
+        buffer.copyInto(bytes, size, offset, offset + length)
+        size += length
+    }
+
+    override fun discard() {
+        bytes.fill(0)
+        bytes = ByteArray(0)
+        size = 0
+    }
+
+    // The bytes written, and nothing left here
+    fun take(): ByteArray = bytes.copyOf(size).also { discard() }
 }

@@ -10,6 +10,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -26,11 +27,12 @@ class SealedFileStreamTest {
         return output.toByteArray()
     }
 
+    // What the cipher answers and what the sink holds then: nothing after a refusal
     private fun open(sealed: ByteArray, fileUuid: String = NOTE, key: ContainerKey = this.key): Pair<FileOpening, ByteArray> {
-        val input = ByteArrayInputStream(sealed)
-        val output = ByteArrayOutputStream()
-        val result = cipher.openFile(key, fileUuid, input::read, output::write)
-        return result to output.toByteArray()
+        val sink = TestSink()
+        val result = cipher.openFile(key, fileUuid, ByteArrayInputStream(sealed)::read, sink)
+        assertEquals(if (result is FileOpening.Opened) 0 else 1, sink.discards, "discards for $result")
+        return result to sink.bytes()
     }
 
     private fun chunksOf(size: Int) = max(1, (size + CHUNK_BYTES - 1) / CHUNK_BYTES)
@@ -63,6 +65,8 @@ class SealedFileStreamTest {
         // file's associated data as info, and that data after the header as the chunk's
         val binding = "noteelus/1/$CONTAINER/file/$NOTE".encodeToByteArray()
         val fileKey = hkdfSha256(platform.sha256, key.bytes(), salt, binding, 32)
+        // Not a piece's key under the same data: a piece's has no salt
+        assertTrue(!fileKey.contentEquals(hkdfSha256(platform.sha256, key.bytes(), ByteArray(0), binding, 32)))
         val nonce = prefix + byteArrayOf(0, 0, 0, 0, 1)
         val expected = ByteArray(3 + 16)
         platform.aesGcm.seal(fileKey, nonce, sealed.copyOf(28) + binding, ByteArray(3), 0, 3, expected, 0)
@@ -79,9 +83,9 @@ class SealedFileStreamTest {
             ByteSource { buffer, offset, length -> input.read(buffer, offset, min(length, 1 + turn++ % 7)) }
         }
         val sealed = ByteArrayOutputStream().also { cipher.sealFile(key, NOTE, trickle(plain), it::write) }.toByteArray()
-        val opened = ByteArrayOutputStream()
-        assertIs<FileOpening.Opened>(cipher.openFile(key, NOTE, trickle(sealed), opened::write))
-        assertContentEquals(plain, opened.toByteArray())
+        val opened = TestSink()
+        assertIs<FileOpening.Opened>(cipher.openFile(key, NOTE, trickle(sealed), opened))
+        assertContentEquals(plain, opened.bytes())
     }
 
     // 5 MiB sealed into a file on disk and opened from it, never whole in memory: the bytes are made
@@ -128,11 +132,16 @@ class SealedFileStreamTest {
                 cipher.openFile(
                     key, NOTE,
                     { buffer, offset, length -> maxAsked = max(maxAsked, length); input.read(buffer, offset, length).also { if (it > 0) read += it } },
-                ) { buffer, offset, length ->
-                    maxAhead = max(maxAhead, read - opened)
-                    opened += length
-                    openedDigest.update(buffer, offset, length)
-                }
+                    object : OpenedFileSink {
+                        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                            maxAhead = max(maxAhead, read - opened)
+                            opened += length
+                            openedDigest.update(buffer, offset, length)
+                        }
+
+                        override fun discard() = error("a whole file was thrown away")
+                    },
+                )
             }
             assertEquals(size.toLong(), assertIs<FileOpening.Opened>(result).size)
             assertContentEquals(madeDigest.digest(), openedDigest.digest())
@@ -189,7 +198,131 @@ class SealedFileStreamTest {
     fun aFileMovedToAnotherUuidOrContainerIsRefused() {
         assertRefused(sealed, "another file's uuid", fileUuid = OTHER_NOTE)
         assertRefused(sealed, "another container", key = containerKey(OTHER_CONTAINER))
-        assertRefused(sealed, "another container's uuid, the same key", key = ContainerKey(OTHER_CONTAINER, key.bytes().copyOf()))
+        assertRefused(sealed, "another container's uuid, the same key", key = ContainerKey(OTHER_CONTAINER, key.bytes()))
+    }
+
+    // Two files of the same container, the same size: no chunk of one is taken in the other, at its
+    // own place or another, under either header. Nor is a chunk of the same file sealed again
+    @Test
+    fun aChunkOfAnotherFileIsRefused() {
+        val a = sealed
+        val b = seal(plain, fileUuid = OTHER_NOTE)
+        assertContentEquals(plain, open(b, fileUuid = OTHER_NOTE).second)
+        fun chunk(file: ByteArray, n: Int) = file.copyOfRange(FILE_HEADER_BYTES + n * SEALED_CHUNK_BYTES, min(file.size, FILE_HEADER_BYTES + (n + 1) * SEALED_CHUNK_BYTES))
+        for (n in 0..2) {
+            val spliced = a.copyOf(FILE_HEADER_BYTES) + (0..2).map { if (it == n) chunk(b, it) else chunk(a, it) }.reduce(ByteArray::plus)
+            assertEquals(a.size, spliced.size)
+            assertRefused(spliced, "chunk $n of file B in file A")
+            assertRefused(spliced, "chunk $n of file B in file A, read as B", fileUuid = OTHER_NOTE)
+        }
+        // B's chunks whole under A's header, and A's under B's
+        assertRefused(a.copyOf(FILE_HEADER_BYTES) + b.copyOfRange(FILE_HEADER_BYTES, b.size), "B's chunks under A's header")
+        assertRefused(b.copyOf(FILE_HEADER_BYTES) + a.copyOfRange(FILE_HEADER_BYTES, a.size), "A's chunks under B's header", fileUuid = OTHER_NOTE)
+        // B's salt and prefix put in A's header
+        assertRefused(b.copyOf(FILE_HEADER_BYTES) + a.copyOfRange(FILE_HEADER_BYTES, a.size), "B's header on A")
+        // A file of one chunk put after another's first chunk, and a last chunk moved one place up
+        val short = seal(plain.copyOf(100))
+        assertRefused(a.copyOf(FILE_HEADER_BYTES + SEALED_CHUNK_BYTES) + short.copyOfRange(FILE_HEADER_BYTES, short.size), "another file's only chunk as the second")
+        assertRefused(a.copyOf(FILE_HEADER_BYTES + SEALED_CHUNK_BYTES) + chunk(a, 2), "the last chunk in the second's place")
+    }
+
+    @Test
+    fun everyFileHasItsOwnSaltPrefixAndKey() {
+        val small = ByteArray(10)
+        val headers = (1..2_000).map { seal(small).copyOf(FILE_HEADER_BYTES) }
+        assertEquals(2_000, headers.map { it.copyOfRange(5, 21).toHex() }.toSet().size, "salts")
+        assertEquals(2_000, headers.map { it.copyOfRange(21, 28).toHex() }.toSet().size, "prefixes")
+        val first = seal(small)
+        val second = seal(small)
+        assertTrue(!first.copyOfRange(FILE_HEADER_BYTES, first.size).contentEquals(second.copyOfRange(FILE_HEADER_BYTES, second.size)), "two sealings give the same chunk")
+    }
+
+    // ---- The sink is thrown away by the cipher itself ----
+
+    @Test
+    fun aWholeFileIsKeptAndARefusedOneThrownAway() {
+        val whole = TestSink()
+        assertIs<FileOpening.Opened>(cipher.openFile(key, NOTE, ByteArrayInputStream(sealed)::read, whole))
+        assertEquals(0, whole.discards)
+        assertContentEquals(plain, whole.bytes())
+
+        for ((what, bytes) in listOf(
+            "cut at a chunk's end" to sealed.copyOf(chunk2),
+            "its last byte changed" to sealed.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() },
+            "a newer format" to sealed.copyOf().also { it[4] = 2 },
+            "empty" to ByteArray(0),
+        )) {
+            val sink = TestSink()
+            val result = cipher.openFile(key, NOTE, ByteArrayInputStream(bytes)::read, sink)
+            assertTrue(result == FileOpening.Damaged || result == FileOpening.NewerFormat, what)
+            assertEquals(1, sink.discards, what)
+            assertEquals(0, sink.bytes().size, what)
+        }
+    }
+
+    @Test
+    fun aFileIsThrownAwayWhenTheSourceTheSinkOrTheKeyFails() {
+        // The disk fails after the first chunks were written
+        val failing = TestSink()
+        val input = ByteArrayInputStream(sealed)
+        var reads = 0
+        assertFailsWith<java.io.IOException> {
+            cipher.openFile(key, NOTE, { buffer, offset, length -> if (reads++ > 3) throw java.io.IOException() else input.read(buffer, offset, min(length, 40_000)) }, failing)
+        }
+        assertEquals(1, failing.discards)
+
+        // The sink itself fails
+        var discarded = 0
+        assertFailsWith<java.io.IOException> {
+            cipher.openFile(key, NOTE, ByteArrayInputStream(sealed)::read, object : OpenedFileSink {
+                override fun write(buffer: ByteArray, offset: Int, length: Int) = throw java.io.IOException()
+
+                override fun discard() {
+                    discarded++
+                }
+            })
+        }
+        assertEquals(1, discarded)
+
+        // The container is locked while its file is being opened: no chunk more comes out, and what
+        // came out is thrown away
+        val locking = containerKey()
+        val file = seal(plain, key = locking)
+        var chunks = 0
+        val sink = object : OpenedFileSink {
+            val inner = TestSink()
+
+            override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                chunks++
+                inner.write(buffer, offset, length)
+                locking.wipe()
+            }
+
+            override fun discard() = inner.discard()
+        }
+        assertFailsWith<IllegalStateException> { cipher.openFile(locking, NOTE, ByteArrayInputStream(file)::read, sink) }
+        assertEquals(1, chunks)
+        assertEquals(1, sink.inner.discards)
+
+        // A text that is not a uuid: nothing was read or written, and the sink is not touched
+        assertFailsWith<IllegalArgumentException> { cipher.openFile(key, "pas un uuid", ByteArrayInputStream(sealed)::read, failing) }
+        assertEquals(1, failing.discards)
+    }
+
+    @Test
+    fun aFileInMemoryIsGivenWholeOrNotAtAll() {
+        assertContentEquals(plain, assertIs<PieceOpening.Opened>(cipher.openFileInMemory(key, NOTE, ByteArrayInputStream(sealed)::read)).bytes)
+        assertContentEquals(ByteArray(0), assertIs<PieceOpening.Opened>(cipher.openFileInMemory(key, NOTE, ByteArrayInputStream(seal(ByteArray(0)))::read)).bytes)
+        assertEquals(PieceOpening.Damaged, cipher.openFileInMemory(key, NOTE, ByteArrayInputStream(sealed.copyOf(chunk2))::read))
+        assertEquals(PieceOpening.Damaged, cipher.openFileInMemory(key, OTHER_NOTE, ByteArrayInputStream(sealed)::read))
+        assertEquals(PieceOpening.NewerFormat, cipher.openFileInMemory(key, NOTE, ByteArrayInputStream(sealed.copyOf().also { it[4] = 9 })::read))
+        // The buffer of a refused file is wiped, not only dropped
+        val memory = MemorySink()
+        val chunk = ByteArray(1_000) { 7 }
+        memory.write(chunk, 0, chunk.size)
+        memory.write(chunk, 10, 500)
+        assertContentEquals(chunk + chunk.copyOfRange(10, 510), memory.take())
+        assertEquals(0, memory.take().size)
     }
 
     @Test
@@ -218,13 +351,25 @@ class SealedFileStreamTest {
         }
     }
 
-    // The contract the reader keeps: a chunk is written only once its tag is checked, so a file
-    // changed in its second chunk gives its first chunk, then the refusal, and the caller throws
-    // away what it got
+    // Why the sink must be thrown away: a chunk is written only once its tag is checked, so a file
+    // changed in its second chunk, or cut after its first, gives its whole first chunk before the
+    // refusal. The stream alone leaves it there; the cipher's openFile discards it
     @Test
     fun aRefusalComesAfterTheChunksBeforeIt() {
-        val (result, opened) = open(sealed.copyOf().also { it[chunk1 + 10] = (it[chunk1 + 10] + 1).toByte() })
-        assertEquals(FileOpening.Damaged, result)
-        assertContentEquals(plain.copyOf(CHUNK_BYTES), opened)
+        val binding = "noteelus/1/$CONTAINER/file/$NOTE".encodeToByteArray()
+        for (bytes in listOf(sealed.copyOf().also { it[chunk1 + 10] = (it[chunk1 + 10] + 1).toByte() }, sealed.copyOf(chunk1))) {
+            val raw = ByteArrayOutputStream()
+            val result = openFileStream(platform, key, binding, ByteArrayInputStream(bytes)::read, raw::write)
+            assertEquals(FileOpening.Damaged, result)
+            // A file cut at its first chunk's end gives nothing: that chunk is then read as the last
+            if (bytes.size > chunk1) assertContentEquals(plain.copyOf(CHUNK_BYTES), raw.toByteArray()) else assertEquals(0, raw.size())
+            val (refusal, kept) = open(bytes)
+            assertEquals(FileOpening.Damaged, refusal)
+            assertEquals(0, kept.size)
+        }
+        // Cut inside its last chunk: the two whole chunks before it were written
+        val raw = ByteArrayOutputStream()
+        assertEquals(FileOpening.Damaged, openFileStream(platform, key, binding, ByteArrayInputStream(sealed.copyOf(sealed.size - 1))::read, raw::write))
+        assertContentEquals(plain.copyOf(2 * CHUNK_BYTES), raw.toByteArray())
     }
 }

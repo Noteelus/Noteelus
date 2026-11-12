@@ -4,7 +4,7 @@ import com.melanoxy.noteelus.data.lock.secureRandomBytes
 import java.nio.CharBuffer
 import java.security.MessageDigest
 import java.text.Normalizer
-import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -47,7 +47,9 @@ private object JvmAesGcm : AesGcm {
         return try {
             cipher.doFinal(input, inputOffset, inputLength, output, outputOffset)
             true
-        } catch (_: AEADBadTagException) {
+        } catch (_: BadPaddingException) {
+            // A refused tag: AEADBadTagException, or its parent from a provider that only has that one.
+            // With no padding, nothing else throws it
             false
         }
     }

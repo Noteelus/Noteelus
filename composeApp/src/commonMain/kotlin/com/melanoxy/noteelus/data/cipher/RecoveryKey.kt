@@ -11,12 +11,18 @@ class RecoveryKey internal constructor(bytes: ByteArray) {
         require(bytes.size == RECOVERY_BYTES)
     }
 
-    internal fun bytes(): ByteArray = key
+    private var wiped = false
+
+    // A wiped key is 20 zeros, which would read as a key that does not open: it throws instead
+    internal fun bytes(): ByteArray {
+        check(!wiped) { "the recovery key was wiped" }
+        return key
+    }
 
     // The 47 characters shown, printed and saved: the groups joined by « - ». A char array the
     // caller wipes; the dialog that shows it needs a String, which Java cannot wipe
     fun formatted(): CharArray {
-        val values = valuesOf(key)
+        val values = valuesOf(bytes())
         val out = CharArray(GROUPS * GROUP_CHARS + GROUPS - 1)
         var o = 0
         for (group in 0 until GROUPS) {
@@ -28,7 +34,10 @@ class RecoveryKey internal constructor(bytes: ByteArray) {
         return out
     }
 
-    fun wipe() = key.fill(0)
+    fun wipe() {
+        wiped = true
+        key.fill(0)
+    }
 
     override fun toString() = "RecoveryKey"
 
