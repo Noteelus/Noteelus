@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Noteelus app icon, full bleed (iOS masks the corners itself): the owner's hashtag on the dark square -->
+<!-- Noteelus app icon, full bleed (iOS and Windows shape the corners themselves): the owner's hashtag on a sheet of paper, on the dark square. Drawn in a 120 unit box -->
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <rect x="0" y="0" width="1024" height="1024" fill="#313131"/>
-  <g transform="translate(73 73) scale(36.5833)"><g transform="matrix(1.05882,0,0,1.05882,-1.22059,-2.26471)" style="fill:none;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round"><g transform="matrix(1,0,0,1,1.34722,1.5)" style="stroke:rgb(25,133,246)"><path d="M5,9L19,9"/><path d="M5,15L19,15"/><path d="M11,4L7,20"/><path d="M17,4L13,20"/></g><g transform="matrix(1,0,0,1,0.402778,0.972222)" style="stroke:rgb(224,225,228)"><path d="M5,9L19,9"/><path d="M5,15L19,15"/><path d="M11,4L7,20"/><path d="M17,4L13,20"/></g><g transform="matrix(1,0,0,1,-0.541667,0.5)" style="stroke:rgb(255,129,105)"><path d="M5,9L19,9"/><path d="M5,15L19,15"/><path d="M11,4L7,20"/><path d="M17,4L13,20"/></g></g></g>
+  <g transform="scale(8.53333)">
+    <!-- A sheet of paper, tilted, with its shadow and its folded corner -->
+    <g transform="rotate(-8 60 60)">
+      <rect x="25" y="20" width="76" height="88" rx="9" fill="#1c1c1e"/>
+      <rect x="22" y="16" width="76" height="88" rx="9" fill="#f1f1f3"/>
+      <path d="M80 16h9a9 9 0 0 1 9 9v9z" fill="#c9cbd1"/>
+    </g>
+    <!-- The owner's hashtag (hashnotee.svg), coral over its blue shadow -->
+    <g transform="translate(24 24) scale(3)" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path transform="translate(1.1 1.2)" stroke="#1985f6" d="M5 9H19M5 15H19M11 4L7 20M17 4L13 20"/>
+      <path stroke="#ff8169" d="M5 9H19M5 15H19M11 4L7 20M17 4L13 20"/>
+    </g>
+  </g>
 </svg>

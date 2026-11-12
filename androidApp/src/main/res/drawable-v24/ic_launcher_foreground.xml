@@ -1,31 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The owner's hashtag (branding/hashnotee.svg): blue, light grey and coral layers, inside the
-     adaptive icon's 66 dp safe zone -->
+<!-- The owner's hashtag on a tilted sheet of paper (branding/icon-square.svg, his choice « G1 » of
+     12 November 2026), drawn in the icon's 120 unit box and shrunk into the adaptive icon's 66 dp
+     safe zone -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:translateX="14" android:translateY="14" android:scaleX="3.3333" android:scaleY="3.3333">
-        <group android:translateX="-1.22059" android:translateY="-2.26471" android:scaleX="1.05882" android:scaleY="1.05882">
-          <group android:translateX="1.34722" android:translateY="1.5">
-            <path android:pathData="M5,9L19,9" android:strokeColor="#1985F6" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M5,15L19,15" android:strokeColor="#1985F6" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M11,4L7,20" android:strokeColor="#1985F6" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M17,4L13,20" android:strokeColor="#1985F6" android:strokeWidth="2" android:strokeLineCap="round" />
-          </group>
-          <group android:translateX="0.402778" android:translateY="0.972222">
-            <path android:pathData="M5,9L19,9" android:strokeColor="#E0E1E4" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M5,15L19,15" android:strokeColor="#E0E1E4" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M11,4L7,20" android:strokeColor="#E0E1E4" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M17,4L13,20" android:strokeColor="#E0E1E4" android:strokeWidth="2" android:strokeLineCap="round" />
-          </group>
-          <group android:translateX="-0.541667" android:translateY="0.5">
-            <path android:pathData="M5,9L19,9" android:strokeColor="#FF8169" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M5,15L19,15" android:strokeColor="#FF8169" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M11,4L7,20" android:strokeColor="#FF8169" android:strokeWidth="2" android:strokeLineCap="round" />
-            <path android:pathData="M17,4L13,20" android:strokeColor="#FF8169" android:strokeWidth="2" android:strokeLineCap="round" />
-          </group>
+    <group android:translateX="16.8" android:translateY="16.8" android:scaleX="0.62" android:scaleY="0.62">
+        <group android:rotation="-8" android:pivotX="60" android:pivotY="60">
+            <path android:fillColor="#1C1C1E" android:pathData="M34,20h58a9,9 0 0 1 9,9v70a9,9 0 0 1 -9,9h-58a9,9 0 0 1 -9,-9v-70a9,9 0 0 1 9,-9z" />
+            <path android:fillColor="#F1F1F3" android:pathData="M31,16h58a9,9 0 0 1 9,9v70a9,9 0 0 1 -9,9h-58a9,9 0 0 1 -9,-9v-70a9,9 0 0 1 9,-9z" />
+            <path android:fillColor="#C9CBD1" android:pathData="M80,16h9a9,9 0 0 1 9,9v9z" />
+        </group>
+        <group android:translateX="24" android:translateY="24" android:scaleX="3" android:scaleY="3">
+            <group android:translateX="1.1" android:translateY="1.2">
+                <path android:pathData="M5,9L19,9" android:strokeColor="#1985F6" android:strokeWidth="2.4" android:strokeLineCap="round" />
+                <path android:pathData="M5,15L19,15" android:strokeColor="#1985F6" android:strokeWidth="2.4" android:strokeLineCap="round" />
+                <path android:pathData="M11,4L7,20" android:strokeColor="#1985F6" android:strokeWidth="2.4" android:strokeLineCap="round" />
+                <path android:pathData="M17,4L13,20" android:strokeColor="#1985F6" android:strokeWidth="2.4" android:strokeLineCap="round" />
+            </group>
+            <path android:pathData="M5,9L19,9" android:strokeColor="#FF8169" android:strokeWidth="2.4" android:strokeLineCap="round" />
+            <path android:pathData="M5,15L19,15" android:strokeColor="#FF8169" android:strokeWidth="2.4" android:strokeLineCap="round" />
+            <path android:pathData="M11,4L7,20" android:strokeColor="#FF8169" android:strokeWidth="2.4" android:strokeLineCap="round" />
+            <path android:pathData="M17,4L13,20" android:strokeColor="#FF8169" android:strokeWidth="2.4" android:strokeLineCap="round" />
         </group>
     </group>
 </vector>
