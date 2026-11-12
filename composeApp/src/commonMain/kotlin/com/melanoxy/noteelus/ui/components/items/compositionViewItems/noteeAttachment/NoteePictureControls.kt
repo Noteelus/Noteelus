@@ -151,11 +151,13 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         openMenu = null
         cropDraft = file.look.crop ?: NoteePictureCrop(0f, 0f, 1f, 1f)
         cropping = index
+        blocks?.cropped = itemKey
     }
 
     fun endCrop() {
         cropping = null
         cropDraft = null
+        if (blocks?.cropped == itemKey) blocks?.cropped = null
     }
 
     // The move of a picture: alone, up or down as its block; in a mosaic, from the place reorderFrom
@@ -245,6 +247,7 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
         controls.galleryTarget = target
         if (target != null) blocks?.galleries?.set(requireNotNull(itemKey), target)
         onDispose {
+            if (itemKey != null && blocks?.cropped == itemKey) blocks.cropped = null
             if (target != null && blocks?.galleries?.get(itemKey) === target) blocks.galleries.remove(itemKey)
             if (controls.galleryTarget === target) controls.galleryTarget = null
         }

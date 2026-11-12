@@ -154,6 +154,9 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // A block whose controls reach over the next one, as a picture's pill of sizes under it
     var raised by mutableStateOf<String?>(null)
 
+    // The block whose picture is in crop mode: its handle and its + give way to the crop's own handles
+    var cropped by mutableStateOf<String?>(null)
+
     // Set by a press on the selected block, so that a press anywhere else unselects it
     var isPressOnTheSelected = false
 
@@ -582,8 +585,12 @@ internal fun PaneBlockFrame(
     // under it, instead of the handle, while the pointer is in that gap. A phone shows both on the
     // block a long press selected, the + in the middle of the gap
     val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
-    val showsHandle = isMovable && (isDragged || (drag == null && isPointedAt && !isAtThePlus))
-    val showsPlus = isMovable && (isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus))
+    // A block in crop mode shows no handle and no +: the crop's corner handles are where they would be
+    val isCropped by remember(blocks, key, group, span) {
+        derivedStateOf { blocks.cropped?.let { it in group.subList(span.first, span.last + 1) } == true }
+    }
+    val showsHandle = isMovable && !isCropped && (isDragged || (drag == null && isPointedAt && !isAtThePlus))
+    val showsPlus = isMovable && !isCropped && (isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus))
     // The fades are read where they are drawn, so that a fade draws the handle or the + again
     // without composing the block again at each of its frames
     val handleAlpha = animateFloatAsState(if (showsHandle) 1f else 0f)
