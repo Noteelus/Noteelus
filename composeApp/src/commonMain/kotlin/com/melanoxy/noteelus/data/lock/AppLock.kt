@@ -57,6 +57,9 @@ data class AppLockState(
     val locksOnceSet: Boolean = false,
     // The dialog of Réglages that is open. App shows it, out of Réglages' scrolling list
     val settingsDialog: LockSettingsDialog? = null,
+    // The system's prompt is offered at the lock screen. Only an offer: what unlocks is the
+    // system's answer to its own call, never this flag
+    val systemUnlock: Boolean = false,
 )
 
 enum class LockSettingsDialog { Change, Remove }
@@ -82,6 +85,7 @@ class AppLock(
     private val scope: CoroutineScope,
     private val iterations: Int = LOCK_ITERATIONS,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val system: SystemUnlock = UnavailableSystemUnlock,
 ) {
     // A device with no key store cannot keep a password: the padlock is not shown there
     val canLock: Boolean get() = store.canKeepKeys
@@ -112,6 +116,7 @@ class AppLock(
                 awayMinutes = record["away"]?.toIntOrNull()?.takeIf { it in LOCK_AWAY_MINUTES } ?: 0,
                 accountEmail = record["account"]?.takeIf { it.isNotEmpty() },
                 resetEmail = record["reset"]?.takeIf { it.isNotEmpty() && hasPassword },
+                systemUnlock = hasPassword && record["system"] == "1",
             )
         )
         state = stateFlow.asStateFlow()
@@ -177,8 +182,7 @@ class AppLock(
         val retryAt = stateFlow.value.retryAtMillis
         if (now() < retryAt) return PasswordCheck.Waiting(retryAt)
         if (withContext(Dispatchers.Default) { kept.matches(password) }) {
-            failures = 0
-            stateFlow.update { it.copy(retryAtMillis = 0) }
+            startCountAgain()
             PasswordCheck.Right
         } else {
             failures++
@@ -191,8 +195,53 @@ class AppLock(
 
     suspend fun unlock(password: String): PasswordCheck {
         val result = check(password)
-        if (result == PasswordCheck.Right) change { it.copy(isLocked = false, resetEmail = null) }
+        if (result == PasswordCheck.Right) opened()
         return result
+    }
+
+    private fun startCountAgain() {
+        failures = 0
+        stateFlow.update { it.copy(retryAtMillis = 0) }
+    }
+
+    // What a right password and a verified system prompt both do after them
+    private fun opened() {
+        change { it.copy(isLocked = false, resetEmail = null) }
+    }
+
+    // ---- THE SYSTEM'S PROMPT ----
+
+    // What the system can verify the user with, once a password exists: Réglages' switch shows only then
+    fun systemKind(): SystemUnlockKind? = if (hash == null) null else system.kind()
+
+    // The lock screen's prompt. The app opens only on the answer of this very call: the prompt is
+    // not held under the password's mutex, so the password can still be typed while it shows
+    suspend fun unlockWithSystem(reason: String): SystemAnswer {
+        if (!canAskSystemToUnlock()) return SystemAnswer.Unavailable
+        val answer = system.verify(reason)
+        if (answer == SystemAnswer.Verified) checking.withLock {
+            if (canAskSystemToUnlock()) {
+                startCountAgain()
+                opened()
+            }
+        }
+        return answer
+    }
+
+    private fun canAskSystemToUnlock() = hash != null && stateFlow.value.isLocked && stateFlow.value.systemUnlock
+
+    // Réglages' switch. Turned on only once the system has verified the user, to prove it works
+    // here; turned off at once. Never while locked: nothing but the lock screen answers then
+    suspend fun setSystemUnlock(on: Boolean, reason: String): SystemAnswer {
+        if (hash == null || stateFlow.value.isLocked) return SystemAnswer.Unavailable
+        if (!on) {
+            change { it.copy(systemUnlock = false) }
+            return SystemAnswer.Verified
+        }
+        if (system.kind() == null) return SystemAnswer.Unavailable
+        val answer = system.verify(reason)
+        if (answer == SystemAnswer.Verified && hash != null && !stateFlow.value.isLocked) change { it.copy(systemUnlock = true) }
+        return answer
     }
 
     suspend fun changePassword(current: String, new: String): PasswordCheck {
@@ -300,6 +349,7 @@ class AppLock(
             put("locked", if (state.isLocked) "1" else "0")
             state.accountEmail?.let { put("account", it) }
             state.resetEmail?.let { put("reset", it) }
+            if (state.systemUnlock) put("system", "1")
         }
         return store.save(ITEM, NoteeKey(host = ITEM, secret = record.entries.joinToString("\n") { "${it.key}=${it.value}" }))
     }

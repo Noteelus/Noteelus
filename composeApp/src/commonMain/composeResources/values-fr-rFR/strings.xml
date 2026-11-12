@@ -418,6 +418,17 @@
     <string name="lock_settings_lock_now">Verrouiller maintenant</string>
     <string name="lock_settings_remove">Retirer le verrouillage…</string>
     <string name="lock_settings_at_launch">Verrouiller au lancement</string>
+    <string name="lock_system_switch_touch_id">Déverrouiller avec Touch ID</string>
+    <string name="lock_system_switch_mac_password">Déverrouiller avec le mot de passe du Mac</string>
+    <string name="lock_system_switch_phone">Déverrouiller avec l'empreinte ou le code du téléphone</string>
+    <string name="lock_system_switch_text">Demandé à l'écran de verrouillage. Le mot de passe de l'app marche toujours.</string>
+    <string name="lock_system_not_verified">Non vérifié : l'option reste désactivée.</string>
+    <string name="lock_system_use_touch_id">Utiliser Touch ID</string>
+    <string name="lock_system_use_mac_password">Utiliser le mot de passe du Mac</string>
+    <string name="lock_system_use_phone">Utiliser l'empreinte</string>
+    <string name="lock_system_reason_mac">déverrouiller vos notes</string>
+    <string name="lock_system_reason_phone">Déverrouiller Noteelus</string>
+    <string name="lock_system_or">ou</string>
     <string name="lock_settings_away">Verrouiller après une absence</string>
     <string name="lock_settings_away_never">Jamais</string>
     <string name="lock_settings_away_minutes">%1$s min</string>
