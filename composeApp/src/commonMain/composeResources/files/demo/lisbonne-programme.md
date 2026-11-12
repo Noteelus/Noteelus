@@ -38,3 +38,9 @@ Touchez ↻ dans la boîte : il fait $lisbonne.current.temperature_2m °C à Lis
 
 ::note[La valise]{valise=421f3be8-6db7-4ea1-8da1-b183f9f20180}
 ::note[Budget du voyage]{budget=86363948-8cea-48f0-9d0b-00a5369324cb}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

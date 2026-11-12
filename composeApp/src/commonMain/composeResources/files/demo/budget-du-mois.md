@@ -30,3 +30,9 @@ x: dépenses.poste
 y: dépenses.prévu
 y: dépenses.dépensé
 ```
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

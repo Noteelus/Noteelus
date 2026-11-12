@@ -27,3 +27,9 @@
 Prochaine réunion : **lundi 24 novembre, 10 h**, [en visio](https://meet.jit.si/projet-atlas-hebdo).
 
 ::note[Projet Atlas : suivi]{suivi=e7f2880a-6950-4820-8328-3d3663528768}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

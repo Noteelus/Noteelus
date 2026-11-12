@@ -57,3 +57,9 @@ L'animation validée par le client, à reprendre telle quelle :
 
 ::note[Réunion du 10 novembre]{reunion=555d2965-36c6-4af9-bfca-b686df505346}
 ::note[Notes techniques]{technique=1c917f11-2fdf-4845-a1a0-c1f5bd83020d}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

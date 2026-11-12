@@ -24,3 +24,9 @@ Table: Livres
 ## Notes de lecture
 
 ::note[Notes sur « Le Comte de Monte-Cristo »]{monte_cristo=042ff068-4af2-4364-85aa-ef0882d400e4}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}
