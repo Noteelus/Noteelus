@@ -87,10 +87,7 @@ private suspend fun saveWhole(folder: File, fileName: String, write: suspend (ja
         val part = File(folder, "$fileName.part")
         try {
             part.outputStream().use { write(it) }
-            java.nio.file.Files.move(
-                part.toPath(), file.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-            )
+            moveIntoPlace(part.toPath(), file.toPath())
             file.absolutePath
         } catch (cancelled: CancellationException) {
             part.delete()
@@ -99,6 +96,20 @@ private suspend fun saveWhole(folder: File, fileName: String, write: suspend (ja
             part.delete()
             throw Exception("Failed to save file: ${e.message}")
         }
+    }
+}
+
+// Atomic where the system can, as on the app's own disk; a plain replace where it cannot, as on
+// some network or FAT disks, which would otherwise never take a file
+internal fun moveIntoPlace(
+    from: java.nio.file.Path,
+    to: java.nio.file.Path,
+    move: (java.nio.file.Path, java.nio.file.Path, Array<java.nio.file.CopyOption>) -> Unit = { a, b, options -> java.nio.file.Files.move(a, b, *options) },
+) {
+    try {
+        move(from, to, arrayOf(java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE))
+    } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+        move(from, to, arrayOf(java.nio.file.StandardCopyOption.REPLACE_EXISTING))
     }
 }
 

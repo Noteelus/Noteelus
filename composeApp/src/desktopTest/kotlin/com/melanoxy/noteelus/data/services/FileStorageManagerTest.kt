@@ -116,4 +116,24 @@ class FileStorageManagerTest {
             assertFalse('.' in storageFileName(fileName), "For '$fileName'")
         }
     }
+
+    // A disk that cannot move atomically, as some network or FAT ones: the file is still put in
+    // place, with a plain replace
+    @Test
+    fun withoutAnAtomicMoveTheFileIsStillPutInPlace() {
+        val folder = createTempDirectory().toFile()
+        val part = File(folder, "a.png.part").apply { writeBytes(byteArrayOf(4, 5)) }
+        val target = File(folder, "a.png").apply { writeBytes(byteArrayOf(1)) }
+        val tried = mutableListOf<List<java.nio.file.CopyOption>>()
+        moveIntoPlace(part.toPath(), target.toPath()) { from, to, options ->
+            tried += options.toList()
+            if (java.nio.file.StandardCopyOption.ATOMIC_MOVE in options) throw java.nio.file.AtomicMoveNotSupportedException(from.toString(), to.toString(), "no")
+            java.nio.file.Files.move(from, to, *options)
+        }
+        assertEquals(2, tried.size)
+        assertEquals(listOf<java.nio.file.CopyOption>(java.nio.file.StandardCopyOption.REPLACE_EXISTING), tried[1])
+        assertContentEquals(byteArrayOf(4, 5), target.readBytes())
+        assertFalse(part.exists())
+        folder.deleteRecursively()
+    }
 }
