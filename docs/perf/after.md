@@ -29,8 +29,9 @@ explorer's opening 96 ms after the click, are in this folder (`explorer-opening-
   (40 of 83); the lock screen lifting, 6 of 96 (37 of 62); the window resized, p90 11.7 and 8.9 ms
   (25 and 23).
 - **Not changed**: the first opening of each panel (the explorer's first frame 44 ms after the
-  click, Réglages' 68 ms, a block's first menu 34 ms: classes loaded and code run for the first
-  time), and the start (first frame 1.34 s, usable 1.47 s: within the runs' spread of the before).
+  click, a block's first menu 34 ms: classes loaded and code run for the first time; Réglages'
+  first opening 57 to 129 ms across the three runs, 58 to 88 before, too spread to compare: the
+  gear's own hover animation plays in some runs and not in others), and the start (first frame 1.34 s, usable 1.47 s: within the runs' spread of the before).
 - Typing reads a little slower in these three runs than in the before's (the editor's p99 17.0 ms,
   12.2 before); the same typing steps measured twice with and without the line numbers' fix, on the
   same build, are the same (p99 15 to 23 ms either way): it is the machine's spread, the Mac having
