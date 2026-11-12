@@ -242,7 +242,7 @@ fun NoteeMainScreen(
         },
             // Files from the system go through the editor, which copies them as Média does
             acceptsFiles = editorViewModel.editorUiState.acceptsFiles,
-            onDropFiles = { files, beforeKey -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlace(beforeKey)) },
+            onDropFiles = { files, beforeKey, afterKey -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlace(beforeKey, afterKey)) },
             onDropFilesOnPictures = { files, pictures, at -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlaceOn(pictures, at)) },
             onPasteFiles = editorViewModel.editorUiState.onPasteFiles,
         )

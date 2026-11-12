@@ -689,11 +689,13 @@ class CompositionViewModel(
     }
 
     // Where files dropped above this item go, in the text the pane was built from: the start of its
-    // part, after the empty lines above it, or right under the last block, before the empty lines
-    // that end the note and show nothing (4.2), as a block moved there would land
-    fun fileDropPlace(beforeKey: String?): FileDropPlace {
+    // part, after the empty lines above it, a section's own block too; under afterKey, the last
+    // block of a section; or right under the last block, before the empty lines that end the note
+    // and show nothing (4.2), as a block moved there would land
+    fun fileDropPlace(beforeKey: String?, afterKey: String? = null): FileDropPlace {
         val built = sourceStarts
-        val offset = beforeKey?.let { built.starts[it] }?.takeIf { it.group == "" }?.start
+        val offset = beforeKey?.let { built.starts[it] }?.start
+            ?: afterKey?.let { built.starts[it] }?.end
             ?: parseNoteeBlocks(built.text).lastOrNull { it !is NoteeBlock.Blank }?.end
             ?: built.text.length
         return FileDropPlace(built.bufferId, built.text, offset)
