@@ -63,9 +63,12 @@ fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Com
 // One picture of a note, turned, then cropped as its look says, never changing its file. fill
 // fills the place it is given, as a tile of a gallery, the middle of its part showing; otherwise it
 // is as wide as its place and as high as its part's proportions want. It is decoded near the size
-// it shows at, not at the size of its file
+// it shows at, not at the size of its file. onSize hears the decoded size, which has its file's
+// proportions
 @Composable
-fun NoteePicture(path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier) {
+fun NoteePicture(
+    path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier, onSize: ((Size) -> Unit)? = null,
+) {
     BoxWithConstraints(modifier = modifier) {
         val shownWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 0
         val shownHeight = if (fill && constraints.hasBoundedHeight) constraints.maxHeight else null
@@ -88,6 +91,7 @@ fun NoteePicture(path: String, look: NoteePictureLook, fill: Boolean, modifier: 
         val success = state as? AsyncImagePainter.State.Success ?: last
         SideEffect { (state as? AsyncImagePainter.State.Success)?.let { last = it } }
         val source = success?.result?.image?.let { Size(it.width.toFloat(), it.height.toFloat()) }
+        if (onSize != null && source != null) SideEffect { onSize(source) }
         val ratio = source?.let { shownRatioOf(it, look) } ?: PLACEHOLDER_RATIO
         val placeholder = Notee.colors.insetBg
 

@@ -25,6 +25,28 @@ Each write is one step of Annuler, through the pane's writer. The menu of the «
 
 A plain picture, with no `{…}`, shows as a 16:9 tile as before; once it has a `w`, it shows at its own proportions. So the grip's drag on a plain picture, and Grand on a picture whose group holds only `w`, change its proportions too.
 
+## The mosaic of a gallery
+
+Asked by the owner on 11 November: a gallery takes as many pictures as wanted and **none is ever hidden** (the « +N more » tile is gone). Its layout changes with their number, as a chat app's does. The pictures below are drawn by the app itself, with pictures of mixed proportions (portrait, landscape, square, one panorama), numbered in the note's order:
+
+| | light | dark |
+|---|---|---|
+| a wide pane | ![](pictures/mosaic-wide-light.png) | ![](pictures/mosaic-wide-dark.png) |
+| a phone | ![](pictures/mosaic-phone-light.png) | ![](pictures/mosaic-phone-dark.png) |
+
+The rules, in `NoteeMosaicLayout.kt`, a pure function (each picture's proportions and the width in, a rectangle per picture out) with its own tests:
+
+- **One** picture is as before: at its own proportions once its `{…}` holds a key, else a 16:9 tile.
+- **Two** side by side, as high as each other, each as wide as its proportions want.
+- **Three**: one large and two stacked. A portrait first takes the left, the two others one over the other on its right; a landscape or a square first takes the top, the two others side by side under it.
+- **Four**: two by two. **Five**: two over three.
+- **Six and more**: as few rows as rows of three allow, each of two or three pictures; the rows of two go where the rows' heights end up nearest each other.
+- **A phone** (a mosaic narrower than 480 points) never puts more than two side by side: three are one large on top and two under it, five one and two and two, and from six on rows of two, one large on top when their number is odd.
+- In each row the pictures share one height and the width as their proportions want; the proportions guide which is wide and how high each row is. A tile's proportions stay between 1:2 and 2:1, a row between 22 % and 55 % of the width high (the large one on top 50 %, the three of a portrait 66 %), and no tile is narrower than 30 % of a row of two or 20 % of a row of three. A picture fills its tile from the middle of its part.
+- The proportions are those of the picture turned, **its crop not counted**, so that framing a picture in its tile (« Cadrer ») never changes the mosaic. Until a file is decoded it counts as 4:3; the proportions of files decoded once are kept for the rest of the session.
+- Even gaps of 4 points across and down, each tile with the theme's corners for pictures (8 points). The whole mosaic takes the gallery's `w` and `align`, read on its first picture.
+- The order is the note's, read left to right and top to bottom.
+
 ## In the note's text
 
 The spec (4.14) already reserves a `{…}` group right after a picture, read and ignored in v1. It now means something for pictures:

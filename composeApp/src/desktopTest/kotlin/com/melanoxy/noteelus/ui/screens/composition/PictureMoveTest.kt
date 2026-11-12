@@ -207,10 +207,9 @@ class PictureMoveTest {
     fun aGalleryIsReorderedBySidewaysDrag() = runBlocking {
         val gallery = "![a](q.png)\n![b](r.png){rot=180}\n![c](s.png)"
         openNote(gallery)
-        // One picture on the left half, two on the right one over the other, in a 16:9 frame
-        val box = Rect(16f, 56f, 784f, 488f)
-        val first = Offset(box.left + box.width * 0.25f, box.top + box.height * 0.5f)
-        val third = Offset(box.left + box.width * 0.75f, box.top + box.height * 0.8f)
+        // Three wide pictures: the first large on top, the two others side by side under it
+        val first = Offset(400f, 250f)
+        val third = Offset(600f, 540f)
         val (texts, stop) = watchTexts()
         scene.drag(listOf(first, first + Offset(40f, 0f), third), steps = 15)
         look("![b](r.png){rot=180}\n![c](s.png)\n![a](q.png)")
@@ -224,10 +223,10 @@ class PictureMoveTest {
     fun aGallerysSizeStaysOnItsFirstPicture() = runBlocking {
         val gallery = "![a](q.png){w=80% crop=0,0,50,100}\n![b](r.png)"
         openNote(gallery)
-        // Two pictures one over the other, in a 16:9 frame 80 % of the pane wide
-        val top = Offset(200f, 56f + 346f * 0.25f)
-        val bottom = Offset(200f, 56f + 346f * 0.75f)
-        scene.drag(listOf(top, top + Offset(40f, 0f), bottom), steps = 15)
+        // Two pictures side by side, the mosaic 80 % of the pane wide
+        val left = Offset(166f, 130f)
+        val right = Offset(476f, 130f)
+        scene.drag(listOf(left, left + Offset(40f, 0f), right), steps = 15)
         look("![b](r.png){w=80%}\n![a](q.png){crop=0,0,50,100}")
         undo(gallery)
     }
