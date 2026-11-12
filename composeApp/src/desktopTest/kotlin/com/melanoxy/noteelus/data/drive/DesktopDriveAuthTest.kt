@@ -1,6 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
-import com.melanoxy.noteelus.data.services.MacKeychainNoteeKeyStore
+import com.melanoxy.noteelus.data.services.MacFileNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
@@ -181,7 +181,7 @@ class DesktopDriveAuthTest {
     // The refresh token is never among the api keys: Réglages would list it and a note could ask for it
     @Test
     fun theDriveKeyStoreIsApartFromTheApiKeys() {
-        assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<MacKeychainNoteeKeyStore>(driveKeyStore("Mac OS X", hasSecretTool = false)).service)
+        assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<MacFileNoteeKeyStore>(driveKeyStore("Mac OS X", hasSecretTool = false)).service)
         assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<SecretToolNoteeKeyStore>(driveKeyStore("Linux", hasSecretTool = true)).service)
         assertEquals(DRIVE_KEYCHAIN_SERVICE, assertIs<WindowsNoteeKeyStore>(driveKeyStore("Windows 11", hasSecretTool = false)).service)
         assertTrue(DRIVE_KEYCHAIN_SERVICE != NOTEE_KEYS_SERVICE)

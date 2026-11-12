@@ -3,7 +3,8 @@ package com.melanoxy.noteelus.data.services
 import com.melanoxy.noteelus.notee.NoteeKey
 import java.io.File
 
-// The key store of this desktop: the login Keychain on macOS, Windows's data protection on Windows,
+// The key store of this desktop: a private file on macOS (not the Keychain, see
+// MacFileNoteeKeyStore), Windows's data protection on Windows,
 // the Secret Service on Linux when secret-tool is there, and none elsewhere
 fun desktopNoteeKeyStore(
     osName: String = System.getProperty("os.name"),
@@ -12,7 +13,7 @@ fun desktopNoteeKeyStore(
 ): NoteeKeyStore {
     val os = osName.lowercase()
     return when {
-        os.contains("mac") -> MacKeychainNoteeKeyStore(service)
+        os.contains("mac") -> MacFileNoteeKeyStore(service)
         os.contains("win") -> WindowsNoteeKeyStore(service)
         os.contains("linux") && hasSecretTool -> SecretToolNoteeKeyStore(service = service)
         else -> NoNoteeKeyStore
