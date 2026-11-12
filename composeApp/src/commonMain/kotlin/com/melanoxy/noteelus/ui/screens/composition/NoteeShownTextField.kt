@@ -126,7 +126,7 @@ internal fun NoteeShownTextField(
     val focus = editing.focus
     LaunchedEffect(focus) {
         if (focus != null) {
-            editor.startAt(focus.caret)
+            editor.startAt(focus.caret, focus.selectsAll)
             isEditing = true
         }
     }

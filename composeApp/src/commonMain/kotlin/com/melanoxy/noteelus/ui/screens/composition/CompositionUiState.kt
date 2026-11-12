@@ -12,6 +12,10 @@ data class CompositionUiState(
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
     val onLeaveFullScreen: () -> Unit,
+    // The pane left the screen (a phone going back to the explorer): a sound or a video stops
+    val onPaneGone: () -> Unit = {},
+    // The files the pane shows now: the sound or video of a line that was deleted stops
+    val onPaneFiles: (paths: Set<String>) -> Unit = {},
     // The dialog of the keys of this device, while it is open
     val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of

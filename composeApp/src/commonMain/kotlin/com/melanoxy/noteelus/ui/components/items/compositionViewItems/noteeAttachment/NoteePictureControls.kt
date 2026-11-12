@@ -153,11 +153,13 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         openMenu = null
         cropDraft = file.look.crop ?: NoteePictureCrop(0f, 0f, 1f, 1f)
         cropping = index
+        blocks?.cropped = itemKey
     }
 
     fun endCrop() {
         cropping = null
         cropDraft = null
+        if (blocks?.cropped == itemKey) blocks?.cropped = null
     }
 
     // The move of a picture: alone, up or down as its block; in a mosaic, from the place reorderFrom
@@ -253,6 +255,7 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
         controls.galleryTarget = target
         if (target != null) blocks?.galleries?.set(requireNotNull(itemKey), target)
         onDispose {
+            if (itemKey != null && blocks?.cropped == itemKey) blocks.cropped = null
             if (target != null && blocks?.galleries?.get(itemKey) === target) blocks.galleries.remove(itemKey)
             if (controls.galleryTarget === target) controls.galleryTarget = null
         }
@@ -372,14 +375,20 @@ internal fun BoxScope.NoteePictureMenuButton(controls: NoteePictureControls?, fi
     if (!shows && alpha == 0f) return
     val entries = noteePictureMenuEntries(controls, file)
     val isMenuOpen = controls.openMenu == index
-    Box(Modifier.align(Alignment.TopEnd).padding(MediumPadding).alpha(alpha)) {
-        NoteeRoundControl(
-            size = if (controls.isTouch) 32.dp else 24.dp,
-            isLit = isMenuOpen,
-            label = stringResource(Res.string.composition_picture_options),
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+    // A finger's button is drawn as it was, in a target of 44 dp, which reaches the same corner
+    val round = if (controls.isTouch) 32.dp else 24.dp
+    val target = if (controls.isTouch) NoteeTouchTarget else round
+    Box(
+        Modifier.align(Alignment.TopEnd).padding(MediumPadding - (target - round) / 2).alpha(alpha).size(target)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
                 controls.openMenu = index
             },
+        contentAlignment = Alignment.Center,
+    ) {
+        NoteeRoundControl(
+            size = round,
+            isLit = isMenuOpen,
+            label = stringResource(Res.string.composition_picture_options),
         ) { tint ->
             Icon(ActionbarIconPack.Dots, contentDescription = null, tint = tint, modifier = Modifier.size(if (controls.isTouch) 20.dp else 16.dp))
         }
@@ -505,6 +514,9 @@ private val PillMargin = DefaultPadding
 // The width the grip takes at the pictures' corner, which the pill inside them leaves free
 private val GripReserve = 32.dp
 
+// The least a finger's target is, in each direction
+internal val NoteeTouchTarget = 44.dp
+
 // The round grip that a drag sizes the picture by, keeping its proportions: the frame follows the
 // pointer, and on release w is written as a whole percent of the pane's width
 @Composable
@@ -513,7 +525,7 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
     val minWidthPx = with(LocalDensity.current) { minWidth.toPx() }
     val currentMinWidth by rememberUpdatedState(minWidthPx)
     val label = stringResource(Res.string.composition_picture_resize)
-    val hitSize = if (controls.isTouch) 36.dp else 28.dp
+    val hitSize = if (controls.isTouch) NoteeTouchTarget else 28.dp
 
     // The pointer's x in the frame, which does not move while the picture is sized
     fun xInFrame(position: Offset): Float? {
@@ -524,7 +536,8 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
 
     Box(
         modifier = modifier
-            .padding(MediumPadding / 2)
+            // A finger's target is bigger than the one it replaced, by its margin
+            .padding(if (controls.isTouch) 0.dp else MediumPadding / 2)
             .size(hitSize)
             .onGloballyPositioned { coordinates = it }
             .pointerHoverIcon(PointerIcon.Hand)
