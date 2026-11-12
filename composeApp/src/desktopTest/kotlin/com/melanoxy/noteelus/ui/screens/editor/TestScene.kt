@@ -119,6 +119,21 @@ class TestScene(
         }
     }
 
+    // A click with Cmd held down on the Mac, Ctrl elsewhere
+    fun commandClickAt(x: Float, y: Float) {
+        val isMac = System.getProperty("os.name").contains("Mac")
+        val command = PointerKeyboardModifiers(isMetaPressed = isMac, isCtrlPressed = !isMac)
+        SwingUtilities.invokeAndWait {
+            val position = Offset(x, y)
+            scene.sendPointerEvent(PointerEventType.Move, position, keyboardModifiers = command)
+            scene.sendPointerEvent(
+                PointerEventType.Press, position,
+                buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary, keyboardModifiers = command,
+            )
+            scene.sendPointerEvent(PointerEventType.Release, position, button = PointerButton.Primary, keyboardModifiers = command)
+        }
+    }
+
     // A press and release with the secondary button, as a right click does
     fun rightClickAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait {

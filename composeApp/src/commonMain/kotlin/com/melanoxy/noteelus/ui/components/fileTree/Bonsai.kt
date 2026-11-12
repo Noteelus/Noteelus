@@ -104,6 +104,9 @@ data class BonsaiStyle<T>(
     val nodeNameFontWeight: (Node<T>) -> FontWeight? = { null },
     // A thin bar of this colour down the row's left, as down all a container holds
     val nodeBarColor: (Node<T>) -> Color? = { null },
+    // The highlighted row drawn as a ring of its colour instead of filled, as the open note left
+    // out of a selection of several rows
+    val nodeSelectedAsRing: (Node<T>) -> Boolean = { false },
 ) {
 
     fun nameStyleOf(node: Node<T>): TextStyle =

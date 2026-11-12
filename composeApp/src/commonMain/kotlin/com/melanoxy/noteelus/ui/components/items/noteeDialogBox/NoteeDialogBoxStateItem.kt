@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.StringResource
 data class NoteeDialogBoxStateItem (
     val topCenterImageVector: ImageVector? = null,
     val dialogTitleResourceId: StringResource? = null,
+    val dialogTitleArgument: String? = null, // for a title that names something, as « Supprimer 5 notes ? »
     val dialogTextResourceId: StringResource? = null,
     val dialogTextArgument: String? = null,
     val dismissTextResourceId:StringResource? = null,

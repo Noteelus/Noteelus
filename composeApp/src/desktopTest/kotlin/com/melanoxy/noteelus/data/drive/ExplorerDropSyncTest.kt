@@ -3,6 +3,12 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
+import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
+import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
+import com.melanoxy.noteelus.ui.components.fileTree.allRows
+import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
+import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -59,6 +65,27 @@ class ExplorerDropSyncTest {
         assertEquals(1, a.changesOfASync().size)
         b.synced()
         assertEquals(b.containers().single().id, b.folders().single { it.name == "Loose" }.containerId)
+    }
+
+    // Several rows moved together: each is one change, as a single move is, and a second sync has
+    // nothing left to tell
+    @Test
+    fun threeNotesMovedTogetherAreThreeChangesToldOnce() = runBlocking {
+        val plans = a.folder("Plans")
+        listOf("A", "B", "C", "D").forEach { a.note(plans, it, it) }
+        val ideas = a.folder("Ideas")
+        a.note(ideas, "X", "x")
+        a.synced()
+        b.synced()
+
+        val elements = explorerElementsOf(a.repository.getNotesTreeFlow().first()).allRows()
+        val rows = listOf("A", "B", "D").map { name -> elements.single { it is NoteElement && it.name == name } }
+        val target = elements.single { it is FolderElement && it.name == "Ideas" }
+        assertEquals(PasteOutcome.Pasted, moveExplorerRows(a.repository, rows, ExplorerDrop.Into(target), "(copie)"))
+        assertEquals(3, a.changesOfASync().size)
+        assertTrue(a.changesOfASync().isEmpty())
+        b.synced()
+        assertEquals(listOf("A", "B", "D"), b.notes().filter { it.folderId == b.folders().single { f -> f.name == "Ideas" }.id && it.title != "X" }.map { it.title }.sorted())
     }
 
     @Test

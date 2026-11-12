@@ -211,6 +211,7 @@ fun App(
                         dialogTitleResourceId = it.dialogTitleResourceId,
                         dialogTextResourceId = it.dialogTextResourceId,
                         dialogTextArgument = it.dialogTextArgument,
+                        dialogTitleArgument = it.dialogTitleArgument,
                         dismissTextResourceId = it.dismissTextResourceId,
                         onDismissRequest = {
                             coroutineScope.launch {
