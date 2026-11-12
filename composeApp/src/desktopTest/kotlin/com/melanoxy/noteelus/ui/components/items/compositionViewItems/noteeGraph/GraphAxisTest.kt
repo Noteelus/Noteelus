@@ -292,4 +292,14 @@ class GraphAxisTest {
         assertTrue(axis.ticks.first() - BAR_GROUP_WIDTH / 2 > axis.start)
         assertTrue(axis.ticks.last() + BAR_GROUP_WIDTH / 2 < axis.end)
     }
+
+    // height=200 has room for about six labels, the default 300 keeps its ten
+    @Test
+    fun aShortGraphHasFewerTicks() {
+        val values = listOf(0.0, 97.0)
+        val tall = graphAxis(values, graphTicksFor(300f)).ticks.size
+        val short = graphAxis(values, graphTicksFor(200f)).ticks.size
+        assertEquals(graphAxis(values).ticks.size, tall)
+        assertTrue(short < tall && short <= 7, "$short ticks against $tall")
+    }
 }

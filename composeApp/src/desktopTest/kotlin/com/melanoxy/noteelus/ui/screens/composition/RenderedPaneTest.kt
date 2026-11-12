@@ -166,13 +166,13 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun fourHashesOrMoreTakeTheSmallestTitleSize() = runBlocking {
+    fun eachOfTheSixLevelsHasItsOwnSizeAndTheyGoDown() = runBlocking {
         openNote("# Big\n#### Deep\n###### Deeper\n> quote")
 
         assertPaneShows(
             "title BIG_TITLE 'Big'",
             "title DEFAULT_TITLE 'Deep'",
-            "title DEFAULT_TITLE 'Deeper'",
+            "title TINY_TITLE 'Deeper'",
             "quote 'quote'",
         )
     }

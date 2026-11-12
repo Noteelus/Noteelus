@@ -441,13 +441,16 @@ fun SettingsScreen(
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) } },
                         )
                     },
-                    {
-                        SettingsSwitchRow(
-                            label = stringResource(Res.string.settings_scroll_sync),
-                            description = stringResource(Res.string.settings_scroll_sync_detail),
-                            checked = preferences.scrollSync,
-                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setScrollSync(checked) } },
-                        )
+                    // A phone shows one pane at a time: nothing to scroll together
+                    if (!platformIsDesktop()) null else {
+                        {
+                            SettingsSwitchRow(
+                                label = stringResource(Res.string.settings_scroll_sync),
+                                description = stringResource(Res.string.settings_scroll_sync_detail),
+                                checked = preferences.scrollSync,
+                                onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setScrollSync(checked) } },
+                            )
+                        }
                     },
                     {
                         SettingsRow(
@@ -620,27 +623,29 @@ fun SettingsScreen(
                     },
                 )
 
-                // RACCOURCIS
-                SettingsSectionHeader(stringResource(Res.string.settings_section_shortcuts))
-                val shortcuts = listOf(
-                    Res.string.settings_shortcut_bold to shortcutLabel(KeyShortcut.BOLD, isMac),
-                    Res.string.settings_shortcut_italic to shortcutLabel(KeyShortcut.ITALIC, isMac),
-                    Res.string.settings_shortcut_underline to shortcutLabel(KeyShortcut.UNDERLINE, isMac),
-                    Res.string.settings_shortcut_undo to shortcutLabel(KeyShortcut.UNDO, isMac),
-                    Res.string.settings_shortcut_redo to shortcutLabel(KeyShortcut.REDO, isMac),
-                    Res.string.settings_shortcut_find to shortcutLabel(KeyShortcut.FIND, isMac),
-                    Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac)
-                )
-                SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
-                    @Composable {
-                        SettingsRow(label = stringResource(labelRes), trailing = {
-                            Text(
-                                text = keyLabel,
-                                style = EditorStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted)
-                            )
-                        })
-                    }
-                }.toTypedArray())
+                // RACCOURCIS: keys of a keyboard, none on a phone
+                if (platformIsDesktop()) {
+                    SettingsSectionHeader(stringResource(Res.string.settings_section_shortcuts))
+                    val shortcuts = listOf(
+                        Res.string.settings_shortcut_bold to shortcutLabel(KeyShortcut.BOLD, isMac),
+                        Res.string.settings_shortcut_italic to shortcutLabel(KeyShortcut.ITALIC, isMac),
+                        Res.string.settings_shortcut_underline to shortcutLabel(KeyShortcut.UNDERLINE, isMac),
+                        Res.string.settings_shortcut_undo to shortcutLabel(KeyShortcut.UNDO, isMac),
+                        Res.string.settings_shortcut_redo to shortcutLabel(KeyShortcut.REDO, isMac),
+                        Res.string.settings_shortcut_find to shortcutLabel(KeyShortcut.FIND, isMac),
+                        Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac)
+                    )
+                    SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
+                        @Composable {
+                            SettingsRow(label = stringResource(labelRes), trailing = {
+                                Text(
+                                    text = keyLabel,
+                                    style = EditorStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textMuted)
+                                )
+                            })
+                        }
+                    }.toTypedArray())
+                }
 
                 // À PROPOS
                 SettingsSectionHeader(stringResource(Res.string.settings_section_about))

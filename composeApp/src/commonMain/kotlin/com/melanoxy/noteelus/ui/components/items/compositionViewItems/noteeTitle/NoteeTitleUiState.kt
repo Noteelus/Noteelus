@@ -3,7 +3,10 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitl
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.TextUnit
 import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
+import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.BigTitleTextSize
+import com.melanoxy.noteelus.ui.theme.DefaultTextSize
+import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.DefaultTitleTextSize
 import com.melanoxy.noteelus.ui.theme.MediumTitleTextSize
 
@@ -17,8 +20,12 @@ data class NoteeTitleUiState(
     val onLevel: ((Int) -> Unit)? = null,
 )
 
+// Levels 1 to 6 of # run down the app's own sizes, one step each
 enum class NoteeTitleSize(val textSizeInSp: TextUnit) {
-    BIG_TITLE( textSizeInSp = BigTitleTextSize),
+    BIG_TITLE(textSizeInSp = BigTitleTextSize),
     MEDIUM_TITLE(textSizeInSp = MediumTitleTextSize),
-    DEFAULT_TITLE(textSizeInSp = DefaultTitleTextSize)
+    LARGE_TITLE(textSizeInSp = BigTextSize),
+    DEFAULT_TITLE(textSizeInSp = DefaultTitleTextSize),
+    SMALL_TITLE(textSizeInSp = MediumTextSize),
+    TINY_TITLE(textSizeInSp = DefaultTextSize),
 }
