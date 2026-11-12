@@ -136,12 +136,49 @@ fun noteePictureReset(text: String, embedStart: Int): NoteeEdit? {
     return NoteeEdit(lineStart + embed.end - group.length, lineStart + embed.end, "")
 }
 
+// A gallery put in a new order: the edits that move the picture at from to the rank to, its embed
+// whole with its {…}, its crop and turn with it. w and align are the gallery's, read on its first
+// picture (4.14): they stay on whichever picture comes first. spans are where each picture's embed
+// starts and ends in text, in the gallery's order. null when nothing moves or a span does not read
+fun noteeGalleryOrderEdits(text: String, spans: List<Pair<Int, Int>>, from: Int, to: Int): List<NoteeEdit>? {
+    if (from == to || from !in spans.indices || to !in spans.indices) return null
+    val embeds = spans.map { (start, end) -> text.substring(start, end) }
+    if (embeds.any { readNoteeEmbeds(it)?.size != 1 }) return null
+    val order = spans.indices.toMutableList().apply { add(to, removeAt(from)) }
+    val moved = order.map { embeds[it] }.toMutableList()
+    if (order[0] != 0) {
+        val oldFirst = order.indexOf(0)
+        for (key in listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN)) {
+            val group = readNoteeEmbeds(embeds[0])?.single()?.attributes?.let(::readNoteeAttributeGroup) ?: break
+            val value = group.attributes.firstOrNull { it.name.equals(key, ignoreCase = true) }?.value?.typed ?: continue
+            val removal = noteePictureKeyRemoval(moved[oldFirst], 0, key) ?: continue
+            val edit = noteePictureKeyEdit(moved[0], 0, key, value) ?: continue
+            moved[oldFirst] = moved[oldFirst].withNoteeEdits(listOf(removal))
+            moved[0] = moved[0].withNoteeEdits(listOf(edit))
+        }
+    }
+    return spans.indices.filter { moved[it] != embeds[it] }.map { NoteeEdit(spans[it].first, spans[it].second, moved[it]) }
+}
+
 // The value w takes for a share of the pane's width, as 60%
 fun noteePictureWidthValue(share: Float): String = "${percentOf(share)}%"
 
 // The value crop takes for a part of the picture, as 10,5,80,90
 fun noteePictureCropValue(crop: NoteePictureCrop): String =
     listOf(crop.left, crop.top, crop.width, crop.height).joinToString(",") { percentOf(it) }
+
+// The value the crop mode writes for a frame, in whole percents, as 10,5,80,90: its edges are
+// rounded, not its sides, so that a frame against the right or the bottom edge never reads past
+// 100 and stays a crop that reads. null for the whole picture, which needs no crop
+fun noteePictureCropFrameValue(crop: NoteePictureCrop): String? {
+    fun percent(share: Float) = (share * 100).roundToInt().coerceIn(0, 100)
+    val left = percent(crop.left).coerceAtMost(99)
+    val top = percent(crop.top).coerceAtMost(99)
+    val right = percent(crop.left + crop.width).coerceAtLeast(left + 1)
+    val bottom = percent(crop.top + crop.height).coerceAtLeast(top + 1)
+    if (left == 0 && top == 0 && right == 100 && bottom == 100) return null
+    return "$left,$top,${right - left},${bottom - top}"
+}
 
 // A share as a percent with one decimal at most: 0.625 is 62.5, 0.6 is 60
 private fun percentOf(share: Float): String {

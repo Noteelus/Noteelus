@@ -225,6 +225,11 @@
     <string name="composition_picture_small">Petit</string>
     <string name="composition_picture_medium">Moyen</string>
     <string name="composition_picture_large">Grand</string>
+    <string name="composition_menu_crop">Rogner</string>
+    <string name="composition_crop_apply">Valider</string>
+    <string name="composition_crop_cancel">Annuler</string>
+    <string name="composition_crop_reset">Réinitialiser</string>
+    <string name="composition_crop_frame">Cadre du rognage</string>
     <string name="composition_attachment_caption_title">Modifier la légende</string>
     <string name="composition_attachment_caption_hint">Légende</string>
     <string name="composition_insert_block">Insérer un bloc</string>

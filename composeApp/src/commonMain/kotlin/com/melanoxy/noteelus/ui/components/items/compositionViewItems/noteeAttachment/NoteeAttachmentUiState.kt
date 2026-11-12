@@ -37,6 +37,8 @@ data class NoteeAttachmentUiState(
     // when value is null; and the whole {…} taken out. True when written. Null when read-only
     val onPictureKey: ((NoteeAttachedFile, key: String, value: String?) -> Boolean)? = null,
     val onPictureReset: ((NoteeAttachedFile) -> Boolean)? = null,
+    // A gallery's pictures in a new order: the one at from goes to the rank to. Null when read-only
+    val onPictureOrder: ((from: Int, to: Int) -> Boolean)? = null,
 )
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)

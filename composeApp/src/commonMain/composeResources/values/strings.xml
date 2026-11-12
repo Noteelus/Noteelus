@@ -232,6 +232,11 @@
     <string name="composition_picture_small">Small</string>
     <string name="composition_picture_medium">Medium</string>
     <string name="composition_picture_large">Large</string>
+    <string name="composition_menu_crop">Crop</string>
+    <string name="composition_crop_apply">Apply</string>
+    <string name="composition_crop_cancel">Cancel</string>
+    <string name="composition_crop_reset">Reset</string>
+    <string name="composition_crop_frame">Crop frame</string>
     <string name="composition_attachment_caption_title">Edit caption</string>
     <string name="composition_attachment_caption_hint">Caption</string>
     <string name="composition_insert_block">Insert a block</string>

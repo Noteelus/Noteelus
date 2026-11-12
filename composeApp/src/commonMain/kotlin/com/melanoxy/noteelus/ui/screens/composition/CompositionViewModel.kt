@@ -61,6 +61,7 @@ import com.melanoxy.noteelus.notee.noteeEmbedSpansOf
 import com.melanoxy.noteelus.notee.noteePictureKeyEdit
 import com.melanoxy.noteelus.notee.noteePictureKeyRemoval
 import com.melanoxy.noteelus.notee.noteePictureReset
+import com.melanoxy.noteelus.notee.noteeGalleryOrderEdits
 import com.melanoxy.noteelus.notee.noteeItemAddedAfter
 import com.melanoxy.noteelus.notee.noteeItemIndented
 import com.melanoxy.noteelus.notee.noteeItemRemoved
@@ -343,6 +344,7 @@ class CompositionViewModel(
                 onDelete = paragraph?.let { block -> { file -> writeEmbedRemoved(bufferId, block, file) } },
                 onPictureKey = paragraph?.let { block -> { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
                 onPictureReset = paragraph?.let { block -> { file -> writePictureReset(bufferId, block, file) } },
+                onPictureOrder = paragraph?.let { block -> { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
             )
         )
 
@@ -1805,6 +1807,19 @@ class CompositionViewModel(
     // Réinitialiser: the picture as it was added, its whole {…} gone
     internal fun writePictureReset(bufferId: Long, paragraph: NoteePaneBlock, file: NoteeAttachedFile): Boolean =
         writeIntoEmbed(bufferId, paragraph, file) { current, embedStart -> noteePictureReset(current, embedStart) }
+
+    // A gallery in a new order, its embeds found again where the pane saw them, in one step of Annuler
+    internal fun writePictureOrder(bufferId: Long, paragraph: NoteePaneBlock, files: List<NoteeAttachedFile>, from: Int, to: Int): Boolean =
+        noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
+            val spans = files.map { file ->
+                val place = file.place ?: return@writeIntoBlock null
+                if (place.lineEnd > current.length) return@writeIntoBlock null
+                val span = noteeEmbedSpansOf(current.substring(place.lineStart, place.lineEnd))?.getOrNull(place.index)
+                if (span?.embed?.dest != file.name) return@writeIntoBlock null
+                (place.lineStart + span.start) to (place.lineStart + span.end)
+            }
+            noteeGalleryOrderEdits(current, spans, from, to)
+        } != null
 
     // One edit of the embed of the file, found again where the pane saw it, in one step of Annuler
     private fun writeIntoEmbed(
