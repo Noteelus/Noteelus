@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.cipher
 
+import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -34,22 +35,37 @@ sealed interface PieceOpening {
 
 // A container's key, open: its 32 bytes in memory only. After wipe() nothing seals or opens with it.
 // Java keeps copies of its own while a cipher runs (SecretKeySpec, AES's round keys), which nothing
-// can wipe: they go with the garbage collector
+// can wipe: they go with the garbage collector. The lock must not wipe a key while a seal runs on
+// another thread; if it ever does, that seal throws instead of giving a piece sealed under zeros
 class ContainerKey internal constructor(val containerUuid: String, bytes: ByteArray) {
     private val key = bytes
+
+    @Volatile
     private var wiped = false
 
     val isWiped: Boolean get() = wiped
 
-    // Every use checks it: a wiped key is 32 zeros, which AES would take as a key
+    // A wiped key is 32 zeros, which AES would take as a key. The flag is read before the bytes are
+    // used and again after: wipe() sets it before it zeroes them, so a second read that still finds
+    // it clear proves the bytes were whole when they were used
+    internal fun <T> withBytes(use: (ByteArray) -> T): T {
+        checkWhole()
+        val result = use(key)
+        checkWhole()
+        return result
+    }
+
+    // For the tests, which compare keys
     internal fun bytes(): ByteArray {
-        check(!wiped) { "the container key was wiped" }
+        checkWhole()
         return key
     }
 
+    private fun checkWhole() = check(!wiped) { "the container key was wiped" }
+
     fun wipe() {
-        key.fill(0)
         wiped = true
+        key.fill(0)
     }
 
     override fun toString() = "ContainerKey($containerUuid)"

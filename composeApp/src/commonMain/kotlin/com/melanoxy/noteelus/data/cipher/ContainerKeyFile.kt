@@ -148,7 +148,7 @@ internal class KeyFiles(private val suite: CipherSuite) {
         }
         // Read again only for its recovery wrap: the file opened a moment ago, so it is whole
         val file = (read(keyFile, key.containerUuid) as Read.Whole).file
-        val text = writeWithPassword(key.containerUuid, key.bytes(), newPassword, Base64.encode(file.recoveryWrap), nowMillis, iterations)
+        val text = key.withBytes { writeWithPassword(key.containerUuid, it, newPassword, Base64.encode(file.recoveryWrap), nowMillis, iterations) }
         return KeyFileChange.Changed(text, key)
     }
 

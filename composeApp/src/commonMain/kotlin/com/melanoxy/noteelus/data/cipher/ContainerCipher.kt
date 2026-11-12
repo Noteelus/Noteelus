@@ -14,20 +14,25 @@ class ContainerCipher internal constructor(private val suite: CipherSuite) {
 
     // ---- Pieces: a note's head and body, a folder's head ----
 
-    fun seal(key: ContainerKey, kind: PieceKind, itemUuid: String, plain: ByteArray): ByteArray =
-        sealPiece(suite, key.bytes(), pieceAssociatedData(key.containerUuid, kind.label, canonicalUuid(itemUuid)), plain)
+    fun seal(key: ContainerKey, kind: PieceKind, itemUuid: String, plain: ByteArray): ByteArray {
+        val associatedData = pieceAssociatedData(key.containerUuid, kind.label, canonicalUuid(itemUuid))
+        return key.withBytes { sealPiece(suite, it, associatedData, plain) }
+    }
 
-    fun open(key: ContainerKey, kind: PieceKind, itemUuid: String, sealed: ByteArray): PieceOpening =
-        openPiece(suite, key.bytes(), pieceAssociatedData(key.containerUuid, kind.label, canonicalUuid(itemUuid)), sealed)
+    // A key wiped while it opens throws, rather than calling the piece damaged
+    fun open(key: ContainerKey, kind: PieceKind, itemUuid: String, sealed: ByteArray): PieceOpening {
+        val associatedData = pieceAssociatedData(key.containerUuid, kind.label, canonicalUuid(itemUuid))
+        return key.withBytes { openPiece(suite, it, associatedData, sealed) }
+    }
 
     // ---- Files: an attachment, streamed chunk by chunk ----
 
     fun sealFile(key: ContainerKey, fileUuid: String, from: ByteSource, to: ByteSink) =
-        sealFileStream(suite, key.bytes(), fileBinding(key, fileUuid), from, to)
+        sealFileStream(suite, key, fileBinding(key, fileUuid), from, to)
 
     // On a refusal, what was written to the sink must be thrown away (FileOpening)
     fun openFile(key: ContainerKey, fileUuid: String, from: ByteSource, to: ByteSink): FileOpening =
-        openFileStream(suite, key.bytes(), fileBinding(key, fileUuid), from, to)
+        openFileStream(suite, key, fileBinding(key, fileUuid), from, to)
 
     // ---- The key file ----
 

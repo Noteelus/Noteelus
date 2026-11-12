@@ -126,6 +126,51 @@ class SealedPieceTest {
         assertFailsWith<IllegalStateException> { cipher.open(wiped, PieceKind.NoteBody, NOTE, sealed) }
     }
 
+    // The lock wiping a key while a seal runs on another thread, played in order: the key is zeroed
+    // in the middle of the primitive. Nothing comes out sealed under zeros, and an open throws rather
+    // than calling a whole piece damaged
+    @Test
+    fun aKeyWipedWhileInUseGivesNothing() {
+        fun wipingCipher(victim: ContainerKey) = ContainerCipher(
+            CipherSuite(
+                random = platform.random,
+                aesGcm = object : AesGcm {
+                    override fun seal(key: ByteArray, nonce: ByteArray, associatedData: ByteArray, input: ByteArray, inputOffset: Int, inputLength: Int, output: ByteArray, outputOffset: Int) {
+                        victim.wipe()
+                        platform.aesGcm.seal(key, nonce, associatedData, input, inputOffset, inputLength, output, outputOffset)
+                    }
+
+                    override fun open(key: ByteArray, nonce: ByteArray, associatedData: ByteArray, input: ByteArray, inputOffset: Int, inputLength: Int, output: ByteArray, outputOffset: Int): Boolean {
+                        victim.wipe()
+                        return platform.aesGcm.open(key, nonce, associatedData, input, inputOffset, inputLength, output, outputOffset)
+                    }
+                },
+                sha256 = object : Sha256 {
+                    override fun digest(data: ByteArray) = platform.sha256.digest(data)
+
+                    override fun hmac(key: ByteArray): Hmac {
+                        victim.wipe()
+                        return platform.sha256.hmac(key)
+                    }
+                },
+                normalizer = platform.normalizer,
+            ),
+        )
+
+        val sealing = containerKey()
+        assertFailsWith<IllegalStateException> { wipingCipher(sealing).seal(sealing, PieceKind.NoteBody, NOTE, text) }
+
+        val opening = containerKey()
+        val sealed = cipher.seal(opening, PieceKind.NoteBody, NOTE, text)
+        assertFailsWith<IllegalStateException> { wipingCipher(opening).open(opening, PieceKind.NoteBody, NOTE, sealed) }
+
+        // A file's key is derived before any byte is written: none is
+        val filing = containerKey()
+        val written = java.io.ByteArrayOutputStream()
+        assertFailsWith<IllegalStateException> { wipingCipher(filing).sealFile(filing, NOTE, java.io.ByteArrayInputStream(text)::read, written::write) }
+        assertEquals(0, written.size())
+    }
+
     @Test
     fun nothingPrintsAKeyOrAText() {
         val opened = cipher.open(key, PieceKind.NoteBody, NOTE, cipher.seal(key, PieceKind.NoteBody, NOTE, text))
