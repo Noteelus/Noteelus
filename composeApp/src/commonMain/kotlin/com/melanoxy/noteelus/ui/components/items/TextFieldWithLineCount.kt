@@ -163,6 +163,9 @@ fun TextFieldWithLineCount(
     }
 
     val (lineCount, setLineCount) = remember { mutableStateOf(0) }
+    // The screen line each line of the note starts on: a line wrapped over several screen lines has
+    // one number. An equal list keeps the one held, so that the numbers are not composed again
+    val (noteLineStarts, setNoteLineStarts) = remember { mutableStateOf(listOf(0)) }
     val (lineHeight, setLineHeight) = remember { mutableStateOf(0f) }
     val (currentLine, setCurrentLine) = remember { mutableStateOf(0) }
     val textLayoutResultState = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -193,7 +196,7 @@ fun TextFieldWithLineCount(
 
     val lineNumberMetrics = with(LocalDensity.current) {
         val textLayoutResult = textMeasurer.measure(
-            text = AnnotatedString((lineCount).toString()),
+            text = AnnotatedString((noteLineStarts.size).toString()),
             style = editorStyle
         )
 
@@ -337,7 +340,7 @@ fun TextFieldWithLineCount(
                 .padding(bottom = if (typewriterMode) with(LocalDensity.current) { (scrollState.viewportSize / 2).toDp() } else 0.dp)
         ) {
             // Line numbers
-            if (showLineNumbers) LineNumbers(lineCount, currentLine, lineNumberMetrics.height, totalLineSpacing, editorStyle)
+            if (showLineNumbers) LineNumbers(noteLineStarts, noteLineStartOf(noteLineStarts, currentLine), lineNumberMetrics.height, totalLineSpacing, editorStyle)
 
             val customTextSelectionColors = TextSelectionColors(
                 handleColor = MaterialTheme.colorScheme.primary,
@@ -419,6 +422,7 @@ fun TextFieldWithLineCount(
                             onTextLayout(result)
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)
+                                setNoteLineStarts(noteLineStartsOf(result))
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
                                 textLayoutResultState.value = result
                                 val cursorPosition = textFieldValue.selection.start
@@ -541,24 +545,44 @@ fun TextFieldWithLineCount(
 // The number of each line beside the text, the caret's line in its own colour. A function of its
 // own, so that a key that changes neither the count of lines nor the caret's line composes none of
 // them again: they were composed again for every line of the note at each key
+// A line of the note wrapped over several screen lines has one number, at its first screen line:
+// starts holds that screen line for each line of the note, current the caret's line's
 @Composable
-private fun LineNumbers(lineCount: Int, currentLine: Int, height: Dp, spacing: Dp, style: TextStyle) {
-    repeat(lineCount) { line ->
+private fun LineNumbers(starts: List<Int>, current: Int, height: Dp, spacing: Dp, style: TextStyle) {
+    starts.forEachIndexed { line, screenLine ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
-                .offset(y = spacing * line),
+                .offset(y = spacing * screenLine),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Text(
                 text = " ${line + 1}",
-                color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
+                color = if (screenLine == current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
                 style = style
             )
         }
     }
+}
+
+// The screen line each line of the note starts on, in order: the first, and each one after a line
+// end. The text laid out is the note's own, the editor showing it as it is
+internal fun noteLineStartsOf(layout: TextLayoutResult): List<Int> {
+    val text = layout.layoutInput.text.text
+    val starts = ArrayList<Int>()
+    for (line in 0 until layout.lineCount) {
+        val start = layout.getLineStart(line)
+        if (line == 0 || start > 0 && (text[start - 1] == '\n' || text[start - 1] == '\r')) starts += line
+    }
+    return starts
+}
+
+// The first screen line of the note's line that holds this screen line
+internal fun noteLineStartOf(starts: List<Int>, screenLine: Int): Int {
+    val at = starts.binarySearch(screenLine)
+    return if (at >= 0) starts[at] else starts.getOrElse(-at - 2) { 0 }
 }
 
 // The line files dragged over the editor would land at, while they are over it

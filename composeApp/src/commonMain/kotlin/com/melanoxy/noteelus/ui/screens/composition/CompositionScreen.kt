@@ -99,8 +99,8 @@ fun CompositionScreen(
     compositionUiState: CompositionUiState,
     // The split's pane scrolls with the editor beside it; the full screen pane has none
     scrollSync: ScrollSync? = null,
-    // A finger's pane: the phone's, or a test's that draws it
-    isTouch: Boolean = !platformIsDesktop(),
+    // A finger's pane: the phone's, or a test's that draws it (as a parameter or through LocalPaneIsTouch)
+    isTouch: Boolean = LocalPaneIsTouch.current ?: !platformIsDesktop(),
 ) {
 
     val scrollState = rememberKeptLazyListState("pane")
@@ -234,16 +234,17 @@ fun CompositionScreen(
         val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)
 
         val carets = remember { PaneCarets() }
-        // A click in a gap next to a picture: where empty lines of the note are there, the caret goes
-        // on the one under the gap (4.2); where there are none, a line is opened next to the picture
+        // A click or a tap in a gap between two blocks: where empty lines of the note are there, the
+        // caret goes on the one under the gap (4.2); where there are none, a line is opened there,
+        // as next to a picture. Typed text then never lands in the paragraph that had the caret
         paneBlocks.onGapClicked = gap@{ aboveKey, belowKey ->
             val above = shownItems.indexOfFirst { it.key == aboveKey }
             // A gap inside a section is in no list of the pane's own: no empty line of the note there
             if (above < 0 && aboveKey != null) return@gap compositionUiState.onGapClicked(aboveKey, belowKey)
+            // Under the last block the tap is below the note: the list opens its own line there
+            if (aboveKey != null && above == shownItems.lastIndex) return@gap
             val next = shownItems.getOrNull(above + 1)
-            val isNextToAPicture = shownItems.getOrNull(above)?.isAPicture == true ||
-                shownItems.drop(above + 1).firstOrNull { !it.isAnEmptyLine }?.isAPicture == true
-            val isOnAnEmptyLine = next != null && next.isAnEmptyLine && isNextToAPicture && carets.take(next.key, caret = 0)
+            val isOnAnEmptyLine = next != null && next.isAnEmptyLine && carets.take(next.key, caret = 0)
             if (!isOnAnEmptyLine) compositionUiState.onGapClicked(aboveKey, belowKey)
         }
         CompositionLocalProvider(
@@ -568,10 +569,6 @@ internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : Uri
 
 // Whether an item is an empty line of the note, which no handle moves
 internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
-
-// Whether an item is pictures or a video, which the caret goes before and after
-private val CompositionItem.isAPicture
-    get() = this is CompositionItem.Attachment && (uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video)
 
 // An empty line of the note: one line of the body text high, the gap the list puts under it taken
 // from its own height, so that each one adds exactly a line (4.2). What it holds, a field a line
