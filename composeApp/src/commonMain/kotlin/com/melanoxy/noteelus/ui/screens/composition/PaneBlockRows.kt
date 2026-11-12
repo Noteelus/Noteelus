@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -233,7 +234,7 @@ internal class PaneRows {
 internal val LocalPaneRows = staticCompositionLocalOf<PaneRows?> { null }
 
 // The width of the grip of the whole block, at the left of the margin; the rows' handles take the rest
-internal val GripWidth = 5.dp
+internal val GripWidth = 4.dp
 
 // The band in the menus' lit tone behind what a handle moves, a little larger than it
 internal fun DrawScope.drawPaneBand(extent: Rect, color: Color) {
@@ -289,11 +290,12 @@ private fun Modifier.inTheRow(rows: PaneRows, index: Int, left: Dp) = layout { m
 
 // The dots of a row's handle, level with its first line inside its area
 private fun Modifier.levelWithTheRow(rows: PaneRows, index: Int) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     val row = rows.rows.getOrNull(index)
     val center = if (row == null) placeable.height / 2f else row.lineCenter - rows.hitTopOf(index)
     val top = (center - placeable.height / 2f).roundToInt().coerceIn(0, (constraints.maxHeight - placeable.height).coerceAtLeast(0))
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place((constraints.maxWidth - placeable.width) / 2, top) }
+    // At the start of the area: its dots end as far from the text as a block handle's
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, top) }
 }
 
 // One handle: what is drawn in it lit while the pointer is on it or it is dragged, and, beside it,
@@ -314,6 +316,8 @@ internal fun PaneHandle(
         derivedStateOf { blocks.drag?.let { it.key == blockKey && it.piece == piece } == true }
     }
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // A handle that goes from the screen under the pointer, as its block fading out, tells no exit
+    DisposableEffect(blocks, lit) { onDispose { if (blocks.lit == lit) blocks.lit = null } }
 
     fun inList(position: Offset): Offset? {
         val list = blocks.listCoordinates?.takeIf { it.isAttached } ?: return null
@@ -376,7 +380,7 @@ internal fun PaneHandleDots(isLit: Boolean, modifier: Modifier = Modifier) {
     val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
     // Smaller than a block's, so that the handles of lines one under the other stay apart
     Box(
-        modifier = modifier.size(width = 11.dp, height = 16.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(background),
+        modifier = modifier.size(width = 10.dp, height = 16.dp).clip(RoundedCornerShape(CornerShapeMinSize)).background(background),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(width = 6.dp, height = 9.dp)) {
