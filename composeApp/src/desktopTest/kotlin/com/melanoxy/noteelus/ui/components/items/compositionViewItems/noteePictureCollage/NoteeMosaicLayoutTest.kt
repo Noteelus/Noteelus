@@ -147,4 +147,32 @@ class NoteeMosaicLayoutTest {
     fun noPictureNoTile() {
         assertEquals(NoteeMosaic(emptyList(), 0f), noteeMosaicOf(emptyList(), width, gap, narrow = false))
     }
+
+    // ---- FRAMING A PICTURE IN ITS TILE ----
+
+    // A 2:1 picture in a square tile shows its middle half; zoomed twice from the middle, its middle
+    // quarter; pushed against its right edge, its right part
+    @Test
+    fun theFramedPartKeepsTheTilesShapeAndStaysInThePicture() {
+        val cover = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTileWindowOf(2f, 1f, null)
+        assertEquals(com.melanoxy.noteelus.notee.NoteePictureCrop(0.25f, 0f, 0.5f, 1f), cover)
+        val zoomed = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(cover, cover, 2f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
+        assertEquals(com.melanoxy.noteelus.notee.NoteePictureCrop(0.375f, 0.25f, 0.25f, 0.5f), zoomed)
+        val pushed = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowPanned(zoomed, 5f, 5f)
+        assertEquals(com.melanoxy.noteelus.notee.NoteePictureCrop(0.75f, 0.5f, 0.25f, 0.5f), pushed)
+        // Never more than five times, never less than filling the tile
+        val most = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(cover, cover, 100f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f))
+        assertEquals(cover.width / 5, most.width, 0.0001f)
+        assertEquals(cover, com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeWindowZoomed(zoomed, cover, 0.01f, androidx.compose.ui.geometry.Offset(0.5f, 0.5f)).copy(left = 0.25f, top = 0f))
+        // A crop already written fills the tile from its middle, as the tile shows it
+        val cropped = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeTileWindowOf(2f, 2f, com.melanoxy.noteelus.notee.NoteePictureCrop(0f, 0f, 0.5f, 1f))
+        assertEquals(com.melanoxy.noteelus.notee.NoteePictureCrop(0f, 0.25f, 0.5f, 0.5f), cropped)
+    }
+
+    @Test
+    fun theFramedPartIsWrittenInTenthsOfAPercentNeverPast100() {
+        assertEquals("12.5,0,62.5,100", com.melanoxy.noteelus.notee.noteeTileCropValue(com.melanoxy.noteelus.notee.NoteePictureCrop(0.125f, 0f, 0.625f, 1f)))
+        assertEquals("33.3,0,66.7,100", com.melanoxy.noteelus.notee.noteeTileCropValue(com.melanoxy.noteelus.notee.NoteePictureCrop(0.33333f, 0f, 0.66667f, 1f)))
+        assertEquals("25,25,50,50", com.melanoxy.noteelus.notee.noteeTileCropValue(com.melanoxy.noteelus.notee.NoteePictureCrop(0.25f, 0.25f, 0.5f, 0.5f)))
+    }
 }

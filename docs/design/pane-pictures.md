@@ -58,6 +58,12 @@ The rules, in `NoteeMosaicLayout.kt`, a pure function (each picture's proportion
 |---|---|---|
 | ![](pictures/drag-inside.png) | ![](pictures/drag-out.png) | ![](pictures/drag-join.png) |
 
+**Framing a picture in its tile (« Cadrer »).** A double click on a tile of a mosaic, or « Cadrer » in its menu: the tile keeps its shape and is outlined in the accent, the other tiles step back, and the picture is zoomed (the wheel, a pinch, the slider of the bar, from filling the tile to five times that) and dragged inside it, never leaving a gap. The bar under the mosaic is the crop mode's card: Annuler, the zoom's slider, Réinitialiser, Valider. Valider (or Enter) writes the part that shows as that picture's `crop`, in tenths of a percent, one step of Annuler; nothing when it did not move, and the key taken out when it is what the tile shows without one. Annuler (or Esc) writes nothing; Réinitialiser takes the crop out. It is the crop mode working inside a tile of fixed shape; the mosaic does not change, since its layout does not count the crop. The pill of the three sizes now has the same card.
+
+| framing, light | framing, dark | the sizes |
+|---|---|---|
+| ![](pictures/framing-light.png) | ![](pictures/framing-dark.png) | ![](pictures/pill-light.png) ![](pictures/pill-dark.png) |
+
 ## In the note's text
 
 The spec (4.14) already reserves a `{…}` group right after a picture, read and ignored in v1. It now means something for pictures:

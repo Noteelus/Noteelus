@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.notee
 
+import kotlin.math.roundToInt
+
 // The writes of a gallery's pictures (docs/design/pane-pictures.md): one added beside another, one
 // taken out of it or deleted, one alone joining it. Each gives the whole note once changed, which
 // the pane writes as its one smallest edit, so one step of Annuler. Each picture's embed moves whole,
@@ -59,6 +61,18 @@ fun noteeGalleryWithJoined(note: String, picture: IntRange, spans: List<IntRange
     val out = embedRemovalOf(note, picture, alone = true) ?: return null
     rewrite.replace(out.start, out.end, out.text)
     return rewrite.text
+}
+
+// The value a framing writes for the part of a picture that shows in its tile, in tenths of a
+// percent, as 12.5,0,62.5,100: its edges are rounded, not its sides, so that it never reads past 100
+fun noteeTileCropValue(crop: NoteePictureCrop): String {
+    fun tenths(share: Float) = (share * 1000).roundToInt().coerceIn(0, 1000)
+    val left = tenths(crop.left).coerceAtMost(999)
+    val top = tenths(crop.top).coerceAtMost(999)
+    val right = tenths(crop.left + crop.width).coerceAtLeast(left + 1)
+    val bottom = tenths(crop.top + crop.height).coerceAtLeast(top + 1)
+    fun text(value: Int) = if (value % 10 == 0) "${value / 10}" else "${value / 10}.${value % 10}"
+    return listOf(left, top, right - left, bottom - top).joinToString(",", transform = ::text)
 }
 
 // The smallest edit that makes before into after: what lies between what they start and end with
