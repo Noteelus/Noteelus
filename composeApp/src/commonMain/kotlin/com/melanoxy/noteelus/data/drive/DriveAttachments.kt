@@ -92,8 +92,8 @@ internal class DriveAttachments(
         val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
         coroutineScope {
             for (name in others) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
-            // One upload at a time: each is read whole into memory, as when a file is added, and
-            // three large videos at once could run a phone out of it
+            // One upload at a time: each holds a piece of its file in memory, and a phone's
+            // upload is what its network can carry anyway
             val oneUpload = Semaphore(1)
             if (folderId != null) for (name in uploads) launch { oneUpload.withPermit { atOnce.withPermit { upload(name, folderId) } } }
         }
@@ -139,12 +139,13 @@ internal class DriveAttachments(
     // A file that cannot be read here, or that Drive refused, waits for the next pass
     private suspend fun upload(name: String, folderId: String) {
         try {
-            val bytes = storage.readFile(pathOf(name)) ?: return
+            val path = pathOf(name)
+            val size = storage.fileSize(path) ?: return
             drive.uploadFile(
                 name, folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
-                bytes, mimeTypeOf(name),
-            )
+                size, mimeTypeOf(name),
+            ) { offset, length -> storage.readPiece(path, offset, length) ?: error("the file went while it went up") }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {

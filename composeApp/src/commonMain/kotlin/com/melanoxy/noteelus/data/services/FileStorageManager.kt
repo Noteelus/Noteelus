@@ -22,6 +22,14 @@ interface FileStorageManager {
         return saveFileNamed(fileName, bytes)
     }
     suspend fun readFile(filePath: String): ByteArray?
+    // The size of a file, and length bytes of it from offset (fewer at its end), null when it is not
+    // there: what a file going up to Drive reads, a piece at a time. The platforms that override
+    // them never read the file whole
+    suspend fun fileSize(filePath: String): Long? = readFile(filePath)?.size?.toLong()
+    suspend fun readPiece(filePath: String, offset: Long, length: Int): ByteArray? = readFile(filePath)?.let { whole ->
+        val start = minOf(offset, whole.size.toLong()).toInt()
+        whole.copyOfRange(start, minOf(start.toLong() + length, whole.size.toLong()).toInt())
+    }
     suspend fun deleteFile(filePath: String): Boolean
     suspend fun fileExists(filePath: String): Boolean
     // Called while the app is crashing, see CrashNet

@@ -29,6 +29,7 @@ class SyncDevice(
     syncHeld: () -> Boolean = { false },
     val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     filesAfterNotes: Boolean = false,
+    pieceBytes: Int = UPLOAD_PIECE_BYTES,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
@@ -39,7 +40,7 @@ class SyncDevice(
     val dao = database.driveDao()
     val pauses = mutableListOf<Long>()
     val sync = DriveSyncService(
-        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit, isHeld = syncHeld,
+        auth, DriveClient(driveHttpClient(drive.engine()), auth, pause = { pauses += it }, pieceBytes = pieceBytes), dao, session, scope, afterAnEdit = afterAnEdit, isHeld = syncHeld,
         storage = storage, filesAfterNotes = filesAfterNotes,
     )
 
