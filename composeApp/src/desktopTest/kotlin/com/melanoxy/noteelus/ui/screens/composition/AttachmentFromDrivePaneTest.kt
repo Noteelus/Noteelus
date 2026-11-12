@@ -69,4 +69,22 @@ class AttachmentFromDrivePaneTest {
         drive.attachments.value = emptyMap()
         waitFor("the pane shows the picture") { attachment?.uiState?.kind == NoteeAttachmentKind.Gallery }
     }
+
+    // Files coming and going read the note again while the owner types: nothing typed is lost
+    @Test
+    fun typingWhileFilesComeLosesNothing() = runBlocking {
+        val note = "![Le tram](p.png)"
+        val (folder, notes) = app.folder("Folder", "Note" to note)
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitForEditorText(note)
+        var text = note
+        for (i in 0 until 30) {
+            text += "$i"
+            app.type(text)
+            drive.attachments.value = if (i % 2 == 0) mapOf("p.png" to AttachmentTransfer.Coming, "q$i.png" to AttachmentTransfer.Failed) else emptyMap()
+            delay(5)
+        }
+        app.waitForEditorText(text)
+        app.waitForDatabaseText(notes[0].id, text)
+    }
 }

@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 // The files of the notes, between two devices through one fake Drive
 class AttachmentSyncTest {
@@ -55,6 +56,7 @@ class AttachmentSyncTest {
         assertEquals(emptyMap(), b.sync.attachments.value)
         // The folder of the files is not a folder of notes
         assertEquals(listOf("Photos"), b.folders().map { it.name })
+        assertEquals(a.containers().map { it.name }, b.containers().map { it.name })
     }
 
     @Test
@@ -86,6 +88,40 @@ class AttachmentSyncTest {
 
         assertEquals(1, uploadsOf(picture))
         assertTrue(drive.requests.none { it.startsWith("DELETE") && drive.attachmentFiles().any { file -> it.endsWith(file.id) } })
+        // Neither the file nor its folder went to Drive's trash either
+        val file = drive.attachmentFiles().single()
+        assertTrue(!drive.isTrashed(file) && file.parents.none { drive.files[it] == null }, "the file and its folder are still on Drive")
+    }
+
+    // While the lock waits for the account that resets its password, no file goes anywhere: another
+    // account signed in at the lock screen must not get them
+    @Test
+    fun whileTheLockHoldsSyncNoFileIsSent() = runBlocking {
+        var held = false
+        val locked = SyncDevice(drive, syncHeld = { held }).also { devices += it }
+        locked.file(picture, pictureBytes)
+        locked.note(locked.folder("Photos"), "Voyage", "![Le tram]($picture)")
+        locked.synced()
+        held = true
+        drive.requests.clear()
+        locked.sync.syncFilesNow()
+        assertEquals(emptyList(), drive.requests)
+        assertTrue(drive.attachmentFiles().isEmpty())
+    }
+
+    // Two devices that sent one file at the same moment: both take the oldest copy, as for a note
+    @Test
+    fun twoCopiesOfOneFileOnDriveTheOldestIsTaken() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        val first = drive.attachmentFiles().single()
+        drive.files["late"] = FakeDrive.File(
+            id = "late", name = picture, isFolder = false, parents = first.parents.toMutableList(),
+            bytes = byteArrayOf(9, 9), modifiedTime = first.modifiedTime + 1.seconds, createdTime = first.createdTime + 1.seconds,
+            appProperties = first.appProperties.toMutableMap(),
+        )
+        b.syncedWithFiles()
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
     }
 
     @Test
