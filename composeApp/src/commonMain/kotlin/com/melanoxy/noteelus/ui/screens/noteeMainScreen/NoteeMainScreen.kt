@@ -34,10 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -50,6 +48,7 @@ import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
+import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.LeftRightSide
 import com.melanoxy.noteelus.ui.components.items.twoPaneLayout.TwoPaneLayout
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBar
@@ -177,12 +176,17 @@ fun NoteeMainScreen(
     val scrollSync = rememberScrollSync(isOn = (userPreferences?.scrollSync ?: true) && !isFullScreen)
     ScrollSyncEffect(scrollSync)
 
-    // Full screen is the rendered pane alone, until its button or Esc on the desktop. The notes stay
-    // under it as they are, out of sight: the editor comes back scrolled where the user left it. A
-    // note out of sight takes no key, so the focus leaves it
+    // Full screen (the mode Rendu) is the rendered pane alone, until its buttons or Esc on the
+    // desktop. Nothing of the split is composed under it, so the app does less: the editor comes
+    // back scrolled where the user left it, as from the lock. A note out of sight takes no key, so
+    // the focus leaves it
+    LocalKeptScroll.current.isShowingThePaneAlone = isFullScreen
     val focusManager = LocalFocusManager.current
     LaunchedEffect(isFullScreen) {
-        if (isFullScreen) focusManager.clearFocus()
+        if (isFullScreen) {
+            focusManager.clearFocus()
+            scrollSync.forgetTheHand()
+        }
     }
 
     // The save dialog of Télécharger needs it on Android, whichever pane is shown
@@ -243,16 +247,6 @@ fun NoteeMainScreen(
             onPasteFiles = editorViewModel.editorUiState.onPasteFiles,
         )
     }
-    // Full screen keeps the split measured but out of sight: its editor and pane take no files then,
-    // or a drop on the full screen pane could land in the one under it
-    val splitPaneUiState = remember(compositionUiState) {
-        compositionUiState.copy(acceptsFiles = { !paneUiState.isFullScreenStateFlow.value && compositionUiState.acceptsFiles() })
-    }
-    val editorUiState = remember(editorViewModel) {
-        editorViewModel.editorUiState.let { editor ->
-            editor.copy(acceptsFiles = { !paneUiState.isFullScreenStateFlow.value && editor.acceptsFiles() })
-        }
-    }
     LaunchedEffect(editorFocusRequests) {
         if (editorFocusRequests == 0) return@LaunchedEffect
         repeat(20) {
@@ -268,7 +262,7 @@ fun NoteeMainScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
 
-        TwoPaneLayout(modifier = Modifier.fillMaxSize().hiddenWhile(isFullScreen),
+        if (!isFullScreen) TwoPaneLayout(modifier = Modifier.fillMaxSize(),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
             actionBarUiState = actionBarUiState.copy(
                 explorerContent = {
@@ -293,7 +287,7 @@ fun NoteeMainScreen(
                     )
                 ) {
                     EditorScreen(
-                        editorUiState = editorUiState,
+                        editorUiState = editorViewModel.editorUiState,
                         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
                         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
                         focusRequester = editorFocusRequester,
@@ -313,7 +307,7 @@ fun NoteeMainScreen(
                     )
                 ) {
                     CompositionScreen(
-                        compositionUiState = splitPaneUiState,
+                        compositionUiState = compositionUiState,
                         scrollSync = scrollSync,
                     )
                 }
@@ -360,15 +354,6 @@ fun NoteeMainScreen(
     }
 
 }
-
-// Measured as when it is shown, so that nothing in it changes, but neither placed, so neither drawn
-// nor clicked, nor read out
-private fun Modifier.hiddenWhile(isHidden: Boolean): Modifier =
-    then(if (isHidden) Modifier.clearAndSetSemantics {} else Modifier)
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            layout(placeable.width, placeable.height) { if (!isHidden) placeable.place(0, 0) }
-        }
 
 @Composable
 fun ExplorerContent(
