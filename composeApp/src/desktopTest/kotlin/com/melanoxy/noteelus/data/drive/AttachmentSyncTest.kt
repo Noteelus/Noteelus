@@ -532,6 +532,22 @@ class AttachmentSyncTest {
         assertContentEquals(videoBytes, drive.attachmentFiles().single().bytes)
     }
 
+    // A file that changed while it went up is not sent half old, half new: the upload stops at the
+    // piece that no longer fits, and the next pass sends the file as it now is
+    @Test
+    fun aFileThatChangesWhileItGoesUpIsNotSentMixed() = runBlocking {
+        val phone = aVideoInPieces()
+        val shorter = ByteArray(piece + 10) { 5 }
+        var puts = 0
+        drive.beforeAnswer = { method, _ -> if (method == "PUT" && ++puts == 1) phone.file(video, shorter) }
+        phone.sync.syncFilesNow()
+        assertEquals(1, puts, "nothing sent after the file changed")
+        assertTrue(drive.attachmentFiles().isEmpty())
+        drive.beforeAnswer = null
+        phone.sync.syncFilesNow()
+        assertContentEquals(shorter, drive.attachmentFiles().single().bytes)
+    }
+
     @Test
     fun anEmptyFileGoesUpToo() = runBlocking {
         val empty = "0f5c7a52-2a43-4f6b-9a40-3d1f0c6e2b11.txt"
