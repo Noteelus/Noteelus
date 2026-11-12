@@ -104,6 +104,8 @@ cp composeApp/icons/noteelus.ico "$image/Noteelus.ico"
     printf 'java-options=-Dcompose.application.resources.dir=$APPDIR\\resources\r\n'
     printf 'java-options=-Dcompose.application.configure.swing.globals=true\r\n'
     printf 'java-options=-Dskiko.library.path=$APPDIR\r\n'
+    # As the Mac's (composeApp/build.gradle.kts): Skiko's System.gc() every 30 s, concurrent
+    printf 'java-options=-XX:+ExplicitGCInvokesConcurrent\r\n'
 } > "$image/app/Noteelus.cfg"
 
 mkdir -p "$(dirname "$out")"
