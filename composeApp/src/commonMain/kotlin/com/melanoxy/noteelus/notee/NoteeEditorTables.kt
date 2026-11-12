@@ -252,17 +252,19 @@ private fun Char.isNoteeDash() = this == '-' || this == '—' || this == '–'
 // line's dashes are stretched to the column's width, its colons and spaces kept. A row that cannot
 // be lined up (no | at its end, more cells than the header, a tab, a character of unknown width or
 // of a right-to-left script) is shown as it is, and the others around it are lined up
-fun noteeAlignedTableOf(table: String): NoteeAlignedTable? {
+// widthOf, when given, tells how many columns a character takes in the editor's own font, as drawn:
+// see noteeDisplayWidth
+fun noteeAlignedTableOf(table: String, widthOf: NoteeCharacterWidth? = null): NoteeAlignedTable? {
     // A \r alone ends a line for the parser, maybe not on the screen
     for (index in table.indices) if (table[index] == '\r' && table.getOrNull(index + 1) != '\n') return null
     val lines = EditorLines(table)
     if (lines.count < 2) return null
-    val header = alignedLineOf(table, lines.start(0), lines.end(0), isDelimiter = false) ?: return null
-    val delimiter = alignedLineOf(table, lines.start(1), lines.end(1), isDelimiter = true) ?: return null
+    val header = alignedLineOf(table, lines.start(0), lines.end(0), isDelimiter = false, widthOf) ?: return null
+    val delimiter = alignedLineOf(table, lines.start(1), lines.end(1), isDelimiter = true, widthOf) ?: return null
     val columns = header.cells.size
     if (delimiter.cells.size != columns) return null
     val rows = (2 until lines.count).map { line ->
-        alignedLineOf(table, lines.start(line), lines.end(line), isDelimiter = false)?.takeIf { it.cells.size <= columns }
+        alignedLineOf(table, lines.start(line), lines.end(line), isDelimiter = false, widthOf)?.takeIf { it.cells.size <= columns }
     }
     val aligned = listOf(header, delimiter) + rows.filterNotNull()
 
@@ -345,7 +347,7 @@ private class AlignedCell(
 
 // The cells of the line from start to end in the table, when it can be lined up: a | at its start
 // and one at its end, spaces after it allowed, and characters whose width is known
-private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Boolean): AlignedLine? {
+private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Boolean, widthOf: NoteeCharacterWidth?): AlignedLine? {
     if (start >= end || table[start] != '|') return null
     val line = table.substring(start, end)
     val cuts = noteeTableLineCells(line)
@@ -359,7 +361,7 @@ private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Bool
         val from = start + cellStart
         val to = start + cellEnd
         if (isDelimiter) {
-            val width = noteeDisplayWidth(table, from, to) ?: return null
+            val width = noteeDisplayWidth(table, from, to, widthOf) ?: return null
             AlignedCell(table, from, to, from, to, width, isDelimiter = true)
         } else {
             val hasLeftAir = from < to && table[from].isAirSpace()
@@ -368,7 +370,7 @@ private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Bool
             val coreEnd = if (hasRightAir) to - 1 else to
             // An air that is a tab has no width to count on
             if (from < to && (table[from] == '\t' || table[to - 1] == '\t')) return null
-            val width = noteeDisplayWidth(table, coreStart, coreEnd) ?: return null
+            val width = noteeDisplayWidth(table, coreStart, coreEnd, widthOf) ?: return null
             AlignedCell(table, from, to, coreStart, coreEnd, width, isDelimiter = false)
         }
     }
@@ -384,8 +386,15 @@ private fun Char.isAirSpace() = this == ' ' || this == '\u00A0'
 // most emoji) two, a combining mark, a joiner or a variation selector none, an emoji sequence or a
 // flag as one emoji. Null when a character's width cannot be told: a tab, a control character, a
 // right-to-left script, a script whose letters join into shapes of their own, or the narrow
-// no-break space, which the editor's font draws half a column wide
-fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length): Int? {
+// no-break space, which the editor's font draws half a column wide.
+//
+// Those are the widths a monospaced font should give. The editor's font has no glyph for most of the
+// wide characters and the emoji, and the system draws them with another font, which on a Mac draws a
+// CJK character or an emoji about 1.7 columns wide: no spaces can line that up. Given widthOf, which
+// measures a character in the editor's own font, each character beyond ASCII takes the columns it is
+// drawn over, and one drawn over a part of a column, an emoji's sequence or a flag has no width
+// that can be told
+fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length, widthOf: NoteeCharacterWidth? = null): Int? {
     var width = 0
     var index = start
     var isAfterEmoji = false // the last character drawn was an emoji, which a joiner or a tone joins
@@ -405,6 +414,7 @@ fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length): Int
         }
         if (code == 0x200D) {
             isJoining = isAfterEmoji
+            if (widthOf != null && isAfterEmoji) return null
             continue
         }
         if (isJoining && isEmojiCode(code)) {
@@ -417,6 +427,16 @@ fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length): Int
         when {
             code < 0x20 || code in 0x7F..0x9F || code == 0x202F -> return null
             isRightToLeft(code) || isComplexScript(code) -> return null
+            // Measured in the editor's font: an emoji's form, its skin tone or a flag cannot be
+            widthOf != null && code >= 0x80 && (code in 0xFE00..0xFE0F || code in 0x1F3FB..0x1F3FF || code in 0x1F1E6..0x1F1FF) -> return null
+            widthOf != null && code >= 0x80 && !isZeroWidth(code) -> {
+                val wide = widthOf.columnsOf(code) ?: return null
+                width += wide
+                lastWidth = wide
+                lastCode = code
+                isAfterEmoji = isEmojiCode(code)
+                isFlagOpen = false
+            }
             code in 0x1F3FB..0x1F3FF && isAfterEmoji -> {} // a skin tone, on the emoji before it
             code in 0xFE00..0xFE0F -> {
                 // An emoji's form: a symbol drawn one column wide becomes an emoji of two
@@ -503,13 +523,19 @@ private fun isWide(code: Int): Boolean = when {
     else -> false
 }
 
+// How many columns of the editor's font a character beyond ASCII is drawn over, null when it is
+// drawn over a part of one
+fun interface NoteeCharacterWidth {
+    fun columnsOf(code: Int): Int?
+}
+
 // ---- THE TABLES OF THE NOTE THE EDITOR HOLDS ----
 
 // The note as the editor shows it, its tables lined up: each table is lined up once for its own
 // lines, so a key typed outside the tables reads the note's lines and nothing more, and a key in a
 // table lines up that table alone. Null when nothing is padded. maxColumns is the editor's width:
 // a table wider than that once lined up is shown as it is. Used on the main thread only
-class NoteeTableAligner {
+class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
     private var tables = HashMap<String, NoteeAlignedTable?>()
     private var lastText: String? = null
     private var lastColumns = -1
@@ -528,7 +554,7 @@ class NoteeTableAligner {
             val aligned = when {
                 lines in known -> known[lines]
                 lines in tables -> tables[lines]
-                else -> noteeAlignedTableOf(lines).also { linedUp++ }
+                else -> noteeAlignedTableOf(lines, widthOf).also { linedUp++ }
             }
             known[lines] = aligned
             if (aligned != null && aligned.width <= maxColumns) {

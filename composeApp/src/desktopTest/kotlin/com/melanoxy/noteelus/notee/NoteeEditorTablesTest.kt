@@ -263,6 +263,25 @@ class NoteeEditorTablesTest {
         assertLinedUp(shown.text.lines())
     }
 
+    // The widths measured in the editor's font: a character drawn over a part of a column, an emoji's
+    // sequence or a flag makes its row show as typed; a symbol drawn one column wide counts one
+    @Test
+    fun widthsMeasuredInTheEditorsFontDecideWhichRowsLineUp() {
+        val measured = NoteeCharacterWidth { code -> if (code in 0x4E00..0x9FFF || code == 0x1F44D) null else 1 }
+        assertNull(noteeDisplayWidth("漢字", widthOf = measured))
+        assertNull(noteeDisplayWidth("👍", widthOf = measured))
+        assertNull(noteeDisplayWidth("❤\uFE0F", widthOf = measured))
+        assertNull(noteeDisplayWidth("🇫🇷", widthOf = measured))
+        assertNull(noteeDisplayWidth("👍🏽", widthOf = measured))
+        assertEquals(1, noteeDisplayWidth("⚡", widthOf = measured))
+        assertEquals(3, noteeDisplayWidth("e\u0301té", widthOf = measured))
+        val note = "| a | b |\n|---|---|\n| 漢字 | x |\n| ⚡ é | y |\n| long | z |"
+        assertEquals(
+            "| a    | b |\n|------|---|\n| 漢字 | x |\n| ⚡ é  | y |\n| long | z |",
+            NoteeTableAligner(measured).shownOf(note, 200)!!.text,
+        )
+    }
+
     @Test
     fun aTableWiderThanTheEditorOnceLinedUpShowsAsItIs() {
         // 36 columns once lined up

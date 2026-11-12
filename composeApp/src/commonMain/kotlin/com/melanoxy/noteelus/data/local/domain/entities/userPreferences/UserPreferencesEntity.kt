@@ -33,7 +33,11 @@ data class UserPreferencesEntity (
     // default, which would change the schema; a stored row keeps the value it had
     val isEditorStartInMinimalistMode: Boolean = true,
     val isEditorShowLineNumber: Boolean = true,
-    val grantRecordingPermissionTimeAsked: Int = 0,
+    // The raw editor shows its tables as they are typed, their columns not lined up: off by default.
+    // Kept in the column of a setting the app never used, 0 in every row, so that the schema stays
+    // that of version 7 and no device starts empty for it
+    @ColumnInfo(name = "grantRecordingPermissionTimeAsked")
+    val editorTablesAsTyped: Boolean = false,
     val platform: Platform? = null,
     val appVersionName:String? = null,
     val appVersionCode: Int = 0,
@@ -67,8 +71,6 @@ data class UserPreferencesEntity (
     val typewriterMode: Boolean = false,
     @ColumnInfo(defaultValue = "1")
     val scrollSync: Boolean = true, // the editor and the pane scroll together
-    @ColumnInfo(defaultValue = "1")
-    val alignEditorTables: Boolean = true, // the raw editor lines up its tables' columns, on the screen only
     @ColumnInfo(defaultValue = "0")
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null, // where the user chose, as the platform names it
@@ -77,4 +79,7 @@ data class UserPreferencesEntity (
     val explorerFavouritesOnly: Boolean = false,
     @ColumnInfo(defaultValue = "")
     val explorerOpenFolderIds: String = "", // the ids of the open folders, then « c » and the id of each open container, comma separated
-)
+) {
+    // The raw editor lines up its tables' columns, on the screen only
+    val alignEditorTables: Boolean get() = !editorTablesAsTyped
+}
