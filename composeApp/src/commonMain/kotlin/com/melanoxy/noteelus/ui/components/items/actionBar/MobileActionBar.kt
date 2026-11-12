@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.utils.RoundedCutoutShape
+import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
@@ -44,7 +45,8 @@ fun MobileActionBar(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCutoutShape())
-                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                // Its own colour: the pane's header colour was dark on the dark bar in a dark theme
+                .background(Notee.colors.inverseBarGrip)
         )
 
 
@@ -82,14 +84,14 @@ fun MobileActionBar(
                 ActionbarIconPack.Menu2,
                 contentDescription = "tt",
                 modifier = Modifier.size(ActionBarSize).offset(x = 2.dp, y = 2.dp),
-                tint = MaterialTheme.colorScheme.background.copy(alpha = 0.1f)
+                tint = Notee.colors.inverseBarGripContent.copy(alpha = 0.1f)
             )
 
             Icon(
                 ActionbarIconPack.Menu2,
                 contentDescription = "tt",
                 modifier = Modifier.size(ActionBarSize),
-                tint = MaterialTheme.colorScheme.background//if (isHovered || isExpanded) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
+                tint = Notee.colors.inverseBarGripContent,
             )
 
         }

@@ -203,4 +203,19 @@ class BarPicturesTest {
 
     @Test
     fun sectionAtAPhonesWidth() = shoot("details-03-phone", 400, 420) { Section(isOpenAtFirst = true) }
+
+    // The phone's bottom bar: its long part and its menu sign must stand out of the bar in both themes
+    @Test
+    fun thePhonesBottomBar() = shoot("bar-05-phone-bottom-bar", 400, 50) {
+        com.melanoxy.noteelus.ui.components.items.actionBar.MobileActionBar(
+            modifier = Modifier.fillMaxSize(),
+            actionBarUiState = com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState(
+                actionStateItems = emptyList(),
+                explorerToolItem = emptyList(),
+                onActionClick = {},
+                explorerEventSharedFlow = kotlinx.coroutines.flow.MutableSharedFlow(),
+                explorerTreeStateFlow = MutableStateFlow(com.melanoxy.noteelus.data.local.domain.model.NotesTree()),
+            ),
+        )
+    }
 }
