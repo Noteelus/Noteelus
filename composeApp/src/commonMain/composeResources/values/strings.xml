@@ -282,6 +282,9 @@
     <string name="composition_api_no_answer">no answer</string>
     <string name="composition_api_http_error">the api answered with the error %1$s</string>
     <string name="composition_api_answered">answer received</string>
+    <string name="time_just_now">just now</string>
+    <string name="time_minutes_ago">%1$d min ago</string>
+    <string name="time_hours_ago">%1$d h ago</string>
     <string name="composition_api_refresh">ask again</string>
     <string name="composition_api_enter_key">enter the key</string>
     <string name="composition_keys_title">Keys of this device</string>
