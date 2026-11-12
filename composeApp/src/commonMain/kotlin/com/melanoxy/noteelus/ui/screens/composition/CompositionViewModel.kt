@@ -853,9 +853,11 @@ class CompositionViewModel(
         if (starts != null) {
             endParagraph = EndParagraph(bufferId, isTooNew, shown, colors)
         }
-        // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was
+        // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was.
+        // So does one whose lines are no longer anywhere and whose place is an empty line again, as
+        // after Annuler of what was typed on an empty line: the caret stays on it
         val emptiedAt = pinnedText?.takeIf { pin ->
-            pin.text.isEmpty() && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
+            (pin.text.isEmpty() || pinnedAt == null) && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
         }?.start
         var isEmptiedShown = false
         // The text above the empty line being built that Backspace on it sends the caret to, if any
@@ -1152,7 +1154,8 @@ class CompositionViewModel(
                 if (block is NoteeBlock.Blank) {
                     emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
                 } else {
-                    itemsOfBlock(block, group).also { items -> previousFocus = items.lastOrNull()?.let(::caretKeyOf) }
+                    // A table, a picture or a section holds no caret: Backspace under it goes on to the text above
+                    itemsOfBlock(block, group).also { items -> items.lastOrNull()?.let(::caretKeyOf)?.let { previousFocus = it } }
                 }
             }
         }
