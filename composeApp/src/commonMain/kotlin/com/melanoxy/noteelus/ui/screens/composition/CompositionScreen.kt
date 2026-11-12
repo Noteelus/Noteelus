@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.runtime.rememberUpdatedState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -184,7 +185,6 @@ fun CompositionScreen(
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
-        paneBlocks.onGapClicked = compositionUiState.onGapClicked
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()
         PaneBlocksAutoScroll(paneBlocks, scrollState)
@@ -219,6 +219,16 @@ fun CompositionScreen(
         val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)
 
         val carets = remember { PaneCarets() }
+        // A click in a gap next to a picture: where empty lines of the note are there, the caret goes
+        // on the one under the gap (4.2); where there are none, a line is opened next to the picture
+        paneBlocks.onGapClicked = { aboveKey, belowKey ->
+            val above = shownItems.indexOfFirst { it.key == aboveKey }
+            val next = shownItems.getOrNull(above + 1)
+            val isNextToAPicture = shownItems.getOrNull(above)?.isAPicture == true ||
+                shownItems.drop(above + 1).firstOrNull { !it.isAnEmptyLine }?.isAPicture == true
+            val isOnAnEmptyLine = next != null && next.isAnEmptyLine && isNextToAPicture && carets.take(next.key, caret = 0)
+            if (!isOnAnEmptyLine) compositionUiState.onGapClicked(aboveKey, belowKey)
+        }
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
             LocalPaneCarets provides carets,
@@ -258,7 +268,7 @@ fun CompositionScreen(
                         // A tap above the first block: over a picture, a line before it
                         val first = layout.visibleItemsInfo.firstOrNull()
                         val isAbove = !isBelow && first != null && first.index == 0 && down.position.y < topPadding + first.offset
-                        if (isAbove && !up.isConsumed) compositionUiState.onGapClicked(null, firstItemKey)
+                        if (isAbove && !up.isConsumed) paneBlocks.onGapClicked(null, firstItemKey)
                     }
                 },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),
@@ -355,6 +365,7 @@ private fun NoteeCompositionItemContent(
             val modifier = if (item.isEmptyLine) Modifier.asAnEmptyLine(style.lineHeight) else Modifier
             if (item.editing != null) NoteeShownTextField(
                 text = item.text, style = style, editing = item.editing, modifier = modifier, startsFocused = item.isNew,
+                caretKey = item.key.takeIf { item.isEmptyLine },
                 isItemMenuOpen = menus?.openMenu?.key == item.key,
                 closeItemMenu = { menus?.close() },
             ) else if (item.text.isNotEmpty()) NoteeInlineText(
@@ -537,6 +548,10 @@ internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : Uri
 
 // Whether an item is an empty line of the note, which no handle moves
 internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
+
+// Whether an item is pictures or a video, which the caret goes before and after
+private val CompositionItem.isAPicture
+    get() = this is CompositionItem.Attachment && (uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video)
 
 // An empty line of the note: one line of the body text high, the gap the list puts under it taken
 // from its own height, so that each one adds exactly a line (4.2). What it holds, a field a line

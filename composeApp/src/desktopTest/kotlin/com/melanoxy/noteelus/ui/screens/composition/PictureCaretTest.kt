@@ -17,6 +17,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertNull
+import androidx.compose.ui.unit.Density
+import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.toolbar_table
 
@@ -155,6 +158,82 @@ class PictureCaretTest {
         app.waitUntil("the line went") { scene.renderFrame(); app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value == null }
         app.settle()
         assertEquals(note, app.editorText)
+    }
+
+    // ---- WITH EMPTY LINES AROUND THE PICTURE (4.2) ----
+
+    // Where the picture has empty lines next to it, the caret goes on them, and no line is opened:
+    // the lines before and after a picture are those the note has, and only where it has none is one
+    // opened
+
+    private val line = with(Density(1f)) { (DefaultTextSize * 1.2).toPx() }
+    private val field get() = scene.focusedFieldText
+    private val placed get() = app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value
+
+    private suspend fun onTheEmptyLine() {
+        app.waitUntil("an empty line has the caret, the focus shows '$field'") { scene.renderFrame(); field == "" }
+        repeat(3) { scene.renderFrame(); app.settle() }
+        assertNull(placed, "no line is opened")
+    }
+
+    // An empty line under the picture: Down from the paragraph over it goes onto that line
+    @Test
+    fun downFromAboveAPictureGoesOnTheEmptyLineUnderIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png){w=30%}\n\n\nAprès"
+        openNote(note)
+        val avant = boundsOfText("Avant")
+        scene.clickAt(avant.right - 2f, avant.center.y)
+        app.waitUntil("« Avant » has the caret at its end") { scene.renderFrame(); field == "Avant" && scene.focusedFieldSelection?.start == 5 }
+        app.settle()
+        scene.renderFrame()
+        scene.pressKey(Key.DirectionDown)
+        onTheEmptyLine()
+        scene.typeText("X")
+        app.waitForEditorText("Avant\n\n![a](q.png){w=30%}\n\nX\n\nAprès")
+        undo(note)
+    }
+
+    // An empty line over the picture: Up from the paragraph under it goes onto that line
+    @Test
+    fun upFromUnderAPictureGoesOnTheEmptyLineOverIt() = runBlocking {
+        val note = "Avant\n\n\n![a](q.png){w=30%}\n\nAprès"
+        openNote(note)
+        val apres = boundsOfText("Après")
+        scene.clickAt(apres.left + 1f, apres.center.y)
+        app.waitUntil("« Après » has the caret at its start") { scene.renderFrame(); field == "Après" && scene.focusedFieldSelection?.start == 0 }
+        app.settle()
+        scene.renderFrame()
+        scene.pressKey(Key.DirectionUp)
+        onTheEmptyLine()
+        scene.typeText("X")
+        app.waitForEditorText("Avant\n\nX\n\n![a](q.png){w=30%}\n\nAprès")
+        undo(note)
+    }
+
+    // On the empty line over a picture with none under it, Down opens a line past the picture
+    @Test
+    fun downFromTheEmptyLineOverAPictureOpensALineAfterIt() = runBlocking {
+        val note = "Avant\n\n\n![a](q.png){w=30%}\n\nAprès"
+        openNote(note)
+        scene.clickAt(400f, boundsOfText("Avant").bottom + 8f + (line - 8f) / 2f)
+        onTheEmptyLine()
+        scene.pressKey(Key.DirectionDown)
+        typeInTheNewLine("X")
+        app.waitForEditorText("Avant\n\n\n![a](q.png){w=30%}\n\nX\n\nAprès")
+        undo(note)
+    }
+
+    // A click in the gap under a picture with an empty line under it puts the caret on that line
+    @Test
+    fun aClickInTheGapUnderAPictureGoesOnTheEmptyLineUnderIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png){w=30%}\n\n\nAprès"
+        openNote(note)
+        // The picture is 115 high, 8 points under « Avant »: the upper half of the gap under it
+        scene.clickAt(400f, boundsOfText("Avant").bottom + 8f + 115f + 2f)
+        onTheEmptyLine()
+        scene.typeText("X")
+        app.waitForEditorText("Avant\n\n![a](q.png){w=30%}\n\nX\n\nAprès")
+        undo(note)
     }
 
     // ---- ANOTHER ELEMENT ----
