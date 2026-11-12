@@ -146,8 +146,11 @@ internal class AttachmentActions(
         ticker?.cancel()
         ticker = scope.launch {
             while (true) {
-                playbackFlow.value = NoteePlayback(path, playing.isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video)
-                if (!playing.isPlaying) break
+                // Read once: a sound that ends between two reads would stop the ticker with its
+                // chip still shown playing
+                val isPlaying = playing.isPlaying
+                playbackFlow.value = NoteePlayback(path, isPlaying, playing.positionMillis, playing.durationMillis, playing as? Video)
+                if (!isPlaying) break
                 delay(PLAYBACK_TICK_MILLIS)
             }
         }
