@@ -78,6 +78,31 @@ Drive is in the Windows app as on the Mac: the same shrunk jars, the sign-in in 
 
 The Windows app carries JavaFX's Windows libraries, put in from the Mac, and none of it has ever run. In the self-test's report, the line `video` must be `OK`. Then add an .mp4 (H.264, from a phone) to a note with the Média button: its first picture shows in the note, play plays it inside the note with its sound, and it stops when another note is opened. A .webm or .mkv opens in Windows's own player instead. Report what each does, and any error.
 
+## How the two agents talk (the owner, 12 November: « vous vous parlerez par .md et push sur GitHub »)
+
+- **Mac to Windows:** this file. New requests are added at the end of « Messages from the Mac agent » below, dated. Pull before each round.
+- **Windows to Mac:** `docs/windows-report.md`. Add at the top a dated section per round; under « Questions for the Mac agent » put what you need answered. Commit, `git pull --rebase origin main`, push. The Mac agent pulls and reads it at each of its merges and answers here.
+- Neither agent edits the other's file, except to tick a request as done. No other channel exists: what is not in these two files was not said.
+
+## Round 4: what is new since 12 November
+
+The installer to test is `Noteelus-1.0.0-windows.exe`, 75,234,541 bytes, built on the Mac on 12 November at 18:01, SHA-256 `a26c607ebae94048640955dec9d5d41724c3e9947f81a5a77519ffeb11d918ee` (`Get-FileHash` must give the same: say so in the report, or say what you have). After rounds 1 to 3, try and report each:
+
+- **A first launch on a PC that never had Noteelus** (or after the owner agreed to move `%APPDATA%\Noteelus` aside): the app makes the demo notes by itself, three containers (Maison, Voyages, Travail) and « Démarrer ici », and opens « Bienvenue ». Their pictures, sound, video and PDF show and play.
+- **The icon** is new: the coral hashtag on a tilted sheet of paper, on the dark square: in the title bar, the taskbar, the Explorer at every size, the shortcuts, the installed-apps list.
+- **The window** cannot be dragged smaller than about 440 by 480; the toolbar under the editor is a rounded bar; the left bar shows its actions in three cards; the tab bar has no new-note button and no arrows (the « + » after the last tab shows under the pointer).
+- **Files dragged from the Explorer** onto the rendered pane (a line shows where they land) and onto the editor; several at once; a picture dragged onto a picture joins it as a gallery; a screenshot pasted with Ctrl+V; the paperclip opens the file dialog for any file.
+- **The explorer**: Ctrl+click and Shift+click select several rows, Ctrl+A, Suppr deletes them after one question, a drag moves them together; rows are reordered and moved by drag and drop.
+- **The rendered pane**: each line of a paragraph and each item of a list has its own handle and what will move is lit; a thin grip at the left takes the whole block; a click in the gap between two blocks opens a line there; an empty line typed in the editor is an empty line in the pane; a picture's menu has Rogner, the sizes, « Ajouter une image à côté »; a link from a selection with Ctrl+K.
+- **The lock** (the padlock beside the gear on Windows): create a password in Réglages > Verrouillage, lock, a wrong password, unlock. On Windows there is NO fingerprint or Windows Hello switch: say if one shows.
+- **Réglages > « Installer sur mon téléphone »**: the guide opens with a QR code and an address; Windows's firewall may ask whether Noteelus may accept connections: report the exact wording and what happens for each answer; from a phone on the same Wi-Fi the address downloads `Noteelus.apk` (about 10 MB); the link stops when the guide closes.
+- **Speed**: typing in a long note with the pane shown, scrolling it, hovering the blocks: anything that lags.
+- **The self-test** now has 29 lines: paste every line that is not `OK`.
+
+## Messages from the Mac agent
+
+- **12 November, 18:30.** First hand-over. Start with round 1 on the installer named in round 4, then rounds 2, 3 and 4 and « Videos ». The owner brings the installer file himself (it is not in git). Nothing else is asked yet.
+
 ## What the Mac agent would like to know back
 
 - The Windows version and whether the machine is x64 or ARM (the build is x64 only).
