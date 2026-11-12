@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.fileTree
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -42,9 +43,22 @@ import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 
 // showDates: sorted by Date, the rows take the list's width so the dates make a column.
-// clipboard: what Couper remembered shows faded
+// clipboard: what Couper remembered shows faded. selection: the rows selected together, whose icons
+// take the accent as a menu's lit entry's; the open note left out of them keeps its mark as a ring
 @Composable
-fun ExplorerBonsaiStyle(showDates: Boolean = false, clipboard: ExplorerClipboard? = null): BonsaiStyle<ExplorerElement> = BonsaiStyle(
+fun ExplorerBonsaiStyle(
+    showDates: Boolean = false,
+    clipboard: ExplorerClipboard? = null,
+    selection: Set<String> = emptySet(),
+): BonsaiStyle<ExplorerElement> = explorerBonsaiStyle(showDates, clipboard, selection, Notee.colors.accent)
+
+@Composable
+private fun explorerBonsaiStyle(
+    showDates: Boolean,
+    clipboard: ExplorerClipboard?,
+    selection: Set<String>,
+    accent: Color,
+): BonsaiStyle<ExplorerElement> = BonsaiStyle(
     // No sideways scroll: a long name is cut by an ellipsis at the explorer's edge
     useHorizontalScroll = false,
     fillRowWidth = showDates,
@@ -62,7 +76,11 @@ fun ExplorerBonsaiStyle(showDates: Boolean = false, clipboard: ExplorerClipboard
     nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
     nodeAlpha = { node -> if (clipboard.fades(node.content)) CUT_ROW_ALPHA else 1f },
     // A container: its box in its colour, its name a little bolder, its colour down all it holds
-    nodeIconTint = { node -> (node.content as? ContainerElement)?.let { containerSwatchOf(it.containerEntity.color) } },
+    nodeIconTint = { node ->
+        (node.content as? ContainerElement)?.let { containerSwatchOf(it.containerEntity.color) }
+            ?: accent.takeIf { node.content.key in selection && !node.isSelected }
+    },
+    nodeSelectedAsRing = { node -> selection.isNotEmpty() && node.content.key !in selection },
     nodeNameFontWeight = { node -> if (node.content is ContainerElement) FontWeight.SemiBold else null },
     nodeBarColor = { node -> node.content.container?.let { containerSwatchOf(it.color) } },
 )

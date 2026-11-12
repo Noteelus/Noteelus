@@ -69,7 +69,8 @@ fun NoteeDialogBox(
     onAdditionalButtonClicked: () -> Unit,
     // Off while what the dialog asks for is not filled in yet, as two passwords that differ
     isConfirmEnabled: Boolean = true,
-    additionalContent: (@Composable () -> Unit)?
+    additionalContent: (@Composable () -> Unit)?,
+    dialogTitleArgument: String? = null,
 ) {
 
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
@@ -142,7 +143,7 @@ fun NoteeDialogBox(
                     // Dialog Title
                     dialogTitleResourceId?.let { titleResource ->
                         Text(
-                            text = stringResource(titleResource),
+                            text = dialogTitleArgument?.let { stringResource(titleResource, it) } ?: stringResource(titleResource),
                             style = NoteeStyle().copy(
                                 fontSize = BigTextSize,
                                 fontWeight = FontWeight.Bold

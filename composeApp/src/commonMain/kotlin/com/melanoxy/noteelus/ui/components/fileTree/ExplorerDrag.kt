@@ -16,6 +16,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,6 +61,10 @@ import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 // Drag and drop in the explorer's tree (lot E). A row is taken by a small move of the mouse, or by a
@@ -94,47 +104,64 @@ fun explorerDropAt(
     nodes: List<Node<ExplorerElement>>,
     bounds: (Node<ExplorerElement>) -> Rect?,
     listHeight: Float,
+): ExplorerDrop? = explorerDropAt(y, listOf(dragged), nodes, bounds, listHeight)
+
+// The same for several rows carried together, the first one's kind leading: a row that can take
+// them all, the root's empty space if it takes them all, a gap between rows when they are of one
+// kind and the neighbour is none of them
+fun explorerDropAt(
+    y: Float,
+    carried: List<ExplorerElement>,
+    nodes: List<Node<ExplorerElement>>,
+    bounds: (Node<ExplorerElement>) -> Rect?,
+    listHeight: Float,
 ): ExplorerDrop? {
+    val dragged = carried.firstOrNull() ?: return null
     val laidOut = nodes.indices.filter { bounds(nodes[it]) != null }
-    val root = ExplorerDrop.Into(null).takeIf { dragged.canGoToTheRoot() }
+    val root = ExplorerDrop.Into(null).takeIf { canTakeAll(null, carried) }
     if (laidOut.isEmpty()) return root
     val index = laidOut.firstOrNull { y < bounds(nodes[it])!!.bottom }
         ?: return root.takeIf { y <= listHeight && laidOut.last() == nodes.lastIndex }
     val row = bounds(nodes[index])!!
+    val gap = { at: Int -> if (canGoBesideAll(carried)) gapAt(at, dragged, carried, nodes, bounds) else null }
     // The rows' own spacing, between two of them, is the gap there
-    if (y < row.top) return gapAt(index, dragged, nodes, bounds)
+    if (y < row.top) return gap(index)
     val content = nodes[index].content
-    return if (content.key != dragged.key && content.canTake(dragged)) {
+    return if (canTakeAll(content, carried)) {
         when {
-            y < row.top + row.height / 4 -> gapAt(index, dragged, nodes, bounds)
-            y > row.bottom - row.height / 4 -> gapAt(index + 1, dragged, nodes, bounds)
+            y < row.top + row.height / 4 -> gap(index)
+            y > row.bottom - row.height / 4 -> gap(index + 1)
             else -> ExplorerDrop.Into(content)
         }
     } else {
-        gapAt(if (y < row.center.y) index else index + 1, dragged, nodes, bounds)
+        gap(if (y < row.center.y) index else index + 1)
     }
 }
 
 // The gap above the row at index (the list's size: under the last row). It is before the row
 // under it when that row is of the dragged kind, else after the row above it, or after the
-// container or folder whose rows end there, the nearest first
+// container or folder whose rows end there, the nearest first. Under a row carried too, the gap
+// is after the row above it
 private fun gapAt(
     index: Int,
     dragged: ExplorerElement,
+    carried: List<ExplorerElement>,
     nodes: List<Node<ExplorerElement>>,
     bounds: (Node<ExplorerElement>) -> Rect?,
 ): ExplorerDrop.Beside? {
     val below = nodes.getOrNull(index)
     val above = nodes.getOrNull(index - 1)
     val y = below?.let(bounds)?.top ?: above?.let(bounds)?.bottom ?: return null
+    val isSeveral = carried.size > 1
     if (below != null && below.content.isOfTheKindOf(dragged)) {
-        return besideOrNull(dragged, nodes, index, isAfter = false, y)
+        val before = besideOrNull(dragged, carried, nodes, index, isAfter = false, y)
+        if (before != null || !isSeveral || carried.none { it.key == below.content.key }) return before
     }
     var candidate = index - 1
     while (candidate >= 0) {
         val node = nodes[candidate]
         if (below != null && below.depth > node.depth) return null // the gap is inside this row's content
-        if (node.content.isOfTheKindOf(dragged)) return besideOrNull(dragged, nodes, candidate, isAfter = true, y)
+        if (node.content.isOfTheKindOf(dragged)) return besideOrNull(dragged, carried, nodes, candidate, isAfter = true, y)
         candidate = parentIndexOf(nodes, candidate) ?: return null
     }
     return null
@@ -142,12 +169,15 @@ private fun gapAt(
 
 private fun ExplorerElement.isOfTheKindOf(other: ExplorerElement) = this::class == other::class
 
-// Beside the row at index, unless the dragged row is that row or already its neighbour there
-private fun besideOrNull(dragged: ExplorerElement, nodes: List<Node<ExplorerElement>>, index: Int, isAfter: Boolean, y: Float): ExplorerDrop.Beside? {
+// Beside the row at index, unless that row is carried, or the one dragged alone is already its
+// neighbour there
+private fun besideOrNull(dragged: ExplorerElement, carried: List<ExplorerElement>, nodes: List<Node<ExplorerElement>>, index: Int, isAfter: Boolean, y: Float): ExplorerDrop.Beside? {
     val node = nodes[index]
-    if (node.content.key == dragged.key) return null
-    val neighbour = siblingOf(nodes, index, if (isAfter) 1 else -1)
-    if (neighbour?.content?.key == dragged.key) return null
+    if (carried.any { it.key == node.content.key }) return null
+    if (carried.size == 1) {
+        val neighbour = siblingOf(nodes, index, if (isAfter) 1 else -1)
+        if (neighbour?.content?.key == dragged.key) return null
+    }
     return ExplorerDrop.Beside(node.content, isAfter, node.depth, y)
 }
 
@@ -180,9 +210,14 @@ class ExplorerDrag {
     var listCoordinates: LayoutCoordinates? = null
     var overlayCoordinates: LayoutCoordinates? = null
     val rows = HashMap<String, LayoutCoordinates>()
-    var onDrop: (ExplorerElement, ExplorerDrop) -> Unit = { _, _ -> }
+    var onDrop: (List<ExplorerElement>, ExplorerDrop) -> Unit = { _, _ -> }
+    // The rows a drag started on this one carries: the selection when the row is in it
+    var carriedFrom: (Node<ExplorerElement>) -> List<ExplorerElement> = { listOf(it.content) }
 
     var dragged by mutableStateOf<Node<ExplorerElement>?>(null)
+        private set
+    // The rows carried with it, the dragged one among them, in the order of the tree
+    var carried by mutableStateOf<List<ExplorerElement>>(emptyList())
         private set
     var drop by mutableStateOf<ExplorerDrop?>(null)
         private set
@@ -205,6 +240,7 @@ class ExplorerDrag {
     }
 
     fun start(node: Node<ExplorerElement>, pointer: Offset, pinnable: PinnableContainer?) {
+        carried = carriedFrom(node).ifEmpty { listOf(node.content) }
         dragged = node
         startPointer = pointer
         startRow = boundsOf(node)?.topLeft ?: Offset.Zero
@@ -224,36 +260,44 @@ class ExplorerDrag {
         val height = listCoordinates?.takeIf { it.isAttached }?.size?.height?.toFloat() ?: return
         val width = listCoordinates?.size?.width?.toFloat() ?: 0f
         drop = if (pointer.x < 0f || pointer.x > width) null
-        else explorerDropAt(pointer.y, node.content, nodes, ::boundsOf, height)
+        else explorerDropAt(pointer.y, carried.ifEmpty { listOf(node.content) }, nodes, ::boundsOf, height)
     }
 
     // Lands where the line or the light shows, if anything shows
     fun finish() {
-        val node = dragged
+        val rows = carried
         val landing = drop
+        val isDragging = dragged != null
         end()
-        if (node != null && landing != null) onDrop(node.content, landing)
+        if (isDragging && rows.isNotEmpty() && landing != null) onDrop(rows, landing)
     }
 
     // Nothing moves: Esc, or the gesture taken away
     fun end() {
         dragged = null
+        carried = emptyList()
         drop = null
         pin?.release()
         pin = null
     }
 }
 
-// The list the rows are measured from, which takes Esc while a row is dragged
-fun Modifier.explorerDragList(drag: ExplorerDrag): Modifier = this
+// The list the rows are measured from, which takes Esc while a row is dragged, and the selection's
+// keys otherwise. It takes the focus when a click on a row does not take the user into a note
+fun Modifier.explorerDragList(drag: ExplorerDrag, onKey: (KeyEvent) -> Boolean = { false }): Modifier = this
     .onGloballyPositioned { drag.listCoordinates = it }
     .focusRequester(drag.focus)
     .onPreviewKeyEvent { event ->
         val isEsc = drag.dragged != null && event.key == Key.Escape
         if (isEsc && event.type == KeyEventType.KeyDown) drag.end()
-        isEsc
+        isEsc || (drag.dragged == null && onKey(event))
     }
-    .focusable(enabled = drag.dragged != null)
+    .focusable()
+
+// How much stronger than a menu's lit entry a selected row is: an icon button's hover
+const val SELECTED_ROW_LIT = 1.3f
+
+private val NoSelection: State<Set<String>> = mutableStateOf(emptySet())
 
 // One row: where it is, the gesture that takes it, dimmed while it is the one dragged and lit while
 // it would take it. Both are drawn only then: a layer at rest would change the other rows' pixels
@@ -263,13 +307,33 @@ fun Modifier.explorerDragRow(
     node: Node<ExplorerElement>,
     pinnable: PinnableContainer?,
     onLongPressLifted: (Node<ExplorerElement>) -> Unit,
+    // The rows selected together, read only where the row is drawn
+    selection: State<Set<String>> = NoSelection,
+    // A press with Cmd (Ctrl) or Shift: true when it was taken, and the row's own click then never comes
+    onModifiedPress: (Node<ExplorerElement>, PointerKeyboardModifiers) -> Boolean = { _, _ -> false },
 ): Modifier {
     val lit = Notee.colors.menuLit
     val corner = with(LocalDensity.current) { 4.dp.toPx() }
     return this
         .onGloballyPositioned { drag.rows[node.key] = it }
+        .pointerInput(node) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.type != PointerEventType.Press || !event.buttons.isPrimaryPressed) continue
+                    val modifiers = event.keyboardModifiers
+                    if (!modifiers.isCommandPressed() && !modifiers.isShiftPressed) continue
+                    if (onModifiedPress(node, modifiers)) event.changes.forEach { it.consume() }
+                }
+            }
+        }
         .drawWithContent {
-            if (drag.dragged === node) {
+            val key = node.content.key
+            if (key in selection.value) {
+                // A menu's lit entry, under the row; the open note's own mark is drawn over it
+                drawRoundRect(lit.copy(alpha = lit.alpha * SELECTED_ROW_LIT), cornerRadius = CornerRadius(corner))
+            }
+            if (drag.dragged === node || (drag.dragged != null && drag.carried.any { it.key == key })) {
                 drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = CUT_ROW_ALPHA })
                 drawContent()
                 drawContext.canvas.restore()
@@ -419,6 +483,22 @@ internal fun BoxScope.ExplorerDragOverlay(drag: ExplorerDrag, scope: BonsaiScope
     ) {
         node.iconComponent.invoke(scope, node)
         node.nameComponent.invoke(scope, node)
+        // Several rows carried: how many, in a pill of the accent after the name
+        val count = drag.carried.size
+        if (count > 1) {
+            Box(
+                Modifier.padding(start = 6.dp).background(Notee.colors.accent, RoundedCornerShape(50))
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = NoteeStyle().copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold),
+                    color = Notee.colors.onAccent,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

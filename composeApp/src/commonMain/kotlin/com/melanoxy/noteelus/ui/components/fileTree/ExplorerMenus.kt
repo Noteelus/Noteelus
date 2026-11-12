@@ -21,6 +21,13 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import noteelus.composeapp.generated.resources.explorer_menu_select
+import noteelus.composeapp.generated.resources.explorer_menu_delete_rows
+import noteelus.composeapp.generated.resources.tab_menu_add_favourite
+import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.FilePlus2
 import com.melanoxy.noteelus.ui.screens.settings.SettingsAccentDots
 import com.melanoxy.noteelus.ui.theme.MediumPadding
@@ -81,6 +88,7 @@ fun explorerMenuEntries(
     element: ExplorerElement,
     hasSomethingToPaste: Boolean,
     onAction: (ActionBarAction) -> Unit,
+    onSelect: (() -> Unit)? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
@@ -120,5 +128,41 @@ fun explorerMenuEntries(
         is FolderElement -> listOf(rename, NoteeMenuEntry.Divider, newNote)
         is NoteElement -> listOf(rename)
     }
-    return own + NoteeMenuEntry.Divider + clipboard + NoteeMenuEntry.Divider + delete
+    // A finger has no Cmd key: Sélectionner starts the selection of several rows with this one
+    val select = if (onSelect == null) emptyList() else listOf(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_select), ActionbarIconPack.SelectAll, onClick = onSelect),
+    )
+    return own + NoteeMenuEntry.Divider + clipboard + select + NoteeMenuEntry.Divider + delete
+}
+
+// The menu of several rows selected together: what applies to all of them, and how many. Favourites
+// only when they are all notes; Ajouter while one of them is not a favourite yet. Renommer, Coller and
+// what makes something new act on one row and are left out
+@Composable
+fun explorerSelectionMenuEntries(
+    rows: List<ExplorerElement>,
+    onAction: (ActionBarAction) -> Unit,
+): List<NoteeMenuEntry> {
+    val notes = rows.filterIsInstance<NoteElement>()
+    val favourites = if (notes.size != rows.size) emptyList() else {
+        val addsThem = notes.any { !it.isFavorite }
+        listOf(
+            NoteeMenuEntry.Action(
+                stringResource(if (addsThem) Res.string.tab_menu_add_favourite else Res.string.tab_menu_remove_favourite),
+                if (addsThem) ActionbarIconPack.Bookmark else ActionbarIconPack.BookmarkFilled,
+                onClick = { onAction(ActionBarAction.SetFavouriteExplorerSelection(addsThem)) },
+            ),
+            NoteeMenuEntry.Divider,
+        )
+    }
+    return favourites + listOf(
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_copy), ActionbarIconPack.Files, onClick = { onAction(ActionBarAction.CopyExplorerSelectedItem) }),
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_cut), ActionbarIconPack.Cut, onClick = { onAction(ActionBarAction.CutExplorerSelectedItem) }),
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.explorer_menu_delete_rows, explorerRowsCount(rows)), ActionbarIconPack.Trash,
+            isDestructive = true, onClick = { onAction(ActionBarAction.DeleteExplorerSelectedItem) },
+        ),
+    )
 }
