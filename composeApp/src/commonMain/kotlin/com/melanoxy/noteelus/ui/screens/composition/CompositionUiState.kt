@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,12 @@ data class CompositionUiState(
     // The text the pane was last built from, and where each item of the pane is in it, for the
     // editor and the pane to scroll together
     val builtTextStateFlow: StateFlow<PaneBuiltText?> = MutableStateFlow(null),
+    // Files dragged from the system: whether the open note takes them now, and the drop above the
+    // item with this key, or under the last one for null
+    val acceptsFiles: () -> Boolean = { false },
+    val onDropFiles: (files: List<PlatformFile>, beforeKey: String?) -> Unit = { _, _ -> },
+    // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and no field pastes
+    val onPasteFiles: () -> Boolean = { false },
 )
 
 // A build of the pane: its note, its text, and the range of the text each item of the pane shows

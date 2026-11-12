@@ -151,6 +151,29 @@ internal class PaneBlocks(val isTouch: Boolean) {
         drag = null
     }
 
+    // Files dragged from the system over the pane: a drag of no block of the list, which shows the
+    // same landing line between its blocks and scrolls the pane the same way. Started once, then
+    // only its pointer moves, so that the blocks are not composed again at each move
+    fun dragFilesTo(group: List<String>, pointerY: Float) {
+        val current = drag?.takeIf { it.key == FILES_DRAG_KEY && it.group == group }
+            ?: PaneDrag(FILES_DRAG_KEY, groupId = "", group = group, index = -1).also { drag = it }
+        current.pointerY = pointerY
+        current.landing = landingOf(current)
+    }
+
+    // The block the files would land above, null for under the last one, and the drag ends. Null
+    // when no files drag is on
+    fun dropFiles(): FilesLanding? {
+        val current = drag?.takeIf { it.key == FILES_DRAG_KEY } ?: return null
+        drag = null
+        val gap = landingOf(current)
+        return FilesLanding(gap?.let { current.group.getOrNull(it) })
+    }
+
+    fun endFilesDrag() {
+        if (drag?.key == FILES_DRAG_KEY) drag = null
+    }
+
     // The gap of its list the pointer is nearest: 0 above the first block, the list's size under the
     // last. Null where the block already is. Blocks scrolled away are not laid out: the pointer is
     // never near them
@@ -168,10 +191,18 @@ internal class PaneBlocks(val isTouch: Boolean) {
         val nearest = gap ?: (lastLaidOut + 1).takeIf { lastLaidOut >= 0 } ?: return null
         // A gap between two parts of one paragraph is the gap above that paragraph
         val landing = if (nearest < drag.group.size) spanOf(drag.group, nearest).first else nearest
+        // Files come from outside the list: every gap takes them
+        if (drag.index < 0) return landing
         val own = spanOf(drag.group, drag.index)
         return landing.takeIf { it < own.first || it > own.last + 1 }
     }
 }
+
+// The key of a drag of files from the system, which is no block of the pane
+private const val FILES_DRAG_KEY = "\u0000files"
+
+// Where files dropped on the pane land: above the block with this key, under the last for null
+internal class FilesLanding(val beforeKey: String?)
 
 // A block being dragged by its handle, in its list of blocks, and the gap it would land in
 internal class PaneDrag(val key: String, val groupId: String, val group: List<String>, val index: Int) {
@@ -447,12 +478,13 @@ internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
     clip = alpha.value != 1f
 }
 
-// A thin line in the accent across the block, at y from its top, with a dot where it starts
-private fun DrawScope.landingLine(color: Color, y: Float) {
+// A thin line in the accent across the block, at y from its top, with a dot where it starts. The
+// editor draws it from startX, where its text starts beside the line numbers
+internal fun DrawScope.landingLine(color: Color, y: Float, startX: Float = 0f) {
     val stroke = 2.dp.toPx()
     val dot = 3.dp.toPx()
-    drawCircle(color, radius = dot, center = Offset(dot, y))
-    drawLine(color, Offset(dot * 2, y), Offset(size.width, y), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawCircle(color, radius = dot, center = Offset(startX + dot, y))
+    drawLine(color, Offset(startX + dot * 2, y), Offset(size.width, y), strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 // Lays this out in the margin left of its parent, as tall as the parent

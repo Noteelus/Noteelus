@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.notee.format.LinkEdit
@@ -30,7 +31,16 @@ data class EditorUiState(
     val linkFieldStateFlow: StateFlow<EditorLinkField?> = MutableStateFlow(null),
     val onLinkFieldConfirm: (label: String, address: String) -> Unit = { _, _ -> },
     val onLinkFieldDismiss: () -> Unit = {},
+    // Files dragged from the system: whether the open note takes them now, and the drop at a line
+    val acceptsFiles: () -> Boolean = { false },
+    val onDropFiles: (List<PlatformFile>, FileDropPlace) -> Unit = { _, _ -> },
+    // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and the field pastes nothing
+    val onPasteFiles: () -> Boolean = { false },
 )
+
+// Where files dropped go: a line boundary at offset, in this text of this note. Once their copies
+// are made, a note that has moved on since takes them at its cursor
+data class FileDropPlace(val bufferId: Long, val text: String, val offset: Int)
 
 // The link field of the editor: the note and its text it was opened on, the selection, and what it
 // edits there

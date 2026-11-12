@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
 import kotlin.concurrent.Volatile
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
@@ -577,6 +578,14 @@ class CompositionViewModel(
     fun placeAfter(itemKey: String): PanePlace? {
         val built = sourceStarts
         return built.starts[itemKey]?.let { PanePlace(built.bufferId, built.text, it.range) }
+    }
+
+    // Where files dropped above this item go, in the text the pane was built from: the start of its
+    // part, or the end of the note under the last one
+    fun fileDropPlace(beforeKey: String?): FileDropPlace {
+        val built = sourceStarts
+        val offset = beforeKey?.let { built.starts[it] }?.takeIf { it.group == "" }?.start ?: built.text.length
+        return FileDropPlace(built.bufferId, built.text, offset)
     }
 
     // The + under an item: what the toolbar writes for this kind, after the item's part. The words
