@@ -55,9 +55,9 @@ internal class DriveAttachments(
     private val transfers: MutableStateFlow<Map<String, AttachmentTransfer>>,
 ) {
 
-    // Those of the note open on the screen, which go first
-    @kotlin.concurrent.Volatile
-    var first: Set<String> = emptySet()
+    // Those of the note open on the screen, which go first. The pane asks for each missing file of
+    // the note on its own: the names add up, and each pass keeps those still missing
+    private val first = MutableStateFlow<Set<String>>(emptySet())
 
     suspend fun syncOnce() {
         val rootId = dao.rootFolderId() ?: return
@@ -76,12 +76,15 @@ internal class DriveAttachments(
         }
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
         val onDrive = oldestCopies(drive.listAttachments())
-        val downloads = (wanted - here).filter { it in onDrive }
+        val missing = wanted - here
+        first.update { asked -> asked intersect missing }
+        val downloads = missing.filter { it in onDrive }
         val uploads = (used intersect here) - onDrive.keys
         transfers.value = downloads.associateWith { AttachmentTransfer.Coming }
         val atOnce = Semaphore(FILES_AT_ONCE)
         // Those of the open note before any other
-        val (firstOnes, others) = downloads.partition { it in first }
+        val firstNames = first.value
+        val (firstOnes, others) = downloads.partition { it in firstNames }
         coroutineScope {
             for (name in firstOnes) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
         }
@@ -97,7 +100,7 @@ internal class DriveAttachments(
 
     // The files of a note just opened go before the others at the next pass
     fun wantFirst(names: Set<String>) {
-        first = names
+        first.update { it + names }
     }
 
     private fun pathOf(name: String) = "${storage.getStoragePath()}/$name"

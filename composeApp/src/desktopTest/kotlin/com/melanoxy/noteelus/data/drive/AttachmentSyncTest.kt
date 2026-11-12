@@ -333,4 +333,42 @@ class AttachmentSyncTest {
         withTimeout(5_000) { while (b.fileOrNull(picture) == null || b.fileOrNull(other) == null) delay(10) }
         assertEquals(picture, order.first())
     }
+
+    // The pane asks for each missing file of the open note on its own: all of them come before
+    // the files of other notes, not only the last one asked for
+    @Test
+    fun allTheOpenNotesFilesComeFirst() = runBlocking {
+        val other = "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"
+        val open = listOf(
+            "93593688-7f1b-45eb-b03d-639ba4ec1cee.png",
+            "81e15542-1f2b-4744-bfc3-6e8f11fed631.png",
+            "0f5c7a52-2a43-4f6b-9a40-3d1f0c6e2b11.png",
+        )
+        a.file(other, ByteArray(10) { 1 })
+        a.note(a.folder("Autres"), "Avant", "![Autre]($other)")
+        for (name in open) a.file(name, ByteArray(10) { 2 })
+        a.note(a.folder("Voyage"), "Ouverte", open.joinToString("\n\n") { "![x]($it)" })
+        a.syncedWithFiles()
+        b.synced()
+        val order = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val ids = drive.attachmentFiles().associate { it.id to it.name }
+        val listed = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        drive.beforeAnswer = { method, path ->
+            if (method == "GET" && path == "/drive/v3/files" && !listed.isCompleted) {
+                listed.complete(Unit)
+                release.await()
+            }
+            if (method == "GET") ids[path.substringAfterLast('/')]?.let { order += it }
+        }
+        // As the pane does: one call for each block, while the first pass lists Drive
+        b.sync.fetchAttachments(setOf(open[0]))
+        withTimeout(5_000) { listed.await() }
+        b.sync.fetchAttachments(setOf(open[1]))
+        b.sync.fetchAttachments(setOf(open[2]))
+        release.complete(Unit)
+        withTimeout(5_000) { while ((open + other).any { b.fileOrNull(it) == null }) delay(10) }
+        assertEquals(open.toSet(), order.take(3).toSet(), "$order")
+        assertEquals(other, order.last())
+    }
 }
