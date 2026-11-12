@@ -141,6 +141,9 @@ fun EditorScreen(
             linkField = linkField?.takeIf { it.bufferId == editorState.bufferId },
             onLinkFieldConfirm = editorUiState.onLinkFieldConfirm,
             onLinkFieldDismiss = editorUiState.onLinkFieldDismiss,
+            acceptsFiles = editorUiState.acceptsFiles,
+            onDropFiles = { files, text, offset -> editorUiState.onDropFiles(files, FileDropPlace(editorState.bufferId, text, offset)) },
+            onPasteFiles = editorUiState.onPasteFiles,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

@@ -42,6 +42,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
+import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.screens.composition.landingLine
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -116,6 +121,13 @@ fun TextFieldWithLineCount(
     linkField: EditorLinkField? = null,
     onLinkFieldConfirm: (label: String, address: String) -> Unit = { _, _ -> },
     onLinkFieldDismiss: () -> Unit = {},
+    // Files dragged from the system: whether the note takes them now, and the drop at a line
+    // boundary of this text. The line they would land at shows while they are over the field
+    acceptsFiles: () -> Boolean = { false },
+    onDropFiles: (files: List<PlatformFile>, text: String, offset: Int) -> Unit = { _, _, _ -> },
+    fileDrop: EditorFileDrop = remember { EditorFileDrop() },
+    // Cmd+V or Ctrl+V: true when files or a picture copied went into the note, and the field pastes nothing
+    onPasteFiles: () -> Boolean = { false },
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -290,7 +302,7 @@ fun TextFieldWithLineCount(
     Box(
         modifier = modifier
             .onInterceptKeyBeforeSoftKeyboard(takeShortcut)
-            .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) }
+            .onPreviewKeyEvent { menu?.onKey(it) == true || takeShortcut(it) || it.isPasteKey() && onPasteFiles() }
     ) {
         Box(
             modifier = Modifier
@@ -330,6 +342,7 @@ fun TextFieldWithLineCount(
                 val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
                 val surfaceColor = MaterialTheme.colorScheme.surface
                 val bandColor = Notee.colors.insetBg
+                val fileDropColor = Notee.colors.accent
 
                 // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
@@ -381,6 +394,25 @@ fun TextFieldWithLineCount(
                                     style = Stroke(width = 1f),
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
+                            }
+                            .filesDropTarget(
+                                canDrop = acceptsFiles,
+                                onMove = { pointer ->
+                                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                                    fileDrop.at = if (layout == null) null else editorDropLineAt(layout, textFieldValue.text, pointer.y)
+                                },
+                                onExit = { fileDrop.at = null },
+                                onDrop = { files, pointer ->
+                                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                                    val at = if (layout == null) null else editorDropLineAt(layout, textFieldValue.text, pointer.y)
+                                    onDropFiles(files, textFieldValue.text, at?.offset ?: textFieldValue.selection.max)
+                                },
+                            )
+                            // Above the text, where files dragged over the field would land. Read
+                            // while drawing only: the field is not composed again as they move
+                            .drawWithContent {
+                                drawContent()
+                                fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }
                             .fillMaxSize()
                             .padding(start = linePadding),
@@ -506,4 +538,24 @@ fun TextFieldWithLineCount(
             }*/
         )
     }
+}
+// The line files dragged over the editor would land at, while they are over it
+class EditorFileDrop {
+    var at by mutableStateOf<EditorDropLine?>(null)
+}
+
+// A boundary between two lines of the note, at offset, drawn y from the top of the text
+data class EditorDropLine(val offset: Int, val y: Float)
+
+// The boundary of whole lines nearest y: above the line under the pointer in its upper half, under
+// it in its lower half. A line the editor wraps is one line here, so files never split it
+internal fun editorDropLineAt(layout: TextLayoutResult, text: String, y: Float): EditorDropLine {
+    if (text.isEmpty()) return EditorDropLine(0, 0f)
+    val offset = layout.getLineStart(layout.getLineForVerticalPosition(y))
+    val start = if (offset == 0) 0 else text.lastIndexOf('\n', offset - 1) + 1
+    val end = text.indexOf('\n', offset).let { if (it < 0) text.length else it }
+    val top = layout.getLineTop(layout.getLineForOffset(start))
+    val bottom = layout.getLineBottom(layout.getLineForOffset(end))
+    return if (y < (top + bottom) / 2) EditorDropLine(start, top)
+    else EditorDropLine(if (end < text.length) end + 1 else text.length, bottom)
 }

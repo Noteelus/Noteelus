@@ -30,6 +30,8 @@ import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.services.MemoryNoteeKeyStore
 import com.melanoxy.noteelus.data.services.NOTEE_KEYS_SERVICE
 import org.koin.dsl.module
+import com.melanoxy.noteelus.ui.components.fileDrop.AwtClipboardAttachments
+import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
@@ -45,6 +47,7 @@ actual fun platformModule() = module {
     single<FileOpener> { DesktopFileOpener() }
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> { JavaFxVideoPlayer() }
+    single<ClipboardAttachments> { AwtClipboardAttachments() }
     // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up.
     // The self-test and the tests build this same graph on notes of their own: with the owner's
     // sign-in from the keychain they would send those notes to his Drive. They say noteelus.drive=off
