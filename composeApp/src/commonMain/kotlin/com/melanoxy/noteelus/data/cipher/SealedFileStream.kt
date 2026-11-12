@@ -52,12 +52,13 @@ private const val MAX_CHUNKS = 1L shl 32
 internal const val SEAL_BUFFER_BYTES = (CHUNK_BYTES + 1) + SEALED_CHUNK_BYTES
 internal const val OPEN_BUFFER_BYTES = (SEALED_CHUNK_BYTES + 1) + CHUNK_BYTES
 
-internal fun sealFileStream(suite: CipherSuite, containerKey: ByteArray, binding: ByteArray, from: ByteSource, to: ByteSink) {
+internal fun sealFileStream(suite: CipherSuite, containerKey: ContainerKey, binding: ByteArray, from: ByteSource, to: ByteSink) {
     val salt = suite.random.nextBytes(FILE_SALT_BYTES)
     val prefix = suite.random.nextBytes(PREFIX_BYTES)
     check(salt.size == FILE_SALT_BYTES && prefix.size == PREFIX_BYTES) { "the random source gave a salt or a prefix of another size" }
     val header = MAGIC + byteArrayOf(FILE_FORMAT.toByte()) + salt + prefix
-    val fileKey = hkdfSha256(suite.sha256, containerKey, salt, binding, KEY_BYTES)
+    // Derived once, from a key checked whole before and after: no chunk is ever sealed under zeros
+    val fileKey = containerKey.withBytes { hkdfSha256(suite.sha256, it, salt, binding, KEY_BYTES) }
     val associatedData = header + binding
     val plain = ByteArray(CHUNK_BYTES + 1)
     val sealed = ByteArray(SEALED_CHUNK_BYTES)
@@ -86,7 +87,7 @@ internal fun sealFileStream(suite: CipherSuite, containerKey: ByteArray, binding
     }
 }
 
-internal fun openFileStream(suite: CipherSuite, containerKey: ByteArray, binding: ByteArray, from: ByteSource, to: ByteSink): FileOpening {
+internal fun openFileStream(suite: CipherSuite, containerKey: ContainerKey, binding: ByteArray, from: ByteSource, to: ByteSink): FileOpening {
     val header = ByteArray(FILE_HEADER_BYTES)
     val got = fill(from, header, 0, FILE_HEADER_BYTES)
     if (got < MAGIC.size + 1 || !header.copyOf(MAGIC.size).contentEquals(MAGIC)) return FileOpening.Damaged
@@ -95,7 +96,8 @@ internal fun openFileStream(suite: CipherSuite, containerKey: ByteArray, binding
     if (format != FILE_FORMAT || got < FILE_HEADER_BYTES) return FileOpening.Damaged
     val salt = header.copyOfRange(MAGIC.size + 1, MAGIC.size + 1 + FILE_SALT_BYTES)
     val prefix = header.copyOfRange(FILE_HEADER_BYTES - PREFIX_BYTES, FILE_HEADER_BYTES)
-    val fileKey = hkdfSha256(suite.sha256, containerKey, salt, binding, KEY_BYTES)
+    // A key wiped meanwhile throws here, rather than calling a whole file damaged
+    val fileKey = containerKey.withBytes { hkdfSha256(suite.sha256, it, salt, binding, KEY_BYTES) }
     val associatedData = header + binding
     val sealed = ByteArray(SEALED_CHUNK_BYTES + 1)
     val plain = ByteArray(CHUNK_BYTES)
