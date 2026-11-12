@@ -115,7 +115,7 @@ class DriveSectionTest {
             }
         }.use { scene ->
             assertTrue(scene.texts.any { it.first == "a@b.c" })
-            assertTrue(scene.texts.any { it.first.contains("2026-03-0") })
+            assertTrue(scene.texts.any { it.first.contains(formatDriveDateTime(instant)) && !it.first.contains("2026-03-0") }, "the date is in the language's own format")
             val syncNowText = getString(Res.string.drive_sync_now)
             assertTrue(scene.texts.any { it.first == syncNowText })
             scene.clickOn { node ->

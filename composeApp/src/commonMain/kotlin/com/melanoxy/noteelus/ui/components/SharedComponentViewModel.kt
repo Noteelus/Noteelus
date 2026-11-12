@@ -805,7 +805,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         } catch (e: Throwable) { // a folder the system will not write to, a full disk, a zip too big
             Res.string.snackbar_download_failed
         }
-        message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+        message?.let {
+            val text = NativeText.ResourceText(it)
+            if (it == savedMessage) noteeManager.triggerNoteeSuccessSnackBar(text) else noteeManager.triggerNoteeSnackBar(text)
+        }
     }
 
     // The open note's text, with its title as the subject: the share sheet on a phone or an iPad,
@@ -831,7 +834,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             } catch (e: Throwable) { // no window or activity to show it from, a text too big for Android
                 Res.string.snackbar_share_failed
             }
-            message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+            message?.let {
+                val text = NativeText.ResourceText(it)
+                if (it == Res.string.snackbar_note_copied) noteeManager.triggerNoteeSuccessSnackBar(text) else noteeManager.triggerNoteeSnackBar(text)
+            }
         }
     }
 
@@ -878,7 +884,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),
                 if (leftOutNames.isEmpty()) null else getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", ")),
             ).joinToString(". ")
-            noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            // Notes imported is good news, even with a file left out; only files left out is not
+            if (notes.isEmpty()) noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            else noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
         }
     }
 
