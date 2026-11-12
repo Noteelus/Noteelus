@@ -118,8 +118,7 @@ internal class DriveAttachments(
     // network stops the pass: the files left wait for the next one
     private suspend fun download(name: String, file: DriveFile) {
         try {
-            val bytes = drive.downloadBytes(file.id)
-            storage.saveFileNamed(name, bytes)
+            drive.downloadTo(file.id) { storage.saveFileNamed(name, it) }
             transfers.update { it - name }
         } catch (cancelled: CancellationException) {
             throw cancelled

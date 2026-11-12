@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.utils.randomUUID
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.toByteArray
 
 private val PLAIN_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 private val PLAIN_FILE_NAME = Regex("[A-Za-z0-9._-]+")
@@ -11,6 +13,9 @@ interface FileStorageManager {
     suspend fun saveFile(fileName: String, data: ByteArray): String
     // Writes fileName in the storage folder, replacing any file of that name
     suspend fun saveFileNamed(fileName: String, data: ByteArray): String
+    // The same from a stream, as a file comes from Drive: the platforms that override it never hold
+    // the file whole, so a large video cannot run the phone out of memory. In place once whole only
+    suspend fun saveFileNamed(fileName: String, data: ByteReadChannel): String = saveFileNamed(fileName, data.toByteArray())
     suspend fun readFile(filePath: String): ByteArray?
     suspend fun deleteFile(filePath: String): Boolean
     suspend fun fileExists(filePath: String): Boolean

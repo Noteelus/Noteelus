@@ -8,12 +8,13 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.request.prepareRequest
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
-import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.http.takeFrom
 import io.ktor.client.statement.bodyAsText
@@ -220,9 +221,9 @@ class DriveClient(
         )
     }
 
-    // A file's bytes as they are
-    suspend fun downloadBytes(fileId: String): ByteArray {
-        return callFor({ it.bodyAsBytes() }) {
+    // A file's bytes as they are, handed to save as they come: a large video is never held whole
+    suspend fun downloadTo(fileId: String, save: suspend (ByteReadChannel) -> Unit) {
+        callFor({ save(it.bodyAsChannel()) }) {
             method = HttpMethod.Get
             url.takeFrom("$FILES_URL/$fileId")
             parameter("alt", "media")
@@ -308,18 +309,26 @@ class DriveClient(
         while (true) {
             val token = auth.accessToken(forceRefresh) ?: throw DriveException.Unauthorized()
             forceRefresh = false
+            // Read inside the call, where its body still streams: a file is not held whole
+            var success: Result<T>? = null
             val (status, body) = try {
-                val response = http.request {
+                http.prepareRequest {
                     setUp() // not build(), which is HttpRequestBuilder's own
                     header(HttpHeaders.Authorization, "Bearer $token")
+                }.execute { response ->
+                    if (response.status.value in 200..299) {
+                        success = Result.success(read(response))
+                        response.status.value to ""
+                    } else {
+                        response.status.value to response.bodyAsText()
+                    }
                 }
-                if (response.status.value in 200..299) return read(response)
-                response.status.value to response.bodyAsText()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: IOException) {
                 throw DriveException.Offline()
             }
+            success?.let { return it.getOrThrow() }
             when {
                 status == 401 && !refreshed -> {
                     refreshed = true

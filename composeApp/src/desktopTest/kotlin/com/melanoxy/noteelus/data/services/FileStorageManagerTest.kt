@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -79,6 +80,28 @@ class FileStorageManagerTest {
         }
         assertEquals(fileNames.size, filesUnderHome().size)
         assertTrue(filesUnderHome().all { it.canonicalFile.parentFile == storageFolder })
+    }
+
+    // A file from Drive goes to the disk as it comes, never held whole, and is in place once whole
+    @Test
+    fun aStreamedFileLandsWhole() = runTest {
+        val data = ByteArray(3 * 1024 * 1024) { (it % 251).toByte() }
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        val path = fileStorageManager.saveFileNamed(name, io.ktor.utils.io.ByteReadChannel(data))
+        assertContentEquals(data, File(path).readBytes())
+        assertEquals(listOf(name), filesUnderHome().map { it.name })
+    }
+
+    // A stream cut in the middle leaves the file as it was, and nothing written aside
+    @Test
+    fun aStreamCutInTheMiddleLeavesNothingHalfWritten() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        val cut = io.ktor.utils.io.ByteChannel()
+        cut.writeFully(ByteArray(1000) { 1 })
+        cut.flush()
+        cut.cancel(java.io.IOException("the network went"))
+        assertTrue(runCatching { fileStorageManager.saveFileNamed(name, cut) }.isFailure)
+        assertEquals(emptyList(), filesUnderHome())
     }
 
     @Test
