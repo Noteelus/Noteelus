@@ -475,6 +475,9 @@ private fun httpsWithoutNetwork(): String {
 // local server through its second store alone, its host name checked as HTTPS checks it
 private fun httpsTrust(): String {
     val javas = SystemTrust.trustManagerOf(null).acceptedIssuers
+    // A store named on the command line (JAVA_TOOL_OPTIONS, Noteelus.cfg) is what Java's own then is
+    val named = listOf("javax.net.ssl.trustStoreType", "javax.net.ssl.trustStore").mapNotNull { key -> System.getProperty(key)?.let { "$key=$it" } }
+    val javasOwn = if (named.isEmpty()) "Java's own" else "Java's own (${named.joinToString()})"
     val proof = LocalHttpsServer("""{"confiance": 1}""").use { server ->
         val context = SystemTrust.eitherContext(SystemTrust.trustManagerOf(null), SystemTrust.trustManagerOf(server.trusted))
         val client = java.net.http.HttpClient.newBuilder().sslContext(context).version(java.net.http.HttpClient.Version.HTTP_1_1).build()
@@ -488,13 +491,13 @@ private fun httpsTrust(): String {
             check(SSLContext.getDefault() === outcome.context) { "the default TLS context is not the one installed at start" }
             val notJavas = outcome.systemRoots.filter { it !in javas }
             val names = notJavas.take(3).joinToString { commonName(it) } + if (notJavas.size > 3) ", …" else ""
-            "Java's own ${javas.size} roots and ${outcome.systemRoots.size} read from Windows's store in ${outcome.millis} ms, " +
+            "$javasOwn ${javas.size} roots and ${outcome.systemRoots.size} read from Windows's store in ${outcome.millis} ms, " +
                 "${notJavas.size} of them not Java's ($names): both trusted by the default TLS context; $proof"
         }
-        is SystemTrust.Outcome.Unread -> error("Windows's store was not read, Java's own ${javas.size} roots only: ${outcome.reason}")
+        is SystemTrust.Outcome.Unread -> error("Windows's store was not read, $javasOwn ${javas.size} roots only: ${outcome.reason}")
         SystemTrust.Outcome.JavasOwn -> {
             check(!isWindows) { "nothing was installed on Windows" }
-            "Java's own ${javas.size} roots on ${PlatformUtil.current}, no system store read; $proof"
+            "$javasOwn ${javas.size} roots on ${PlatformUtil.current}, no system store read; $proof"
         }
     }
 }
