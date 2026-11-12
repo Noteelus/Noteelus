@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeList
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,9 +66,9 @@ private fun NoteeListItemRow(item: NoteeListItemUiState) {
 
         val isChecked = item.isChecked
         if (isChecked != null) {
-            // One line high, so that the box is centred on the first line, not on the whole item
+            // At least one line high, so that the box is centred on the first line; never less than the box, which it would squash
             Box(
-                modifier = Modifier.height(with(LocalDensity.current) { NoteeStyle().lineHeight.toDp() }),
+                modifier = Modifier.heightIn(min = with(LocalDensity.current) { NoteeStyle().lineHeight.toDp() }),
                 contentAlignment = Alignment.Center,
             ) {
                 RoundedCornerCheckbox(
