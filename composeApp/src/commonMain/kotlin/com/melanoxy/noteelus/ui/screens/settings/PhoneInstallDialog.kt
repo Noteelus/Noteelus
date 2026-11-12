@@ -58,6 +58,7 @@ import noteelus.composeapp.generated.resources.phone_install_preparing
 import noteelus.composeapp.generated.resources.phone_install_qr_description
 import noteelus.composeapp.generated.resources.phone_install_same_network
 import noteelus.composeapp.generated.resources.phone_install_step_allow
+import noteelus.composeapp.generated.resources.phone_install_step_drive
 import noteelus.composeapp.generated.resources.phone_install_step_open
 import noteelus.composeapp.generated.resources.phone_install_step_scan
 import noteelus.composeapp.generated.resources.phone_install_title
@@ -74,9 +75,10 @@ import kotlin.math.round
 
 // The guide of Réglages > Installer sur mon téléphone. The installer's session lives as long as the
 // guide is on the screen: the Android app is offered on the local network meanwhile, and the
-// server stops with the guide, or with the lock, which takes Réglages off the screen
+// server stops with the guide, or with the lock, which takes Réglages off the screen. While this
+// computer is connected to Drive, a last step tells the phone to connect too, where the notes are
 @Composable
-fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
+fun PhoneInstallDialog(installer: PhoneInstaller, driveConnected: Boolean = false, onDismiss: () -> Unit) {
     val opening = remember(installer) { GuideSession() }
     DisposableEffect(opening) { onDispose { opening.forget() } }
     // Off the main thread: the .apk is read whole and a server starts. Not cancelled when the guide
@@ -136,9 +138,12 @@ fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
                             )
                         }
                         Steps(
-                            stringResource(Res.string.phone_install_step_scan),
-                            stringResource(Res.string.phone_install_step_allow),
-                            stringResource(Res.string.phone_install_step_open),
+                            listOfNotNull(
+                                stringResource(Res.string.phone_install_step_scan),
+                                stringResource(Res.string.phone_install_step_allow),
+                                stringResource(Res.string.phone_install_step_open),
+                                if (driveConnected) stringResource(Res.string.phone_install_step_drive) else null,
+                            ),
                         )
                         Note(stringResource(Res.string.phone_install_same_network))
                     }
@@ -203,7 +208,7 @@ private fun QrTile(matrix: QrMatrix) {
 }
 
 @Composable
-private fun Steps(vararg steps: String) {
+private fun Steps(steps: List<String>) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
         steps.forEachIndexed { index, step ->
             Row(verticalAlignment = Alignment.Top) {

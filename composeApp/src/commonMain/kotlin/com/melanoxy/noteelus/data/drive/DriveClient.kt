@@ -41,7 +41,7 @@ private const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
 private const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 private const val NOTE_MIME_TYPE = "text/plain"
-private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties"
+private const val FIELDS = "id,name,parents,trashed,headRevisionId,md5Checksum,version,modifiedTime,createdTime,appProperties,size"
 private const val MAX_RETRIES = 5
 private const val DRIVE_TIMEOUT_MILLIS = 60_000L
 
@@ -60,6 +60,12 @@ const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, whi
 private const val FILE_TIMEOUT_MILLIS = 30 * 60_000L
 private const val UPLOAD_HOST = "https://www.googleapis.com/"
 
+// A file goes up in pieces of this size, read from the disk one at a time: a large video never
+// sits whole in memory. Drive takes pieces in multiples of 256 KiB, the last one excepted
+const val UPLOAD_PIECE_BYTES = 8 * 1024 * 1024
+const val UPLOAD_PIECE_UNIT = 256 * 1024
+private const val RESUME_INCOMPLETE = 308
+
 // A file or a folder on Drive, as sync reads it
 data class DriveFile(
     val id: String,
@@ -70,6 +76,7 @@ data class DriveFile(
     val modifiedTime: Instant,
     val createdTime: Instant,
     val appProperties: Map<String, String>,
+    val size: Long? = null, // in bytes, for a file sent as bytes; null for a folder or a note
 )
 
 // What a call to Drive can end with, never with a url, a token or a text in it
@@ -105,8 +112,13 @@ private fun <T : HttpClientEngineConfig> HttpClientConfig<T>.configureDrive() {
 class DriveClient(
     private val http: HttpClient,
     private val auth: DriveAuth,
+    private val pieceBytes: Int = UPLOAD_PIECE_BYTES, // smaller only in tests
     private val pause: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
+
+    init {
+        require(pieceBytes > 0 && pieceBytes % UPLOAD_PIECE_UNIT == 0) { "a piece is a multiple of 256 KiB" }
+    }
 
     // The visible « Noteelus » folder. The oldest one if two devices made one at the same time,
     // so that both pick the same
@@ -195,8 +207,18 @@ class DriveClient(
     }
 
     // A file of any size, its bytes as they are, in a resumable upload: Drive's multipart upload is
-    // for small files only. The first call gives the address the bytes go to, which must be Google's
-    suspend fun uploadFile(name: String, parentId: String, appProperties: Map<String, String>, bytes: ByteArray, mimeType: String): DriveFile {
+    // for small files only. The first call gives the address the bytes go to, which must be Google's;
+    // then each piece, read by readPiece from offset when it goes, length bytes. A piece Drive failed
+    // on is sent again from where Drive says it stopped. A cut network ends the upload: Drive makes
+    // the file only with its last piece, so the next pass starts a new one and nothing is left twice
+    suspend fun uploadFile(
+        name: String,
+        parentId: String,
+        appProperties: Map<String, String>,
+        size: Long,
+        mimeType: String,
+        readPiece: suspend (offset: Long, length: Int) -> ByteArray,
+    ): DriveFile {
         val metadata = metadata(name, appProperties) {
             put("mimeType", mimeType)
             put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
@@ -207,18 +229,69 @@ class DriveClient(
             parameter("uploadType", "resumable")
             parameter("fields", FIELDS)
             header("X-Upload-Content-Type", mimeType)
-            header("X-Upload-Content-Length", bytes.size.toString())
+            header("X-Upload-Content-Length", size.toString())
             setBody(TextContent(metadata.toString(), ContentType.Application.Json))
         }
         if (session == null || !session.startsWith(UPLOAD_HOST)) throw DriveException.Http(502, "noUploadSession")
-        return parse(
-            call {
-                method = HttpMethod.Put
-                url.takeFrom(session)
-                timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
-                setBody(ByteArrayContent(bytes, ContentType.parse(mimeType)))
+        val type = ContentType.parse(mimeType)
+        var sent = 0L
+        var failures = 0
+        var stalled = 0
+        while (true) {
+            val length = minOf(pieceBytes.toLong(), size - sent).toInt()
+            val piece = readPiece(sent, length)
+            // A stored file never changes: one that did is not sent half old, half new
+            check(piece.size == length) { "the file changed while it went up" }
+            val step = try {
+                callFor(::uploadStep, accept = { it == RESUME_INCOMPLETE }, retry = false) {
+                    method = HttpMethod.Put
+                    url.takeFrom(session)
+                    timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
+                    // An empty file is whole with its one empty piece
+                    if (size > 0) header(HttpHeaders.ContentRange, "bytes $sent-${sent + length - 1}/$size")
+                    setBody(ByteArrayContent(piece, type))
+                }
+            } catch (failed: DriveException.Http) {
+                if (!(failed.isRateLimit || failed.status >= 500) || failures >= MAX_RETRIES) throw failed
+                pause((1000L shl failures) + Random.nextLong(1000))
+                failures++
+                // Where Drive stopped: part of the piece may have arrived
+                callFor(::uploadStep, accept = { it == RESUME_INCOMPLETE }) {
+                    method = HttpMethod.Put
+                    url.takeFrom(session)
+                    header(HttpHeaders.ContentRange, "bytes */$size")
+                    setBody(ByteArrayContent(ByteArray(0), type))
+                }
             }
-        )
+            when (step) {
+                is UploadStep.Done -> return step.file
+                is UploadStep.Received -> {
+                    // An answer that holds no more than before, again and again, ends the upload:
+                    // a phone must not send the same piece forever
+                    if (step.bytes > sent) {
+                        failures = 0
+                        stalled = 0
+                    } else if (++stalled > MAX_RETRIES) {
+                        throw DriveException.Http(502, "uploadStalled")
+                    }
+                    sent = step.bytes
+                }
+            }
+        }
+    }
+
+    // The same from bytes in memory, for a small file
+    suspend fun uploadFile(name: String, parentId: String, appProperties: Map<String, String>, bytes: ByteArray, mimeType: String): DriveFile =
+        uploadFile(name, parentId, appProperties, bytes.size.toLong(), mimeType) { offset, length ->
+            bytes.copyOfRange(offset.toInt(), offset.toInt() + length)
+        }
+
+    // A piece's answer: the file, once whole, or how many bytes Drive holds, its Range « bytes=0-N »
+    // (none when it holds nothing yet)
+    private suspend fun uploadStep(response: HttpResponse): UploadStep {
+        if (response.status.value != RESUME_INCOMPLETE) return UploadStep.Done(parse(response.bodyAsText()))
+        val last = response.headers["Range"]?.substringAfterLast('-')?.toLongOrNull()
+        return UploadStep.Received(if (last == null) 0 else last + 1)
     }
 
     // A file's bytes as they are, handed to save as they come: a large video is never held whole
@@ -299,10 +372,16 @@ class DriveClient(
     }
 
     // One call, with its token and its tries. The body of a success
-    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String = callFor({ it.bodyAsText() }, setUp)
+    private suspend fun call(setUp: HttpRequestBuilder.() -> Unit): String = callFor({ it.bodyAsText() }, setUp = setUp)
 
-    // The same, read from a success by read
-    private suspend fun <T> callFor(read: suspend (HttpResponse) -> T, setUp: HttpRequestBuilder.() -> Unit): T {
+    // The same, read from a success by read, or from another status accept takes, as an upload's
+    // 308. Without retry, a rate limit or a server error is thrown at once, for the caller to retry
+    private suspend fun <T> callFor(
+        read: suspend (HttpResponse) -> T,
+        accept: (status: Int) -> Boolean = { false },
+        retry: Boolean = true,
+        setUp: HttpRequestBuilder.() -> Unit,
+    ): T {
         var refreshed = false
         var forceRefresh = false
         var retries = 0
@@ -316,7 +395,7 @@ class DriveClient(
                     setUp() // not build(), which is HttpRequestBuilder's own
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }.execute { response ->
-                    if (response.status.value in 200..299) {
+                    if (response.status.value in 200..299 || accept(response.status.value)) {
                         success = Result.success(read(response))
                         response.status.value to ""
                     } else {
@@ -337,7 +416,7 @@ class DriveClient(
                 status == 401 -> throw DriveException.Unauthorized()
                 else -> {
                     val error = DriveException.Http(status, reasonOf(body))
-                    if (!(error.isRateLimit || status >= 500) || retries >= MAX_RETRIES) throw error
+                    if (!retry || !(error.isRateLimit || status >= 500) || retries >= MAX_RETRIES) throw error
                     // 1, 2, 4, 8 then 16 seconds, and up to one more so that two devices do not meet again
                     pause((1000L shl retries) + Random.nextLong(1000))
                     retries++
@@ -387,6 +466,7 @@ private data class FileJson(
     val modifiedTime: String? = null,
     val createdTime: String? = null,
     val appProperties: Map<String, String> = emptyMap(),
+    val size: String? = null, // Drive writes its int64 as a string
 ) {
     fun toDriveFile() = DriveFile(
         id = id,
@@ -398,7 +478,13 @@ private data class FileJson(
         modifiedTime = modifiedTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
         createdTime = createdTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
         appProperties = appProperties,
+        size = size?.toLongOrNull(),
     )
+}
+
+private sealed interface UploadStep {
+    class Done(val file: DriveFile) : UploadStep
+    class Received(val bytes: Long) : UploadStep
 }
 
 @Serializable

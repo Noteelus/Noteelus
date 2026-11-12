@@ -163,6 +163,7 @@
     <string name="composition_attachment_missing">file not on this device</string>
     <string name="composition_attachment_coming">Coming from Google Drive…</string>
     <string name="composition_attachment_failed">Could not come from Google Drive</string>
+    <string name="composition_attachment_not_on_drive">Not on Google Drive yet: it will come once it is there</string>
     <string name="composition_attachment_retry">Retry</string>
     <string name="composition_audio_play">Play</string>
     <string name="composition_audio_pause">Pause</string>
@@ -509,6 +510,7 @@
     <string name="phone_install_step_scan">Scan this code with the phone's camera and open the link.</string>
     <string name="phone_install_step_allow">When the browser asks, allow it to install apps from this source, then open the downloaded file.</string>
     <string name="phone_install_step_open">Open Noteelus.</string>
+    <string name="phone_install_step_drive">Sign in to Google Drive on the phone to find your notes.</string>
     <string name="phone_install_no_apk">This copy of Noteelus does not carry the Android app.</string>
     <string name="phone_install_no_network">No network found. Connect this computer to the same Wi-Fi network as the phone, then open this guide again.</string>
     <string name="phone_install_expired">The link has closed after ten minutes. Close this guide and open it again for a new code.</string>

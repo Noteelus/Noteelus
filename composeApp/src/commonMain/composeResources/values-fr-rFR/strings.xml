@@ -156,6 +156,7 @@
     <string name="composition_attachment_missing">fichier absent de cet appareil</string>
     <string name="composition_attachment_coming">Arrive de Google Drive…</string>
     <string name="composition_attachment_failed">N'a pas pu venir de Google Drive</string>
+    <string name="composition_attachment_not_on_drive">Pas encore sur Google Drive : il arrivera dès qu'il y sera</string>
     <string name="composition_attachment_retry">Réessayer</string>
     <string name="composition_audio_play">Lire</string>
     <string name="composition_audio_pause">Pause</string>
@@ -501,6 +502,7 @@
     <string name="phone_install_step_scan">Scannez ce code avec l'appareil photo du téléphone et ouvrez le lien.</string>
     <string name="phone_install_step_allow">Quand le navigateur le demande, autorisez-le à installer des applications depuis cette source, puis ouvrez le fichier téléchargé.</string>
     <string name="phone_install_step_open">Ouvrez Noteelus.</string>
+    <string name="phone_install_step_drive">Connectez-vous à Google Drive sur le téléphone pour retrouver vos notes.</string>
     <string name="phone_install_no_apk">Cette copie de Noteelus ne contient pas l'application Android.</string>
     <string name="phone_install_no_network">Aucun réseau trouvé. Connectez cet ordinateur au même réseau Wi-Fi que le téléphone, puis rouvrez ce guide.</string>
     <string name="phone_install_expired">Le lien s'est fermé au bout de dix minutes. Fermez ce guide et rouvrez-le pour un nouveau code.</string>

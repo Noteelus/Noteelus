@@ -38,7 +38,17 @@ class InMemoryFileStorageManager : FileStorageManager {
         return path
     }
 
-    override suspend fun readFile(filePath: String): ByteArray? = files[filePath]
+    // How many times a file was read whole, which an upload never does
+    val wholeReads = java.util.concurrent.atomic.AtomicInteger()
+
+    override suspend fun readFile(filePath: String): ByteArray? = files[filePath]?.also { wholeReads.incrementAndGet() }
+
+    override suspend fun fileSize(filePath: String): Long? = files[filePath]?.size?.toLong()
+
+    override suspend fun readPiece(filePath: String, offset: Long, length: Int): ByteArray? = files[filePath]?.let { whole ->
+        val start = minOf(offset, whole.size.toLong()).toInt()
+        whole.copyOfRange(start, minOf(start.toLong() + length, whole.size.toLong()).toInt())
+    }
 
     override suspend fun deleteFile(filePath: String): Boolean = files.remove(filePath) != null
 
