@@ -212,6 +212,8 @@ import noteelus.composeapp.generated.resources.settings_trash_restore
 import noteelus.composeapp.generated.resources.settings_trash_title
 import noteelus.composeapp.generated.resources.settings_typewriter_mode
 import noteelus.composeapp.generated.resources.settings_scroll_sync
+import noteelus.composeapp.generated.resources.settings_align_tables
+import noteelus.composeapp.generated.resources.settings_align_tables_detail
 import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
@@ -445,6 +447,14 @@ fun SettingsScreen(
                             description = stringResource(Res.string.settings_typewriter_mode_detail),
                             checked = preferences.typewriterMode,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setTypewriterMode(checked) } },
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_align_tables),
+                            description = stringResource(Res.string.settings_align_tables_detail),
+                            checked = preferences.alignEditorTables,
+                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAlignEditorTables(checked) } },
                         )
                     },
                     // A phone shows one pane at a time: nothing to scroll together

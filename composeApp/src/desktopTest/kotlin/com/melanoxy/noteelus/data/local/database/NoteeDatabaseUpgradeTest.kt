@@ -69,14 +69,14 @@ class NoteeDatabaseUpgradeTest {
         }
     }
 
-    // Every version before the containers held test data only: each starts empty, and keeps what
-    // is written into it from then on
+    // Every version before the editor's tables lined up held test data only: each starts empty, and
+    // keeps what is written into it from then on
     @Test
-    fun everyOlderDatabaseStartsEmptyAtVersion7AndKeepsWorking() = runTest {
-        for (version in 1..6) {
+    fun everyOlderDatabaseStartsEmptyAtVersion8AndKeepsWorking() = runTest {
+        for (version in 1..7) {
             directory.listFiles()?.forEach { it.delete() }
             writeDatabaseFromSchema(version)
-            if (version == 6) {
+            if (version >= 6) {
                 withoutRoom { connection ->
                     connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position) VALUES (1, 'Old', 0, 'f', 0, 0)")
                     connection.execSQL(
@@ -97,7 +97,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(7, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(8, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -113,14 +113,14 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion7AsExported() = runTest {
+    fun aFreshInstallIsVersion8AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/7.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/8.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(7, connection.readLong("PRAGMA user_version"))
+            assertEquals(8, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
         }
     }
@@ -144,9 +144,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 8") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 9") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 8 to 7 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 9 to 8 was required")
     }
 
     @Test
