@@ -53,6 +53,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.melanoxy.noteelus.data.local.database.databaseFile
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.services.SaveOnExit
+import com.melanoxy.noteelus.data.services.SystemTrust
 import com.melanoxy.noteelus.di.initKoin
 import com.melanoxy.noteelus.ui.components.fileKit.core.FileKitPlatformSettings
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
@@ -65,6 +66,9 @@ import java.io.File
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
+    // Before any connection, for the self-test and the demo too: on Windows, HTTPS also trusts the
+    // roots of Windows's store, where an antivirus that scans HTTPS puts its own
+    SystemTrust.installAtStart()
     // Noteelus --self-test [report]: the checks of a shrunk build, with no window and away from the
     // notes. Before anything else, so that nothing is opened in the real data folder
     if (args.firstOrNull() == SELF_TEST_ARGUMENT) {
