@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.data.cipher
 
 import com.melanoxy.noteelus.data.lock.pbkdf2HmacSha256 as lockPbkdf2
+import java.text.Normalizer
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -134,6 +138,81 @@ class CipherPrimitivesTest {
                 pbkdf2HmacSha256(platform.sha256, passwordBytes(platform.normalizer, password.toCharArray()), salt, 2_000, 32),
             )
         }
+    }
+
+    // The same, for 200 passwords drawn at random: ASCII, accents, other alphabets, emoji beyond the
+    // first plane, from one character to 400, past HMAC's 64-byte block where the key is hashed
+    // first. Each is also typed decomposed, which must give the same key. A failure names the round,
+    // never the password
+    @Test
+    fun pbkdf2IsJavasForTwoHundredRandomPasswords() {
+        val random = Random(600_000)
+        val ascii = (0x20..0x7E).toList()
+        val accents = "àâäçéèêëîïôöùûüÿœæÀÉÈÊÔÙŒñßøåÅ".map { it.code }
+        val alphabets = (0x0391..0x03A9) + (0x0410..0x044F) + (0x4E00..0x4E80) + (0x05D0..0x05EA) + (0xAC00..0xAC40)
+        val emoji = (0x1F600..0x1F64F) + listOf(0x1F511, 0x1F512, 0x2764, 0x1F9D1, 0x1F3FD, 0x200D)
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        var beyondOneBlock = 0
+        var beyondTheFirstPlane = 0
+        var decomposable = 0
+        repeat(200) { round ->
+            val length = when (round % 4) { 0 -> random.nextInt(1, 9); 1 -> random.nextInt(8, 33); 2 -> random.nextInt(33, 130); else -> random.nextInt(130, 401) }
+            val pool = when (round % 5) { 0 -> ascii; 1 -> ascii + accents; 2 -> alphabets; 3 -> emoji; else -> ascii + accents + alphabets + emoji }
+            val composed = Normalizer.normalize(buildString { repeat(length) { appendCodePoint(pool.random(random)) } }, Normalizer.Form.NFC)
+            val decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD)
+            val salt = random.nextBytes(16)
+            val iterations = random.nextInt(1, 40)
+            val size = listOf(32, 32, 20, 33, 64).random(random)
+            val spec = PBEKeySpec(composed.toCharArray(), salt, iterations, size * 8)
+            val javas = factory.generateSecret(spec).encoded
+            spec.clearPassword()
+            assertContentEquals(javas, pbkdf2HmacSha256(platform.sha256, passwordBytes(platform.normalizer, composed.toCharArray()), salt, iterations, size), "round $round")
+            assertContentEquals(javas, pbkdf2HmacSha256(platform.sha256, passwordBytes(platform.normalizer, decomposed.toCharArray()), salt, iterations, size), "round $round, decomposed")
+            assertContentEquals(composed.encodeToByteArray(), passwordBytes(platform.normalizer, decomposed.toCharArray()), "round $round, the bytes")
+            if (composed.encodeToByteArray().size > 64) beyondOneBlock++
+            if (composed.any { it.isSurrogate() }) beyondTheFirstPlane++
+            if (composed != decomposed) decomposable++
+        }
+        assertTrue(beyondOneBlock >= 80 && beyondTheFirstPlane >= 60 && decomposable >= 60, "$beyondOneBlock long, $beyondTheFirstPlane with emoji, $decomposable with accents")
+    }
+
+    // The passwords no keyboard types, so that nothing about them is a surprise. The expected bytes
+    // are Python's hashlib.pbkdf2_hmac('sha256', …, b'noteelus-salt-16', 1000, 32), printed by
+    // tools/cipher/second-implementation.py
+    @Test
+    fun pbkdf2OfTheOddPasswords() {
+        val salt = "noteelus-salt-16".encodeToByteArray()
+        fun derived(password: CharArray) = pbkdf2HmacSha256(platform.sha256, passwordBytes(platform.normalizer, password), salt, 1_000, 32).toHex()
+        // The empty password: HMAC's key of no byte. The cipher refuses to write a key file under it
+        assertEquals("61bd56e11bc59e8b9171c4745207e216fa7908fbb4c7a4608a2b4b1e3ce666e0", derived(CharArray(0)))
+        // A NUL inside is a byte like another, not the end of the password
+        assertEquals("5071d2378e424f7d2c47279743662d3a610104d407b7c7389432700184892db1", derived(charArrayOf('a', '\u0000', 'b')))
+        // HMAC pads a short key with zeros, so in PBKDF2-HMAC, here as in every implementation, NULs
+        // at the end of a password change nothing. No keyboard types one
+        val abc = "528cb6001dda918d157f651d9997cd855e499b0a30357e3c7867646b89bb36ae"
+        assertEquals(abc, derived("abc".toCharArray()))
+        assertEquals(abc, derived(charArrayOf('a', 'b', 'c', '\u0000')))
+        // Half of an emoji, as a text field cut at a length could leave: U+FFFD on every device, where
+        // Java's own PBKDF2 would take « ? »
+        assertEquals("b65d542e3765a10bacc799ac184006d14893e885ef7dd5ef68e8162c5f301300", derived(charArrayOf('a', '\ud83d', 'b')))
+        assertEquals("b65d542e3765a10bacc799ac184006d14893e885ef7dd5ef68e8162c5f301300", derived(charArrayOf('a', '\udd11', 'b')))
+        // 200 bytes: beyond the block, HMAC hashes the key first
+        assertEquals("1b51f60ccd0d0e472cea7b64e3d2aefe34510ac7b9cb56b4451ee9e9ab5b466d", derived("é".repeat(100).toCharArray()))
+        // Java's own agrees wherever it takes the password as it is
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        for (password in listOf("a\u0000b", "abc", "é".repeat(100), "x".repeat(63), "x".repeat(64), "x".repeat(65))) {
+            assertEquals(factory.generateSecret(PBEKeySpec(password.toCharArray(), salt, 1_000, 256)).encoded.toHex(), derived(password.toCharArray()), "${password.length} characters")
+        }
+    }
+
+    @Test
+    fun bytesAreComparedWhole() {
+        val bytes = ByteArray(32) { it.toByte() }
+        assertTrue(sameBytes(bytes, bytes.copyOf()))
+        for (i in bytes.indices) assertFalse(sameBytes(bytes, bytes.copyOf().also { it[i] = (it[i] + 1).toByte() }), "byte $i")
+        assertFalse(sameBytes(bytes, bytes.copyOf(31)))
+        assertFalse(sameBytes(ByteArray(0), ByteArray(1)))
+        assertTrue(sameBytes(ByteArray(0), ByteArray(0)))
     }
 
     @Test
