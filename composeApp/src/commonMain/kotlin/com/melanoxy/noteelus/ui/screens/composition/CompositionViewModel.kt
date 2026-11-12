@@ -722,7 +722,8 @@ class CompositionViewModel(
             val lines = if (pinnedAt != null && pinnedEnd != null) all.filter { it <= pinnedAt || it > pinnedEnd } else all
             var shownLines = noteeShownEmptyLines(lines, isFirst = isFirst && lines.size == all.size, isLast = isLast, isInTheNote = isInTheNote)
             if (emptiedAt != null && emptiedAt in lines && emptiedAt !in shownLines) {
-                val isTheGap = shownLines.size == lines.size - 1 && emptiedAt == lines.first()
+                // When the emptied paragraph is the gap's only line, it shows all the same, in its place
+                val isTheGap = shownLines.size == lines.size - 1 && emptiedAt == lines.first() && lines.size > 1
                 shownLines = if (isTheGap) lines.dropLast(1) else (shownLines + emptiedAt).sorted()
             }
             return shownLines.map { at ->

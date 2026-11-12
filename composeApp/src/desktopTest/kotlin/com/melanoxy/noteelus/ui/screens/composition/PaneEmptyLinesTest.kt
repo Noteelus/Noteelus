@@ -259,6 +259,66 @@ class PaneEmptyLinesTest {
         app.waitUntil("the first item has the caret") { scene.renderFrame(); field == "un" }
     }
 
+    // ↓ in the middle of a text moves inside it: only its end sends the caret to the line under it
+    @Test
+    fun downInTheMiddleOfATextKeepsTheCaretThere() = runBlocking {
+        openNote(note)
+        drawn("Haut")
+        val bounds = boundsOf("Haut")
+        scene.clickAt(bounds.right - 2, bounds.center.y)
+        app.waitUntil("« Haut » has the caret") { scene.renderFrame(); field == "Haut" }
+        settled()
+        scene.selectInFocusedField(2, 2)
+        settled()
+        scene.pressKey(Key.DirectionDown)
+        settled()
+        assertEquals("Haut", field)
+    }
+
+    // A key that reaches an empty line that holds text by now, written there by the editor or a
+    // sync, writes nothing: Backspace would take that text out with the line
+    @Test
+    fun aKeyOnAnEmptyLineThatHoldsTextByNowWritesNothing() = runBlocking {
+        openNote(note)
+        shownAsIs()
+        val line = app.renderedItems.first { it.isAnEmptyLine } as CompositionItem.Text
+        val editing = line.editing!!
+        val block = editing.block!!
+        app.ui { session.edit(app.bufferId!!) { it.replaceKeepingSelection(block.start, block.start, "texte") } }
+        val changed = note.replaceRange(block.start, block.start, "texte")
+        app.waitForEditorText(changed)
+        app.ui { editing.onKey!!(NoteeShownKey.BackspaceAtStart, block, 0, "") {} }
+        app.ui { editing.onKey!!(NoteeShownKey.Enter, block, 0, "") {} }
+        app.ui { editing.write(block, "", "", 0, 0, "x", Any()) }
+        app.settle()
+        assertEquals(changed, app.editorText)
+    }
+
+    // A paragraph right between two blocks, emptied: its empty line stays where it was, among
+    // the blocks of its own list, with the focus
+    @Test
+    fun anEmptiedParagraphBetweenTwoBlocksStaysInItsPlace() = runBlocking {
+        for ((text, emptied) in listOf(
+            "# T\nb\n- c" to "# T\n\n- c",
+            ":::details[S]{open}\n# T\nb\n- c\n:::\nfin" to ":::details[S]{open}\n# T\n\n- c\n:::\nfin",
+        )) {
+            openNote(text)
+            drawn("b")
+            val bounds = boundsOf("b")
+            scene.clickAt(bounds.right - 2, bounds.center.y)
+            app.waitUntil("« b » has the caret") { scene.renderFrame(); field == "b" }
+            scene.pressKey(Key.A, withCommandKey = true)
+            scene.renderFrame()
+            scene.pressKey(Key.Backspace)
+            app.waitForEditorText(emptied)
+            settled()
+            val items = app.renderedItems.let { top -> top.filterIsInstance<CompositionItem.Details>().singleOrNull()?.items ?: top }
+            val kinds = items.map { if (it.isAnEmptyLine) "E" else it::class.simpleName }
+            assertEquals(listOf("Title", "E", "ItemList"), kinds, "in '$text'")
+            assertEquals("", field)
+        }
+    }
+
     // ---- A REAL SEQUENCE ----
 
     private fun isText(label: String) = { node: SemanticsNode ->
