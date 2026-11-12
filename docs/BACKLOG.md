@@ -88,6 +88,8 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 - **Typing speed, merged on 12 November.** A key composes again only the block that changed (40 editor keys: 327 blocks to 48; 10 cell keys: 61 to 10), the note is parsed once per key, a cell reads no table on the main thread, the editor's line numbers are skipped; the same pictures to the byte. Pane items are kept across builds and their functions re-pointed (`PaneItemsKept`, `PaneCalls.kt`); reviewed with 19 mutations, 2,466 tests. Left: the editor's own text paint and relayout on a long note (inside BasicTextField), about 700 composables for the changed block's menu per key. Installers rebuilt the same morning (`dist/`), the Mac one signed locally; the new APK is on the Pixel.
 
+- **The demo on a new installation, 12 November.** The launch that finds no database makes the demo tree and opens « Bienvenue » (desktop `main.kt`, Android `MainApplication`), once: notes thrown away do not come back, and an installation that already has a database gets nothing (Réglages > « Notes de démonstration » stays). The demo's containers and folders now have fixed uuids, as its notes, so two devices that each made theirs hold one tree once on Drive. Not seen on a really new installation yet; the demo already on the owner's Drive has the old random folder ids and would double on a new device.
+
 ## In progress
 
 Launched on 12 November at 10:00 at 90 % of the week, at the owner's word (« finis les 10 % d'une manière ou d'une autre »): workflow `noteelus-finish-batch-pixel.js`, two builds each checked by an Opus agent, to be merged by the main session.

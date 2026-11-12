@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.demo
 
+import kotlin.coroutines.cancellation.CancellationException
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -47,15 +48,15 @@ object DemoContent {
             if (note == DEMO_WELCOME) welcomeNoteId = id
         }
         DEMO_CONTAINERS.forEach { container ->
-            val containerId = noteRepository.createContainer(container.name, container.color)
+            val containerId = noteRepository.createContainer(container.name, container.color, demoPlaceUuid(container.name))
             container.folders.forEach { folder ->
-                val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, containerId = containerId))
+                val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, containerId = containerId, uuid = demoPlaceUuid(folder.name)))
                 folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
             }
             container.notes.forEach { write(it, NotePlace.Container(containerId)) }
         }
         DEMO_ROOT_FOLDERS.forEach { folder ->
-            val folderId = noteRepository.createFolder(FolderEntity(name = folder.name))
+            val folderId = noteRepository.createFolder(FolderEntity(name = folder.name, uuid = demoPlaceUuid(folder.name)))
             folder.notes.forEach { write(it, NotePlace.Folder(folderId)) }
         }
         Outcome.Created(
@@ -66,11 +67,49 @@ object DemoContent {
             welcomeNoteId = welcomeNoteId,
         )
     }
+
+    // On a new installation the demo is the best guide there is (the owner, 12 November 2026): it
+    // is made once, at the launch that found no database, and « Bienvenue » opens. Never again:
+    // notes thrown away must not come back. Returns whether it was made
+    suspend fun createOnFirstLaunch(
+        isFirstLaunch: Boolean,
+        noteRepository: NoteRepository,
+        storage: FileStorageManager,
+        read: suspend (String) -> ByteArray = { Res.readBytes(it) },
+    ): Boolean {
+        if (!isFirstLaunch) return false
+        val outcome = try {
+            create(noteRepository, storage, read)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return false // a first launch without its demo is still a launch
+        }
+        if (outcome !is Outcome.Created) return false
+        noteRepository.noteEditorSession.openNote(outcome.welcomeNoteId)
+        return true
+    }
 }
 
 // ---- THE TREE ----
 
 internal const val DEMO_FOLDER = "files/demo"
+
+// The containers and folders of the demo keep the same uuid on every device, as its notes do: two
+// devices that each made their demo before meeting on Drive then hold one tree, not two
+private val DEMO_PLACE_UUIDS = mapOf(
+    "Maison" to "d0c801bb-af63-47cb-882f-543d75d62c4b",
+    "Voyages" to "72d7c2ec-1dec-4003-9468-69bc66ee42ae",
+    "Travail" to "12686d51-ec42-448b-8d67-50481187fd4a",
+    "Cuisine" to "51ba4fd7-d8c5-4977-b178-8116e5df648d",
+    "Lectures" to "ef9c22ec-0162-443d-a150-891beac550bf",
+    "Comptes" to "0e59c628-aab8-46b9-92d0-db55071c8399",
+    "Lisbonne, mars 2027" to "5b588db1-7805-40bf-8c5f-933f13fe723a",
+    "Projet Atlas" to "9ee28266-b12b-497b-812e-031a806e7ddb",
+    "Démarrer ici" to "58114bca-588b-4760-9ba4-238e3f1622f0",
+)
+
+internal fun demoPlaceUuid(name: String): String = DEMO_PLACE_UUIDS.getValue(name)
 
 // file is the note's text in DEMO_FOLDER; uuid is the one other demo notes link to
 internal data class DemoNote(val file: String, val title: String, val uuid: String, val isFavorite: Boolean = false)

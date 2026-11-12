@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import com.melanoxy.noteelus.data.demo.DemoContent
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -83,8 +86,12 @@ fun main(args: Array<String>) {
 
     // Koin starts once, here: the application block below runs again each time the pin changes,
     // and a second start throws and closes the app
+    // Read before the database is opened, which makes its file
+    val isFirstLaunch = !databaseFile().exists()
     initKoin()
     val koin = KoinPlatform.getKoin()
+    // A new installation starts with the demo notes, « Bienvenue » open
+    CoroutineScope(Dispatchers.IO).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
 
     application {
 

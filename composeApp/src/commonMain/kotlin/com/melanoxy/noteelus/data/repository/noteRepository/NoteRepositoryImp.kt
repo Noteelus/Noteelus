@@ -57,8 +57,8 @@ class NoteRepositoryImp(
 
     // ---- CONTAINER ----
 
-    override suspend fun createContainer(name: String, color: ContainerColor): Long {
-        return containerDao.insertLast(ContainerEntity(name = name, color = color))
+    override suspend fun createContainer(name: String, color: ContainerColor, uuid: String): Long {
+        return containerDao.insertLast(ContainerEntity(name = name, color = color, uuid = uuid))
     }
 
     override suspend fun renameContainer(containerId: Long, name: String) {
