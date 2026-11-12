@@ -131,6 +131,12 @@ internal class AttachmentActions(
         playbackFlow.value = null
     }
 
+    // The pane was built again: the sound whose line is gone stops
+    fun stopUnlessIn(paths: Set<String>) {
+        val playing = playbackFlow.value ?: return
+        if (playing.path !in paths) stop()
+    }
+
     // Shows where the sound is, again and again while it plays
     private fun follow(path: String, playing: Sound) {
         ticker?.cancel()
