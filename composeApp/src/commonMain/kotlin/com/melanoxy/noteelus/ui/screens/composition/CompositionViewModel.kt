@@ -673,14 +673,51 @@ class CompositionViewModel(
     }
 
     // The + under an item: what the toolbar writes for this kind, after the item's part. The words
-    // to type over are read first, in the app's language
-    private fun insertAfterItem(itemKey: String, kind: PaneInsertKind) {
+    // to type over are read first, in the app's language. With focusInPane, the new block's text
+    // takes the caret in the pane once it is built there, where the editor would select it
+    private fun insertAfterItem(itemKey: String, kind: PaneInsertKind, focusInPane: Boolean = false) {
         val place = placeAfter(itemKey) ?: return
         viewModelScope.launch {
             val words = kind.words.map { getString(it) }
             val write = kind.toolbarWrite(words) ?: return@launch
-            noteEditorSession.writePaneInsert(place, write)
+            if (!noteEditorSession.writePaneInsert(place, write) || !focusInPane) return@launch
+            val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
+            var at = written.selection.min
+            while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
+            insertedToFocus = InsertedToFocus(written.text, at)
         }
+    }
+
+    // The + of a phone: the new block shows in the pane, where its text takes the caret and the
+    // keyboard comes up; the editor, out of sight, is left alone. Texte opens a line of its own
+    // there, written by its first key, where it can: a line next to a block of a section is written
+    // at once, empty
+    fun insertInPane(itemKey: String, kind: PaneInsertKind) {
+        if (kind == PaneInsertKind.Text && openParagraphAt(itemKey, after = true)) return
+        insertAfterItem(itemKey, kind, focusInPane = true)
+    }
+
+    // The block the + of a phone just wrote: where it starts in the note as written, until the pane
+    // builds that note and gives the block's text the caret
+    private class InsertedToFocus(val text: String, val at: Int)
+
+    @Volatile
+    private var insertedToFocus: InsertedToFocus? = null
+
+    // Whether the part starting at at, in the note being built, is the block the + just wrote; it is
+    // then given the caret once only. A build of the note before the write never matches
+    private fun focusInsertedAt(text: String, at: Int): InsertedToFocus? {
+        val inserted = insertedToFocus?.takeIf { it.at == at && it.text.length == text.length && it.text == text } ?: return null
+        insertedToFocus = null
+        return inserted
+    }
+
+    // The key of the text of a block the + writes that takes the caret: a title's, a paragraph's, the
+    // first item of a list. Null for the others, which have no text to type first
+    private fun textKeyOf(block: NoteeBlock, key: String): String? = when (block) {
+        is NoteeBlock.Title, is NoteeBlock.Paragraph -> key
+        is NoteeBlock.ItemList -> "$key#0"
+        else -> null
     }
 
     // The items of a note as the pane shows them, its sections opened or closed as they are, but in
@@ -797,6 +834,7 @@ class CompositionViewModel(
             while (!isNoteeLineEnd(text, end)) end++
             if (end < text.length) end += if (text.startsWith("\r\n", end)) 2 else 1
             starts?.put(key, PaneItemSource(at, end, group))
+            if (!isTooNew && focusInsertedAt(text, at) != null) pendingFocus = PendingFocus(key, NoteeFocusRequest(0))
             val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors, calls)
                 .copy(
                     onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
@@ -857,6 +895,9 @@ class CompositionViewModel(
                 }
                 val source = PaneItemSource(block.start, block.end, group)
                 starts?.put(key, source)
+                if (!isTooNew) focusInsertedAt(text, block.start)?.let { textKeyOf(block, key) }?.let { textKey ->
+                    pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE))
+                }
 
                 // A paragraph with lines of embeds gives the text around them and the attachments
                 if (block is NoteeBlock.Paragraph) {
@@ -1716,19 +1757,18 @@ class CompositionViewModel(
             }))
         }
 
-    // A click in a gap of the pane: under a picture, a line after it; over one, a line before it.
-    // Where empty lines of the note are between them, the pane puts the caret on them, and nothing
-    // is opened
+    // A click in a gap between two blocks of the pane's own list: a line after the block over it, or
+    // before the first block. Where empty lines of the note are there, the pane puts the caret on
+    // them, and nothing is opened. A gap inside a section opens nothing: its blocks are no anchor
     private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
         val items = compositionUiState.compositionItemListStateFlow.value
-        val starts = sourceStarts.starts
         val above = items.firstOrNull { it.key == aboveKey }
         val below = items.firstOrNull { it.key == belowKey }
         val next = if (aboveKey == null) items.firstOrNull() else above?.let { items.getOrNull(items.indexOf(it) + 1) }
         if (next?.isAnEmptyLine == true) return
         when {
-            isPictureBlock(above, items, starts) -> openParagraphAt(requireNotNull(above).key, after = true)
-            isPictureBlock(below, items, starts) -> openParagraphAt(requireNotNull(below).key, after = false)
+            above != null -> openParagraphAt(above.key, after = true)
+            aboveKey == null && below != null -> openParagraphAt(below.key, after = false)
         }
     }
 

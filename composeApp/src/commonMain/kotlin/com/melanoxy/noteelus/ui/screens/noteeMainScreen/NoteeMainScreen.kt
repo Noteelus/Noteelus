@@ -103,6 +103,7 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
+import com.melanoxy.noteelus.ui.screens.editor.EditorFilePicker
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
@@ -165,6 +166,8 @@ fun NoteeMainScreen(
 
     // The save dialog of Télécharger needs it on Android, whichever pane is shown
     InitFileKit()
+    // The picker of Média and of the pane's pictures, whichever pane is shown
+    EditorFilePicker(editorViewModel.editorUiState)
 
     // On the Mac a click on a note of the explorer takes the user into it, as in an editor of
     // files. The explorer of a phone never does: the keyboard would open over a note only read
@@ -185,18 +188,20 @@ fun NoteeMainScreen(
             paneUiState.onLeaveFullScreen()
             editorFocusRequests++
         }, onAddPicturesBeside = { write ->
-            // The toolbar's file dialog, and its picker, which the editor holds
-            sharedComponentViewModel.showEditor()
+            // The toolbar's file dialog and its picker, which stay on the view the user is in
             editorViewModel.joinFilesBeside(write)
         }, onInsertBlock = { itemKey, kind ->
-            when (kind) {
-                // The toolbar's file dialog, and its picker, which the editor holds
-                PaneInsertKind.Picture -> compositionViewModel.placeAfter(itemKey)?.let { place ->
-                    sharedComponentViewModel.showEditor()
+            val hasText = kind == PaneInsertKind.Text || kind == PaneInsertKind.Title || kind == PaneInsertKind.List
+            when {
+                // The toolbar's file dialog and its picker, which stay on the view the user is in
+                kind == PaneInsertKind.Picture -> compositionViewModel.placeAfter(itemKey)?.let { place ->
                     editorViewModel.joinFilesAsABlock(place)
                 }
-                // A text is typed in the editor until the pane writes paragraphs
-                PaneInsertKind.Text -> {
+                // A phone stays on the pane: the new block's text takes the caret there, the
+                // keyboard up, as the editor out of sight could not show it
+                hasText && !platformIsDesktop() -> compositionViewModel.insertInPane(itemKey, kind)
+                // The desktop types a text in the editor beside the pane
+                kind == PaneInsertKind.Text -> {
                     paneUiState.onInsertBlock(itemKey, kind)
                     sharedComponentViewModel.showEditor()
                     paneUiState.onLeaveFullScreen()

@@ -50,6 +50,26 @@ import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
 
+// The file picker of Média and of the pane's pictures. Composed where it stays whichever view a
+// phone shows, so that choosing pictures from the pane never takes the user to the editor
+@Composable
+fun EditorFilePicker(editorUiState: EditorUiState) {
+    val multipleFilesPicker = rememberFilePickerLauncher(
+        mode = PickerMode.Multiple(),
+        title = "Multiple files picker", // todo replace with StringResources
+        initialDirectory = null,
+        onResult = editorUiState.onSelectedNewFilesToJoin,
+        platformSettings = LocalAppConfiguration.current.platformSettings
+    )
+    LaunchedEffect(true) {
+        editorUiState.editorEventSharedFlow.collectLatest { event ->
+            when (event) {
+                EditorEvent.OpenPickerFiles -> multipleFilesPicker.launch()
+            }
+        }
+    }
+}
+
 @Composable
 fun EditorScreen(
     editorUiState: EditorUiState,
@@ -60,31 +80,6 @@ fun EditorScreen(
     // What a tab's menu does to its note: the explorer does it (NoteeMainScreen)
     onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
 ) {
-
-    // ---- FILE PICKER / SAVER ----
-
-    val multipleFilesPicker = rememberFilePickerLauncher(
-        mode = PickerMode.Multiple(),
-        title = "Multiple files picker", // todo replace with StringResources
-        initialDirectory = null,
-        onResult = editorUiState.onSelectedNewFilesToJoin,
-        platformSettings = LocalAppConfiguration.current.platformSettings
-    )
-
-
-    // ---- EDITOR EVENT ----
-
-
-
-    LaunchedEffect(true) {
-
-        editorUiState.editorEventSharedFlow.collectLatest { event ->
-            when (event) {
-                EditorEvent.OpenPickerFiles -> multipleFilesPicker.launch()
-            }
-        }
-
-    }
 
     // A plain value, not a delegate: a key event must carry the bufferId this field was composed
     // with, not the latest one

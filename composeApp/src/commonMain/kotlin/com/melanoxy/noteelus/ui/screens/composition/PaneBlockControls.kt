@@ -78,6 +78,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -305,6 +306,10 @@ internal val LocalPaneBlockProbe = staticCompositionLocalOf<PaneBlockProbe?> { n
 // Handed the pane's blocks, for a test that drags files over them as the system does, which a test
 // cannot. Always null in the app
 internal val LocalPaneBlocksTaker = staticCompositionLocalOf<((PaneBlocks) -> Unit)?> { null }
+
+// True for a test that plays a phone on the desktop: the pane's blocks are then a touch screen's.
+// Always null in the app, which asks the platform
+internal val LocalPaneIsTouch = staticCompositionLocalOf<Boolean?> { null }
 
 private fun Modifier.probed(probe: PaneBlockProbe?, key: String): Modifier = if (probe == null) this else this
     .layout { measurable, constraints ->
@@ -658,6 +663,18 @@ private fun PaneBlockHandle(
             .pointerHoverIcon(PointerIcon.Hand)
             .onGloballyPositioned { coordinates = it }
             .semantics { contentDescription = label }
+            // A phone's handle is at the screen's edge: a drag of it is the app's, never Back's
+            .then(if (blocks.isTouch) Modifier.notSystemGestures() else Modifier)
+            // The handle stands in the margin, out of its block's bounds: a finger that rests on it
+            // keeps the block selected, or its handle would fade out under the finger, with the drag
+            .pointerInput(blocks, key) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && blocks.selected == key) blocks.isPressOnTheSelected = true
+                    }
+                }
+            }
             .pointerInput(blocks, key) {
                 try {
                     detectDragGestures(

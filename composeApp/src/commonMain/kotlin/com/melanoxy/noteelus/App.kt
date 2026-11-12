@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.ui.components.items.lock.KeptScroll
+import com.melanoxy.noteelus.ui.components.utils.BackAtTheRootLeaves
 import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.LockScreen
 import com.melanoxy.noteelus.ui.components.items.lock.SetPasswordDialog
@@ -63,12 +64,16 @@ private lateinit var noteeDialogBoxState: MutableState<NoteeDialogBoxStateItem?>
 
 @Composable
 fun App(
-    appConfiguration: AppConfiguration
+    appConfiguration: AppConfiguration,
+    // What a Back that nothing in the app takes does instead of closing it: a phone's Home
+    onBackAtTheRoot: (() -> Unit)? = null,
 ) {
 
     CompositionLocalProvider(
         LocalAppConfiguration provides appConfiguration
     ) {
+        // First, so that every other Back handler of the app comes before it
+        BackAtTheRootLeaves(onBackAtTheRoot)
 
         // ---- DI -----
         val navigator = currentKoinScope().get<Navigator>()
