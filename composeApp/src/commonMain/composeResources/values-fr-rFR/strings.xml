@@ -312,6 +312,19 @@
     <string name="explorer_tool_show_open_note">Montrer la note ouverte</string>
     <string name="explorer_tool_expand_all">Tout déplier</string>
     <string name="explorer_tool_collapse_all">Tout replier</string>
+    <!-- Plusieurs lignes de l'explorateur choisies ensemble -->
+    <string name="explorer_menu_select">Sélectionner</string>
+    <string name="explorer_menu_delete_rows">Supprimer %1$s</string>
+    <plurals name="explorer_rows_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
+    <plurals name="explorer_rows_folders"><item quantity="one">%1$d dossier</item><item quantity="other">%1$d dossiers</item></plurals>
+    <plurals name="explorer_rows_containers"><item quantity="one">%1$d conteneur</item><item quantity="other">%1$d conteneurs</item></plurals>
+    <plurals name="explorer_rows_items"><item quantity="one">%1$d élément</item><item quantity="other">%1$d éléments</item></plurals>
+    <string name="dialog_box_title_delete_rows">Supprimer %1$s ?</string>
+    <string name="dialog_box_text_delete_rows_notes">Elles iront dans la Corbeille.</string>
+    <string name="dialog_box_text_delete_rows_holding">Ils seront supprimés, et les notes qu’ils contiennent iront dans la Corbeille.</string>
+    <string name="explorer_selection_move">Déplacer</string>
+    <string name="explorer_selection_move_to_root">À la racine</string>
+    <string name="snackbar_explorer_move_refused">Tout ne peut pas aller là : rien n’a bougé</string>
     <string name="explorer_copy_suffix">(copie)</string>
 
 <!-- EXPLORER SORT -->

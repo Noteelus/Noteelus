@@ -48,7 +48,8 @@ Groups by what they act on, the most used first, one divider between two groups:
   Supprimer la ligne. Its column: Insérer à gauche, à droite | Déplacer à gauche, à droite |
   Aligner, Couleur | Supprimer la colonne.
 - The explorer: Renommer, Couleur | Nouveau dossier, Nouvelle note | Copier, Couper, Coller |
-  Supprimer.
+  Supprimer; opened by a finger, Sélectionner before Supprimer. Several rows selected: Ajouter aux
+  favoris or Retirer des favoris (all notes only) | Copier, Couper | Supprimer 5 notes.
 - The « + » of the pane: Texte, Titre, Liste | Tableau, Graphique, Champ | Image, Section,
   Séparateur.
 
