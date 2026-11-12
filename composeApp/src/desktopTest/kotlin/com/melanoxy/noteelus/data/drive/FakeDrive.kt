@@ -110,6 +110,16 @@ class FakeDrive(private val idPrefix: String = "file") {
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (offline) throw IOException("offline")
         beforeAnswer?.invoke(request.method.value, request.url.encodedPath)
+        // The files go three at a time: Drive answers one request at a time here
+        val (answer, location, bytes) = synchronized(this@FakeDrive) { reply(request) }
+        val headers = location?.let { headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Location to listOf(it)) }
+            ?: headersOf(HttpHeaders.ContentType, "application/json")
+        val status = HttpStatusCode.fromValue(answer.first)
+        return if (bytes != null) respond(bytes, status, headers) else respond(answer.second, status, headers)
+    }
+
+    // Inside the lock: the answer, the Location of a resumable upload and the bytes of a file
+    private fun reply(request: HttpRequestData): Triple<Pair<Int, String>, String?, ByteArray?> {
         val cut = requestsBeforeCut
         val cutHere = cut != null && cut <= 0
         if (cut != null) requestsBeforeCut = cut - 1
@@ -120,6 +130,7 @@ class FakeDrive(private val idPrefix: String = "file") {
 
         val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
         location = null
+        mediaBytes = null
         val answer = when {
             scripted.isNotEmpty() -> scripted.removeFirst()
             token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
@@ -130,12 +141,7 @@ class FakeDrive(private val idPrefix: String = "file") {
             offline = true
             throw IOException("cut after the change")
         }
-        val headers = location?.let { headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Location to listOf(it)) }
-            ?: headersOf(HttpHeaders.ContentType, "application/json")
-        val status = HttpStatusCode.fromValue(answer.first)
-        val bytes = mediaBytes
-        mediaBytes = null
-        return if (bytes != null) respond(bytes, status, headers) else respond(answer.second, status, headers)
+        return Triple(answer, location, mediaBytes)
     }
 
     // The bytes of the answer, for a file sent as bytes
