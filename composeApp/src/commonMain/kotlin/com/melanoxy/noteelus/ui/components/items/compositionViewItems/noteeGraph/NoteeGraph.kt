@@ -112,7 +112,10 @@ fun NoteeGraph(
                 // Calculate nice grid intervals, from the values of all the series. Points that each
                 // have a label get a tick each
                 // Bars stand on 0, which the axis then holds
-                val yAxis = graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.yValues } + if (isBar) listOf(0.0) else emptyList())
+                val yAxis = graphAxis(
+                    noteeGraphUiState.graphItems.flatMap { item -> item.yValues } + if (isBar) listOf(0.0) else emptyList(),
+                    maxTicks = graphTicksFor(noteeGraphUiState.height.toFloat()),
+                )
                 val xAxis = (noteeGraphUiState.xLabels?.let { graphLabelAxis(it.size) }
                     ?: graphAxis(noteeGraphUiState.graphItems.flatMap { item -> item.xValues }))
                     .let { axis -> if (isBar) axis.withRoomForBars() else axis }
@@ -232,7 +235,8 @@ fun NoteeGraph(
         } else noteeGraphUiState.graphItems.map { item -> item.color to item.label }
         // Entries that do not fit on one line go to the next, whole: a narrow pane squeezed the last
         // one into a column of letters
-        FlowRow(
+        // Colours that name nothing say nothing: no legend then
+        if (legend.any { (_, label) -> label.isNotEmpty() }) FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalArrangement = Arrangement.spacedBy(4.dp),

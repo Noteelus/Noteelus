@@ -171,6 +171,7 @@ import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.data.lock.AppLock
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -842,6 +843,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 return@launchWithFileDialog
             }
             if (files.isEmpty()) return@launchWithFileDialog // a dialog closed without a choice says nothing
+            // The picker answers on its own time: files chosen under the lock make no notes behind it
+            if (getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true) return@launchWithFileDialog
 
             // Read here, not in the session's order: a file from the cloud can take a while
             val untitled = getString(Res.string.file_name_untitled)

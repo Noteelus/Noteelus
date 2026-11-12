@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items
 
+import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -342,6 +343,7 @@ fun TextFieldWithLineCount(
                         if (takesTheFocus) fieldFocusRequester.requestFocus()
                     }
                     val linePadding = if (showLineNumbers) lineNumberMetrics.width + MaxPadding else MediumPadding
+                    NoSuggestions {
                     BasicTextField(
                         modifier = Modifier
                             .focusRequester(fieldFocusRequester)
@@ -415,6 +417,7 @@ fun TextFieldWithLineCount(
                             keyboardType = KeyboardType.Text
                         ),
                     )
+                    }
 
                     // The menu of choices opens under the word being typed, or above its line near the
                     // bottom: its anchor is the word's line. It is in the text that scrolls, so that

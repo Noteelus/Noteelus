@@ -9,6 +9,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 
 // Whether the soft keyboard is open, or null where there is none, like on desktop
 val LocalIsSoftKeyboardOpen = compositionLocalOf<Boolean?> { null }
@@ -33,4 +34,13 @@ fun ProvideSoftKeyboard(
         LocalSoftKeyboardInUse provides keyboardInUse,
         content = content
     )
+}
+
+// A phone on its side with the keyboard up has about 80 dp left for everything above it: the
+// editor needs them all, so its toolbar and the bottom bar give way while the keyboard is open
+@Composable
+fun keyboardLeavesNoRoom(): Boolean {
+    val isOpen = LocalIsSoftKeyboardOpen.current == true
+    val density = LocalDensity.current.density
+    return isOpen && LocalWindowInfo.current.containerSize.height / density < 480f
 }
