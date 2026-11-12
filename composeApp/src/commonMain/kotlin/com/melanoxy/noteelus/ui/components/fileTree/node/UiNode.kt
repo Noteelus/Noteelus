@@ -115,6 +115,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .then(rowModifier?.invoke(node) ?: Modifier)
             .onSecondaryPress(node) { position -> onContextMenu?.invoke(node, position) }
             .run {
                 if (node.isSelected.not()) clip(style.nodeShape)

@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
@@ -51,12 +52,13 @@ interface NoteRepository {
     // Each in one transaction. A copy is named « <nom> <copySuffix> » and goes last at its target;
     // a cut item moves there. A note goes into a folder or directly into a container, a folder
     // into a container or to the root (containerId null). A cut container stays where it is,
-    // since containers do not go into containers
-    suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String): PasteOutcome
+    // since containers do not go into containers. A drag of the explorer cuts and pastes in one
+    // go: with a neighbour, the cut item goes beside it instead of last, a container too
+    suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
     suspend fun pasteNote(noteId: Long, folderId: Long, isCut: Boolean, copySuffix: String): PasteOutcome =
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
-    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null): PasteOutcome
-    suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String): PasteOutcome
+    suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null): PasteOutcome
+    suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme
