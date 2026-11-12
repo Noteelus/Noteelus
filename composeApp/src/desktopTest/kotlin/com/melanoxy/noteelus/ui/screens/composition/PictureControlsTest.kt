@@ -21,6 +21,7 @@ import noteelus.composeapp.generated.resources.composition_attachment_caption_ti
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_large
@@ -135,6 +136,31 @@ class PictureControlsTest {
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the picture's menu is open") { scene.boundsOf(text(ROTATE)) != null }
+    }
+
+    // ---- THE BLOCK'S HANDLE ----
+
+    // Beside a tall picture the six dots stand at its top, where they stand beside a paragraph's
+    // first line, though the pill of sizes under it holds a line of text
+    @Test
+    fun theHandleOfATallPictureStandsAtItsTopAsBesideAParagraph() = runBlocking {
+        val note = "Avant\n\n![a](q.png)"
+        openNote(note)
+        app.settle()
+        scene.renderFrame()
+        val avant = scene.texts.first { it.first == "Avant" }.second
+        scene.hoverAt(300f, avant.center.y)
+        scene.renderFrame()
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        val paragraphHandle = scene.allBoundsOf(described(HANDLE)).single()
+        hover(Offset(300f, avant.bottom + 150f))
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        val pictureHandle = scene.allBoundsOf(described(HANDLE)).maxBy { it.top }
+        // The « ··· » sits a medium padding inside the picture's top right corner
+        val pictureTop = assertNotNull(scene.boundsOf(described(OPTIONS))).top - 8f
+        assertEquals(paragraphHandle.top - avant.top, pictureHandle.top - pictureTop, 2f, "as far below the block's top as beside a paragraph")
     }
 
     // ---- AT REST ----
@@ -463,6 +489,7 @@ class PictureControlsTest {
     }
 
     // The words of the resources, in the language the tests run in
+    private val HANDLE = words(Res.string.composition_move_block)
     private val OPTIONS = words(Res.string.composition_picture_options)
     private val RESIZE = words(Res.string.composition_picture_resize)
     private val SMALL = words(Res.string.composition_picture_small)
