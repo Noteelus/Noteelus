@@ -90,7 +90,9 @@ internal class AttachmentActions(
 
     fun playOrPause(file: NoteeAttachedFile) {
         val current = sound
-        if (current != null && playbackFlow.value?.path == file.path) {
+        val played = playbackFlow.value?.takeIf { it.path == file.path }
+        // One that played to its end is loaded and played again, from the start
+        if (current != null && played != null && !played.hasEnded) {
             if (current.isPlaying) current.pause() else current.play()
             follow(file.path, current)
             return

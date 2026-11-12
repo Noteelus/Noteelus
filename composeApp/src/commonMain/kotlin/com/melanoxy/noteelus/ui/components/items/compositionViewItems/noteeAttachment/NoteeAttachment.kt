@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -175,7 +176,8 @@ fun NoteeAttachment(
 @Composable
 private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
     val playback by uiState.playback.collectAsStateWithLifecycle()
-    val own = playback?.takeIf { it.path == file.path }
+    // An export draws the sound at rest, not as it was last played
+    val own = playback?.takeIf { it.path == file.path && LocalPictureLoads.current == null }
     val isPlaying = own?.isPlaying == true
 
     Row(
@@ -203,7 +205,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
         if (own != null) {
             Text(
                 modifier = Modifier.padding(horizontal = MediumPadding),
-                text = "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
+                text = if (own.hasEnded) noteeTimeOf(own.durationMillis) else "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
                 color = Notee.colors.textMuted,
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal)
             )
