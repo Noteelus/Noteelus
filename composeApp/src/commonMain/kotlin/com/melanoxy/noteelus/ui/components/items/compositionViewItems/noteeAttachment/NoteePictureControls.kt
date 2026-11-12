@@ -477,7 +477,8 @@ private fun Modifier.underThePictures(controls: NoteePictureControls) = layout {
     val list = controls.blocks?.listCoordinates?.takeIf { it.isAttached }
     val frame = controls.frame?.takeIf { it.isAttached }
     val isCut = list != null && frame != null && list.localPositionOf(frame, Offset(0f, bottom)).y + placeable.height > list.size.height
-    val y = if (isCut) bottom - placeable.height - MediumPadding.toPx() else bottom
+    // On a phone it always sits inside the picture: under it, it would hide the block below
+    val y = if (isCut || controls.isTouch) bottom - placeable.height - MediumPadding.toPx() else bottom
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y.roundToInt()) }
 }
 
