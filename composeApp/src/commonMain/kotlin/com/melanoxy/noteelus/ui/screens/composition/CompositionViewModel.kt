@@ -1746,6 +1746,7 @@ class CompositionViewModel(
                     )
                 },
                 insertAfter = calls.of2(key, "insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
+                insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
                 onFocus = ::onToolbarFocus,
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
@@ -1953,6 +1954,33 @@ class CompositionViewModel(
             block.text.isEmpty() -> writeOnAnEmptyLine(bufferId, text, block.start, write)
             currentBlockOf(text, block, owned = null) != null -> insertAfterPart(bufferId, block.start, write)
         }
+    }
+
+    // Files pasted with the caret on a line of a paragraph that is not its last: a block of their own
+    // right under that line, as one step of Annuler. False when the note no longer holds the
+    // paragraph there, or the caret is on its last line, which insertAfterBlock writes after
+    private fun insertAfterLine(bufferId: Long, block: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection): Boolean {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || isNoteeOfANewerVersion(text)) return false
+        val current = currentBlockOf(text, block, owned = null) ?: return false
+        if (noteeBlockAt(parseNoteeBlocks(text), block.start) !is NoteeBlock.Paragraph) return false
+        // The end of the line-th line of the paragraph, in the note
+        var end = block.start
+        var seen = 0
+        while (end < block.start + current.length) {
+            if (text[end] == '\n') {
+                if (seen == line) break
+                seen++
+            }
+            end++
+        }
+        if (end >= block.start + current.trimEnd('\n', '\r').length) return false
+        val lineEnd = if (end > block.start && text[end - 1] == '\r') end - 1 else end
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value else asBlock(TextAndSelection(text, TextRange(lineEnd)), lineEnd).let { TextFieldValue(it.text, it.selection) }
+        }
+        return true
     }
 
     // What a toolbar function writes with the caret on the empty line at at, as one step of Annuler,

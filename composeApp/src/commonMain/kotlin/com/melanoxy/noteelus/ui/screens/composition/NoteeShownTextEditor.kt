@@ -75,6 +75,10 @@ data class NoteeShownToolbar(
     // Writes the block a toolbar function writes on an empty line, after the block expected. Null
     // for a new paragraph that is not in the note yet
     val insertAfter: (expected: NoteePaneBlock?, function: (TextAndSelection) -> TextAndSelection) -> Unit,
+    // Writes a block after the line-th line of the paragraph expected, with asBlock at the end of
+    // that line; false when the note no longer holds it so, or the line is its last. Null for a text
+    // that is no paragraph
+    val insertAfterLine: ((expected: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
@@ -226,6 +230,16 @@ internal class NoteeShownTextEditor(
         override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
             catchUp()
             editing.toolbar?.insertAfter?.invoke(expected, function)
+        }
+        override fun insertAtCaretLine(asBlock: (TextAndSelection, Int) -> TextAndSelection, onAnEmptyLine: (TextAndSelection) -> TextAndSelection) {
+            catchUp()
+            val block = expected
+            // A paragraph shows its lines as the note holds them: the caret's line is the note's
+            val shown = committed.text
+            val caret = committed.selection.max.coerceIn(0, shown.length)
+            val line = (0 until caret).count { shown[it] == '\n' }
+            val atLine = editing.toolbar?.insertAfterLine
+            if (block == null || atLine == null || !atLine(block, line, asBlock)) insertAfter(onAnEmptyLine)
         }
         override fun link() = openLinkField()
     }
