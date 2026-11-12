@@ -24,6 +24,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
 import com.melanoxy.noteelus.utils.NativeText
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -348,5 +351,25 @@ class LockHolesTest {
         app.ui { app.joinFiles(picked) }
         app.waitUntil("the file is saved", WAIT) { app.joinedFiles().size == 1 }
         app.waitUntil("the note holds the file", WAIT) { "Courses" in app.editorText && "![${picked.nameWithoutExtension}](" in app.editorText }
+    }
+
+    @Test
+    fun notesImportedWhileTheAppIsLockedAreDropped() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        openNote("Courses")
+        val picked = File.createTempFile("plan", ".md").apply {
+            writeText("plan")
+            deleteOnExit()
+        }
+        val dialogClosed = CompletableDeferred<Unit>()
+        app.filePicker.answer = { dialogClosed.await(); listOf(PlatformFile(picked)) }
+        app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.ImportNote) }
+        app.waitUntil("the dialog is opened", WAIT) { app.filePicker.requests.isNotEmpty() }
+        val before = app.liveNotes().size
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        dialogClosed.complete(Unit)
+        delay(1_000)
+        assertEquals(before, app.liveNotes().size, "a note was imported under the lock")
     }
 }
