@@ -92,14 +92,12 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 ## In progress
 
-Launched on 12 November at 10:00 at 90 % of the week, at the owner's word (« finis les 10 % d'une manière ou d'une autre »): workflow `noteelus-finish-batch-pixel.js`, two builds each checked by an Opus agent, to be merged by the main session.
+The owner reset the weekly usage on 12 November at 13:45 (0 % then). Two workflows run, each task in its own worktree, each build checked by an Opus agent:
 
-- **phone-bars-and-wording** (Sonnet): the bottom bar's whole long part opens the drawer, the drawer closes over an opened note, the pane opens at its top, the yes/no field and field labels at a phone's width, a cue on wide tables, bar graph labels, the raw editor's capitals and autocorrect, the size chips, wording.
-- **phone-pane-and-crop** (Opus): Rogner clear of Android's Back gesture, a tap between two blocks, the + staying in the pane on a phone, the view kept after Back, line numbers counting the note's lines, a block dragged with a finger, whether Android can connect to Drive without the button.
+- **The Pixel findings** (`noteelus-finish-batch-pixel.js`, launched at 10:00, both builds done, verifies running): phone-bars-and-wording (Sonnet), phone-pane-and-crop (Opus). To be merged by the main session; at the merge, the Drive rule is the owner's (an account already authorised may connect again by itself).
+- **Batch M + L + 7** (`noteelus-finish-batch-m-l-7.js`, launched at 13:50): several rows selected in the explorer (row « M », Opus); unlocking with the system (row « L (more) », Opus); Drive part 2: attachments, two devices at once, Windows (row « 7 », Opus); the phone install guide and the rendered pane first on a phone (row « 7b », Sonnet with Gemini for the QR code).
 
-Weekly usage was 93 % at 11:45 with this batch still running: nothing else is launched before the owner resets it. Next, in this order: several rows selected in the explorer (row « M »), unlocking with the system (row « L (more) »), Drive part 2 (row « 7 »), the phone install guide (row « 7b »).
-
-**The Mac's keys left the Keychain (12 November, the owner's choice « garder la connexion dans un fichier »).** The local signature did not stop the Keychain asking at each update. The Google sign-in, the api keys and the lock now live in `~/Library/Application Support/Noteelus/<service>.keys`: a file readable by its owner only, encrypted with AES-256-GCM under a key made of the Mac's hardware id and the user's name (`MacFileNoteeKeyStore`), so a copy on another Mac or in a backup holds no key; another program run by the same user on this Mac can read it, where the Keychain would have asked. The old Keychain items are left where they are and no longer read: the owner signs in to Drive once more on the Mac. The local signature stays (it keeps macOS's other grants stable across builds).
+Held until the Pixel lot is merged, since it works in the same block controls: **handles per line** (the extent of what moves shown on hover and during the drag; a handle per list item and per line of a paragraph; the owner did not object on 12 November). Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
 
 ## To do next
 
