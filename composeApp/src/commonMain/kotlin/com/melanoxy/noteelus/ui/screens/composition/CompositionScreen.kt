@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.runtime.rememberUpdatedState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -173,6 +174,7 @@ fun CompositionScreen(
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
+        paneBlocks.onGapClicked = compositionUiState.onGapClicked
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()
         PaneBlocksAutoScroll(paneBlocks, scrollState)
@@ -180,8 +182,14 @@ fun CompositionScreen(
         // The empty paragraph a click below the last block opened, until it loses the focus or the
         // note has the paragraph it wrote, on the same key: the item, its focus and its caret stay
         var endParagraph by remember { mutableStateOf<CompositionItem.Text?>(null) }
-        val shownItems = endParagraph?.takeIf { end -> compositionItems.none { it.key == end.key } }
-            ?.let { compositionItems + it } ?: compositionItems
+        // The one opened next to a picture, the same way, beside it
+        val placed by compositionUiState.placedParagraphStateFlow.collectAsStateWithLifecycle()
+        val withPlaced = placed?.takeIf { paragraph -> compositionItems.none { it.key == paragraph.item.key } }?.let { paragraph ->
+            val anchor = compositionItems.indexOfFirst { it.key == paragraph.anchorKey }
+            if (anchor < 0) null else compositionItems.toMutableList().apply { add(if (paragraph.after) anchor + 1 else anchor, paragraph.item) }
+        } ?: compositionItems
+        val shownItems = endParagraph?.takeIf { end -> withPlaced.none { it.key == end.key } }
+            ?.let { withPlaced + it } ?: withPlaced
         LaunchedEffect(compositionItems) {
             if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
         }
@@ -197,6 +205,8 @@ fun CompositionScreen(
             SyncedPane(scrollSync, scrollState, sources)
         }
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
+        // Read by the tap above the first block, whose gesture keeps running across builds
+        val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)
 
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
@@ -221,6 +231,10 @@ fun CompositionScreen(
                             endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null }
                         }
                         if (isBelow) up.consume()
+                        // A tap above the first block: over a picture, a line before it
+                        val first = layout.visibleItemsInfo.firstOrNull()
+                        val isAbove = !isBelow && first != null && first.index == 0 && down.position.y < topPadding + first.offset
+                        if (isAbove && !up.isConsumed) compositionUiState.onGapClicked(null, firstItemKey)
                     }
                 },
                 verticalArrangement = Arrangement.spacedBy(MediumPadding),

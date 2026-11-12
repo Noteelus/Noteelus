@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -104,6 +107,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
     var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
+    var onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> }
 
     // The mosaics of the pane, which a picture alone dragged over joins. Only a drag reads them
     val galleries = HashMap<String, PaneGalleryTarget>()
@@ -408,6 +412,14 @@ internal fun PaneBlockFrame(
                         }
                     }
                 })
+                // A click in the gap that the + did not take: next to a picture, a line there
+                .pointerInput(blocks, key, group, index) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        if (!up.isConsumed) blocks.onGapClicked(key, group.getOrNull(index + 1))
+                    }
+                }
         ) {
             if (showsPlus || isPlusDrawn) {
                 PaneBlockPlus(
