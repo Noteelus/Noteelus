@@ -70,12 +70,12 @@ class PaneInsertTouchTest {
     }
 
     @Test
-    fun titreGivesTheCaretToTheNewTitle() = runBlocking {
+    fun titreSelectsTheWordOfTheNewTitle() = runBlocking {
         val word = getString(Res.string.toolbar_word_title)
         insertUnderAvant(PaneInsertKind.Title)
         app.waitUntil("the title has the caret, the focus shows '${scene.focusedFieldText}'") { scene.renderFrame(); scene.focusedFieldText == word }
-        // The caret is at the title's end
-        typed("X", "Avant\n\n# ${word}X\n\nAprès", steps = 2)
+        // The word is selected, as in the editor: what is typed replaces it
+        typed("X", "Avant\n\n# X\n\nAprès", steps = 2)
     }
 
     @Test
