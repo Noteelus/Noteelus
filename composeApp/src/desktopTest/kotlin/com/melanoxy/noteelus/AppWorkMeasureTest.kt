@@ -284,6 +284,8 @@ class AppWorkMeasureTest {
                     compositionsByFile.entries.sortedByDescending { it.value.get() }.take(12).map { "${it.value.get()} ${it.key}" } +
                         compositions.entries.filter { it.key.startsWith("com.melanoxy") }.sortedByDescending { it.value.get() }.take(15)
                             .map { "${it.value.get()} ${it.key.substringAfterLast('.')}()" } +
+                        // And those of the libraries too, which the app's call
+                        compositions.entries.sortedByDescending { it.value.get() }.take(15).map { "all: ${it.value.get()} ${it.key}" } +
                         parseCallers.entries.sortedByDescending { it.value.get() }.map { "parse ${it.value.get()} ${it.key}" } +
                         samples.entries.filter { !it.key.startsWith(" ") }.sortedByDescending { it.value.get() }.map { "main thread, ${it.key}: ${it.value.get()} ms" } +
                         samples.entries.filter { it.key.startsWith("  in") }.sortedByDescending { it.value.get() }.take(20).map { "main thread ${it.key}: ${it.value.get()} ms" } +
@@ -498,6 +500,9 @@ class AppWorkMeasureTest {
         // key composed every block on the screen again, 327 for the 40 keys in the editor
         assertTrue(first("editor: 40 keys").blocksComposed <= 2 * 40, "a key in the editor composes the blocks again: ${first("editor: 40 keys")}")
         assertTrue(first("pane cell: 10 keys").blocksComposed <= 2 * 10, "a key in a cell composes the blocks again: ${first("pane cell: 10 keys")}")
+        // Nor the number of every line of the editor: 113,708 composables for the 40 keys with them,
+        // 29,242 without, on 12 November
+        assertTrue(first("editor: 40 keys").composables <= 50_000, "a key in the editor composes too much again: ${first("editor: 40 keys")}")
         // One reading of the note per key, which the pane and the editor's hints share: until 12
         // November each read it on its own
         assertTrue(first("editor: 40 keys").noteParses <= 40, "the note is read more than once per key: ${first("editor: 40 keys")}")
