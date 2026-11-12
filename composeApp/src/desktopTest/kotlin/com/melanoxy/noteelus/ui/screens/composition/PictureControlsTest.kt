@@ -156,7 +156,8 @@ class PictureControlsTest {
         scene.renderFrame()
         scene.clockMillis += 1_000
         scene.renderFrame()
-        app.waitUntil("the controls are gone") { scene.renderFrame(); scene.boundsOf(described(OPTIONS)) == null }
+        // The clock moves with each frame: a fade only ends when time passes, however loaded the machine is
+        app.waitUntil("the controls are gone") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(OPTIONS)) == null }
         assertNull(scene.boundsOf(text(MEDIUM)))
     }
 
