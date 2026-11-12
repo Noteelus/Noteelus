@@ -78,7 +78,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **A picture is cropped and moved in the pane** (6g-3, 6g-4): « Rogner » in its menu shows the whole picture with a frame and eight handles, moved by a drag or the arrows and sized by Shift and the arrows, then Valider (one step of Annuler), Annuler (Esc) or Réinitialiser; a picture dragged by itself goes to another place in the note along the pane's landing line, and a gallery's pictures are reordered by a sideways drag.
   - **The release build walked on the Android emulator** (`docs/android-emulator-report.md`): no crash; the lock screen's colour now reaches under the status bar, whose clock stays readable. What it found is in « Small findings ».
 
-- **Batch B + D + E + G, merged on 12 November (d37fe632 to 85e53fe9):**
+- **Batch B + D + E + G, merged on 12 November (d37fe632 to 1c593ee0):**
   - **What is typed is what is seen** (row « B »): one empty line in the editor is one empty line in the pane, the PDF and the picture (the first between two blocks is the usual gap); the caret goes on an empty line by a click or ↑ ↓, Enter and Backspace there add and take out one, and a moved block leaves the larger gap behind it (spec 4.2, conformance 238 to 247).
   - **Files go into a note** (row « D »): dragged from the Finder or the Explorer onto the editor or the pane, they land on the line shown, consecutive pictures as one mosaic, in one step of Annuler; a picture or files copied are pasted with Cmd+V; the paperclip opens the file picker for any file.
   - **The explorer's rows move by drag and drop** (row « E »): onto a folder or a container, or between two rows to reorder them, with Esc to cancel and a long press on a phone.
@@ -258,7 +258,7 @@ Left by the reviews of batch B + D + E + G (12 November):
 - Touch targets under 44 dp are left.
 - Level 6 titles look like body text: they are the body's size.
 - Cmd+Z after typing on an empty line of the pane drops the caret.
-- A block of the toolbar or a picture pasted on the empty line right above a block is written on that line with no empty line under it, and joins that block, as in the editor.
+- A picture pasted or added with Média on the empty line right above a paragraph is written on that line with no empty line under it, and joins that paragraph, as in the editor (a table stays a block of its own).
 
 Found on the Android emulator (12 November), by weight (`docs/android-emulator-report.md`):
 - A Petit picture is mostly covered by its « ··· » and its grip, and Petit | Moyen | Grand float over the next block.
