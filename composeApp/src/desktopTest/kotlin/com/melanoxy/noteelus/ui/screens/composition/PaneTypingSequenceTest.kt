@@ -143,16 +143,19 @@ class PaneTypingSequenceTest {
         waitForTheMenuToGo()
 
         // The editor typed in above the paragraph under the table, then that paragraph typed in the
-        // pane, at its end
-        typeInTheEditorBefore("# Titre", "Avant\n\n")
-        step("Avant\n\n" + steps.last())
+        // pane, at its end: the pane has kept it, and it has moved
+        typeInTheEditorBefore("Titre", "Grand ")
+        step(steps.last().replace("# Titre", "# Grand Titre"))
         val below = scene.texts.first { it.first == "Encore Un paragraphe en dessous." }.second
         scene.clickAt(below.right - 1f, below.center.y)
         app.waitUntil("the paragraph has the focus") { scene.textFields.any { it.first == "Encore Un paragraphe en dessous." } }
         scene.typeText("!")
         step(steps.last().replace("Encore Un paragraphe en dessous.", "Encore Un paragraphe en dessous.!"))
 
-        // A box ticked in the list, which has moved twice
+        // A paragraph typed above them all in the editor, then a box ticked in the list, which has
+        // moved three times
+        typeInTheEditorBefore("# Grand Titre", "Avant\n\n")
+        step("Avant\n\n" + steps.last())
         val box = scene.toggles.first().second
         scene.clickAt(box.x, box.y)
         step(steps.last().replace("- [ ] pain", "- [x] pain"))

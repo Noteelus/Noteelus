@@ -58,6 +58,9 @@ import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertSame
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -879,6 +882,25 @@ class RenderedPaneTest {
         assertPaneShows(*shown)
     }
 
+    // Types text in the editor while the pane cannot read it yet: what meanwhile does is done on the
+    // pane of the note as it was. The pane then reads it
+    private suspend fun typeWhileThePaneIsBehind(text: String, meanwhile: suspend () -> Unit) {
+        val mayRead = CountDownLatch(1)
+        val reads = paneParser
+        paneParser = { note ->
+            if (note == text) mayRead.await(5, TimeUnit.SECONDS)
+            reads(note)
+        }
+        try {
+            app.type(text)
+            app.waitForEditorText(text)
+            meanwhile()
+        } finally {
+            mayRead.countDown()
+            paneParser = reads
+        }
+    }
+
     @Test
     fun eachItemHasAKeyOfItsOwnEvenForPartsThatAreAlike() = runBlocking {
         openNote("---\n---\nsame\n\nsame\n::var[A]{a=1}\n::var[A]{a=1}\n# T\n# T")
@@ -1035,18 +1057,23 @@ class RenderedPaneTest {
         assertEquals(TextRange(line.length - 4), app.selection)
     }
 
+    // The pane keeps a field that did not change, and the field it shows then writes where its line
+    // is now: the one of the old pane is that one
     @Test
     fun aFieldWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
         openNote("::var[Age]{age=4}")
         assertPaneShows("variable edit-num 'Age' age=4")
         val fieldOfTheOldPane = app.openVariable!!
 
-        typeAndWaitFor("x\n\n::var[Age]{age=4}", "text 'x'", "variable edit-num 'Age' age=4")
-        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
-        app.settle()
-        assertEquals("x\n\n::var[Age]{age=4}", app.editorText)
+        typeWhileThePaneIsBehind("x\n\n::var[Age]{age=4}") {
+            app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
+            app.settle()
+            assertEquals("x\n\n::var[Age]{age=4}", app.editorText)
+        }
+        assertPaneShows("text 'x'", "variable edit-num 'Age' age=4")
 
-        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        assertSame(fieldOfTheOldPane, app.openVariable)
+        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
         app.waitForEditorText("x\n\n::var[Age]{age=43}")
     }
 
@@ -1447,18 +1474,23 @@ class RenderedPaneTest {
         assertEquals(TextRange(2, 11), app.selection)
     }
 
+    // The pane keeps a list that did not change, and its box then writes where its line is now: the
+    // box of the old pane is that one
     @Test
     fun aBoxWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
         openNote("- [ ] a")
         assertPaneShows("list - [ ] 'a'")
         val boxOfTheOldPane = tasks[0]
 
-        typeAndWaitFor("x\n\n- [ ] a", "text 'x'", "list - [ ] 'a'")
-        app.ui { boxOfTheOldPane.onCheckedChange(true) }
-        app.settle()
-        assertEquals("x\n\n- [ ] a", app.editorText)
+        typeWhileThePaneIsBehind("x\n\n- [ ] a") {
+            app.ui { boxOfTheOldPane.onCheckedChange(true) }
+            app.settle()
+            assertEquals("x\n\n- [ ] a", app.editorText)
+        }
+        assertPaneShows("text 'x'", "list - [ ] 'a'")
 
-        app.ui { tasks[0].onCheckedChange(true) }
+        assertSame(boxOfTheOldPane, tasks[0])
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
         app.waitForEditorText("x\n\n- [x] a")
     }
 

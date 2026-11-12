@@ -51,8 +51,9 @@ data class NoteeAttachmentUiState(
 )
 
 // Where the pictures of a gallery are in the note it was read from, found again in the note as it
-// is now: each embed's span, in the gallery's order, or null when it no longer holds them there
-class NoteeGalleryPlace(val bufferId: Long, val spansIn: (note: String) -> List<IntRange>?)
+// is now: each embed's span, in the gallery's order, or null when it no longer holds them there.
+// Equal when its function is, as a gallery built again that the pane keeps
+data class NoteeGalleryPlace(val bufferId: Long, val spansIn: (note: String) -> List<IntRange>?)
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
 

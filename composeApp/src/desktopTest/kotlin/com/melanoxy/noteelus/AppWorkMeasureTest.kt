@@ -494,6 +494,10 @@ class AppWorkMeasureTest {
         assertTrue(wheel.blocksComposed <= wheel.distinctBlocksMeasured + 10, "the wheel composes blocks again: $wheel")
         assertTrue(first("menu: open and close").blocksComposed <= 5, "a menu composes the blocks again: ${first("menu: open and close")}")
         assertTrue(first("editor: 40 keys").parsesOnTheMainThread == 0, "the editor reads the note on the main thread: ${first("editor: 40 keys")}")
+        // A key composes again the block it changed, not the blocks around it: until 12 November each
+        // key composed every block on the screen again, 327 for the 40 keys in the editor
+        assertTrue(first("editor: 40 keys").blocksComposed <= 2 * 40, "a key in the editor composes the blocks again: ${first("editor: 40 keys")}")
+        assertTrue(first("pane cell: 10 keys").blocksComposed <= 2 * 10, "a key in a cell composes the blocks again: ${first("pane cell: 10 keys")}")
         // One reading of the note per key, which the pane and the editor's hints share: until 12
         // November each read it on its own
         assertTrue(first("editor: 40 keys").noteParses <= 40, "the note is read more than once per key: ${first("editor: 40 keys")}")

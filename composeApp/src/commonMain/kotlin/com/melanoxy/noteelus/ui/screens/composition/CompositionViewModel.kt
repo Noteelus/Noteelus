@@ -351,16 +351,16 @@ class CompositionViewModel(
 
     // An attachment with what its chip or its player does
     // paragraph is the block of the embeds, null when they are read-only
-    private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?): CompositionItem =
-        if (item !is CompositionItem.Attachment) item else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph))
+    private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): CompositionItem =
+        if (item !is CompositionItem.Attachment) item else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls)
 
-    private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?): NoteeGalleryPlace? {
+    private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): NoteeGalleryPlace? {
         if (paragraph == null || item.uiState.kind != NoteeAttachmentKind.Gallery) return null
         val files = item.uiState.files
-        return NoteeGalleryPlace(bufferId) { note -> gallerySpansIn(note, paragraph, files) }
+        return NoteeGalleryPlace(bufferId, calls.of1(item.key, "spans") { note -> gallerySpansIn(note, paragraph, files) })
     }
 
-    private fun withActions(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, gallery: NoteeGalleryPlace?): CompositionItem =
+    private fun withActions(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, gallery: NoteeGalleryPlace?, calls: PaneCalls): CompositionItem =
         item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
@@ -371,31 +371,31 @@ class CompositionViewModel(
                 onPlayOrPause = attachments::playOrPause,
                 posterOf = attachments::posterOf,
                 onFullWindow = attachments::openFullWindow,
-                onEditCaption = paragraph?.let { block -> { file -> openCaptionDialog(bufferId, block, file) } },
+                onEditCaption = paragraph?.let { block -> calls.of1(item.key, "caption") { file -> openCaptionDialog(bufferId, block, file) } },
                 // In a gallery the next picture keeps its w and align when the first goes
                 onDelete = paragraph?.let { block ->
-                    { file ->
+                    calls.of1(item.key, "delete") { file ->
                         val index = item.uiState.files.indexOf(file)
                         if (gallery == null || index < 0) writeEmbedRemoved(bufferId, block, file)
                         else writeGallery(gallery) { note, spans -> noteeGalleryWithout(note, spans, index) }
                     }
                 },
-                onPictureKey = paragraph?.let { block -> { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
-                onPictureReset = paragraph?.let { block -> { file -> writePictureReset(bufferId, block, file) } },
-                onPictureOrder = paragraph?.let { block -> { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
+                onPictureKey = paragraph?.let { block -> calls.of3(item.key, "picture key") { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
+                onPictureReset = paragraph?.let { block -> calls.of1(item.key, "picture reset") { file -> writePictureReset(bufferId, block, file) } },
+                onPictureOrder = paragraph?.let { block -> calls.of2(item.key, "picture order") { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
-                    { file ->
+                    calls.of1(item.key, "add beside") { file ->
                         val index = item.uiState.files.indexOf(file)
                         val write: (List<String>) -> Boolean = { embeds -> writeGallery(place) { note, spans -> noteeGalleryWithAdded(note, spans, index, embeds) } }
                         write
                     }
                 },
                 onTakeOut = gallery?.let { place ->
-                    { index, above -> writeGallery(place) { note, spans -> noteeGalleryWithTakenOut(note, spans, index, above) } }
+                    calls.of2(item.key, "take out") { index, above -> writeGallery(place) { note, spans -> noteeGalleryWithTakenOut(note, spans, index, above) } }
                 },
                 onJoin = gallery?.let { place ->
-                    { picture, at ->
+                    calls.of2(item.key, "join") { picture, at ->
                         writeGallery(place) { note, spans ->
                             picture.spansIn(note)?.singleOrNull()?.let { noteeGalleryWithJoined(note, it, spans, at) }
                         }
@@ -534,6 +534,10 @@ class CompositionViewModel(
     // The empty paragraph opened next to a picture, shown until it loses the focus
     private val placedParagraph = MutableStateFlow<PlacedParagraph?>(null)
 
+    // The items the pane shows, kept from one build of the open note to the next while they show
+    // the same: the pane composes nothing again for them
+    private val itemsKept = PaneItemsKept()
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -553,6 +557,7 @@ class CompositionViewModel(
                 val words = noteeValueWords()
                 withContext(Dispatchers.Default) {
                     val starts = mutableMapOf<String, PaneItemSource>()
+                    val calls = PaneCalls(itemsKept::generationOf)
                     compositionItemsOf(
                         bufferId = editorState.bufferId,
                         // A draft has no id yet: its sections are known by its buffer
@@ -564,7 +569,10 @@ class CompositionViewModel(
                         words = words,
                         colors = paneColors,
                         starts = starts,
+                        calls = calls,
                     ).also { sourceStartsFlow.value = ItemSourceStarts(editorState.bufferId, editorState.textFieldValue.text, starts) }
+                        // Nothing suspends from here on: a newer text cannot cancel it half way
+                        .let { items -> itemsKept.keep(items, calls) }
                 }
             }
             //.distinctUntilChanged() // Only emit if the result actually changed
@@ -733,6 +741,8 @@ class CompositionViewModel(
     private suspend fun compositionItemsOf(
         bufferId: Long, note: String, openNoteId: Long?, text: String, sections: Map<String, Boolean>, answers: Map<String, NoteeApiAnswer>,
         words: NoteeValueWords, colors: NoteeColors, starts: MutableMap<String, PaneItemSource>? = null,
+        // The functions of the items, by their keys: an export's are its own
+        calls: PaneCalls = PaneCalls(),
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
@@ -787,11 +797,11 @@ class CompositionViewModel(
             while (!isNoteeLineEnd(text, end)) end++
             if (end < text.length) end += if (text.startsWith("\r\n", end)) 2 else 1
             starts?.put(key, PaneItemSource(at, end, group))
-            val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors)
+            val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors, calls)
                 .copy(
-                    onKey = emptyLineKeys(bufferId, below = "$bufferId:empty:${rank + 1}", above = previousFocus),
+                    onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
                     // What is typed before the line Enter or Backspace went to takes the focus goes there
-                    focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
+                    focusSentElsewhere = calls.of0(key, "focus sent") { pendingFocus?.takeIf { it.key != key }?.request },
                 )
             return CompositionItem.Text(key = key, text = AnnotatedString(""), editing = editing, isEmptyLine = true)
         }
@@ -814,9 +824,9 @@ class CompositionViewModel(
         }
         // A text of a block typed in in the pane, with its styles and the values it shows
         fun editable(source: String) = noteeEditableText(source, shown::of, colors)
-        fun editing(key: String, kind: NoteePaneText, lines: NoteePaneBlock, onKey: NoteeShownKeys? = null) =
+        fun editing(key: String, kind: NoteePaneText, lines: NoteePaneBlock, onKey: NoteeShownKeys? = null, owner: String = key) =
             if (isTooNew || kind.linesOf(lines.text) == null) null
-            else paneTextEditing(bufferId, key, kind, lines, shown, ::editable, onKey)
+            else paneTextEditing(bufferId, key, kind, lines, shown, ::editable, calls, owner, onKey)
         // The :::details sections read so far
         var sectionRank = 0
 
@@ -860,7 +870,7 @@ class CompositionViewModel(
                     val lines = noteePaneBlockOf(text, block.start, block.start + raw.length)
                     if (parts != null) return parts.map { part ->
                         starts?.put(part.key, source)
-                        withActions(part, bufferId, lines.takeIf { !isTooNew })
+                        withActions(part, bufferId, lines.takeIf { !isTooNew }, calls)
                     }
                 }
 
@@ -878,22 +888,22 @@ class CompositionViewModel(
                                     size = NoteeTitleSize.entries.getOrElse(block.level - 1) { NoteeTitleSize.entries.last() },
                                     editing = editing,
                                     level = block.level,
-                                    onLevel = if (editing == null) null else { level -> writeTitleLevel(bufferId, lines, level) },
+                                    onLevel = if (editing == null) null else calls.of1(key, "level") { level -> writeTitleLevel(bufferId, lines, level) },
                                 )
                             )
                         }
 
                         is NoteeBlock.Divider -> CompositionItem.Divider(
                             key = key,
-                            onDelete = if (isTooNew) null else ({ writeLineRemoved(bufferId, noteePaneBlockOf(text, block.start, block.end)) }),
+                            onDelete = if (isTooNew) null else calls.of0(key, "delete") { writeLineRemoved(bufferId, noteePaneBlockOf(text, block.start, block.end)) },
                         )
 
                         // A quote whose first line is [!tip] is a callout
                         is NoteeBlock.Quote -> {
                             val lines = noteePaneBlockOf(text, block.start, block.end)
                             readNoteeCallout(block.text)?.let { callout ->
-                                val titleEditing = editing("$key#title", NoteePaneText.CalloutTitle, lines, onKey = calloutTitleKeys(bufferId, "$key#body"))
-                                val textEditing = editing("$key#body", NoteePaneText.CalloutBody, lines, onKey = quoteKeys(bufferId, NoteePaneText.CalloutBody))
+                                val titleEditing = editing("$key#title", NoteePaneText.CalloutTitle, lines, onKey = calloutTitleKeys(bufferId, "$key#body"), owner = key)
+                                val textEditing = editing("$key#body", NoteePaneText.CalloutBody, lines, onKey = quoteKeys(bufferId, NoteePaneText.CalloutBody), owner = key)
                                 CompositionItem.Callout(
                                     key = key, type = callout.type,
                                     title = if (titleEditing != null) noteePaneTextOf(NoteePaneText.CalloutTitle, lines.text, ::editable)?.takeIf { it.isNotEmpty() }
@@ -901,7 +911,7 @@ class CompositionViewModel(
                                     text = if (textEditing != null) noteePaneTextOf(NoteePaneText.CalloutBody, lines.text, ::editable)!! else styled(callout.text),
                                     titleEditing = titleEditing,
                                     textEditing = textEditing,
-                                    onType = if (titleEditing == null) null else { type -> writeCalloutType(bufferId, lines, type) },
+                                    onType = if (titleEditing == null) null else calls.of1(key, "type") { type -> writeCalloutType(bufferId, lines, type) },
                                 )
                             } ?: run {
                                 val editing = editing(key, NoteePaneText.Quote, lines, onKey = quoteKeys(bufferId, NoteePaneText.Quote))
@@ -916,7 +926,7 @@ class CompositionViewModel(
                         is NoteeBlock.Directive -> directiveItemOf(
                             bufferId = bufferId, key = key, directive = block, raw = raw, block = noteePaneBlockOf(text, block.start, block.end),
                             isOnTheFirstLine = block.start == noteeFirstLineStart(text), shown = shown, styled = ::styled,
-                            note = text, isTooNew = isTooNew,
+                            note = text, isTooNew = isTooNew, calls = calls,
                         )
 
                         is NoteeBlock.DirectiveError -> CompositionItem.Error(
@@ -925,13 +935,14 @@ class CompositionViewModel(
 
                         // A ```api fence is an api, a ```graph fence a graph, any other a code block
                         is NoteeBlock.Code -> if (block.language.equals("api", ignoreCase = true)) {
-                            apiItemOf(key = key, raw = raw, block = block, note = note, shown = shown, answers = answers)
+                            apiItemOf(key = key, raw = raw, block = block, note = note, shown = shown, answers = answers, calls = calls)
                         } else noteeGraphKindOf(block.language)?.let { kind ->
                             CompositionItem.Graph(
                                 key = key, uiState = graphUiStateOf(
                                     kind, block, shown, settingsWriter = if (isTooNew) null else noteePaneBlockOf(text, block.start, block.end).let { lines ->
                                         { kindOfWrite: EditKind, burst: Any?, edits: (String) -> List<NoteeEdit>? -> writeGraphFence(bufferId, lines, kindOfWrite, burst, edits) }
-                                    }
+                                    },
+                                    calls = calls, key = key,
                                 )
                             )
                         } ?: run {
@@ -942,7 +953,7 @@ class CompositionViewModel(
                             val editing = if (isTooNew || isUnknown || NoteePaneText.Code.linesOf(lines.text) == null) null
                             else paneTextEditing(
                                 bufferId, key, NoteePaneText.Code, lines, shown,
-                                styled = { code -> coloredCode(block.language, code, colors, keyCodeParser) }, tabText = "    ",
+                                styled = { code -> coloredCode(block.language, code, colors, keyCodeParser) }, calls = calls, owner = key, tabText = "    ",
                             )
                             CompositionItem.Code(
                                 key = key, language = block.language,
@@ -969,7 +980,7 @@ class CompositionViewModel(
                                 else block.label?.takeIf { it.isNotBlank() }?.let(::styled),
                                 titleEditing = titleEditing,
                                 isOpen = sections[section] ?: block.attributes.any { it.name.equals(NOTEE_SECTION_OPEN, ignoreCase = true) && it.value == null },
-                                onOpenChange = { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
+                                onOpenChange = calls.of1(key, "open") { isOpen -> sectionsOpenedOrClosed.update { it + (section to isOpen) } },
                                 items = itemsOf(block.blocks, group = key)
                             )
                         } else {
@@ -988,17 +999,17 @@ class CompositionViewModel(
                                     items = block.items.mapIndexed { index, item ->
                                         val lines = noteePaneBlockOf(text, item.start, item.end)
                                         val kind = NoteePaneText.ListItem(index)
-                                        val editing = editing("$key#$index", kind, list, onKey = itemKeys(bufferId, key, index))
+                                        val editing = editing("$key#$index", kind, list, onKey = itemKeys(bufferId, key, index), owner = key)
                                         NoteeListItemUiState(
                                             level = item.level,
                                             number = item.number,
                                             isChecked = item.isChecked.takeIf { item.box != null },
                                             text = if (editing != null) noteePaneTextOf(kind, list.text, ::editable)!! else styled(item.text),
-                                            onCheckedChange = { isChecked ->
+                                            onCheckedChange = calls.of1(key, "$index/check") { isChecked ->
                                                 item.box?.let { box -> writeTaskBox(bufferId, lines, box - item.start, isChecked) }
                                             },
                                             editing = editing,
-                                            onIndent = if (editing == null) null else { isDeeper -> writeItemIndent(bufferId, list, index, isDeeper) },
+                                            onIndent = if (editing == null) null else calls.of1(key, "$index/indent") { isDeeper -> writeItemIndent(bufferId, list, index, isDeeper) },
                                             menuKey = "$key item $index",
                                         )
                                     }
@@ -1009,7 +1020,7 @@ class CompositionViewModel(
                         is NoteeBlock.Paragraph -> if (isTooNew) CompositionItem.Text(key = key, text = styled(raw)) else CompositionItem.Text(
                             key = key,
                             text = noteeEditableText(raw, shown::of, colors),
-                            editing = paragraphEditing(bufferId, key, noteePaneBlockOf(text, block.start, block.start + raw.length), shown, colors),
+                            editing = paragraphEditing(bufferId, key, noteePaneBlockOf(text, block.start, block.start + raw.length), shown, colors, calls),
                         )
 
                         is NoteeBlock.Table -> {
@@ -1018,28 +1029,28 @@ class CompositionViewModel(
                             val read = tableOf(lines.text)
                             CompositionItem.Table(
                                 key = key, uiState = tableUiStateOf(block, shown, ::styled).copy(
-                                    onCellChange = if (isTooNew) null else { row, column, expected, typed ->
+                                    onCellChange = if (isTooNew) null else calls.of4(key, "cell") { row, column, expected, typed ->
                                         writeCell(bufferId, key, lines, block, row, column, expected, typed, read = read)
                                     },
-                                    onAction = if (isTooNew) null else { action -> writeTableAction(bufferId, key, lines, action) },
+                                    onAction = if (isTooNew) null else calls.of1(key, "action") { action -> writeTableAction(bufferId, key, lines, action) },
                                     toolbar = if (isTooNew) null else NoteeCellToolbar(
                                         bufferId = bufferId,
                                         // A header or the Table: line keeps the name formulas read it by
-                                        onFormat = { row, column, expected, typed ->
+                                        onFormat = calls.of4(key, "format") { row, column, expected, typed ->
                                             if (!noteeFormatKeepsTheName(row, expected, typed)) NoteeCellWritten.Refused
                                             else writeCell(bufferId, key, lines, block, row, column, expected, typed, EditKind.Step, read)
                                         },
-                                        insertAfter = { function -> insertAfterPart(bufferId, block.start, function) },
+                                        insertAfter = calls.of1(key, "insert after") { function -> insertAfterPart(bufferId, block.start, function) },
                                         onFocus = ::onToolbarFocus,
                                     ),
                                     menuKey = key,
                                     headerSources = block.columns.map { it.header.text },
                                     captionSource = noteeCaptionText(lines.text, read),
                                     columnNames = noteeColumnNamesOf(block.columns.map { it.header.text }),
-                                    readers = { row, column -> formulasReadingNameOf(text, block, row, column) },
-                                    onUndo = { noteEditorSession.undo(bufferId) },
-                                    onRedo = { noteEditorSession.redo(bufferId) },
-                                    onFocusChange = { hasFocus -> onTableFocusChange(key, lines, hasFocus) },
+                                    readers = calls.of2(key, "readers") { row, column -> formulasReadingNameOf(text, block, row, column) },
+                                    onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
+                                    onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
+                                    onFocusChange = calls.of1(key, "focus change") { hasFocus -> onTableFocusChange(key, lines, hasFocus) },
                                 )
                             )
                         }
@@ -1066,7 +1077,7 @@ class CompositionViewModel(
         // An emptied paragraph that no run of blank lines holds, as in a note left empty, comes last
         itemsOf(blocks).let { items ->
             if (emptiedAt == null || isEmptiedShown) items else items + emptyLine(emptiedAt, group = "", rank = partsOfKind["empty"] ?: 0)
-        }.let { items -> if (starts == null) items else withArrowsPastPictures(items, starts) }
+        }.let { items -> if (starts == null) items else withArrowsPastPictures(items, starts, calls) }
 
     } catch (e: CancellationException) {
         throw e
@@ -1119,7 +1130,7 @@ class CompositionViewModel(
     }
 
     // A ::note line: the chip of the other note, or the card that says why the line names none
-    private fun noteLinkItemOf(key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues): CompositionItem =
+    private fun noteLinkItemOf(key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues, calls: PaneCalls): CompositionItem =
         when (val reading = shown.values.linkOf(directive)) {
             is NoteeLinkCard -> CompositionItem.Error(key = key, raw = raw, reason = linkCardTextOf(reading.problem), reasonArgs = reading.args)
             is NoteeNoteLink -> {
@@ -1140,7 +1151,7 @@ class CompositionViewModel(
                             NoteeNoteLinkWarning(Res.string.composition_warning_attributes_ignored).takeIf { reading.hasIgnoredSettings },
                         ),
                         // A note of the Corbeille opens from the Corbeille only
-                        onOpen = found?.takeIf { !it.isTrashed }?.let { note -> { openLinkedNote(note.noteId) } },
+                        onOpen = found?.takeIf { !it.isTrashed }?.let { note -> calls.of0(key, "open") { openLinkedNote(note.noteId) } },
                     )
                 )
             }
@@ -1164,6 +1175,7 @@ class CompositionViewModel(
     private fun graphUiStateOf(
         kind: String, block: NoteeBlock.Code, shown: NoteeShownValues,
         settingsWriter: ((EditKind, Any?, (String) -> List<NoteeEdit>?) -> Unit)? = null,
+        calls: PaneCalls = PaneCalls(), key: String = "",
     ): NoteeGraphUiState {
         val graph = readNoteeGraph(block.code, kind) { formula -> shown.values.valueOfFormula(formula) }
         val isPie = kind == "pie"
@@ -1187,10 +1199,10 @@ class CompositionViewModel(
                             color = settings.colors.getOrNull(rank) ?: noteeGraphDefaultColorName(rank).takeIf { rank < NOTEE_GRAPH_COLORS.size },
                         )
                     },
-                    onKind = { newKind -> write(EditKind.Step, null) { fence -> noteeGraphKindWrite(fence, newKind) } },
-                    onTitle = { typed -> write(EditKind.FieldKeys, null) { fence -> noteeGraphTitleWrite(fence, typed) } },
-                    onHeight = { height, burst -> write(EditKind.Step, burst) { fence -> noteeGraphHeightWrite(fence, height) } },
-                    onColor = { rank, color -> write(EditKind.Step, null) { fence -> noteeGraphColorWrite(fence, rank, color) } },
+                    onKind = calls.of1(key, "kind") { newKind -> write(EditKind.Step, null) { fence -> noteeGraphKindWrite(fence, newKind) } },
+                    onTitle = calls.of1(key, "title") { typed -> write(EditKind.FieldKeys, null) { fence -> noteeGraphTitleWrite(fence, typed) } },
+                    onHeight = calls.of2(key, "height") { height, burst -> write(EditKind.Step, burst) { fence -> noteeGraphHeightWrite(fence, height) } },
+                    onColor = calls.of2(key, "colour") { rank, color -> write(EditKind.Step, null) { fence -> noteeGraphColorWrite(fence, rank, color) } },
                 )
             },
             graphType = kind,
@@ -1224,7 +1236,7 @@ class CompositionViewModel(
     // Its request is read again with the values of the note at each parse, and the keys it names are
     // checked against the names and hosts of the keys of this device: no secret is read here
     private fun apiItemOf(
-        key: String, raw: String, block: NoteeBlock.Code, note: String, shown: NoteeShownValues, answers: Map<String, NoteeApiAnswer>,
+        key: String, raw: String, block: NoteeBlock.Code, note: String, shown: NoteeShownValues, answers: Map<String, NoteeApiAnswer>, calls: PaneCalls,
     ): CompositionItem = when (val request = readNoteeApiRequest(block.title, block.code, shown.values::valueOfFormula, listedKeysVault())) {
         // A name already defined names nothing: this api would answer for another's name
         is NoteeApiRequest if block.start in shown.values.definedTwice ->
@@ -1233,7 +1245,7 @@ class CompositionViewModel(
         is NoteeApiCard -> CompositionItem.Error(
             key = key, raw = raw, reason = apiCardTextOf(request.problem), reasonArgs = request.args,
             action = if (request.problem == NoteeApiProblem.KeyMissing && keys.canKeepKeys) {
-                CompositionAction(Res.string.composition_api_enter_key) { openKeys(name = request.args[0], host = request.args[1]) }
+                CompositionAction(Res.string.composition_api_enter_key, calls.of0(key, "enter key") { openKeys(name = request.args[0], host = request.args[1]) })
             } else null
         )
         is NoteeApiRequest -> {
@@ -1247,8 +1259,8 @@ class CompositionViewModel(
                         answer.problem != null -> NoteeApiStatus.Failed(answer.problem, answer.problemArgs)
                         else -> NoteeApiStatus.Answered
                     },
-                    onRefresh = { ask(note, request.name, block, shown.values) },
-                    onKeys = if (keys.canKeepKeys) ({ openKeys() }) else null
+                    onRefresh = calls.of0(key, "refresh") { ask(note, request.name, block, shown.values) },
+                    onKeys = if (keys.canKeepKeys) calls.of0(key, "keys") { openKeys() } else null
                 )
             )
         }
@@ -1359,16 +1371,16 @@ class CompositionViewModel(
     // Notee 1 writes inside a line says so
     private fun directiveItemOf(
         bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock, isOnTheFirstLine: Boolean,
-        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean, calls: PaneCalls,
     ): CompositionItem? =
         when (val name = directive.name.substringBefore('-')) {
             "var" -> fieldItemOf(
                 bufferId = bufferId, key = key, directive = directive, raw = raw, block = block, shown = shown, styled = styled,
-                note = note, isTooNew = isTooNew,
+                note = note, isTooNew = isTooNew, calls = calls,
             )
             "notee" -> versionItemOf(key = key, directive = directive, raw = raw, isOnTheFirstLine = isOnTheFirstLine)
             // ::note-x has levels, which v1 keeps for later: a line as typed
-            "note" -> if (isNoteeNoteLink(directive)) noteLinkItemOf(key = key, directive = directive, raw = raw, shown = shown) else CompositionItem.Unknown(key = key, raw = raw)
+            "note" -> if (isNoteeNoteLink(directive)) noteLinkItemOf(key = key, directive = directive, raw = raw, shown = shown, calls = calls) else CompositionItem.Unknown(key = key, raw = raw)
             in NOTEE_INLINE_DIRECTIVES -> CompositionItem.Unknown(
                 key = key, raw = raw, hint = Res.string.composition_hint_inline_directive, hintArgs = listOf(name)
             )
@@ -1403,7 +1415,7 @@ class CompositionViewModel(
     // that says why, and a hidden field shows nothing
     private fun fieldItemOf(
         bufferId: Long, key: String, directive: NoteeBlock.Directive, raw: String, block: NoteePaneBlock,
-        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean,
+        shown: NoteeShownValues, styled: (String) -> AnnotatedString, note: String, isTooNew: Boolean, calls: PaneCalls,
     ): CompositionItem? {
         val field = when (val reading = readNoteeField(directive)) {
             is NoteeFieldCard -> return CompositionItem.Error(
@@ -1419,8 +1431,8 @@ class CompositionViewModel(
             key = key, uiState = NoteeVariableUiState(
                 editType = field.mode,
                 inputType = field.type,
-                onValueChange = { typed -> writeVariableValue(bufferId, block, valueRange, typed) },
-                accepts = { typed -> noteeFieldValueOf(raw, typed) != null },
+                onValueChange = calls.of1(key, "value") { typed -> writeVariableValue(bufferId, block, valueRange, typed) },
+                accepts = calls.of1(key, "accepts") { typed -> noteeFieldValueOf(raw, typed) != null },
                 name = field.name,
                 label = styled(field.label),
                 // A computed value shows what it gives, a chip when it gives none
@@ -1431,9 +1443,9 @@ class CompositionViewModel(
                     NoteeFieldSettingsUiState(
                         initial = initial,
                         value = field.value.text,
-                        readers = { noteeFormulasReadingField(note, field.name) },
-                        accepts = { to -> noteeFieldSettingsEdits(raw, to) != null },
-                        onValidate = { to -> writeFieldSettings(bufferId, block, to) },
+                        readers = calls.of0(key, "readers") { noteeFormulasReadingField(note, field.name) },
+                        accepts = calls.of1(key, "settings accept") { to -> noteeFieldSettingsEdits(raw, to) != null },
+                        onValidate = calls.of1(key, "settings") { to -> writeFieldSettings(bufferId, block, to) },
                     )
                 },
                 warnings = listOfNotNull(
@@ -1614,12 +1626,12 @@ class CompositionViewModel(
 
     // What a paragraph of the pane writes, and how it keeps its key while it has the focus
     private fun paragraphEditing(
-        bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors,
+        bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors, calls: PaneCalls,
         place: (note: String, source: String) -> Triple<Int, String, Int>? = ::noteeParagraphAtTheEndOf,
     ) =
         NoteeShownEditing(
             block = block,
-            write = { expected, base, baseShown, from, to, typed, burst ->
+            write = calls.of7(key, "write") { expected, base, baseShown, from, to, typed, burst ->
                 paragraphWriter.write(
                     bufferId, expected, base, baseShown, from, to, typed, burst, shown::of,
                     styled = { source -> noteeEditableText(source, shown::of, colors) },
@@ -1629,16 +1641,16 @@ class CompositionViewModel(
                     place = place,
                 )
             },
-            isInNote = { lines ->
+            isInNote = calls.of1(key, "in note") { lines ->
                 val state = noteEditorSession.editorStateFlow.value
                 state.bufferId == bufferId && currentBlockOf(state.textFieldValue.text, lines, owned = null) != null
             },
-            onUndo = { noteEditorSession.undo(bufferId) },
-            onRedo = { noteEditorSession.redo(bufferId) },
+            onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
+            onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
             focus = focusOf(key),
             toolbar = NoteeShownToolbar(
                 bufferId = bufferId,
-                format = { expected, shownText, selection, writesText, function ->
+                format = calls.of5(key, "format") { expected, shownText, selection, writesText, function ->
                     paneTextWriter.format(
                         bufferId, kind = null, expected, shownText, selection, function, shown::of,
                         styled = { source -> noteeEditableText(source, shown::of, colors) },
@@ -1646,10 +1658,10 @@ class CompositionViewModel(
                         writesText = writesText,
                     )
                 },
-                insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+                insertAfter = calls.of2(key, "insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
                 onFocus = ::onToolbarFocus,
             ),
-            onFocusChange = { hasFocus, lines ->
+            onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
                     if (pendingFocus?.key == key) pendingFocus = null
                     if (lines != null) pinnedParagraph = PinnedParagraph(key, lines.start, lines.text)
@@ -1658,13 +1670,14 @@ class CompositionViewModel(
                     paragraphPinChanges.update { it + 1 }
                 }
             },
+            blockNow = calls.of0(key, "block") { block },
         )
 
     // An empty paragraph below the last block, on a key of its own that it keeps once written
     private fun newParagraphAtTheEnd(onLeave: () -> Unit): CompositionItem.Text? {
         val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return null
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
-        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors)
+        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls())
         return CompositionItem.Text(
             key = key,
             text = AnnotatedString(""),
@@ -1690,14 +1703,14 @@ class CompositionViewModel(
     // one just under a picture with Up on its first, an empty line of the note as a paragraph does.
     // Where the picture has an empty line past it, the caret goes on that line instead (4.2): the
     // arrows take it there as from any text, and no line is opened
-    private fun withArrowsPastPictures(items: List<CompositionItem>, starts: Map<String, PaneItemSource>): List<CompositionItem> =
+    private fun withArrowsPastPictures(items: List<CompositionItem>, starts: Map<String, PaneItemSource>, calls: PaneCalls): List<CompositionItem> =
         items.mapIndexed { index, item ->
             val editing = (item as? CompositionItem.Text)?.editing ?: return@mapIndexed item
             val below = items.getOrNull(index + 1)
                 ?.takeIf { isPictureBlock(it, items, starts) && items.getOrNull(index + 2)?.isAnEmptyLine != true }
             val above = items.getOrNull(index - 1)
                 ?.takeIf { isPictureBlock(it, items, starts) && items.getOrNull(index - 2)?.isAnEmptyLine != true }
-            if (below == null && above == null) item else item.copy(editing = editing.copy(onArrowOut = { down ->
+            if (below == null && above == null) item else item.copy(editing = editing.copy(onArrowOut = calls.of1(item.key, "arrow out") { down ->
                 val past = if (down) below else above
                 past != null && openParagraphAt(past.key, after = down)
             }))
@@ -1734,7 +1747,7 @@ class CompositionViewModel(
                 ?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
         }
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
-        val opened = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, place)
+        val opened = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, PaneCalls(), place)
         // A block of the toolbar, before the first key, goes next to the picture too
         val toolbar = opened.toolbar?.let { toolbar ->
             NoteeShownToolbar(
@@ -1797,33 +1810,35 @@ class CompositionViewModel(
     private fun focusOf(key: String): NoteeFocusRequest? = pendingFocus?.takeIf { it.key == key }?.request
 
     // What a text of one of these blocks writes, its own keys and the focus asked for it
+    // owner is the key of the item the text is in, whose functions these are
     private fun paneTextEditing(
         bufferId: Long, key: String, kind: NoteePaneText, block: NoteePaneBlock, shown: NoteeShownValues,
-        styled: (String) -> AnnotatedString, onKey: NoteeShownKeys? = null, tabText: String? = null,
+        styled: (String) -> AnnotatedString, calls: PaneCalls, owner: String, onKey: NoteeShownKeys? = null, tabText: String? = null,
     ) = NoteeShownEditing(
         block = block,
-        write = { expected, base, baseShown, from, to, typed, burst ->
+        write = calls.of7(owner, "$key/write") { expected, base, baseShown, from, to, typed, burst ->
             paneTextWriter.write(bufferId, kind, expected, base, baseShown, from, to, typed, burst, shown::of, styled)
         },
-        isInNote = { lines ->
+        isInNote = calls.of1(owner, "$key/in note") { lines ->
             val state = noteEditorSession.editorStateFlow.value
             state.bufferId == bufferId && currentBlockOf(state.textFieldValue.text, lines, owned = null) != null
         },
-        onUndo = { noteEditorSession.undo(bufferId) },
-        onRedo = { noteEditorSession.redo(bufferId) },
-        onFocusChange = { hasFocus, _ -> if (hasFocus && pendingFocus?.key == key) pendingFocus = null },
-        onKey = onKey,
+        onUndo = calls.of0(owner, "$key/undo") { noteEditorSession.undo(bufferId) },
+        onRedo = calls.of0(owner, "$key/redo") { noteEditorSession.redo(bufferId) },
+        onFocusChange = calls.of2(owner, "$key/focus change") { hasFocus, _ -> if (hasFocus && pendingFocus?.key == key) pendingFocus = null },
+        onKey = onKey?.let { calls.of5(owner, "$key/keys", it) },
         tabText = tabText,
         focus = focusOf(key),
-        focusSentElsewhere = { pendingFocus?.takeIf { it.key != key }?.request },
+        focusSentElsewhere = calls.of0(owner, "$key/focus sent") { pendingFocus?.takeIf { it.key != key }?.request },
         toolbar = NoteeShownToolbar(
             bufferId = bufferId,
-            format = { expected, shownText, selection, writesText, function ->
+            format = calls.of5(owner, "$key/format") { expected, shownText, selection, writesText, function ->
                 paneTextWriter.format(bufferId, kind, expected, shownText, selection, function, shown::of, styled, writesText = writesText)
             },
-            insertAfter = { expected, function -> insertAfterBlock(bufferId, expected, function) },
+            insertAfter = calls.of2(owner, "$key/insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
             onFocus = ::onToolbarFocus,
         ),
+        blockNow = calls.of0(owner, "$key/block") { block },
     )
 
     // ---- THE TOOLBAR IN THE PANE (lot 6k) ----
