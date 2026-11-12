@@ -35,6 +35,10 @@ interface DriveAuth {
 
     // Forgets the account on this device. The notes stay, here and on Drive
     suspend fun signOut()
+
+    // At launch, with no account connected: one that already authorised Noteelus connects again
+    // without any screen (quietlyConnectedAccount). Nothing where the sign-in keeps its own token
+    suspend fun reconnectQuietly() {}
 }
 
 // Every platform until its sign-in is built: Drive is not set up, and sync stays off

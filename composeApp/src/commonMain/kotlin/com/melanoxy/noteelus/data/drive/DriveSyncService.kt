@@ -77,6 +77,15 @@ class DriveSyncService(
         if (started) return // the app's screen can be made again, Android's on a rotation
         started = true
         scope.launch(context) {
+            launch {
+                try {
+                    auth.reconnectQuietly()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // No network: the account stays as it was, « Se connecter » is there
+                }
+            }
             launch { auth.account.collect { syncNow() } }
             launch { dao.changes().drop(1).debounce(afterAnEdit).collect { syncNow() } }
             launch {
