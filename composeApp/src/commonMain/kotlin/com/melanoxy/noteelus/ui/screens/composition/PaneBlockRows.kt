@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
+import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
@@ -406,15 +408,19 @@ private fun BoxScope.PaneGripBar(isLit: Boolean) {
     )
 }
 
-// Takes the keys during a drag by a handle when the pane has none, as when the editor had them, so
-// that Esc reaches the pane. A paragraph typed in in the pane keeps them
+// Esc during a drag by a handle reaches the pane wherever the keys are, the editor or a paragraph
+// typed in, which keep them through the drag. Only when nothing has the keys does the pane take
+// them; without the screen's DragKeys, whenever the pane has none
 @Composable
 internal fun PaneDragFocus(blocks: PaneBlocks) {
+    val keys = LocalDragKeys.current
+    RegisterDragEsc(keys, isGoing = { blocks.drag?.takesEsc == true }, cancel = { blocks.cancelByKey() })
     val drag = blocks.drag
     val takesTheKeys = drag?.takesEsc == true
     val focus = remember { FocusRequester() }
     Box(Modifier.size(0.dp).focusRequester(focus).focusable(enabled = takesTheKeys))
     LaunchedEffect(drag) {
-        if (takesTheKeys && !blocks.hasFocus) runCatching { focus.requestFocus() }
+        val hasKeys = if (keys != null) keys.hasKeys else blocks.hasFocus
+        if (takesTheKeys && !hasKeys) runCatching { focus.requestFocus() }
     }
 }
