@@ -49,8 +49,10 @@ ShowUninstDetails nevershow
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "French"
 
-LangString CloseApp ${LANG_ENGLISH} "Noteelus is open. Close it, then choose Retry."
-LangString CloseApp ${LANG_FRENCH} "Noteelus est ouvert. Fermez-le, puis choisissez Réessayer."
+LangString CloseApp ${LANG_ENGLISH} "Noteelus is open. Close it to go on with the installation."
+; The box is Windows's own, and its retry button is not named the same on every Windows
+; (« Réessayer », « Recommencer »): the text names no button
+LangString CloseApp ${LANG_FRENCH} "Noteelus est ouvert. Fermez-le pour continuer l'installation."
 LangString KeepData ${LANG_ENGLISH} "Keep your notes and settings on this computer?$\n$\nYes: they stay, and a later install finds them again.$\nNo: they are deleted."
 LangString KeepData ${LANG_FRENCH} "Garder vos notes et vos réglages sur cet ordinateur ?$\n$\nOui : ils restent, et une prochaine installation les retrouvera.$\nNon : ils sont supprimés."
 LangString ConfirmDelete ${LANG_ENGLISH} "Your notes will be deleted for good and cannot be recovered. Delete them?"
