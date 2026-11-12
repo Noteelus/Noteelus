@@ -169,7 +169,7 @@ class NoteeManagerImpl : NoteeManager {
     override val isSecondScreenToFoldStateFlow = isSecondScreenToFoldMutableStateFlow.asStateFlow()
 
     // Avancé until the kept layout is restored, which only the desktop does: a phone shows one view
-    // at a time and never takes the pane alone
+    // at a time and never takes the pane alone (App gives it the compact flag it always had)
     private val layoutModeMutableStateFlow = MutableStateFlow(LayoutMode.Advanced)
     override val layoutModeStateFlow = layoutModeMutableStateFlow.asStateFlow()
 

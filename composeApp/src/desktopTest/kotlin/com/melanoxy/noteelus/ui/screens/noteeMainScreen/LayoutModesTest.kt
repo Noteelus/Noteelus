@@ -293,8 +293,8 @@ class LayoutModesTest {
 
     // ---- THE PHONE ----
 
-    // Only the desktop restores a layout: until then, and on a phone always, the app is in Avancé, so
-    // a phone never takes the pane alone nor the editor alone, and nothing is written for it
+    // Only the desktop restores a layout: until then the app is in Avancé, and a phone, which App
+    // only gives the compact flag it always had, never takes the pane alone; nothing is written for it
     @Test
     fun theLayoutIsAvanceUntilTheDesktopRestoresIt() {
         val noteeManager = NoteeManagerImpl()
