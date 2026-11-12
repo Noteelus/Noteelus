@@ -214,6 +214,29 @@ class PaneLineHandlesTest {
         app.waitForEditorText(note)
     }
 
+    // A line dropped between two items of a list never goes into it, nor an item between two lines
+    // of a paragraph: each stands alone in the gap nearest, and the block it was dropped on is whole
+    @Test
+    fun aLineNeverGoesIntoAListNorAnItemIntoAParagraph() = runBlocking {
+        open()
+        pointAt(lineCenter(1), line, count = 3)
+        val a1 = boundsOf("a1")
+        dragFrom(handles(line)[1].center, Offset(a1.center.x, a1.bottom + 1f))
+        app.waitUntil("the line is written somewhere, '${app.editorText}'") { app.editorText != note }
+        val written = app.editorText
+        assertTrue("- a\n  - a1\n- b\n" in written, "the list is whole: $written")
+        assertTrue("\n\nDeux\n\n" in written, "the line stands alone: $written")
+        undo()
+        app.waitForEditorText(note)
+        app.waitUntil("the pane shows the paragraph again") { scene.texts.any { it.first == "Un\nDeux\nTrois" } }
+        pointAt(boundsOf("a1").center, item, count = 3)
+        dragFrom(handles(item)[2].center, Offset(paragraph().center.x, lineCenter(1).y + 2f))
+        app.waitUntil("the item is written somewhere, '${app.editorText}'") { app.editorText != note }
+        val itemWritten = app.editorText
+        assertTrue("\n\nUn\nDeux\nTrois\n\n" in itemWritten, "the paragraph is whole: $itemWritten")
+        assertTrue("\n\n- b\n\n" in itemWritten, "the item stands alone: $itemWritten")
+    }
+
     // The grip takes the whole block, as the block's handle did
     @Test
     fun theGripMovesTheWholeBlock() = runBlocking {
@@ -291,6 +314,80 @@ class PaneLineHandlesTest {
             undo()
             app.waitForEditorText(expected)
         }
+    }
+
+    // The note changes under a drag, as when Drive brings a newer text or the editor's Annuler runs:
+    // a paragraph of as many lines comes above the one dragged, and every paragraph's key moves on
+    // by one. The drop writes the line the drag took, where it shows, or nothing; never a line of
+    // the paragraph that took the key
+    @Test
+    fun aNoteChangedDuringTheDragMovesTheRightLineOrNothing() = runBlocking {
+        val three = "# Courses\n\nA1\nA2\nA3\n\nB1\nB2\nB3\n\nFin\n"
+        open(three)
+        val b = boundsOf("B1")
+        pointAt(Offset(b.center.x, b.top + b.height / 6), line, count = 3)
+        val handle = handles(line)[0].center
+        scene.press(handle)
+        scene.moveHeld(handle, Offset(b.center.x, b.bottom - 2f), steps = 12)
+        app.waitUntil("the drag is on") { blocks?.drag != null }
+        val changed = three.replace("# Courses\n\n", "# Courses\n\nN1\nN2\nN3\n\n")
+        app.ui { app.noteRepository.noteEditorSession.edit(app.bufferId!!) { it.copy(text = changed) } }
+        app.waitUntil("the pane shows the new paragraph") { scene.texts.any { it.first == "N1\nN2\nN3" } }
+        val now = boundsOf("B1")
+        scene.moveHeld(Offset(b.center.x, b.bottom - 2f), Offset(now.center.x, now.bottom - 2f), steps = 6)
+        scene.release(Offset(now.center.x, now.bottom - 2f))
+        app.settle()
+        val written = app.editorText
+        assertTrue(written == changed || written == changed.replace("B1\nB2\nB3", "B2\nB3\nB1"), "the right line or nothing: $written")
+    }
+
+    // A line of the paragraph that has the caret moves, then the paragraph is typed in: each key
+    // lands once, every line stays whole, and the paragraph shows the note's text
+    @Test
+    fun aLineOfTheParagraphTypedInMovesThenTheKeysLandOnce() = runBlocking {
+        open()
+        // A field typed in shows its text as an editable one: where it is is read before
+        val text = paragraph()
+        scene.clickAt(text.right - 1f, text.bottom - 4f)
+        app.waitUntil("the paragraph is typed in") { scene.focusedFieldText == "Un\nDeux\nTrois" }
+        scene.typeText("Y")
+        app.waitForEditorText(note.replace("Trois", "TroisY"))
+        pointAt(Offset(text.center.x, text.center.y), line, count = 3)
+        dragFrom(handles(line)[0].center, Offset(text.center.x, text.bottom - 2f))
+        val moved = note.replace("Un\nDeux\nTrois", "Deux\nTroisY\nUn")
+        app.waitForEditorText(moved)
+        app.waitUntil("the field shows the moved line, '${scene.focusedFieldText}'") { scene.focusedFieldText == "Deux\nTroisY\nUn" }
+        scene.typeText("Z")
+        app.settle()
+        val written = app.editorText
+        assertEquals(moved, written.replaceFirst("Z", ""), "one Z, and the lines as moved: $written")
+        assertEquals(1, written.count { it == 'Z' })
+        undo()
+        app.settle()
+        assertEquals(1, app.editorText.count { it == 'Y' }, "Annuler takes back one step at a time: ${app.editorText}")
+    }
+
+    // The same for the grip of the whole block: the block the drag took, or nothing
+    @Test
+    fun aNoteChangedDuringAGripDragMovesTheRightBlockOrNothing() = runBlocking {
+        val three = "# Courses\n\nA1\nA2\nA3\n\nB1\nB2\nB3\n\nFin\n"
+        open(three)
+        val b = boundsOf("B1")
+        pointAt(Offset(b.center.x, b.top + b.height / 6), line, count = 3)
+        val grip = handles(block).single().center
+        val fin = boundsOf("Fin")
+        scene.press(grip)
+        scene.moveHeld(grip, Offset(grip.x, fin.bottom + 6f), steps = 12)
+        app.waitUntil("the drag is on") { blocks?.drag != null }
+        val changed = three.replace("# Courses\n\n", "# Courses\n\nN1\nN2\nN3\n\n")
+        app.ui { app.noteRepository.noteEditorSession.edit(app.bufferId!!) { it.copy(text = changed) } }
+        app.waitUntil("the pane shows the new paragraph") { scene.texts.any { it.first == "N1\nN2\nN3" } }
+        val now = boundsOf("Fin")
+        scene.moveHeld(Offset(grip.x, fin.bottom + 6f), Offset(grip.x, now.bottom + 6f), steps = 6)
+        scene.release(Offset(grip.x, now.bottom + 6f))
+        app.settle()
+        val written = app.editorText
+        assertTrue(written == changed || written == changed.replace("B1\nB2\nB3\n\nFin\n", "Fin\n\nB1\nB2\nB3\n"), "the right block or nothing: $written")
     }
 
     @Test

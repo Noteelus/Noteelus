@@ -603,6 +603,7 @@ class CompositionViewModel(
         onEditInEditor = ::moveEditorCursorToItem,
         onMoveBlock = ::moveItem,
         onMovePiece = ::movePiece,
+        paneBuiltText = { sourceStarts.text },
         onInsertBlock = ::insertAfterItem,
         isOneBlock = ::isOneBlock,
         canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
@@ -631,19 +632,23 @@ class CompositionViewModel(
     }
 
     // The handle, Monter and Descendre. Up and down are the parts before and after it in its list;
-    // nothing moves if the note moved on since the pane was built
-    private fun moveItem(itemKey: String, targetKey: String, after: Boolean) {
+    // nothing moves if the note moved on since the pane was built, or since the drag started: the
+    // keys of a newer build may name other parts
+    private fun moveItem(itemKey: String, targetKey: String, after: Boolean, seen: String?) {
         val built = sourceStarts
+        if (seen != null && seen != built.text) return
         val moved = built.starts[itemKey] ?: return
         val target = built.starts[targetKey] ?: return
         if (moved.group != target.group || moved.start == target.start) return
         noteEditorSession.writePaneMove(built.bufferId, built.text, moved.range, target.range, after)
     }
 
-    // A line or an item handle. The piece is found in the text the pane was built from, whose part
-    // must still have as many lines or items as the pane showed; nothing moves if the note moved on
-    private fun movePiece(itemKey: String, piece: PanePiece, target: PanePieceTarget) {
+    // A line or an item handle. The piece is found in the text the pane was built from, which must be
+    // the one it was built from when the drag started, and whose part must still have as many lines
+    // or items as the pane showed; nothing moves if the note moved on
+    private fun movePiece(itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) {
         val built = sourceStarts
+        if (seen != null && seen != built.text) return
         val moved = built.starts[itemKey] ?: return
         val place = built.starts[target.key] ?: return
         if (moved.group != place.group) return
