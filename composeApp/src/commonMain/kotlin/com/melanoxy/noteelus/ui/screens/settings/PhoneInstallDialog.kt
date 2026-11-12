@@ -56,6 +56,8 @@ import noteelus.composeapp.generated.resources.phone_install_step_scan
 import noteelus.composeapp.generated.resources.phone_install_title
 import noteelus.composeapp.generated.resources.settings_close
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.floor
+import kotlin.math.round
 
 // The guide of Réglages > Installer sur mon téléphone. The installer's session lives as long as the
 // guide is on the screen: the Android app is offered on the local network meanwhile, and the
@@ -133,10 +135,13 @@ private fun QrTile(matrix: QrMatrix) {
             .background(QrLight)
             .semantics { contentDescription = description },
     ) {
-        val module = size.minDimension / (matrix.size + 2 * QuietModules)
+        // Whole pixels per module: a fractional one leaves light seams between dark modules
+        val modules = matrix.size + 2 * QuietModules
+        val module = floor(size.minDimension / modules).coerceAtLeast(1f)
+        val origin = round((size.minDimension - module * matrix.size) / 2)
         for (y in 0 until matrix.size) for (x in 0 until matrix.size) {
             if (matrix[x, y]) {
-                drawRect(QrDark, Offset((x + QuietModules) * module, (y + QuietModules) * module), Size(module, module))
+                drawRect(QrDark, Offset(origin + x * module, origin + y * module), Size(module, module))
             }
         }
     }
