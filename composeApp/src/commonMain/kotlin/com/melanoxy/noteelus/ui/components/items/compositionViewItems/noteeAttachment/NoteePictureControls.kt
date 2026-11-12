@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
+import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -222,7 +224,13 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
     controls.menus = LocalPaneMenuScope.current?.menus
     controls.accent = Notee.colors.accent
     controls.rim = Notee.colors.cardBg
-    LaunchedEffect(controls.isMoving) { if (controls.isMoving) runCatching { controls.moveFocus.requestFocus() } }
+    // A picture moved leaves the keys where they were, Esc reaching it all the same, and takes them
+    // only when nothing has them
+    val dragKeys = LocalDragKeys.current
+    RegisterDragEsc(dragKeys, isGoing = { controls.isMoving }, cancel = { controls.cancelMove() })
+    LaunchedEffect(controls.isMoving) {
+        if (controls.isMoving && (dragKeys == null || !dragKeys.hasKeys)) runCatching { controls.moveFocus.requestFocus() }
+    }
     // The note holds the order a drop wrote, or it changed otherwise: the mosaic shows it
     LaunchedEffect(uiState.files) {
         controls.settled = null

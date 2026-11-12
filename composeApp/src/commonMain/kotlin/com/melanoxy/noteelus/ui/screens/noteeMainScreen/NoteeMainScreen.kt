@@ -138,6 +138,10 @@ import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.ui.components.utils.DragKeys
+import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
+import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
+import com.melanoxy.noteelus.ui.components.utils.dragKeysHome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -266,7 +270,9 @@ fun NoteeMainScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val dragKeys = remember { DragKeys() }
+    CompositionLocalProvider(LocalDragKeys provides dragKeys) {
+    Box(modifier = Modifier.fillMaxSize().dragKeysHome(dragKeys)) {
 
         TwoPaneLayout(modifier = Modifier.fillMaxSize().hiddenWhile(isFullScreen),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,
@@ -358,6 +364,7 @@ fun NoteeMainScreen(
         }
 
     }
+    } // LocalDragKeys
 
 }
 
@@ -736,10 +743,14 @@ fun BonsaiContent(
             )
         }
     }
+    // The keys stay where they were through a drag, the editor's or a paragraph's, and Esc reaches
+    // the drag all the same; the explorer takes them only when nothing has them
+    val dragKeys = LocalDragKeys.current
+    RegisterDragEsc(dragKeys, isGoing = { drag.dragged != null }, cancel = { drag.end() })
     LaunchedEffect(drag.dragged != null) {
         if (drag.dragged != null) {
             openMenu = null
-            takeTheKeys()
+            if (dragKeys == null || !dragKeys.hasKeys) takeTheKeys()
         }
     }
     ExplorerDragEffects(drag, tree, listState)
