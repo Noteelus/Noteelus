@@ -29,6 +29,7 @@ import kotlin.coroutines.resumeWithException
 private const val PREFERENCES = "drive_account"
 private const val EMAIL = "email"
 private const val MUST_RECONNECT = "mustReconnect"
+private const val SIGNED_OUT_HERE = "signedOutHere" // the owner signed out on this phone: no quiet return
 
 // Google Play services keeps the token fresh itself; the app asks it again after this long rather
 // than at every call of a sync
@@ -112,13 +113,43 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         }
     }
 
+    // An account that already authorised Noteelus, after a reinstall or once Google takes it again:
+    // asked of Play services without its screen, which only « Se connecter » shows
+    override suspend fun reconnectQuietly() {
+        val account = accountState.value
+        if (account !is DriveAccount.SignedOut && account !is DriveAccount.MustReconnect) return
+        if (!signingIn.tryLock()) return
+        try {
+            val known = (account as? DriveAccount.MustReconnect)?.email
+            val (email, accessToken) = quietlyConnectedAccount(preferences.getBoolean(SIGNED_OUT_HERE, false), http) {
+                val request = AuthorizationRequest.builder().setRequestedScopes(scopes)
+                known?.let { request.setAccount(Account(it, "com.google")) }
+                val result = try {
+                    client.authorize(request.build()).await()
+                } catch (refused: ApiException) {
+                    if (refused.statusCode in OFFLINE_CODES) throw DriveException.Offline()
+                    return@quietlyConnectedAccount QuietGrant.NeedsScreen
+                }
+                val token = result.accessToken
+                if (result.hasResolution() || token == null) QuietGrant.NeedsScreen else QuietGrant.Token(token, result.grantedScopes)
+            } ?: return
+            signedIn(email, accessToken)
+        } finally {
+            signingIn.unlock()
+        }
+    }
+
     private suspend fun finishSignIn(result: AuthorizationResult) {
         val accessToken = result.accessToken ?: return
         // The owner can untick Drive on Google's screen: without it the app can do nothing
         if (DRIVE_FILE_SCOPE !in result.grantedScopes) return
         val email = driveAccountEmail(http, accessToken) ?: return
+        signedIn(email, accessToken)
+    }
+
+    private suspend fun signedIn(email: String, accessToken: String) {
         tokens.withLock {
-            preferences.edit().putString(EMAIL, email).putBoolean(MUST_RECONNECT, false).apply()
+            preferences.edit().putString(EMAIL, email).putBoolean(MUST_RECONNECT, false).putBoolean(SIGNED_OUT_HERE, false).apply()
             token = accessToken
             tokenAt = SystemClock.elapsedRealtime()
             accountState.value = DriveAccount.SignedIn(email)
@@ -144,7 +175,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         tokens.withLock {
             token?.let { clearToken(it) }
             token = null
-            preferences.edit().clear().apply()
+            preferences.edit().clear().putBoolean(SIGNED_OUT_HERE, true).apply()
             accountState.value = DriveAccount.SignedOut
         }
     }
