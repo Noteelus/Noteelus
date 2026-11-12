@@ -211,6 +211,7 @@ fun CompositionScreen(
         LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onMovePiece = compositionUiState.onMovePiece
+        paneBlocks.builtText = compositionUiState.paneBuiltText
         paneBlocks.menus = itemMenuState
         PaneDragFocus(paneBlocks)
         paneBlocks.onInsert = compositionUiState.onInsertBlock

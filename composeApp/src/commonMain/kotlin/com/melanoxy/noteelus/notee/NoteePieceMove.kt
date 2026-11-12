@@ -263,11 +263,13 @@ private fun expectedShapes(
 ): List<String> {
     val isLine = source is NoteeBlock.Paragraph
     val movedLine = text.substring(taken.start, taken.end)
-    // The items taken at the level they land at: the first item's, or the first level between blocks
+    // The items taken at the level they land at: the first item's, or the first level between blocks.
+    // Its own items keep their depth under it: one that would go past the deepest level would show
+    // at it, beside its parent, and the note would read otherwise
     val landsAt = if (landing is NoteePieceLanding.IntoList) landing.level else 0
     val movedItems = if (isLine) emptyList() else (taken.first..taken.last).map { index ->
         val item = taken.items[index]
-        itemShape(text, item, minOf(DEEPEST_LEVEL, item.level - taken.level + landsAt))
+        itemShape(text, item, item.level - taken.level + landsAt)
     }
     return siblings.flatMap { part ->
         val lines = if (part is NoteeBlock.Paragraph) paragraphLines(text, part).toMutableList() else null

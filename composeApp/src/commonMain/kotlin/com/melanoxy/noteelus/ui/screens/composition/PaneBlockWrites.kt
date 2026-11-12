@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.notee.noteeBlockMoveEdits
+import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteePieceMoveEdits
 import com.melanoxy.noteelus.notee.withNoteeEdits
 import com.melanoxy.noteelus.notee.format.TextAndSelection
@@ -159,10 +160,11 @@ internal fun NoteEditorSession.writePanePieceMove(bufferId: Long, text: String, 
     return writeNoteEdits(bufferId, text, edits)
 }
 
-// The pane's one writer, over the whole lines these edits touch, which must be as this text has them
+// The pane's one writer, over the whole lines these edits touch, which must be as this text has them.
+// The first line starts after the BOM some editors save
 private fun NoteEditorSession.writeNoteEdits(bufferId: Long, text: String, edits: kotlin.collections.List<NoteeEdit>): Boolean {
     var start = edits.minOf { it.start }
-    while (start > 0 && text[start - 1] != '\n' && text[start - 1] != '\r') start--
+    while (start > noteeFirstLineStart(text) && text[start - 1] != '\n' && text[start - 1] != '\r') start--
     val block = noteePaneBlockOf(text, start, edits.maxOf { it.end })
     return writeIntoBlock(bufferId, block) { edits.map { it.copy(start = it.start - start, end = it.end - start) } } != null
 }

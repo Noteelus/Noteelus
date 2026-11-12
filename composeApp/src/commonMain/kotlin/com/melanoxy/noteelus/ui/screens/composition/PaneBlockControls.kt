@@ -106,8 +106,11 @@ private val BlockSpacing = MediumPadding
 // selected. Nothing is written while a block is dragged, and only on a drop somewhere else
 internal class PaneBlocks(val isTouch: Boolean) {
 
-    var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
-    var onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget) -> Unit = { _, _, _ -> }
+    var onMove: (itemKey: String, targetKey: String, after: Boolean, seen: String?) -> Unit = { _, _, _, _ -> }
+    var onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) -> Unit = { _, _, _, _ -> }
+    // The text the pane was built from last: a drag keeps the one of its start, and its drop moves
+    // nothing once the pane was built from another, whose keys may name other blocks
+    var builtText: () -> String? = { null }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
     var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
@@ -158,7 +161,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
         private set
 
     fun startDrag(key: String, groupId: String, group: List<String>, index: Int, pointerY: Float) {
-        drag = PaneDrag(key, groupId, group, index).also { it.pointerY = pointerY }
+        drag = PaneDrag(key, groupId, group, index, seen = builtText()).also { it.pointerY = pointerY }
     }
 
     // A drag by a handle, or by a finger that held a row: a piece of the block, or the whole of it
@@ -169,7 +172,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
         val left = (bounds[key]?.left ?: 0f) + (row?.left ?: 0f)
         // From now on what is lit is what moves; the handle it started on is left behind
         lit = null
-        drag = PaneDrag(key, groupId, group, index, piece, takesEsc = true).also {
+        drag = PaneDrag(key, groupId, group, index, piece, takesEsc = true, seen = builtText()).also {
             it.pointerY = pointer.y
             it.pointerX = pointer.x
             it.grabX = pointer.x - left
@@ -202,12 +205,12 @@ internal class PaneBlocks(val isTouch: Boolean) {
                 gap < current.group.size -> PanePieceTarget.NextTo(current.group[gap], after = false)
                 else -> PanePieceTarget.NextTo(current.group.last(), after = true)
             }
-            onMovePiece(current.key, piece, target)
+            onMovePiece(current.key, piece, target, current.seen)
             return
         }
         val gap = landingOf(current) ?: return
-        if (gap < current.group.size) onMove(current.key, current.group[gap], false)
-        else onMove(current.key, current.group.last(), true)
+        if (gap < current.group.size) onMove(current.key, current.group[gap], false, current.seen)
+        else onMove(current.key, current.group.last(), true, current.seen)
     }
 
     // Where the drag would land now: between two blocks, or into one for a piece
@@ -431,6 +434,8 @@ internal class PaneDrag(
     val index: Int,
     val piece: PanePiece? = null,
     val takesEsc: Boolean = false,
+    // The text the pane was built from when it started
+    val seen: String? = null,
 ) {
     var pointerY by mutableFloatStateOf(0f)
     // Where the pointer is across the pane, and how far right of the item's mark it took it
@@ -603,8 +608,8 @@ internal fun PaneBlockFrame(
     // The same while the block's place in its list is the same: the menus of the block read it
     val moves = remember(blocks, key, group, span, isMovable) {
         PaneBlockMoves(
-            up = if (isMovable && span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
-            down = if (isMovable && span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
+            up = if (isMovable && span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false, null) }) else null,
+            down = if (isMovable && span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true, null) }) else null,
         )
     }
 
