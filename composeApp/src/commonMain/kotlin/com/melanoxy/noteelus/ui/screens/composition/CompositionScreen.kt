@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -187,7 +192,7 @@ fun CompositionScreen(
         // The empty paragraph is framed as the blocks of the note are: when the note takes it, on the
         // same key, nothing around it changes and it keeps its focus. Until then its handle moves
         // nothing, since the note has no such block
-        val itemKeys = remember(shownItems) { shownItems.map { it.key } }
+        val itemKeys = remember(shownItems) { shownItems.filterNot(CompositionItem::isAnEmptyLine).map { it.key } }
         if (scrollSync != null) {
             val built by compositionUiState.builtTextStateFlow.collectAsStateWithLifecycle()
             val sources = remember(shownItems, built) {
@@ -197,8 +202,10 @@ fun CompositionScreen(
         }
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
 
+        val carets = remember { PaneCarets() }
         CompositionLocalProvider(
             LocalUriHandler provides uriHandler,
+            LocalPaneCarets provides carets,
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
@@ -226,8 +233,8 @@ fun CompositionScreen(
                 contentPadding = PaddingValues(BigPadding)
             ) {
 
-                itemsIndexed(items = shownItems, key = { _, item -> item.key }) { index, item ->
-                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index) {
+                itemsIndexed(items = shownItems, key = { _, item -> item.key }) { _, item ->
+                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = itemKeys.indexOf(item.key), isMovable = !item.isAnEmptyLine) {
                         NoteeCompositionItem(
                             item = item,
                             onEditInEditor = compositionUiState.onEditInEditor,
@@ -309,13 +316,15 @@ private fun NoteeCompositionItemContent(
 
         is CompositionItem.Text -> {
             val style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+            // The same field for an empty line and for the paragraph typed on it, in another height
+            val modifier = if (item.isEmptyLine) Modifier.asAnEmptyLine(style.lineHeight) else Modifier
             if (item.editing != null) NoteeShownTextField(
-                text = item.text, style = style, editing = item.editing, startsFocused = item.isNew,
+                text = item.text, style = style, editing = item.editing, modifier = modifier, startsFocused = item.isNew,
                 isItemMenuOpen = menus?.openMenu?.key == item.key,
                 closeItemMenu = { menus?.close() },
             ) else if (item.text.isNotEmpty()) NoteeInlineText(
                 modifier = Modifier, style = style, text = item.text
-            )
+            ) else if (item.isEmptyLine) Spacer(modifier.fillMaxWidth())
         }
 
         is CompositionItem.ItemList -> NoteeList(
@@ -426,11 +435,11 @@ private fun NoteeCompositionItems(
     groupId: String = "",
 ) {
     // A block moves inside its own section only: these are its list
-    val keys = remember(items) { items.map { it.key } }
+    val keys = remember(items) { items.filterNot(CompositionItem::isAnEmptyLine).map { it.key } }
     Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
-        items.forEachIndexed { index, item ->
+        items.forEach { item ->
             key(item.key) {
-                PaneBlockFrame(key = item.key, groupId = groupId, group = keys, index = index) {
+                PaneBlockFrame(key = item.key, groupId = groupId, group = keys, index = keys.indexOf(item.key), isMovable = !item.isAnEmptyLine) {
                     NoteeCompositionItem(
                         item = item,
                         onEditInEditor = onEditInEditor,
@@ -487,3 +496,15 @@ internal class NoteeUriHandler(private val platformUriHandler: UriHandler) : Uri
         }
     }
 }*/
+
+// Whether an item is an empty line of the note, which no handle moves
+internal val CompositionItem.isAnEmptyLine get() = this is CompositionItem.Text && isEmptyLine
+
+// An empty line of the note: one line of the body text high, the gap the list puts under it taken
+// from its own height, so that each one adds exactly a line (4.2). What it holds, a field a line
+// high, is drawn over the gaps around it
+internal fun Modifier.asAnEmptyLine(lineHeight: TextUnit) = layout { measurable, constraints ->
+    val height = (lineHeight.toPx() - MediumPadding.toPx()).roundToInt().coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+}

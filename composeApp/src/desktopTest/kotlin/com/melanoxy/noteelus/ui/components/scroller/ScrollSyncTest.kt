@@ -73,7 +73,7 @@ class ScrollSyncTest {
 
     // Twelve blocks under twelve titles, each a tall one: a table, a graph or a picture. The last,
     // a table of 40 rows, is taller than the pane
-    private val note = (1..12).joinToString("\n\n") { block ->
+    private var note = (1..12).joinToString("\n\n") { block ->
         val tall = when (block % 3) {
             0 -> "| a | b |\n|---|---|\n" + (1..if (block == 12) 40 else 12).joinToString("\n") { "| r$block-$it | $it |" }
             1 -> "```graph-line Courbe $block\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```"
@@ -84,7 +84,8 @@ class ScrollSyncTest {
 
     private val half = 400f
 
-    private suspend fun openTheNote() {
+    private suspend fun openTheNote(text: String = note) {
+        note = text
         val (folder, notes) = app.folder("Dossier", "Longue" to note)
         app.ui { app.clickNote(folder, notes.single()) }
         app.waitForEditorText(note)
@@ -154,6 +155,25 @@ class ScrollSyncTest {
         val bounds = assertNotNull(paneText(text), "'$text' is not in the pane")
         val top = scrollerOf(isEditor = false).top
         assertTrue(bounds.top >= top - within && bounds.top <= top + within, "'$text' at ${bounds.top}, the pane's top at $top")
+    }
+
+    // Long runs of empty lines show as lines in the pane (4.2), each one a part the other view
+    // follows: a line in the middle of a run at the editor's top is that empty line at the pane's
+    // top, so that the block under the run is as many lines under both tops
+    @Test
+    fun aNoteWithLongRunsOfEmptyLinesStaysInStep() = runBlocking {
+        openTheNote((1..6).joinToString("\n".repeat(31)) { "Bloc vide $it" })
+
+        scrollTheEditorTo(lineOf("Bloc vide 4"))
+        assertNearThePaneTop("Bloc vide 4", within = 30f)
+
+        scrollTheEditorTo(lineOf("Bloc vide 4") + 15)
+        letItMove()
+        val editorLine = lineBounds(lineOf("Bloc vide 4") + 16)!!.top - lineBounds(lineOf("Bloc vide 4") + 15)!!.top
+        val editorLines = (lineBounds(lineOf("Bloc vide 5"))!!.top - scrollerOf(isEditor = true).top) / editorLine
+        val paneLine = paneText("Bloc vide 5")!!.height
+        val paneLines = (paneText("Bloc vide 5")!!.top - scrollerOf(isEditor = false).top) / paneLine
+        assertTrue(abs(editorLines - paneLines) <= 2f, "the next block is $editorLines lines under the editor's top, $paneLines under the pane's")
     }
 
     @Test

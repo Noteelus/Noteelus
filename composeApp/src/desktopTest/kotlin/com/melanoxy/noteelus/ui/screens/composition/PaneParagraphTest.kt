@@ -201,7 +201,8 @@ class PaneParagraphTest {
         scene.renderFrame()
         scene.pressKey(Key.Backspace)
         app.waitForEditorText("a\n\n\n\nc")
-        app.waitUntil("the pane reads the emptied note") { paragraphs.map { it.text.text } == listOf("a", "", "c") }
+        // Three blank lines: the usual gap and two empty lines, the emptied paragraph the first (4.2)
+        app.waitUntil("the pane reads the emptied note") { paragraphs.map { it.text.text } == listOf("a", "", "", "c") }
         scene.renderFrame()
         assertEquals("", field)
         assertEquals(listOf("a", "c"), scene.texts.map { it.first }.filter { it == "a" || it == "c" })
