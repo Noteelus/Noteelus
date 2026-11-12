@@ -8,6 +8,9 @@
 #                                 silicon, or for Intel Macs with NOTEELUS_JDK=<an Intel JDK 21> (needs Rosetta)
 #   tools/release.sh android      only the .apk (shrunk, signed with the debug key)
 #   tools/release.sh windows      only the Windows installer
+#
+# The .apk is built first, whatever is asked for: the desktop app carries it to hand to a phone
+# (composeApp's phoneApkResource), so a desktop installer made before it would say it has none.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,6 +19,12 @@ version=$(sed -n 's/.*packageVersion = "\(.*\)".*/\1/p' composeApp/build.gradle.
 mkdir -p dist
 
 source tools/jdk21.sh
+
+# Before the desktop apps: they pick the .apk up from androidApp's build folder
+./gradlew :androidApp:assembleRelease
+if [ "$what" = all ] || [ "$what" = android ]; then
+    cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/Noteelus-$version-android.apk"
+fi
 
 if [ "$what" = all ] || [ "$what" = mac ]; then
     [ -n "$jdk" ] || { echo "No JDK 21 with jpackage found (Corretto 21 or Android Studio's)"; exit 1; }
@@ -45,11 +54,6 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
         --package-path "$work/parts" "dist/Noteelus-$version-$mac.pkg" >/dev/null
     rm -rf "$work"
-fi
-
-if [ "$what" = all ] || [ "$what" = android ]; then
-    ./gradlew :androidApp:assembleRelease
-    cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/Noteelus-$version-android.apk"
 fi
 
 if [ "$what" = all ] || [ "$what" = windows ]; then
