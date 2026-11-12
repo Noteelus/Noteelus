@@ -250,7 +250,8 @@ class ToolbarFormattingTest {
     // Narrower still, the colour menu is itself in that menu
     @Test
     fun aMenuInTheMenuOfANarrowToolbarWorksTheSame() = runBlocking {
-        editorWidth = 300.dp
+        // Narrow enough for the colour menu to be in the « ⋮ » now that a dot counts for its own width
+        editorWidth = 240.dp
         openNote("alpha beta gamma")
         selectInTheField(TextRange(6, 16))
 

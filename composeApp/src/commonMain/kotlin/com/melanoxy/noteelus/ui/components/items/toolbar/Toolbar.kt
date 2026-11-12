@@ -91,7 +91,17 @@ fun ResponsiveToolbar(
     ) {
 
         val availableWidth = maxWidth
-        val maxItems = (availableWidth.value / responsiveToolbarStyle.iconSize.value).toInt().coerceAtLeast(1)
+        // How many of the items show before the « ⋮ »: by their real widths, a spacer's dot being
+        // much narrower than a button. Counting each as a button left room unused at the bar's
+        // side while tools sat in the menu (the owner, 12 November)
+        val visibleCount = remember(items, availableWidth, responsiveToolbarStyle.iconSize, responsiveToolbarStyle.toolbarPadding) {
+            toolbarVisibleCount(
+                isSpacer = items.map { it.isSpacer },
+                room = availableWidth - responsiveToolbarStyle.toolbarPadding * 2,
+                iconSize = responsiveToolbarStyle.iconSize,
+                overflowSize = IconSize,
+            )
+        }
 
         if (platformIsDesktop()) {
 
@@ -103,11 +113,7 @@ fun ResponsiveToolbar(
             ) {
 
                 // ---- VISIBLE TOOLBAR ITEMS FOR ACTIONS ----
-                val visibleItems = if (items.size > maxItems) {
-                    items.take((maxItems - 1).coerceAtLeast(1))
-                } else {
-                    items
-                }
+                val visibleItems = items.take(visibleCount)
 
 
                 visibleItems.forEachIndexed { index, item ->
@@ -125,7 +131,7 @@ fun ResponsiveToolbar(
                 }
 
                 // --- OVERFLOW MENU ----
-                if (items.size > maxItems) {
+                if (items.size > visibleCount) {
 
                     Box(
                         modifier = Modifier.size(IconSize)
@@ -146,7 +152,8 @@ fun ResponsiveToolbar(
                             isExpanded = showOverflowMenu,
                             onExpandChange = { showOverflowMenu = it },
                             isFocusable = isFocusable,
-                            toolbarItems = items.drop((maxItems - 1).coerceAtLeast(1)), // overflow items from the toolbar
+                            // What does not show; a dot that would open the menu parts nothing there
+                            toolbarItems = items.drop(visibleCount).dropWhile { it.isSpacer },
                         )
 
                     }
@@ -314,4 +321,22 @@ fun BoxedIcon(
 
         }
     }
+}
+
+// The number of a toolbar's first items that fit in room, each a button of iconSize or a spacer's
+// dot (0.4 of it, as ToolbarIcon draws it). All of them when they fit; otherwise as many as leave
+// room for the « ⋮ » button, at least one, and never ending on a dot
+internal fun toolbarVisibleCount(isSpacer: List<Boolean>, room: Dp, iconSize: Dp, overflowSize: Dp): Int {
+    fun widthOf(spacer: Boolean) = if (spacer) iconSize * 0.4f else iconSize
+    val whole = isSpacer.fold(0.dp) { sum, spacer -> sum + widthOf(spacer) }
+    if (whole <= room) return isSpacer.size
+    var width = 0.dp
+    var count = 0
+    for (spacer in isSpacer) {
+        if (width + widthOf(spacer) > room - overflowSize) break
+        width += widthOf(spacer)
+        count++
+    }
+    while (count > 1 && isSpacer[count - 1]) count--
+    return count.coerceAtLeast(1)
 }
