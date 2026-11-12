@@ -20,6 +20,8 @@ private const val MIN_SHARE_OF_THREE = 0.2f
 private const val MIN_ROW_HEIGHT = 0.22f
 private const val MAX_ROW_HEIGHT = 0.55f
 private const val MAX_LEAD_HEIGHT = 0.5f
+// On a phone a portrait as the large picture may stand taller, or it shows as a thin band
+private const val MAX_NARROW_PORTRAIT_LEAD_HEIGHT = 0.66f
 
 // The large picture on the left of three: its share of the width, and the height of the whole
 private const val MIN_LEAD_SHARE = 0.45f
@@ -45,17 +47,17 @@ internal fun noteeMosaicOf(ratios: List<Float>, width: Float, gap: Float, narrow
         narrow -> (if (n % 2 == 1) listOf(1) else emptyList()) + List(n / 2) { 2 }
         else -> balancedRows(r, width, gap)
     }
-    return rowsOf(r, rows, width, gap)
+    return rowsOf(r, rows, width, gap, narrow)
 }
 
 // The rows, each as wide as the mosaic, one under the other
-private fun rowsOf(r: List<Float>, rows: List<Int>, width: Float, gap: Float): NoteeMosaic {
+private fun rowsOf(r: List<Float>, rows: List<Int>, width: Float, gap: Float, narrow: Boolean): NoteeMosaic {
     val tiles = ArrayList<Rect>(r.size)
     var top = 0f
     var first = 0
     rows.forEachIndexed { index, count ->
         val row = r.subList(first, first + count)
-        val height = rowHeightOf(row, width, gap, isLead = count == 1 && rows.size > 1 && index == 0)
+        val height = rowHeightOf(row, width, gap, isLead = count == 1 && rows.size > 1 && index == 0, tallLead = narrow && row[0] < 1f)
         var left = 0f
         sharesOf(row).forEach { share ->
             val tileWidth = (width - gap * (count - 1)) * share
@@ -69,9 +71,9 @@ private fun rowsOf(r: List<Float>, rows: List<Int>, width: Float, gap: Float): N
 }
 
 // The height the row's pictures have side by side at their proportions, kept within its bounds
-private fun rowHeightOf(row: List<Float>, width: Float, gap: Float, isLead: Boolean): Float {
+private fun rowHeightOf(row: List<Float>, width: Float, gap: Float, isLead: Boolean, tallLead: Boolean = false): Float {
     val natural = (width - gap * (row.size - 1)) / row.sum()
-    val max = if (isLead) MAX_LEAD_HEIGHT else MAX_ROW_HEIGHT
+    val max = if (isLead) (if (tallLead) MAX_NARROW_PORTRAIT_LEAD_HEIGHT else MAX_LEAD_HEIGHT) else MAX_ROW_HEIGHT
     // A picture alone keeps its own proportions
     return if (row.size == 1 && !isLead) natural
     else natural.coerceIn(width * MIN_ROW_HEIGHT, width * max)
