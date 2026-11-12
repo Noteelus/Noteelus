@@ -119,7 +119,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
 | P | **What is left of a faster app** (measured on 12 November by `AppWorkMeasureTest`; the same rule: nothing seen may change): every visible block of the pane is composed again at each key typed in it, about 2 ms; the note is parsed twice per key, off the main thread; three small table parses run on the main thread for each key typed in a cell. | says where he feels it most |
 | L (Windows) | **Windows Hello** to open the lock: reached only through WinRT, not cleanly from JNA, so Windows keeps the password alone. | says if he wants it |
 | 7 (more) | Done 12 November: an upload goes in pieces of 8 MiB read from the disk as they go (Drive's resumable upload), a piece Drive failed on is sent again from where Drive stopped, and a cut upload starts again at the next pass with nothing left on Drive. Adding a file in the app still reads it whole, as before. | nothing |
-| 7b (more) | The guide's « par câble USB » way when adb is there, and its end with the Google Drive sign-in on the phone: neither was built. | says if he wants them |
+| 7b (more) | The guide ends with « Connectez-vous à Google Drive sur le téléphone pour retrouver vos notes » when this computer is connected to Drive (built 12 November, pictures `docs/design/drive-files/guide-drive-step-*.png`). The « par câble USB » way when adb is there is not built. | says if he wants the USB way |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
 
@@ -273,7 +273,7 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 **Found on the real Pixel 6a (12 November, `docs/pixel-report.md`), still open after the Pixel lot:** the fields' names stay large capitals (finding 18, the gaps are even now); an export prints a video's round play mark, as built (17); the lock dialog shows the Drive address in clear (19); landscape, a pinch and a real finger on a block's handle were not tried. Drive keeps the owner's rule (« si déjà autorisé, parfait »): an account that already authorised Noteelus connects again by itself, only a never authorised one needs « Se connecter ».
 
 Left by the reviews of batch M + L + 7 and its merge (12 November):
-- The guide's server listens on every address of the Mac, not only the local network's one; its path is random and it lives ten minutes.
+- Fixed 12 November: the guide's server listens on the local network address its QR code names and on nothing else; its path is random and it lives ten minutes.
 - The first guide opened may make macOS ask whether Noteelus accepts incoming connections: never seen, the app being signed locally.
 - BiometricPrompt and the FragmentActivity that MainActivity became have never run, on the emulator or the phone; R8 kept the release building with no rule added.
 - `AndroidDriveAuth.reconnectQuietly` and its turn with « Se connecter » are tested through `SignInTurns` only, never on a phone.
