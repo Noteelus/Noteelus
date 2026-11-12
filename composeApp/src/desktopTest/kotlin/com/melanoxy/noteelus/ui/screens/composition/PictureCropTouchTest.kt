@@ -22,6 +22,7 @@ import noteelus.composeapp.generated.resources.composition_crop_apply
 import noteelus.composeapp.generated.resources.composition_crop_frame
 import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_menu_crop
+import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_picture_options
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -122,6 +123,23 @@ class PictureCropTouchTest {
         assertTrue(box.right <= 400f - reach + 0.5f, "the right handles are a finger's reach in, the picture is at $box")
     }
 
+    // A long press selects the block and shows its handle; in crop mode the handle gives way to the
+    // crop's corner handles, and comes back when the mode closes
+    @Test
+    fun theBlocksHandleGivesWayToTheCropMode() = runBlocking {
+        openNote("![a](q.png)")
+        val grips = { scene.allBoundsOf(described(MOVE)).size }
+        scene.longPressAt(200f, 100f)
+        repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
+        assertTrue(grips() > 0, "a long press selects the block and shows its handle")
+        openCrop()
+        assertEquals(0, grips(), "no handle of the block in crop mode")
+        scene.back()
+        app.waitUntil("the mode closes") { scene.renderFrame(); scene.boundsOf(described(FRAME)) == null }
+        repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
+        assertTrue(grips() > 0, "the handle shows again once the mode is closed")
+    }
+
     @Test
     fun backClosesTheCropModeAndStaysInTheApp() = runBlocking {
         openNote("![a](q.png)")
@@ -161,6 +179,7 @@ class PictureCropTouchTest {
         assertEquals(0f to 0f, gestureClearMargins(left = 16f, right = 384f, windowWidth = 400f, gestureLeft = 0f, gestureRight = 0f, reach = 8f))
     }
 
+    private val MOVE = words(Res.string.composition_move_block)
     private val OPTIONS = words(Res.string.composition_picture_options)
     private val CROP = words(Res.string.composition_menu_crop)
     private val FRAME = words(Res.string.composition_crop_frame)
