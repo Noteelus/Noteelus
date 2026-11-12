@@ -66,7 +66,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The app can be locked** (lot L): the padlock beside the pin (beside the gear on Windows, in the drawer's bar on a phone) asks for a password twice the first time, then locks at once; the window shows only the lock screen and nothing of the notes is composed. Réglages > Verrouillage locks now, at launch or after 1, 5 or 15 minutes away, and changes or removes the password. « Mot de passe oublié ? » signs out of Google; the same account signed in again clears the password, another one is signed out. No Touch ID or fingerprint unlock yet.
   - **No test reads the owner's keychain any more**: the tests, the self-test and the app a test starts in a JVM of its own keep the api keys, the Drive sign-in and the lock in memory (`noteelus.keystore=memory`, with `noteelus.drive=off`).
 - **Every button of the action bar is built.** The toolbar's paperclip (« Fichier joint ») opens the file picker for any file since 12 November.
-- **Tests:** 2,623 desktop tests; the language has 247 conformance cases.
+- **Tests:** 2,625 desktop tests; the language has 247 conformance cases.
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
