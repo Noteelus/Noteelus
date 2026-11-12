@@ -390,6 +390,9 @@ class CompositionViewModel(
                 onFetch = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
                     calls.of1(item.key, "fetch") { file -> drive.fetchAttachments(setOf(file.name)) }
                 },
+                onRetry = driveSync?.takeIf { item.uiState.kind == NoteeAttachmentKind.Missing }?.let { drive ->
+                    calls.of1(item.key, "retry") { file -> drive.retryAttachments(setOf(file.name)) }
+                },
                 gallery = gallery,
                 onAddBeside = gallery?.let { place ->
                     calls.of1(item.key, "add beside") { file ->

@@ -53,6 +53,8 @@ data class NoteeAttachmentUiState(
     // the items as playback is; and what asks Drive for it first, now, as when its note opens
     val transfers: StateFlow<Map<String, AttachmentTransfer>> = noTransfers,
     val onFetch: ((NoteeAttachedFile) -> Unit)? = null,
+    // Réessayer of a file that failed to come
+    val onRetry: ((NoteeAttachedFile) -> Unit)? = null,
 )
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

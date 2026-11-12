@@ -83,8 +83,12 @@ interface DriveSync {
     val attachments: StateFlow<Map<String, AttachmentTransfer>> get() = noTransfers
 
     // The files of a note just opened, missing here: they come first, now, and those that failed
-    // are tried again. Does nothing while Drive is off
+    // are tried again. Once per file between two syncs of the notes: a block of the pane composed
+    // again, as when it scrolls back in, asks for its file again. Does nothing while Drive is off
     fun fetchAttachments(names: Set<String>) {}
+
+    // Réessayer of a file that failed to come: tried again now, however often it was asked
+    fun retryAttachments(names: Set<String>) = fetchAttachments(names)
 }
 
 private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

@@ -178,7 +178,7 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
         else -> NoteeAttachmentOnItsWay(
             label = file.alt.ifEmpty { file.name },
             failed = transfer == AttachmentTransfer.Failed,
-            onRetry = { uiState.onFetch?.invoke(file) },
+            onRetry = { uiState.onRetry?.invoke(file) },
         )
     }
 }
