@@ -4,6 +4,12 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
+import androidx.lifecycle.lifecycleScope
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.keepWindowSecure
+import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatform
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -32,6 +38,18 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
+
+        // With a lock password the window is secure: Recents shows no picture of the note and no
+        // screenshot is taken, until the password is removed. Set before the first frame, and
+        // followed as the password is created or removed, with no restart
+        KoinPlatform.getKoin().getOrNull<AppLock>()?.let { lock ->
+            lifecycleScope.launch {
+                lock.keepWindowSecure { secure ->
+                    if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+        }
 
         setContent {
 

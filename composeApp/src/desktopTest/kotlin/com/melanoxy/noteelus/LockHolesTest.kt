@@ -1,0 +1,325 @@
+package com.melanoxy.noteelus
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.lock.PasswordCheck
+import com.melanoxy.noteelus.data.lock.keepWindowSecure
+import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import com.melanoxy.noteelus.ui.window.MacTitleBar
+import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
+import noteelus.composeapp.generated.resources.lock_padlock
+import noteelus.composeapp.generated.resources.lock_title
+import noteelus.composeapp.generated.resources.window_always_on_top
+import org.jetbrains.compose.resources.getString
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private const val WAIT = 10_000L
+
+// The holes the lock's review found: the Mac's title band and the Cmd+, menu outside App's gate,
+// the secure window of a phone, the first frame, a dialog open when the lock falls, and the note
+// back as it was (caret and scroll) once unlocked
+class LockHolesTest {
+
+    // Autosave waits long: only the lock's own save can write the note in the time of a test
+    private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val secret = "lait-secret-4242"
+
+    @AfterTest
+    fun close() {
+        scope.cancel()
+        app.close()
+    }
+
+    private fun lockOn(store: InMemoryLockStore = InMemoryLockStore()) = AppLock(store, FakeDriveAuth(), scope, iterations = 1_000)
+
+    private fun TestScene.nodesHolding(text: String): Int =
+        allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains(text) } }.size
+
+    private fun TestScene.shows(text: String) = texts.any { it.first == text }
+
+    private suspend fun openNote(content: String): Long {
+        val (_, notes) = app.folder("Projets", "Courses" to content)
+        app.noteRepository.noteEditorSession.openNote(notes.single().id)
+        app.settle()
+        return notes.single().id
+    }
+
+    // ---- 1. THE MAC'S TITLE BAND AND THE APP MENU ----
+
+    @Test
+    fun theMacTitleBandOffersNothingWhileLockedNeitherTheWarningNorThePadlockNorThePin() = runBlocking {
+        val padlock = getString(Res.string.lock_padlock)
+        val pin = getString(Res.string.window_always_on_top)
+        var locked by mutableStateOf(false)
+        var locks = 0
+        var pins = 0
+        TestScene {
+            NoteeTheme {
+                MacTitleBar(
+                    isAlwaysOnTop = false,
+                    onTogglePin = { pins++ },
+                    beforePin = { Text("Drive warning") },
+                    onLock = { locks++ },
+                    isLocked = locked,
+                )
+            }
+        }.use { screen ->
+            fun described(label: String) = { node: SemanticsNode ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+            }
+            app.waitUntil("the band shows its three", WAIT) {
+                screen.shows("Drive warning") && screen.boundsOf(described(padlock)) != null && screen.boundsOf(described(pin)) != null
+            }
+
+            locked = true
+            app.waitUntil("the band is empty", WAIT) {
+                !screen.shows("Drive warning") && screen.boundsOf(described(padlock)) == null && screen.boundsOf(described(pin)) == null
+            }
+            assertEquals(0, locks + pins)
+
+            locked = false
+            app.waitUntil("the band is back", WAIT) { screen.boundsOf(described(padlock)) != null }
+        }
+    }
+
+    @Test
+    fun cmdCommaOpensNoReglagesWhileLocked() = runBlocking {
+        val manager = NoteeManagerImpl()
+        var asked = 0
+        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) { manager.settingsRequestedSharedFlow.collect { asked++ } }
+        val lock = lockOn()
+        requestSettingsUnlessLocked(lock, manager)
+        app.waitUntil("Réglages are asked while unlocked", WAIT) { asked == 1 }
+
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        requestSettingsUnlessLocked(lock, manager)
+        delay(300)
+        assertEquals(1, asked, "Réglages were asked under the lock")
+
+        assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+        requestSettingsUnlessLocked(lock, manager)
+        app.waitUntil("Réglages are asked again once unlocked", WAIT) { asked == 2 }
+        job.cancel()
+    }
+
+    // ---- 2. THE SECURE WINDOW (Android's FLAG_SECURE) ----
+
+    @Test
+    fun theWindowIsSecureFromTheFirstPasswordToItsRemovalWithNoRestart() = runBlocking {
+        val store = InMemoryLockStore()
+        val lock = lockOn(store)
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) { lock.keepWindowSecure { seen += it } }
+        assertEquals(listOf(false), seen.toList(), "no password, no secure window")
+
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        app.waitUntil("secure once a password exists", WAIT) { seen.toList() == listOf(false, true) }
+        // A change of password, a lock and an unlock leave it as it is
+        lock.lock()
+        assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+        assertEquals(PasswordCheck.Right, lock.removeLock("bon"))
+        app.waitUntil("not secure any more", WAIT) { seen.toList() == listOf(false, true, false) }
+        job.cancel()
+
+        // The next start with a password asks for it from the first value
+        assertTrue(lock.setPassword("neuf", lockNow = false))
+        val again = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val second = scope.launch(start = CoroutineStart.UNDISPATCHED) { lockOn(store).keepWindowSecure { again += it } }
+        assertEquals(listOf(true), again.toList())
+        second.cancel()
+    }
+
+    // ---- 3. THE LOCK AT START-UP AND ON THE WAY BACK ----
+
+    @Test
+    fun aNoteIsNeverComposedForAFrameBeforeTheLockScreenAtStartUp() = runBlocking {
+        val store = InMemoryLockStore()
+        assertTrue(lockOn(store).setPassword("bon", lockNow = false))
+        openNote("$secret et du pain")
+        // A new start: the lock reads its item and is locked before the first frame
+        val lock = lockOn(store)
+        assertTrue(lock.state.value.isLocked)
+        loadKoinModules(module { single { lock } })
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            val title = getString(Res.string.lock_title)
+            // Sampled as fast as the scene draws, from its first frame to well after the lock screen
+            val end = System.nanoTime() + 1_500_000_000L
+            var sawTitle = false
+            while (System.nanoTime() < end) {
+                assertEquals(0, screen.nodesHolding(secret), "a note was composed before the lock screen")
+                assertEquals(0, screen.nodesHolding("Courses"), "the explorer was composed before the lock screen")
+                if (screen.shows(title)) sawTitle = true
+                delay(2)
+            }
+            assertTrue(sawTitle, "the lock screen never came")
+        }
+    }
+
+    @Test
+    fun awayTimeLocksOnTheWayBackNotBefore() = runBlocking {
+        var clock = 0L
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000, now = { clock })
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        lock.setAwayMinutes(1)
+        lock.wentAway()
+        clock += 59_000
+        lock.cameBack()
+        assertFalse(lock.state.value.isLocked, "locked before the minute was over")
+        lock.wentAway()
+        clock += 61_000
+        lock.cameBack()
+        assertTrue(lock.state.value.isLocked, "not locked after the minute away")
+        assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+        // Never (0) leaves the app open however long it was away
+        lock.setAwayMinutes(0)
+        lock.wentAway()
+        clock += 3_600_000
+        lock.cameBack()
+        assertFalse(lock.state.value.isLocked)
+    }
+
+    // ---- 4. UNDER THE LOCK ----
+
+    @Test
+    fun aDialogOpenWhenTheLockFallsIsGoneAndDoesNotComeBack() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        openNote("$secret et du pain")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.waitUntil("the app listens to events", WAIT) { app.noteeManager.isListenedTo }
+            val inDialog = "dialogue-secret-777"
+            app.noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    dialogTitleResourceId = Res.string.dialog_box_title_create_new_folder,
+                    additionalContent = { Text(inDialog) },
+                )
+            )
+            app.waitUntil("the dialog shows", WAIT) { screen.nodesHolding(inDialog) > 0 }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            app.settle()
+            assertEquals(0, screen.nodesHolding(inDialog), "the dialog is still in a layer under the lock")
+            assertEquals(0, screen.nodesHolding(secret))
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.settle()
+            assertEquals(0, screen.nodesHolding(inDialog), "the dialog came back after the unlock")
+        }
+    }
+
+    @Test
+    fun aMessageShownWhenTheLockFallsDoesNotComeBackAfterTheUnlock() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        openNote("$secret et du pain")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.waitUntil("the app listens to events", WAIT) { app.noteeManager.isListenedTo }
+            val message = "message-secret-555"
+            app.noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            app.waitUntil("the message shows", WAIT) { screen.nodesHolding(message) > 0 }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            assertEquals(0, screen.nodesHolding(message))
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.settle()
+            assertEquals(0, screen.nodesHolding(message), "the message came back after the unlock")
+        }
+    }
+
+    private fun TestScene.lineNumberTop(n: Int): Float? =
+        boundsOf { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.trim() == n.toString() } == true }?.top
+
+    private fun TestScene.scrollOffsets(): List<Int> {
+        val offsets = mutableListOf<Int>()
+        allBoundsOf { node ->
+            val range = node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+            if (range != null && node.config.getOrNull(SemanticsActions.ScrollBy) != null) offsets += range.value().toInt()
+            false
+        }
+        return offsets
+    }
+
+    @Test
+    fun theSameNoteComesBackWithItsCaretAndItsScrollAndWhatWasTypedIsSaved() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        val text = (1..120).joinToString("\n\n") { "paragraphe $it" }
+        val noteId = openNote(text)
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding("paragraphe 1") > 0 }
+            // The caret in the middle, a letter typed there, then both scrolled down
+            val caret = text.indexOf("paragraphe 60") + 5
+            app.select(TextRange(caret))
+            app.waitUntil("the caret is set", WAIT) { app.cursor == caret }
+            val typed = text.substring(0, caret) + "X" + text.substring(caret)
+            app.type(typed.also { })
+            app.waitForEditorText(typed)
+            screen.scrollBy({ node ->
+                node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null &&
+                    node.config.getOrNull(SemanticsActions.ScrollBy) != null
+            }, 900f)
+            screen.clockMillis += 2_000
+            app.waitUntil("the screens are scrolled, they are at ${screen.scrollOffsets()}", WAIT) { screen.clockMillis += 100; screen.scrollOffsets().any { it > 0 } }
+            app.settle()
+            val before = screen.scrollOffsets()
+            val caretBefore = app.selection
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            // Saved with the lock, before anything else: nothing typed is lost
+            app.waitForDatabaseText(noteId, typed)
+            assertEquals(0, screen.nodesHolding("paragraphe"))
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.scrollOffsets().size == before.size }
+            app.settle()
+            assertEquals(typed, app.editorText)
+            assertEquals(caretBefore, app.selection, "the caret moved")
+            assertEquals(before, screen.scrollOffsets(), "the screens are not scrolled where they were")
+        }
+    }
+}
