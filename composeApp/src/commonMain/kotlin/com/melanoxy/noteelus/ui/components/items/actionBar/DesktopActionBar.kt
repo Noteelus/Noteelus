@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.border
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.Spring
@@ -79,12 +85,6 @@ fun DesktopActionBar(
 
     val actionBarMenuIconSizeScale by animateDpAsState(
         targetValue = if (isToggled) IconSize else IconSize * 1.2f,
-        animationSpec = spring(),
-        label = ""
-    )
-
-    val actionBarIconSizeScale by animateDpAsState(
-        targetValue = if (isToggled) SmallIconSize * 1.2f else SmallIconSize,
         animationSpec = spring(),
         label = ""
     )
@@ -241,31 +241,40 @@ fun DesktopActionBar(
                 ) {
 
 
+                    // Each action in a small rounded tile, the groups parted by a gap (the owner's choice
+                    // « pastilles » of 12 November, from pictures): bare heavy icons and three-dot
+                    // separators, which read as menus, did not sit with the rest
+                    val tile = RoundedCornerShape(ActionBarTileCorner)
                     actionBarUiState.actionStateItems.forEach { actionItem ->
-
-
-                        NoteeTooltip(
-                            labelResourceId = actionItem.labelResourceId,
-                            isWithCaret = false
-                        ) {
-
-                            HoverAccentIcon(
-                                modifier = Modifier.padding(vertical =if (actionItem.imageVector == ActionbarIconPack.Dots) SmallPadding else MediumPadding)
-                                    .size(actionBarIconSizeScale),
-                                imageVector = actionItem.imageVector,
-                                tint = actionItem.iconTint
-                                    ?: if (actionItem.imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
-                                accentColor = MaterialTheme.colorScheme.outline,
-                                onClick = actionItem.onClick
-                            )
-
+                        if (actionItem.imageVector == ActionbarIconPack.Dots) {
+                            Spacer(Modifier.height(ActionBarGroupGap))
+                        } else {
+                            NoteeIconButtonBox(
+                                onClick = { actionItem.onClick?.invoke() },
+                                modifier = Modifier.padding(vertical = 3.dp)
+                                    .background(Notee.colors.cardBg, tile)
+                                    .border(0.5.dp, Notee.colors.borderSoft, tile),
+                                size = ActionBarTileSize,
+                                label = actionItem.labelResourceId?.let { stringResource(it) },
+                                tooltip = actionItem.labelResourceId,
+                            ) {
+                                Icon(
+                                    imageVector = actionItem.imageVector,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(ActionBarTileIconSize),
+                                    tint = actionItem.iconTint ?: Notee.colors.icon,
+                                )
+                            }
                         }
-
                     }
-
                 }
             }
         }
     }
 }
 
+// The tiles of the bar's actions
+private val ActionBarTileSize = 34.dp
+private val ActionBarTileIconSize = 19.dp
+private val ActionBarTileCorner = 9.dp
+private val ActionBarGroupGap = 12.dp
