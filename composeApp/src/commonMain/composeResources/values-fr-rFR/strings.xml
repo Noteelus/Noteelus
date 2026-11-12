@@ -497,6 +497,7 @@
     <string name="phone_install_step_scan">Scannez ce code avec l'appareil photo du téléphone et ouvrez le lien.</string>
     <string name="phone_install_step_allow">Quand le navigateur le demande, autorisez-le à installer des applications depuis cette source, puis ouvrez le fichier téléchargé.</string>
     <string name="phone_install_step_open">Ouvrez Noteelus.</string>
+    <string name="phone_install_step_drive">Connectez-vous à Google Drive sur le téléphone pour retrouver vos notes.</string>
     <string name="phone_install_no_apk">Cette copie de Noteelus ne contient pas l'application Android.</string>
     <string name="phone_install_no_network">Aucun réseau trouvé. Connectez cet ordinateur au même réseau Wi-Fi que le téléphone, puis rouvrez ce guide.</string>
     <string name="phone_install_expired">Le lien s'est fermé au bout de dix minutes. Fermez ce guide et rouvrez-le pour un nouveau code.</string>
