@@ -40,6 +40,7 @@ import noteelus.composeapp.generated.resources.window_always_on_top
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -321,5 +322,31 @@ class LockHolesTest {
             assertEquals(caretBefore, app.selection, "the caret moved")
             assertEquals(before, screen.scrollOffsets(), "the screens are not scrolled where they were")
         }
+    }
+
+    // ---- 5. A FILE PICKER THAT ANSWERS UNDER THE LOCK ----
+
+    // The system's file picker answers when its window closes, which can be after the lock fell:
+    // the files are dropped, neither saved nor written into the note behind the lock
+    @Test
+    fun filesPickedWhileTheAppIsLockedAreDropped() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        openNote("Courses")
+        val picked = File.createTempFile("photo", ".png").apply {
+            writeText("x")
+            deleteOnExit()
+        }
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        app.ui { app.joinFiles(picked) }
+        delay(1_000)
+        assertEquals(emptyList(), app.joinedFiles().map { it.fileName }, "a file was saved under the lock")
+        assertEquals("Courses", app.editorText, "the note was written under the lock")
+
+        // Unlocked, the same answer goes into the note
+        assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+        app.ui { app.joinFiles(picked) }
+        app.waitUntil("the file is saved", WAIT) { app.joinedFiles().size == 1 }
+        app.waitUntil("the note holds the file", WAIT) { "Courses" in app.editorText && "![${picked.nameWithoutExtension}](" in app.editorText }
     }
 }

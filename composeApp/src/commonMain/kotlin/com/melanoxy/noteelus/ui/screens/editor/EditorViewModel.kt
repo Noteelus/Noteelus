@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
@@ -647,6 +648,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
         )
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
+
+            // The system's file picker answers on its own time: files chosen while the app is
+            // locked are dropped, never written into the note behind the lock
+            if (getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true) return
 
             platformFiles?.let { files ->
 
