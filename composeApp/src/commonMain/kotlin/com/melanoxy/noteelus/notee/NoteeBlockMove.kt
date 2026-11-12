@@ -24,22 +24,7 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     val start = moved.first
     val end = lineEndAt(text, moved.last + 1)
     val lines = text.substring(start, end)
-    // The block goes with one of the gaps around it, and the other stays between its two neighbours:
-    // the larger one, the one under it when they are as large, so that the empty lines the writer left
-    // there stay (4.2) and the neighbours never join into one paragraph. When neither gap has a blank
-    // line, the neighbours get one (principle 8)
-    val previous = siblings.getOrNull(index - 1)
-    val next = siblings.getOrNull(index + 1)
-    val blanksAfter = blankLinesAfter(text, end)
-    val blanksBefore = blankLinesBefore(text, start)
-    val isTight = blanksAfter == 0 && blanksBefore == 0
-    val kept = if (previous != null && next != null && isTight) lineEndOf(text, start) else ""
-    val withTheGapBefore = next == null || previous != null && blanksBefore <= blanksAfter
-    val cut = if (withTheGapBefore) {
-        NoteeEdit(lineEndAt(text, previous!!.end), end, kept)
-    } else {
-        NoteeEdit(start, next!!.start, kept)
-    }
+    val cut = cutOf(text, siblings, index, start, end)
     val place = siblings[targetIndex]
     val put = if (after) insertionAfter(text, place, lines) else insertionBefore(text, place, lines)
     val edits = listOf(cut, put).sortedBy { it.start }
@@ -53,6 +38,35 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     val isTheSamePart = newSiblings.size == siblings.size &&
         newSiblings.first { it.isAt(newRange) }::class == siblings[index]::class
     return edits.takeIf { isTheSamePart }
+}
+
+// The edit that takes the block at range out of its list as a move does, as a picture alone that
+// joins a gallery: the larger gap around it stays between its neighbours. Null when range is no
+// part of the text, or the only one
+fun noteeBlockTakenOutEdit(text: String, range: IntRange): NoteeEdit? {
+    val siblings = siblingsOf(parseNoteeBlocks(text), range, range) ?: return null
+    val index = siblings.indexOfFirst { it.isAt(range) }
+    if (index < 0 || siblings.size < 2) return null
+    return cutOf(text, siblings, index, range.first, lineEndAt(text, range.last + 1))
+}
+
+// The block from start to end goes with one of the gaps around it, and the other stays between its
+// two neighbours: the larger one, the one under it when they are as large, so that the empty lines
+// the writer left there stay (4.2) and the neighbours never join into one paragraph. When neither
+// gap has a blank line, the neighbours get one (principle 8)
+private fun cutOf(text: String, siblings: List<NoteeBlock>, index: Int, start: Int, end: Int): NoteeEdit {
+    val previous = siblings.getOrNull(index - 1)
+    val next = siblings.getOrNull(index + 1)
+    val blanksAfter = blankLinesAfter(text, end)
+    val blanksBefore = blankLinesBefore(text, start)
+    val isTight = blanksAfter == 0 && blanksBefore == 0
+    val kept = if (previous != null && next != null && isTight) lineEndOf(text, start) else ""
+    val withTheGapBefore = next == null || previous != null && blanksBefore <= blanksAfter
+    return if (withTheGapBefore) {
+        NoteeEdit(lineEndAt(text, previous!!.end), end, kept)
+    } else {
+        NoteeEdit(start, next!!.start, kept)
+    }
 }
 
 // The edit that writes a new block after the block at after, with one blank line on each side, and

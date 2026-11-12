@@ -118,6 +118,18 @@ class NoteeGalleryTest {
         assertNull(noteeGalleryWithJoined(note, spansOf(note)[1], spansOf(note), 0))
     }
 
+    // A picture that is a block of its own leaves as a moved block does (4.2): the larger gap
+    // around it stays between its neighbours, not both of them less a line
+    @Test
+    fun aPictureThatJoinsLeavesTheLargerGapBehind() {
+        val note = "Un\n\n\n\n![x](x.png)\n\n\nDeux\n\n![a](a.png) ![b](b.png)"
+        val gallery = spansOf(note, "a.png", "b.png")
+        val x = spansOf(note, "x.png").single()
+        assertEquals("Un\n\n\n\nDeux\n\n![a](a.png) ![b](b.png) ![x](x.png)", noteeGalleryWithJoined(note, x, gallery, 2))
+        val under = "Un\n\n\n![x](x.png)\n\n\n\nDeux\n\n![a](a.png) ![b](b.png)"
+        assertEquals("Un\n\n\n\nDeux\n\n![a](a.png) ![b](b.png) ![x](x.png)", noteeGalleryWithJoined(under, spansOf(under, "x.png").single(), spansOf(under, "a.png", "b.png"), 2))
+    }
+
     // ---- THE ONE EDIT ----
 
     @Test

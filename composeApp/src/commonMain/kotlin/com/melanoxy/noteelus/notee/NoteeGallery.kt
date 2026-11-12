@@ -58,7 +58,10 @@ fun noteeGalleryWithJoined(note: String, picture: IntRange, spans: List<IntRange
         spans.size -> rewrite.replace(spans.last().last + 1, spans.last().last + 1, " $joining")
         else -> rewrite.replace(spans[at].first, spans[at].first, "$joining ")
     }
-    val out = embedRemovalOf(note, picture, alone = true) ?: return null
+    // A picture that is a block of its own leaves as a moved block does (4.2): the larger of the
+    // gaps around it stays between its neighbours
+    val out = noteeBlockTakenOutEdit(note, lineStartOf(note, picture.first) until lineEndOf(note, picture.first))
+        ?: embedRemovalOf(note, picture, alone = true) ?: return null
     rewrite.replace(out.start, out.end, out.text)
     return rewrite.text
 }
