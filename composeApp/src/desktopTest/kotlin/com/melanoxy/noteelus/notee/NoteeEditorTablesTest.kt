@@ -188,6 +188,7 @@ class NoteeEditorTablesTest {
     fun aShortRowIsLinedUpOverTheCellsItHas() {
         val note = "| a | b | c |\n|---|---|---|\n| long | x |\n| y | z | w |"
         assertEquals("| a    | b | c |\n|------|---|---|\n| long | x |\n| y    | z | w |", shown(note))
+        assertExact(shownOf(note)!!)
     }
 
     @Test
@@ -213,17 +214,20 @@ class NoteeEditorTablesTest {
     fun aCaptionStaysAsItIsAboveItsTable() {
         val note = "Table: budget\n| a | b |\n|---|---|\n| long | x |"
         assertEquals("Table: budget\n| a    | b |\n|------|---|\n| long | x |", shown(note))
+        assertExact(shownOf(note)!!)
     }
 
     @Test
     fun aTableInASectionIsLinedUpAndOneUnderAListItemOrInCodeIsNot() {
         val section = ":::details[Budget]\n| a | b |\n|---|---|\n| long | x |\n:::"
         assertEquals(":::details[Budget]\n| a    | b |\n|------|---|\n| long | x |\n:::", shown(section))
+        assertExact(shownOf(section)!!)
         // Indented under an item, it is the item's text for the parser
         assertNull(shownOf("- item\n  | a | b |\n  |---|---|\n  | long | x |"))
         // In a fenced block it is code; a fence never closed opens nothing
         assertNull(shownOf("```\n| a | b |\n|---|---|\n| long | x |\n```"))
         assertEquals("```\n| a    | b |\n|------|---|\n| long | x |", shown("```\n| a | b |\n|---|---|\n| long | x |"))
+        assertExact(shownOf("```\n| a | b |\n|---|---|\n| long | x |")!!)
     }
 
     @Test
@@ -270,6 +274,7 @@ class NoteeEditorTablesTest {
         // Another table of the same note that fits is still lined up
         val two = "$note\n\n| c | d |\n|---|---|\n| long | x |"
         assertEquals(note + "\n\n| c    | d |\n|------|---|\n| long | x |", shown(two, columns = 30))
+        assertExact(shownOf(two, columns = 30)!!)
     }
 
     @Test

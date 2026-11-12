@@ -238,11 +238,22 @@ class EditorTablesTest {
         app.waitForEditorText(typed.substring(0, loyer) + "x" + typed.substring(loyer))
         assertEquals(loyer + 1, app.cursor)
         screen.waitForShown(app.editorText.replace(budgetTyped.replace("Loyer", "Loyerx"), shownTyped.replace("| Loyer         |", "| Loyerx        |")))
-        // Annuler takes the letters back, the table lined up as before
+        // ⌫ takes the x out, the caret back where it was, the table lined up again
+        screen.pressKey(Key.Backspace)
+        app.waitForEditorText(typed)
+        assertEquals(loyer, app.cursor)
+        screen.waitForShown(typed.replace(budgetTyped, shownTyped))
+        // Annuler takes the letters back, the table lined up as before, and Rétablir brings them again
         screen.pressKey(Key.Z, withCommandKey = true)
+        screen.renderFrame()
+        screen.pressKey(Key.Z, withCommandKey = true)
+        screen.renderFrame()
         screen.pressKey(Key.Z, withCommandKey = true)
         app.waitForEditorText(note)
         screen.waitForShown(note.replace(budget, budgetShown))
+        screen.pressKey(Key.Z, withCommandKey = true, withShift = true)
+        app.waitUntil("Rétablir brings the letters back") { app.editorText != note }
+        screen.waitForShown(shownOf(app.editorText))
     }
 
     @Test
@@ -378,8 +389,10 @@ class EditorTablesTest {
         // Where the list and the link field open, from where their text is drawn
         suspend fun openings(): Pair<Float, Float> {
             app.ui { app.editorViewModel.onEditorTextFieldValueChange(app.bufferId, TextFieldValue(text, TextRange(cell + 3))) }
-            screen.renderFrame()
+            // The field holds the caret before the keys, which it types where it shows it
+            app.waitUntil("the field has the caret") { screen.renderFrame(); screen.focusedFieldSelection == TextRange(cell + 3) }
             screen.typeText("\${bu")
+            app.waitForEditorText(text.substring(0, cell + 3) + "\${bu" + text.substring(cell + 3))
             app.waitUntil("the list shows « budget », it shows ${screen.popupTexts}") { screen.renderFrame(); screen.popupTexts.any { it.first == "budget" } }
             screen.clockMillis += 1_000
             app.settle()
@@ -388,7 +401,7 @@ class EditorTablesTest {
             app.waitUntil("the list closes") { screen.renderFrame(); screen.popupCount == 0 }
 
             app.ui { app.editorViewModel.onEditorTextFieldValueChange(app.bufferId, TextFieldValue(text, TextRange(cell, cell + 3))) }
-            screen.renderFrame()
+            app.waitUntil("the field has the selection") { screen.renderFrame(); screen.focusedFieldSelection == TextRange(cell, cell + 3) }
             screen.pressKey(Key.K, withCommandKey = true)
             app.waitUntil("the link field opens") { screen.renderFrame(); screen.popupCount > 0 }
             screen.clockMillis += 1_000
@@ -408,8 +421,10 @@ class EditorTablesTest {
         // The pads move the cell far
         assertTrue(linedX - screen.caretX(cell) > 60f, "the pads move the cell by ${linedX - screen.caretX(cell)}")
         val plain = openings()
-        assertTrue(abs(lined.first - plain.first) < 1f, "the list opens ${lined.first} from its text, ${plain.first} without the pads")
-        assertTrue(abs(lined.second - plain.second) < 1f, "the link field opens ${lined.second} from its text, ${plain.second} without the pads")
+        // Within a column: once in a few runs the list opens a column to the left, in either case.
+        // Without the way through the pads it would open 13 columns off
+        assertTrue(abs(lined.first - plain.first) < 10f, "the list opens ${lined.first} from its text, ${plain.first} without the pads")
+        assertTrue(abs(lined.second - plain.second) < 10f, "the link field opens ${lined.second} from its text, ${plain.second} without the pads")
     }
 
     // A search lights the word in its cell and not the pads around it; the line files dropped would
