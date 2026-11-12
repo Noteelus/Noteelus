@@ -14,7 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -136,19 +138,7 @@ fun NoteeAttachment(
             }
 
             NoteeAttachmentKind.Missing -> uiState.files.forEach { file ->
-                Text(
-                    text = file.alt.ifEmpty { file.name },
-                    style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
-                )
-                Text(
-                    text = stringResource(Res.string.composition_attachment_missing),
-                    style = NoteeStyle().copy(
-                        color = Notee.colors.textMuted,
-                        fontSize = SmallTextSize,
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Normal
-                    )
-                )
+                NoteeMissingAttachment(file, uiState)
             }
 
         }
@@ -167,6 +157,42 @@ fun NoteeAttachment(
 
     }
 
+}
+
+// A file not on this device: on its way from Drive, failed to come, or simply not here, its
+// name and the word that it is absent
+@Composable
+private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttachmentUiState) {
+    val transfers by uiState.transfers.collectAsStateWithLifecycle()
+    // Its note opened: Drive is asked for it first
+    LaunchedEffect(file.name) { uiState.onFetch?.invoke(file) }
+    when (val transfer = transfers[file.name]) {
+        null -> NoteeAbsentAttachment(file)
+        else -> NoteeAttachmentOnItsWay(
+            label = file.alt.ifEmpty { file.name },
+            failed = transfer == AttachmentTransfer.Failed,
+            onRetry = { uiState.onFetch?.invoke(file) },
+        )
+    }
+}
+
+@Composable
+private fun NoteeAbsentAttachment(file: NoteeAttachedFile) {
+    Column {
+        Text(
+            text = file.alt.ifEmpty { file.name },
+            style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+        )
+        Text(
+            text = stringResource(Res.string.composition_attachment_missing),
+            style = NoteeStyle().copy(
+                color = Notee.colors.textMuted,
+                fontSize = SmallTextSize,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Normal
+            )
+        )
+    }
 }
 
 // A sound: a play or pause button, its alt text or name, and where it is once it has started. A

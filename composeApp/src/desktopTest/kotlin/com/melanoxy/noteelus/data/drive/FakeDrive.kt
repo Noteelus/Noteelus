@@ -40,6 +40,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         val parents: MutableList<String>,
         var explicitlyTrashed: Boolean = false,
         var content: String = "",
+        var bytes: ByteArray? = null, // a file sent as bytes, an attachment
         var revision: Int = 1,
         var modifiedTime: Instant,
         val createdTime: Instant,
@@ -85,6 +86,15 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     fun noteFiles(): List<File> = files.values.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
 
+    fun attachmentFiles(): List<File> = files.values.filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENT }
+
+    // A file download fails while this says so, as a connection cut in the middle of a large file
+    var failDownloads = false
+
+    // The resumable uploads started and not finished: their metadata, by the session's id
+    private val uploadSessions = mutableMapOf<String, JsonObject>()
+    private var location: String? = null
+
     // What the owner does by hand on Drive's site
     fun renameByHand(file: File, name: String) {
         file.name = name
@@ -108,6 +118,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         }
 
         val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+        location = null
         val answer = when {
             scripted.isNotEmpty() -> scripted.removeFirst()
             token !in validTokens -> 401 to """{"error":{"code":401,"errors":[{"reason":"authError"}]}}"""
@@ -118,12 +129,16 @@ class FakeDrive(private val idPrefix: String = "file") {
             offline = true
             throw IOException("cut after the change")
         }
-        return respond(
-            answer.second,
-            HttpStatusCode.fromValue(answer.first),
-            headersOf(HttpHeaders.ContentType, "application/json"),
-        )
+        val headers = location?.let { headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Location to listOf(it)) }
+            ?: headersOf(HttpHeaders.ContentType, "application/json")
+        val status = HttpStatusCode.fromValue(answer.first)
+        val bytes = mediaBytes
+        mediaBytes = null
+        return if (bytes != null) respond(bytes, status, headers) else respond(answer.second, status, headers)
     }
+
+    // The bytes of the answer, for a file sent as bytes
+    private var mediaBytes: ByteArray? = null
 
     private fun answer(request: HttpRequestData): Pair<Int, String> {
         val path = request.url.encodedPath
@@ -134,9 +149,23 @@ class FakeDrive(private val idPrefix: String = "file") {
         if (id != null && file == null) return 404 to """{"error":{"code":404,"errors":[{"reason":"notFound"}]}}"""
         return when (request.method) {
             HttpMethod.Get -> if (file == null) 200 to list(parameters["q"].orEmpty(), parameters["pageToken"], parameters["pageSize"]?.toInt() ?: error("no pageSize in ${request.url}"))
+            else if (parameters["alt"] == "media" && file.bytes != null) {
+                if (failDownloads) 503 to """{"error":{"code":503,"errors":[{"reason":"backendError"}]}}"""
+                else 200 to "".also { mediaBytes = file.bytes }
+            }
             else if (parameters["alt"] == "media") 200 to file.content
             else 200 to json(file).toString()
-            HttpMethod.Post -> 200 to json(create(request, upload)).toString()
+            HttpMethod.Post -> if (parameters["uploadType"] == "resumable") {
+                val session = "session-${nextId++}"
+                uploadSessions[session] = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                location = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=$session"
+                200 to "{}"
+            } else 200 to json(create(request, upload)).toString()
+            HttpMethod.Put -> {
+                val metadata = uploadSessions.remove(parameters["upload_id"]) ?: return 404 to "{}"
+                val content = request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent
+                200 to json(create(metadata, null).also { it.bytes = content.bytes() }).toString()
+            }
             HttpMethod.Patch -> {
                 update(file!!, request, upload, parameters["addParents"], parameters["removeParents"])
                 200 to json(file).toString()
@@ -151,8 +180,10 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {
         val kinds = Regex("value='(\\w+)'").findAll(query).map { it.groupValues[1] }.toSet()
+        val parent = Regex("'([^']+)' in parents").find(query)?.groupValues?.get(1)
         val matching = files.values
             .filter { it.appProperties[DRIVE_KIND] in kinds }
+            .filter { parent == null || parent in it.parents }
             .filter { "trashed = false" !in query || !isTrashed(it) }
             .sortedBy { it.createdTime }
         val start = pageToken?.toInt() ?: 0
@@ -166,6 +197,10 @@ class FakeDrive(private val idPrefix: String = "file") {
 
     private fun create(request: HttpRequestData, upload: Boolean): File {
         val (metadata, content) = bodyOf(request, upload)
+        return create(metadata, content)
+    }
+
+    private fun create(metadata: JsonObject, content: String?): File {
         val time = now()
         val file = File(
             id = "$idPrefix-${nextId++}",
