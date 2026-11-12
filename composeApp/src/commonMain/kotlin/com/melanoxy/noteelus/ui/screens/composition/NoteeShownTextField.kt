@@ -93,6 +93,8 @@ internal fun NoteeShownTextField(
     placeholder: AnnotatedString? = null,
     // An empty text draws nothing at rest, as the body of a callout that has none
     showsNothingWhenEmpty: Boolean = false,
+    // The key the pane gives the caret to this text by, as to an empty line of the note under a gap
+    caretKey: String? = null,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.block, editing) }
     var isEditing by remember { mutableStateOf(startsFocused) }
@@ -165,7 +167,7 @@ internal fun NoteeShownTextField(
         val showsPlaceholder = rest.isBlank() && placeholder != null
         linkMenu.text = rest
         NoteeInlineText(
-            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret) },
+            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey) },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
@@ -272,7 +274,7 @@ internal fun NoteeShownTextField(
                 }
             }
             .onPreviewKeyEvent(keys)
-            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret) }
+            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey) }
             // After the item's menu asked to open on this press, before anything is drawn
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -405,12 +407,19 @@ private object NoteeShownTransformation : VisualTransformation {
 // among them, each where it was last placed, and how it takes the caret. A text that left the
 // pane is no longer placed, and is forgotten
 internal class PaneCarets {
-    private class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit)
+    private class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit, val key: String?)
 
     private val texts = HashMap<Any, Text>()
 
-    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit) {
-        texts[id] = Text(coordinates, take)
+    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit, key: String? = null) {
+        texts[id] = Text(coordinates, take, key)
+    }
+
+    // The text placed with this key takes the caret: false when none is placed in the pane now
+    fun take(key: String, caret: Int): Boolean {
+        val text = texts.values.firstOrNull { it.key == key && it.coordinates.isAttached } ?: return false
+        text.take(caret)
+        return true
     }
 
     // How the text nearest under the one of id, or over it, takes the caret: null when none is placed
