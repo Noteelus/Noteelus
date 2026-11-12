@@ -272,8 +272,6 @@ import noteelus.composeapp.generated.resources.composition_warning_table_without
 import noteelus.composeapp.generated.resources.composition_warning_word_ignored
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
-import noteelus.composeapp.generated.resources.tab_bar_to_minimal
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import noteelus.composeapp.generated.resources.composition_value_yes
 import noteelus.composeapp.generated.resources.composition_value_no
 import noteelus.composeapp.generated.resources.composition_chip_empty_formula
@@ -453,10 +451,6 @@ class CompositionViewModel(
                 noteeManager.toggleIsSecondScreenToFold()
             }
 
-            WindowControlAction.OnToMinimalClick -> {
-                noteeManager.setLayoutMode(LayoutMode.Minimal)
-            }
-
         }
 
     }
@@ -602,19 +596,13 @@ class CompositionViewModel(
 
             windowControlButtonListInitial.let { windowControlButtonStateItems ->
 
-                // The pane alone: the first light takes the pane away as it does beside the editor,
-                // leaving the editor alone (Minimal); the second goes back to Avancé
-                if (isMaximized) listOf(
-                    windowControlButtonStateItems[0].copy(
-                        contentDescriptionResourceId = Res.string.tab_bar_to_minimal,
-                        onClick = { onWindowControlActionClick(WindowControlAction.OnToMinimalClick) },
-                    ),
-                    windowControlButtonStateItems[1].copy(
+                if (isMaximized) windowControlButtonStateItems.subList(1, 2).map {
+                    it.copy( // only one remaining
                         iconImageVector = NoteeIconPack.MinimizeTraffic,
                         color = TitaniumGrayColor,
                         colorHover = Color(0xFFFF5F57)
-                    ),
-                ) else windowControlButtonStateItems
+                    )
+                } else windowControlButtonStateItems
 
             }
 

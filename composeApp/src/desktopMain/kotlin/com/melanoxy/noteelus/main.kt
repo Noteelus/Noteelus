@@ -104,9 +104,14 @@ fun main(args: Array<String>) {
 
     // The layout the window was left in, read before it opens: it opens in it, at that mode's size
     // and place, with no frame of another layout first. A new installation opens on the rendered
-    // pane alone. A disk too slow leaves it to App, the window then opening at the default size
+    // pane alone. A disk too slow, or a database that cannot be read, leaves it to App: the window
+    // then opens at the default size, and the layout is never a reason not to open
     val noteeManager = koin.get<NoteeManager>()
-    runBlocking { withTimeoutOrNull(LAYOUT_READ_TIMEOUT_MILLIS) { noteeManager.restoreLayoutFrom(koin.get()) } }
+    try {
+        runBlocking { withTimeoutOrNull(LAYOUT_READ_TIMEOUT_MILLIS) { noteeManager.restoreLayoutFrom(koin.get()) } }
+    } catch (exception: Exception) {
+        exception.printStackTrace()
+    }
     val firstPlace = noteeManager.windowBoundsStateFlow.value[noteeManager.layoutModeStateFlow.value]?.let { placeOnScreens(it) }
 
     application {

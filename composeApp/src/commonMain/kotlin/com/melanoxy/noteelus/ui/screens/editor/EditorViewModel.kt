@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
@@ -993,7 +992,6 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         when (additionalTabAction) {
             is AdditionalTabAction.OnToggleMaximiseMinimiseEditorClicked -> noteeManager.toggleIsOnMinimalistVersion()
-            is AdditionalTabAction.OnToRenderedClicked -> noteeManager.setLayoutMode(LayoutMode.Rendered)
             is AdditionalTabAction.OnNextNoteClicked -> moveCurrentIndexNoteBy(1)
             is AdditionalTabAction.OnPreviousNoteClicked -> moveCurrentIndexNoteBy(-1)
             is AdditionalTabAction.OnToggleSearchBarForEditorClicked -> toggleSearchBarForEditor()

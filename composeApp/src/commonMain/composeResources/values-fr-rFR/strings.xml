@@ -639,7 +639,6 @@
 <!-- TAB BAR -->
     <string name="tab_bar_to_minimal">Passer en minimal</string>
     <string name="tab_bar_to_advanced">Passer en avancé</string>
-    <string name="tab_bar_to_rendered">Afficher le rendu seul</string>
 
 <!-- TAB BAR: PREVIOUS AND NEXT NOTE -->
     <string name="tab_bar_previous_note">Note précédente</string>

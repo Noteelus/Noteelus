@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.ui.window.screenBounds
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -73,6 +74,7 @@ object ReopeningApp {
         println(
             "OPENED mode=${noteeManager.layoutModeStateFlow.value} explorer=${noteeManager.isExplorerOpenStateFlow.value} " +
                 "split=${noteeManager.splitPositionStateFlow.value} window=${bounds.x},${bounds.y},${bounds.width},${bounds.height} " +
+                "onScreen=${screenBounds().any { it.intersects(java.awt.Rectangle(bounds.x, bounds.y, bounds.width, 28)) }} " +
                 "note=$title"
         )
 

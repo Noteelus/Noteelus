@@ -4,6 +4,10 @@ import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
+import com.melanoxy.noteelus.ui.window.MIN_WINDOW_HEIGHT
+import com.melanoxy.noteelus.ui.window.MIN_WINDOW_WIDTH
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -63,10 +67,30 @@ class LayoutKeptAcrossLaunchesTest {
         assertEquals(ReopeningApp.boundsFor(LayoutMode.Rendered).text(), second.value("window"))
     }
 
+    // The layout's line damaged, a mode that does not exist, its window kept far from every screen
+    // and smaller than the smallest: the app opens all the same, on the pane alone as a new
+    // installation, its window on a screen and large enough to be used
+    @Test
+    fun aDamagedLayoutStillOpensAWindowOnAScreen() {
+        val first = launch(LayoutMode.Minimal, "exit")
+        BundledSQLiteDriver().open(first.database).use { connection ->
+            connection.execSQL(
+                "UPDATE userPreferences SET isEditorStartInMinimalistMode = 42, " +
+                    "uniqueId = 'split=NaN;;=;window2=-99999,-99999,5,5;window9=1;window0=12'"
+            )
+        }
+
+        val second = launch(null, "exit")
+        assertEquals("Rendered", second.value("mode"))
+        assertEquals("true", second.value("onScreen"), second.line)
+        val (width, height) = second.value("window").split(",").map { it.toInt() }.drop(2)
+        assertEquals(MIN_WINDOW_WIDTH to MIN_WINDOW_HEIGHT, width to height)
+    }
+
     private fun com.melanoxy.noteelus.data.local.domain.model.WindowBounds.text() = "$x,$y,$width,$height"
 
     // What the app said it opened in, once it has ended the way it was told
-    private class Opened(val line: String) {
+    private class Opened(val line: String, val database: String) {
         fun value(name: String): String =
             line.split(" ").firstOrNull { it.startsWith("$name=") }?.removePrefix("$name=") ?: fail("No $name in $line")
     }
@@ -102,6 +126,9 @@ class LayoutKeptAcrossLaunchesTest {
         reader.join(5_000)
         val all = output.joinToString("\n")
         if (goTo != null) assertTrue(output.any { it == "LEFT mode=${goTo.name}" }, "The app did not go to $goTo:\n$all")
-        return Opened(output.firstOrNull { it.startsWith("OPENED ") } ?: fail("The app never said what it opened in:\n$all"))
+        return Opened(
+            line = output.firstOrNull { it.startsWith("OPENED ") } ?: fail("The app never said what it opened in:\n$all"),
+            database = output.first { it.startsWith("DATABASE ") }.removePrefix("DATABASE "),
+        )
     }
 }

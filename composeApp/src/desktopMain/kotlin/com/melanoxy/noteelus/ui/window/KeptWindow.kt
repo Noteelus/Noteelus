@@ -33,16 +33,19 @@ private const val GRAB_WIDTH = 80
 private const val GRAB_HEIGHT = 10
 
 fun placeOnScreens(kept: WindowBounds, screens: List<Rectangle> = screenBounds()): WindowPlace {
-    val titleBar = Rectangle(kept.x, kept.y, kept.width, TITLE_BAR_HEIGHT)
+    // Never larger than the screen it opens on, nor smaller than the compact layout
+    fun widthOn(screen: Rectangle?) = kept.width.coerceIn(MIN_WINDOW_WIDTH, maxOf(MIN_WINDOW_WIDTH, screen?.width ?: kept.width))
+    fun heightOn(screen: Rectangle?) = kept.height.coerceIn(MIN_WINDOW_HEIGHT, maxOf(MIN_WINDOW_HEIGHT, screen?.height ?: kept.height))
+    // The title bar at the width the window will have there: one kept across two screens, cut to
+    // the one that is left, would otherwise open with nothing of it in sight
     val screen = screens.firstOrNull { screen ->
+        val titleBar = Rectangle(kept.x, kept.y, widthOn(screen), TITLE_BAR_HEIGHT)
         screen.intersection(titleBar).let { it.width >= GRAB_WIDTH && it.height >= GRAB_HEIGHT }
     }
     // The screen it was on, or the first one for its size when that screen is gone
     val fitsIn = screen ?: screens.firstOrNull()
-    val width = kept.width.coerceIn(MIN_WINDOW_WIDTH, maxOf(MIN_WINDOW_WIDTH, fitsIn?.width ?: kept.width))
-    val height = kept.height.coerceIn(MIN_WINDOW_HEIGHT, maxOf(MIN_WINDOW_HEIGHT, fitsIn?.height ?: kept.height))
     val position = if (screen != null || screens.isEmpty()) WindowPosition(kept.x.dp, kept.y.dp) else WindowPosition.PlatformDefault
-    return WindowPlace(position, DpSize(width.dp, height.dp))
+    return WindowPlace(position, DpSize(widthOn(fitsIn).dp, heightOn(fitsIn).dp))
 }
 
 // The screens there are now, in the windows' units
@@ -54,14 +57,18 @@ fun screenBounds(): List<Rectangle> =
 // another mode takes the size and place that mode was left at. Full screen and a maximised window
 // are the system's, never kept
 @Composable
-fun KeepTheWindow(windowState: WindowState, noteeManager: NoteeManager) {
+fun KeepTheWindow(
+    windowState: WindowState,
+    noteeManager: NoteeManager,
+    screens: () -> List<Rectangle> = ::screenBounds, // a test gives its own
+) {
     val mode by noteeManager.layoutModeStateFlow.collectAsState()
     // The first mode's window is the one the window opened with
     val hasStarted = remember { AtomicBoolean(false) }
     LaunchedEffect(mode) {
         val kept = noteeManager.windowBoundsStateFlow.value[mode]
         if (hasStarted.getAndSet(true) && kept != null && windowState.placement == WindowPlacement.Floating) {
-            val place = placeOnScreens(kept)
+            val place = placeOnScreens(kept, screens())
             windowState.size = place.size
             if (place.position.isSpecified) windowState.position = place.position
         }

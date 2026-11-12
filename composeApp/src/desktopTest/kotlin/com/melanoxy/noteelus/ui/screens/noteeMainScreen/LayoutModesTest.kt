@@ -5,6 +5,8 @@ package com.melanoxy.noteelus.ui.screens.noteeMainScreen
 import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionTracer
 import androidx.compose.runtime.InternalComposeTracingApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -17,17 +19,26 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.tab_bar_to_minimal
-import noteelus.composeapp.generated.resources.tab_bar_to_rendered
+import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.window_control_button_collapse_composition_screen
 import noteelus.composeapp.generated.resources.window_control_button_maximize_minimize_composition_screen
 import org.jetbrains.compose.resources.getString
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -40,8 +51,9 @@ import kotlin.test.assertTrue
 // The desktop's three layouts: Minimal (the editor alone), Avancé (the explorer's bar, the editor and
 // the pane), Rendu (the pane alone). The window opens in the one it was left in, with its split and
 // its explorer, each change kept at once; a new installation opens on the pane alone. Each one is
-// reached from each other by the controls on the screen. LayoutKeptAcrossLaunchesTest closes and
-// opens the real app
+// reached from each other by the controls the app always had, and no control was added (the owner,
+// 12 November: « ne touche à rien, il y a déjà des touches pour alterner les modes »).
+// LayoutKeptAcrossLaunchesTest closes and opens the real app
 class LayoutModesTest {
 
     private var app = EditorTestApp()
@@ -81,16 +93,16 @@ class LayoutModesTest {
     private fun TestScene.showsThePane() = has { it.config.getOrNull(SemanticsProperties.Text)?.any { shown -> shown.text == "alpha text" } == true }
     private suspend fun TestScene.showsTheFoldLight() = has(withDescription(getString(Res.string.window_control_button_collapse_composition_screen)))
     private fun TestScene.showsTheExplorer() = has { it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Noteelus" } == true }
-    // Only Minimal has it, in its tab bar
-    private suspend fun TestScene.showsTheWayToThePaneAlone() = has(withDescription(getString(Res.string.tab_bar_to_rendered)))
+    // The explorer's bar and the split's handle, which Minimal takes away
+    private fun TestScene.showsTheSplit() = has(splitterHandle)
 
     // What each mode shows of the note: the editor alone, the editor and the pane, the pane alone.
     // Minimal keeps the pane composed at no width, as it always did
     private suspend fun TestScene.waitForTheScreenOf(mode: LayoutMode) = app.waitUntil("the screen of $mode") {
         when (mode) {
-            LayoutMode.Minimal -> showsTheEditor() && showsTheWayToThePaneAlone()
-            LayoutMode.Advanced -> showsTheEditor() && showsThePane() && showsTheFoldLight() && !showsTheWayToThePaneAlone()
-            LayoutMode.Rendered -> !showsTheEditor() && showsThePane() && !showsTheFoldLight() && !showsTheWayToThePaneAlone()
+            LayoutMode.Minimal -> showsTheEditor() && !showsTheSplit()
+            LayoutMode.Advanced -> showsTheEditor() && showsThePane() && showsTheFoldLight() && showsTheSplit()
+            LayoutMode.Rendered -> !showsTheEditor() && showsThePane() && !showsTheFoldLight() && !showsTheSplit()
         }
     }
 
@@ -189,41 +201,71 @@ class LayoutModesTest {
 
     // ---- FROM EACH MODE TO EACH OTHER ----
 
+    // The tab bar's button between Avancé and Minimal; the pane's second light between Avancé and
+    // the pane alone, which Esc and Back leave too. Between Minimal and the pane alone one goes
+    // through Avancé, in two steps
     @Test
-    fun eachModeIsReachedFromEachOtherByItsControls() = runBlocking {
+    fun eachModeIsReachedFromEachOtherByTheControlsTheAppAlwaysHad() = runBlocking {
         val scene = launchOnTheNote()
         scene.waitForTheScreenOf(LayoutMode.Advanced)
-        val toMinimal = withDescription(getString(Res.string.tab_bar_to_minimal))
-        val toRendered = withDescription(getString(Res.string.tab_bar_to_rendered))
         val paneLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
         val tabBarLayoutButton = withDescription("MAXIMIZE_MINIMIZE")
 
-        suspend fun go(control: (SemanticsNode) -> Boolean, to: LayoutMode) {
+        suspend fun go(to: LayoutMode, by: () -> Unit) {
             showTheAnimationsToTheEnd()
-            scene.clickOn(control)
+            by()
             scene.waitForTheScreenOf(to)
             assertEquals(to, mode)
         }
 
-        go(tabBarLayoutButton, LayoutMode.Minimal) // Avancé → Minimal, the tab bar's button
-        go(toRendered, LayoutMode.Rendered) // Minimal → Rendu, beside it in Minimal
-        go(toMinimal, LayoutMode.Minimal) // Rendu → Minimal, the pane's first light
-        go(tabBarLayoutButton, LayoutMode.Advanced) // Minimal → Avancé, the tab bar's button again
-        go(paneLight, LayoutMode.Rendered) // Avancé → Rendu, the pane's second light
-        go(paneLight, LayoutMode.Advanced) // Rendu → Avancé, the same light drawn to leave
+        go(LayoutMode.Minimal) { scene.clickOn(tabBarLayoutButton) } // Avancé → Minimal
+        go(LayoutMode.Advanced) { scene.clickOn(tabBarLayoutButton) } // Minimal → Avancé
+        go(LayoutMode.Rendered) { scene.clickOn(paneLight) } // Avancé → Rendu
+        go(LayoutMode.Advanced) { scene.clickOn(paneLight) } // Rendu → Avancé, the same light drawn to leave
+        // Rendu → Minimal: Esc, then the tab bar's button
+        go(LayoutMode.Rendered) { scene.clickOn(paneLight) }
+        go(LayoutMode.Advanced) { scene.pressKey(Key.Escape) }
+        go(LayoutMode.Minimal) { scene.clickOn(tabBarLayoutButton) }
+        // Minimal → Rendu: the tab bar's button, then the pane's light
+        go(LayoutMode.Advanced) { scene.clickOn(tabBarLayoutButton) }
+        go(LayoutMode.Rendered) { scene.clickOn(paneLight) }
+        go(LayoutMode.Advanced) { scene.back() } // and Back, as on a phone
     }
 
-    // In Avancé the pane's own light goes to the pane alone: the tab bar has no second way there
-    @Test
-    fun theTabBarShowsTheWayToThePaneAloneInMinimalOnly() = runBlocking {
-        val scene = launchOnTheNote()
-        scene.waitForTheScreenOf(LayoutMode.Advanced)
-        val toRendered = withDescription(getString(Res.string.tab_bar_to_rendered))
-        assertFalse(scene.has(toRendered))
+    // What a click acts on in the tab bar and on the pane, by the name a screen reader says, left
+    // to right. Not the explorer's bar, left of the editor, nor the toolbar, whose buttons are named
+    // by their icons
+    private fun TestScene.tabBarAndPaneControls(): List<String> {
+        val editorLeft = boundsOf { it.config.getOrNull(SemanticsProperties.EditableText)?.text == note }?.left ?: 0f
+        val found = mutableListOf<Pair<Float, String>>()
+        allBoundsOf { node ->
+            val name = node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+            val bounds = node.boundsInRoot
+            val isAControl = name != null && node.config.getOrNull(SemanticsActions.OnClick) != null && !bounds.isEmpty
+            if (isAControl && bounds.left >= editorLeft) found += bounds.left to name!!
+            false
+        }
+        return found.sortedBy { it.first }.map { it.second }
+    }
 
-        app.ui { app.noteeManager.setLayoutMode(LayoutMode.Minimal) }
-        scene.waitForTheScreenOf(LayoutMode.Minimal)
-        assertTrue(scene.has(toRendered))
+    // The list of each mode as it was before the layout was kept: one button in the tab bar, the
+    // pane's two lights beside the editor and one when it is alone
+    @Test
+    fun noControlWasAddedToTheTabBarNorToThePane() = runBlocking {
+        val scene = launchOnTheNote()
+        val fold = getString(Res.string.window_control_button_collapse_composition_screen)
+        val alone = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
+        val before = mapOf(
+            LayoutMode.Advanced to listOf("MAXIMIZE_MINIMIZE", fold, alone),
+            LayoutMode.Minimal to listOf("MAXIMIZE_MINIMIZE"),
+            LayoutMode.Rendered to listOf(alone),
+        )
+        for ((shown, controls) in before) {
+            app.ui { app.noteeManager.setLayoutMode(shown) }
+            scene.waitForTheScreenOf(shown)
+            showTheAnimationsToTheEnd()
+            assertEquals(controls, scene.tabBarAndPaneControls(), "the controls of $shown")
+        }
     }
 
     // Réglages live in the explorer's panel, which Minimal and the pane alone do not show
@@ -235,6 +277,66 @@ class LayoutModesTest {
             app.sharedComponentViewModel.openSettings()
             assertEquals(LayoutMode.Advanced, mode)
             assertTrue(app.sharedComponentViewModel.isSettingsOpenStateFlow.value)
+        }
+    }
+
+    // Réglages left open in Avancé's panel, then the pane shown alone over them: its light and Esc
+    // still leave it, and Réglages are where they were
+    @Test
+    fun thePaneAloneOverReglagesLeftOpenIsStillLeft() = runBlocking {
+        val scene = launchOnTheNote()
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        val alone = getString(Res.string.window_control_button_maximize_minimize_composition_screen)
+        app.ui { app.sharedComponentViewModel.openSettings() }
+        showTheAnimationsToTheEnd()
+
+        scene.clickOn(withDescription(alone))
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+        showTheAnimationsToTheEnd()
+        assertEquals(listOf(alone), scene.tabBarAndPaneControls())
+        scene.pressKey(Key.Escape)
+        scene.waitForTheScreenOf(LayoutMode.Advanced)
+        assertTrue(app.sharedComponentViewModel.isSettingsOpenStateFlow.value)
+    }
+
+    // The lock that falls in a mode gives that mode back once lifted, with its way out
+    @Test
+    fun theLockFallingInEachModeGivesTheModeBackWithItsWayOut() = runBlocking {
+        val lockScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), lockScope, iterations = 1_000)
+            loadKoinModules(module { single { lock } })
+            assertTrue(lock.setPassword("bon", lockNow = false))
+            val scene = launchOnTheNote()
+            val lockTitle = getString(Res.string.lock_title)
+            val paneLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
+            val tabBarLayoutButton = withDescription("MAXIMIZE_MINIMIZE")
+
+            suspend fun lockAndUnlockIn(shown: LayoutMode) {
+                app.ui { app.noteeManager.setLayoutMode(shown) }
+                scene.waitForTheScreenOf(shown)
+                showTheAnimationsToTheEnd()
+                lock.lock()
+                app.waitUntil("the lock screen over $shown", 15_000) { scene.texts.any { it.first == lockTitle } }
+                assertFalse(scene.showsTheEditor() || scene.showsThePane(), "the note shows under the lock")
+                assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+                scene.waitForTheScreenOf(shown)
+                assertEquals(shown, mode)
+                assertEquals(shown, keptMode())
+                showTheAnimationsToTheEnd()
+            }
+
+            lockAndUnlockIn(LayoutMode.Rendered)
+            scene.clickOn(paneLight)
+            scene.waitForTheScreenOf(LayoutMode.Advanced)
+            lockAndUnlockIn(LayoutMode.Minimal)
+            scene.clickOn(tabBarLayoutButton)
+            scene.waitForTheScreenOf(LayoutMode.Advanced)
+            lockAndUnlockIn(LayoutMode.Advanced)
+            scene.clickOn(paneLight)
+            scene.waitForTheScreenOf(LayoutMode.Rendered)
+        } finally {
+            lockScope.cancel()
         }
     }
 
@@ -271,8 +373,8 @@ class LayoutModesTest {
             app.waitUntil("the paragraph has the focus") { scene.focusedFieldText == "alpha text" }
             scene.typeText("!")
             app.waitUntil("the note has the key") { app.editorText.contains("alpha text!") }
-            app.noteRepository.noteEditorSession.flush()
-            assertTrue(app.databaseText(app.openNoteId!!)!!.contains("alpha text!"))
+            // By the autosave, which no editor on the screen has to start
+            app.waitUntil("the key is saved") { app.databaseText(app.openNoteId!!)!!.contains("alpha text!") }
             showTheAnimationsToTheEnd()
 
             assertEquals(emptyMap(), editorCompositions.mapValues { it.value.get() }, "the editor was composed under the pane alone")
@@ -289,6 +391,96 @@ class LayoutModesTest {
                 override fun traceEventEnd() {}
             })
         }
+    }
+
+    // ---- NOTHING TYPED IS LOST ----
+
+    private fun rendered(text: String) = { node: SemanticsNode ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { shown -> shown.text == text } == true
+    }
+
+    // With no editor composed: a key typed in the pane is undone by Cmd+Z there, the next one is
+    // saved though the mode changes before the autosave, the editor that comes back holds it, and
+    // what is typed there shows in the pane alone again. The editor's caret is its own: a
+    // paragraph typed in the pane never moved it, and a change of mode takes the focus, as it
+    // always did
+    @Test
+    fun whatIsTypedInThePaneAloneIsUndoneSavedAndKeptThroughTheOtherModes() = runBlocking {
+        keep(LayoutMode.Rendered)
+        val scene = launchOnTheNote()
+        scene.waitForTheScreenOf(LayoutMode.Rendered)
+        showTheAnimationsToTheEnd()
+        val noteId = app.openNoteId!!
+        val paneLight = withDescription(getString(Res.string.window_control_button_maximize_minimize_composition_screen))
+
+        val paragraph = checkNotNull(scene.boundsOf(rendered("alpha text")))
+        scene.clickAt(paragraph.right - 2f, paragraph.center.y)
+        app.waitUntil("the paragraph has the focus") { scene.focusedFieldText == "alpha text" }
+        scene.typeText("!")
+        app.waitUntil("the note has the key") { app.editorText == note.replace("alpha text", "alpha text!") }
+        scene.pressKey(Key.Z, withCommandKey = true)
+        app.waitUntil("Cmd+Z undid the key, the note is '${app.editorText}'") { app.editorText == note }
+
+        app.waitUntil("the paragraph still has the focus") { scene.focusedFieldText == "alpha text" }
+        // Once the pane is built again on the text Cmd+Z gave back: a key that comes in the few
+        // milliseconds before goes nowhere, beside the editor as well as here, as it always did
+        app.settle()
+        scene.typeText("?")
+        val typed = note.replace("alpha text", "alpha text?")
+        app.waitUntil("the note has the second key") { app.editorText == typed }
+        // To Avancé at once, before the autosave
+        scene.clickOn(paneLight)
+        app.waitUntil("the editor is back with the key") { scene.has { it.config.getOrNull(SemanticsProperties.EditableText)?.text == typed } }
+        assertEquals(LayoutMode.Advanced, mode)
+        app.waitForDatabaseText(noteId, typed)
+
+        // The editor takes the keys where its caret was left, and the pane alone shows them
+        showTheAnimationsToTheEnd()
+        scene.requestFocus { it.config.getOrNull(SemanticsProperties.EditableText)?.text == typed }
+        scene.typeText("Mes ")
+        val again = "Mes $typed"
+        app.waitUntil("the editor took the keys at its caret, the note is '${app.editorText}'") { app.editorText == again }
+        scene.clickOn(paneLight)
+        scene.waitForTheScreenOfTheText(again)
+        app.waitUntil("the pane alone shows the keys") { scene.has(rendered("alpha text?")) && !scene.has(rendered("Courses")) }
+        app.waitForDatabaseText(noteId, again)
+    }
+
+    private suspend fun TestScene.waitForTheScreenOfTheText(text: String) = app.waitUntil("the pane is alone") {
+        !has { it.config.getOrNull(SemanticsProperties.EditableText)?.text == text } && mode == LayoutMode.Rendered
+    }
+
+    // The editor comes back from the pane alone where the user left it, its caret out of sight
+    // (NotesScreenTest). The first key typed brings the caret back in sight: it is never lost
+    @Test
+    fun theEditorBackFromThePaneAloneFollowsItsCaretAtTheFirstKey() = runBlocking {
+        val long = (1..300).joinToString("\n") { "line $it" }
+        val (folder, notes) = app.folder("Folder", "Long" to long)
+        val scene = launch(800)
+        app.waitUntil("the layout is read") { app.noteeManager.isLayoutRestored }
+        app.ui { app.clickNote(folder, notes[0]) }
+        app.waitUntil("the note is open") { app.editorText == long }
+        val editor = { node: SemanticsNode -> node.config.getOrNull(SemanticsProperties.EditableText)?.text?.endsWith("line 300") == true }
+        app.waitUntil("the editor shows it") { scene.has(editor) }
+        showTheAnimationsToTheEnd()
+        assertEquals(0, app.cursor)
+        val top = scene.fullBoundsOf(editor)!!.top
+        scene.scrollBy(editor, 1_500f)
+        showTheAnimationsToTheEnd()
+        assertEquals(top - 1_500f, scene.fullBoundsOf(editor)!!.top)
+
+        app.ui { app.noteeManager.setLayoutMode(LayoutMode.Rendered) }
+        app.waitUntil("the pane is alone") { !scene.has(editor) }
+        app.ui { app.noteeManager.setLayoutMode(LayoutMode.Advanced) }
+        app.waitUntil("the editor is back") { scene.has(editor) }
+        showTheAnimationsToTheEnd()
+        assertEquals(top - 1_500f, scene.fullBoundsOf(editor)!!.top, "the editor did not come back where it was left")
+
+        scene.requestFocus(editor)
+        scene.typeText("x")
+        app.waitUntil("the key went to the caret") { app.editorText == "x$long" }
+        showTheAnimationsToTheEnd()
+        assertEquals(top, scene.fullBoundsOf(editor)!!.top, "the editor did not follow its caret")
     }
 
     // ---- THE PHONE ----
