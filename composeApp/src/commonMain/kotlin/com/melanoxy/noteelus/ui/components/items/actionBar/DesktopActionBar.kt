@@ -241,29 +241,43 @@ fun DesktopActionBar(
                 ) {
 
 
-                    // Each action in a small rounded tile, the groups parted by a gap (the owner's choice
-                    // « pastilles » of 12 November, from pictures): bare heavy icons and three-dot
-                    // separators, which read as menus, did not sit with the rest
-                    val tile = RoundedCornerShape(ActionBarTileCorner)
-                    actionBarUiState.actionStateItems.forEach { actionItem ->
-                        if (actionItem.imageVector == ActionbarIconPack.Dots) {
-                            Spacer(Modifier.height(ActionBarGroupGap))
-                        } else {
-                            NoteeIconButtonBox(
-                                onClick = { actionItem.onClick?.invoke() },
-                                modifier = Modifier.padding(vertical = 3.dp)
-                                    .background(Notee.colors.cardBg, tile)
-                                    .border(0.5.dp, Notee.colors.borderSoft, tile),
-                                size = ActionBarTileSize,
-                                label = actionItem.labelResourceId?.let { stringResource(it) },
-                                tooltip = actionItem.labelResourceId,
-                            ) {
-                                Icon(
-                                    imageVector = actionItem.imageVector,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(ActionBarTileIconSize),
-                                    tint = actionItem.iconTint ?: Notee.colors.icon,
-                                )
+                    // Each group of actions in one card (the owner's choice « groupes en cartes » of
+                    // 12 November, from pictures, after tiles tried on the real app): bare heavy icons
+                    // and three-dot separators, which read as menus, did not sit with the rest
+                    val card = RoundedCornerShape(ActionBarCardCorner)
+                    val groups = buildList<List<ActionStateItem>> {
+                        var group = mutableListOf<ActionStateItem>()
+                        actionBarUiState.actionStateItems.forEach { item ->
+                            if (item.imageVector == ActionbarIconPack.Dots) {
+                                if (group.isNotEmpty()) add(group)
+                                group = mutableListOf()
+                            } else group += item
+                        }
+                        if (group.isNotEmpty()) add(group)
+                    }
+                    groups.forEach { group ->
+                        Column(
+                            modifier = Modifier.padding(vertical = 4.dp)
+                                .background(Notee.colors.cardBg, card)
+                                .border(0.5.dp, Notee.colors.border, card)
+                                .padding(ActionBarCardPadding),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            group.forEach { actionItem ->
+                                NoteeIconButtonBox(
+                                    onClick = { actionItem.onClick?.invoke() },
+                                    size = ActionBarButtonSize,
+                                    label = actionItem.labelResourceId?.let { stringResource(it) },
+                                    tooltip = actionItem.labelResourceId,
+                                ) {
+                                    Icon(
+                                        imageVector = actionItem.imageVector,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ActionBarIconSize),
+                                        tint = actionItem.iconTint ?: Notee.colors.icon,
+                                    )
+                                }
                             }
                         }
                     }
@@ -273,8 +287,8 @@ fun DesktopActionBar(
     }
 }
 
-// The tiles of the bar's actions
-private val ActionBarTileSize = 34.dp
-private val ActionBarTileIconSize = 19.dp
-private val ActionBarTileCorner = 9.dp
-private val ActionBarGroupGap = 12.dp
+// The cards of the bar's groups of actions
+private val ActionBarButtonSize = 30.dp
+private val ActionBarIconSize = 19.dp
+private val ActionBarCardCorner = 9.dp
+private val ActionBarCardPadding = 4.dp

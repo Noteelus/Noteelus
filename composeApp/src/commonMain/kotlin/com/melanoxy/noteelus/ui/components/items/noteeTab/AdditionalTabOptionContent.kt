@@ -60,7 +60,8 @@ fun AdditionalTabOptionContent(
     LaunchedEffect(isMinimal) { iconIsClicked = isMinimal }
 
     Row(
-        modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding),
+        // On a desktop the layout button is the last thing before the pane's edge: it keeps clear of it
+        modifier = modifier.height(DefaultBarSize).padding(start = SmallPadding, end = if (platformIsDesktop()) TabBarEndGap else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showsNoteButtons) {
@@ -139,3 +140,6 @@ fun AdditionalTabOptionContent(
     }
 
 }
+
+// Between the tab bar's last button and the edge of its pane
+private val TabBarEndGap = 8.dp
