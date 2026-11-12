@@ -20,10 +20,16 @@ mkdir -p dist
 
 source tools/jdk21.sh
 
-# Before the desktop apps: they pick the .apk up from androidApp's build folder
-./gradlew :androidApp:assembleRelease
+# Before the desktop apps: they pick the .apk up from androidApp's build folder. For the Mac or
+# Windows alone, an Android build that fails does not stop them: they are built without the .apk,
+# never with an older one, and their guide says the Android app is missing
+apk=androidApp/build/outputs/apk/release/androidApp-release.apk
 if [ "$what" = all ] || [ "$what" = android ]; then
-    cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/Noteelus-$version-android.apk"
+    ./gradlew :androidApp:assembleRelease
+    cp "$apk" "dist/Noteelus-$version-android.apk"
+elif ! ./gradlew :androidApp:assembleRelease; then
+    rm -f "$apk"
+    echo "The Android app did not build: this desktop app carries no .apk, its guide « Installer sur mon téléphone » says so"
 fi
 
 if [ "$what" = all ] || [ "$what" = mac ]; then
