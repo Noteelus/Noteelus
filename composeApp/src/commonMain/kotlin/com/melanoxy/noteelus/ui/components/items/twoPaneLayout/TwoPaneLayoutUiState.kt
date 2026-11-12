@@ -16,6 +16,10 @@ data class TwoPaneLayoutUiState (
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>,
     val isSecondScreenToFoldStateFlow: StateFlow<Boolean>,
     val onUnFoldSecondScreen: () -> Unit,
+    // The editor's share of the split as the user left it, which the split follows; none keeps
+    // splitPosition. A drag of the bar gives its new place
+    val splitPositionStateFlow: StateFlow<Float>? = null,
+    val onSplitPositionChange: (Float) -> Unit = {},
     // ---- MOBILE ----
     val onSwipeDetected: () -> Unit,
     val paneIndexStateFlow: StateFlow<Int>,

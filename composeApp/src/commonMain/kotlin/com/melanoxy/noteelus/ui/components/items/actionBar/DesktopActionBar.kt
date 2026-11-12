@@ -32,9 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -73,15 +70,17 @@ fun DesktopActionBar(
     actionBarUiState: ActionBarUiState,
 ) {
 
-    var isToggled by remember { mutableStateOf(false) }
+    // Outside the bar, which Minimal and the pane alone take out: the panel comes back as it was,
+    // and the next launch opens it as it was left
+    val isToggled by actionBarUiState.isExplorerOpenStateFlow.collectAsState()
     val isMac = getPlatform().platformOs == PlatformOs.MAC
 
     // Réglages open the panel on themselves, from the gear or from Cmd+,
     val isSettingsOpen by actionBarUiState.isSettingsOpenStateFlow.collectAsState()
-    LaunchedEffect(isSettingsOpen) { if (isSettingsOpen) isToggled = true }
+    LaunchedEffect(isSettingsOpen) { if (isSettingsOpen) actionBarUiState.onExplorerOpenChange(true) }
     // So does a tab's « Afficher dans l'explorateur »
     val noteToReveal by actionBarUiState.noteToRevealStateFlow.collectAsState()
-    LaunchedEffect(noteToReveal) { if (noteToReveal != null) isToggled = true }
+    LaunchedEffect(noteToReveal) { if (noteToReveal != null) actionBarUiState.onExplorerOpenChange(true) }
 
     val actionBarMenuIconSizeScale by animateDpAsState(
         targetValue = if (isToggled) IconSize else IconSize * 1.2f,
@@ -148,9 +147,10 @@ fun DesktopActionBar(
                         animationType = AnimationType.CLICK,
                         modifier = Modifier.size(actionBarMenuIconSizeScale),
                         onClick = {
-                            isToggled = !isToggled
+                            val opens = !isToggled
+                            actionBarUiState.onExplorerOpenChange(opens)
                             // Closing the panel closes Réglages with it
-                            if (!isToggled && isSettingsOpen) actionBarUiState.onCloseSettings()
+                            if (!opens && isSettingsOpen) actionBarUiState.onCloseSettings()
                             actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
                         })
 

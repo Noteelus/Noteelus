@@ -25,8 +25,6 @@ import noteelus.composeapp.generated.resources.settings_contact_support
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
-import noteelus.composeapp.generated.resources.settings_note_opening_advanced
-import noteelus.composeapp.generated.resources.settings_note_opening_minimal
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.settings_trash_delete_forever
 import noteelus.composeapp.generated.resources.settings_trash_empty
@@ -118,8 +116,6 @@ class SettingsScreenTest {
         }.use { scene ->
             val reopenLabel = getString(Res.string.settings_reopen_last_note)
             val lineNumbersLabel = getString(Res.string.settings_line_numbers)
-            val minimalLabel = getString(Res.string.settings_note_opening_minimal)
-            val advancedLabel = getString(Res.string.settings_note_opening_advanced)
             val alwaysOnTopLabel = getString(Res.string.settings_always_on_top)
 
             // Reopen last note
@@ -144,20 +140,6 @@ class SettingsScreenTest {
                 preferences.userPreferencesFlow.first().isEditorShowLineNumber != initialLineNumbers
             }
             assertEquals(!initialLineNumbers, preferences.userPreferencesFlow.first().isEditorShowLineNumber)
-
-            // How a note opens: the tests start in Avancé, Minimal is one click and Avancé another
-            assertEquals(false, preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode)
-            scene.scrollIntoView { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == minimalLabel } == true
-            }
-            scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == minimalLabel } == true
-            }
-            app.waitUntil("Minimal chosen") { preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode }
-            scene.clickOn { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == advancedLabel } == true
-            }
-            app.waitUntil("Avancé chosen") { !preferences.userPreferencesFlow.first().isEditorStartInMinimalistMode }
 
             // Always on top, further down
             val initialAlwaysOnTop = preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop

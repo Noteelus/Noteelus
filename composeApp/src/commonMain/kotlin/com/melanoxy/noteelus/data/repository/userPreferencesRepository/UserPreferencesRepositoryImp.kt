@@ -10,6 +10,8 @@ import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -36,8 +38,8 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(isEditorShowLineNumber = show) }
     }
 
-    override suspend fun setEditorStartInMinimalistMode(minimalist: Boolean) {
-        userPreferencesDao.update { it.copy(isEditorStartInMinimalistMode = minimalist) }
+    override suspend fun setLayout(mode: LayoutMode, layout: DesktopLayout) {
+        userPreferencesDao.update { it.copy(layoutMode = mode.stored, desktopLayout = layout.encode()) }
     }
 
     override suspend fun setAlwaysOnTop(alwaysOnTop: Boolean) {
