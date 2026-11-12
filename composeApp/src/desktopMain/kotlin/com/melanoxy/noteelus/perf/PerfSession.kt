@@ -118,6 +118,18 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
         waitFor("Syntaxe en un coup d'œil is open", 15_000) { isOpen(syntax) && paneText { it.startsWith("Chaque élément du langage") } != null }
         settle()
 
+        // THE EXPLORER again, with a note of 236 lines open, as the owner's are: the editor and the
+        // pane beside the panel have more text to wrap again at each frame of its opening
+        group("explorer") {
+            val icon = centerOf("the menu icon") { it.description == "MENU" }
+            moveTo(icon)
+            settle()
+            repeat(10) {
+                step("explorer, long note: opening") { click(icon) }
+                step("explorer, long note: closing") { click(icon) }
+            }
+        }
+
         // A BLOCK'S MENU, by a right click on a paragraph, then a title's with its sub-menu
         group("menus") {
             repeat(6) { index ->

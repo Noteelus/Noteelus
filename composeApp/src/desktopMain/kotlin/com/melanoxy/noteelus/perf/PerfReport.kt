@@ -59,6 +59,21 @@ internal class PerfReport(
                 appendLine("- functions of the app on the stack: " + where.app.joinToString(", ") { "${short(it.first)} ${it.second}" })
             }
             appendLine()
+            appendLine("## Where the main thread spent each animation's first half second, every frame")
+            appendLine()
+            appendLine("The same readings over the whole first half second of the steps that animate, long frames or not: what each frame of the motion costs.")
+            rows.filter { it.name.endsWith(", first 0.5 s") && it.whole != null && it.whole.samples > 0 }.forEach { row ->
+                val where = row.whole!!
+                appendLine()
+                appendLine("### ${row.name}: ${where.samples} readings")
+                appendLine()
+                appendLine("- by kind: " + where.kinds.joinToString(", ") { "${it.first} ${it.second}" })
+                appendLine("- innermost function: " + where.innermost.joinToString(", ") { "${short(it.first)} ${it.second}" })
+                appendLine("- innermost function of the app or of Compose: " + where.innermostAppOrCompose.joinToString(", ") { "${short(it.first)} ${it.second}" })
+                appendLine("- functions of the app on the stack: " + where.app.joinToString(", ") { "${short(it.first)} ${it.second}" })
+                appendLine("- first function outside the text, drawing and runtime libraries: " + where.caller.joinToString(", ") { "${short(it.first)} ${it.second}" })
+            }
+            appendLine()
             appendLine("## The garbage collector")
             appendLine()
             val pauses = watchdog.pausesBetween(Long.MIN_VALUE, Long.MAX_VALUE)
@@ -85,7 +100,9 @@ internal class PerfReport(
         var busy = 0L
         var longFrames = 0
         val pauses = mutableListOf<Watchdog.GcPause>()
+        val allSamples = mutableListOf<Watchdog.Sample>()
         ofTheStep.forEach { window ->
+            allSamples += watchdog.samplesBetween(window.start, window.end)
             val indices = recorded.frames.indices.filter { recorded.frames[it].start in window.start..window.end }
             indices.forEach { index ->
                 val frame = recorded.frames[index]
@@ -124,6 +141,7 @@ internal class PerfReport(
             gcLongest = pauses.maxOfOrNull { it.millis } ?: 0.0,
             longFrames = longFrames,
             where = if (longSamples.isEmpty()) null else longFrameWhere(longSamples, watchdog.functions::name),
+            whole = if (allSamples.isEmpty()) null else longFrameWhere(allSamples, watchdog.functions::name),
         )
     }
 
@@ -131,6 +149,7 @@ internal class PerfReport(
         val name: String, val runs: Int, val stats: FrameStats, val renderMedian: Double, val renderWorst: Double,
         val latencyMedian: Double, val latencyWorst: Double, val lasts: Double, val busyPerRun: Double,
         val gcCount: Int, val gcMillis: Double, val gcLongest: Double, val longFrames: Int, val where: LongFrameWhere?,
+        val whole: LongFrameWhere?,
     ) {
         fun values(): List<Double> = listOf(
             runs.toDouble(), stats.frames.toDouble(), stats.median, stats.p90, stats.p99, stats.worst, stats.overARefresh.toDouble(), stats.over16.toDouble(), stats.over33.toDouble(),
