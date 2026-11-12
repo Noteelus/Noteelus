@@ -2,6 +2,15 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAtta
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuLook
+import com.melanoxy.noteelus.ui.components.items.menu.LocalNoteeMenuSizes
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButtonLook
+import com.melanoxy.noteelus.notee.NoteePictureAlign
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -74,7 +83,6 @@ import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.noteePictureCropFrameValue
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
-import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -361,63 +369,86 @@ internal fun NoteePictureControls.resetCrop(file: NoteeAttachedFile) {
     endCrop()
 }
 
-// Annuler, Réinitialiser and Valider under the picture, on a card as the pill of sizes is
+// Annuler, Réinitialiser and Valider under the picture, on the card of the menus (menuBg, its
+// hairline, its corners and inset; docs/design/menus.md). Never narrower than its words: under a
+// narrow picture it reaches past the picture's free side, as the picture is aligned
 @Composable
 private fun CropBar(controls: NoteePictureControls, file: NoteeAttachedFile) {
+    val shape = RoundedCornerShape(NoteeMenuLook.CornerRadius)
+    val overflow = when (controls.sized?.look?.align) {
+        NoteePictureAlign.Center -> Alignment.CenterHorizontally
+        NoteePictureAlign.Right -> Alignment.End
+        NoteePictureAlign.Left, null -> Alignment.Start
+    }
     Box(Modifier.fillMaxWidth().padding(top = DefaultPadding * 2), contentAlignment = Alignment.Center) {
         Row(
             Modifier
-                .shadow(DefaultElevation, RoundedCornerShape(8.dp))
-                .background(Notee.colors.cardBg, RoundedCornerShape(8.dp))
-                .padding(2.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Notee.colors.insetBg)
-                .padding(2.dp),
+                .wrapContentWidth(overflow, unbounded = true)
+                .shadow(CropBarShadow, shape)
+                .background(Notee.colors.menuBg, shape)
+                .border(NoteeMenuLook.Border, Notee.colors.menuBorder, shape)
+                .padding(NoteeMenuLook.Inset),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            CropBarButton(stringResource(Res.string.composition_crop_cancel), isMain = false, isEnabled = true, controls.isTouch) { controls.endCrop() }
-            CropBarButton(stringResource(Res.string.composition_crop_reset), isMain = false, isEnabled = file.look.crop != null, controls.isTouch) {
+            CropBarButton(stringResource(Res.string.composition_crop_cancel), isMain = false, isEnabled = true) { controls.endCrop() }
+            CropBarButton(stringResource(Res.string.composition_crop_reset), isMain = false, isEnabled = file.look.crop != null) {
                 controls.resetCrop(file)
             }
-            CropBarButton(stringResource(Res.string.composition_crop_apply), isMain = true, isEnabled = true, controls.isTouch) { controls.applyCrop(file) }
+            CropBarButton(stringResource(Res.string.composition_crop_apply), isMain = true, isEnabled = true) { controls.applyCrop(file) }
         }
     }
 }
 
-// A word of the bar, in the segments' words; Valider in the accent
+// The bar's shadow: the tooltip's, softer than a menu's, since the bar sits in the note
+private val CropBarShadow = 4.dp
+
+// A word of the bar, lit as a menu's entry (menuLit, its corners, a finger's height on a phone),
+// in a menu's words; Valider in the accent
 @Composable
-private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, isTouch: Boolean, onClick: () -> Unit) {
+private fun CropBarButton(text: String, isMain: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
+    val sizes = LocalNoteeMenuSizes.current
+    val colors = Notee.colors
     val interaction = remember { MutableInteractionSource() }
     val isHovered by interaction.collectIsHoveredAsState()
+    val isPressed by interaction.collectIsPressedAsState()
     val background by animateColorAsState(
         when {
-            isMain && isHovered -> Notee.colors.accent.copy(alpha = 0.85f)
-            isMain -> Notee.colors.accent
-            isHovered && isEnabled -> Notee.colors.selectedBg
-            else -> Color.Transparent
-        }
+            isMain && (isHovered || isPressed) -> colors.accent.copy(alpha = 0.85f)
+            isMain -> colors.accent
+            !isEnabled -> Color.Transparent
+            isPressed -> colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.7f)
+            isHovered -> colors.menuLit
+            else -> colors.menuLit.copy(alpha = 0f)
+        },
+        tween(NoteeIconButtonLook.FadeMillis),
     )
     val color = when {
-        isMain -> Notee.colors.onAccent
-        !isEnabled -> Notee.colors.textHint
-        isHovered -> Notee.colors.text
-        else -> Notee.colors.textMuted
+        isMain -> colors.onAccent
+        !isEnabled -> colors.text.copy(alpha = 0.38f)
+        else -> colors.text
     }
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .height(sizes.entryHeight)
+            .clip(RoundedCornerShape(NoteeMenuLook.LitRadius))
             .background(background)
             .hoverable(interaction)
             .then(if (isEnabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = isEnabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = if (isTouch) 9.dp else 5.dp, horizontal = 12.dp),
+            .padding(horizontal = NoteeMenuLook.EntryPadding + 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = if (isMain) FontWeight.Medium else FontWeight.Normal, color = color),
+            style = NoteeStyle().copy(
+                fontSize = sizes.labelSize,
+                lineHeight = sizes.labelSize * 1.3f,
+                letterSpacing = 0.sp,
+                fontWeight = if (isMain) FontWeight.Medium else FontWeight.Normal,
+                color = color,
+            ),
         )
     }
 }
