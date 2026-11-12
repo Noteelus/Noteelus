@@ -1,6 +1,6 @@
 # Noteelus: what is done, what is left
 
-Last updated: 11 November 2026, late evening. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
+Last updated: 12 November 2026, night. This file is the one place that says where the app stands. Update it at the end of every batch of work, in the same commit as the merge.
 
 - **One branch:** everything lives on `main`. A task may use a temporary branch or worktree; it is merged into `main` and deleted when the task ends.
 - **Language spec:** `docs/notee1/notee-syntax-v1.md`. The reports of each language milestone are next to it.
@@ -66,17 +66,21 @@ Last updated: 11 November 2026, late evening. This file is the one place that sa
   - **The app can be locked** (lot L): the padlock beside the pin (beside the gear on Windows, in the drawer's bar on a phone) asks for a password twice the first time, then locks at once; the window shows only the lock screen and nothing of the notes is composed. Réglages > Verrouillage locks now, at launch or after 1, 5 or 15 minutes away, and changes or removes the password. « Mot de passe oublié ? » signs out of Google; the same account signed in again clears the password, another one is signed out. No Touch ID or fingerprint unlock yet.
   - **No test reads the owner's keychain any more**: the tests, the self-test and the app a test starts in a JVM of its own keep the api keys, the Drive sign-in and the lock in memory (`noteelus.keystore=memory`, with `noteelus.drive=off`).
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 2,223 desktop tests; the language has 237 conformance cases.
+- **Tests:** 2,316 desktop tests; the language has 237 conformance cases.
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
 - **Elegant menus and bars, merged on 12 November.** One redesigned menu card for every menu (rules in `docs/design/menus.md`, before and after pictures in `docs/design/menus/`): compact rows on desktop, an inset rounded highlight, muted icons that take the accent when lit, shortcuts at the right, destructive last. Tooltips and icon buttons share one look (`NoteeIconButton`); the « + » after the last tab is a real button; the ◀ ▶ control (previous and next note) is two thin chevrons; the collapsible section is one outlined container; a right click on a note's tab opens Renommer, favourites, Afficher dans l'explorateur, Supprimer.
 
+- **Batch P + 6g, merged on 12 November (70e1ba25 to 4c75ccf4):**
+  - **The pane follows the pointer and the wheel without composing the note again** (lot P), with the same pixels. On a note of 93 blocks: the pointer going down it composed 296 blocks again, now none (24 block frames at most); the wheel down to its end composed 3,572 blocks, now 89, each once. What is left is row « P » of « To do next »; `AppWorkMeasureTest` measures each step and `AppWorkLookTest` draws it.
+  - **Nothing outside the lock screen answers while the app is locked:** the Mac's title band is an empty band, Cmd+, opens nothing, a dialog or a message of the note is closed, files a picker hands back are dropped, and the note comes back where it was scrolled. On Android, as long as a lock password exists, the window is secure: no picture of the note in Recents, no screenshot.
+  - **A picture is cropped and moved in the pane** (6g-3, 6g-4): « Rogner » in its menu shows the whole picture with a frame and eight handles, moved by a drag or the arrows and sized by Shift and the arrows, then Valider (one step of Annuler), Annuler (Esc) or Réinitialiser; a picture dragged by itself goes to another place in the note along the pane's landing line, and a gallery's pictures are reordered by a sideways drag.
+  - **The release build walked on the Android emulator** (`docs/android-emulator-report.md`): no crash; the lock screen's colour now reaches under the status bar, whose clock stays readable. What it found is in « Small findings ».
+
 ## In progress
 
-Launched on 11 November at 22:40, each in its own worktree, to be merged into `main` together:
-
-- **Batch P + 6g** (workflow run `wf_61cafd70-6ba`, script `noteelus-finish-batch-p-6g.js`): a faster app with the same look (row « P », Opus, measure first); the holes of the app lock (the Mac's title band live under the lock, the Android Recents picture; Sonnet); a picture's crop mode and move (6g-3, 6g-4; Opus); a pass of the merged app on the Android emulator with a report in `docs/android-emulator-report.md` (Sonnet). Each build is checked by an Opus agent, except the emulator pass.
+Nothing is building.
 
 ## To do next
 
@@ -84,9 +88,9 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 | Batch | Content | What the owner does |
 |---|---|---|
-| 6b | The picture's crop mode and move (6g-3, 6g-4). A real-text PDF on Android. | tries them and says what to change |
+| 6b | A real-text PDF on Android. | tries it |
 | L (more) | **Unlocking with the system** where there is one (Touch ID or the session password on the Mac, the fingerprint or the phone's code on Android, Windows Hello): asked in lot L, not built with it. | says whether he still wants it |
-| P | **The app answers faster, with the same look** (the owner, 11 November: with the animations the app lags a little; no concession on what is seen). First measure, on the shrunk build and on the phone: frame times while typing, scrolling a long note, opening a menu, opening and closing the panes, switching notes; then remove what costs without being seen: recompositions of parts that did not change, work done on the drawing thread (parsing, rendering a graph, reading a picture), animations that redraw the whole window instead of their own layer, pictures decoded at full size. Every animation, shadow and blur stays; before and after pictures must match. | says where he feels it most |
+| P | **What is left of a faster app** (measured on 12 November by `AppWorkMeasureTest`; the same rule: nothing seen may change): every visible block of the pane is composed again at each key typed in it, about 2 ms; the note is parsed twice per key, off the main thread; three small table parses run on the main thread for each key typed in a cell. | says where he feels it most |
 | B | **Empty lines and line breaks follow one rule a writer can guess** (the owner, 11 November: twelve empty lines between a list and a table showed nothing in the pane; he could not see the logic). Today a line break inside a paragraph shows, but empty lines only separate blocks and any number of them shows as none. The rule, **accepted by the owner on 11 November (« Oui, ligne pour ligne »)**: what is typed is what is seen, one empty line in the editor is one empty line in the pane, in the PDF and in the picture (the first one between two blocks is the usual gap, each further one adds a line's height); the pane's Enter on an empty paragraph writes one. Spec 4.x, the parser, the pane's writer and map, the exports, conformance cases. Opus. | tries it |
 | D | **Files dropped on the note** (the owner, 11 November: dragging a picture or another file onto the app does nothing). A file dragged from the Finder or the Explorer onto the editor or the rendered pane is added where it is dropped (the line the picture's move already shows between blocks; at the caret's line in the editor): a picture, a sound, a video as their own kind, anything else as an attached file; several files at once, in order, as ONE undo step; the file is copied into the note's attachments as « Média » does. The same for a picture pasted from the clipboard (a screenshot, Cmd+V) and for the toolbar's paperclip « Fichier joint », which opens the file picker for any file instead of « coming soon ». Desktop first (Mac and Windows); on Android, a picture pasted or shared to the app if it is cheap. After the picture's crop and move lot, whose drop line it reuses. Opus. | tries it |
 | E | **Drag and drop in the explorer's tree** (the owner, 11 November, pointing at a folder under a container). A note, a folder or a container is dragged by its row: a line in the accent colour shows where it will land between rows (reorder: the manual order, and the sort switches to it when it was Nom or Date, or the drop between rows is refused with a word: choose and say), and a row that can take it lights up (a note onto a folder or a container, a folder onto a container, anything onto the root's empty space); a closed folder or container opens after the pointer rests on it; the list scrolls near its edges; Esc or a drop where nothing can take it cancels. What cannot be: a container in a container, a folder in a folder, into the Corbeille by drag (keep Supprimer). A move is one change for Drive, as Couper and Coller already are. On a phone a long press starts it, so a touch still scrolls and a tap still opens. Tests: each move's result in the database and its order, the refused ones, Drive told once. Opus. | tries it |
@@ -232,7 +236,20 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
-- `ExplorerSortTest.dateShowsTheNewestCreatedFirst` failed once in a loaded run of 924 tests and passes alone (12 November): two notes created in the same instant, probably.
+- `ExplorerSortTest.dateShowsTheNewestCreatedFirst` failed once in a loaded run of 924 tests and passes alone (12 November). Not an order: the Date sort already puts the higher id first between twins, and the test's three notes have different dates, so it was a wait running out under load. `PictureControlsTest.nothingShowsAtRestAndAllShowsUnderThePointer` did the same once in the run of 2,316 (12 November): its last wait draws frames without moving the clock.
+
+Found on the Android emulator (12 November), by weight (`docs/android-emulator-report.md`):
+- Changing the language closes Réglages and opens an empty « Note 1 » (`AppLanguageEnvironment` builds the screens again): a design choice for the owner.
+- In landscape with the keyboard up the editor has no height left: hide the toolbar and the bottom bar then.
+- The explorer's search with the keyboard up shows its results as a one-row sliver: fold the actions card while searching.
+- A Petit picture is mostly covered by its « ··· » and its grip, and Petit | Moyen | Grand float over the next block.
+- Touch targets under 48 dp wide: a table row's grip (6 dp), a column's grip (4 dp high), the colour dots (25 dp).
+- Menus start a few pixels under the status bar.
+- Réglages on a phone shows desktop things: the shortcuts (Ctrl+B…) and « Défilement synchronisé ».
+- The Drive row's button takes half the row and wraps its description into three lines.
+- French: « Joindre des fichier(s) », « Ajouter nouveaux fichiers » (« de » missing), « Formats supportés: » (no space before the colon).
+- The editor leaves the keyboard's autocorrect on (« Visite » became « Visited »): a markup editor should ask for none.
+- With the wrong-password line shown, the unlock button sits at the keyboard's edge.
 
 Found while writing the demo notes (11 November):
 - A gallery of two pictures is stacked top and bottom; the spec (4.2) says side by side. To settle in lot G's mosaic.
@@ -316,6 +333,9 @@ The owner's rule (10 November): the project is finished within one week of Claud
 ## Choices made without asking the owner
 
 - **Menus (12 November).** Icons are grey at rest and take the accent under the pointer (they were all accent); one line in `NoteeMenuItem` to go back. The « + » after the last tab still shows only when the pointer comes there. The tab's menu has no Fermer entries and no middle click: a tab is a note of the open folder and the app has no notion of closing one; no Dupliquer either, the app cannot duplicate a note yet.
+- **Pictures (12 November).** A long press of the mouse on a picture no longer opens its menu: the press starts a move, and a right click opens the menu. On a phone, a long press that does not move opens the menu when the finger lifts.
+- A picture that shares a paragraph with text moves with that paragraph. Réinitialiser in the crop mode takes out the crop only; the size and the turn stay.
+- **The lock (12 November).** While locked, the Mac's title band hides the padlock and the pin too, not only Drive's warning. With a lock password, Android blocks screenshots as well as the Recents picture: one flag does both.
 
 Change any of them by saying so.
 
@@ -359,7 +379,6 @@ Change any of them by saying so.
 - **Batch 5b, as its checks reported them:** Enter or Backspace on an empty list item leaves blank lines rather than removing the line, and Enter in the middle of an item opens a new item instead of splitting it; Cmd+B with the caret beside no word does nothing in the pane (the editor writes an empty pair of marks); « clear formatting » keeps a title's `#` and a quote's `>`; the picture, note-link and file buttons still insert at the editor's cursor while the pane has the focus; in the graph's panel, naming one series' colour also writes the colours of the series before it, and below 600 dp the panel is a bottom sheet; in a table, the focus goes back to the first cell of a selection after a paste, a fill or a clear, and a paste of plain text with no tab goes into the cell's text.
 - **« Ouverture d'une note »** applies at the next launch only, and the two arrows still switch the open window. A database that already existed keeps its stored value, so a device that had the app opens in Avancé until the setting is changed.
 - **A link's address** must be a web one: mailto:, ftp:// and any other scheme are refused by the link field, and one with no scheme gets https://.
-- **The lock on Android** hides the notes in the app, but the Recents screen still shows a picture of the note that was open (the window is not marked secure, which would also forbid screenshots).
 - **A cell on its own** has « Couleur » first in its menu, before « Ligne » and « Colonne »; a cell inside a selection keeps the selection's « Couleur » alone.
 - **A read-only field** (and any field of a note of a newer version) has no « Réglages du champ » entry.
 - **A picture's sizes** Petit, Moyen and Grand are a third, two thirds and the full width of the pane (`w=33%`, `w=66%`, no `w`).

@@ -74,6 +74,10 @@ bar's buttons) are `NoteeIconButton` / `NoteeIconButtonBox`
 | Timing | Shows after the pointer rests 500 ms, fades in over 100 ms; goes at once on a press or when the pointer leaves | Never in the way of a click |
 | Place | Under its button with a 6 dp gap, above it when there is no room under it; centred on it, shifted to stay 6 dp inside the window; no caret | It never touches nor covers its button or the pointer |
 
+The crop mode's bar under a picture (Annuler, Réinitialiser, Valider) is a card of this family: `menuBg`,
+the hairline, 10 dp corners and the 4 dp inset, a tooltip's 4 dp shadow, its words a menu's, lit as
+a menu's entry; Valider is filled with the accent. It keeps its words' width under a narrow picture.
+
 `NoteeIconButtonLookTest` checks the button's size, its rounded hover band, and that the tooltip
 keeps clear of its button and inside the window at the right edge.
 
