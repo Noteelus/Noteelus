@@ -153,6 +153,10 @@ fun App(
         // The theme follows Réglages; until the settings are read, the app as it was
         val appearance by remember(userPreferencesRepository) { userPreferencesRepository.userPreferencesFlow }
             .collectAsState(initial = UserPreferencesEntity())
+        // Above the lock and the language: made again under either, the screens would come back
+        // with new ViewModels (a new empty note, Réglages closed) while the old ones, never
+        // cleared, kept working on the note
+        val navController = rememberNavController()
         AppLanguageEnvironment(appearance.language) {
         NoteeTheme(
             themeMode = appearance.themeMode,
@@ -170,9 +174,6 @@ fun App(
 
             // The window's Drive warning, outside this screen on the Mac, asks the same queue
             val driveConflictQueue = currentKoinScope().getOrNull<DriveConflictQueue>() ?: remember { DriveConflictQueue() }
-            // Above the lock: made again under it, the screens would come back with new ViewModels
-            // while the old ones, never cleared, kept working on the note
-            val navController = rememberNavController()
             // Locked, the window shows the lock screen alone: the screens, the dialogs and the
             // conflicts, which hold the notes' text, are not composed at all
             if (appLock != null && lockState.isLocked) {
