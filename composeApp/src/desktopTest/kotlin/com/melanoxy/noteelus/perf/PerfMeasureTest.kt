@@ -94,4 +94,12 @@ class PerfMeasureTest {
         assertTrue(Watchdog.isIdle(emptyArray()))
         assertEquals(false, Watchdog.isIdle(arrayOf(frame("org.jetbrains.skia.paragraph.Paragraph", "_nLayout"))))
     }
+
+    @Test
+    fun theArgumentsOfAPerfRun() {
+        assertEquals(null to null, perfRunArguments(emptyList()))
+        assertEquals(java.io.File("r.md") to null, perfRunArguments(listOf("r.md")))
+        assertEquals(java.io.File("r.md") to setOf("explorer", "layouts"), perfRunArguments(listOf("r.md", "--only", "explorer, layouts")))
+        assertEquals(java.io.File("r.md") to setOf("explorer"), perfRunArguments(listOf("--only", "explorer", "r.md")))
+    }
 }

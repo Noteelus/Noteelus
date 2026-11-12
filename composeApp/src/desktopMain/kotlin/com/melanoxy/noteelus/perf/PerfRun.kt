@@ -21,7 +21,7 @@ import java.nio.file.Files
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
-// Noteelus --perf-run [report-file]: the real window, on the demo notes of a data folder of its own,
+// Noteelus --perf-run [report-file] [--only group,group]: the real window, on the demo notes of a data folder of its own,
 // played through a scripted session of about two minutes by events posted to the window's own
 // queue (the owner's pointer never moves), then a report of the frames it really drew. The real
 // notes are never opened, Drive is off, the keys and the lock stay in memory
@@ -37,7 +37,7 @@ fun preparePerfRunFolder(): File {
     return folder
 }
 
-class PerfRun private constructor(val folder: File, private val report: File) {
+class PerfRun private constructor(val folder: File, private val report: File, val only: Set<String>?) {
 
     val log = PerfLog()
     // The JVM's start, for the time to the first frame
@@ -106,9 +106,21 @@ class PerfRun private constructor(val folder: File, private val report: File) {
     }
 
     companion object {
-        fun start(reportFile: File?): PerfRun {
+        // The arguments after --perf-run: the report's file, and --only with the groups of steps to
+        // play (explorer, settings, menus, notes, layouts, typing, scroll, pointer, drag, resize,
+        // lock, idle), so that a check of one fix takes seconds. The start is always measured
+        fun start(args: List<String>): PerfRun {
+            val (reportFile, only) = perfRunArguments(args)
             val report = (reportFile ?: File(System.getProperty("java.io.tmpdir"), "noteelus-perf-run.md")).absoluteFile
-            return PerfRun(preparePerfRunFolder(), report).also { it.start() }
+            return PerfRun(preparePerfRunFolder(), report, only).also { it.start() }
         }
     }
+}
+
+// The report's file and the groups asked for with --only, null for all of them
+fun perfRunArguments(args: List<String>): Pair<File?, Set<String>?> {
+    val onlyAt = args.indexOf("--only")
+    val only = if (onlyAt < 0) null else args.getOrNull(onlyAt + 1)?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+    val report = args.filterIndexed { index, arg -> !arg.startsWith("--") && (onlyAt < 0 || index != onlyAt + 1) }.firstOrNull()?.let(::File)
+    return report to only
 }

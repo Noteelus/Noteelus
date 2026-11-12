@@ -42,7 +42,7 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
 
     private val windows = mutableListOf<StepWindow>()
     private val failures = linkedMapOf<String, String>()
-    private val only = System.getProperty("noteelus.perf.steps")?.split(",")?.map { it.trim() }?.toSet()
+    private val only = run.only ?: System.getProperty("noteelus.perf.steps")?.split(",")?.map { it.trim() }?.toSet()
     private lateinit var watchdog: Watchdog
 
     class StepWindow(val name: String, val start: Long, val end: Long)

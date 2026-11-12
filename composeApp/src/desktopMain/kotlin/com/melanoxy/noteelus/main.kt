@@ -82,7 +82,7 @@ fun main(args: Array<String>) {
     }
     // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
     // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
-    val perfRun = if (args.firstOrNull() == PERF_RUN_ARGUMENT) PerfRun.start(args.getOrNull(1)?.let(::File)) else null
+    val perfRun = if (args.firstOrNull() == PERF_RUN_ARGUMENT) PerfRun.start(args.drop(1)) else null
     // Held while the window runs, so that a --demo run can tell the app is open
     if (perfRun == null) holdTheDataFolder()
 
