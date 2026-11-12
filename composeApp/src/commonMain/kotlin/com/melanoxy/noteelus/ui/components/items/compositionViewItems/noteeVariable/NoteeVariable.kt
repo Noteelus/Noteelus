@@ -92,6 +92,7 @@ fun NoteeVariable(
                         typed = typed,
                         onTypedChange = { typed = it },
                         isCompact = false,
+                        rowModifier = Modifier.weight(1f),
                     )
 
                 }
@@ -122,33 +123,24 @@ private fun NoteeVariableInput(
     typed: String?,
     onTypedChange: (String?) -> Unit,
     isCompact: Boolean,
+    // Where the row gives the input its width: the rest of the row beside the name, or all of it
+    rowModifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     when (uiState.inputType) {
         "bool" -> {
-            if (isCompact) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NoteeInlineText(
-                        text = uiState.label,
-                        style = NoteeStyle().copy(
-                            fontWeight = FontWeight.Normal,
-                            fontStyle = FontStyle.Italic,
-                        ),
-                        modifier = Modifier.weight(1f, fill = false).padding(start = BigPadding, end = BigPadding)
-                    )
-
-                    NoteeVariableSwitch(uiState = uiState)
-                }
-            } else {
+            // The same air round it as a text field has, so the gaps between fields are even. The
+            // description wraps and the Oui | Non control keeps its width, so it is never cut
+            Row(
+                modifier = rowModifier.padding(vertical = BigPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 NoteeInlineText(
                     text = uiState.label,
                     style = NoteeStyle().copy(
                         fontWeight = FontWeight.Normal,
                         fontStyle = FontStyle.Italic,
                     ),
-                    modifier = Modifier.padding(start = BigPadding, end = BigPadding)
+                    modifier = Modifier.weight(1f, fill = false).padding(start = BigPadding, end = BigPadding)
                 )
 
                 NoteeVariableSwitch(uiState = uiState)
