@@ -16,6 +16,9 @@ import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.toolbar_table
 
 // A caret before and after a picture (docs/design/pane-pictures.md): a click in the gap above or
 // under it, or the arrows from the paragraph next to it, open a line of its own there, written with
@@ -152,5 +155,37 @@ class PictureCaretTest {
         app.waitUntil("the line went") { scene.renderFrame(); app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value == null }
         app.settle()
         assertEquals(note, app.editorText)
+    }
+
+    // ---- ANOTHER ELEMENT ----
+
+    // A table from the toolbar, with the caret on the line under the picture, goes right under it
+    @Test
+    fun aTableFromTheToolbarOnTheLineUnderAPictureGoesRightUnderIt() = runBlocking {
+        openNote(note)
+        scene.clickAt(400f, boundsOfText("Après").top - 4f)
+        app.waitUntil("the new line has the toolbar") { scene.renderFrame(); session.paneFocus != null && app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value != null }
+        clickTable()
+        app.waitUntil("the table is written") { "|" in app.editorText }
+        assertTrue(app.editorText.startsWith("Avant\n\n![a](q.png){w=30%}\n\n|"), app.editorText)
+        assertTrue(app.editorText.endsWith("|\n\nAprès"), app.editorText)
+        undo(note)
+    }
+
+    @Test
+    fun aTableFromTheToolbarOnTheLineOverAPictureGoesRightOverIt() = runBlocking {
+        openNote(note)
+        scene.clickAt(400f, boundsOfText("Avant").bottom + 4f)
+        app.waitUntil("the new line has the toolbar") { scene.renderFrame(); session.paneFocus != null && app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value != null }
+        clickTable()
+        app.waitUntil("the table is written") { "|" in app.editorText }
+        assertTrue(app.editorText.startsWith("Avant\n\n|"), app.editorText)
+        assertTrue(app.editorText.endsWith("|\n\n![a](q.png){w=30%}\n\nAprès"), app.editorText)
+        undo(note)
+    }
+
+    private suspend fun clickTable() {
+        val table = app.editorViewModel.editorUiState.toolbarItemList.value.first { it.labelResourceId == Res.string.toolbar_table }
+        app.ui { table.action!!() }
     }
 }

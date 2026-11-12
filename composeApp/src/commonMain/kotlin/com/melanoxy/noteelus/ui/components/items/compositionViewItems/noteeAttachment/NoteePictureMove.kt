@@ -185,7 +185,7 @@ private fun NoteePictureControls.dragTo(from: Int, at: Offset, outMargin: Float)
     reorderTarget = target
     val count = uiState?.files?.size ?: return
     arrangement = if (target == null || target == from) null
-    else NoteeMosaicArrangement(order = (0 until count).toMutableList().apply { add(target, removeAt(from)) })
+    else NoteeMosaicArrangement(order = (0 until count).toMutableList().apply { add(target, removeAt(from)) }, files = uiState?.files.orEmpty())
 }
 
 // The place of the mosaic at rest under a point of the pictures' box, or the nearest one: the

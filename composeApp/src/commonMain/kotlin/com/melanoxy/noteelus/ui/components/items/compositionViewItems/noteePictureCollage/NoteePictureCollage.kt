@@ -39,8 +39,9 @@ internal val MosaicNarrowWidth = 480.dp
 private const val UNKNOWN_RATIO = 4 / 3f
 
 // How a mosaic shows while one of its pictures is dragged: the pictures in the order they would
-// take, each file's index at its place, and the others sliding to their new place
-internal class NoteeMosaicArrangement(val order: List<Int>)
+// take, each file's index at its place, and the others sliding to their new place. files are the
+// pictures it was made for: once the note holds the new order, it no longer applies
+internal class NoteeMosaicArrangement(val order: List<Int>, val files: List<NoteeAttachedFile>)
 
 // The pictures of a gallery: one picture alone, or a mosaic of all of them (docs/design/pane-
 // pictures.md), each picture turned and cropped as its look says and filling its tile from the middle

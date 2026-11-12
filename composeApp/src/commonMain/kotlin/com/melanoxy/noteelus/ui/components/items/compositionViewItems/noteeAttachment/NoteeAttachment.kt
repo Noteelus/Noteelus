@@ -77,7 +77,8 @@ fun NoteeAttachment(
                                 modifier = Modifier.fillMaxWidth(),
                                 pictures = pictures,
                                 onPhotoClicked = {},
-                                arrangement = controls?.arrangement,
+                                // Only on the pictures it was made for: the note read again holds the new order
+                                arrangement = controls?.arrangement?.takeIf { it.files == uiState.files },
                                 onSlots = controls?.let { { slots -> it.slots = slots } },
                                 framed = framedIndex,
                                 framedLook = framed?.let { file -> controls.frameDraft?.let { file.look.copy(crop = it) } },

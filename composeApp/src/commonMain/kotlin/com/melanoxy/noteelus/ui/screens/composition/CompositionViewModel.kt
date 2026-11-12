@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
 import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
 import com.melanoxy.noteelus.notee.noteeBlockInsertBeforeEdit
@@ -1642,7 +1643,20 @@ class CompositionViewModel(
                 ?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
         }
         val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
-        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, place)
+        val opened = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, place)
+        // A block of the toolbar, before the first key, goes next to the picture too
+        val toolbar = opened.toolbar?.let { toolbar ->
+            NoteeShownToolbar(
+                bufferId = toolbar.bufferId,
+                format = toolbar.format,
+                insertAfter = { expected, function ->
+                    if (expected != null) toolbar.insertAfter(expected, function)
+                    else insertNextToPicture(end.bufferId, range, anchor, after, function)
+                },
+                onFocus = toolbar.onFocus,
+            )
+        }
+        val editing = opened.copy(toolbar = toolbar)
         placedParagraph.value = PlacedParagraph(
             anchorKey = anchorKey,
             after = after,
@@ -1657,6 +1671,25 @@ class CompositionViewModel(
             ),
         )
         return true
+    }
+
+    // What a toolbar function writes on an empty line, as a block of its own right after or right
+    // before the part at range, in one step of Annuler, the editor selecting what the toolbar would.
+    // Nothing when the note no longer holds that part there
+    private fun insertNextToPicture(bufferId: Long, range: IntRange, anchor: String, after: Boolean, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || !text.startsWith(anchor, range.first)) return
+        if (after) {
+            noteEditorSession.writePaneInsert(PanePlace(bufferId, text, range), write)
+            return
+        }
+        val (block, selection) = paneBlockOf(text, range, write) ?: return
+        val (edit, start) = noteeBlockInsertBeforeEdit(text, range, block) ?: return
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value
+            else TextFieldValue(text.withNoteeEdits(listOf(edit)), TextRange(start + selection.start, start + selection.end))
+        }
     }
 
     // ---- TITLES, ITEMS, QUOTES, CALLOUTS, SECTION TITLES AND CODE (lot 6f) ----
