@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import android.graphics.Picture
+import android.os.Build
 import android.graphics.pdf.PdfDocument
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -41,7 +42,9 @@ internal actual fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder =
 // A note whose drawing was not recorded, or that the platform could not write, is written of pictures
 internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray? {
     val picture = recorded as? Picture ?: return null
-    if (picture.requiresHardwareAcceleration()) return null
+    // A picture of the GPU's memory would throw on the PDF's canvas. Android 8 cannot say: there,
+    // the exception it throws gives the PDF of pictures
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && picture.requiresHardwareAcceleration()) return null
     // The picture is in pixels, the bands in dp
     val perDp = content.size.width.toFloat() / raster.width
     val scale = PDF_SCALE / perDp
