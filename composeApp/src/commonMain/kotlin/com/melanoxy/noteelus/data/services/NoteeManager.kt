@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
 
 interface NoteeManager {
 
@@ -29,9 +34,33 @@ interface NoteeManager {
     fun driveSectionShown()
     fun toggleIsCompositionScreenMaximized()
     fun toggleIsSecondScreenToFold()
+    // The two flags below follow the mode: Minimal, and Rendu (the pane alone, « full screen »)
     val isOnMinimalistVersionStateFlow: StateFlow<Boolean>
     val isCompositionScreenMaximizedStateFlow: StateFlow<Boolean>
     val isSecondScreenToFoldStateFlow: StateFlow<Boolean>
+
+    // ---- THE DESKTOP LAYOUT, KEPT FROM ONE LAUNCH TO THE NEXT ----
+    val layoutModeStateFlow: StateFlow<LayoutMode>
+    fun setLayoutMode(mode: LayoutMode)
+    // Avancé's explorer panel, open or not, and the editor's share of the split
+    val isExplorerOpenStateFlow: StateFlow<Boolean>
+    fun setExplorerOpen(open: Boolean)
+    val splitPositionStateFlow: StateFlow<Float>
+    fun setSplitPosition(position: Float)
+    // The window of each mode, as the user left it
+    val windowBoundsStateFlow: StateFlow<Map<LayoutMode, WindowBounds>>
+    fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds)
+    // The layout the preferences kept, once: until then nothing is written, so that the defaults
+    // never take the place of what was kept. A second call does nothing
+    val isLayoutRestored: Boolean
+    fun restoreLayout(mode: LayoutMode, layout: DesktopLayout)
+    val desktopLayout: DesktopLayout
+        get() = DesktopLayout(
+            splitPosition = splitPositionStateFlow.value,
+            isExplorerOpen = isExplorerOpenStateFlow.value,
+            isPaneFolded = isSecondScreenToFoldStateFlow.value,
+            windows = windowBoundsStateFlow.value,
+        )
     fun setSnackbarHostState(snackBarHostState: SnackbarHostState)
     fun setUserPreferences(userPreferencesEntity: UserPreferencesEntity)
     suspend fun updateDevicePreferences(userPreferencesEntity: UserPreferencesEntity)
@@ -118,25 +147,68 @@ class NoteeManagerImpl : NoteeManager {
 
     // ---- TWO PANE LAYOUT ----
 
+    // Minimal and back; from Rendu the arrows of the tab bar are not there
     override fun toggleIsOnMinimalistVersion() {
-        isOnMinimalistVersionMutableStateFlow.value = !isOnMinimalistVersionStateFlow.value
+        setLayoutMode(if (layoutModeStateFlow.value == LayoutMode.Minimal) LayoutMode.Advanced else LayoutMode.Minimal)
     }
     override fun setIsOnMinimalistVersion(minimalist: Boolean) {
-        isOnMinimalistVersionMutableStateFlow.value = minimalist
+        if (minimalist) setLayoutMode(LayoutMode.Minimal)
+        else if (layoutModeStateFlow.value == LayoutMode.Minimal) setLayoutMode(LayoutMode.Advanced)
     }
+    // The pane alone and back to Avancé, by its traffic light, Esc or Back
     override fun toggleIsCompositionScreenMaximized() {
-        isCompositionScreenMaximizedMutableStateFlow.value = !isCompositionScreenMaximizedStateFlow.value
+        setLayoutMode(if (layoutModeStateFlow.value == LayoutMode.Rendered) LayoutMode.Advanced else LayoutMode.Rendered)
     }
 
     override fun toggleIsSecondScreenToFold() {
         isSecondScreenToFoldMutableStateFlow.value = !isSecondScreenToFoldStateFlow.value
     }
 
-
     override val isOnMinimalistVersionStateFlow = isOnMinimalistVersionMutableStateFlow.asStateFlow()
     override val isCompositionScreenMaximizedStateFlow = isCompositionScreenMaximizedMutableStateFlow.asStateFlow()
     override val isSecondScreenToFoldStateFlow = isSecondScreenToFoldMutableStateFlow.asStateFlow()
 
+    // Avancé until the kept layout is restored, which only the desktop does: a phone shows one view
+    // at a time and never takes the pane alone
+    private val layoutModeMutableStateFlow = MutableStateFlow(LayoutMode.Advanced)
+    override val layoutModeStateFlow = layoutModeMutableStateFlow.asStateFlow()
+
+    override fun setLayoutMode(mode: LayoutMode) {
+        layoutModeMutableStateFlow.value = mode
+        isOnMinimalistVersionMutableStateFlow.value = mode == LayoutMode.Minimal
+        isCompositionScreenMaximizedMutableStateFlow.value = mode == LayoutMode.Rendered
+    }
+
+    private val isExplorerOpenMutableStateFlow = MutableStateFlow(false)
+    override val isExplorerOpenStateFlow = isExplorerOpenMutableStateFlow.asStateFlow()
+    override fun setExplorerOpen(open: Boolean) {
+        isExplorerOpenMutableStateFlow.value = open
+    }
+
+    private val splitPositionMutableStateFlow = MutableStateFlow(DEFAULT_SPLIT_POSITION)
+    override val splitPositionStateFlow = splitPositionMutableStateFlow.asStateFlow()
+    override fun setSplitPosition(position: Float) {
+        if (!position.isNaN()) splitPositionMutableStateFlow.value = position.coerceIn(DesktopLayout.SPLIT_RANGE)
+    }
+
+    private val windowBoundsMutableStateFlow = MutableStateFlow<Map<LayoutMode, WindowBounds>>(emptyMap())
+    override val windowBoundsStateFlow = windowBoundsMutableStateFlow.asStateFlow()
+    override fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds) {
+        windowBoundsMutableStateFlow.update { it + (mode to bounds) }
+    }
+
+    override var isLayoutRestored = false
+        private set
+
+    override fun restoreLayout(mode: LayoutMode, layout: DesktopLayout) {
+        if (isLayoutRestored) return
+        isLayoutRestored = true
+        setLayoutMode(mode)
+        isExplorerOpenMutableStateFlow.value = layout.isExplorerOpen
+        isSecondScreenToFoldMutableStateFlow.value = layout.isPaneFolded
+        setSplitPosition(layout.splitPosition)
+        windowBoundsMutableStateFlow.value = layout.windows
+    }
 
 
 }

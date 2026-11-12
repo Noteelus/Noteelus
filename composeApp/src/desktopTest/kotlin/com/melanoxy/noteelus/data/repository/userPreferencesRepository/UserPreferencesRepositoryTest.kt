@@ -13,6 +13,11 @@ import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptDesktopLayout
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptLayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -49,9 +54,53 @@ class UserPreferencesRepositoryTest {
         assertEquals(true, preferences.reopenLastNoteAtLaunch) // the owner said yes
         assertEquals(null, preferences.lastOpenNoteId)
         assertEquals(true, preferences.isEditorShowLineNumber)
-        assertEquals(true, preferences.isEditorStartInMinimalistMode) // a note opens compact
+        assertEquals(LayoutMode.Rendered, preferences.keptLayoutMode) // the desktop opens on the pane alone
+        assertEquals(DesktopLayout(), preferences.keptDesktopLayout)
         assertEquals(false, preferences.noteeIsAlwaysOnTop)
         assertEquals(1.0f, preferences.textScale)
+    }
+
+    // The mode in the column of the old setting, whose 0 and 1 were Avancé and Minimal; the split,
+    // the panels and the windows in a column no version wrote. Neither needs a new schema
+    @Test
+    fun theLayoutIsWrittenAndReadBackInTheColumnsTheSchemaHad() = runTest {
+        val layout = DesktopLayout(
+            splitPosition = 0.62f,
+            isExplorerOpen = true,
+            isPaneFolded = true,
+            windows = mapOf(
+                LayoutMode.Minimal to WindowBounds(30, 40, 500, 700),
+                LayoutMode.Advanced to WindowBounds(-1800, 20, 1400, 900),
+            ),
+        )
+        repository.setLayout(LayoutMode.Minimal, layout)
+
+        assertEquals(LayoutMode.Minimal, preferences().keptLayoutMode)
+        assertEquals(layout, preferences().keptDesktopLayout)
+        assertEquals(1, rawColumn("isEditorStartInMinimalistMode")?.toInt())
+        assertEquals(layout.encode(), rawColumn("uniqueId"))
+
+        repository.setLayout(LayoutMode.Advanced, layout)
+        assertEquals(0, rawColumn("isEditorStartInMinimalistMode")?.toInt())
+        assertEquals(1, rowCount())
+    }
+
+    // A line written by hand, cut or from a later version: what can be read is, the rest is the default
+    @Test
+    fun anUnreadableLayoutFallsBackToTheDefaults() {
+        assertEquals(DesktopLayout(), DesktopLayout.decode(null))
+        assertEquals(DesktopLayout(), DesktopLayout.decode("nonsense;;=;split=abc;window0=1,2"))
+        assertEquals(DesktopLayout(isExplorerOpen = true), DesktopLayout.decode("explorer=1;split=9999;future=7"))
+        assertEquals(LayoutMode.Rendered, LayoutMode.ofStored(42))
+    }
+
+    private suspend fun rawColumn(name: String): String? {
+        return database.useReaderConnection { connection ->
+            connection.usePrepared("SELECT $name FROM userPreferences ORDER BY id LIMIT 1") {
+                it.step()
+                if (it.isNull(0)) null else it.getText(0)
+            }
+        }
     }
 
     @Test
@@ -60,7 +109,6 @@ class UserPreferencesRepositoryTest {
         repository.setReopenLastNoteAtLaunch(false)
         repository.setLastOpenNoteId(42)
         repository.setEditorShowLineNumber(false)
-        repository.setEditorStartInMinimalistMode(false)
         repository.setAlwaysOnTop(true)
         repository.setTextScale(1.25f)
 
@@ -69,7 +117,6 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, preferences.reopenLastNoteAtLaunch)
         assertEquals(42L, preferences.lastOpenNoteId)
         assertEquals(false, preferences.isEditorShowLineNumber)
-        assertEquals(false, preferences.isEditorStartInMinimalistMode)
         assertEquals(true, preferences.noteeIsAlwaysOnTop)
         assertEquals(1.25f, preferences.textScale)
 

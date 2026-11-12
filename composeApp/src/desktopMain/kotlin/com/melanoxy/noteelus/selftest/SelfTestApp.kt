@@ -80,10 +80,14 @@ internal class SelfTestApp(val folder: File, val dataFolder: File, private val c
             single<FilePicker> { filePicker }
         })
         noteeManager = koin.get()
-        // The checks draw the whole window, explorer and pane: Avancé, since a note opens in Minimal
+        // The checks draw the whole window, explorer and pane: Avancé, since a new installation
+        // opens on the rendered pane alone
         kotlinx.coroutines.runBlocking {
             koin.get<com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository>()
-                .setEditorStartInMinimalistMode(false)
+                .setLayout(
+                    com.melanoxy.noteelus.data.local.domain.model.LayoutMode.Advanced,
+                    com.melanoxy.noteelus.data.local.domain.model.DesktopLayout(),
+                )
         }
         screens.launch {
             noteeManager.eventFlow.collect { event ->

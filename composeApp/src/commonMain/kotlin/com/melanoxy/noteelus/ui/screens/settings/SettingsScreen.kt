@@ -191,9 +191,6 @@ import noteelus.composeapp.generated.resources.settings_shortcut_redo
 import noteelus.composeapp.generated.resources.settings_shortcut_replace
 import noteelus.composeapp.generated.resources.settings_shortcut_underline
 import noteelus.composeapp.generated.resources.settings_shortcut_undo
-import noteelus.composeapp.generated.resources.settings_note_opening
-import noteelus.composeapp.generated.resources.settings_note_opening_advanced
-import noteelus.composeapp.generated.resources.settings_note_opening_minimal
 import noteelus.composeapp.generated.resources.settings_text_size
 import noteelus.composeapp.generated.resources.settings_theme
 import noteelus.composeapp.generated.resources.settings_theme_dark
@@ -331,21 +328,7 @@ fun SettingsScreen(
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setReopenLastNoteAtLaunch(checked) } },
                         )
                     },
-                    // The phone has one layout only
-                    if (!platformIsDesktop()) null else {
-                        {
-                            SettingsRow(label = stringResource(Res.string.settings_note_opening), below = {
-                                SettingsSegmented(
-                                    options = listOf(
-                                        stringResource(Res.string.settings_note_opening_minimal),
-                                        stringResource(Res.string.settings_note_opening_advanced),
-                                    ),
-                                    selectedIndex = if (preferences.isEditorStartInMinimalistMode) 0 else 1,
-                                    onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setEditorStartInMinimalistMode(index == 0) } },
-                                )
-                            })
-                        }
-                    },
+                    // How the desktop opens is not chosen here: it opens in the layout it was left in
                     {
                         // The app's language, at once
                         SettingsRow(label = stringResource(Res.string.settings_language), below = {
