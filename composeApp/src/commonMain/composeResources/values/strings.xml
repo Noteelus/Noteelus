@@ -413,6 +413,17 @@
     <string name="lock_settings_lock_now">Lock now</string>
     <string name="lock_settings_remove">Remove the lock…</string>
     <string name="lock_settings_at_launch">Lock at launch</string>
+    <string name="lock_system_switch_touch_id">Unlock with Touch ID</string>
+    <string name="lock_system_switch_mac_password">Unlock with the Mac's password</string>
+    <string name="lock_system_switch_phone">Unlock with fingerprint or phone code</string>
+    <string name="lock_system_switch_text">Asked when the lock screen shows. The app's password still works.</string>
+    <string name="lock_system_not_verified">Not verified: it stays off.</string>
+    <string name="lock_system_use_touch_id">Use Touch ID</string>
+    <string name="lock_system_use_mac_password">Use the Mac's password</string>
+    <string name="lock_system_use_phone">Use fingerprint</string>
+    <string name="lock_system_reason_mac">unlock your notes</string>
+    <string name="lock_system_reason_phone">Unlock Noteelus</string>
+    <string name="lock_system_or">or</string>
     <string name="lock_settings_away">Lock after being away</string>
     <string name="lock_settings_away_never">Never</string>
     <string name="lock_settings_away_minutes">%1$s min</string>
