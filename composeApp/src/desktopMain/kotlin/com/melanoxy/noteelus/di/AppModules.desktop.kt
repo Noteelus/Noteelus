@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.install.DesktopPhoneInstaller
+import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.DesktopBackupFolder
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
@@ -45,6 +47,7 @@ actual fun platformModule() = module {
     single<NoteeKeyStore> { appKeyStore() }
     single<BackupFolder> { DesktopBackupFolder() }
     single<FileOpener> { DesktopFileOpener() }
+    single<PhoneInstaller> { DesktopPhoneInstaller() }
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> { JavaFxVideoPlayer() }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
