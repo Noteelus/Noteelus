@@ -49,6 +49,14 @@ import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
 import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
+import com.melanoxy.noteelus.ui.components.fileTree.canTakeAll
+import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsCountOf
+import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
+import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_rows
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_rows_notes
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_rows_holding
+import noteelus.composeapp.generated.resources.snackbar_explorer_move_refused
 import com.melanoxy.noteelus.ui.components.fileTree.keysFromTheRoot
 import com.melanoxy.noteelus.ui.components.fileTree.noteElement
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
@@ -288,6 +296,14 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val explorerClipboardMutableStateFlow = MutableStateFlow<ExplorerClipboard?>(null)
     val explorerClipboardStateFlow = explorerClipboardMutableStateFlow.asStateFlow()
 
+    // The rows selected together, by their keys: empty, the explorer acts on the highlighted row
+    private val explorerSelectionMutableStateFlow = MutableStateFlow<Set<String>>(emptySet())
+    val explorerSelectionStateFlow = explorerSelectionMutableStateFlow.asStateFlow()
+
+    // A phone's selection mode, entered from a row's menu
+    private val explorerPickingMutableStateFlow = MutableStateFlow(false)
+    val explorerPickingStateFlow = explorerPickingMutableStateFlow.asStateFlow()
+
     // Every container, folder and note, each level in the order of the sort
     private val explorerTreeStateFlow = noteRepository.getNotesTreeFlow().stateIn(
         scope = viewModelScope,
@@ -399,6 +415,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             explorerTreeStateFlow = explorerTreeStateFlow,
             favouritesOnlyStateFlow = favouritesOnlyStateFlow,
             explorerClipboardStateFlow = explorerClipboardStateFlow,
+            explorerSelectionStateFlow = explorerSelectionStateFlow,
+            explorerPickingStateFlow = explorerPickingStateFlow,
             isSettingsOpenStateFlow = isSettingsOpenStateFlow,
             onCloseSettings = ::closeSettings,
             noteToRevealStateFlow = noteToRevealMutableStateFlow,
@@ -421,6 +439,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.OnToggleDrawerButtonClicked -> {
 
                 explorerElementSelectedMutableStateFlow.value = null
+                explorerSelectionMutableStateFlow.value = emptySet()
+                explorerPickingMutableStateFlow.value = false
                 emitExplorerEvent(ExplorerEvent.UnselectNode)
 
                 viewModelScope.launch {
@@ -558,32 +578,22 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.CopyExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = false)
             ActionBarAction.CutExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = true)
             ActionBarAction.PasteExplorerSelectedItem -> pasteExplorerItem()
-            is ActionBarAction.DropExplorerItem -> dropExplorerItem(actionBarAction.dragged, actionBarAction.drop)
             ActionBarAction.MoveExplorerSelectedItemUp -> moveSelectedExplorerItem(MoveDirection.Up)
             ActionBarAction.MoveExplorerSelectedItemDown -> moveSelectedExplorerItem(MoveDirection.Down)
+            is ActionBarAction.DropExplorerItems -> dropExplorerRows(actionBarAction.rows, actionBarAction.drop)
+            is ActionBarAction.SetExplorerSelection -> explorerSelectionMutableStateFlow.value = actionBarAction.keys
+            is ActionBarAction.SetExplorerPicking -> {
+                explorerPickingMutableStateFlow.value = actionBarAction.isOn
+                if (!actionBarAction.isOn) explorerSelectionMutableStateFlow.value = emptySet()
+            }
+            is ActionBarAction.SetFavouriteExplorerSelection -> viewModelScope.launch {
+                val notes = explorerTargets().filterIsInstance<NoteElement>()
+                notes.forEach { noteRepository.setFavorite(it.id, actionBarAction.isFavorite) }
+            }
+            is ActionBarAction.MoveExplorerSelectionInto -> moveExplorerSelectionInto(actionBarAction.target)
             ActionBarAction.DeleteExplorerSelectedItem -> {
-
-                when (val explorerElement = explorerElementSelectedStateFlow.value) {
-                    is ContainerElement -> confirmContainerDeletion(explorerElement)
-
-                    is FolderElement -> confirmExplorerElementDeletion(
-                        explorerElement = explorerElement,
-                        dialogTitleResourceId = Res.string.dialog_box_title_delete_folder,
-                        dialogTextResourceId = Res.string.dialog_box_text_delete_folder,
-                        delete = { noteRepository.deleteFolder(explorerElement.id) }
-                    )
-
-                    is NoteElement -> confirmExplorerElementDeletion(
-                        explorerElement = explorerElement,
-                        dialogTitleResourceId = Res.string.dialog_box_title_delete_note,
-                        dialogTextResourceId = Res.string.dialog_box_text_delete_note,
-                        delete = { noteRepository.deleteNote(explorerElement.id) }
-                    )
-
-                    null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
-
-                }
-
+                if (explorerSelectionMutableStateFlow.value.isNotEmpty()) return confirmRowsDeletion()
+                confirmDeletionOf(explorerElementSelectedStateFlow.value)
             }
 
             ActionBarAction.EditExplorerSelectedItem -> {
@@ -903,8 +913,25 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         }
     }
 
-    // Copier and Couper. A new one takes the place of the one before, so a cut row stops fading
+    // The rows the explorer's actions act on, in the order of the tree: the selection when there is
+    // one, else the highlighted row
+    private suspend fun explorerTargets(): List<ExplorerElement> {
+        val keys = explorerSelectionMutableStateFlow.value
+        if (keys.isEmpty()) return listOfNotNull(explorerElementSelectedStateFlow.value)
+        return selectedRowsOf(noteRepository.getNotesTreeFlow().first(), keys)
+    }
+
+    // Copier and Couper. A new one takes the place of the one before, so a cut row stops fading.
+    // Several rows selected are remembered together
     private fun rememberSelectedExplorerItem(isCut: Boolean) {
+        if (explorerSelectionMutableStateFlow.value.isNotEmpty()) {
+            viewModelScope.launch {
+                val rows = explorerTargets()
+                if (rows.isEmpty()) return@launch showSnackbar(Res.string.snackbar_no_item_selected_in_explorer)
+                explorerClipboardMutableStateFlow.value = ExplorerClipboard(rows, isCut)
+            }
+            return
+        }
         val selected = explorerElementSelectedStateFlow.value
         if (selected == null) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
@@ -916,21 +943,29 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     // Coller: a note goes into the selected folder or container, or the place of the selected note.
     // A folder goes to the level of the selected row: that container, the row's container, or the
     // root. A container is copied beside the others. A copy can be pasted again; a cut is pasted
-    // once, as is something deleted since
+    // once, as is something deleted since. Several rows remembered are pasted one after the other,
+    // in their order; a note with no row to go to refuses them all
     private fun pasteExplorerItem() {
         val clipboard = explorerClipboardMutableStateFlow.value
         if (clipboard == null) return showSnackbar(Res.string.snackbar_paste_nothing_copied)
-        val copied = clipboard.element
         val target = explorerElementSelectedStateFlow.value
-        if (copied is NoteElement && target == null) {
+        if (target == null && clipboard.elements.any { it is NoteElement }) {
             return showSnackbar(Res.string.snackbar_no_item_selected_in_explorer)
         }
         viewModelScope.launch {
             val copySuffix = getString(Res.string.explorer_copy_suffix)
-            val outcome = when (copied) {
-                is ContainerElement -> noteRepository.pasteContainer(copied.id, clipboard.isCut, copySuffix)
-                is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix, containerId = target?.folderLevel)
-                is NoteElement -> noteRepository.pasteNote(copied.id, (target ?: return@launch).notePlace, clipboard.isCut, copySuffix)
+            val outcomes = clipboard.elements.map { copied ->
+                when (copied) {
+                    is ContainerElement -> noteRepository.pasteContainer(copied.id, clipboard.isCut, copySuffix)
+                    is FolderElement -> noteRepository.pasteFolder(copied.id, clipboard.isCut, copySuffix, containerId = target?.folderLevel)
+                    is NoteElement -> noteRepository.pasteNote(copied.id, target!!.notePlace, clipboard.isCut, copySuffix)
+                }
+            }
+            val outcome = when {
+                PasteOutcome.TargetGone in outcomes -> PasteOutcome.TargetGone
+                PasteOutcome.SourceGone in outcomes -> PasteOutcome.SourceGone
+                outcomes.all { it == PasteOutcome.AlreadyThere } -> PasteOutcome.AlreadyThere
+                else -> PasteOutcome.Pasted
             }
             val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone)
             // Unless Copier or Couper changed it in the meantime
@@ -945,45 +980,116 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     }
 
     // A drag of the explorer is Couper and Coller in one go, through the same calls: onto a folder
-    // or a container it lands last there, between two rows beside the neighbour the line showed.
-    // The row is then highlighted where it landed, once the tree shows it there
-    private fun dropExplorerItem(dragged: ExplorerElement, drop: ExplorerDrop) {
-        val beside = (drop as? ExplorerDrop.Beside)?.let { ExplorerNeighbour(it.neighbour.id, it.isAfter) }
+    // or a container the rows land last there, between two rows beside the neighbour the line
+    // showed, in their order. The first is then highlighted where it landed, once the tree shows it
+    private fun dropExplorerRows(rows: List<ExplorerElement>, drop: ExplorerDrop) {
+        viewModelScope.launch {
+            val outcome = moveExplorerRows(noteRepository, rows, drop, getString(Res.string.explorer_copy_suffix))
+            afterExplorerMove(rows, drop, outcome)
+        }
+    }
+
+    // Déplacer of a phone's selection bar: every row selected, into the row chosen, or none of them.
+    // The selection mode ends with it
+    private fun moveExplorerSelectionInto(target: ExplorerElement?) {
+        viewModelScope.launch {
+            val rows = explorerTargets()
+            if (!canTakeAll(target, rows)) return@launch showSnackbar(Res.string.snackbar_explorer_move_refused)
+            val drop = ExplorerDrop.Into(target)
+            val outcome = moveExplorerRows(noteRepository, rows, drop, getString(Res.string.explorer_copy_suffix))
+            explorerPickingMutableStateFlow.value = false
+            explorerSelectionMutableStateFlow.value = emptySet()
+            afterExplorerMove(rows, drop, outcome)
+        }
+    }
+
+    private suspend fun afterExplorerMove(rows: List<ExplorerElement>, drop: ExplorerDrop, outcome: PasteOutcome) {
+        when (outcome) {
+            PasteOutcome.Pasted -> Unit
+            PasteOutcome.AlreadyThere -> return
+            PasteOutcome.SourceGone -> return showSnackbar(Res.string.snackbar_paste_source_gone)
+            PasteOutcome.TargetGone -> return showSnackbar(Res.string.snackbar_no_folder_selected)
+        }
+        // A cut row moved by hand is no longer waiting for Coller
+        explorerClipboardMutableStateFlow.value?.let { clipboard ->
+            if (clipboard.isCut && clipboard.elements.any { cut -> rows.any { it.key == cut.key } }) {
+                explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
+            }
+        }
+        val first = rows.firstOrNull() ?: return
         val neighbour = (drop as? ExplorerDrop.Beside)?.neighbour
         val into = (drop as? ExplorerDrop.Into)?.target
+        val isThere: (NotesTree) -> Boolean = when (first) {
+            is ContainerElement -> { _ -> true }
+            is FolderElement -> {
+                val containerId = neighbour?.container?.id ?: into?.folderLevel
+                { tree -> tree.containerOfFolder(first.id) == containerId }
+            }
+            is NoteElement -> {
+                val place = (neighbour ?: into)?.notePlace
+                { tree -> explorerElementsOf(tree).noteElement(first.id)?.notePlace == place }
+            }
+        }
+        val tree = withTimeoutOrNull(2_000) { explorerTreeStateFlow.first(isThere) } ?: return
+        explorerKeysOfRow(tree, first)?.let { emitExplorerEvent(ExplorerEvent.FocusElement(it, waitsForThePlace = true)) }
+    }
+
+    // Supprimer of one row: the question that names it
+    private fun confirmDeletionOf(element: ExplorerElement?) {
+        when (element) {
+            is ContainerElement -> confirmContainerDeletion(element)
+            is FolderElement -> confirmExplorerElementDeletion(
+                explorerElement = element,
+                dialogTitleResourceId = Res.string.dialog_box_title_delete_folder,
+                dialogTextResourceId = Res.string.dialog_box_text_delete_folder,
+                delete = { noteRepository.deleteFolder(element.id) }
+            )
+            is NoteElement -> confirmExplorerElementDeletion(
+                explorerElement = element,
+                dialogTitleResourceId = Res.string.dialog_box_title_delete_note,
+                dialogTextResourceId = Res.string.dialog_box_text_delete_note,
+                delete = { noteRepository.deleteNote(element.id) }
+            )
+            null -> noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_item_selected_in_explorer))
+        }
+    }
+
+    // What a confirmed Supprimer leaves: no row highlighted, none selected, the phone's mode over
+    private fun afterDeletion() {
+        explorerElementSelectedMutableStateFlow.value = null
+        explorerSelectionMutableStateFlow.value = emptySet()
+        explorerPickingMutableStateFlow.value = false
+    }
+
+    // Supprimer on several rows: the usual question asked once, with how many, then each row as Supprimer
+    // deletes it alone. A container's or a folder's notes go to the Corbeille with it
+    private fun confirmRowsDeletion() {
         viewModelScope.launch {
-            val copySuffix = getString(Res.string.explorer_copy_suffix)
-            val outcome: PasteOutcome
-            val isThere: (NotesTree) -> Boolean
-            when (dragged) {
-                is ContainerElement -> {
-                    if (beside == null) return@launch
-                    outcome = noteRepository.pasteContainer(dragged.id, isCut = true, copySuffix, beside)
-                    isThere = { true }
-                }
-                is FolderElement -> {
-                    val containerId = neighbour?.container?.id ?: into?.folderLevel
-                    outcome = noteRepository.pasteFolder(dragged.id, isCut = true, copySuffix, containerId, beside)
-                    isThere = { tree -> tree.containerOfFolder(dragged.id) == containerId }
-                }
-                is NoteElement -> {
-                    val place = (neighbour ?: into ?: return@launch).notePlace
-                    outcome = noteRepository.pasteNote(dragged.id, place, isCut = true, copySuffix, beside)
-                    isThere = { tree -> explorerElementsOf(tree).noteElement(dragged.id)?.notePlace == place }
-                }
-            }
-            when (outcome) {
-                PasteOutcome.Pasted -> Unit
-                PasteOutcome.AlreadyThere -> return@launch
-                PasteOutcome.SourceGone -> return@launch showSnackbar(Res.string.snackbar_paste_source_gone)
-                PasteOutcome.TargetGone -> return@launch showSnackbar(Res.string.snackbar_no_folder_selected)
-            }
-            // A cut row moved by hand is no longer waiting for Coller
-            explorerClipboardMutableStateFlow.value?.let { clipboard ->
-                if (clipboard.isCut && clipboard.element.key == dragged.key) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
-            }
-            val tree = withTimeoutOrNull(2_000) { explorerTreeStateFlow.first(isThere) } ?: return@launch
-            explorerKeysOfRow(tree, dragged)?.let { emitExplorerEvent(ExplorerEvent.FocusElement(it, waitsForThePlace = true)) }
+            val rows = explorerTargets()
+            if (rows.isEmpty()) return@launch showSnackbar(Res.string.snackbar_no_item_selected_in_explorer)
+            // One row selected: the question it asks alone, with its name
+            if (rows.size == 1) return@launch confirmDeletionOf(rows.single())
+            noteeManager.triggerNoteeDialogBox(
+                noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                    topCenterImageVector = ActionbarIconPack.Trash,
+                    dialogTitleResourceId = Res.string.dialog_box_title_delete_rows,
+                    dialogTitleArgument = explorerRowsCountOf(rows),
+                    dialogTextResourceId = if (rows.all { it is NoteElement }) Res.string.dialog_box_text_delete_rows_notes
+                        else Res.string.dialog_box_text_delete_rows_holding,
+                    dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                    confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    onConfirmation = {
+                        rows.forEach { row ->
+                            when (row) {
+                                is ContainerElement -> noteRepository.deleteContainer(row.id)
+                                is FolderElement -> noteRepository.deleteFolder(row.id)
+                                is NoteElement -> noteRepository.deleteNote(row.id)
+                            }
+                        }
+                        afterDeletion()
+                    }
+                )
+            )
         }
     }
 
@@ -1055,7 +1161,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     confirmTextResourceId = Res.string.dialog_box_confirm_delete,
                     onConfirmation = {
                         noteRepository.deleteContainer(container.id)
-                        explorerElementSelectedMutableStateFlow.value = null
+                        afterDeletion()
                     }
                 )
             )
@@ -1093,7 +1199,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 confirmTextResourceId = Res.string.dialog_box_confirm_delete,
                 onConfirmation = {
                     delete()
-                    explorerElementSelectedMutableStateFlow.value = null
+                    afterDeletion()
                 }
             )
         )

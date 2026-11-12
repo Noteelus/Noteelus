@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -119,6 +120,7 @@ private fun <T> BonsaiScope<T>.NodeRow(node: Node<T>) {
             .onSecondaryPress(node) { position -> onContextMenu?.invoke(node, position) }
             .run {
                 if (node.isSelected.not()) clip(style.nodeShape)
+                else if (style.nodeSelectedAsRing(node)) border(1.5.dp, style.nodeSelectedBackgroundColor, style.nodeShape).clip(style.nodeShape)
                 else background(style.nodeSelectedBackgroundColor, style.nodeShape)
             }
             .then(clickableNode(node))

@@ -320,6 +320,19 @@
     <string name="explorer_tool_show_open_note">Show the open note</string>
     <string name="explorer_tool_expand_all">Expand all</string>
     <string name="explorer_tool_collapse_all">Collapse all</string>
+    <!-- Several rows of the explorer selected together -->
+    <string name="explorer_menu_select">Select</string>
+    <string name="explorer_menu_delete_rows">Delete %1$s</string>
+    <plurals name="explorer_rows_notes"><item quantity="one">%1$d note</item><item quantity="other">%1$d notes</item></plurals>
+    <plurals name="explorer_rows_folders"><item quantity="one">%1$d folder</item><item quantity="other">%1$d folders</item></plurals>
+    <plurals name="explorer_rows_containers"><item quantity="one">%1$d container</item><item quantity="other">%1$d containers</item></plurals>
+    <plurals name="explorer_rows_items"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>
+    <string name="dialog_box_title_delete_rows">Delete %1$s?</string>
+    <string name="dialog_box_text_delete_rows_notes">They will go to the Trash.</string>
+    <string name="dialog_box_text_delete_rows_holding">They will be deleted, and the notes they hold will go to the Trash.</string>
+    <string name="explorer_selection_move">Move</string>
+    <string name="explorer_selection_move_to_root">To the root</string>
+    <string name="snackbar_explorer_move_refused">Not all of them can go there: nothing moved</string>
     <string name="explorer_copy_suffix">(copy)</string>
 
 <!-- EXPLORER SORT -->

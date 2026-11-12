@@ -35,8 +35,15 @@ sealed class ActionBarAction {
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
-    // A row of the explorer dragged and dropped onto a row or between two
-    data class DropExplorerItem(val dragged: ExplorerElement, val drop: ExplorerDrop) : ActionBarAction()
+    // Rows of the explorer dragged and dropped onto a row or between two: one, or the selection
+    data class DropExplorerItems(val rows: List<ExplorerElement>, val drop: ExplorerDrop) : ActionBarAction()
+    // The rows selected together, by their keys; empty: back to the highlighted row alone
+    data class SetExplorerSelection(val keys: Set<String>) : ActionBarAction()
+    // A phone's selection mode, entered from a row's menu: a tap then takes a row or leaves it
+    data class SetExplorerPicking(val isOn: Boolean) : ActionBarAction()
+    data class SetFavouriteExplorerSelection(val isFavorite: Boolean) : ActionBarAction()
+    // Déplacer of the phone's selection bar: into a folder or a container, or the root (null)
+    data class MoveExplorerSelectionInto(val target: ExplorerElement?) : ActionBarAction()
     object MoveExplorerSelectedItemUp : ActionBarAction()
     object MoveExplorerSelectedItemDown : ActionBarAction()
     object FocusSelectedExplorerElementOnExplorer : ActionBarAction()

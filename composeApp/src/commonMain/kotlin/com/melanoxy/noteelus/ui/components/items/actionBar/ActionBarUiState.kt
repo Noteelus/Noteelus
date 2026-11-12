@@ -21,6 +21,10 @@ data class ActionBarUiState(
     val onToggleFavouritesOnly: () -> Unit = {},
     // What Copier or Couper remembered, a cut item showing faded
     val explorerClipboardStateFlow: StateFlow<ExplorerClipboard?> = MutableStateFlow(null),
+    // The keys of the rows selected together; empty while the explorer acts on the highlighted row
+    val explorerSelectionStateFlow: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
+    // A phone's selection mode, with its bar
+    val explorerPickingStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
     val explorerContent: @Composable (ActionBarUiState) -> Unit = { }, // need to be implemented in the screen composable with .copy(...)
     // Réglages, which the Mac's left panel shows in the explorer's place while they are open
     val isSettingsOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),

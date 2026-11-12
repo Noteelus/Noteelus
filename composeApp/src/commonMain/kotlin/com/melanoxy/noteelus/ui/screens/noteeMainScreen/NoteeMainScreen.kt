@@ -82,6 +82,27 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragEffects
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragOverlay
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDragList
 import com.melanoxy.noteelus.ui.components.fileTree.explorerDragRow
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSelectionBar
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSelectionBarGap
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSelectionBarRoom
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerSelectionPruning
+import com.melanoxy.noteelus.ui.components.fileTree.explorerSelectionMenuEntries
+import com.melanoxy.noteelus.ui.components.fileTree.isCommandPressed
+import com.melanoxy.noteelus.ui.components.fileTree.rangeSelection
+import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
+import com.melanoxy.noteelus.ui.components.fileTree.siblingSelection
+import com.melanoxy.noteelus.ui.components.fileTree.toggledSelection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
@@ -376,6 +397,13 @@ fun ExplorerContent(
         )
     }
     val isFiltered = searchQuery.isNotEmpty() || favouritesOnly
+    val isPicking by actionBarUiState.explorerPickingStateFlow.collectAsState()
+    // A filter that changes leaves no row selected out of sight
+    LaunchedEffect(searchQuery, favouritesOnly) {
+        if (actionBarUiState.explorerSelectionStateFlow.value.isNotEmpty()) {
+            actionBarUiState.onActionClick(ActionBarAction.SetExplorerSelection(emptySet()))
+        }
+    }
     val explorerTree = ExplorerTree(displayedElements, showDates = sortMode == SortMode.Date)
     val listState = rememberLazyListState()
     onTreeComposed(explorerTree)
@@ -571,7 +599,8 @@ fun ExplorerContent(
     ) {
 
         BonsaiContent(
-            modifier = Modifier.padding(top = DefaultPadding).let {
+            // The selection bar keeps the last rows clear of it
+            modifier = Modifier.padding(top = DefaultPadding, bottom = if (isPicking) ExplorerSelectionBarRoom else 0.dp).let {
                     if (platformIsDesktop()) it.border(
                         1.dp, Notee.colors.border, RoundedCornerShape(
                             CornerShapeMinSize
@@ -581,6 +610,13 @@ fun ExplorerContent(
             focusTheEditor = focusTheEditor,
             showDates = sortMode == SortMode.Date,
         )
+
+        if (isPicking) {
+            ExplorerSelectionBar(
+                actionBarUiState,
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = ExplorerSelectionBarGap).padding(bottom = ExplorerSelectionBarGap),
+            )
+        }
 
         if (isFiltered && displayedElements.isEmpty()) {
             Text(
@@ -609,6 +645,7 @@ fun BonsaiContent(
 ) {
 
     val clipboard by actionBarUiState.explorerClipboardStateFlow.collectAsState()
+    val onAction = actionBarUiState.onActionClick
 
     // The highlight lives in the tree and the ViewModel follows it, so Trash acts on what is seen.
     // A row that goes away, collapsed or deleted, takes the selection with it
@@ -617,6 +654,20 @@ fun BonsaiContent(
             actionBarUiState.onActionClick(ActionBarAction.ExplorerHighlightChanged(it))
         }
     }
+
+    // Several rows selected together: read where the rows are drawn, and when a gesture comes from
+    // the ViewModel's value, which the last gesture has already set
+    val selectionState = actionBarUiState.explorerSelectionStateFlow.collectAsState()
+    val selection by selectionState
+    val isPicking by actionBarUiState.explorerPickingStateFlow.collectAsState()
+    val currentSelection = { actionBarUiState.explorerSelectionStateFlow.value }
+    val setSelection = { keys: Set<String> -> onAction(ActionBarAction.SetExplorerSelection(keys)) }
+    // The last row clicked: where Shift+click starts its range and whose level Cmd+A takes
+    val anchor = remember { mutableStateOf<String?>(null) }
+    val highlightedKey = { tree.selectedNodes.singleOrNull()?.content?.key }
+    // The rows as the explorer shows them, each with all it holds
+    val shownElements = { tree.nodes.filter { it.depth == 0 }.map { it.content } }
+    ExplorerSelectionPruning(tree, actionBarUiState)
 
     val selectNode: (Node<ExplorerElement>, Boolean) -> Unit = { node, withItsCaret ->
         actionBarUiState.onActionClick(ActionBarAction.SelectExplorerItem(node.content, withItsCaret))
@@ -629,41 +680,116 @@ fun BonsaiContent(
     var shownMenu by remember { mutableStateOf<ExplorerRowMenu?>(null) }
     val showMenu: (ExplorerRowMenu) -> Unit = { openMenu = it; shownMenu = it }
 
-    // A row dragged onto another or between two: a move as Couper and Coller make
+    // A row dragged onto another or between two: a move as Couper and Coller make. A row of the
+    // selection carries the whole selection
     val drag = remember { ExplorerDrag() }
     drag.tree = tree
-    drag.onDrop = { dragged, drop -> actionBarUiState.onActionClick(ActionBarAction.DropExplorerItem(dragged, drop)) }
+    drag.onDrop = { rows, drop -> actionBarUiState.onActionClick(ActionBarAction.DropExplorerItems(rows, drop)) }
+    drag.carriedFrom = { node ->
+        val keys = currentSelection()
+        if (node.content.key in keys && keys.size > 1) selectedRowsOf(shownElements(), keys) else listOf(node.content)
+    }
+    val takeTheKeys = { runCatching { drag.focus.requestFocus() } }
+
+    // A row's menu: the selection's when the row is one of several selected, else the row's own,
+    // the selection then back to that one row
+    val openMenuOf = { node: Node<ExplorerElement>, offset: Offset?, byFinger: Boolean ->
+        val keys = currentSelection()
+        val isSeveral = node.content.key in keys && keys.size > 1
+        if (!isSeveral) {
+            if (keys.isNotEmpty() && !isPicking) setSelection(emptySet())
+            if (!isPicking) {
+                tree.clearSelection()
+                tree.selectNode(node)
+            }
+        }
+        anchor.value = node.content.key
+        showMenu(ExplorerRowMenu(node.key, offset, isSeveral, byFinger))
+    }
+
     // On a phone a long press starts a drag; one that lifts without moving opens the row's menu
     val onLongPressLifted by rememberUpdatedState { node: Node<ExplorerElement> ->
-        selectNode(node, false)
-        showMenu(ExplorerRowMenu(node.key, null))
+        if (!isPicking) selectNode(node, false)
+        openMenuOf(node, null, true)
+    }
+    // Cmd+click (Ctrl+click) takes the row or leaves it; Shift+click takes the rows from the last
+    // one clicked. Neither opens the row, and the keys then go to the explorer
+    val onModifiedPress by rememberUpdatedState { node: Node<ExplorerElement>, modifiers: PointerKeyboardModifiers ->
+        val key = node.content.key
+        if (modifiers.isShiftPressed) {
+            setSelection(rangeSelection(tree.nodes, anchor.value ?: highlightedKey(), key))
+        } else {
+            setSelection(toggledSelection(currentSelection(), key, highlightedKey()))
+            anchor.value = key
+        }
+        openMenu = null
+        takeTheKeys()
+        true
     }
     val rowModifier: @Composable (Node<ExplorerElement>) -> Modifier = remember(drag) {
-        { node -> Modifier.explorerDragRow(drag, node, LocalPinnableContainer.current) { onLongPressLifted(it) } }
+        { node ->
+            Modifier.explorerDragRow(
+                drag, node, LocalPinnableContainer.current,
+                onLongPressLifted = { onLongPressLifted(it) },
+                selection = selectionState,
+                onModifiedPress = { pressed, modifiers -> onModifiedPress(pressed, modifiers) },
+            )
+        }
     }
     LaunchedEffect(drag.dragged != null) {
         if (drag.dragged != null) {
             openMenu = null
-            runCatching { drag.focus.requestFocus() }
+            takeTheKeys()
         }
     }
     ExplorerDragEffects(drag, tree, listState)
 
+    // With the keys in the explorer: Cmd+A takes the rows of the last one clicked's level, Esc goes
+    // back to one row, Suppr or Backspace deletes after the usual question
+    val onKey: (KeyEvent) -> Boolean = { event ->
+        val isDown = event.type == KeyEventType.KeyDown
+        val isPlain = !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed && !event.isShiftPressed
+        when {
+            event.key == Key.Escape && (currentSelection().isNotEmpty() || isPicking) -> {
+                if (isDown) onAction(ActionBarAction.SetExplorerPicking(false))
+                true
+            }
+            event.key == Key.A && event.isCommandPressed() && !event.isShiftPressed && !event.isAltPressed -> {
+                if (isDown) setSelection(siblingSelection(tree.nodes, anchor.value ?: highlightedKey()))
+                true
+            }
+            (event.key == Key.Delete || event.key == Key.Backspace) && isPlain &&
+                (currentSelection().isNotEmpty() || highlightedKey() != null) -> {
+                if (isDown) onAction(ActionBarAction.DeleteExplorerSelectedItem)
+                true
+            }
+            else -> false
+        }
+    }
+
     Bonsai(
         tree = tree,
-        style = ExplorerBonsaiStyle(showDates, clipboard),
-        modifier = modifier.explorerDragList(drag),
+        style = ExplorerBonsaiStyle(showDates, clipboard, selection),
+        modifier = modifier.explorerDragList(drag, onKey),
         listState = listState,
         rowModifier = rowModifier,
         overlay = { scope -> ExplorerDragOverlay(drag, scope) },
         // No double click: a click on a row acts at once instead of waiting 300 ms for a second one
         onDoubleClick = null,
         onClick = { node ->
+            if (isPicking) {
+                // The phone's selection mode: a tap takes the row or leaves it, and opens nothing
+                setSelection(toggledSelection(currentSelection(), node.content.key, null))
+                return@Bonsai
+            }
+            // A plain click goes back to one row
+            if (currentSelection().isNotEmpty()) setSelection(emptySet())
+            anchor.value = node.content.key
             // The note opens with the cursor where the user left it, and the editor takes the
             // focus at once: the field of the note opened takes it over, see TextFieldWithLineCount
             val takesTheUserIn = focusTheEditor != null && node.content is NoteElement
             selectNode(node, takesTheUserIn)
-            if (takesTheUserIn) focusTheEditor?.invoke()
+            if (takesTheUserIn) focusTheEditor?.invoke() else takeTheKeys()
             // On a phone the drawer closes over the note that was chosen
             if (node.content is NoteElement && !platformIsDesktop()) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
             if (node is BranchNode) {
@@ -673,20 +799,29 @@ fun BonsaiContent(
         // A long press highlights the row. On a phone, where there is no right click, its menu opens
         // under it once the finger lifts without having moved: a menu open at once would take the
         // drag that may follow
-        onLongClick = { node -> selectNode(node, false) },
+        onLongClick = { node -> if (!isPicking) selectNode(node, false) },
         // A right click highlights the row and opens its menu where the pointer is
-        onContextMenu = { node, offset ->
-            tree.clearSelection()
-            tree.selectNode(node)
-            showMenu(ExplorerRowMenu(node.key, offset))
-        },
+        onContextMenu = { node, offset -> openMenuOf(node, offset, false) },
         nodeMenu = { node ->
             val shown = shownMenu
             if (shown != null && shown.nodeKey == node.key) {
                 NoteeMenu(
                     expanded = openMenu?.nodeKey == node.key,
                     onDismissRequest = { openMenu = null },
-                    entries = explorerMenuEntries(node.content, clipboard != null, actionBarUiState.onActionClick),
+                    entries = if (shown.isSeveral) {
+                        explorerSelectionMenuEntries(selectedRowsOf(shownElements(), selection), onAction)
+                    } else {
+                        explorerMenuEntries(
+                            node.content, clipboard != null, onAction,
+                            // A finger has no Cmd key: Sélectionner takes this row and starts the mode
+                            onSelect = if (shown.byFinger && !isPicking) {
+                                {
+                                    onAction(ActionBarAction.SetExplorerPicking(true))
+                                    setSelection(setOf(node.content.key))
+                                }
+                            } else null,
+                        )
+                    },
                     at = shown.offset,
                 )
             }
@@ -694,8 +829,9 @@ fun BonsaiContent(
     )
 }
 
-// The menu of the row of this node, at this point of the row, or under the row when null
-private data class ExplorerRowMenu(val nodeKey: String, val offset: Offset?)
+// The menu of the row of this node, at this point of the row, or under the row when null; that of
+// the selection when the row is one of several selected; byFinger when a long press opened it
+private data class ExplorerRowMenu(val nodeKey: String, val offset: Offset?, val isSeveral: Boolean = false, val byFinger: Boolean = false)
 
 // Containers at depth 0 and the folders they hold at depth 1: Tout déplier and the filters open both
 private const val EXPLORER_BRANCH_DEPTH = 1
