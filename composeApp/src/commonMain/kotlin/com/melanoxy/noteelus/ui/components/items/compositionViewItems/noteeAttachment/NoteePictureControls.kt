@@ -409,8 +409,8 @@ internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, m
     )
 }
 
-// The pill of the three sizes, under the pictures' box, across its middle but never out of the
-// pane. It floats over what follows, its block raised over the next one while it shows
+// The pill of the three sizes, beside the pictures' box where the pane has room for it, else inside
+// its bottom edge: never under it, so that the gap under a picture stays free for a click there
 @Composable
 internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     if (controls == null) return
@@ -437,7 +437,7 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     Box(
         Modifier
             .matchParentSize()
-            .underThePictures(controls)
+            .besideThePictures(controls)
             // The pointer goes on from the pictures to the pill through the gap above it
             .pointerInput(controls) {
                 awaitPointerEventScope {
@@ -451,7 +451,8 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
                     }
                 }
             }
-            .padding(top = DefaultPadding * 1.5f)
+            // The pointer goes on from the pictures to the pill through this margin
+            .padding(PillMargin)
             .alpha(alpha)
     ) {
         // The card of the crop bar, floating, the size the picture has lit
@@ -472,23 +473,37 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     }
 }
 
-// Lays the pill out under the pictures' box, its middle under theirs, kept inside the frame's width.
-// Under the last picture of a note, where the pane cannot scroll further, it goes inside the
-// picture's bottom edge instead of being cut by the pane
-private fun Modifier.underThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
+// Lays the pill out beside the pictures' box, its bottom level with theirs: on their right, or on
+// their left for pictures held to the right, where the frame has room for it. Where it has none, as
+// beside a large picture or on a phone, it goes inside the pictures' bottom edge, across their middle
+private fun Modifier.besideThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
     val frameWidth = constraints.maxWidth
     val box = controls.picturesBox
-    val centre = box?.center?.x ?: (frameWidth / 2f)
-    val x = (centre - placeable.width / 2f).roundToInt().coerceAtMost(frameWidth - placeable.width).coerceAtLeast(0)
+    val margin = PillMargin.roundToPx()
     val bottom = box?.bottom ?: constraints.maxHeight.toFloat()
-    val list = controls.blocks?.listCoordinates?.takeIf { it.isAttached }
-    val frame = controls.frame?.takeIf { it.isAttached }
-    val isCut = list != null && frame != null && list.localPositionOf(frame, Offset(0f, bottom)).y + placeable.height > list.size.height
-    // On a phone it always sits inside the picture: under it, it would hide the block below
-    val y = if (isCut || controls.isTouch) bottom - placeable.height - MediumPadding.toPx() else bottom
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y.roundToInt()) }
+    val right = box?.right ?: frameWidth.toFloat()
+    val left = box?.left ?: 0f
+    val besideY = bottom - placeable.height + margin
+    val (x, y) = when {
+        !controls.isTouch && frameWidth - right >= placeable.width -> right to besideY
+        !controls.isTouch && left >= placeable.width -> left - placeable.width to besideY
+        else -> {
+            // Clear of the grip at the bottom right corner
+            val centre = box?.center?.x ?: (frameWidth / 2f)
+            val clearOfTheGrip = right - GripReserve.toPx() - placeable.width + margin
+            val inside = (centre - placeable.width / 2f).coerceAtMost(clearOfTheGrip).coerceAtMost((frameWidth - placeable.width).toFloat()).coerceAtLeast(0f)
+            inside to bottom - placeable.height + margin - MediumPadding.toPx()
+        }
+    }
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
 }
+
+// Around the pill, between it and the pictures
+private val PillMargin = DefaultPadding
+
+// The width the grip takes at the pictures' corner, which the pill inside them leaves free
+private val GripReserve = 32.dp
 
 // The round grip that a drag sizes the picture by, keeping its proportions: the frame follows the
 // pointer, and on release w is written as a whole percent of the pane's width
