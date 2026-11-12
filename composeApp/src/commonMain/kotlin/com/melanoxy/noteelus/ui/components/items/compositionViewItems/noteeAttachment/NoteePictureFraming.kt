@@ -40,6 +40,12 @@ import noteelus.composeapp.generated.resources.composition_crop_reset
 import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_frame_zoom
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.ui.components.utils.GestureClearance
+import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -132,6 +138,8 @@ internal fun Modifier.noteeFraming(controls: NoteePictureControls, index: Int, f
         )
     }
     .semantics { contentDescription = label }
+    // A drag that starts on it moves the picture, never the Back gesture of a phone
+    .notSystemGestures()
     .focusRequester(focus)
     .focusable()
     .onPreviewKeyEvent { event ->
@@ -161,6 +169,21 @@ internal fun Modifier.noteeFraming(controls: NoteePictureControls, index: Int, f
         }
     }
 
+// While a tile is framed on a phone, the mosaic is drawn smaller, clear of the system's gesture
+// zones at the sides by the clearance's margins: drawn only, so that its tiles keep the shapes the
+// framing read
+internal fun Modifier.noteeFramingClear(clearance: GestureClearance): Modifier = graphicsLayer {
+    val left = clearance.left
+    val right = clearance.right
+    if (size.width > 0f && left + right > 0f) {
+        val scale = ((size.width - left - right) / size.width).coerceIn(0.5f, 1f)
+        scaleX = scale
+        scaleY = scale
+        // The left edge comes in by left, the right one by right
+        transformOrigin = TransformOrigin(left / (left + right), 0.5f)
+    }
+}
+
 // The other tiles step back while one is framed
 internal fun Modifier.noteeFramingDims(controls: NoteePictureControls, index: Int): Modifier =
     graphicsLayer { alpha = if (controls.framing != null && controls.framing != index) 0.35f else 1f }
@@ -189,8 +212,14 @@ internal fun Modifier.noteeDoubleClickFrames(controls: NoteePictureControls, ind
 }
 
 // Annuler, the zoom's slider, Réinitialiser and Valider under the mosaic, on the crop bar's card
+// On a phone Back is Annuler, as in the crop mode: it never leaves the app with the framing lost
 @Composable
 internal fun NoteeFrameBar(controls: NoteePictureControls, file: NoteeAttachedFile) {
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = controls.isTouch,
+        onBackCompleted = { controls.endFrame() },
+    )
     val zoomLabel = stringResource(Res.string.composition_frame_zoom)
     NoteeBarUnder(controls.sized?.look?.align) {
         NoteeBarButton(stringResource(Res.string.composition_crop_cancel), isMain = false, isEnabled = true) { controls.endFrame() }

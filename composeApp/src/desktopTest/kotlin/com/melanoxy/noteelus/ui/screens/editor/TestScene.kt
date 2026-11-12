@@ -138,6 +138,12 @@ class TestScene(
         }
     }
 
+    // Back as a phone sends it, by the gesture or the key, past any key handler on the screen: what
+    // takes Esc does not see it
+    fun back() {
+        SwingUtilities.invokeAndWait { backInput.backCompleted() }
+    }
+
     // Selects the word there in a text field
     fun doubleClickAt(x: Float, y: Float) {
         clickAt(x, y)
