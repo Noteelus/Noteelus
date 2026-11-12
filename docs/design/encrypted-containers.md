@@ -1,0 +1,356 @@
+# Encrypted containers
+
+**Status: design, 12 Nov 2026, for row « K » of `docs/BACKLOG.md`.** The owner: « on peut lock l'app au global mais il faut pouvoir chiffrer/lock aussi un conteneur (avec une icône dédiée quand lock/chiffré) ». His four answers, the same evening, are fixed:
+
+1. Real encryption, with a **recovery key** shown once. Without the password or that key the notes are lost; nobody else can read them, the developer included.
+2. Locked, a container shows **only its name and its padlock**: no title, no folder, nothing in the search.
+3. On Google Drive its notes are encrypted too, **names and attachments included**; another device asks for the password.
+4. **One password per container.**
+
+Paths below are under `composeApp/src/commonMain/kotlin/com/melanoxy/noteelus/` unless said. Containers are designed in `docs/design/containers.md`, menus in `docs/design/menus.md`.
+
+## 1. The threat, in plain words
+
+**It protects the notes of an encrypted container from:**
+- someone who holds the device's files: a stolen laptop, a copy of the data folder, the database file, a Time Machine copy made after the encryption;
+- a backup: « Tout exporter » and the daily automatic backup hold the container sealed;
+- whoever reads the Google Drive account: Google, someone who got into the account, a link shared by mistake;
+- another person at the unlocked app: a locked container shows its name only, and opens with nothing but its password or its recovery key.
+
+**It does not protect against:**
+- a program that spies on the device while the container is open: malware, a keylogger, screen sharing, a screenshot;
+- a weak password: the slow derivation makes each guess cost about half a second, but a short or common password still falls;
+- what was written before the encryption: the daily backups and the zips made earlier, Time Machine, blocks of the disk's flash memory that still hold old text (§3 says what the app wipes);
+- what leaves the app on purpose: an export, a share, a file opened in another app, the clipboard;
+- the opened copy of a video or a sound playing in a note on the desktop, or of a file opened in another app, for as long as it sits in the `open/` folder (§3);
+- someone who controls the Drive account putting back an **older** sealed version of a note, or an older key file. An old key file opens with the password it was made with: changing the password re-wraps the key, it does not change it;
+- losing **both** the password and the recovery key. Then the notes are gone for good (answer 1).
+
+**What stays visible to someone who holds the files or the Drive account**: the container's name, colour and place; how many notes and folders it holds and which notes share a folder; on the device, which notes are favourites and when one was put in the Corbeille; on Drive, the sizes of the files and when they were sent. Never a title, a folder's name, a text, a file's name, extension or content, or the dates of the notes.
+
+## 2. The cryptography
+
+Standard pieces only, all in the platform: `javax.crypto` and `java.security` on the Mac, Windows and Android (in `java.base`: `tools/installer/runtime-modules.txt` needs nothing new), CommonCrypto on iOS. No new dependency. `AndroidNoteeKeyStore` already uses AES-256-GCM with the item's name bound as associated data; this is the same idea.
+
+| Piece | Choice | Why |
+|---|---|---|
+| Container key | 32 random bytes per container, from `secureRandomBytes` (`data/lock/LockHash.kt`) | One key for all a container holds; a password change touches nothing else |
+| Cipher | AES-256-GCM, a fresh random 12-byte nonce for every write, a 16-byte tag | Authenticated: a changed or damaged piece is refused, never read wrong. `AES/GCM/NoPadding` is in every JVM and in Android at the app's minSdk 26; ChaCha20-Poly1305 only comes with Android 28 |
+| Bound to each piece | Associated data `noteelus/1/<container uuid>/<kind>/<item uuid>`; kinds `note-head`, `note-body`, `folder-head`, `file` | A title cannot be put in another note's place, a head in a body's, a note in another container. The `1` is the format |
+| Note | Two sealed fields: the **head** (title, creation and edit dates, as JSON) and the **body** (the text) | The explorer and the search need the titles of all notes, not their texts |
+| Folder | One sealed head (name, creation date) | |
+| Sealed field bytes | `0x01` (format), nonce (12), ciphertext and tag | The first byte lets a later format be told apart |
+| File (attachment) | Streamed in 64 KiB chunks, as Tink's AES-GCM-HKDF streaming does: a header `NEF1`, the format byte, a 16-byte random salt, a 7-byte nonce prefix; the file key is HKDF-SHA-256 of the container key with that salt; each chunk's nonce is the prefix, the chunk's number (4 bytes) and 1 on the last chunk, 0 before | A large video is never whole in memory, on Android either. A cut, reordered or extended file is refused. A key per file keeps nonces apart however many files there are |
+| Wrapped by the password | PBKDF2-HMAC-SHA-256, 600 000 iterations, 16-byte random salt, 32 bytes out: `pbkdf2HmacSha256` of `LockHash.kt` and `LOCK_ITERATIONS`. Its output seals the container key with AES-GCM, associated data `noteelus/1/<uuid>/key-password` | Already in the app on every target and reviewed for the lock; OWASP's count, about half a second on a phone. Argon2id resists graphics cards better but needs a library on each target: the function and its count are written in the key file, so a later version can raise them and re-wrap at the next unlock |
+| Wrapped by the recovery key | HKDF-SHA-256 (RFC 5869) of the recovery key's 20 bytes, salt the container's uuid, info `noteelus/1/recovery`; it seals the container key the same way | The recovery key is 160 random bits: nothing to slow down |
+| Recovery key | 160 random bits, shown as **8 groups of 5 characters** in Crockford's Base32 (digits and capitals, no I, L, O or U): 4 characters of key and a fifth that checks the group, by Luhn's algorithm mod 32 over the four. Typed back in any case, spaces and dashes ignored, O read as 0 and I or L as 1. Example: `7KQ2M-9XD4R-…` | A person copies 40 characters without help. Luhn mod 32 catches every single wrong character and nearly every swap of two neighbours, and the dialog names the group (« Le groupe 3 ne correspond pas »). Two whole groups swapped pass the checks and fail to open: « Cette clé n'ouvre pas » |
+| Key file | A small JSON text: `{"noteelus":"container-key","v":1,"container":<uuid>,"kdf":{"name":"pbkdf2-sha256","iterations":600000,"salt":…},"password":…,"recovery":…,"changed":<millis>,"check":…}`, the binary parts in Base64; `check` is the SHA-256 of the fields before it, in that order | One file that both devices and Drive keep |
+| Change of password | The current password (or the recovery key) opens the container key, a new salt and the new password wrap it again: only the key file changes | No note is written again |
+| Wrong password or damage | `check` wrong: the key file is damaged (Drive's copy is tried). `check` right and the tag refused: wrong password. Key right and one piece refused: that piece is damaged, the others open | A damaged file never reads as a wrong password, which would send the owner hunting for a password he has |
+| Versions | `v` and the format byte. A higher one: « chiffré par une version plus récente de Noteelus », and the file is never rewritten or deleted | An older app never damages a newer format |
+
+**What runs where.** The Mac, Windows and Android: everything, through one `expect`/`actual` pair (`aesGcmSeal`, `aesGcmOpen`) beside `LockHash.kt`, a new `Cipher` each time (Java refuses an encryption that reuses a key and nonce, and must never be given the chance). **iOS** compiles and refuses: CommonCrypto has no public GCM (checked in the SDK's `CommonCryptor.h`: CTR is there, GCM is not) and CryptoKit is Swift only. Its `actual` throws `ContainerCryptoUnavailable`; « Chiffrer ce conteneur… » is not offered there, and a locked container says it cannot open on this device. Two ways in later, not chosen now: a CryptoKit bridge written in Swift in `iosApp` and handed to Kotlin, or AES-CTR with HMAC-SHA-256, which CommonCrypto has but which would be a second format.
+
+**The self-test** (`Noteelus --self-test`) gets a check « Container encryption »: a note sealed and opened, a 200 KiB file streamed both ways, PBKDF2 with a small count. ProGuard has broken code before; this proves the shrunk build. Tests use a small count too, as `AppLock` takes `iterations`.
+
+## 3. What is stored where
+
+**The schema changes (version 8): every device's local notes start empty**, as the rule of `docs/BACKLOG.md` allows; they come back from Drive.
+
+| Table | New | In clear | Sealed |
+|---|---|---|---|
+| `container` | `isEncrypted` | name, colour, position, uuid, deleted, its dates | nothing (answer 2) |
+| `containerKey` (new) | `containerUuid`, `keyFile` (the JSON above) | the key file, which only wraps | the container key inside it |
+| `folder` | `sealedHead` | id, uuid, container, position, deleted | name, creation date (`name` is `""`, dates 0) |
+| `note` | `sealedHead`, `sealedBody`, `waitsForSeal` | id, uuid, folder or container, position, favourite, `deletedAt` | title, text, creation and edit dates (`title` and `content` are `""`, dates 0) |
+| `sealedSync` (new) | per sealed item: uuid, kind, container uuid, parent uuid, Drive file id, revision, SHA-256 of the bytes last synced, deleted, whether the base is still an old plain file | all of it | — |
+| `sealedConflict` (new) | note uuid, Drive's file id and revision | all of it | — |
+| `driveDeleteForGood` (new) | Drive file ids of old plain files | ids only | — |
+
+**Why these and not more.** Positions, favourites and `deletedAt` stay in clear: the manual order, the favourites flag and the Corbeille's automatic emptying are SQL on this device alone, and none tells what a note says. The dates of notes and folders go inside, since they tell when the owner wrote.
+
+**The invariant the build must hold, and a test checks after every test of the lots:** a row of an encrypted container never has a non-empty `title`, `name` or `content`, nor a date other than 0. A path that forgets the cipher then writes nothing readable. Every path that writes these columns today must learn the sealed way:
+- `NoteEditorSession`: `save`, `insertNote` (« Note N »), `adoptDraft`; `firstFolderId()` must skip the folders of encrypted containers, or a draft could land in a locked one;
+- `NoteDao.rename`, `FolderDao.rename`;
+- `ExplorerOrderDao.copyNote`, `copyFolder`, `copyContainer`: they append the « (copie) » suffix in SQL, which would spoil a sealed head;
+- `NoteRepositoryImp.createNote` (the demo) and `importNotes`;
+- `DriveSyncEngine.importNote` and `writeNote`; `NoteSyncEntity.title` and `content` and `DriveConflictEntity.localText` and `driveText` hold plaintext copies on disk, so a sealed note never has such rows (§6);
+- `TrashDao.getTrashedNotesFlow`, which joins titles and names.
+
+**Every read goes through the vault too.** A sealed row read raw has `content = ""`: opened as it is, the editor would show nothing, `savedText` would be `""`, and the first key typed would seal a body holding that key alone, over the real text. So a sealed row never becomes a `NoteEditorState` as it is stored: `openNote`, `reopenAtLaunch`, `notesOf` (which feeds `select`, the note `deleteNote` and `leaveOpenNote` move to, and the count of « Note N ») and the repository's flows get the vault's opened copy, with the title, text and dates of its head and body; while the container is locked they get nothing, and opening returns without a change. The cache of a linked note's values, keyed by `(uuid, updatedInstant)` (`docs/design/note-link.md`), keys on the opened copy's edit date, never on the 0 of the clear column. `DriveSyncEngine` never reads a sealed row as a `SyncedNoteRow`: the sealed pass reads its bytes (§6).
+
+**Attachments on disk.** A file of an encrypted container lives in `<data folder>/sealed/<container uuid>/<uuid>.nfile`: the uuid part of its stored name, no extension. The note's text keeps naming it `a7e2….jpg`; the reader maps that name to the sealed file. A file added to a note of an encrypted container (Média, the paperclip, a drop, a paste) is written sealed at once, never plain first.
+
+**Reading them.** Pictures are opened into memory and handed to Coil from there, never through a file; its memory cache is emptied at each lock. Sounds and videos: Android streams them through a `MediaDataSource` that opens chunk by chunk. JavaFX `Media` on the desktop and « Ouvrir » in the system's app (`FileOpener`) need a path: the file is opened into `<data folder>/open/`, which is emptied when its note is left, at the lock, when the app quits and at each launch.
+
+**No search index and no cache on disk.** The search reads names in memory (`NotesTree.matching`); it stays that way for encrypted containers.
+
+**Never written in clear:**
+- `crash.log`: while any container is open, `CrashNet` writes the exception's class and frames, no message (a message can hold text).
+- Logs: the cipher's code logs nothing; its exceptions hold no text and no key.
+- The api answers file (`ui/screens/composition/ApiAnswerCache.kt`): not written for a note of an encrypted container; its answers stay in memory until the lock.
+- Temporary files of exports: none. Exports already write their bytes straight to the file chosen; this stays a rule.
+- The clipboard: at the lock it is emptied if it still holds what the app copied from that container (the app keeps a hash of its last copy and where it came from). The recovery key copied is emptied after 2 minutes.
+- Android's Recents picture: the window is secure while any encrypted container is open, as `AppLock.keepWindowSecure` does while a lock password exists.
+- SQLite's leftovers: `PRAGMA secure_delete=ON` when the database opens, so freed pages are zeroed; after an encryption or a border crossing, `PRAGMA wal_checkpoint(TRUNCATE)` then `VACUUM`. The test that looks for plaintext reads `.db`, `-wal` and `-shm`.
+
+**The device's key stores are not used** (`MacFileNoteeKeyStore`, `WindowsNoteeKeyStore`, `SecretToolNoteeKeyStore`, `AndroidNoteeKeyStore`, `KeychainNoteeKeyStore`): a container key kept there would open the container without its password. The app lock's « Mot de passe oublié ? » (Google sign-in, `AppLock.signInToReset`) never reaches a container.
+
+## 4. Locked and unlocked
+
+**A container locks:**
+- by « Verrouiller » in its menu;
+- when the app lock falls (`AppLock.lock()`, at launch too): every container locks;
+- after a time away: Réglages > Verrouillage, « Conteneurs chiffrés : se verrouillent après 1 min | 5 min | 15 min | À la fermeture », **5 min** at first, through the same `wentAway` and `cameBack` the app lock gets;
+- when the app quits or the phone kills it: the key was in memory only.
+
+Every container starts locked at launch.
+
+**The key while open** lives in memory only, in a `ContainerVault` (one per app, in Koin): the 32 bytes, and the opened heads (titles, folder names, dates) for the explorer. A body is opened only for the open note and for the notes its `::note` lines read. At the lock the key's bytes are overwritten with zeros and dropped with the heads. Java cannot wipe strings: the opened texts are left to the garbage collector (§1).
+
+**What the lock does, in this order:**
+1. The focus leaves the editor and the pane, so a cell or a field being typed is written into the note, as the app lock does (`LockHolesTest`, « what was typed is saved »).
+2. In the session's order (`inOrder`): if the open note is in the container, `save(swapTo(null, null))`. The state replaced, with every key typed until the swap, is sealed and written while the key is still there. Otherwise the open note is saved as it is.
+3. The note that was open is remembered in memory; the next unlock of that container opens it again if nothing else was opened since.
+4. What shows the container closes: the dialogs about its rows, the « Lier une note » picker, the conflict dialog, an export of one of its notes (cancelled, no half file). The explorer drops its rows from the selection and from Copier and Couper, and closes its row.
+5. The clipboard check, the `open/` folder's files of that container, Coil's memory cache, the cache of linked notes' values.
+6. The key is zeroed and dropped. Drive sync goes on (§6).
+
+**Nothing typed is lost**: step 2 seals before step 6, under the same lock as every save.
+
+**What the rest of the app shows of a locked container:**
+
+| Where | Shown | Why |
+|---|---|---|
+| The explorer | Its row: icon, name, no caret, nothing under it. A click asks for its password | Answer 2 |
+| The search, the favourites filter | Treated as empty: only its name can match the search; under the filter it is hidden like any container without favourites | A favourite flag would tell something of what it holds |
+| A `::note` link to one of its notes | The chip « ↗ <label> · verrouillée », its values #NOM? « <nom> verrouillée »; a tap asks for the password, then opens the note | The label is the linking note's own text; nothing of the locked note is read |
+| « Lier une note » | Only the notes of open containers; a locked one is its row, which asks for the password | |
+| The last note at launch | Not opened, the editor stays empty, nothing asks | A password at launch would stand before every other note |
+| Tabs | None: a locked container is never the open place | |
+| The Corbeille (Réglages) | One line per locked encrypted container, deleted or not: « Coffre · verrouillé » and « Déverrouiller »; nothing of its notes. « Vider la corbeille » leaves them | A line per container, whatever it holds, tells no count |
+| Drive's warning icon | A conflict of a locked container does not light it until it is open | It would tell that something changed inside |
+| « Tout exporter », the daily backup | The container as stored, sealed, open or not (§5) | An open moment must not write its text into the backup folder |
+| Télécharger, Importer | Not offered on a locked container; Importer into it asks for the password | |
+
+## 5. Every action at the border
+
+| Action | What happens | Why |
+|---|---|---|
+| **Chiffrer ce conteneur…** | Allowed when no Drive conflict of it is open (« Réglez d'abord… ») and, when Drive is signed in, after a sync that succeeds (offline: « Google Drive doit être joignable… »). Password twice, then the recovery key, then Continuer. One transaction seals every folder and note of it (those in the Corbeille too), writes its key file, and drops its plain sync rows, the container's (`containerSync`), its folders' (`folderSync`) and its notes' (`noteSync`, which hold text), and any `driveConflict` row of it: the old Drive file ids go into `sealedSync` rows (marked as old plain files) and nothing else of them is kept; then checkpoint and `VACUUM`. Then its files are sealed one by one with a progress; « Arrêter » pauses and the rest goes on at each unlock, the plain copy serving meanwhile; a plain file is deleted once its sealed copy is whole and no plain note names it | The notes are atomic: all sealed or none. Files can be large, so they resume. The sync first means Drive holds nothing newer in clear, and no two devices encrypt it each with its own key |
+| **Retirer le chiffrement…** | Its password, then the mirror: one transaction opens every row into the clear columns and drops the key file; files opened one by one with the same progress | |
+| **Changer le mot de passe…** | The current password (or « Mot de passe oublié ? » and the recovery key), the new one twice; the key file is re-wrapped with a new salt and goes to Drive | §2 |
+| **Utiliser la clé de secours** | The key opens it, then a new password twice is required; the recovery key stays the same | The owner leaves with a password he knows |
+| A note or folder **moved** (Couper and Coller, or a drag) **into** an open encrypted container | Sealed in the move's transaction; it **keeps its uuid**, so `::note` links still work; its plain sync row becomes a `sealedSync` row that keeps only the old file; its files are sealed into the container, the plain copy deleted once no plain note names it | Links go by uuid (`docs/design/note-link.md`) |
+| **Copied into** it | Sealed copies with new uuids, as every copy; the original and its files stay plain | |
+| Into a **locked** container | The drop or Coller asks for its password, and goes on once open; Annuler moves nothing | It cannot be sealed without the key |
+| **Moved or copied out** to a plain place | Asks first: « Sortir de « Coffre » ? 3 notes ne seront plus chiffrées. » Then opened into clear columns, its files into plain files | The owner says when his text leaves the encryption |
+| Between **two encrypted containers** | Both must be open (the locked one asks); sealed again with the target's key | One key per container (answer 4) |
+| **Several rows selected** across the border | One action, one question that counts only the notes leaving the encryption (« 2 des 5 notes sortent de « Coffre » »); all or nothing in one transaction. A locked container's rows cannot be selected: they are not shown | |
+| **Supprimer** an encrypted container | Open: as today, its notes to the Corbeille, the question counts them. Locked: no password asked, no count: « Supprimer « Coffre » ? Ce qu'il contient va dans la corbeille ; son mot de passe l'en sort. » Its line stays in the Corbeille | Nothing is lost: the Corbeille and the password bring it back |
+| **Restaurer**, delete for good | As today once open. A restored note brings back its container and folder, still encrypted: the key file stays as long as one row of the container exists, deleted or not, and goes with the container's row deleted for good | |
+| **Copier** an encrypted container itself | Not offered | A copy needs a new key, a password and its own recovery key: make a new encrypted container and paste into it |
+| PDF, picture, Télécharger, Partager, Imprimer of a note **inside** an open container | Allowed; written straight to the file chosen, never through a temporary file; the save step says « Ce fichier ne sera pas chiffré. » | The owner's own act; open question 4 |
+| « Tout exporter », the daily backup | The container goes in sealed, as `<name> (chiffré)/` holding its key file and the same `.nnote`, `.nfolder` and `.nfile` files as on Drive, with a `LISEZ-MOI.txt`. Lot K6 lets Noteelus import it back | Otherwise one open moment would write clear text into the backup folder |
+| Importer `.md`, `.txt` into it | Sealed on insert | |
+| New note, new folder, a rename inside it | Sealed from the first write; a rename seals the head again | |
+| The demo | Never makes an encrypted container. One of its containers may be encrypted like any other; a second run still adds nothing (its uuids are fixed) | |
+
+## 6. Google Drive
+
+**The layout.** A plain container stays as today (`DriveSyncEngine.kt`). An encrypted one is a folder of « Noteelus » with a new kind, and everything in it is a flat file named by its uuid:
+
+```
+Noteelus/
+  Pièces jointes/            plain files only, as today
+  Travail/                   a plain container, as today
+  Coffre/                    noteelus=sealed-container, uuid, color, deleted   (name readable)
+    <container uuid>.nkey    noteelus=container-key       the key file
+    <folder uuid>.nfolder    noteelus=sealed-folder, uuid, deleted
+    <note uuid>.nnote        noteelus=sealed-note, uuid, folder=<folder uuid or empty>; in Drive's trash = in the Corbeille
+    <file uuid>.nfile        noteelus=sealed-file, stored=<uuid part>
+```
+
+A `.nnote` file is `{"v":1,"head":…,"body":…}` in Base64; MIME `application/octet-stream`. Folders are files, not Drive folders: the tree shows only through the folder uuid on each note. `appProperties` hold kinds and uuids only: Drive allows 124 bytes per pair, and no ciphertext fits there. No editing date in clear, unlike a plain note's `editedAt`.
+
+**The order of one sync.** Three rules keep the plain pass of today from taking an encrypted container for one deleted on Drive, then dropping its notes (`finishContainers`, `finishFolders`, `dropLocal`):
+- `DriveClient.listItems()` asks for the sealed kinds too, in the same listing, so a device sees `sealed-container` and its files;
+- the hand-off runs first: a container plain here and sealed on Drive is turned into an encrypted one here (below) before the plain pass looks at anything;
+- the plain pass then leaves out every container that is encrypted here and everything in it, its folders and notes by their place, not only the uuids of sealed notes. The sealed pass runs after it, per encrypted container.
+
+**A second device** gets the container, its key file and its sealed files at its next sync, before any password: its row shows locked; the password or the recovery key opens it with the key file Drive brought.
+
+**Sync while locked.** A sealed item is compared by its bytes, never by its text: here, the SHA-256 of its sealed bytes, its parent and whether it is deleted; on Drive, its revision, parent and trash; the `sealedSync` row holds both as they were at the last sync. One side changed: its bytes are copied to the other, which needs no key. A field is sealed again only on a real edit (the session already skips a save with nothing new), so equal bytes mean nothing changed, and a sync cut after Drive took the bytes finds both sides equal and only saves the row. A note brought into the open note goes through `holdForDrive` and `replaceOpenText`, opened, as today.
+
+**Encryption on Drive**, after the local one, in this order: (1) the key file and every sealed item go up into the container's Drive folder, as new kinds that the plain pass and old apps never list; (2) the container's folder turns to `sealed-container`; (3) every plain file of its notes and folders, and every plain attachment no plain note names, is **deleted for good** (`DriveClient.delete`, never the trash), those in Drive's trash too: their revisions go with them. The ids wait in `driveDeleteForGood`, so a cut sync goes on where it was. Removing the encryption is the mirror. Why: no device ever sees the container without its notes, and no clear copy stays in Drive's trash or revision history.
+
+**A border crossing** (a note moved into, out of, or between encrypted containers) is handled by the sealed pass only: the plain pass never imports, writes or deletes a uuid that is sealed here (the unique index on `note.uuid` would refuse a second row anyway). The new file goes up first, then the old one is deleted for good if Drive still has the revision remembered; otherwise it is a conflict.
+
+**A device that held the container in clear** (updated, it finds `sealed-container` at its next sync): it takes the key file, marks the container encrypted and locked, drops the container's and its folders' plain sync rows (their folders are taken from Drive's sealed folders), and for each of its notes: unchanged since its last sync, it is replaced by Drive's sealed twin, its clear columns emptied and its plain sync row dropped; changed here or new, it is kept aside (`waitsForSeal`), hidden from the explorer, sealed at the first unlock on this device and sent as an edit, or as a conflict if Drive's twin changed too. Then `VACUUM`.
+
+**Conflicts.** Changed on both sides: a `sealedConflict` row with Drive's file id and revision only, no text; nothing is written on either side. It waits for the container to be open; then both sides are opened (Drive's downloaded then). Equal texts: settled without asking. Otherwise the owner's three choices as today: « Garder la plus récente » (the edit dates inside the heads), « Garder celle de cet appareil », « Fusionner à la main » (both texts between markers, sealed). Two key files (the password changed on two devices): the one with the later `changed` wins on both; they wrap the same key, so no note is lost; the other password stops working, the recovery key always works.
+
+**Attachments.** A sealed file cannot be found by reading notes while locked (`attachmentNamesOf` reads text), so sealed files sync by listing: each one here and not on Drive goes up, each one on Drive and not here comes down, locked or not; one is deleted on Drive only with its container deleted for good. The plain copy in « Pièces jointes » of a file now sealed here, that no plain note here names, is deleted for good: the one exception to « sync never deletes a file ». A plain note on another device that still named it (only a copy made there and not synced yet) would then show « Réessayer »; that is accepted.
+
+**A device that has not updated the app.** Its listing asks for its own kinds only, so it never sees a sealed item. It sees the container gone from Drive: its unchanged notes go to its Corbeille; a note it changed meanwhile is sent back in clear, in a plain container of the same uuid. The new app treats any plain item whose uuid is sealed here as a border crossing: its text becomes an edit or a conflict at the next unlock, and the plain file is deleted for good. Even so: **update every device before encrypting a container that already holds notes.** The schema change of this build empties every device's notes anyway, so each must update.
+
+**Two devices encrypting the same container** within one sync of each other cannot happen once the sync-first rule holds. If it ever does, Drive keeps the oldest key file; the other device turns its own into a copy with new uuids at its next unlock.
+
+## 7. The UI, screen by screen
+
+Everything in the app's own components: `NoteeMenu` and `NoteeMenuEntry` (`docs/design/menus.md`), `NoteeDialogBox` with its fields list as `SetPasswordDialog` and `LockPasswordDialog` use it (`ui/components/items/lock/LockDialogs.kt`), `NoteeIconButton`, the segments of Réglages. Both themes, a phone's width, hover, pressed and focus states; pictures looked at before merging.
+
+**The explorer's row.** Locked: the chosen icon (§8) in the container's colour, its name bold as a container's, no caret, nothing under it; a click or Enter opens « Déverrouiller »; it can still be dragged among containers. Open: the open icon, and it opens and closes as any container. On a phone the same, a tap for the click.
+
+**The container's menu** (groups as `menus.md` orders them, the encryption group just before Supprimer):
+
+| State | Entries |
+|---|---|
+| Plain | Renommer, Couleur \| Nouveau dossier, Nouvelle note \| Copier, Couper, Coller \| Chiffrer ce conteneur… \| Supprimer |
+| Open | Renommer, Couleur \| Nouveau dossier, Nouvelle note \| Couper, Coller \| Verrouiller, Changer le mot de passe…, Retirer le chiffrement… (and « Reprendre le chiffrement (12 fichiers) » while files are left) \| Supprimer |
+| Locked | Déverrouiller… \| Renommer, Couleur \| Changer le mot de passe… \| Supprimer |
+
+Icons: Chiffrer and Verrouiller the padlock (`ActionbarIconPack.Lock`), Déverrouiller Tabler's `lock-open`, Changer le mot de passe `key`, Retirer le chiffrement `lock-off`, drawn with `tablerOutline` as the pack's other icons.
+
+**« Chiffrer « Coffre » »**, three steps in one dialog:
+1. The text, « Mot de passe » and « Confirmer le mot de passe », the line « 8 caractères au moins. Les sauvegardes faites avant aujourd'hui gardent ces notes en clair. » Continuer is enabled when both match and are 8 characters or more; « Les mots de passe diffèrent » as the lock says it.
+2. « Votre clé de secours »: the 8 groups in a monospace block, two lines of four (four lines of two on a phone), selectable; three buttons Copier, Enregistrer…, Imprimer…; the box « Je l'ai mise en lieu sûr »; Continuer is enabled only once it is ticked. Annuler here encrypts nothing. Enregistrer writes through the save dialog a `.txt` named « Noteelus - clé de secours - Coffre » with the key, the container's name, the date and two lines saying what it is; never the password. Imprimer opens the system's print dialog with one page, with no file: `java.awt.print.PrinterJob` on the desktop, `PrintManager` with a `PrintedPdfDocument` on Android.
+3. The progress: « Chiffrement de « Coffre »… », a bar, « 12 / 40 fichiers », Arrêter. At the end it closes and says « « Coffre » est chiffré. » The container stays open.
+
+**« Déverrouiller « Coffre » »**: « Mot de passe », the button Déverrouiller, the text button « Utiliser la clé de secours », Annuler. While the derivation runs: « Vérification… ». Wrong: « Mot de passe incorrect. », then « Réessayez dans 4 s. »: 1 s, doubling, at most 30 s, per container, in memory, as `AppLock.check` waits. Damaged key file here and on Drive, a newer format, iOS: the messages of the table below, with Annuler only.
+
+**« Clé de secours de « Coffre » »**: one monospace field that capitalises and groups as it is typed; « Le groupe 3 ne correspond pas : vérifiez-le. », « Cette clé n'ouvre pas « Coffre ». »; once it opens, « Choisissez un nouveau mot de passe » twice, then Déverrouiller.
+
+**« Changer le mot de passe de « Coffre » »**: « Mot de passe actuel », « Nouveau mot de passe », « Confirmer le mot de passe », the text button « Mot de passe oublié ? » that leads to the recovery key.
+
+**« Retirer le chiffrement de « Coffre » ? »**: the text, « Mot de passe », the red button « Retirer le chiffrement », then the progress of step 3.
+
+**Questions at the border**: « Sortir de « Coffre » ? » with the count and Sortir; « Copier hors de « Coffre » ? »; the locked container's Supprimer (§5).
+
+**Réglages > Verrouillage**: a row « Conteneurs chiffrés », « Se verrouillent après » with the segments « 1 min | 5 min | 15 min | À la fermeture », the line « Ils se verrouillent aussi avec l'app. »
+
+**The Corbeille**: the line per locked container (§4).
+
+**New strings** (the existing `lock_password`, `lock_confirm_password`, `lock_passwords_differ`, `lock_wrong_password`, `lock_wait` and `dialog_box_dismiss_button` are reused):
+
+| Key | Français | English |
+|---|---|---|
+| `container_encrypt` | Chiffrer ce conteneur… | Encrypt this container… |
+| `container_lock` | Verrouiller | Lock |
+| `container_unlock` | Déverrouiller… | Unlock… |
+| `container_change_password` | Changer le mot de passe… | Change password… |
+| `container_remove_encryption` | Retirer le chiffrement… | Remove encryption… |
+| `container_resume_encryption` | Reprendre le chiffrement (%1$d fichiers) | Resume encryption (%1$d files) |
+| `encrypt_title` | Chiffrer « %1$s » | Encrypt “%1$s” |
+| `encrypt_text` | Ses notes, ses dossiers et ses fichiers seront chiffrés sur cet appareil et sur Google Drive. Sans le mot de passe ni la clé de secours, personne ne pourra les lire, pas même nous. | Its notes, folders and files will be encrypted on this device and on Google Drive. Without the password or the recovery key, nobody can read them, not even us. |
+| `encrypt_rule` | 8 caractères au moins. | At least 8 characters. |
+| `encrypt_old_backups` | Les sauvegardes faites avant aujourd'hui gardent ces notes en clair. | Backups made before today still hold these notes unencrypted. |
+| `encrypt_delete_old_backups` | Supprimer les sauvegardes automatiques faites avant | Delete the automatic backups made before |
+| `encrypt_continue` | Continuer | Continue |
+| `encrypt_needs_drive` | Google Drive doit être joignable pour chiffrer ce conteneur : vos autres appareils doivent l'apprendre. | Google Drive must be reachable to encrypt this container, so that your other devices learn it. |
+| `encrypt_conflicts_first` | Réglez d'abord les conflits Google Drive de ce conteneur. | Settle this container's Google Drive conflicts first. |
+| `recovery_title` | Votre clé de secours | Your recovery key |
+| `recovery_text` | Elle ouvre « %1$s » si vous oubliez le mot de passe. Elle ne sera plus jamais affichée. | It opens “%1$s” if you forget the password. It will never be shown again. |
+| `recovery_copy` | Copier | Copy |
+| `recovery_save` | Enregistrer… | Save… |
+| `recovery_print` | Imprimer… | Print… |
+| `recovery_kept` | Je l'ai mise en lieu sûr | I have put it somewhere safe |
+| `recovery_copied` | Clé copiée. Le presse-papiers sera vidé dans 2 minutes. | Key copied. The clipboard will be cleared in 2 minutes. |
+| `recovery_file_name` | Noteelus - clé de secours - %1$s | Noteelus - recovery key - %1$s |
+| `encrypting` | Chiffrement de « %1$s »… | Encrypting “%1$s”… |
+| `decrypting` | Retrait du chiffrement de « %1$s »… | Removing the encryption of “%1$s”… |
+| `encrypting_files` | %1$d / %2$d fichiers | %1$d / %2$d files |
+| `encrypt_stop` | Arrêter | Stop |
+| `encrypt_paused` | La suite se fera au prochain déverrouillage. | The rest will be done at the next unlock. |
+| `encrypt_done` | « %1$s » est chiffré. | “%1$s” is encrypted. |
+| `decrypt_done` | « %1$s » n'est plus chiffré. | “%1$s” is no longer encrypted. |
+| `unlock_title` | Déverrouiller « %1$s » | Unlock “%1$s” |
+| `unlock_button` | Déverrouiller | Unlock |
+| `unlock_checking` | Vérification… | Checking… |
+| `unlock_use_recovery` | Utiliser la clé de secours | Use the recovery key |
+| `unlock_damaged` | Le fichier de clé de « %1$s » est abîmé sur cet appareil et sur Google Drive. | The key file of “%1$s” is damaged on this device and on Google Drive. |
+| `unlock_newer` | « %1$s » a été chiffré par une version plus récente de Noteelus. Mettez l'app à jour. | “%1$s” was encrypted by a newer Noteelus. Update the app. |
+| `unlock_unavailable` | Les conteneurs chiffrés ne s'ouvrent pas encore sur cet appareil. | Encrypted containers cannot be opened on this device yet. |
+| `recovery_enter_title` | Clé de secours de « %1$s » | Recovery key for “%1$s” |
+| `recovery_enter_label` | Clé de secours | Recovery key |
+| `recovery_group_wrong` | Le groupe %1$d ne correspond pas : vérifiez-le. | Group %1$d does not match: check it. |
+| `recovery_wrong` | Cette clé n'ouvre pas « %1$s ». | This key does not open “%1$s”. |
+| `recovery_new_password` | Choisissez un nouveau mot de passe. | Choose a new password. |
+| `change_password_title` | Changer le mot de passe de « %1$s » | Change the password of “%1$s” |
+| `change_password_current` | Mot de passe actuel | Current password |
+| `change_password_new` | Nouveau mot de passe | New password |
+| `change_password_forgot` | Mot de passe oublié ? | Forgot the password? |
+| `change_password_done` | Mot de passe changé. | Password changed. |
+| `remove_encryption_title` | Retirer le chiffrement de « %1$s » ? | Remove the encryption of “%1$s”? |
+| `remove_encryption_text` | Ses notes et ses fichiers seront de nouveau écrits en clair sur cet appareil et sur Google Drive. | Its notes and files will be written unencrypted again on this device and on Google Drive. |
+| `remove_encryption_button` | Retirer le chiffrement | Remove encryption |
+| `move_out_title` | Sortir de « %1$s » ? | Move out of “%1$s”? |
+| `move_out_text` (plural) | %1$d note ne sera plus chiffrée. / %1$d notes ne seront plus chiffrées. | %1$d note will no longer be encrypted. / %1$d notes will no longer be encrypted. |
+| `move_out_some` | %1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées. | %1$d of the %2$d notes leave “%3$s” and will no longer be encrypted. |
+| `move_out_button` | Sortir | Move out |
+| `copy_out_title` | Copier hors de « %1$s » ? | Copy out of “%1$s”? |
+| `copy_out_text` | Les copies ne seront pas chiffrées. | The copies will not be encrypted. |
+| `delete_locked_text` | Ce qu'il contient va dans la corbeille ; son mot de passe l'en sort. | What it holds goes to the bin; its password brings it back. |
+| `export_not_encrypted` | Ce fichier ne sera pas chiffré. | This file will not be encrypted. |
+| `note_link_locked` | ↗ %1$s · verrouillée | ↗ %1$s · locked |
+| `note_value_locked` | %1$s verrouillée | %1$s locked |
+| `note_damaged` | Cette note est abîmée et ne peut pas être lue. | This note is damaged and cannot be read. |
+| `trash_locked_line` | %1$s · verrouillé | %1$s · locked |
+| `settings_containers` | Conteneurs chiffrés | Encrypted containers |
+| `settings_containers_after` | Se verrouillent après | Lock after |
+| `settings_containers_at_close` | À la fermeture | On close |
+| `settings_containers_note` | Ils se verrouillent aussi avec l'app. | They also lock with the app. |
+
+## 8. The icon: four options for the owner
+
+Drawn in the explorer as it renders (`Bonsai` with `ExplorerBonsaiStyle`, the panel's `tertiaryContainer`, 22 dp icons at density 2), each picture with **Travail** plain and open, **Personnel** encrypted and open, **Coffre** locked. In `docs/design/encrypted-containers/`:
+
+| | Locked | Open | Pictures |
+|---|---|---|---|
+| Close-up of all four, real size and large | | | `0-apercu-light.png`, `0-apercu-dark.png` |
+| **1. Cadenas au coin** | the box and a closed padlock at its lower right | the box and an open padlock | `1-cadenas-au-coin-light.png`, `-dark.png` |
+| 2. Boîte scellée | the box with a band over its lid and a keyhole | the plain box, no badge | `2-boite-scellee-light.png`, `-dark.png` |
+| 3. Coffre-fort | a safe with its dial | the safe, its door open | `3-coffre-fort-light.png`, `-dark.png` |
+| 4. Bouclier | a shield with a keyhole | the shield with an open padlock | `4-bouclier-light.png`, `-dark.png` |
+
+**Recommended: 1, « Cadenas au coin ».** It keeps the box he chose for containers on 11 November, the padlock says locked or open in both states, it reads at 22 dp in both themes, and it is how the app already draws « Nouveau conteneur » (`BoxPlus`, the box with a badge at the same corner). Option 2 makes an open encrypted container look like a plain one; 3 and 4 drop the box.
+
+The whole icon takes the container's colour (`nodeIconTint` tints one colour); a badge of another colour would need a change to `BonsaiStyle`. The paths, for `tablerOutline` in `ui/icons/actionbariconpack/TablerOutline.kt` (24 units, stroke 2):
+
+```
+1 locked  "M20 10.5v-3l-8 -4.5l-8 4.5v9l8 4.5" "M12 12l8 -4.5" "M12 12l0 9" "M12 12l-8 -4.5"
+          "M14 17.5a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3.5a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1z" "M16 16.5v-2a2 2 0 1 1 4 0v2"
+1 open    the same, its last path "M16 16.5v-3.5a2 2 0 0 1 4 0"
+2 locked  the box (Box) + "M16 5.25l-8 4.5v3.5" "M15.1 13.6a.9 .9 0 1 0 1.8 0a.9 .9 0 1 0 -1.8 0" "M16 14.5v2"
+2 open    the box (Box)
+3 locked  "M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" "M9 11.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+          "M12 11.5l1.5 -1.5" "M6 19v2" "M18 19v2"
+3 open    "M9 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v11a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" "M9 4.5l-6 2v12l6 1.5"
+          "M5 12.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" "M12 11.5h6" "M12 19v2" "M19 19v2"
+4 shield  "M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"
+4 locked  shield + "M11 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" "M12 12l0 2.5"
+4 open    shield + "M9 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v2.5a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" "M10.5 12v-2.5a1.5 1.5 0 0 1 3 0"
+```
+
+## 9. The lots, in build order
+
+| Lot | Delivers | Risk | Tests that prove it | Who, hours |
+|---|---|---|---|---|
+| **K1** The cipher | `aesGcmSeal`/`Open`, HKDF, SHA-256, the file stream, the key file (make, open by password or recovery key, re-wrap), the recovery key (make, show, read back, check); iOS refusing; the self-test check | Low, but everything rests on it | Known-answer vectors (GCM, HKDF RFC 5869, PBKDF2); round trips; a wrong password and a damaged key file told apart; a head in a body's place, a note's field in another note's, another container's: refused; a file cut, reordered or extended: refused; every single wrong character of a group, at every place, named by its group; a newer `v` refused without a write | Opus, 4 |
+| **K2** Storage and the lock | Schema 8; `ContainerVault`; the repository's view (tree, search, favourites, links, Corbeille, counts) opening heads in memory; every write path of §3 sealed; `firstFolderId` skipping encrypted folders; the lock sequence; encrypt and remove locally with the files' job; password change and recovery; `secure_delete`, checkpoint, `VACUUM`; crash log, api answers, clipboard, `open/` folder, Coil, Android's secure window | **High**: it writes notes. Heavy review: three runs, 10 mutations, the three targets built | Nothing readable: a marker string in titles, names, texts and files is not found in `.db`, `-wal`, `-shm` or the data folder after encrypting; the invariant of §3 after every test; nothing typed lost: a burst of keys, a cell being typed, then Verrouiller, unlock, the text is there; a sealed note opened and one key typed: its body is the old text and that key; nothing opens while locked; the open note, tabs, dialogs and selection gone at the lock; links, search, favourites, last note, Corbeille as §4; a damaged row shows as damaged, the others open; encrypt then remove gives the same notes byte for byte; a draft never lands in a locked container | Opus, 12 |
+| **K3** The UI | The row and its icon (the owner's choice), the menus, the five dialogs, the border questions, Réglages' row, the Corbeille line, the strings in both languages | Low to medium | The dialog flows (Continuer held until the box is ticked, the wait after wrong tries, a group named); pictures in both themes and at a phone's width, looked at | Gemini for the dialogs' layout, checked by Opus; 6 |
+| **K4** The border | Cut, copy, paste, drag and several rows across the border; files sealed and opened with them; a locked target asking; Supprimer while locked; exports straight to their file with the line; « Tout exporter » and the backup sealed | High: it moves notes | A move in and out keeps the uuid and the links; a copy gets new uuids; several rows, all or nothing; no plain copy left of a moved note or its files; a backup made while open holds no marker string | Opus, 8 |
+| **K5** Drive | The sealed kinds and layout, the sealed pass, encryption and its removal on Drive in their order, border crossings, the second device, conflicts waiting for the unlock, sealed files by listing, the clean-up after an old app | **High**: it syncs. Heavy review | Against the fake Drive only (tests never reach a real service): two devices, A encrypts, B sees it locked and opens it with the password, then the recovery key; A's own next syncs after the encryption keep every note, on A and on Drive; sync while locked moves bytes both ways; a conflict made while locked, settled at the unlock, equal texts settled alone; no marker string in any file, name or `appProperties` of the fake Drive; every old plain file deleted for good, not trashed; a note moved in on A while B edits it in clear; an old app's plain re-creation cleaned up; a sync cut at every step finishes at the next | Opus, 10 |
+| **K6** Back from a zip | Importer reads a sealed container's folder from « Tout exporter » or a backup and brings it back locked, when its uuid is not here | Low | Export, empty the database, import, open with the password | Sonnet, checked by Opus; 3 |
+
+About 43 h. K1, then K2; K3 can start on K2's interfaces; K4 and K5 after K2; K6 last.
+
+**Only the owner's hands or the real Drive can try:** a real `files.delete` under `drive.file` on a file in Drive's trash, and that its revisions are gone after it; the encryption seen by the Mac and the Pixel through the real Drive; the derivation's time on the Pixel and on Windows; the print dialogs (Mac, Windows, Android) and the save dialogs; the secure window on the Pixel; how the dialogs feel; which icon.
+
+## 10. Open questions for the owner
+
+1. **Touch ID or the fingerprint to open a container?** Recommended: not now. The password only, so the container's key is never in the system's key store. It can come later behind the system's prompt, as the app lock does.
+2. **Should the container's name be hidden on Drive too?** Recommended: no. It stays readable as on the device; hidden, another device could only show « Conteneur chiffré » until the password is typed, which goes against answer 2 there. A neutral name is the way if the name itself says too much.
+3. **When does an open container lock by itself?** Recommended: with the app lock, and after 5 minutes away; Réglages offers 1, 5 or 15 minutes, or only when the app closes.
+4. **May a note of an open encrypted container be exported in clear** (PDF, picture, Télécharger, Partager, Imprimer)? Recommended: yes, as his own act, with the line « Ce fichier ne sera pas chiffré »; « Tout exporter » and the daily backup always keep the container sealed.
+5. **The 7 daily backups made before the encryption hold the container in clear.** Recommended: step 1 of the « Chiffrer » dialog offers the box « Supprimer les sauvegardes automatiques faites avant », ticked. Only files named `Noteelus-auto-*.zip` (`AutoBackup.kt`), which the app made, are deleted; his own zips are left alone.
