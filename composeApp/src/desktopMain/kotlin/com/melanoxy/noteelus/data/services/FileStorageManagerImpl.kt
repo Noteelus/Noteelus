@@ -65,6 +65,8 @@ class FileStorageManagerImpl : FileStorageManager {
         try {
             val file = File(filePath)
             if (isFileInAppDirectory(file)) {
+                // A video's player lets its file go first: Windows deletes no file that is held
+                letGoOfVideos(file.path)
                 file.delete()
             } else false
         } catch (e: Exception) {

@@ -104,6 +104,81 @@ class JavaFxVideoPlayerTest {
         assertTrue(System.nanoTime() - started < 5_000_000_000L, "at once")
     }
 
+    // On Windows the system's decoder now and then refuses a file it reads a moment later: the
+    // opening is tried three times, 150 ms apart, before the video is said unreadable
+    @Test
+    fun anOpeningRefusedIsTriedAgainAfterAShortWait() = runBlocking {
+        class Refused : Exception("ERROR_MEDIA_INVALID")
+        assertEquals(3 to 150L, OPEN_TRIES to OPEN_RETRY_MILLIS)
+
+        val tries = mutableListOf<Long>()
+        val opened = openedInTries(isRefusal = { it is Refused }) {
+            tries += System.nanoTime()
+            if (tries.size < 3) throw Refused()
+            "opened"
+        }
+        assertEquals("opened", opened)
+        assertEquals(3, tries.size, "the third try opens it")
+        tries.zipWithNext().forEach { (one, next) -> assertTrue(next - one >= 140_000_000L, "a wait of 150 ms between two tries, here ${(next - one) / 1_000_000} ms") }
+
+        // Refused three times, it cannot be read: the last refusal is what is said, and no fourth try
+        var count = 0
+        val failure = runCatching { openedInTries(isRefusal = { it is Refused }) { count++; throw Refused() } }.exceptionOrNull()
+        assertTrue(failure is Refused, "$failure")
+        assertEquals(3, count)
+
+        // What is no refusal of the player, as an opening that timed out, is not tried again
+        count = 0
+        assertTrue(runCatching { openedInTries(isRefusal = { it is Refused }) { count++; error("The video did not open") } }.isFailure)
+        assertEquals(1, count)
+
+        // A file that opens at once is opened once
+        count = 0
+        openedInTries(isRefusal = { it is Refused }) { count++ }
+        assertEquals(1, count)
+    }
+
+    // The real player, refused by JavaFX (here a file that is not there: the Mac's decoder refuses
+    // nothing it can open): three tries, then the player's own refusal is said, and nothing is held
+    @Test
+    fun aVideoThePlayerRefusesIsTriedThreeTimesAndHeldByNoPlayer() = runBlocking {
+        val before = heldVideoCount
+        val missing = File(folder, "missing.mp4")
+        val started = System.nanoTime()
+        val failure = runCatching { player.load(missing.path) }.exceptionOrNull()
+        assertTrue(failure is javafx.scene.media.MediaException, "the player's own refusal is what is said: $failure")
+        assertTrue(System.nanoTime() - started >= 280_000_000L, "two waits of 150 ms, for three tries")
+        assertEquals(before, heldVideoCount, "no player of a refused try is left with the file")
+    }
+
+    // A player lets its file go, and that is waited for, before the file is deleted: Windows
+    // deletes no file a player holds
+    @Test
+    fun aPlayerHasLetItsFileGoBeforeItIsDeleted() = runBlocking {
+        val before = heldVideoCount
+        val first = player.load(video.path)
+        val other = File(folder, "other.mp4").apply { writeBytes(video.readBytes()) }
+        val second = player.load(other.path)
+        assertEquals(before + 2, heldVideoCount)
+
+        // Only the players of the file named
+        letGoOfVideos(video.path)
+        assertEquals(before + 1, heldVideoCount, "the first video's player is disposed of, the other's is not")
+        first.play()
+        assertFalse(first.isPlaying && first.positionMillis > 0, "a video let go plays no more")
+        assertTrue(video.delete())
+
+        // release() alone does not wait; whoever deletes next does
+        second.release()
+        letGoOfVideos()
+        assertEquals(before, heldVideoCount, "every player is disposed of")
+
+        // The first picture's player is let go before the picture is handed back
+        assertNotNull(player.posterOf(other.path, 64))
+        assertEquals(before, heldVideoCount, "the poster's player holds nothing once the poster is given")
+        assertTrue(other.delete())
+    }
+
     private fun copied(name: String) = File(folder, name).apply {
         writeBytes(checkNotNull(JavaFxVideoPlayerTest::class.java.getResourceAsStream("/videos/$name")).readBytes())
     }

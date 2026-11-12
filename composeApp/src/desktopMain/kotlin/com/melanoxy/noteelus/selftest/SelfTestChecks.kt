@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.data.services.VideoPlayer
 import com.melanoxy.noteelus.data.services.WindowsNoteeKeyStore
 import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
+import com.melanoxy.noteelus.data.services.letGoOfVideos
 import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
@@ -613,6 +614,8 @@ private suspend fun SelfTestApp.video(): String {
         return "${poster.width} by ${poster.height}, ${poster.durationMillis} ms, its first picture blue, never shown"
     } finally {
         video.release()
+        // Its file is in the folder the self-test removes at its end
+        letGoOfVideos(file.path)
     }
 }
 

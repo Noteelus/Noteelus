@@ -17,6 +17,7 @@ import javafx.scene.SnapshotParameters
 import javafx.scene.image.PixelFormat
 import javafx.scene.image.WritableImage
 import javafx.scene.media.Media
+import javafx.scene.media.MediaException
 import javafx.scene.media.MediaPlayer
 import javafx.scene.media.MediaView
 import javafx.scene.paint.Color
@@ -24,6 +25,8 @@ import javafx.util.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -36,6 +39,7 @@ import org.jetbrains.skia.ImageInfo
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
@@ -44,6 +48,13 @@ import kotlin.math.roundToInt
 
 // How long a video may take to open, and its first picture to show
 private const val OPEN_TIMEOUT_MILLIS = 10_000L
+
+// How many times a video's opening is tried before it is said unreadable, and the wait between two
+internal const val OPEN_TRIES = 3
+internal const val OPEN_RETRY_MILLIS = 150L
+
+// How long a player may take to let its file go
+private const val LET_GO_TIMEOUT_MILLIS = 5_000L
 
 // The widest a video's pictures are copied into the pane, in pixels
 private const val MAX_PICTURE_WIDTH = 1_920
@@ -70,7 +81,8 @@ class JavaFxVideoPlayer : VideoPlayer {
             val picture = video.firstPicture()
             return VideoPoster(picture, video.width, video.height, video.durationMillis)
         } finally {
-            video.release()
+            // Whoever asked for the picture may delete the file next: the player has let it go by then
+            withContext(NonCancellable) { video.letGo() }
         }
     }
 
@@ -79,17 +91,60 @@ class JavaFxVideoPlayer : VideoPlayer {
     private suspend fun open(path: String): JavaFxVideo {
         startJavaFx()
         val turn = withContext(Dispatchers.IO) { mp4QuarterTurnOf(File(path)) }
+        return openedInTries { openedOnce(path, turn) }
+    }
+
+    private suspend fun openedOnce(path: String, turn: Int): JavaFxVideo {
         val video = withContext(JavaFx) { JavaFxVideo(path, turn) }
         try {
             // A timeout is an error, not a cancellation, so that the pane opens the video in the
             // system's player instead
             withTimeoutOrNull(OPEN_TIMEOUT_MILLIS) { video.ready.await() } ?: error("The video did not open")
         } catch (e: Exception) {
-            video.release()
+            // Let go before the next try, or before the caller does anything with the file
+            withContext(NonCancellable) { video.letGo() }
             throw e
         }
         return video
     }
+}
+
+// A video's opening, tried again after a short wait when the player refuses the file: on Windows
+// Media Foundation now and then says ERROR_MEDIA_INVALID of a file it reads a moment later. Only a
+// refusal is tried again, never an opening that timed out, which already waited long. After the
+// last try the video cannot be read, and the last refusal says why
+internal suspend fun <T> openedInTries(
+    tries: Int = OPEN_TRIES,
+    waitMillis: Long = OPEN_RETRY_MILLIS,
+    isRefusal: (Exception) -> Boolean = { it is MediaException },
+    open: suspend () -> T,
+): T {
+    var attempt = 1
+    while (true) {
+        try {
+            return open()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (attempt >= tries || !isRefusal(e)) throw e
+        }
+        attempt++
+        delay(waitMillis)
+    }
+}
+
+// The videos whose player still holds its file: from their opening until JavaFX has disposed of it
+private val heldVideos = ConcurrentHashMap.newKeySet<JavaFxVideo>()
+
+// How many players hold a file now
+internal val heldVideoCount: Int get() = heldVideos.size
+
+// Before a video's file is deleted, or the folder it is in: every player of that file, or every
+// player when no file is named, is let go, and its disposal waited for. On Windows a file a player
+// still holds cannot be deleted. With no video open it does nothing, and never starts JavaFX
+suspend fun letGoOfVideos(path: String? = null) {
+    val file = path?.let { File(it).absoluteFile }
+    heldVideos.filter { file == null || it.file == file }.forEach { it.letGo() }
 }
 
 // The JavaFX thread, which alone touches a player or a view
@@ -121,9 +176,14 @@ private class Frame(val bitmap: ImageBitmap)
 // portrait video: the view is turned by it, and its pictures are copied turned
 private class JavaFxVideo(path: String, private val turn: Int) : Video {
 
+    val file: File = File(path).absoluteFile
+
     val ready = CompletableDeferred<Unit>()
 
-    private val media = Media(File(path).toURI().toString())
+    // Completed once JavaFX has disposed of the player, which then no longer holds the file
+    private val gone = CompletableDeferred<Unit>()
+
+    private val media = Media(file.toURI().toString())
     private val player = MediaPlayer(media)
     private val view = MediaView(player).apply {
         isPreserveRatio = true
@@ -159,6 +219,7 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
     }
 
     init {
+        heldVideos += this
         // A MediaView only draws inside a scene, which no window shows
         Scene(Group(view))
         player.setOnReady {
@@ -206,11 +267,23 @@ private class JavaFxVideo(path: String, private val turn: Int) : Video {
 
     override fun release() {
         playing = false
+        if (isReleased) return
         isReleased = true
         Platform.runLater {
-            pulses.stop()
-            player.dispose()
+            try {
+                pulses.stop()
+                player.dispose()
+            } finally {
+                heldVideos -= this
+                gone.complete(Unit)
+            }
         }
+    }
+
+    // Released, and its disposal waited for: after it the player no longer holds the file
+    suspend fun letGo() {
+        release()
+        withTimeoutOrNull(LET_GO_TIMEOUT_MILLIS) { gone.await() }
     }
 
     // The pictures are copied at the width they show at, never wider than the video. A turned
