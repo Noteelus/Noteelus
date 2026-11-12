@@ -602,4 +602,7 @@
     <string name="tab_menu_add_favourite">Ajouter aux favoris</string>
     <string name="tab_menu_remove_favourite">Retirer des favoris</string>
     <string name="tab_menu_reveal">Afficher dans l'explorateur</string>
+    <string name="app_name" translatable="false">Noteelus</string>
+    <string name="dialog_box_confirm_button" translatable="false">Ok</string>
+    <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
 </resources>
