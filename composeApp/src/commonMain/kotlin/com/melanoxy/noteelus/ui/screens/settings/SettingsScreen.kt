@@ -693,7 +693,7 @@ fun SettingsScreen(
             }
         }
 
-        if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller) { isPhoneGuideOpen = false }
+        if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller, driveConnected = driveAccount is DriveAccount.SignedIn) { isPhoneGuideOpen = false }
 
         // Confirm Delete Forever Dialog
         if (noteToDeleteForever != null) {

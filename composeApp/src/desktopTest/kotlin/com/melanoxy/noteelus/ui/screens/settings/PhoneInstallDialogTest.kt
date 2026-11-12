@@ -28,6 +28,7 @@ import noteelus.composeapp.generated.resources.phone_install_no_network
 import noteelus.composeapp.generated.resources.phone_install_preparing
 import noteelus.composeapp.generated.resources.phone_install_qr_description
 import noteelus.composeapp.generated.resources.phone_install_step_allow
+import noteelus.composeapp.generated.resources.phone_install_step_drive
 import noteelus.composeapp.generated.resources.phone_install_step_open
 import noteelus.composeapp.generated.resources.phone_install_step_scan
 import noteelus.composeapp.generated.resources.settings_phone_install
@@ -114,6 +115,30 @@ class PhoneInstallDialogTest {
             assertTrue(scene.has(getString(Res.string.phone_install_step_allow)))
             assertTrue(scene.has(getString(Res.string.phone_install_step_open)))
             assertTrue(scene.has(getString(Res.string.phone_install_iphone)))
+            assertFalse(scene.has(getString(Res.string.phone_install_step_drive)), "no Drive step while this computer is not connected")
+        }
+    }
+
+    // Connected to Drive here: a fourth step sends the phone to Drive, where the notes are
+    @Test
+    fun connectedToDriveTheGuideEndsWithTheDriveSignInOnThePhone() = runBlocking {
+        val installer = FakeInstaller(PhoneInstallOffer.Serving(address))
+        TestScene { Themed { PhoneInstallDialog(installer, driveConnected = true) {} } }.use { scene ->
+            app.waitUntil("the address shows") { scene.has(address) }
+            val drive = getString(Res.string.phone_install_step_drive)
+            assertTrue(scene.has(drive))
+            assertTrue(scene.has("4"), "numbered after the three others")
+            assertEquals("Connectez-vous à Google Drive sur le téléphone pour retrouver vos notes.", textIn(java.util.Locale.FRANCE))
+        }
+    }
+
+    private fun textIn(locale: java.util.Locale): String {
+        val before = java.util.Locale.getDefault()
+        return try {
+            java.util.Locale.setDefault(locale)
+            runBlocking { getString(Res.string.phone_install_step_drive) }
+        } finally {
+            java.util.Locale.setDefault(before)
         }
     }
 
@@ -200,6 +225,33 @@ class PhoneInstallDialogTest {
             scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == action } == true }
             app.waitUntil("the guide opens") { scene.has(getString(Res.string.phone_install_no_apk)) }
             assertEquals(1, installer.sessions.size)
+        }
+    }
+
+    // Réglages give the guide whether this computer is connected to Drive
+    @Test
+    fun reglagesConnectedToDriveOpenTheGuideWithItsDriveStep() = runBlocking {
+        val installer = FakeInstaller(PhoneInstallOffer.Serving(address))
+        TestScene {
+            Themed {
+                SettingsScreen(
+                    onClose = {},
+                    userPreferencesRepository = app.userPreferencesRepository,
+                    noteRepository = app.noteRepository,
+                    sharedComponentViewModel = app.sharedComponentViewModel,
+                    fileStorageManager = app.fileStorageManager,
+                    driveAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth(),
+                    phoneInstaller = installer,
+                )
+            }
+        }.use { scene ->
+            val label = getString(Res.string.settings_phone_install)
+            scene.scrollIntoView { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+            app.settle()
+            val action = getString(Res.string.settings_phone_install_action)
+            scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == action } == true }
+            app.waitUntil("the guide shows its steps") { scene.has(address) }
+            assertTrue(scene.has(getString(Res.string.phone_install_step_drive)))
         }
     }
 }

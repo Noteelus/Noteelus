@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_coming
+import noteelus.composeapp.generated.resources.composition_attachment_not_on_drive
 import org.jetbrains.compose.resources.getString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -94,10 +95,15 @@ class AttachmentOnItsWayComposeTest {
                 mapOf("p.png" to AttachmentTransfer.Coming, "q.png" to AttachmentTransfer.Coming),
                 mapOf("p.png" to AttachmentTransfer.Coming, "q.png" to AttachmentTransfer.Failed),
                 mapOf("p.png" to AttachmentTransfer.Coming),
+                mapOf("p.png" to AttachmentTransfer.NotOnDrive),
                 emptyMap(),
             )
+            val notOnDrive = getString(Res.string.composition_attachment_not_on_drive)
             for (transfers in steps) {
                 drive.attachments.value = transfers
+                if (transfers["p.png"] == AttachmentTransfer.NotOnDrive) {
+                    app.waitUntil("the pane says it is not on Drive yet") { screen.texts.any { it.first == notOnDrive } }
+                }
                 // Its breath runs meanwhile, frame after frame
                 repeat(10) {
                     screen.clockMillis += 50
