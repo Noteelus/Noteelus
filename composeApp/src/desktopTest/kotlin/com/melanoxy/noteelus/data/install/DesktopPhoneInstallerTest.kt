@@ -78,6 +78,22 @@ class DesktopPhoneInstallerTest {
         }
     }
 
+    // Listening on every address would answer through the loopback's IPv6 address too: only the
+    // address the code names answers
+    @Test
+    fun theServerListensOnTheAddressGivenAlone() {
+        val session = installer().open()
+        try {
+            val url = serving(session)
+            assertEquals(200, request(url).first)
+            val elsewhere = url.replace("127.0.0.1", "[::1]")
+            assertFailsWith<java.io.IOException> { request(elsewhere) }
+            localNetworkAddress()?.let { lan -> assertFailsWith<java.io.IOException> { request(url.replace("127.0.0.1", lan)) } }
+        } finally {
+            session.close()
+        }
+    }
+
     @Test
     fun closingTheGuideStopsTheServer() {
         val session = installer().open()
