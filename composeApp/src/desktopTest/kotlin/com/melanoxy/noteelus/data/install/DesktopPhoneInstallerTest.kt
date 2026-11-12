@@ -111,4 +111,29 @@ class DesktopPhoneInstallerTest {
         assertEquals(PhoneInstallOffer.NoNetwork, session.offer)
         assertFalse(session.isOpen.value)
     }
+
+    // A phone installs only the .apk as Android's build signed it: a zip written again, as ProGuard
+    // did with a nested .apk in the shrunk app, has lost the block of its signature
+    @Test
+    fun aSignedApkIsToldFromOneWrittenAgain() {
+        val zip = "PK".encodeToByteArray() + ByteArray(2000) { 7 }
+        assertTrue(isSignedApk(zip + "APK Sig Block 42".encodeToByteArray() + ByteArray(300)))
+        assertFalse(isSignedApk(zip + ByteArray(300)))
+        assertFalse(isSignedApk(ByteArray(2000) + "APK Sig Block 42".encodeToByteArray()), "not a zip")
+    }
+
+    // The .apk the build carries, when the Android app was built first, is the one Android's build
+    // signed, byte for byte
+    @Test
+    fun theApkTheBuildCarriesIsTheSignedOneWhenThereIsOne() {
+        val built = java.io.File("../androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
+            ?: java.io.File("androidApp/build/outputs/apk/release/androidApp-release.apk").takeIf { it.isFile }
+        val carried = DesktopPhoneInstaller::class.java.getResourceAsStream("/install/Noteelus.apk.bin")?.use { it.readBytes() }
+        if (built == null) {
+            assertEquals(null, carried, "an .apk is carried with none built")
+            return
+        }
+        assertContentEquals(built.readBytes(), checkNotNull(carried) { "the built .apk is not carried" })
+        assertEquals(built.length(), bundledApkSize())
+    }
 }

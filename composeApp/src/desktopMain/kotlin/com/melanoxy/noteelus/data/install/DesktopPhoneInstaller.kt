@@ -12,7 +12,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
-private const val APK_RESOURCE = "/install/Noteelus.apk"
+// Not ".apk": ProGuard would open it as an archive and write it again unsigned (composeApp's
+// phoneApkResource). The phone still gets it as Noteelus.apk
+private const val APK_RESOURCE = "/install/Noteelus.apk.bin"
 private const val TEN_MINUTES = 10 * 60 * 1000L
 
 // Serves the Android .apk the desktop app carries, to the local network, while a guide is open.
@@ -84,6 +86,31 @@ private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long)
 
 private fun bundledApk(): ByteArray? =
     DesktopPhoneInstaller::class.java.getResourceAsStream(APK_RESOURCE)?.use { it.readBytes() }
+
+// For the self-test: the size of the .apk this build carries, null when it carries none, and that it
+// is still the signed one: a zip, with the block of its signature, which a phone checks before it
+// installs anything
+internal fun bundledApkSize(): Long? =
+    DesktopPhoneInstaller::class.java.getResourceAsStream(APK_RESOURCE)?.use { stream ->
+        val bytes = stream.readBytes()
+        check(isSignedApk(bytes)) { "the .apk carried lost its signature: a phone would refuse it" }
+        bytes.size.toLong()
+    }
+
+private val APK_SIGNING_BLOCK_MAGIC = "APK Sig Block 42".encodeToByteArray()
+
+// A zip with an APK Signing Block, as Android's build signs it; a zip written again by another
+// tool has lost it
+internal fun isSignedApk(bytes: ByteArray): Boolean {
+    if (bytes.size < 4 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'K'.code.toByte()) return false
+    val magic = APK_SIGNING_BLOCK_MAGIC
+    // The block sits just before the zip's central directory, near the end: searched from there
+    outer@ for (start in bytes.size - magic.size downTo 0) {
+        for (i in magic.indices) if (bytes[start + i] != magic[i]) continue@outer
+        return true
+    }
+    return false
+}
 
 // The address of this computer on the local network: the first private IPv4 address of an interface
 // that is up, with the Wi-Fi or the cable (en0, eth0, wlan0...) before virtual ones, or null
