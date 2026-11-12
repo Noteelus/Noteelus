@@ -58,6 +58,9 @@ sealed class CompositionItem {
         // An empty line of the note that shows (4.2, line for line): one line of the body text high,
         // the gap around it included. Typing on it starts a paragraph on that line, on the same key
         val isEmptyLine: Boolean = false,
+        // How many lines of the note's paragraph it shows, each with a handle of its own; 0 when it
+        // shows no whole paragraph, as the text beside a picture: its block's handle alone then
+        val lineCount: Int = 0,
     ) : CompositionItem ()
 
     // The lines of a list, with their bullets, numbers or boxes

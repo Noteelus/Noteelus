@@ -14,6 +14,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -105,7 +106,11 @@ private val BlockSpacing = MediumPadding
 // selected. Nothing is written while a block is dragged, and only on a drop somewhere else
 internal class PaneBlocks(val isTouch: Boolean) {
 
-    var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
+    var onMove: (itemKey: String, targetKey: String, after: Boolean, seen: String?) -> Unit = { _, _, _, _ -> }
+    var onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) -> Unit = { _, _, _, _ -> }
+    // The text the pane was built from last: a drag keeps the one of its start, and its drop moves
+    // nothing once the pane was built from another, whose keys may name other blocks
+    var builtText: () -> String? = { null }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
     var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
@@ -130,9 +135,21 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // Where each block is laid out now. Only the drag reads it, so it is no state
     val bounds = HashMap<String, Rect>()
 
+    // The rows of each block laid out now, a line or an item each, for a drag to land between them
+    val rows = HashMap<String, PaneRows>()
+
     var hovered by mutableStateOf<String?>(null)
     var hoveredGap by mutableStateOf<String?>(null)
     var selected by mutableStateOf<String?>(null)
+
+    // What the handle under the pointer moves, lit with a band. Read where the band is drawn only
+    var lit by mutableStateOf<PaneLit?>(null)
+
+    // The pane's menus: the block whose menu is open is lit, since its Monter and Descendre move it
+    var menus: ItemMenuState? = null
+
+    // Whether the keys go to the pane now, where Esc cancels a drag
+    var hasFocus = false
 
     // A block whose controls reach over the next one, as a picture's pill of sizes under it
     var raised by mutableStateOf<String?>(null)
@@ -144,23 +161,150 @@ internal class PaneBlocks(val isTouch: Boolean) {
         private set
 
     fun startDrag(key: String, groupId: String, group: List<String>, index: Int, pointerY: Float) {
-        drag = PaneDrag(key, groupId, group, index).also { it.pointerY = pointerY }
+        drag = PaneDrag(key, groupId, group, index, seen = builtText()).also { it.pointerY = pointerY }
+    }
+
+    // A drag by a handle, or by a finger that held a row: a piece of the block, or the whole of it
+    // for none. An item's mark keeps its place under the pointer, so that its level follows the
+    // pointer's left and right from the level it had
+    fun startDrag(key: String, groupId: String, group: List<String>, index: Int, pointer: Offset, piece: PanePiece?) {
+        val row = piece?.let { rows[key]?.rows?.getOrNull(it.index) }
+        val left = (bounds[key]?.left ?: 0f) + (row?.left ?: 0f)
+        // From now on what is lit is what moves; the handle it started on is left behind
+        lit = null
+        drag = PaneDrag(key, groupId, group, index, piece, takesEsc = true, seen = builtText()).also {
+            it.pointerY = pointer.y
+            it.pointerX = pointer.x
+            it.grabX = pointer.x - left
+        }
     }
 
     fun dragTo(pointerY: Float) {
         val current = drag ?: return
         current.pointerY = pointerY
         current.isOverPictures = false
-        current.landing = landingOf(current)
+        updateLanding(current)
     }
 
-    // The block moves to where its line shows, if it shows one
+    fun dragTo(pointer: Offset) {
+        drag?.pointerX = pointer.x
+        dragTo(pointer.y)
+    }
+
+    // The block moves to where its line shows, if it shows one; a piece, to the gap or into the block
+    // where it shows
     fun drop() {
         val current = drag ?: return
         drag = null
+        val piece = current.piece
+        if (piece != null) {
+            val (gap, inside) = pieceLandingOf(current)
+            val target = when {
+                inside != null -> PanePieceTarget.Into(inside.key, inside.before, inside.level)
+                gap == null -> return
+                gap < current.group.size -> PanePieceTarget.NextTo(current.group[gap], after = false)
+                else -> PanePieceTarget.NextTo(current.group.last(), after = true)
+            }
+            onMovePiece(current.key, piece, target, current.seen)
+            return
+        }
         val gap = landingOf(current) ?: return
-        if (gap < current.group.size) onMove(current.key, current.group[gap], false)
-        else onMove(current.key, current.group.last(), true)
+        if (gap < current.group.size) onMove(current.key, current.group[gap], false, current.seen)
+        else onMove(current.key, current.group.last(), true, current.seen)
+    }
+
+    // Where the drag would land now: between two blocks, or into one for a piece
+    fun updateLanding(drag: PaneDrag) {
+        if (drag.piece == null) {
+            drag.landing = landingOf(drag)
+            drag.inside = null
+        } else {
+            val (gap, inside) = pieceLandingOf(drag)
+            drag.landing = gap
+            drag.inside = inside
+        }
+    }
+
+    // A line over a paragraph, or an item over a list, joins it at the nearest place between its
+    // rows, its top and its bottom included, an item at the level the pointer's left and right
+    // choose. Anywhere else, in a gap or over another block, it lands between two blocks as a block
+    // does. Null where it is: just above or under itself, or at its own place at its own level
+    private fun pieceLandingOf(drag: PaneDrag): Pair<Int?, PaneInside?> {
+        val piece = drag.piece ?: return null to null
+        val y = drag.pointerY
+        for ((index, key) in drag.group.withIndex()) {
+            val block = bounds[key] ?: continue
+            if (y < block.top || y > block.bottom) continue
+            val blockRows = rows[key]
+            val span = spanOf(drag.group, index)
+            if (blockRows != null && blockRows.isList == piece.isItem && span.first == span.last && blockRows.rows.isNotEmpty()) {
+                return null to insideOf(drag, piece, key, block, blockRows)
+            }
+            break
+        }
+        // A paragraph of one line, or a list of one item, is its block: it lands where a block does
+        return landingOf(drag, keepsItsOwnGaps = piece.count > 1) to null
+    }
+
+    private fun insideOf(drag: PaneDrag, piece: PanePiece, key: String, block: Rect, blockRows: PaneRows): PaneInside? {
+        val shown = blockRows.rows
+        val y = drag.pointerY - block.top
+        val count = shown.size
+        fun boundary(at: Int) = when (at) {
+            0 -> shown[0].top
+            count -> shown[count - 1].bottom
+            else -> (shown[at - 1].bottom + shown[at].top) / 2
+        }
+        var before = (0..count).minBy { kotlin.math.abs(boundary(it) - y) }
+        val isOwn = key == drag.key
+        // Its own block changed under the drag: it lands nowhere in it
+        if (isOwn && piece.index >= count) return null
+        if (!piece.isItem) {
+            if (isOwn && (before == piece.index || before == piece.index + 1)) return null
+            return PaneInside(key, before, level = 0, y = boundary(before), x = shown[0].left)
+        }
+        val levels = shown.map { it.level }
+        val last = if (isOwn) shown.getOrNull(piece.index)?.last ?: piece.index else -1
+        // Over its own items, or just under them: its own place, where only its level can change
+        if (isOwn && before in piece.index..last + 1) before = piece.index
+        val taken = if (isOwn) last - piece.index + 1 else 0
+        val rank = if (isOwn && before > last) before - taken else before
+        val remaining = if (isOwn) levels.subList(0, piece.index) + levels.subList(last + 1, count) else levels
+        val lowest = remaining.getOrNull(rank) ?: 0
+        val deepest = minOf(7, (remaining.getOrNull(rank - 1) ?: -1) + 1)
+        val step = blockRows.levelWidth.takeIf { it > 0f } ?: 1f
+        val firstLevel = shown[0].left - shown[0].level * step
+        val markX = drag.pointerX - drag.grabX - block.left
+        val level = ((markX - firstLevel) / step).roundToInt().coerceIn(lowest, maxOf(lowest, deepest))
+        if (isOwn && before == piece.index && level == levels[piece.index]) return null
+        return PaneInside(key, before, level, y = boundary(before), x = firstLevel + level * step)
+    }
+
+    // What of the block with this key is lit now: during a drag, what moves; else what the handle
+    // under the pointer moves, or the whole block while its menu is open. Read where it is drawn
+    fun litOf(key: String): PaneLit? {
+        val current = drag
+        if (current != null) return if (current.key == key) PaneLit(key, current.piece) else null
+        lit?.takeIf { it.key == key }?.let { return it }
+        val menu = menus?.openMenu ?: return null
+        // A list item's menu holds its list's Monter and Descendre
+        return if (menu.key == key || menu.key.startsWith("$key item ")) PaneLit(key, null) else null
+    }
+
+    // Where what is lit is, in the pane's list, without the band's margin. For the tests
+    fun litExtent(): Rect? {
+        val key = drag?.key ?: lit?.key ?: menus?.openMenu?.key?.substringBefore(" item ") ?: return null
+        val shown = litOf(key) ?: return null
+        val block = bounds[key] ?: return null
+        val extent = rows[key]?.extentOf(shown.piece, block.size) ?: if (shown.piece == null) Rect(Offset.Zero, block.size) else return null
+        return extent.translate(block.topLeft)
+    }
+
+    // Esc during a drag by a handle: nothing moves
+    fun cancelByKey(): Boolean {
+        val current = drag?.takeIf { it.takesEsc } ?: return false
+        if (drag === current) drag = null
+        return true
     }
 
     fun cancelDrag() {
@@ -211,12 +355,14 @@ internal class PaneBlocks(val isTouch: Boolean) {
     fun hideLanding() {
         drag?.isOverPictures = true
         drag?.landing = null
+        drag?.inside = null
     }
 
     // The gap of its list the pointer is nearest: 0 above the first block, the list's size under the
-    // last. Null where the block already is. Blocks scrolled away are not laid out: the pointer is
-    // never near them
-    fun landingOf(drag: PaneDrag): Int? {
+    // last. Null where the block already is, but for a line or an item taken out of its block, which
+    // can stand just above or under it. Blocks scrolled away are not laid out: the pointer is never
+    // near them
+    fun landingOf(drag: PaneDrag, keepsItsOwnGaps: Boolean = false): Int? {
         var lastLaidOut = -1
         var gap: Int? = null
         for ((index, key) in drag.group.withIndex()) {
@@ -231,7 +377,7 @@ internal class PaneBlocks(val isTouch: Boolean) {
         // A gap between two parts of one paragraph is the gap above that paragraph
         val landing = if (nearest < drag.group.size) spanOf(drag.group, nearest).first else nearest
         // Files come from outside the list: every gap takes them
-        if (drag.index < 0) return landing
+        if (drag.index < 0 || keepsItsOwnGaps) return landing
         val own = spanOf(drag.group, drag.index)
         return landing.takeIf { it < own.first || it > own.last + 1 }
     }
@@ -278,14 +424,33 @@ internal class PaneGalleryTarget(
     }
 }
 
-// A block being dragged by its handle, in its list of blocks, and the gap it would land in
-internal class PaneDrag(val key: String, val groupId: String, val group: List<String>, val index: Int) {
+// A block being dragged by its handle, in its list of blocks, and the gap it would land in. A piece
+// is one row of it, a line or an item, null for the whole block; it may land inside a block too.
+// takesEsc for a drag by a handle or a held row, which Esc cancels; a picture has its own
+internal class PaneDrag(
+    val key: String,
+    val groupId: String,
+    val group: List<String>,
+    val index: Int,
+    val piece: PanePiece? = null,
+    val takesEsc: Boolean = false,
+    // The text the pane was built from when it started
+    val seen: String? = null,
+) {
     var pointerY by mutableFloatStateOf(0f)
+    // Where the pointer is across the pane, and how far right of the item's mark it took it
+    var pointerX = 0f
+    var grabX = 0f
     var landing by mutableStateOf<Int?>(null)
+    var inside by mutableStateOf<PaneInside?>(null)
     // Over pictures it would join instead, whose accent line shows: no line between the blocks then,
     // even as the pane scrolls under the pointer
     var isOverPictures = false
 }
+
+// A piece's place inside the block with key: before its row at before, at level for an item, and
+// where its line shows, in the block's frame
+internal class PaneInside(val key: String, val before: Int, val level: Int, val y: Float, val x: Float)
 
 internal val LocalPaneBlocks = staticCompositionLocalOf<PaneBlocks?> { null }
 
@@ -341,7 +506,15 @@ internal class PaneBlockDragger(private val blocks: PaneBlocks, private val key:
         blocks.startDrag(key, groupId, group, index, pointerY)
     }
 
+    // A drag by a handle or by a held row: the piece it takes, or the whole block for none
+    fun start(pointer: Offset, piece: PanePiece?) {
+        pinnable?.pin()?.let(pins::add)
+        blocks.startDrag(key, groupId, group, index, pointer, piece)
+    }
+
     fun to(pointerY: Float) = blocks.dragTo(pointerY)
+
+    fun to(pointer: Offset) = blocks.dragTo(pointer)
 
     // The block moves to where its line shows, if it shows one
     fun drop() {
@@ -387,7 +560,8 @@ internal fun PaneBlockFrame(
     // The parts of one paragraph move as one block, and nothing goes between them
     val span = if (isMovable) blocks.spanOf(group, index) else index..index
     val joinsNext = index < span.last
-    val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
+    // A line or an item dragged out of it leaves the rest of the block as it is
+    val isMoving = drag != null && drag.piece == null && (isDragged || drag.groupId == groupId && blocks.isOneBlock(drag.key, key))
     var isInsertMenuOpen by remember { mutableStateOf(false) }
     var firstBaseline by remember { mutableIntStateOf(-1) }
     val paragraphBaseline = if (isTall) rememberParagraphBaseline() else -1
@@ -418,6 +592,12 @@ internal fun PaneBlockFrame(
     val isPlusDrawn by remember { derivedStateOf { plusAlpha.value > 0f } }
     val contentAlpha by animateFloatAsState(if (isMoving) 0.35f else 1f)
     val accent = Notee.colors.accent
+    val litColor = Notee.colors.menuLit
+    val cardColor = Notee.colors.cardBg
+
+    // Its lines or its items, a handle each; none for the parts of a paragraph with pictures
+    val rows = remember(blocks, key) { PaneRows() }
+    val hasRows = isMovable && span.first == span.last
 
     val dragger = remember(blocks, key) { PaneBlockDragger(blocks, key) }
     dragger.pinnable = LocalPinnableContainer.current
@@ -428,16 +608,19 @@ internal fun PaneBlockFrame(
     // The same while the block's place in its list is the same: the menus of the block read it
     val moves = remember(blocks, key, group, span, isMovable) {
         PaneBlockMoves(
-            up = if (isMovable && span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
-            down = if (isMovable && span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
+            up = if (isMovable && span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false, null) }) else null,
+            down = if (isMovable && span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true, null) }) else null,
         )
     }
 
     DisposableEffect(blocks, key) {
+        blocks.rows[key] = rows
         onDispose {
             blocks.bounds.remove(key)
+            if (blocks.rows[key] === rows) blocks.rows.remove(key)
             if (blocks.hovered == key) blocks.hovered = null
             if (blocks.hoveredGap == key) blocks.hoveredGap = null
+            if (blocks.lit?.key == key) blocks.lit = null
             // A block that leaves the pane while it is dragged lands nowhere
             if (blocks.drag?.key == key) blocks.cancelDrag()
         }
@@ -453,6 +636,8 @@ internal fun PaneBlockFrame(
                 if (isMovable && list != null && list.isAttached && coordinates.isAttached) {
                     blocks.bounds[key] = list.localBoundingBoxOf(coordinates, clipBounds = false)
                 }
+                rows.frame = coordinates
+                rows.update()
             }
             .pointerInput(blocks, key, isMovable) {
                 awaitPointerEventScope {
@@ -465,9 +650,15 @@ internal fun PaneBlockFrame(
                             if (event.type != PointerEventType.Press) continue
                             if (blocks.selected == key) blocks.isPressOnTheSelected = true
                             val down = event.changes.firstOrNull { it.pressed } ?: continue
+                            // A line or an item a long press holds moves with the finger after it, as
+                            // a picture does: its menu waits for the finger to lift without moving
+                            val held = rows.pieceAt(down.position)
+                            if (held != null) blocks.menus?.heldDown = down.uptimeMillis
                             // The long press that opens the item's menu selects the block too. The
                             // innermost block reads it last, so it is the one selected
-                            if (staysDownAndStill(down)) blocks.selected = key
+                            if (!staysDownAndStill(down)) continue
+                            blocks.selected = key
+                            if (held != null) followHeldRow(blocks, key, rows, dragger, down, held)
                         } else when (event.type) {
                             // The parents read a move first, so the innermost block wins
                             PointerEventType.Enter, PointerEventType.Move -> blocks.hovered = key
@@ -477,12 +668,25 @@ internal fun PaneBlockFrame(
                 }
             }
             .drawWithContent {
-                drawContent()
+                // Behind what the handle under the pointer, the drag or the open menu moves
+                val shown = blocks.litOf(key)
+                val extent = shown?.let { rows.extentOf(it.piece, size) }
                 val current = blocks.drag
+                val band = if (current != null) litColor.copy(alpha = litColor.alpha * 1.7f) else litColor
+                if (extent != null) drawPaneBand(extent, band)
+                drawContent()
+                // The line or the item taken, faded as a block taken is
+                if (extent != null && current?.key == key && current.piece != null) {
+                    drawPaneBand(extent, cardColor.copy(alpha = 0.55f))
+                    drawPaneBand(extent, band)
+                }
                 if (current != null && current.groupId == groupId) {
                     val landing = current.landing
                     if (landing == index) landingLine(accent, -BlockSpacing.toPx() / 2)
                     if (landing == group.size && index == group.lastIndex) landingLine(accent, size.height + BlockSpacing.toPx() / 2)
+                    // Between two of its lines or items, or at its top or its bottom: a line without
+                    // the dot, which a new block's line has, from where the text or the mark starts
+                    current.inside?.takeIf { it.key == key }?.let { inside -> landingLine(accent, inside.y, startX = inside.x, hasADot = false) }
                 } else if (isPlusHovered || isInsertMenuOpen) {
                     // Where the + inserts, faintly
                     landingLine(accent.copy(alpha = 0.4f), size.height + BlockSpacing.toPx() / 2)
@@ -539,7 +743,11 @@ internal fun PaneBlockFrame(
                     else coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
                 }
         ) {
-            CompositionLocalProvider(LocalPaneBlockMoves provides moves.takeIf { isMovable }, LocalPaneBlockDragger provides dragger) {
+            CompositionLocalProvider(
+                LocalPaneBlockMoves provides moves.takeIf { isMovable },
+                LocalPaneBlockDragger provides dragger,
+                LocalPaneRows provides rows.takeIf { hasRows },
+            ) {
                 content()
             }
         }
@@ -563,12 +771,14 @@ internal fun PaneBlockFrame(
                 }
         ) {
             if (showsHandle || isHandleDrawn) {
-                PaneBlockHandle(
+                PaneBlockHandles(
                     blocks = blocks,
                     key = key,
                     dragger = dragger,
+                    rows = rows,
+                    hasRows = hasRows,
                     firstBaseline = { firstBaseline },
-                    modifier = Modifier.align(Alignment.TopCenter).fadedBy(handleAlpha),
+                    alpha = handleAlpha,
                 )
             }
         }
@@ -593,11 +803,11 @@ internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
 
 // A thin line in the accent across the block, at y from its top, with a dot where it starts. The
 // editor draws it from startX, where its text starts beside the line numbers
-internal fun DrawScope.landingLine(color: Color, y: Float, startX: Float = 0f) {
+internal fun DrawScope.landingLine(color: Color, y: Float, startX: Float = 0f, hasADot: Boolean = true) {
     val stroke = 2.dp.toPx()
     val dot = 3.dp.toPx()
-    drawCircle(color, radius = dot, center = Offset(startX + dot, y))
-    drawLine(color, Offset(startX + dot * 2, y), Offset(size.width, y), strokeWidth = stroke, cap = StrokeCap.Round)
+    if (hasADot) drawCircle(color, radius = dot, center = Offset(startX + dot, y))
+    drawLine(color, Offset(startX + if (hasADot) dot * 2 else stroke / 2, y), Offset(size.width, y), strokeWidth = stroke, cap = StrokeCap.Round)
 }
 
 // Lays this out in the margin left of its parent, as tall as the parent
@@ -629,79 +839,100 @@ private fun Modifier.inGapBelow(gap: Dp, margin: Dp) = layout { measurable, cons
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-left, constraints.maxHeight) }
 }
 
-// Six dots, which a drag moves the block by
+// The handles beside the block: one handle for a block of one row or of none, which moves its one
+// line or item, or the whole block; else a handle per row and the grip of the whole block
 @Composable
-private fun PaneBlockHandle(
+private fun BoxScope.PaneBlockHandles(
     blocks: PaneBlocks,
     key: String,
     dragger: PaneBlockDragger,
+    rows: PaneRows,
+    hasRows: Boolean,
     firstBaseline: () -> Int,
-    modifier: Modifier,
+    alpha: State<Float>,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isDragged = blocks.drag?.key == key
-    val isLit = isHovered || isDragged
+    // Only how many rows there are is read here: where they are is read where they are placed
+    val count by remember(rows) { derivedStateOf { rows.rows.size } }
+    if (hasRows && count >= 2) {
+        PaneRowHandles(blocks, key, dragger, rows, count, Modifier.fadedBy(alpha))
+        return
+    }
+    val piece = if (hasRows && count == 1) PanePiece(rows.isList, 0, 1) else null
+    PaneHandle(
+        blocks = blocks, blockKey = key, dragger = dragger, piece = piece,
+        label = stringResource(Res.string.composition_move_block),
+        modifier = Modifier.align(Alignment.TopCenter).fadedBy(alpha).besideTheFirstLine(firstBaseline).size(width = Gutter, height = 20.dp),
+    ) { isLit -> PaneBlockDots(isLit) }
+}
+
+// The six dots of a block's one handle, on a light background while lit
+@Composable
+private fun BoxScope.PaneBlockDots(isLit: Boolean) {
     val background by animateColorAsState(if (isLit) Notee.colors.insetBg else Color.Transparent)
     val dots by animateColorAsState(if (isLit) Notee.colors.textMuted else Notee.colors.textHint)
-    val label = stringResource(Res.string.composition_move_block)
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-    fun yInList(position: Offset): Float? {
-        val list = blocks.listCoordinates ?: return null
-        val here = coordinates?.takeIf { it.isAttached } ?: return null
-        return list.localPositionOf(here, position).y
-    }
-
-    Box(
-        modifier = modifier
-            .besideTheFirstLine(firstBaseline)
-            .size(width = Gutter, height = 20.dp)
-            .clip(RoundedCornerShape(CornerShapeMinSize))
-            .background(background)
-            .hoverable(interactionSource)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .onGloballyPositioned { coordinates = it }
-            .semantics { contentDescription = label }
-            // A phone's handle is at the screen's edge: a drag of it is the app's, never Back's
-            .then(if (blocks.isTouch) Modifier.notSystemGestures() else Modifier)
-            // The handle stands in the margin, out of its block's bounds: a finger that rests on it
-            // keeps the block selected, or its handle would fade out under the finger, with the drag
-            .pointerInput(blocks, key) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press && blocks.selected == key) blocks.isPressOnTheSelected = true
-                    }
-                }
-            }
-            .pointerInput(blocks, key) {
-                try {
-                    detectDragGestures(
-                        onDragStart = { start ->
-                            val y = yInList(start) ?: return@detectDragGestures
-                            dragger.start(y)
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            yInList(change.position)?.let(dragger::to)
-                        },
-                        onDragEnd = dragger::drop,
-                        onDragCancel = dragger::end,
-                    )
-                } finally {
-                    // The handle went away during a drag
-                    dragger.end()
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.matchParentSize().clip(RoundedCornerShape(CornerShapeMinSize)).background(background), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(width = 8.dp, height = 12.dp)) {
             val radius = 1.25.dp.toPx()
             for (column in 0..1) for (row in 0..2) {
                 drawCircle(dots, radius, Offset(radius + column * (size.width - 2 * radius), radius + row * (size.height - 2 * radius) / 2))
             }
         }
+    }
+}
+
+// A row a long press held on a phone: lit while the finger rests, then moved with the finger once it
+// goes past the slop, and dropped where it lifts. A finger that lifts without moving opens the menu
+// its long press asked for
+private suspend fun AwaitPointerEventScope.followHeldRow(
+    blocks: PaneBlocks,
+    key: String,
+    rows: PaneRows,
+    dragger: PaneBlockDragger,
+    down: PointerInputChange,
+    held: PanePiece,
+) {
+    val lit = PaneLit(key, held)
+    blocks.lit = lit
+    val moved = awaitHeldMove(down)
+    if (blocks.lit == lit) blocks.lit = null
+    if (moved == null) {
+        blocks.menus?.release(down.uptimeMillis)
+        return
+    }
+    val list = blocks.listCoordinates?.takeIf { it.isAttached } ?: return
+    val frame = rows.frame?.takeIf { it.isAttached } ?: return
+    dragger.start(list.localPositionOf(frame, moved.position), held)
+    try {
+        val isUp = followHeld(moved) { change ->
+            if (list.isAttached && frame.isAttached) dragger.to(list.localPositionOf(frame, change.position))
+        }
+        if (isUp) dragger.drop() else dragger.end()
+    } finally {
+        dragger.end()
+    }
+}
+
+// The first move of the finger past the slop after its long press, taken from what is under it;
+// null when it lifts before
+private suspend fun AwaitPointerEventScope.awaitHeldMove(down: PointerInputChange): PointerInputChange? {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: return null
+        if (!change.pressed) return null
+        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+            change.consume()
+            return change
+        }
+    }
+}
+
+// Follows the finger until it lifts, true then, false when it goes away. What it does is the move's
+// alone: neither a scroll nor a tap under it
+private suspend fun AwaitPointerEventScope.followHeld(from: PointerInputChange, onMove: (PointerInputChange) -> Unit): Boolean {
+    while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == from.id } ?: return false
+        change.consume()
+        if (!change.pressed) return true
+        onMove(change)
     }
 }
 
@@ -812,7 +1043,10 @@ internal fun PaneBlocksAutoScroll(blocks: PaneBlocks, state: LazyListState) {
                 else -> 0f
             }
             if (step != 0f) state.scrollBy(step)
-            drag.landing = if (drag.isOverPictures) null else blocks.landingOf(drag)
+            if (drag.isOverPictures) {
+                drag.landing = null
+                drag.inside = null
+            } else blocks.updateLanding(drag)
         }
     }
 }

@@ -64,9 +64,12 @@ internal class ItemMenuState {
     var openMenu by mutableStateOf<OpenItemMenu?>(null)
         private set
 
-    // The press a picture's move holds, by its time: its long press opens no menu, since moving
-    // the picture follows it. The picture opens its own menu if the finger lifts without moving
+    // The press a move holds, by its time: its long press opens no menu, since moving the picture,
+    // the line or the item follows it. The picture opens its own menu if the finger lifts without
+    // moving; a line or an item opens the one its long press asked for, held until then
     var heldDown: Long? = null
+    private var held: OpenItemMenu? = null
+    private var released: Long? = null
 
     // Opens a menu unless a deeper area from the same gesture already opened its menu
     fun requestOpen(
@@ -76,12 +79,25 @@ internal class ItemMenuState {
         offset: Offset,
         textEntries: List<NoteeMenuEntry> = emptyList(),
     ) {
+        val request = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries)
+        if (downUptimeMillis == heldDown && released != downUptimeMillis) {
+            // The innermost area's, as when it opens at once
+            if (held?.takeIf { it.downUptimeMillis == downUptimeMillis && it.depth > depth } == null) held = request
+            return
+        }
         val current = openMenu
-        if (downUptimeMillis == heldDown) return
         if (current != null && current.downUptimeMillis == downUptimeMillis && current.depth > depth) {
             return
         }
-        openMenu = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries)
+        openMenu = request
+    }
+
+    // The finger of a held press lifted without moving: the menu its long press asked for opens, and
+    // one asked for later opens at once
+    fun release(downUptimeMillis: Long) {
+        released = downUptimeMillis
+        held?.takeIf { it.downUptimeMillis == downUptimeMillis }?.let { openMenu = it }
+        held = null
     }
 
     // Closes the menu when an entry is selected or dismissed

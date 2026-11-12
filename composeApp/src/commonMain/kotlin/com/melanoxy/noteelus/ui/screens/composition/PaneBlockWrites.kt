@@ -4,9 +4,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NoteePiece
+import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.notee.noteeBlockMoveEdits
+import com.melanoxy.noteelus.notee.noteeFirstLineStart
+import com.melanoxy.noteelus.notee.noteePieceMoveEdits
 import com.melanoxy.noteelus.notee.withNoteeEdits
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertField
@@ -41,6 +45,19 @@ import noteelus.composeapp.generated.resources.toolbar_word_field_name
 import noteelus.composeapp.generated.resources.toolbar_word_label
 import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
+
+// What a handle of the pane takes, but for a whole block: one row of it, the line at index of a
+// paragraph, or the item at index of a list with the items under it. count is how many rows the
+// pane showed, which the note must still have
+data class PanePiece(val isItem: Boolean, val index: Int, val count: Int)
+
+// Where a piece lands: between two blocks next to the block with key, or into the block with key,
+// before its row at before, or under its last for its row count; at level in a list
+sealed class PanePieceTarget {
+    abstract val key: String
+    data class NextTo(override val key: String, val after: Boolean) : PanePieceTarget()
+    data class Into(override val key: String, val before: Int, val level: Int = 0) : PanePieceTarget()
+}
 
 // Where an item of the pane is in the text it was built from: its part's range, and the key of the
 // section that holds it, empty at the top of the note. The parts of one paragraph share its range
@@ -135,10 +152,19 @@ internal fun NoteEditorSession.writePaneMove(bufferId: Long, text: String, moved
     return writeNoteEdits(bufferId, text, edits)
 }
 
-// The pane's one writer, over the whole lines these edits touch, which must be as this text has them
+// Moves one line of a paragraph or one item of a list, as its handle took it, in one step of
+// Annuler. Nothing is written unless the note is still this text and reads as the move means
+internal fun NoteEditorSession.writePanePieceMove(bufferId: Long, text: String, piece: NoteePiece, landing: NoteePieceLanding): Boolean {
+    if (editorStateFlow.value.bufferId != bufferId || editorStateFlow.value.textFieldValue.text != text) return false
+    val edits = noteePieceMoveEdits(text, piece, landing) ?: return false
+    return writeNoteEdits(bufferId, text, edits)
+}
+
+// The pane's one writer, over the whole lines these edits touch, which must be as this text has them.
+// The first line starts after the BOM some editors save
 private fun NoteEditorSession.writeNoteEdits(bufferId: Long, text: String, edits: kotlin.collections.List<NoteeEdit>): Boolean {
     var start = edits.minOf { it.start }
-    while (start > 0 && text[start - 1] != '\n' && text[start - 1] != '\r') start--
+    while (start > noteeFirstLineStart(text) && text[start - 1] != '\n' && text[start - 1] != '\r') start--
     val block = noteePaneBlockOf(text, start, edits.maxOf { it.end })
     return writeIntoBlock(bufferId, block) { edits.map { it.copy(start = it.start - start, end = it.end - start) } } != null
 }

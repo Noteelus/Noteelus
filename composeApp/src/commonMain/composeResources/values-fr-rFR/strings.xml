@@ -242,6 +242,8 @@
     <string name="composition_attachment_caption_hint">Légende</string>
     <string name="composition_insert_block">Insérer un bloc</string>
     <string name="composition_move_block">Déplacer le bloc</string>
+    <string name="composition_move_line">Déplacer la ligne</string>
+    <string name="composition_move_item">Déplacer l'élément</string>
     <string name="composition_insert_text">Texte</string>
     <string name="composition_insert_title">Titre</string>
     <string name="composition_insert_list">Liste</string>

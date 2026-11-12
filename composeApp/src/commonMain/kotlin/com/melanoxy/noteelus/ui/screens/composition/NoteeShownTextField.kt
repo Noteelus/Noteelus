@@ -95,9 +95,16 @@ internal fun NoteeShownTextField(
     showsNothingWhenEmpty: Boolean = false,
     // The key the pane gives the caret to this text by, as to an empty line of the note under a gap
     caretKey: String? = null,
+    // The rows of the block this text is in, its lines for a paragraph, told where they are laid
+    // out; for an item of a list, the item's rank, told only whether it is typed in
+    paneRows: PaneRows? = null,
+    paneRow: Int = 0,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.blockNow(), editing) }
     var isEditing by remember { mutableStateOf(startsFocused) }
+    // A long press on a text typed in selects its words, and moves no line
+    SideEffect { paneRows?.setEditing(paneRow, isEditing) }
+    val laysOutRows = paneRows?.takeIf { !it.isList }
     // ↑ at its start and ↓ at its end take the caret to the text of the pane above or under it, an
     // empty line of the note included (4.2). Outside the pane, as in an export, there is none
     val carets = LocalPaneCarets.current
@@ -167,14 +174,14 @@ internal fun NoteeShownTextField(
         val showsPlaceholder = rest.isBlank() && placeholder != null
         linkMenu.text = rest
         NoteeInlineText(
-            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey) },
+            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey); laysOutRows?.placed(it) },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
                 editor.startAt(if (showsPlaceholder) rest.length else at)
                 isEditing = true
             },
-            onTextLayout = { linkMenu.layout = it },
+            onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
         )
         return
     }
@@ -274,7 +281,7 @@ internal fun NoteeShownTextField(
                 }
             }
             .onPreviewKeyEvent(keys)
-            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey) }
+            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey); laysOutRows?.placed(it) }
             // After the item's menu asked to open on this press, before anything is drawn
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -292,7 +299,7 @@ internal fun NoteeShownTextField(
         textStyle = fieldStyle,
         cursorBrush = SolidColor(Notee.colors.text),
         visualTransformation = NoteeShownTransformation,
-        onTextLayout = { layout = it; linkMenu.layout = it },
+        onTextLayout = { layout = it; linkMenu.layout = it; laysOutRows?.laidOut(it) },
         decorationBox = { field ->
             // The placeholder where it was at rest, under the caret
             Box {

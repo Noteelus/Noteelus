@@ -90,7 +90,7 @@ fun noteeBlockInsertBeforeEdit(text: String, before: IntRange, block: String): P
 
 // After the place: a blank line, then the lines. One more line end when the place had no blank line
 // under it, so that the lines never join what follows
-private fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {
+internal fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {
     val at = lineEndAt(text, place.end)
     val nl = lineEndOf(text, at)
     val tail = if (hasABlankLineOrNothingAfter(text, at)) "" else nl
@@ -99,7 +99,7 @@ private fun insertionAfter(text: String, place: NoteeBlock, lines: String): Note
 
 // Before the place: the lines, then a blank line. One more line end before them when the place had
 // a line just above it, as a section's opener
-private fun insertionBefore(text: String, place: NoteeBlock, lines: String): NoteeEdit {
+internal fun insertionBefore(text: String, place: NoteeBlock, lines: String): NoteeEdit {
     val at = place.start
     val nl = lineEndOf(text, at)
     val head = if (hasABlankLineOrNothingBefore(text, at)) "" else nl
@@ -107,7 +107,7 @@ private fun insertionBefore(text: String, place: NoteeBlock, lines: String): Not
 }
 
 // The list of parts that holds both ranges, the blank lines left out, or null
-private fun siblingsOf(blocks: List<NoteeBlock>, moved: IntRange, target: IntRange): List<NoteeBlock>? {
+internal fun siblingsOf(blocks: List<NoteeBlock>, moved: IntRange, target: IntRange): List<NoteeBlock>? {
     val parts = blocks.filter { it !is NoteeBlock.Blank }
     if (parts.any { it.isAt(moved) } && parts.any { it.isAt(target) }) return parts
     // The parser puts 8 containers at most one inside the other: this goes 8 times deep at most
@@ -118,17 +118,20 @@ private fun partAt(blocks: List<NoteeBlock>, range: IntRange): NoteeBlock? =
     blocks.firstOrNull { it !is NoteeBlock.Blank && it.isAt(range) }
         ?: blocks.filterIsInstance<NoteeBlock.Container>().firstNotNullOfOrNull { partAt(it.blocks, range) }
 
-private fun NoteeBlock.isAt(range: IntRange) = start == range.first && end == range.last + 1
+internal fun NoteeBlock.isAt(range: IntRange) = start == range.first && end == range.last + 1
 
 // The end of the line that holds offset
-private fun lineEndAt(text: String, offset: Int): Int {
+internal fun lineEndAt(text: String, offset: Int): Int {
     var end = offset
     while (!isNoteeLineEnd(text, end)) end++
     return end
 }
 
 // The line end the note uses there: the one of the line at offset, else the note's first one, else \n
-private fun lineEndOf(text: String, offset: Int): String {
+private fun lineEndOf(text: String, offset: Int): String = lineBreakAt(text, offset)
+
+// The same, for the moves of a line or an item
+internal fun lineBreakAt(text: String, offset: Int): String {
     val end = lineEndAt(text, offset)
     return when {
         text.startsWith("\r\n", end) -> "\r\n"
