@@ -152,7 +152,7 @@ private class EditorLines(val text: String) {
     init {
         val startList = ArrayList<Int>()
         val endList = ArrayList<Int>()
-        var start = if (text.startsWith('﻿')) 1 else 0
+        var start = if (text.startsWith('\uFEFF')) 1 else 0
         var index = start
         while (index < text.length) {
             val char = text[index]
@@ -375,15 +375,16 @@ private fun alignedLineOf(table: String, start: Int, end: Int, isDelimiter: Bool
     return AlignedLine(cells)
 }
 
-// A space of air around a cell's text: a space or a no-break one, as the parser trims them
-private fun Char.isAirSpace() = this == ' ' || this == ' ' || this == ' '
+// A space of air around a cell's text: a space or a no-break one, one column each
+private fun Char.isAirSpace() = this == ' ' || this == '\u00A0'
 
 // ---- WIDTHS ----
 
 // How many columns the text from start to end takes in a monospaced font: a wide character (CJK,
 // most emoji) two, a combining mark, a joiner or a variation selector none, an emoji sequence or a
 // flag as one emoji. Null when a character's width cannot be told: a tab, a control character, a
-// right-to-left script, or a script whose letters join into shapes of their own
+// right-to-left script, a script whose letters join into shapes of their own, or the narrow
+// no-break space, which the editor's font draws half a column wide
 fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length): Int? {
     var width = 0
     var index = start
@@ -414,7 +415,7 @@ fun noteeDisplayWidth(text: String, start: Int = 0, end: Int = text.length): Int
         }
         isJoining = false
         when {
-            code < 0x20 || code in 0x7F..0x9F -> return null
+            code < 0x20 || code in 0x7F..0x9F || code == 0x202F -> return null
             isRightToLeft(code) || isComplexScript(code) -> return null
             code in 0x1F3FB..0x1F3FF && isAfterEmoji -> {} // a skin tone, on the emoji before it
             code in 0xFE00..0xFE0F -> {
