@@ -125,6 +125,18 @@ class PictureCropTouchTest {
 
     // A long press selects the block and shows its handle; in crop mode the handle gives way to the
     // crop's corner handles, and comes back when the mode closes
+    // The picture's « ··· » is a target of 44 dp on a phone, drawn as small as before
+    @Test
+    fun thePicturesButtonIsA44DpTarget() = runBlocking {
+        openNote("![a](q.png)")
+        scene.touch(listOf(Offset(200f, 100f), Offset(200f, 100f)))
+        app.waitUntil("the picture's « ··· » shows") { scene.renderFrame(); scene.boundsOf(described(OPTIONS)) != null }
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        val button = checkNotNull(scene.boundsOf(described(OPTIONS)))
+        assertTrue(button.width >= 43.5f && button.height >= 43.5f, "the button is a 44 dp target: $button")
+    }
+
     @Test
     fun theBlocksHandleGivesWayToTheCropMode() = runBlocking {
         openNote("![a](q.png)")
