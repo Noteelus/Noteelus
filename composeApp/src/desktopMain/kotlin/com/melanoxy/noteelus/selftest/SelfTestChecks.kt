@@ -439,20 +439,39 @@ private suspend fun SelfTestApp.apiBox(): String {
         val previous = SSLContext.getDefault()
         SSLContext.setDefault(server.clientContext)
         try {
-            open(apiNote(server.port))
-            val api = paneItems("the pane shows the api box") { items -> items.any { it is CompositionItem.Api } }
-                .filterIsInstance<CompositionItem.Api>().single()
-            ui { api.uiState.onRefresh() }
-            paneItems("the value of the api shows in the note") { items ->
-                items.any { it is CompositionItem.Text && "4217" in it.text.text }
+            return server.unlessAnsweredInItsPlace {
+                open(apiNote(server.port))
+                val api = paneItems("the pane shows the api box") { items -> items.any { it is CompositionItem.Api } }
+                    .filterIsInstance<CompositionItem.Api>().single()
+                ui { api.uiState.onRefresh() }
+                paneItems("the value of the api shows in the note") { items ->
+                    items.any { it is CompositionItem.Text && "4217" in it.text.text }
+                }
+                check(server.requests.get() == 1) { "the server was asked ${server.requests.get()} times" }
+                "https://127.0.0.1:${server.port} answered 4217"
             }
-            check(server.requests.get() == 1) { "the server was asked ${server.requests.get()} times" }
-            return "https://127.0.0.1:${server.port} answered 4217"
         } finally {
             SSLContext.setDefault(previous)
         }
     }
 }
+
+// What a line says when its check through the local server could not be made on this system
+internal const val ANSWERED_IN_ITS_PLACE =
+    "not checked here: something on this system answers HTTPS in the local server's place (an antivirus that scans it)"
+
+// A check that goes through the self-test's own HTTPS server. Where it fails and a client is handed
+// another certificate than the one the app carries, the check could never pass, the app at no
+// fault: the line says so and is not a failure. With the app's own certificate handed, a failure
+// is the app's, and stays one. `port` is the server's own, unless a test names another
+internal suspend fun LocalHttpsServer.unlessAnsweredInItsPlace(port: Int = this.port, check: suspend () -> String): String =
+    try {
+        check()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        if (isAnsweredInItsPlace(port)) ANSWERED_IN_ITS_PLACE else throw failure
+    }
 
 // What a real api needs before the network: the default TLS context with the authorities Java
 // trusts, a TLS greeting made, and an elliptic-curve key pair (jdk.crypto.ec)
@@ -474,18 +493,20 @@ private fun httpsWithoutNetwork(): String {
 // roots of Windows's store, as the default context: behind an antivirus that signs HTTPS again, its
 // root is among those Java does not have. Everywhere, this build's two-store manager trusts the
 // local server through its second store alone, its host name checked as HTTPS checks it
-private fun httpsTrust(): String {
+private suspend fun httpsTrust(): String {
     val javas = SystemTrust.trustManagerOf(null).acceptedIssuers
     // A store named on the command line (JAVA_TOOL_OPTIONS, Noteelus.cfg) is what Java's own then is
     val named = listOf("javax.net.ssl.trustStoreType", "javax.net.ssl.trustStore").mapNotNull { key -> System.getProperty(key)?.let { "$key=$it" } }
     val javasOwn = if (named.isEmpty()) "Java's own" else "Java's own (${named.joinToString()})"
     val proof = LocalHttpsServer("""{"confiance": 1}""").use { server ->
-        val context = SystemTrust.eitherContext(SystemTrust.trustManagerOf(null), SystemTrust.trustManagerOf(server.trusted))
-        val client = java.net.http.HttpClient.newBuilder().sslContext(context).version(java.net.http.HttpClient.Version.HTTP_1_1).build()
-        val request = java.net.http.HttpRequest.newBuilder(java.net.URI("https://127.0.0.1:${server.port}/")).GET().build()
-        val status = client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode()
-        check(status == 200) { "the local server answered $status" }
-        "the two-store manager trusts https://127.0.0.1 through its second store"
+        server.unlessAnsweredInItsPlace {
+            val context = SystemTrust.eitherContext(SystemTrust.trustManagerOf(null), SystemTrust.trustManagerOf(server.trusted))
+            val client = java.net.http.HttpClient.newBuilder().sslContext(context).version(java.net.http.HttpClient.Version.HTTP_1_1).build()
+            val request = java.net.http.HttpRequest.newBuilder(java.net.URI("https://127.0.0.1:${server.port}/")).GET().build()
+            val status = client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode()
+            check(status == 200) { "the local server answered $status" }
+            "the two-store manager trusts https://127.0.0.1 through its second store"
+        }
     }
     return when (val outcome = SystemTrust.outcome) {
         is SystemTrust.Outcome.Both -> {
