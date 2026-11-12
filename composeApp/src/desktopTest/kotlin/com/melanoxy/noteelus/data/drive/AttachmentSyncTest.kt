@@ -412,12 +412,20 @@ class AttachmentSyncTest {
         val ids = drive.attachmentFiles().associate { it.id to it.name }
         val listed = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
+        // Whether the open note's files were all here when the other one was asked for
+        var openHereBeforeOther: Boolean? = null
         drive.beforeAnswer = { method, path ->
             if (method == "GET" && path == "/drive/v3/files" && !listed.isCompleted) {
                 listed.complete(Unit)
                 release.await()
             }
-            if (method == "GET") ids[path.substringAfterLast('/')]?.let { order += it }
+            if (method == "GET") ids[path.substringAfterLast('/')]?.let { name ->
+                order += name
+                if (name == other) openHereBeforeOther = open.all { b.fileOrNull(it) != null }
+                // Slow, so that a file of the open note left to the others' turn would still be on
+                // its way when the other one is asked for
+                if (name in open) delay(150)
+            }
         }
         // As the pane does: one call for each block, while the first pass lists Drive
         b.sync.fetchAttachments(setOf(open[0]))
@@ -428,6 +436,21 @@ class AttachmentSyncTest {
         withTimeout(5_000) { while ((open + other).any { b.fileOrNull(it) == null }) delay(10) }
         assertEquals(open.toSet(), order.take(3).toSet(), "$order")
         assertEquals(other, order.last())
+        assertEquals(true, openHereBeforeOther, "the other file went before the open note's were here: $order")
+    }
+
+    // A pass the network cut: a file on its way failed, one not on Drive yet still says so
+    @Test
+    fun aCutPassLeavesAFileNotOnDriveYetAsItWas() = runBlocking {
+        val lost = "93593688-7f1b-45eb-b03d-639ba4ec1cee.png"
+        aNoteWithAPicture()
+        a.note(a.folder("Work"), "Plan", "![Perdu]($lost)")
+        a.syncedWithFiles()
+        b.synced()
+        val id = drive.attachmentFiles().single().id
+        drive.beforeAnswer = { method, path -> if (method == "GET" && path.endsWith(id)) drive.requestsBeforeCut = 0 }
+        b.sync.syncFilesNow()
+        assertEquals(mapOf(picture to AttachmentTransfer.Failed, lost to AttachmentTransfer.NotOnDrive), b.sync.attachments.value)
     }
 
     private val video = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
@@ -492,6 +515,21 @@ class AttachmentSyncTest {
             phone.sync.syncFilesNow()
             assertEquals(1, drive.attachmentFiles().size, "sent once")
         }
+    }
+
+    // Drive answering again and again that it holds nothing more: the upload ends, the next pass
+    // tries again, and the same piece is never sent forever
+    @Test
+    fun anUploadDriveNeverTakesMoreOfEnds() = runBlocking {
+        val phone = aVideoInPieces()
+        var puts = 0
+        drive.beforeAnswer = { method, _ -> if (method == "PUT") { puts++; drive.scripted.add(308 to "") } }
+        withTimeout(10_000) { phone.sync.syncFilesNow() }
+        assertTrue(puts in 1..10, "puts: $puts")
+        assertTrue(drive.attachmentFiles().isEmpty())
+        drive.beforeAnswer = null
+        phone.sync.syncFilesNow()
+        assertContentEquals(videoBytes, drive.attachmentFiles().single().bytes)
     }
 
     @Test
