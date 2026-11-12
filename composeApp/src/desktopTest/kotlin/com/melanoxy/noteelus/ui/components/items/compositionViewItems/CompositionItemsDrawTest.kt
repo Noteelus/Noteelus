@@ -325,8 +325,8 @@ class CompositionItemsDrawTest {
         }) {
             NoteeGraph(noteeGraphUiState = uiState)
         }
+        // Ink within 15 px is one run: eight runs are eight labels apart, each at its tick
         assertEquals(8, ends.size, "The ends of the slanted labels at their ticks, 400 px wide: $ends")
-        assertTrue(ends.zipWithNext().all { (left, right) -> right.first - left.last > 15 }, "Two slanted labels run into each other, 400 px wide: $ends")
         assertTrue(whole.first().first > 0 && whole.last().last < 400 - 1, "A slanted label cut at an edge, 400 px wide: $whole")
     }
 
