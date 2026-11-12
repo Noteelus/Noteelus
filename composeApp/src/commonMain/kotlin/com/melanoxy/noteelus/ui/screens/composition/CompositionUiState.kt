@@ -18,8 +18,16 @@ data class CompositionUiState(
     // the item's text, the editor is shown and takes the focus
     val onEditInEditor: (itemKey: String) -> Unit = {},
     // The handle, Monter and Descendre: the item's part moves next to the target's, after it or
-    // before it, inside the same list of parts
-    val onMoveBlock: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> },
+    // before it, inside the same list of parts. seen is the text the pane was built from when a drag
+    // started, null for Monter and Descendre: nothing moves once the pane was built from another
+    // text, whose keys may name other parts
+    val onMoveBlock: (itemKey: String, targetKey: String, after: Boolean, seen: String?) -> Unit = { _, _, _, _ -> },
+    // A line or an item handle: that line of the item's paragraph, or that item of its list with the
+    // items under it, moves to the target, inside the same list of parts, unless the pane was built
+    // from another text than seen since the drag started
+    val onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) -> Unit = { _, _, _, _ -> },
+    // The text the pane was built from last, which a drag keeps from its start
+    val paneBuiltText: () -> String? = { null },
     // The + under an item: a new part of this kind after the item's part
     val onInsertBlock: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> },
     // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture
