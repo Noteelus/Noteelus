@@ -128,10 +128,11 @@ private fun NoteeVariableInput(
 ) {
     when (uiState.inputType) {
         "bool" -> {
-            // The same air round it as a text field has, so the gaps between fields are even. The
-            // description wraps and the Oui | Non control keeps its width, so it is never cut
+            // Under its name, the same air round it as a text field has, so the gaps between fields
+            // are even; beside its name the name's line gives it that air already. The description
+            // wraps and the Oui | Non control keeps its width, so it is never cut
             Row(
-                modifier = rowModifier.padding(vertical = BigPadding),
+                modifier = if (isCompact) rowModifier.padding(vertical = BigPadding) else rowModifier,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NoteeInlineText(

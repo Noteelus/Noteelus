@@ -37,6 +37,11 @@ class NoteeVariableYesNoTest {
             val yes = assertNotNull(scene.texts.firstOrNull { it.first == "Oui" || it.first == "Yes" }, "no Oui at $widthDp")
             val no = assertNotNull(scene.texts.firstOrNull { it.first == "Non" || it.first == "No" }, "no Non at $widthDp")
             assertTrue(no.second.right <= widthDp - 16f, "Non is cut at $widthDp: ${no.second}")
+            // Whole words, side by side: a control squeezed to nothing still has its texts, without room
+            assertTrue(yes.second.width >= 12f && no.second.width >= 12f, "the control is squeezed at $widthDp: ${yes.second}, ${no.second}")
+            assertTrue(yes.second.right <= no.second.left, "Oui runs into Non at $widthDp")
+            val description = assertNotNull(scene.texts.firstOrNull { it.first.contains("?") }, "no description at $widthDp")
+            assertTrue(description.second.right <= yes.second.left, "the description runs under the control at $widthDp")
             assertEquals(yes.second.center.y.toInt() / 10, no.second.center.y.toInt() / 10, "the control is in two lines")
         }
     }
