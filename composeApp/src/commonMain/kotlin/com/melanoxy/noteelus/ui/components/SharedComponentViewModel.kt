@@ -64,6 +64,7 @@ import org.jetbrains.compose.resources.getPluralString
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionStateItem
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -250,7 +251,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val _twoPaneLayoutEventMutableSharedFlow = MutableSharedFlow<TwoPaneEvent>()
     private val twoPaneLayoutEventSharedFlow = _twoPaneLayoutEventMutableSharedFlow.asSharedFlow()
 
-    private val indexTwoPaneViewMutableStateFlow = MutableStateFlow(0)
+    // A phone starts on the rendered pane (1): the raw markup is the first thing a new user would see
+    private val indexTwoPaneViewMutableStateFlow = MutableStateFlow(firstPaneIndex(platformIsDesktop()))
     private val indexTwoPaneViewStateFlow = indexTwoPaneViewMutableStateFlow.asStateFlow()
 
     private val drawerStateMutableStateFlow = MutableStateFlow(DrawerState(DrawerValue.Closed))
@@ -1111,6 +1113,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
 
 
 }
+
+// The view a phone shows first: the editor (0) on desktop, where both are side by side, else the rendered pane (1)
+fun firstPaneIndex(isDesktop: Boolean): Int = if (isDesktop) 0 else 1
 
 // The actions of the phone drawer's panel and of the desktop bar, in their order. Outside the
 // view model so that a test can see what each one sends
