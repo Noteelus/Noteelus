@@ -7,6 +7,10 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptDesktopLayout
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptLayoutMode
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
@@ -122,6 +126,52 @@ class NoteeDatabaseUpgradeTest {
         withoutRoom { connection ->
             assertEquals(7, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+        }
+    }
+
+    // The file the version before the kept layout left behind (commit 7a1a227a): schema 7, which
+    // this version did not change, with the setting « Ouverture d'une note » as the 0 or 1 of a
+    // Boolean in its column and nothing in uniqueId. It opens as it is: nothing is wiped, 1 is
+    // Minimal and 0 Avancé, the other settings are read, and the layout is written in those two
+    // columns under the same version and the same identity hash
+    @Test
+    fun theDatabaseOfTheVersionBeforeTheKeptLayoutKeepsItsNotesAndItsChoice() = runTest {
+        for ((stored, mode) in listOf(1 to LayoutMode.Minimal, 0 to LayoutMode.Advanced)) {
+            directory.listFiles()?.forEach { it.delete() }
+            writeDatabaseFromSchema(7)
+            withoutRoom { connection ->
+                connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position) VALUES (1, 'Kept', 0, 'f', 0, 0)")
+                connection.execSQL(
+                    "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
+                        "VALUES (1, 1, 'Kept', 'its text', 0, 0, 'n', 0, 0)"
+                )
+                connection.execSQL(
+                    "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
+                        "grantRecordingPermissionTimeAsked, appVersionCode, textScale) VALUES (1, 0, $stored, 1, 0, 0, 1.25)"
+                )
+            }
+            val hash = withoutRoom { it.readRows("SELECT identity_hash FROM room_master_table") }
+
+            val database = openDatabase()
+            val preferences = database.userPreferencesDao().readUserPreferences()!!
+            assertEquals(mode, preferences.keptLayoutMode, "the setting stored as $stored")
+            assertEquals(DesktopLayout(), preferences.keptDesktopLayout)
+            assertEquals(1.25f, preferences.textScale)
+            assertEquals(listOf("Kept"), database.folderDao().getAllFoldersFlow().first().map { it.name })
+            assertEquals("its text", database.noteDao().getNoteById(1).first()?.content)
+            val layout = DesktopLayout(isExplorerOpen = true)
+            database.userPreferencesDao().update { it.copy(layoutMode = LayoutMode.Rendered.stored, desktopLayout = layout.encode()) }
+            database.close()
+
+            withoutRoom { connection ->
+                assertEquals(7, connection.readLong("PRAGMA user_version"))
+                assertEquals(hash, connection.readRows("SELECT identity_hash FROM room_master_table"))
+                assertEquals(
+                    listOf(listOf("1", "2", layout.encode(), "1.25")),
+                    connection.readRows("SELECT id, isEditorStartInMinimalistMode, uniqueId, textScale FROM userPreferences"),
+                )
+                assertEquals(listOf(listOf("Kept", "its text")), connection.readRows("SELECT title, content FROM note"))
+            }
         }
     }
 

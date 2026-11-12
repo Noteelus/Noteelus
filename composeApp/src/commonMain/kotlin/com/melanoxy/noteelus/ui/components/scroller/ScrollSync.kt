@@ -123,6 +123,13 @@ class ScrollSync {
         handKind = kind
     }
 
+    // The split taken away for the pane alone: when it comes back, the editor and the pane are each
+    // where the user left them, and neither opens where the other is
+    fun forgetTheHand() {
+        hand = null
+        handKind = null
+    }
+
     internal fun onEditorLayout(result: TextLayoutResult) {
         editorLayout = result
         editorLayoutVersion++
