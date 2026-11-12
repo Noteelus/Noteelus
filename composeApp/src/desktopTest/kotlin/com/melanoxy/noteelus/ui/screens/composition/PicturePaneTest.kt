@@ -187,14 +187,28 @@ class PicturePaneTest {
     fun aGalleryTakesTheFirstPictureSizeAndSideAndEachPictureItsCropAndTurn() {
         // Ready once both tiles are decoded
         val frame = drawn("![a](q.png){w=50% align=right rot=180}\n![b](q.png){crop=0,0,50,50 w=10%}") {
-            boxOf(it, YELLOW, Box(400, 0, 800, 112)) != null && boxOf(it, RED, Box(400, 113, 800, 225)) != null
+            boxOf(it, YELLOW, Box(400, 0, 600, 100)) != null && boxOf(it, RED, Box(602, 0, 800, 100)) != null
         }
-        // 400 by 225 on the right: a over b, 2 pixels apart
-        val top = assertNotNull(boxOf(frame, YELLOW, Box(400, 0, 800, 112)))
-        assertNear(Box(400, 0, 600, 56), top, slack = 6)
+        // 400 wide on the right: a beside b, each 198 by 99, 4 pixels apart
+        val left = assertNotNull(boxOf(frame, YELLOW, Box(400, 0, 600, 100)))
+        assertNear(Box(400, 0, 499, 49), left, slack = 6)
         // b is all red: its top left quarter
-        assertNear(Box(400, 113, 800, 225), boxOf(frame, RED, Box(400, 113, 800, 225)))
+        assertNear(Box(602, 0, 800, 99), boxOf(frame, RED, Box(602, 0, 800, 100)))
         assertEquals(null, boxOf(frame, RED, Box(0, 0, 400, 600)), "nothing on the left half")
+    }
+
+    // A mosaic narrower than a phone's limit takes a phone's layout: five pictures are one large on
+    // top, then two and two, where a wide pane puts two over three
+    @Test
+    fun aNarrowMosaicTakesThePhoneLayout() {
+        val five = List(5) { "![p$it](q.png)" }.joinToString(" ")
+        val isDecoded: (BufferedImage) -> Boolean = { boxOf(it, YELLOW, Box(0, 0, 400, 205))?.let { box -> box.right > 380 } == true }
+        // 400 wide: the first picture across the whole width, 2:1, its red quarter its top left
+        val phone = drawn(five, width = 400, isReady = isDecoded)
+        assertNear(Box(0, 0, 200, 100), boxOf(phone, RED, Box(0, 0, 400, 100)))
+        // 800 wide: two side by side on the first row, each about 398 by 199
+        val wide = drawn(five)
+        assertNear(Box(0, 0, 199, 99), boxOf(wide, RED, Box(0, 0, 300, 99)), slack = 6)
     }
 
     // A large photo shown small is decoded near the size it shows at, not at the size of its file

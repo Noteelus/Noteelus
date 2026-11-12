@@ -336,7 +336,7 @@ blank     = ws*
   - Backspace on an empty line takes it out, and the caret goes to the end of the line above: the empty line above, or the text of the block above when it is one, as a paragraph, a title or an item.
 - **A block that moves** (Monter, Descendre or a drag) takes no empty line with it. Where it leaves, the larger of the two gaps around it stays between its neighbours (the gap under it when they are as large), and the smaller one goes; where neither gap has an empty line, the neighbours get one, so that they never join. Where it lands, it is written with one empty line between it and the block it goes next to, and the gap that was there stays on its other side.
 
-**Galleries.** Consecutive lines made only of picture embeds and spaces form one gallery, shown side by side (NoteePictureCollage). Audio and file embeds take a row each.
+**Galleries.** Consecutive lines made only of picture embeds and spaces form one gallery, shown side by side as a mosaic in which no picture is ever hidden (NoteePictureCollage, docs/design/pane-pictures.md). Audio and file embeds take a row each.
 
 ### 4.3 Inline
 

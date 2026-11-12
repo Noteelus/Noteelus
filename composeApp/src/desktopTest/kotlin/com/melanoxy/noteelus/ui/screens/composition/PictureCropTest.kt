@@ -288,7 +288,8 @@ class PictureCropTest {
     @Test
     fun inAGalleryThePointedPictureIsCropped() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        val box = openCrop(Offset(400f, 350f))
+        // Two pictures side by side: the second is on the right
+        val box = openCrop(Offset(600f, 150f))
         assertTrue(box.width > box.height * 1.8f, "the whole of one picture, it is $box")
         scene.drag(at(box, 0f, 0f), at(box, 0.5f, 0f), steps = 20)
         clickText(APPLY)

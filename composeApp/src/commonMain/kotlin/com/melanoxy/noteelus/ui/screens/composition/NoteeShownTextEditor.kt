@@ -41,6 +41,9 @@ data class NoteeShownEditing(
     val onKey: ((key: NoteeShownKey, block: NoteePaneBlock?, caret: Int, shown: String, wrote: (NoteePaneBlock) -> Unit) -> Boolean)? = null,
     // What Tab types, as the 4 spaces of a code block. Null leaves Tab to onKey
     val tabText: String? = null,
+    // Down on the last line, or Up on the first, of a paragraph beside a picture: a line of its own
+    // opened past the picture. True when it took the key. Null where nothing is past the text
+    val onArrowOut: ((down: Boolean) -> Boolean)? = null,
     // The focus this text is asked to take once, as the item Enter opened
     val focus: NoteeFocusRequest? = null,
     // The focus a key of this text sent to another text that has not taken it yet, or null: what is

@@ -39,7 +39,20 @@ data class NoteeAttachmentUiState(
     val onPictureReset: ((NoteeAttachedFile) -> Boolean)? = null,
     // A gallery's pictures in a new order: the one at from goes to the rank to. Null when read-only
     val onPictureOrder: ((from: Int, to: Int) -> Boolean)? = null,
+    // Where its pictures are in the note, for one of them that joins another gallery. Null when read-only
+    val gallery: NoteeGalleryPlace? = null,
+    // « Ajouter une image à côté »: what writes picture embeds beside that file, the picture and
+    // the new ones then one gallery
+    val onAddBeside: ((NoteeAttachedFile) -> ((embeds: List<String>) -> Boolean))? = null,
+    // « Sortir de la galerie »: the picture at index alone under the gallery, or above it
+    val onTakeOut: ((index: Int, above: Boolean) -> Boolean)? = null,
+    // A picture alone dropped on the gallery: it joins it at the rank at
+    val onJoin: ((picture: NoteeGalleryPlace, at: Int) -> Boolean)? = null,
 )
+
+// Where the pictures of a gallery are in the note it was read from, found again in the note as it
+// is now: each embed's span, in the gallery's order, or null when it no longer holds them there
+class NoteeGalleryPlace(val bufferId: Long, val spansIn: (note: String) -> List<IntRange>?)
 
 private val noPlayback: StateFlow<NoteePlayback?> = MutableStateFlow(null)
 

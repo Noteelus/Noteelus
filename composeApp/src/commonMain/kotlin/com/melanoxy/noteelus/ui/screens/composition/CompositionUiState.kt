@@ -21,6 +21,9 @@ data class CompositionUiState(
     val onMoveBlock: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> },
     // The + under an item: a new part of this kind after the item's part
     val onInsertBlock: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> },
+    // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture
+    // embeds by write, which puts them beside the picture its menu was opened on
+    val onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {},
     // Whether two items are parts of one block of the note, as the text and the pictures of one
     // paragraph: they move together, and nothing is inserted or dropped between them
     val isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false },
@@ -29,6 +32,12 @@ data class CompositionUiState(
     // A click below the last block: an empty paragraph there, that onLeave closes when it loses the
     // focus. Null in a note that is read-only
     val newParagraphAtTheEnd: (onLeave: () -> Unit) -> CompositionItem.Text? = { null },
+    // An empty paragraph opened before or after a picture, until it loses the focus or the note has
+    // the paragraph it wrote, on the same key
+    val placedParagraphStateFlow: StateFlow<PlacedParagraph?> = MutableStateFlow(null),
+    // A click in the gap under the block aboveKey and over the block belowKey, either null at an
+    // edge of the note: next to a picture, a line of its own there
+    val onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> },
     // The text the pane was last built from, and where each item of the pane is in it, for the
     // editor and the pane to scroll together
     val builtTextStateFlow: StateFlow<PaneBuiltText?> = MutableStateFlow(null),
@@ -39,6 +48,9 @@ data class CompositionUiState(
     // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and no field pastes
     val onPasteFiles: () -> Boolean = { false },
 )
+
+// An empty paragraph shown right after or right before the item anchorKey, not in the note yet
+class PlacedParagraph(val anchorKey: String, val after: Boolean, val item: CompositionItem.Text)
 
 // A build of the pane: its note, its text, and the range of the text each item of the pane shows
 class PaneBuiltText(val bufferId: Long, val text: String, val rangeOf: (itemKey: String) -> IntRange?)
