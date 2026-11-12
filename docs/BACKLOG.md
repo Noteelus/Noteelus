@@ -278,7 +278,7 @@ Left by the reviews of batch M + L + 7 and its merge (12 November):
 - BiometricPrompt and the FragmentActivity that MainActivity became have never run, on the emulator or the phone; R8 kept the release building with no rule added.
 - `AndroidDriveAuth.reconnectQuietly` and its turn with « Se connecter » are tested through `SignInTurns` only, never on a phone.
 - Each start and end of a file coming from Drive reads the note again once (no block is composed again for it).
-- A file two devices sent at once stays twice on Drive: the oldest copy is used, the other never deleted.
+- A file two devices sent at once stays twice on Drive: every device takes the oldest copy (by its id when both have the same time), a third one too, and nothing is moved or deleted. Done on purpose: sync never deletes on Drive, and a device that took the other copy before the first one showed in Drive's listing may still be reading it (`oldestCopies` in `DriveAttachments.kt`).
 - The explorer's selection on a phone was tried with a simulated finger only.
 
 Left by the reviews of the Pixel lot (12 November):

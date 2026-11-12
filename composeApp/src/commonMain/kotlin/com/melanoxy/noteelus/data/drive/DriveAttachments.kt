@@ -75,11 +75,7 @@ internal class DriveAttachments(
             return
         }
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
-        // Two devices that sent one file at the same moment: the oldest, as for a note
-        val onDrive = drive.listAttachments()
-            .filter { it.appProperties[DRIVE_STORED_NAME] != null }
-            .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
-            .mapValues { (_, same) -> same.minBy { it.createdTime } }
+        val onDrive = oldestCopies(drive.listAttachments())
         val downloads = (wanted - here).filter { it in onDrive }
         val uploads = (used intersect here) - onDrive.keys
         transfers.value = downloads.associateWith { AttachmentTransfer.Coming }
@@ -147,6 +143,15 @@ internal class DriveAttachments(
         }
     }
 }
+
+// Two devices that sent one file at the same moment leave two copies of it, with the same bytes:
+// every device takes the oldest, and the same one when two were made in the same millisecond. The
+// other copy is left where it is, as sync never deletes on Drive: a device that took it before
+// the first copy showed in Drive's listing may still be reading it
+internal fun oldestCopies(files: List<DriveFile>): Map<String, DriveFile> = files
+    .filter { it.appProperties[DRIVE_STORED_NAME] != null }
+    .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+    .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
 
 // What Drive is told a file is, so that its site shows it; any other is plain bytes
 private fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {

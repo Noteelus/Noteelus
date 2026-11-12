@@ -147,8 +147,28 @@ class AttachmentSyncTest {
             bytes = byteArrayOf(9, 9), modifiedTime = first.modifiedTime + 1.seconds, createdTime = first.createdTime + 1.seconds,
             appProperties = first.appProperties.toMutableMap(),
         )
+        drive.requests.clear()
         b.syncedWithFiles()
         assertContentEquals(pictureBytes, b.fileOrNull(picture))
+        // A third device takes the same copy; and nothing on Drive is moved, renamed or deleted
+        val c = device()
+        c.syncedWithFiles()
+        assertContentEquals(pictureBytes, c.fileOrNull(picture))
+        a.syncedWithFiles()
+        assertEquals(2, uploadsOf(picture), "no third copy")
+        assertTrue(drive.requests.none { it.startsWith("PATCH") || it.startsWith("DELETE") }, "${drive.requests}")
+        assertTrue(drive.attachmentFiles().none { drive.isTrashed(it) })
+    }
+
+    // Two copies made in the same millisecond: every device picks the same, whatever the order of
+    // Drive's listing
+    @Test
+    fun twoCopiesOfTheSameMomentAreToldApartTheSameWayEverywhere() {
+        val time = kotlin.time.Instant.fromEpochMilliseconds(1_000)
+        fun copy(id: String) = DriveFile(id, picture, listOf("folder"), false, "r", time, time, mapOf(DRIVE_STORED_NAME to picture))
+        val one = copy("file-7")
+        val other = copy("file-12")
+        assertEquals(oldestCopies(listOf(one, other)), oldestCopies(listOf(other, one)))
     }
 
     @Test
