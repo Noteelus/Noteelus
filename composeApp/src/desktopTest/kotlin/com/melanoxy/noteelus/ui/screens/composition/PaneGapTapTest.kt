@@ -112,6 +112,9 @@ class PaneGapTapTest {
         openNote(note)
         val apres = boundsOf("Après")
         tap(Offset(400f, apres.bottom + 3f))
+        // Not even for a moment: a second line opened next to « Après » is closed only once the
+        // pane's own line takes the focus
+        kotlin.test.assertNull(app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value, "no line next to « Après »")
         app.waitUntil("a new line has the caret") { scene.renderFrame(); scene.focusedFieldText == "" }
         settled()
         // The line under the last block is the pane's own, never a second one next to « Après »
