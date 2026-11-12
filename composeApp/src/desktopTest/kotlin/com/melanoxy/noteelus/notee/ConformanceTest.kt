@@ -106,7 +106,7 @@ private const val MAX_MEASURES = 5
 // listed with that milestone, and is not run.
 //
 // What the pane shows, one string per item:
-//   H1[…] H2[…] H3[…]                a title, by its size: H3 is the smallest, the one of levels 3 to 6
+//   H1[…] … H6[…]                    a title, by its size: one size a level, H6 the smallest
 //   HR                               a divider
 //   P[…]                             a paragraph
 //   Table[A ¦ :B: ⏎ 1 ¦ 2]           a table: its header, each cell as its |---| line lines it up (:A
@@ -370,7 +370,7 @@ class ConformanceTest {
     init {
         // ---- BLOCKS ----
         shows(1, "# Titre", "H1[Titre]")
-        shows(2, "###### Six", "H3[Six]")
+        shows(2, "###### Six", "H6[Six]")
         shows(3, "####### sept", "P[####### sept]")
         shows(4, "#", "H1[]")
         shows(5, "#tag en début de ligne", "P[#tag en début de ligne]")
