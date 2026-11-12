@@ -1,10 +1,16 @@
 package com.melanoxy.noteelus.notee
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val FIELD = "::var[Age]{age=42}"
@@ -1304,6 +1310,71 @@ class NoteeBlockParserTest {
             "paragraph 'plain /a/path 12\n--- end'",
             "blank",
         )
+    }
+    // ---- THE READING THE PANE AND THE EDITOR'S HINTS SHARE ----
+
+    // Each text gets its own reading: after another of the same length and the same hash ("Aa" and
+    // "BB" hash alike), and again once five others were read and it is no longer kept
+    @Test
+    fun aSharedReadingIsAlwaysTheOneOfItsOwnText() {
+        val first = "# Aa\n\n| Aa | b |\n|---|---|\n| 1 | 2 |\n\nTable: x\n\n| a |\n|---|\n| 3 |"
+        val second = first.replace("Aa", "BB")
+        assertEquals(first.hashCode(), second.hashCode())
+        assertEquals(first.length, second.length)
+        assertEquals(parseNoteeBlocks(first), noteeSharedBlocksOf(first))
+        assertEquals(parseNoteeBlocks(second), noteeSharedBlocksOf(second))
+        assertEquals(parseNoteeBlocks(first), noteeSharedBlocksOf(first))
+        val hints = noteeBlocksAndHintsOf(first).second
+        assertTrue(hints.isNotEmpty())
+        (1..5).forEach { noteeSharedBlocksOf("# autre $it") }
+        assertEquals(parseNoteeBlocks(first), noteeSharedBlocksOf(first))
+        assertEquals(hints, noteeBlocksAndHintsOf(first).second)
+        assertEquals(parseNoteeBlocks(second), noteeSharedBlocksOf(second))
+        // The same text in another string is the same reading
+        assertSame(noteeBlocksAndHintsOf(first), noteeBlocksAndHintsOf(String(first.toCharArray())))
+    }
+
+    // Two threads that ask for one text at once share one reading, made once: the second waits for
+    // the first instead of reading it again, and neither waits for ever. A reading that failed is
+    // made again by the next one that asks
+    @Test
+    fun twoThreadsShareOneReadingAndAFailedReadingIsMadeAgain() {
+        val text = "# Deux fils\n\n- un\n- deux"
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val readings = AtomicInteger()
+        noteeParseProbe = { length ->
+            if (length == text.length) {
+                readings.incrementAndGet()
+                started.countDown()
+                release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit<Pair<List<NoteeBlock>, List<NoteeEditorHint>>> { noteeBlocksAndHintsOf(text) }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val second = pool.submit<Pair<List<NoteeBlock>, List<NoteeEditorHint>>> { noteeBlocksAndHintsOf(text) }
+            Thread.sleep(200)
+            assertFalse(second.isDone, "the second waits for the first's reading")
+            release.countDown()
+            assertSame(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS))
+            assertEquals(1, readings.get())
+        } finally {
+            noteeParseProbe = null
+            pool.shutdownNow()
+        }
+        assertEquals(parseNoteeBlocks(text), noteeSharedBlocksOf(text))
+
+        val failing = "# Échoue une fois"
+        var fails = 1
+        noteeParseProbe = { length -> if (length == failing.length && fails-- > 0) throw IllegalStateException("une fois") }
+        try {
+            assertFailsWith<IllegalStateException> { noteeBlocksAndHintsOf(failing) }
+            assertEquals(parseNoteeBlocks(failing), noteeSharedBlocksOf(failing))
+        } finally {
+            noteeParseProbe = null
+        }
     }
 }
 

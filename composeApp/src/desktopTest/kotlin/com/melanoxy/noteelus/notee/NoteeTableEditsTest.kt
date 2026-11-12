@@ -131,4 +131,58 @@ class NoteeTableEditsTest {
         // Most keys are letters typed between two |: they are the ones not read back
         assert(fast > 1_000) { "only $fast writes were not read back" }
     }
+
+    // The same on tables of every shape: \r\n, \r or \n between the lines, a Table: line, a row
+    // indented, cut by | of any spacing, with or without its first and last |, cells with settings,
+    // and texts typed with the spaces the parser leaves out, line ends, escapes and code
+    @Test
+    fun aWriteNotReadBackIsTheOneReadingItBackGivesOnTablesOfEveryShape() {
+        val random = kotlin.random.Random(73)
+        val pieces = listOf(
+            "a", "Café", "12", "=qté * prix", "=a|b", " ", "  ", "\u00A0", "\u202F", "\t", "|", "\\|", "\\", "\\=", "\\`", "`", "``", "`x`", "``y``",
+            "`a|b`", "{bg=red}", " {bg=blue}", "{", "}", "{x", "#", "- ", "> ", "::", ":::", "---", ":--", "1. ", "*", "**x**", "\$", "\$x", "\${a}",
+            "é", "😀", "[", "]", "[l](u)", "<!--", "-->", "~~~", "```", "Table: x", "\r", "\n", "\r\n", "\uFEFF", "\u2028", "\u0085",
+        )
+        fun cellText() = (0 until random.nextInt(0, 5)).joinToString("") { pieces.random(random) }
+        var fast = 0
+        var tables = 0
+        repeat(4_000) {
+            val columns = random.nextInt(1, 5)
+            val end = listOf("\n", "\r\n", "\r").random(random)
+            fun pad() = listOf("", " ", "  ").random(random)
+            fun line(cells: List<String>, leading: Boolean, closing: Boolean, indent: String = "") = buildString {
+                append(indent)
+                if (leading) append("|").append(pad())
+                cells.forEachIndexed { index, cell ->
+                    if (index > 0) append(pad()).append("|").append(pad())
+                    append(cell)
+                }
+                if (closing) append(pad()).append("|")
+            }
+            val head = line((1..columns).map { "h$it" }, random.nextBoolean(), random.nextBoolean())
+            val delimiter = line((1..columns).map { listOf("---", ":--", "--:", ":-:").random(random) }, random.nextBoolean(), random.nextBoolean())
+            val rows = (0 until random.nextInt(1, 5)).map {
+                // Cells with no line end in them, as a row holds them: one more cell than the header at times
+                val cells = (0 until random.nextInt(1, columns + 2)).map { cellText().replace("\r", "").replace("\n", "") }
+                line(cells, random.nextInt(4) != 0, random.nextBoolean(), indent = if (random.nextInt(8) == 0) " " else "")
+            }
+            val caption = if (random.nextInt(3) == 0) listOf("Table: courses${if (random.nextBoolean()) " {w=50%}" else ""}") else emptyList()
+            val table = (caption + listOf(head, delimiter) + rows).joinToString(end)
+            val read = tableOf(table) ?: return@repeat
+            tables++
+            read.rows.forEachIndexed { row, cells ->
+                cells.cells.indices.forEach { column ->
+                    val typed = cellText()
+                    val trusted = noteeCellWrite(table, read, row, column, typed)
+                    val checked = noteeCellWrite(table, read, row, column, typed, checksAll = true)
+                    val shown = "'$typed' in $row, $column of\n$table".replace("\r", "\\r")
+                    assertEquals(checked?.edits, trusted?.edits, shown)
+                    assertEquals(checked?.text, trusted?.text, shown)
+                    if (trusted != null && trusted.edits.isNotEmpty() && readsAlike(table, cells, column, trusted.text.trimNoteeSpaces())) fast++
+                }
+            }
+        }
+        assert(tables > 2_000) { "only $tables tables were read" }
+        assert(fast > 1_000) { "only $fast writes were not read back" }
+    }
 }
