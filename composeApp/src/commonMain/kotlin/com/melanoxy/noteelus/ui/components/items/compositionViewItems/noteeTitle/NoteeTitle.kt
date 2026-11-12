@@ -28,10 +28,12 @@ fun NoteeTitle(
         val fontSize = if (maxWidth >= CompactPaneWidth) {
             baseSize
         } else {
+            // Never below 16, nor above its own size: a level 6 of 14 would otherwise grow to 16
+            val floor = minOf(16f, baseSize.value)
             val candidates = listOf(
                 baseSize,
-                (baseSize.value * 0.75f).coerceAtLeast(16f).sp,
-                (baseSize.value * 0.6f).coerceAtLeast(16f).sp,
+                (baseSize.value * 0.75f).coerceAtLeast(floor).sp,
+                (baseSize.value * 0.6f).coerceAtLeast(floor).sp,
             )
             candidates.firstOrNull { candidate ->
                 textMeasurer.measure(
