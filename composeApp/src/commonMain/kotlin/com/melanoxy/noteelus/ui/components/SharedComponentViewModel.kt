@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.components
 
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import com.melanoxy.noteelus.data.services.AutoBackup
@@ -36,6 +38,7 @@ import com.melanoxy.noteelus.ui.screens.composition.jpegOfNote
 import noteelus.composeapp.generated.resources.snackbar_all_notes_exported
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerClipboard
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEvent
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
@@ -545,6 +548,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             ActionBarAction.CopyExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = false)
             ActionBarAction.CutExplorerSelectedItem -> rememberSelectedExplorerItem(isCut = true)
             ActionBarAction.PasteExplorerSelectedItem -> pasteExplorerItem()
+            is ActionBarAction.DropExplorerItem -> dropExplorerItem(actionBarAction.dragged, actionBarAction.drop)
             ActionBarAction.MoveExplorerSelectedItemUp -> moveSelectedExplorerItem(MoveDirection.Up)
             ActionBarAction.MoveExplorerSelectedItemDown -> moveSelectedExplorerItem(MoveDirection.Down)
             ActionBarAction.DeleteExplorerSelectedItem -> {
@@ -921,6 +925,63 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
         }
     }
+
+    // A drag of the explorer is Couper and Coller in one go, through the same calls: onto a folder
+    // or a container it lands last there, between two rows beside the neighbour the line showed.
+    // The row is then highlighted where it landed, once the tree shows it there
+    private fun dropExplorerItem(dragged: ExplorerElement, drop: ExplorerDrop) {
+        val beside = (drop as? ExplorerDrop.Beside)?.let { ExplorerNeighbour(it.neighbour.id, it.isAfter) }
+        val neighbour = (drop as? ExplorerDrop.Beside)?.neighbour
+        val into = (drop as? ExplorerDrop.Into)?.target
+        viewModelScope.launch {
+            val copySuffix = getString(Res.string.explorer_copy_suffix)
+            val outcome: PasteOutcome
+            val isThere: (NotesTree) -> Boolean
+            when (dragged) {
+                is ContainerElement -> {
+                    if (beside == null) return@launch
+                    outcome = noteRepository.pasteContainer(dragged.id, isCut = true, copySuffix, beside)
+                    isThere = { true }
+                }
+                is FolderElement -> {
+                    val containerId = neighbour?.container?.id ?: into?.folderLevel
+                    outcome = noteRepository.pasteFolder(dragged.id, isCut = true, copySuffix, containerId, beside)
+                    isThere = { tree -> tree.containerOfFolder(dragged.id) == containerId }
+                }
+                is NoteElement -> {
+                    val place = (neighbour ?: into ?: return@launch).notePlace
+                    outcome = noteRepository.pasteNote(dragged.id, place, isCut = true, copySuffix, beside)
+                    isThere = { tree -> explorerElementsOf(tree).noteElement(dragged.id)?.notePlace == place }
+                }
+            }
+            when (outcome) {
+                PasteOutcome.Pasted -> Unit
+                PasteOutcome.AlreadyThere -> return@launch
+                PasteOutcome.SourceGone -> return@launch showSnackbar(Res.string.snackbar_paste_source_gone)
+                PasteOutcome.TargetGone -> return@launch showSnackbar(Res.string.snackbar_no_folder_selected)
+            }
+            // A cut row moved by hand is no longer waiting for Coller
+            explorerClipboardMutableStateFlow.value?.let { clipboard ->
+                if (clipboard.isCut && clipboard.element.key == dragged.key) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
+            }
+            val tree = withTimeoutOrNull(2_000) { explorerTreeStateFlow.first(isThere) } ?: return@launch
+            explorerKeysOfRow(tree, dragged)?.let { emitExplorerEvent(ExplorerEvent.FocusElement(it, waitsForThePlace = true)) }
+        }
+    }
+
+    // The keys from the root down to this row in the tree, null when it is not in it
+    private fun explorerKeysOfRow(tree: NotesTree, row: ExplorerElement): List<String>? = when (row) {
+        is ContainerElement -> listOf(containerKey(row.id))
+        is FolderElement -> {
+            val inAContainer = tree.containers.firstOrNull { branch -> branch.folders.any { it.folder.id == row.id } }
+            if (inAContainer == null && tree.folders.none { it.folder.id == row.id }) null
+            else listOfNotNull(inAContainer?.container?.id?.let(::containerKey), folderKey(row.id))
+        }
+        is NoteElement -> explorerElementsOf(tree).noteElement(row.id)?.keysFromTheRoot
+    }
+
+    private fun NotesTree.containerOfFolder(folderId: Long): Long? =
+        containers.firstOrNull { branch -> branch.folders.any { it.folder.id == folderId } }?.container?.id
 
     private fun showSnackbar(message: StringResource) {
         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(message))

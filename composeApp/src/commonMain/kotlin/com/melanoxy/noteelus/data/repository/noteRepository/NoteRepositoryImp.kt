@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntit
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.containerId
@@ -135,10 +136,10 @@ class NoteRepositoryImp(
 
     // ---- COLLER ----
 
-    override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String): PasteOutcome {
+    override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
         return noteEditorSession.afterSavingTheOpenNote {
             if (isCut) {
-                explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now()).also {
+                explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
                     if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, target)
                 }
             } else {
@@ -148,19 +149,20 @@ class NoteRepositoryImp(
     }
 
     // A folder moved keeps the open note open: the note still names the same folder
-    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?): PasteOutcome {
+    override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?): PasteOutcome {
         return noteEditorSession.afterSavingTheOpenNote {
             if (isCut) {
-                explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now())
+                explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside)
             } else {
                 explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now())
             }
         }
     }
 
-    override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String): PasteOutcome {
+    override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
         return noteEditorSession.afterSavingTheOpenNote {
             when {
+                isCut && beside != null -> explorerOrderDao.moveContainerBeside(containerId, beside)
                 isCut -> if (explorerOrderDao.liveContainer(containerId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
                 else -> explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now())
             }
