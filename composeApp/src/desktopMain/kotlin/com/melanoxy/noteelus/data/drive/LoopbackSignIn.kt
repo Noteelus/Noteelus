@@ -153,14 +153,33 @@ private fun page(wrongState: Boolean): String {
         "<body style=\"font-family: sans-serif; margin: 3em;\"><p>$text</p></body></html>"
 }
 
-// Opens a page in the system's browser, and says whether it could
-internal fun openInBrowser(url: String): Boolean = try {
-    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-        Desktop.getDesktop().browse(URI(url))
+// Opens a page in the system's browser, and says whether it could. On Windows, where Java's own
+// way can fail without a reason given, the shell's URL handler opens it instead
+internal fun openInBrowser(url: String): Boolean {
+    try {
+        if (canBrowse()) {
+            Desktop.getDesktop().browse(URI(url))
+            return true
+        }
+    } catch (_: Exception) {
+    }
+    if (!isWindows()) return false
+    return try {
+        // No shell between: the address goes to the handler as one argument, & and all
+        ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start()
         true
-    } else {
+    } catch (_: Exception) {
         false
     }
+}
+
+private fun canBrowse(): Boolean = Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)
+
+private fun isWindows(): Boolean = System.getProperty("os.name").lowercase(Locale.ROOT).contains("win")
+
+// Whether openInBrowser has a way here, for the self-test: nothing is opened
+internal fun canOpenABrowser(): Boolean = try {
+    canBrowse() || isWindows()
 } catch (_: Exception) {
-    false
+    isWindows()
 }

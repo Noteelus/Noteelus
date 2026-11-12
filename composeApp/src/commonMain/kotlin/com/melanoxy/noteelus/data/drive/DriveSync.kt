@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.drive
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Instant
@@ -76,4 +77,14 @@ interface DriveSync {
     // Settles a conflict by the owner's choice, then syncs. MergeByHand writes the merged text in
     // the note, as one step that Annuler takes back
     suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice)
+
+    // The files the notes use that are on Drive and not here yet, by stored name: coming, or
+    // failed. A file arrived leaves the map
+    val attachments: StateFlow<Map<String, AttachmentTransfer>> get() = noTransfers
+
+    // The files of a note just opened, missing here: they come first, now, and those that failed
+    // are tried again. Does nothing while Drive is off
+    fun fetchAttachments(names: Set<String>) {}
 }
+
+private val noTransfers: StateFlow<Map<String, AttachmentTransfer>> = MutableStateFlow(emptyMap())

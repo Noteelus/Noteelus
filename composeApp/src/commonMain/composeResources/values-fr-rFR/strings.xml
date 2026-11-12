@@ -154,6 +154,9 @@
     <string name="composition_warning_setting_first">%1$s est un réglage : écrire le champ en premier</string>
     <string name="composition_warning_attributes_ignored">{…} ignoré dans cette version</string>
     <string name="composition_attachment_missing">fichier absent de cet appareil</string>
+    <string name="composition_attachment_coming">Arrive de Google Drive…</string>
+    <string name="composition_attachment_failed">N'a pas pu venir de Google Drive</string>
+    <string name="composition_attachment_retry">Réessayer</string>
     <string name="composition_audio_play">Lire</string>
     <string name="composition_audio_pause">Pause</string>
     <string name="composition_audio_plays_outside">Se lit dans le lecteur du système</string>

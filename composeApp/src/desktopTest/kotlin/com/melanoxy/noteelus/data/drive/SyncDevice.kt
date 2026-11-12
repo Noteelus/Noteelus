@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,8 @@ class SyncDevice(
     val auth: FakeDriveAuth = FakeDriveAuth(),
     afterAnEdit: Duration = 5.seconds,
     syncHeld: () -> Boolean = { false },
+    val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
+    filesAfterNotes: Boolean = false,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
@@ -37,7 +40,21 @@ class SyncDevice(
     val pauses = mutableListOf<Long>()
     val sync = DriveSyncService(
         auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit, isHeld = syncHeld,
+        storage = storage, filesAfterNotes = filesAfterNotes,
     )
+
+    // A sync of the notes, then a pass of their files
+    suspend fun syncedWithFiles() {
+        synced()
+        sync.syncFilesNow()
+    }
+
+    // A file kept on this device as the app keeps an attachment, by its stored name
+    suspend fun file(name: String, bytes: ByteArray) {
+        storage.saveFileNamed(name, bytes)
+    }
+
+    fun fileOrNull(name: String): ByteArray? = storage.files["${storage.getStoragePath()}/$name"]
 
     suspend fun syncNow(): DriveSyncState {
         sync.syncNow()

@@ -61,6 +61,19 @@ Try each and write what works, what does not, and what looks wrong (a screenshot
 - Close the app with the cross, with Alt+F4, and by signing out of Windows while a note has unsaved typing: after a restart the text is there.
 - Start time from the double click to a usable window, and the memory Noteelus.exe uses once a note is open (Task Manager).
 
+## Round 3: Google Drive on the owner's PC
+
+Drive is in the Windows app as on the Mac: the same shrunk jars, the sign-in in the system's browser coming back to a small server on `127.0.0.1`, Java's HTTP client with the certificates of its own runtime, and the sign-in kept with Windows's data protection in `%APPDATA%\Noteelus\com.melanoxy.noteelus.drive.dpapi`. None of it has run on Windows. The owner signs in himself: never type his password, and never paste a token, a code or the client secret anywhere (report, log, commit).
+
+1. **The self-test first** (round 1, step 2). The line `Drive sign-in parts` must read `OK` and say `set up in this build`, `the loopback server answers on 127.0.0.1` and `a browser can be opened`. `NOT set up in this build` means the installer was built without the secret: stop and say so, the Mac agent rebuilds it.
+2. **Sign in.** Réglages > Google Drive > « Se connecter à Google Drive ». Report: whether the default browser opened by itself (if not, whether anything opened at all); any Windows Defender firewall question about Noteelus or Java (there should be none: the server listens on the loopback address only), its exact wording and what the owner answered; that Google's page names `mattazerty.github.io`; and that, once the owner allowed it, the page says the window can be closed and Réglages shows his address.
+3. **The notes arrive.** Within a minute the notes of the Mac and the phone show in the explorer, in their containers and folders. Report how many, and any « conflit » or red warning icon at the top right (hover it and write its tooltip).
+4. **Both ways.** Make a note « Essai Windows <date> » with a line of text and a picture added by the Média button. Wait 10 seconds. The owner checks it on the Mac or the phone: the text, and the picture (first « Arrive de Google Drive… », then the picture). Then he edits it on the other device: within 5 minutes, or at once when the window is brought back to the front, the edit shows on Windows.
+5. **A picture coming to Windows.** A note made on the Mac with a picture: on Windows it first shows the quiet panel « Arrive de Google Drive… », then the picture. If it says « N'a pas pu venir de Google Drive », click « Réessayer » and report what happens.
+6. **Kept across a restart.** Close the app, start it again: still signed in, nothing asked. `com.melanoxy.noteelus.drive.dpapi` exists; search it for the owner's address as in round 2: nothing found. Report its size.
+7. **Sign out** (only with the owner's yes): Réglages > Google Drive > « Se déconnecter ». The notes stay on the PC. The `.dpapi` file of Drive holds no account any more.
+8. If any step fails, start the app from a terminal (round 1, step 4), do the step again, and paste what it prints, **after removing anything that looks like a token or a code** (long strings of letters and digits after `code=`, `token`, `Bearer`).
+
 ## Videos (the riskiest untried part)
 
 The Windows app carries JavaFX's Windows libraries, put in from the Mac, and none of it has ever run. In the self-test's report, the line `video` must be `OK`. Then add an .mp4 (H.264, from a phone) to a note with the Média button: its first picture shows in the note, play plays it inside the note with its sound, and it stops when another note is opened. A .webm or .mkv opens in Windows's own player instead. Report what each does, and any error.
