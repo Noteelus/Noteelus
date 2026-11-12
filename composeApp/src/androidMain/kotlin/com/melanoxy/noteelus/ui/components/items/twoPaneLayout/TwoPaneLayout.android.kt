@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import androidx.compose.animation.AnimatedVisibility
+import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -244,10 +246,14 @@ fun ActionBarDrawerContent(
 
         // ---- ACTION ITEMS IN A GRID ----
 
-        ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
-
-
-        Spacer(modifier = Modifier.height(MediumPadding))
+        // The only field of the drawer is the explorer's search: while its keyboard is up, the
+        // actions fold so that the results have the room
+        AnimatedVisibility(visible = LocalIsSoftKeyboardOpen.current != true) {
+            Column {
+                ActionPanel(actionStateItems = actionBarUiState.actionStateItems)
+                Spacer(modifier = Modifier.height(MediumPadding))
+            }
+        }
 
         // ---- EXPLORER ----
         Column(
