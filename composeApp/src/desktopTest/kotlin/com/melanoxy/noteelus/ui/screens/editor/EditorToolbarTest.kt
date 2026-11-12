@@ -71,10 +71,10 @@ class EditorToolbarTest {
         Locale.setDefault(realLocale)
     }
 
-    // Fichier joint alone is not built yet. Media and Lier une note open a dialog, Undo and Redo
-    // with nothing to undo or redo do nothing, and the others write in the note
+    // No button says it is coming soon: Fichier joint opens the picker. Media and Lier une note open
+    // a dialog, Undo and Redo with nothing to undo or redo do nothing, and the others write in the note
     @Test
-    fun onlyTheJoinedFileSaysItIsComingSoon() = runBlocking {
+    fun noButtonSaysItIsComingSoon() = runBlocking {
         val toolbarItems = app.editorViewModel.editorUiState.toolbarItemList.value
         val actions = toolbarItems.mapNotNull { it.action } +
                 toolbarItems.flatMap { it.dropdownItems.orEmpty() }.map { it.action }
@@ -83,7 +83,7 @@ class EditorToolbarTest {
         app.settle()
 
         app.waitUntil("Media and Lier une note open their dialogs") { app.noteeManager.dialogs.size == 2 }
-        assertEquals(listOf("Coming soon"), app.noteeManager.snackbars.map { it.toTextString() })
+        assertEquals(emptyList(), app.noteeManager.snackbars.map { it.toTextString() })
     }
 
     // Titre moyen on a Grand titre adds a single #, as a key would. Right after keys, it is still a

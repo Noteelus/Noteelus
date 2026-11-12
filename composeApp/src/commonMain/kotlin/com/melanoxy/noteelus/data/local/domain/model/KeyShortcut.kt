@@ -96,3 +96,7 @@ fun KeyShortcut.keysName(os: PlatformOs): String {
         KeyShortcut.LINK -> if (isMac) "⌘K" else "Ctrl+K"
     }
 }
+
+// Paste, with the keys of Bold and the others: no shortcut of the app, as a field pastes text itself.
+// The note takes it first only when files or a picture are copied
+fun KeyEvent.isPasteKey(os: PlatformOs = platformOs): Boolean = isFormatKey(Key.V, os)

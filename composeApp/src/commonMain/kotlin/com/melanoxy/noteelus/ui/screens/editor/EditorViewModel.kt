@@ -26,6 +26,10 @@ import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertAttachments
+import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
+import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
+import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
+import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
 import com.melanoxy.noteelus.notee.format.linkEdit
@@ -46,6 +50,7 @@ import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeEditorHints
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightSearchText
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFiles
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
 import com.melanoxy.noteelus.ui.components.items.NoteeOutlinedTextField
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
@@ -151,7 +156,7 @@ import noteelus.composeapp.generated.resources.searchbar_option_ignore_case
 import noteelus.composeapp.generated.resources.searchbar_option_start_with
 import noteelus.composeapp.generated.resources.searchbar_replace_hint
 import noteelus.composeapp.generated.resources.searchbar_search_hint
-import noteelus.composeapp.generated.resources.snackbar_coming_soon
+import noteelus.composeapp.generated.resources.snackbar_drop_failed
 import noteelus.composeapp.generated.resources.snackbar_editor_replace_failed
 import noteelus.composeapp.generated.resources.snackbar_join_file_failed
 import noteelus.composeapp.generated.resources.snackbar_no_folder_selected
@@ -645,13 +650,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
         linkFieldStateFlow = linkFieldMutableStateFlow.asStateFlow(),
         onLinkFieldConfirm = ::onLinkFieldConfirm,
         onLinkFieldDismiss = { linkFieldMutableStateFlow.value = null },
+        acceptsFiles = ::acceptsFiles,
+        onDropFiles = ::dropFiles,
+        onPasteFiles = ::pasteFromClipboard,
         )
 
     private fun addNewFilesToJoinInCurrentNote(platformFiles: PlatformFiles?) {
 
             // The system's file picker answers on its own time: files chosen while the app is
             // locked are dropped, never written into the note behind the lock
-            if (getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true) return
+            if (isLocked()) return
 
             platformFiles?.let { files ->
 
@@ -665,28 +673,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     files.forEach {
 
                         try {
-
-                            // 1. Save file in private app space
-                            val filePath = fileStorageManager.saveFile(
-                                fileName = it.name,
-                                data = it.readBytes()
-                            )
-
-                            // 2. Register the entry in DB
-                            documentFileRepository.createDocumentFileEntry(
-                                DocumentFileEntity(
-                                    filePath = filePath,
-                                    fileName = it.name,
-                                    fileExtension = it.extension,
-                                    fileSize = it.getSize(),
-                                    fileDescription = filesLegendMutableStateFlow.value
-                                )
-                            )
-
-                            // 3. Keep the stored and original names to write the attachment in the note
-                            val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
-                            attachments.add(StoredAttachment(storedName = storedName, originalName = it.name))
-
+                            attachments.add(storeAttachment(it.name, it.extension, it.readBytes()))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
@@ -703,7 +690,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     // If the note moved on since, it goes at the cursor, as from the toolbar
                     val place = pictureBlockPlace?.takeIf { it.bufferId == bufferId }
                     pictureBlockPlace = null
-                    if (attachments.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(attachments) })) {
+                    if (attachments.isNotEmpty() && !isLocked() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(attachments) })) {
                         format(bufferId) { it.insertAttachments(attachments) }
                     }
 
@@ -712,6 +699,101 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             }
 
+    }
+
+    // Copies a file into the app's attachments and registers it, as Média does: what the note's
+    // line is written with
+    private suspend fun storeAttachment(name: String, extension: String, bytes: ByteArray): StoredAttachment {
+        // 1. Save file in private app space
+        val filePath = fileStorageManager.saveFile(fileName = name, data = bytes)
+
+        // 2. Register the entry in DB
+        documentFileRepository.createDocumentFileEntry(
+            DocumentFileEntity(
+                filePath = filePath,
+                fileName = name,
+                fileExtension = extension,
+                fileSize = bytes.size.toLong(),
+                fileDescription = filesLegendMutableStateFlow.value
+            )
+        )
+
+        // 3. Keep the stored and original names to write the attachment in the note
+        val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
+        return StoredAttachment(storedName = storedName, originalName = name)
+    }
+
+    private fun isLocked() = getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true
+
+    // Whether files may come into the open note now: a note is open, of a Notee this app writes,
+    // and the app is not locked. A drag of files anywhere else is refused before it lands
+    fun acceptsFiles(): Boolean {
+        val open = editorStateFlow.value
+        return !isLocked() && open.noteId != null && !isNoteeOfANewerVersion(open.textFieldValue.text)
+    }
+
+    // Files dragged from the Finder or the Explorer and dropped on the editor or the pane: a block
+    // of their own at that place, or at the cursor if the note has moved on since. The tests call
+    // this with their files, as a real drop does
+    fun dropFiles(files: List<PlatformFile>, place: FileDropPlace?) {
+        if (!acceptsFiles() || files.isEmpty()) return
+        joinTogether(files.map { file -> FileToJoin(file.name, file.extension) { file.readBytes() } }, place, pane = null)
+    }
+
+    // Cmd+V or Ctrl+V: files copied in the Finder, or a picture, go into the note as if dropped,
+    // after the pane's block that has the focus or else at the editor's cursor. False when the
+    // clipboard holds text or nothing of the kind: the field pastes it as it always does
+    fun pasteFromClipboard(): Boolean {
+        if (!acceptsFiles()) return false
+        val paste = getKoin().getOrNull<ClipboardAttachments>()?.read() ?: return false
+        paste(paste)
+        return true
+    }
+
+    fun paste(paste: ClipboardPaste) {
+        if (!acceptsFiles()) return
+        val files = when (paste) {
+            is ClipboardPaste.Files -> paste.files.map { file -> FileToJoin(file.name, file.extension) { file.readBytes() } }
+            is ClipboardPaste.Picture -> listOf(FileToJoin(paste.fileName, "png") { paste.png })
+        }
+        if (files.isNotEmpty()) joinTogether(files, place = null, pane = paneFocus())
+    }
+
+    private class FileToJoin(val name: String, val extension: String, val read: suspend () -> ByteArray)
+
+    // Files that come in at once: every one is read before any is kept, so that a folder or a file
+    // that cannot be read leaves the note and the attachments as they were. Then all are written in
+    // one step, which Annuler takes back at once
+    private fun joinTogether(files: List<FileToJoin>, place: FileDropPlace?, pane: NoteePaneFocus?) {
+        val bufferId = editorStateFlow.value.bufferId
+        viewModelScope.launch {
+            val read = files.map { file ->
+                try {
+                    file to file.read()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                }
+            }
+            if (read.any { it == null }) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+                return@launch
+            }
+            // The lock may have come while the files were read: nothing is kept behind it
+            if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
+            val attachments = read.filterNotNull().map { (file, bytes) -> storeAttachment(file.name, file.extension, bytes) }
+            if (isLocked()) return@launch
+            val at = place?.takeIf { it.bufferId == bufferId }
+            if (pane != null && pane.bufferId == bufferId) {
+                pane.insertAfter { it.insertAttachments(attachments) }
+            } else {
+                format(bufferId) { current ->
+                    if (at != null && current.text == at.text) current.insertAttachmentsAsBlock(attachments, at.offset)
+                    else current.insertAttachments(attachments)
+                }
+            }
+        }
     }
 
     private fun onNavigateToNextOrPreviousFoundItemClicked(increment: Int) {
@@ -1095,9 +1177,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     insertField(label, name)
                 }
 
-            // Not built yet
+            // The picker for any file, with no legend to ask: each is written as Média writes its
+            // kind, and anything that is no picture, sound or video as an attached file
             ToolbarItemAction.OnJoinFileButtonClicked -> {
-                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_coming_soon))
+                pictureBlockPlace = null
+                filesLegendMutableStateFlow.value = ""
+                emitEditorEvent(EditorEvent.OpenPickerFiles)
             }
         }
 

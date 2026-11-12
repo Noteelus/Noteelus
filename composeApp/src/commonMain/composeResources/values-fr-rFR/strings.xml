@@ -101,7 +101,7 @@
     <string name="snackbar_no_item_selected_in_explorer">Aucun item sélectionné</string>
     <string name = "snackbar_no_folder_selected">Veuillez sélectionner un dossier</string>
     <string name="snackbar_join_file_failed">Un fichier n'a pas pu être ajouté</string>
-    <string name="snackbar_coming_soon">Bientôt disponible</string>
+    <string name="snackbar_drop_failed">Rien n'a été ajouté : un dossier, ou un fichier qui ne peut pas être lu</string>
     <string name="snackbar_paste_nothing_copied">Copiez ou coupez d'abord une note ou un dossier</string>
     <string name="snackbar_paste_already_there">Il y est déjà : rien n'a bougé</string>
     <string name="snackbar_paste_source_gone">Ce qui a été copié n'est plus là</string>

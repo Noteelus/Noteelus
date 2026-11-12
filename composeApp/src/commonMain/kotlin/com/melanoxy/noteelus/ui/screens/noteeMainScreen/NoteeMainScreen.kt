@@ -205,7 +205,22 @@ fun NoteeMainScreen(
                     if (platformIsDesktop() && !paneUiState.isFullScreenStateFlow.value) editorFocusRequests++
                 }
             }
-        })
+        },
+            // Files from the system go through the editor, which copies them as Média does
+            acceptsFiles = editorViewModel.editorUiState.acceptsFiles,
+            onDropFiles = { files, beforeKey -> editorViewModel.dropFiles(files, compositionViewModel.fileDropPlace(beforeKey)) },
+            onPasteFiles = editorViewModel.editorUiState.onPasteFiles,
+        )
+    }
+    // Full screen keeps the split measured but out of sight: its editor and pane take no files then,
+    // or a drop on the full screen pane could land in the one under it
+    val splitPaneUiState = remember(compositionUiState) {
+        compositionUiState.copy(acceptsFiles = { !paneUiState.isFullScreenStateFlow.value && compositionUiState.acceptsFiles() })
+    }
+    val editorUiState = remember(editorViewModel) {
+        editorViewModel.editorUiState.let { editor ->
+            editor.copy(acceptsFiles = { !paneUiState.isFullScreenStateFlow.value && editor.acceptsFiles() })
+        }
     }
     LaunchedEffect(editorFocusRequests) {
         if (editorFocusRequests == 0) return@LaunchedEffect
@@ -247,7 +262,7 @@ fun NoteeMainScreen(
                     )
                 ) {
                     EditorScreen(
-                        editorUiState = editorViewModel.editorUiState,
+                        editorUiState = editorUiState,
                         onEditorTextFieldValueChange = editorViewModel::onEditorTextFieldValueChange,
                         onKeyShortcutPressed = editorViewModel::onKeyShortcutPressed,
                         focusRequester = editorFocusRequester,
@@ -267,7 +282,7 @@ fun NoteeMainScreen(
                     )
                 ) {
                     CompositionScreen(
-                        compositionUiState = compositionUiState,
+                        compositionUiState = splitPaneUiState,
                         scrollSync = scrollSync,
                     )
                 }
