@@ -66,7 +66,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The app can be locked** (lot L): the padlock beside the pin (beside the gear on Windows, in the drawer's bar on a phone) asks for a password twice the first time, then locks at once; the window shows only the lock screen and nothing of the notes is composed. Réglages > Verrouillage locks now, at launch or after 1, 5 or 15 minutes away, and changes or removes the password. « Mot de passe oublié ? » signs out of Google; the same account signed in again clears the password, another one is signed out. No Touch ID or fingerprint unlock yet.
   - **No test reads the owner's keychain any more**: the tests, the self-test and the app a test starts in a JVM of its own keep the api keys, the Drive sign-in and the lock in memory (`noteelus.keystore=memory`, with `noteelus.drive=off`).
 - **Every button of the action bar is built.** In the toolbar, only the paperclip (« Fichier joint ») still says "coming soon".
-- **Tests:** 2,316 desktop tests; the language has 237 conformance cases.
+- **Tests:** 2,449 desktop tests; the language has 247 conformance cases.
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
@@ -78,17 +78,20 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **A picture is cropped and moved in the pane** (6g-3, 6g-4): « Rogner » in its menu shows the whole picture with a frame and eight handles, moved by a drag or the arrows and sized by Shift and the arrows, then Valider (one step of Annuler), Annuler (Esc) or Réinitialiser; a picture dragged by itself goes to another place in the note along the pane's landing line, and a gallery's pictures are reordered by a sideways drag.
   - **The release build walked on the Android emulator** (`docs/android-emulator-report.md`): no crash; the lock screen's colour now reaches under the status bar, whose clock stays readable. What it found is in « Small findings ».
 
+- **Batch B + D + E + G, merged on 12 November (d37fe632 to 85e53fe9):**
+  - **What is typed is what is seen** (row « B »): one empty line in the editor is one empty line in the pane, the PDF and the picture (the first between two blocks is the usual gap); the caret goes on an empty line by a click or ↑ ↓, Enter and Backspace there add and take out one, and a moved block leaves the larger gap behind it (spec 4.2, conformance 238 to 247).
+  - **Files go into a note** (row « D »): dragged from the Finder or the Explorer onto the editor or the pane, they land on the line shown, consecutive pictures as one mosaic, in one step of Annuler; a picture or files copied are pasted with Cmd+V; the paperclip opens the file picker for any file.
+  - **The explorer's rows move by drag and drop** (row « E »): onto a folder or a container, or between two rows to reorder them, with Esc to cancel and a long press on a phone.
+  - **A gallery is a mosaic that hides no picture** (row « G »): « Ajouter une image à côté », a picture dragged inside it to reorder, out of it to stand alone or onto it to join, framed in its tile by a double click; a caret before and after a picture; a tall block's handle at its top.
+  - **Files dropped on a picture or a gallery join it** (rows D and G together), on the side of the half under the pointer, the accent line showing where; what is no picture goes under it.
+  - **The small sweep:** six title sizes, complete French strings, a list's bullet on the first line, no legend without names; on Android the language change keeps Réglages, landscape with the keyboard, the explorer's search, no desktop rows on a phone.
+
 ## In progress
 
-Launched on 12 November at 02:00, each in its own worktree, to be merged into `main` together (script `noteelus-finish-batch-b-d-e-g.js`; weekly usage 76 % at launch, the owner does not want a reset before it is nearly used up: no further batch above about 90 %):
+Nothing is building.
 
-- **line-for-line** (row « B », Opus): one empty line in the editor is one empty line in the pane and the exports; a section's body is read as blocks.
-- **files-dropped** (row « D », Opus): files dropped on the pane or the editor, a picture pasted, the paperclip.
-- **explorer-drag-drop** (row « E », Opus): reorder and move in the tree by drag and drop.
-- **picture-mosaic** (row « G », Opus): the handle at a tall block's top, a mosaic that hides no picture, add beside, reorder, frame in a tile, a caret around a picture.
-- **small-sweep** (Sonnet): the `.md` import under the lock, a flaky test, missing French strings, the bullet of a wrapped item, a nameless legend, title sizes, the Android emulator's plain bugs.
-
-Not in this batch, next: the rest of row « P » (every visible block composed again at each key), which rewrites the pane's item models and would collide with these; a file dropped ON a picture or gallery joining it (rows D and G meet).
+Next: the rest of row « P » (every visible block composed again at each key typed in it), which
+rewrites the pane's item models and could not build beside batch B + D + E + G.
 
 ## To do next
 
@@ -99,10 +102,6 @@ The order puts first what needs the owner's hands, so that his part is never wha
 | 6b | A real-text PDF on Android. | tries it |
 | L (more) | **Unlocking with the system** where there is one (Touch ID or the session password on the Mac, the fingerprint or the phone's code on Android, Windows Hello): asked in lot L, not built with it. | says whether he still wants it |
 | P | **What is left of a faster app** (measured on 12 November by `AppWorkMeasureTest`; the same rule: nothing seen may change): every visible block of the pane is composed again at each key typed in it, about 2 ms; the note is parsed twice per key, off the main thread; three small table parses run on the main thread for each key typed in a cell. | says where he feels it most |
-| B | **Empty lines and line breaks follow one rule a writer can guess** (the owner, 11 November: twelve empty lines between a list and a table showed nothing in the pane; he could not see the logic). Today a line break inside a paragraph shows, but empty lines only separate blocks and any number of them shows as none. The rule, **accepted by the owner on 11 November (« Oui, ligne pour ligne »)**: what is typed is what is seen, one empty line in the editor is one empty line in the pane, in the PDF and in the picture (the first one between two blocks is the usual gap, each further one adds a line's height); the pane's Enter on an empty paragraph writes one. Spec 4.x, the parser, the pane's writer and map, the exports, conformance cases. Opus. | tries it |
-| D | **Files dropped on the note** (the owner, 11 November: dragging a picture or another file onto the app does nothing). A file dragged from the Finder or the Explorer onto the editor or the rendered pane is added where it is dropped (the line the picture's move already shows between blocks; at the caret's line in the editor): a picture, a sound, a video as their own kind, anything else as an attached file; several files at once, in order, as ONE undo step; the file is copied into the note's attachments as « Média » does. The same for a picture pasted from the clipboard (a screenshot, Cmd+V) and for the toolbar's paperclip « Fichier joint », which opens the file picker for any file instead of « coming soon ». Desktop first (Mac and Windows); on Android, a picture pasted or shared to the app if it is cheap. After the picture's crop and move lot, whose drop line it reuses. Opus. | tries it |
-| E | **Drag and drop in the explorer's tree** (the owner, 11 November, pointing at a folder under a container). A note, a folder or a container is dragged by its row: a line in the accent colour shows where it will land between rows (reorder: the manual order, and the sort switches to it when it was Nom or Date, or the drop between rows is refused with a word: choose and say), and a row that can take it lights up (a note onto a folder or a container, a folder onto a container, anything onto the root's empty space); a closed folder or container opens after the pointer rests on it; the list scrolls near its edges; Esc or a drop where nothing can take it cancels. What cannot be: a container in a container, a folder in a folder, into the Corbeille by drag (keep Supprimer). A move is one change for Drive, as Couper and Coller already are. On a phone a long press starts it, so a touch still scrolls and a tap still opens. Tests: each move's result in the database and its order, the refused ones, Drive told once. Opus. | tries it |
-| G | **Pictures, what the owner met on 11 November.** (1) The block's drag handle (the six dots at the left) sits low beside a tall picture, about two thirds down: it goes at the block's top, as beside a paragraph, for every tall block (picture, video, graph, table). (2) No way to put a second picture beside one: nothing shows at its sides. The picture's menu gets « Ajouter une image à côté » (the file picker; the two become a gallery as the language writes one), a file dropped on the left or right half of a picture lands beside it (lot D's drop, with a vertical line), and a gallery's menu adds and removes pictures and takes one out of it. (3) A caret can be put before and after a picture: a click in the gap above or under it, and the arrow keys from the neighbouring paragraph, so that text or another element can be added there. (4) **A mosaic, asked the same evening**: as many pictures as wanted in one gallery, and its layout changes with their number as a chat app's does, but NONE is ever hidden (no « +3 »): one alone, two side by side, three as one large and two stacked, four as two by two, five as two over three, then balanced rows of two or three, the proportions of the pictures guiding which goes large; even gaps, the app's rounded corners, the whole mosaic taking the gallery's width and align; a phone's width has its own, narrower layouts. Pictures are reordered by drag and drop inside the mosaic (the others slide to make room; lot 6g-4's sideways drag grows into this), dragged out of it to become a picture alone, and a picture dragged or dropped onto it joins it. Each picture's view in its tile is edited in place: a double click (or « Cadrer » in its menu) lets one zoom (wheel, pinch, a small slider) and drag the picture inside its tile, Valider writes it as that picture's `crop`, Annuler nothing, one undo step; this is the crop mode of 6g-3 working inside a tile of fixed shape. Design the layouts first as pictures in `docs/design/pane-pictures.md` for 1 to 9 pictures of mixed proportions, both themes, wide and phone. After the picture's crop and move lot, in the same files. Opus. | tries it |
 | 7b | **The desktop app helps install the phone app**: Réglages > « Installer sur mon téléphone » opens a guide. Android: the desktop app carries the Android `.apk` (about 9 MB more per desktop installer); while the guide is open it serves it on the local network only, at an address with a random part, and shows a QR code; the phone scans it, downloads and installs (the guide shows Android's own screens), then the guide ends with the Google Drive sign-in on the phone. The server stops when the guide closes. A « par câble USB » way when adb is there. iPhone: not possible from a desktop app without an Apple developer account; the guide says so. `tools/release.sh` builds the `.apk` before the desktop apps. | installs the phone app from the Mac |
 | 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
@@ -248,22 +247,26 @@ Fixed in the sweep of 12 November: the .md import under the lock, the picture co
 
 - `ExplorerSortTest.dateShowsTheNewestCreatedFirst` failed once in a loaded run of 924 tests and passes alone (12 November). Not an order: the Date sort already puts the higher id first between twins, and the test's three notes have different dates, so it was a wait running out under load. `PictureControlsTest.nothingShowsAtRestAndAllShowsUnderThePointer` did the same once in the run of 2,316 (12 November): its last wait draws frames without moving the clock.
 
+Left by the reviews of batch B + D + E + G (12 November):
+- The pane takes file drops only between top-level blocks, not inside a section (a picture or a gallery in a section does take them).
+- A picture pasted with the focus in the pane goes after the focused block, not at its caret.
+- On Android a picture is not pasted: left out of lot D.
+- During a drag in the explorer the editor loses the focus until it is clicked.
+- The size pill under a hovered picture takes the click meant for the gap under it.
+- On a phone a portrait as the large picture of a mosaic shows as a thin band.
+- Gboard still autocorrects in the raw editor, although the field asks for no suggestions.
+- Touch targets under 44 dp are left.
+- Level 6 titles look like body text: they are the body's size.
+- Cmd+Z after typing on an empty line of the pane drops the caret.
+- A block of the toolbar or a picture pasted on the empty line right above a block is written on that line with no empty line under it, and joins that block, as in the editor.
+
 Found on the Android emulator (12 November), by weight (`docs/android-emulator-report.md`):
-- Changing the language closes Réglages and opens an empty « Note 1 » (`AppLanguageEnvironment` builds the screens again): a design choice for the owner.
-- In landscape with the keyboard up the editor has no height left: hide the toolbar and the bottom bar then.
-- The explorer's search with the keyboard up shows its results as a one-row sliver: fold the actions card while searching.
 - A Petit picture is mostly covered by its « ··· » and its grip, and Petit | Moyen | Grand float over the next block.
 - Touch targets under 48 dp wide: a table row's grip (6 dp), a column's grip (4 dp high), the colour dots (25 dp).
 - Menus start a few pixels under the status bar.
-- Réglages on a phone shows desktop things: the shortcuts (Ctrl+B…) and « Défilement synchronisé ».
-- The Drive row's button takes half the row and wraps its description into three lines.
-- French: « Joindre des fichier(s) », « Ajouter nouveaux fichiers » (« de » missing), « Formats supportés: » (no space before the colon).
-- The editor leaves the keyboard's autocorrect on (« Visite » became « Visited »): a markup editor should ask for none.
 - With the wrong-password line shown, the unlock button sits at the keyboard's edge.
 
 Found while writing the demo notes (11 November):
-- A gallery of two pictures is stacked top and bottom; the spec (4.2) says side by side. To settle in lot G's mosaic.
-- « +N more » in `NoteePictureCollage` is hard-coded English, and hides pictures: lot G removes it.
 - No date field exists in the language (`-date`): the demo could not show one.
 
 - A bar graph drew its first bars over the y axis and its labels and cut the last one, most visibly in a narrow pane (the owner, 11 November). Fixed: the x axis of bars has half a step of room on each side. Other things to check at narrow widths: the legend, long x labels, a pie's labels.
@@ -275,7 +278,6 @@ Found while writing the demo notes (11 November):
   - If the note changes during a drag (a Drive sync), another block may move; nothing is lost and Annuler works. The + and the handle are small for a finger.
   - « Texte » in the + menu writes an empty line and opens the editor there, since it was built before paragraphs were editable in the pane: it should now put the caret in the pane.
 - **From batch 4's checks:**
-  - On a phone, the Drive row of Réglages squeezes its description into three lines beside the button: below a narrow width the button should go under the text.
   - PDF: a page can break inside a graph; the pane's near-white background shows as a faint box on the white page; links cannot be clicked; icons are small pictures; a colon between digits is not raised as on screen (so that the text copies right).
   - Drive: « conflit(s) » should follow the number; « Synchronisé à <date> » reads oddly in French; a sign-in, a sync or a choice that fails in the background has no message; the time of « most recent » trusts each device's clock; when Drive empties its trash after 30 days, the notes in every device's Corbeille go for good; a change to a favourite starts a sync for nothing; on Android an error of Google's services shows as « reconnecter » while the account still reads signed in.
 - **From batch 3's checks:**
@@ -294,7 +296,6 @@ Found while writing the demo notes (11 November):
 - A picture that takes more than 4 frames to load may be missing from an export.
 - A very tall note (over 65,500 pixels) cannot be exported and says the file could not be saved.
 - The image and the PDF are encoded on the main thread, as the zip of Télécharger is.
-- The paperclip button of the toolbar (« Fichier joint ») still says "coming soon"; only Média is built. Decide what it becomes, or remove it.
 - The legend typed in the Média dialog is saved but not used: the attachment's label is the file's name.
 - If another note is opened while files are being saved, nothing is written and no message says so.
 - A paste whose target folder was deleted says « Veuillez sélectionner un dossier », which reads a little wrong.
@@ -342,6 +343,21 @@ The owner's rule (10 November): the project is finished within one week of Claud
 - **Pictures (12 November).** A long press of the mouse on a picture no longer opens its menu: the press starts a move, and a right click opens the menu. On a phone, a long press that does not move opens the menu when the finger lifts.
 - A picture that shares a paragraph with text moves with that paragraph. Réinitialiser in the crop mode takes out the crop only; the size and the turn stay.
 - **The lock (12 November).** While locked, the Mac's title band hides the padlock and the pin too, not only Drive's warning. With a lock password, Android blocks screenshots as well as the Recents picture: one flag does both.
+- **Batch B + D + E + G (12 November):**
+  - No empty line and one empty line between two blocks look the same, the usual gap; only each further one adds a line's height.
+  - Empty lines at the very end of a note push nothing.
+  - An empty line between two items of a list makes two lists.
+  - ↑ and ↓ at a text's start or end now go to the nearest text above or under, a code block included.
+  - Under the Nom or Date sort, a drop between two rows of the explorer switches it to the manual order.
+  - A note cannot be dropped on the explorer's root: a note is never at the root.
+  - The first picture of a mosaic is the large one; their proportions choose the arrangement.
+  - A mosaic narrower than 480 points uses the phone's layouts on the desktop too.
+  - A drop of files is all or nothing: one file that cannot be read keeps them all out, with a message.
+  - Title sizes are 40, 28, 24, 20, 16 and 14 sp for levels 1 to 6.
+  - Next to a picture the caret goes on the empty lines the note has there; a line is opened only where it has none.
+  - Files dropped above a block land under the empty lines over it, one empty line above the block; under the last block, right under it.
+  - Files dropped on a picture join its gallery on the side of the half under the pointer; what is no picture goes under its block. A picture alone takes files, not a picture dragged onto it, which moves its block.
+  - A picture that joins a mosaic leaves the larger gap around it behind, as a moved block does.
 
 Change any of them by saying so.
 
