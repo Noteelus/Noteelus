@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptScrollState
@@ -165,7 +166,7 @@ fun EditorScreen(
         // ---- TOOLBAR FOR EDITOR ----
         // The buttons work on the note's selection and the user goes on typing after them: the
         // note keeps the focus, and a phone keeps its keyboard as it was
-        ResponsiveToolbar(
+        if (!keyboardLeavesNoRoom()) ResponsiveToolbar(
             modifier = Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,

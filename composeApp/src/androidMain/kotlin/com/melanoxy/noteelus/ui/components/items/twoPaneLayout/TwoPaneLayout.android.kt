@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.twoPaneLayout
 
+import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -134,7 +135,8 @@ actual fun TwoPaneLayout(
                 onSwipeDetected = twoPaneLayoutUiState.onSwipeDetected
             )
 
-            Box(
+            // On its side with the keyboard up, the phone has no height to spare for it
+            if (!keyboardLeavesNoRoom()) Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
