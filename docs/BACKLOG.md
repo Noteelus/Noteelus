@@ -91,7 +91,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 - **The demo on a new installation, 12 November.** The launch that finds no database makes the demo tree and opens « Bienvenue » (desktop `main.kt`, Android `MainApplication`), once: notes thrown away do not come back, and an installation that already has a database gets nothing (Réglages > « Notes de démonstration » stays). The demo's containers and folders now have fixed uuids, as its notes, so two devices that each made theirs hold one tree once on Drive. Not seen on a really new installation yet; the demo already on the owner's Drive has the old random folder ids and would double on a new device.
 
 - **The Pixel findings, merged on 12 November (7bfba44f, 661e0c58).** What the pass on the real Pixel 6a found (`docs/pixel-report.md`), in two lots:
-  - **The phone's bars and wording:** the whole long part of the bottom bar opens the drawer, and choosing a note or « Nouvelle » closes it over the note; the pane opens another note at its top; a yes/no field keeps « Oui | Non » whole and fields are spaced evenly; a table wider than the pane fades where it is cut; bar graphs keep their labels at a phone's width; the raw editor forces no capital; a picture's size chips sit inside it on touch; « d'anciens fichiers », the formats accepted, dates in the language's format, a success message with a check; a sound played to its end is at rest.
+  - **The phone's bars and wording:** the whole long part of the bottom bar opens the drawer, and choosing a note or « Nouvelle » closes it over the note; the pane opens another note at its top; a yes/no field keeps « Oui | Non » whole and fields are spaced evenly; a table wider than the pane fades where it is cut; a graph's categories (bars or a line) keep their labels at a phone's width; the raw editor forces no capital; a picture's size chips sit inside it on touch; « d'anciens fichiers », the formats accepted, dates in the language's format, a success message with a check; a sound played to its end is at rest.
   - **The phone's pane and crop:** Rogner's handles stay clear of Android's Back gesture and Back is Annuler; a tap or a click in any gap between two blocks opens a line there, on the desktop too; « + » > Texte, Titre, Liste and the picture entries stay in the pane on a phone; the view is kept after Back, which acts as Home at the root; the editor's line numbers count the note's lines; a block is dragged with a finger. Drive's sign-in is untouched: the owner's rule holds.
 
 ## In progress
@@ -396,7 +396,7 @@ The owner's rule (10 November): the project is finished within one week of Claud
   - A tap or a click in any gap between two blocks opens a line there, on the desktop too, not only next to a picture; where the note has empty lines there, the caret goes on them.
   - The pane opens at its top for every note opened, one opened again included: no note keeps its own scroll. A tap on the note already open, or the lock, leaves the pane where it is.
   - The phone's toast moved to the bottom of the screen, where it covers no title or close button.
-  - At a phone's width a bar graph's labels go on two lines, or slant when a word does not fit.
+  - At a phone's width a graph's category labels (bars or a line, up to eight) go on two lines, or slant when a word does not fit, instead of dropping some.
   - In crop mode on a phone the picture stands in from both sides of the screen (about 77 % of its width), out of Android's Back gesture.
 
 Change any of them by saying so.
