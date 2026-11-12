@@ -240,20 +240,21 @@ class NoteeEditorTablesTest {
     fun wideCharactersCountTwoColumnsAndMarksNone() {
         assertEquals(4, noteeDisplayWidth("漢字"))
         assertEquals(1, noteeDisplayWidth("é"))
-        assertEquals(1, noteeDisplayWidth("é"))
+        assertEquals(1, noteeDisplayWidth("e\u0301"))
         assertEquals(2, noteeDisplayWidth("👍"))
         assertEquals(2, noteeDisplayWidth("👍🏽"))
         assertEquals(2, noteeDisplayWidth("🇫🇷"))
         assertEquals(4, noteeDisplayWidth("🇫🇷🇩🇪"))
-        assertEquals(2, noteeDisplayWidth("👨‍👩‍👧"))
-        assertEquals(2, noteeDisplayWidth("❤️"))
-        assertEquals(2, noteeDisplayWidth("1️⃣"))
-        assertEquals(3, noteeDisplayWidth("a b"))
+        assertEquals(2, noteeDisplayWidth("👨\u200D👩\u200D👧"))
+        assertEquals(2, noteeDisplayWidth("❤\uFE0F"))
+        assertEquals(2, noteeDisplayWidth("1\uFE0F\u20E3"))
+        assertEquals(3, noteeDisplayWidth("a\u00A0b"))
         assertNull(noteeDisplayWidth("a\tb"))
+        assertNull(noteeDisplayWidth("10\u202F€"))
         assertNull(noteeDisplayWidth("مرحبا"))
-        val note = "| Mot | Sens |\n|---|---|\n| 漢字 | kanji |\n| café 👍🏽 | ok |\n| été | 🇫🇷 |"
+        val note = "| Mot | Sens |\n|---|---|\n| 漢字 | kanji |\n| café 👍🏽 | ok |\n| e\u0301té | 🇫🇷 |"
         val shown = shownOf(note)!!
-        assertEquals("| Mot     | Sens  |\n|---------|-------|\n| 漢字    | kanji |\n| café 👍🏽 | ok    |\n| été     | 🇫🇷    |", shown.text)
+        assertEquals("| Mot     | Sens  |\n|---------|-------|\n| 漢字    | kanji |\n| café 👍🏽 | ok    |\n| e\u0301té     | 🇫🇷    |", shown.text)
         assertExact(shown)
         assertLinedUp(shown.text.lines())
     }
@@ -323,8 +324,8 @@ class NoteeEditorTablesTest {
     // ---- RANDOM TABLES ----
 
     private val words = listOf(
-        "Loyer", "a", "Prix (€)", "372,40", "café", "élève", "Œuf", "ü", "x \\| y", "`p|q`", "漢字", "👍", "🇫🇷", "👍🏽", "❤️",
-        "é", "=sum(t.prix)", "**gras**", "{bg=green}", "", "a b", "1 000", "—", "«a»",
+        "Loyer", "a", "Prix (€)", "372,40", "café", "élève", "Œuf", "ü", "x \\| y", "`p|q`", "漢字", "👍", "🇫🇷", "👍🏽", "❤\uFE0F",
+        "e\u0301", "=sum(t.prix)", "**gras**", "{bg=green}", "", "a b", "1 000", "—", "«a»",
     )
 
     private fun randomCell(random: Random): String {
