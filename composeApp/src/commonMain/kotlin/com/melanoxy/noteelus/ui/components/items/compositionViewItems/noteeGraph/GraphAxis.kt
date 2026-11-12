@@ -17,9 +17,10 @@ internal data class GraphAxis(
     val step: Double,
 )
 
+// A short graph asks for fewer ticks, so that the labels of the y axis do not crowd.
 // The axis is worked out in Double: the range of two numbers can be too big for a Float, and a step
 // too small to move one
-internal fun graphAxis(values: List<Double>): GraphAxis {
+internal fun graphAxis(values: List<Double>, maxTicks: Int = MAX_TICKS): GraphAxis {
     val axisValues = values.filter { it.fitsAnAxis() }
     var min = axisValues.minOrNull() ?: 0.0
     var max = axisValues.maxOrNull() ?: 0.0
@@ -34,7 +35,7 @@ internal fun graphAxis(values: List<Double>): GraphAxis {
     }
 
     val range = niceNumber(max - min, false)
-    val step = niceNumber(range / (MAX_TICKS - 1), true)
+    val step = niceNumber(range / (maxTicks.coerceAtLeast(3) - 1), true)
     val gridStart = floor(min / step) * step
     val gridEnd = ceil(max / step) * step
     val ticks = graphTicks(gridStart, gridEnd, step)
@@ -134,4 +135,7 @@ private fun niceNumber(range: Double, round: Boolean): Double {
 }
 
 private const val MAX_TICKS = 10
+
+// The ticks a graph of this height (in dp) has room for: a label and its air take about 30 dp, so the default 300 keeps its ten
+internal fun graphTicksFor(heightDp: Float): Int = (heightDp / 30f).toInt().coerceIn(3, MAX_TICKS)
 private const val MAX_TICK_COUNT = 2 * MAX_TICKS
