@@ -172,6 +172,7 @@ import com.melanoxy.noteelus.notee.noteeValuesOf
 import com.melanoxy.noteelus.notee.NOTEE_SECTION_OPEN
 import com.melanoxy.noteelus.notee.noteeVersionOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.noteeSharedBlocksOf
 import com.melanoxy.noteelus.notee.readNoteeCallout
 import com.melanoxy.noteelus.notee.readNoteeField
 import com.melanoxy.noteelus.notee.readNoteeGraph
@@ -313,8 +314,9 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 class CompositionViewModel(
-    // How a note is read into its parts, for a test to slow it down
-    private val parseNote: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+    // How a note is read into its parts, for a test to slow it down. The editor's hints read each
+    // text the editor holds too: they share one reading of it
+    private val parseNote: (String) -> List<NoteeBlock> = ::noteeSharedBlocksOf,
     // How an api is asked: this version has no network, a test gives its own
     private val apiFetcher: NoteeApiFetcher = NoteeNoNetwork,
     // The keys of this device, in the store of its platform
