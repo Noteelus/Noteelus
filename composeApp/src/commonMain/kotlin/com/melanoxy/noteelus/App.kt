@@ -92,9 +92,12 @@ fun App(
 
         // The desktop opens in the layout it was left in (main() reads it before the window opens),
         // and keeps each change of it at once. A phone shows one view at a time: nothing is read
-        // nor written for it
+        // nor written for it. It keeps the compact flag every phone always had, from the setting
+        // « Ouverture d'une note » that it never showed and that said Minimal: the editor's search
+        // icon starts from it there
         LaunchedEffect(userPreferencesRepository) {
             if (platformIsDesktop()) keepTheLayout(userPreferencesRepository, noteeManager)
+            else noteeManager.setIsOnMinimalistVersion(true)
         }
 
         LaunchedEffect(Unit) {
