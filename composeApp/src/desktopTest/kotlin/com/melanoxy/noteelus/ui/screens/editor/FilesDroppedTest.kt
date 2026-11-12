@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.isAnEmptyLine
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
@@ -148,6 +150,35 @@ class FilesDroppedTest {
         app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("e.png"))), app.compositionViewModel.fileDropPlace(beforeKey = null)) }
         app.waitUntil("e is stored") { app.joinedFiles().size == 5 }
         app.waitForEditorText("![d](${stored("d.png")})\n\n# Titre\n\nTexte\n\n![e](${stored("e.png")})")
+    }
+
+    // ---- WITH THE EMPTY LINES OF THE NOTE (4.2) ----
+
+    // Between two paragraphs with three empty lines: the files land above the lower one, as a block
+    // moved there does, with one empty line under them, and the empty lines stay where they were
+    @Test
+    fun filesDroppedAboveAParagraphLandUnderTheEmptyLinesOverIt() = runBlocking {
+        val note = "Un\n\n\n\nDeux"
+        openNote(note)
+        app.waitUntil("the pane shows two paragraphs and two empty lines") { app.renderedItems.count { it.isAnEmptyLine } == 2 }
+        val deux = app.renderedItems.filterNot { it.isAnEmptyLine }.last().key
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), app.compositionViewModel.fileDropPlace(beforeKey = deux)) }
+        app.waitUntil("a is stored") { app.joinedFiles().size == 1 }
+        app.waitForEditorText("Un\n\n\n\n![a](${stored("a.png")})\n\nDeux")
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    // Under the last block: right under it, the empty lines that end the note left after them, where
+    // they still push nothing
+    @Test
+    fun filesDroppedUnderTheLastBlockLandRightUnderIt() = runBlocking {
+        val note = "Un\n\n\n"
+        openNote(note)
+        app.waitUntil("the pane shows the paragraph") { app.renderedItems.isNotEmpty() }
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), app.compositionViewModel.fileDropPlace(beforeKey = null)) }
+        app.waitUntil("a is stored") { app.joinedFiles().size == 1 }
+        app.waitForEditorText("Un\n\n![a](${stored("a.png")})\n\n\n")
     }
 
     @Test
