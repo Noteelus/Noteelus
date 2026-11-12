@@ -27,6 +27,35 @@ fun TextAndSelection.insertAttachments(files: List<StoredAttachment>): TextAndSe
     return TextAndSelection(newText, TextRange(cursor, cursor))
 }
 
+// Writes attachment embeds as a block of their own at the line boundary at, with a blank line on
+// each side, so that they never join the paragraph above or below them. An offset inside a line
+// means the end of that line. The cursor goes after the embeds
+fun TextAndSelection.insertAttachmentsAsBlock(files: List<StoredAttachment>, at: Int): TextAndSelection {
+    if (files.isEmpty()) return this
+
+    val nl = detectNewline(text)
+    var offset = at.coerceIn(0, text.length)
+    if (offset > 0 && text[offset - 1] != '\n') {
+        while (offset < text.length && text[offset] != '\n') offset++
+        if (offset < text.length) offset++
+    }
+    val before = text.substring(0, offset)
+    val after = text.substring(offset)
+    val head = when {
+        before.isEmpty() || before.endsWith(nl + nl) -> ""
+        before.endsWith("\n") -> nl
+        else -> nl + nl
+    }
+    val tail = when {
+        after.isEmpty() -> ""
+        after.startsWith(nl) -> nl
+        else -> nl + nl
+    }
+    val embeds = formatAttachmentLines(files, nl)
+    val cursor = before.length + head.length + embeds.length
+    return TextAndSelection(before + head + embeds + tail + after, TextRange(cursor, cursor))
+}
+
 // Consecutive pictures share one line so they form a gallery row; other files take a line each.
 private fun formatAttachmentLines(files: List<StoredAttachment>, nl: String): String {
     val lines = mutableListOf<String>()

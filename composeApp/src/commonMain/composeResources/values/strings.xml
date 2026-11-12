@@ -108,7 +108,7 @@
     <string name="snackbar_no_item_selected_in_explorer">No item selected in explorer</string>
     <string name = "snackbar_no_folder_selected">Please select a folder</string>
     <string name="snackbar_join_file_failed">A file could not be added</string>
-    <string name="snackbar_coming_soon">Coming soon</string>
+    <string name="snackbar_drop_failed">Nothing was added: a folder, or a file that cannot be read</string>
     <string name="snackbar_paste_nothing_copied">Copy or cut a note or a folder first</string>
     <string name="snackbar_paste_already_there">It is already there: nothing moved</string>
     <string name="snackbar_paste_source_gone">What was copied is no longer there</string>

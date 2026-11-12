@@ -46,6 +46,9 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
+import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -128,6 +131,8 @@ fun CompositionScreen(
 
     Card(
         modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
+            // Before any paragraph or cell of the pane: files or a picture copied go in as blocks
+            .onPreviewKeyEvent { it.isPasteKey() && compositionUiState.onPasteFiles() }
             .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
@@ -213,7 +218,19 @@ fun CompositionScreen(
 
             LazyColumn(
                 state = scrollState,
-                modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks).pointerInput(Unit) {
+                modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
+                    // Files from the Finder or the Explorer: the landing line shows between the
+                    // blocks, as for a block's drag, and the drop writes them there
+                    .filesDropTarget(
+                        canDrop = { canMoveBlocks && compositionUiState.acceptsFiles() },
+                        onMove = { paneBlocks.dragFilesTo(itemKeys, it.y) },
+                        onExit = paneBlocks::endFilesDrag,
+                        onDrop = { files, _ ->
+                            val landing = paneBlocks.dropFiles()
+                            compositionUiState.onDropFiles(files, landing?.beforeKey)
+                        },
+                    )
+                    .pointerInput(Unit) {
                     // A tap below the last block, that no item took
                     awaitEachGesture {
                         val down = awaitFirstDown()

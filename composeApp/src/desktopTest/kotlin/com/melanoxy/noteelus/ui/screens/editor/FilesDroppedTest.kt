@@ -1,0 +1,332 @@
+package com.melanoxy.noteelus.ui.screens.editor
+
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.EditorDropLine
+import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
+import com.melanoxy.noteelus.notee.format.StoredAttachment
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
+import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.snackbar_drop_failed
+import noteelus.composeapp.generated.resources.toolbar_join_file
+import noteelus.composeapp.generated.resources.toolbar_undo
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+// Files dragged from the Finder onto the editor or the pane, pasted, or picked with the paperclip.
+// A test cannot drag from the Finder: it calls the drop as a real one does, with its list of files
+class FilesDroppedTest {
+
+    private val app = EditorTestApp()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val files = createTempDirectory().toFile()
+
+    @AfterTest
+    fun close() {
+        scope.cancel()
+        app.close()
+        files.deleteRecursively()
+    }
+
+    private fun fileNamed(name: String, content: String = name): File =
+        createTempDirectory(files.toPath()).toFile().resolve(name).apply { writeText(content) }
+
+    private suspend fun openNote(content: String): Long {
+        val (_, notes) = app.folder("Projets", "Note" to content)
+        app.noteRepository.noteEditorSession.openNote(notes.single().id)
+        app.waitForEditorText(content)
+        return notes.single().id
+    }
+
+    // The name each file was stored under, by the name it had
+    private suspend fun storedNames(): Map<String, String> =
+        app.joinedFiles().associate { it.fileName to it.filePath.substringAfterLast('/') }
+
+    private suspend fun stored(name: String): String = storedNames().getValue(name)
+
+    private fun drop(vararg dropped: File, at: Int) = app.ui {
+        val open = app.noteRepository.noteEditorSession.editorStateFlow.value
+        app.editorViewModel.dropFiles(dropped.map { PlatformFile(it) }, FileDropPlace(open.bufferId, open.textFieldValue.text, at))
+    }
+
+    private fun undo() = app.ui {
+        app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_undo }.action!!()
+    }
+
+    private val dropFailed = listOf<NativeText>(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+
+    @Test
+    fun aFileDroppedOnALineOfTheEditorIsABlockThereAndUndoTakesItBack() = runBlocking {
+        openNote("Un\nDeux")
+        drop(fileNamed("photo.png", "pixels"), at = 3)
+
+        app.waitUntil("the file is stored") { app.joinedFiles().size == 1 }
+        val name = stored("photo.png")
+        app.waitForEditorText("Un\n\n![photo]($name)\n\nDeux")
+        assertEquals("pixels", app.fileStorageManager.files.values.single().decodeToString())
+
+        undo()
+        app.waitForEditorText("Un\nDeux")
+        // The copy stays among the attachments: the note's history may bring its line back
+        assertEquals(1, app.joinedFiles().size)
+        assertEquals(1, app.fileStorageManager.files.size)
+    }
+
+    @Test
+    fun filesDroppedTogetherLandInTheirOrderPicturesAsOneGalleryAsOneUndoStep() = runBlocking {
+        openNote("Texte")
+        drop(
+            fileNamed("a.png"), fileNamed("b.JPG"), fileNamed("son.mp3"), fileNamed("film.mp4"), fileNamed("devis.pdf"),
+            at = 5,
+        )
+
+        app.waitUntil("the five files are stored") { app.joinedFiles().size == 5 }
+        val n = storedNames()
+        app.waitForEditorText(
+            "Texte\n\n![a](${n["a.png"]}) ![b](${n["b.JPG"]})\n![son](${n["son.mp3"]})\n![film](${n["film.mp4"]})\n![devis](${n["devis.pdf"]})"
+        )
+        // A gallery of two, a sound, a video and a file chip: each its own kind in the pane
+        app.waitUntil("the pane shows them") { app.renderedItems.size == 5 }
+
+        undo()
+        app.waitForEditorText("Texte")
+    }
+
+    @Test
+    fun threeFilesDroppedBetweenTwoBlocksOfThePaneLandThere() = runBlocking {
+        openNote("# Titre\n\nTexte")
+        app.waitUntil("the pane shows two blocks") { app.renderedItems.size == 2 }
+        val (title, text) = app.renderedItems.map { it.key }
+        app.ui {
+            app.editorViewModel.dropFiles(
+                listOf(fileNamed("a.png"), fileNamed("b.png"), fileNamed("c.txt")).map { PlatformFile(it) },
+                app.compositionViewModel.fileDropPlace(beforeKey = text),
+            )
+        }
+
+        app.waitUntil("the files are stored") { app.joinedFiles().size == 3 }
+        val n = storedNames()
+        app.waitForEditorText("# Titre\n\n![a](${n["a.png"]}) ![b](${n["b.png"]})\n![c](${n["c.txt"]})\n\nTexte")
+        undo()
+        app.waitForEditorText("# Titre\n\nTexte")
+
+        // Above the first block, and under the last one
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("d.png"))), app.compositionViewModel.fileDropPlace(beforeKey = title)) }
+        app.waitUntil("d is stored") { app.joinedFiles().size == 4 }
+        app.waitForEditorText("![d](${stored("d.png")})\n\n# Titre\n\nTexte")
+        app.waitUntil("the pane is built again") { app.renderedItems.size == 3 }
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("e.png"))), app.compositionViewModel.fileDropPlace(beforeKey = null)) }
+        app.waitUntil("e is stored") { app.joinedFiles().size == 5 }
+        app.waitForEditorText("![d](${stored("d.png")})\n\n# Titre\n\nTexte\n\n![e](${stored("e.png")})")
+    }
+
+    @Test
+    fun aFolderOrAFileThatCannotBeReadAddsNothingAndSaysSo() = runBlocking {
+        openNote("Texte")
+        val folder = createTempDirectory(files.toPath()).toFile()
+        drop(fileNamed("a.png"), folder, at = 5)
+        app.waitUntil("the message shows") { app.noteeManager.snackbars == dropFailed }
+
+        val gone = fileNamed("gone.png").apply { delete() }
+        drop(gone, fileNamed("b.png"), at = 5)
+        app.waitUntil("the message shows again") { app.noteeManager.snackbars.size == 2 }
+        app.settle()
+        assertEquals("Texte", app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+        assertTrue(app.fileStorageManager.files.isEmpty())
+    }
+
+    @Test
+    fun withNoNoteOpenTheDropIsRefused() = runBlocking {
+        assertEquals(null, app.openNoteId)
+        app.ui {
+            assertFalse(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), null)
+            app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1)))
+        }
+        app.settle()
+        assertEquals("", app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun nothingDroppedOrPastedReachesANoteWhileTheAppIsLocked() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        openNote("Courses")
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        app.ui {
+            assertFalse(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), null)
+            app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1)))
+            app.editorViewModel.paste(ClipboardPaste.Files(listOf(PlatformFile(fileNamed("b.pdf")))))
+        }
+        delay(1_000)
+        assertEquals("Courses", app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+        assertTrue(app.fileStorageManager.files.isEmpty())
+    }
+
+    @Test
+    fun aPicturePastedIsAPngNamedByItsDateAtTheCaret() = runBlocking {
+        openNote("Avant Après")
+        app.ui { app.noteRepository.noteEditorSession.edit(app.bufferId) { it.copy(selection = TextRange(5)) } }
+        val png = byteArrayOf(-119, 80, 78, 71)
+        app.ui { app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", png)) }
+
+        app.waitUntil("the picture is stored") { app.joinedFiles().size == 1 }
+        val joined = app.joinedFiles().single()
+        assertEquals("png", joined.fileExtension)
+        val name = stored("2026-11-12 14.03.05.png")
+        assertTrue(name.endsWith(".png"))
+        app.waitForEditorText("Avant\n![2026-11-12 14.03.05]($name)\n Après")
+        assertTrue(png.contentEquals(app.fileStorageManager.files.values.single()))
+
+        undo()
+        app.waitForEditorText("Avant Après")
+    }
+
+    @Test
+    fun filesCopiedInTheFinderAndPastedGoInAsDropped() = runBlocking {
+        openNote("Texte")
+        app.ui { app.editorViewModel.paste(ClipboardPaste.Files(listOf(PlatformFile(fileNamed("a.png")), PlatformFile(fileNamed("b.pdf"))))) }
+        app.waitUntil("both are stored") { app.joinedFiles().size == 2 }
+        val n = storedNames()
+        // At the caret, at the start of the note opened
+        app.waitForEditorText("![a](${n["a.png"]})\n![b](${n["b.pdf"]})\nTexte")
+    }
+
+    @Test
+    fun thePaperclipOpensThePickerAndNoLongerSaysComingSoon() = runBlocking {
+        openNote("Texte")
+        val event = async { withTimeout(3_000) { app.editorViewModel.editorUiState.editorEventSharedFlow.first() } }
+        app.settle()
+        app.ui {
+            app.editorViewModel.editorUiState.toolbarItemList.value.single { it.labelResourceId == Res.string.toolbar_join_file }.action!!()
+        }
+        assertEquals(EditorEvent.OpenPickerFiles, event.await())
+        assertEquals(emptyList(), app.noteeManager.snackbars)
+        assertEquals(emptyList(), app.noteeManager.dialogs, "the paperclip asks no legend")
+
+        // What the picker gives back is written as Média writes it, any file as an attached file
+        app.joinFiles(fileNamed("devis.pdf"))
+        app.waitUntil("the file is stored") { app.joinedFiles().size == 1 }
+        app.waitForEditorText("![devis](${stored("devis.pdf")})\nTexte")
+    }
+
+    @Test
+    fun attachmentsAsABlockKeepABlankLineOnEachSide() {
+        val a = listOf(StoredAttachment("x.png", "a.png"))
+        fun at(text: String, offset: Int) = TextAndSelection(text, TextRange(0)).insertAttachmentsAsBlock(a, offset).text
+        assertEquals("![a](x.png)", at("", 0))
+        assertEquals("![a](x.png)\n\nUn", at("Un", 0))
+        assertEquals("Un\n\n![a](x.png)", at("Un", 2))
+        assertEquals("Un\n\n![a](x.png)\n\nDeux", at("Un\nDeux", 3))
+        assertEquals("Un\n\n![a](x.png)\n\nDeux", at("Un\n\nDeux", 3))
+        assertEquals("Un\n\n![a](x.png)\n\nDeux", at("Un\n\nDeux", 4))
+        // Inside a line: under that line
+        assertEquals("Un\n\n![a](x.png)\n\nDeux", at("Un\nDeux", 1))
+        assertEquals("Un\r\n\r\n![a](x.png)\r\n\r\nDeux", at("Un\r\nDeux", 4))
+    }
+
+    @Test
+    fun theLockThatComesWhileTheFilesAreReadKeepsThemOut() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        openNote("Courses")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        val open = app.noteRepository.noteEditorSession.editorStateFlow.value
+        app.ui {
+            assertTrue(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), FileDropPlace(open.bufferId, "Courses", 7))
+            lock.lock()
+        }
+        delay(1_000)
+        assertEquals("Courses", app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun aNoteOfANewerNoteeTakesNoFiles() = runBlocking {
+        val text = "::notee{v=2}\nTexte"
+        openNote(text)
+        app.ui {
+            assertFalse(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), null)
+            app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1)))
+        }
+        app.settle()
+        assertEquals(text, app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun aPictureGoesAfterThePanesBlockThatHasTheFocus() = runBlocking {
+        openNote("Texte")
+        val session = app.noteRepository.noteEditorSession
+        val written = mutableListOf<String>()
+        session.paneFocus = object : NoteePaneFocus {
+            override val bufferId = session.editorStateFlow.value.bufferId
+            override fun format(function: (TextAndSelection) -> TextAndSelection) = error("no format")
+            override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
+                written += function(TextAndSelection("", TextRange(0))).text
+            }
+        }
+        app.ui { app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1))) }
+        app.waitUntil("the picture is written in the pane") { written.isNotEmpty() }
+        assertEquals(listOf("![2026-11-12 14.03.05](${stored("2026-11-12 14.03.05.png")})"), written)
+        assertEquals("Texte", app.editorText)
+        session.paneFocus = null
+    }
+
+    @Test
+    fun theEditorsDropLineIsBetweenWholeLinesNearestThePointer() {
+        val text = "Un\nune ligne longue que l'editeur coupe en plusieurs morceaux\nDeux"
+        val layout = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
+            .measure(text, TextStyle(fontSize = 10.sp), constraints = Constraints(maxWidth = 80))
+        assertTrue(layout.lineCount > 4, "the long line wraps")
+        fun top(line: Int) = layout.getLineTop(line)
+        fun bottom(line: Int) = layout.getLineBottom(line)
+        val last = layout.lineCount - 1
+        // Upper half of the first line: above it; lower half: under it
+        assertEquals(EditorDropLine(0, top(0)), editorDropLineAt(layout, text, top(0) + 1))
+        assertEquals(EditorDropLine(3, bottom(0)), editorDropLineAt(layout, text, bottom(0) - 1))
+        // Over a wrapped line: above or under the whole of it, never inside it
+        val long = text.indexOf('\n', 3)
+        assertEquals(EditorDropLine(3, top(1)), editorDropLineAt(layout, text, top(1) + 1))
+        assertEquals(EditorDropLine(long + 1, bottom(last - 1)), editorDropLineAt(layout, text, bottom(last - 1) - 1))
+        // Under the end of the text, as under a short note: at its end
+        assertEquals(EditorDropLine(text.length, bottom(last)), editorDropLineAt(layout, text, bottom(last) + 500))
+        assertEquals(EditorDropLine(0, 0f), editorDropLineAt(layout, "", 40f))
+    }
+}
