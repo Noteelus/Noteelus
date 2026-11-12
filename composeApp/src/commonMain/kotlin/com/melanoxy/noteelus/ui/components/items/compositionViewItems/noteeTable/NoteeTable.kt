@@ -514,6 +514,7 @@ fun NoteeTable(
                 columnCount = columnCount,
                 rowShown = { row -> tableGripIsShown(row, focusedRow, pointerCell?.first, isTouch) },
                 columnShown = { column -> tableGripIsShown(column, focusedColumn, pointerCell?.second, isTouch) },
+                isTouch = isTouch,
                 active = activeGrip,
                 onActiveChange = { grip, isActive -> activeGrip = if (isActive) grip else activeGrip?.takeIf { it != grip } },
                 rowEntries = { row ->
