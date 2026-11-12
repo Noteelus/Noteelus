@@ -228,6 +228,8 @@ fun CompositionScreen(
             val above = shownItems.indexOfFirst { it.key == aboveKey }
             // A gap inside a section is in no list of the pane's own: no empty line of the note there
             if (above < 0 && aboveKey != null) return@gap compositionUiState.onGapClicked(aboveKey, belowKey)
+            // Under the last block the tap is below the note: the list opens its own line there
+            if (aboveKey != null && above == shownItems.lastIndex) return@gap
             val next = shownItems.getOrNull(above + 1)
             val isOnAnEmptyLine = next != null && next.isAnEmptyLine && carets.take(next.key, caret = 0)
             if (!isOnAnEmptyLine) compositionUiState.onGapClicked(aboveKey, belowKey)
