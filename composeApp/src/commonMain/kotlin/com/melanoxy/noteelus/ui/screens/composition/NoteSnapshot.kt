@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -45,6 +47,7 @@ import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import coil3.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,6 +177,11 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
     val tableRows = remember { mutableSetOf<LayoutCoordinates>() }
     val pictureLoads = remember { MutableStateFlow(0) }
     var host by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // The last drawing the platform recorded for the PDF, not a state: reading it draws nothing again
+    val recording = remember { PdfRecording() }
+    // A part of the note drawn in its own layer, as a video's first picture once read, draws again
+    // without the note: counted here, it makes the note draw again, and so record what it shows now
+    var redraws by remember { mutableIntStateOf(0) }
     val density = Density(if (request.forPdf) NOTE_PDF_DENSITY else NOTE_SNAPSHOT_DENSITY)
     val width = if (request.forPdf) (NOTE_PDF_WIDTH * NOTE_PDF_DENSITY).roundToInt() else NOTE_SNAPSHOT_WIDTH // in pixels
 
@@ -190,7 +198,13 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                     .outOfSight(width)
                     .onPlaced { host = it }
                     // Drawn into the layer only, never on the screen
-                    .drawWithContent { content.record { this@drawWithContent.drawContent() } }
+                    .drawWithContent {
+                        content.record { this@drawWithContent.drawContent() }
+                        if (request.forPdf) {
+                            redraws
+                            recording.drawing = recordedForPdf()
+                        }
+                    }
                     .background(Notee.colors.cardBg)
                     .padding(BigPadding),
                 verticalArrangement = Arrangement.spacedBy(MediumPadding)
@@ -208,6 +222,10 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                 // The decoded pictures are laid out at their proportions, then drawn
                 repeat(FRAMES_BEFORE_THE_PICTURE) { withFrameNanos { } }
             }
+            if (request.forPdf) {
+                redraws++
+                repeat(2) { withFrameNanos { } }
+            }
             val placed = checkNotNull(host) { "The note was not laid out" }
             // The pixels of a PDF's note are read at one per dp, its rows too
             val scale = if (request.forPdf) 1 / NOTE_PDF_DENSITY else 1f
@@ -216,7 +234,7 @@ private fun NoteSnapshot(request: NoteSnapshotter.Request, itemsOf: suspend (Not
                 (top * scale).roundToInt()..((top + it.size.height) * scale).roundToInt()
             }
             val raster = rasterOf(content, graphicsContext, density, rows, scale)
-            val pdf = if (request.forPdf) drawnPdfOf(content, raster, pageEndsOf(raster, PDF_BAND_HEIGHT)) else null
+            val pdf = if (request.forPdf) drawnPdfOf(content, recording.drawing, raster, pageEndsOf(raster, PDF_BAND_HEIGHT)) else null
             request.result.complete(NoteCapture(raster, pdf))
         } catch (e: CancellationException) {
             throw e
@@ -308,13 +326,38 @@ internal fun pageEndsOf(raster: NoteRaster, pageHeight: Int): List<Int> {
 // The text of the light theme is near black; the borders, backgrounds and bars of blocks are light
 private fun isAsDarkAsText(pixel: Int) = maxOf(pixel shr 16 and 0xFF, pixel shr 8 and 0xFF, pixel and 0xFF) < 0x60
 
+// A page of a note's PDF: the band of the note it draws, from top to end in dp, at the top of the
+// A4 page within its margins, PDF_SCALE points to the dp. Every platform places its pages so
+class PdfPageBand(val top: Int, val end: Int) {
+    // Where a point of the note, in dp, lands on the page, in points from its top left corner
+    fun xOnPage(x: Float) = PDF_SIDE_MARGIN + x * PDF_SCALE
+    fun yOnPage(y: Float) = PDF_TOP_MARGIN + (y - top) * PDF_SCALE
+}
+
+internal fun pdfPageBandsOf(pageEnds: List<Int>): List<PdfPageBand> =
+    pageEnds.mapIndexed { index, end -> PdfPageBand(if (index == 0) 0 else pageEnds[index - 1], end) }
+
+// What a platform keeps of the note's drawing to write its PDF from, as Android's Picture
+internal class PdfRecording {
+    var drawing: Any? = null
+}
+
 // Whether the platform draws a PDF of text and shapes
 internal expect val DRAWS_PDF: Boolean
 
+// The drawing of the note recorded while it draws, for a platform that cannot draw the layer again
+// outside its frame, as Android. Null where the layer is enough
+internal expect fun ContentDrawScope.recordedForPdf(): Any?
+
 // The note the layer holds as a PDF of A4 pages, each drawing its band of the note within the
 // margins above: the raster is the note at one pixel per dp, and each page ends at its page end
-// in it. Drawn now, while the layer is there. Null where the platform could not draw the note
-internal expect suspend fun drawnPdfOf(content: GraphicsLayer, raster: NoteRaster, pageEnds: List<Int>): ByteArray?
+// in it. Drawn now, while the layer is there, or from what recordedForPdf kept of it. Null where
+// the platform could not draw the note
+internal expect suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray?
+
+// A picture's request as the PDF can draw it: on Android not in the GPU's memory, which a PDF's
+// canvas cannot read
+internal expect fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder
 
 // Copies the pixels of a picture into the array, from that offset, as ARGB. A picture the GPU drew
 // is copied where the CPU can read it first

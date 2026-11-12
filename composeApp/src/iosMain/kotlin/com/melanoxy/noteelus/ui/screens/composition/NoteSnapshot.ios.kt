@@ -1,7 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import coil3.request.ImageRequest
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
@@ -35,4 +37,8 @@ internal actual fun jpegOf(pixels: IntArray, width: Int, height: Int, quality: I
 // The Skia of iOS writes no PDF and this week no iPhone runs the app: its PDF is of pictures
 internal actual val DRAWS_PDF = false
 
-internal actual suspend fun drawnPdfOf(content: GraphicsLayer, raster: NoteRaster, pageEnds: List<Int>): ByteArray? = null
+internal actual fun ContentDrawScope.recordedForPdf(): Any? = null
+
+internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray? = null
+
+internal actual fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder = this
