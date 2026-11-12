@@ -67,7 +67,10 @@ class MainActivity : ComponentActivity() {
                     appConfiguration = AppConfiguration(
                         screenWidthInDp = configuration.screenWidthDp.dp,
                         screenHeightInDp = configuration.screenHeightDp.dp,
-                    )
+                    ),
+                    // Back at the root goes home as Home does: closing the activity lost the view
+                    // the user was in, the editor or the rendered pane
+                    onBackAtTheRoot = { moveTaskToBack(true) },
                 )
             }
 
