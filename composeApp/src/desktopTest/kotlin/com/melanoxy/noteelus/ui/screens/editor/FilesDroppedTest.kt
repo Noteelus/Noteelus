@@ -4,6 +4,16 @@ import androidx.compose.ui.text.TextRange
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteePaneFocus
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.melanoxy.noteelus.ui.components.items.EditorDropLine
+import com.melanoxy.noteelus.ui.components.items.editorDropLineAt
 import com.melanoxy.noteelus.notee.format.StoredAttachment
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
@@ -247,5 +257,76 @@ class FilesDroppedTest {
         // Inside a line: under that line
         assertEquals("Un\n\n![a](x.png)\n\nDeux", at("Un\nDeux", 1))
         assertEquals("Un\r\n\r\n![a](x.png)\r\n\r\nDeux", at("Un\r\nDeux", 4))
+    }
+
+    @Test
+    fun theLockThatComesWhileTheFilesAreReadKeepsThemOut() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        openNote("Courses")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        val open = app.noteRepository.noteEditorSession.editorStateFlow.value
+        app.ui {
+            assertTrue(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), FileDropPlace(open.bufferId, "Courses", 7))
+            lock.lock()
+        }
+        delay(1_000)
+        assertEquals("Courses", app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun aNoteOfANewerNoteeTakesNoFiles() = runBlocking {
+        val text = "::notee{v=2}\nTexte"
+        openNote(text)
+        app.ui {
+            assertFalse(app.editorViewModel.acceptsFiles())
+            app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), null)
+            app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1)))
+        }
+        app.settle()
+        assertEquals(text, app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    @Test
+    fun aPictureGoesAfterThePanesBlockThatHasTheFocus() = runBlocking {
+        openNote("Texte")
+        val session = app.noteRepository.noteEditorSession
+        val written = mutableListOf<String>()
+        session.paneFocus = object : NoteePaneFocus {
+            override val bufferId = session.editorStateFlow.value.bufferId
+            override fun format(function: (TextAndSelection) -> TextAndSelection) = error("no format")
+            override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
+                written += function(TextAndSelection("", TextRange(0))).text
+            }
+        }
+        app.ui { app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1))) }
+        app.waitUntil("the picture is written in the pane") { written.isNotEmpty() }
+        assertEquals(listOf("![2026-11-12 14.03.05](${stored("2026-11-12 14.03.05.png")})"), written)
+        assertEquals("Texte", app.editorText)
+        session.paneFocus = null
+    }
+
+    @Test
+    fun theEditorsDropLineIsBetweenWholeLinesNearestThePointer() {
+        val text = "Un\nune ligne longue que l'editeur coupe en plusieurs morceaux\nDeux"
+        val layout = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
+            .measure(text, TextStyle(fontSize = 10.sp), constraints = Constraints(maxWidth = 80))
+        assertTrue(layout.lineCount > 4, "the long line wraps")
+        fun top(line: Int) = layout.getLineTop(line)
+        fun bottom(line: Int) = layout.getLineBottom(line)
+        val last = layout.lineCount - 1
+        // Upper half of the first line: above it; lower half: under it
+        assertEquals(EditorDropLine(0, top(0)), editorDropLineAt(layout, text, top(0) + 1))
+        assertEquals(EditorDropLine(3, bottom(0)), editorDropLineAt(layout, text, bottom(0) - 1))
+        // Over a wrapped line: above or under the whole of it, never inside it
+        val long = text.indexOf('\n', 3)
+        assertEquals(EditorDropLine(3, top(1)), editorDropLineAt(layout, text, top(1) + 1))
+        assertEquals(EditorDropLine(long + 1, bottom(last - 1)), editorDropLineAt(layout, text, bottom(last - 1) - 1))
+        // Under the end of the text, as under a short note: at its end
+        assertEquals(EditorDropLine(text.length, bottom(last)), editorDropLineAt(layout, text, bottom(last) + 500))
+        assertEquals(EditorDropLine(0, 0f), editorDropLineAt(layout, "", 40f))
     }
 }
