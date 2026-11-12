@@ -105,9 +105,14 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 ## In progress
 
-Nothing is building (12 November, 18:30). The whole suite on the merged `main`, machine quiet: 2,671 tests, 1 failure, `PictureCropTest.aPictureLowInThePaneIsBroughtIntoViewWithItsBar`, which passes alone three times out of three (to stabilise); conformance case 173 passed.
+Launched on 12 November at 18:10 (weekly usage 10 % after the owner's reset; the main session had stopped on its report although nothing waited on the owner: it must chain the next batch by itself): workflow `noteelus-finish-batch-sweep.js`, four builds each checked by an Opus agent, to be merged together.
 
-Next: the owner's choices from pictures (the explorer selection's look, the whole-block grip), what only his hands can try (Touch ID, the fingerprint, the QR code, attachments on real Drive), the Windows agent's pass, then the small findings (first: after a drag by a handle no field has the keys until a click).
+- **pane-and-desktop-sweep** (Opus): the keys back after a drag, a flaky crop test, a pasted picture's line, file drops inside a section, the caret after Cmd+Z and Backspace on empty lines, a picture's controls on a small picture, level 6 titles, the api answer's time and file, dates in the app's language, sounds loaded off the main thread.
+- **phone-sweep** (Sonnet): touch targets, menus under the status bar, the unlock button over the keyboard, a portrait in a phone mosaic, a sound playing on after its note, « + » > Titre, the grip in crop mode, a picture pasted on Android, the selection mode and the toast on the emulator.
+- **android-real-text-pdf** (Opus): row « 6b ».
+- **drive-and-guide-hardening** (Opus): a streamed upload, twin files, a size check, the open note's files first, a file not on Drive yet, the guide's server bound to the local address, its Drive step.
+
+Waiting on the owner, none blocking: the explorer selection's look (grey, built, or pale blue), the whole-block grip or a tab, Windows Hello, a date field in the language; and what only his hands can try (Touch ID, the fingerprint, the QR code, attachments on real Drive, the Windows agent's pass).
 
 ## To do next
 
