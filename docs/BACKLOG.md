@@ -90,7 +90,14 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 ## In progress
 
-Nothing is building. Weekly usage was 90 % on 12 November at 09:40: nothing more is launched until the owner resets it. Next, in this order: the Pixel's findings (see « Small findings »), Drive part 2 (row « 7 »), unlocking with the system (row « L (more) »), the phone install guide (row « 7b »).
+Launched on 12 November at 10:00 at 90 % of the week, at the owner's word (« finis les 10 % d'une manière ou d'une autre »): workflow `noteelus-finish-batch-pixel.js`, two builds each checked by an Opus agent, to be merged by the main session.
+
+- **phone-bars-and-wording** (Sonnet): the bottom bar's whole long part opens the drawer, the drawer closes over an opened note, the pane opens at its top, the yes/no field and field labels at a phone's width, a cue on wide tables, bar graph labels, the raw editor's capitals and autocorrect, the size chips, wording.
+- **phone-pane-and-crop** (Opus): Rogner clear of Android's Back gesture, a tap between two blocks, the + staying in the pane on a phone, the view kept after Back, line numbers counting the note's lines, a block dragged with a finger, whether Android can connect to Drive without the button.
+
+Then, with what is left of the week: unlocking with the system (row « L (more) »). Not launched: Drive part 2 (row « 7 »), the phone install guide (row « 7b »).
+
+**The Mac's keychain still asks after an update** (the owner, 12 November 10:00, after the second locally signed build). The local signature did not settle it: my reading, not yet proven, is that since macOS Sierra a keychain item is tied to a partition, the team of an Apple-issued certificate or else the program's exact hash, so a self-signed build is still another program at each build. Waiting for the owner's choice between keeping the sign-in in a file of the app's data folder readable by his account only (no prompt ever, less protected) and living with one « Toujours autoriser » per update.
 
 ## To do next
 
