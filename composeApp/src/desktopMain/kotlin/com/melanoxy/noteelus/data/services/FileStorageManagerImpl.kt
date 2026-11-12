@@ -30,8 +30,8 @@ class FileStorageManagerImpl : FileStorageManager {
     override suspend fun saveFileNamed(fileName: String, data: ByteArray): String =
         saveWhole(fileDir, fileName) { it.write(data) }
 
-    override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel): String =
-        saveWhole(fileDir, fileName) { data.copyWholeTo(it) }
+    override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel, size: Long?): String =
+        saveWhole(fileDir, fileName, size) { data.copyWholeTo(it) }
 
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
@@ -77,18 +77,22 @@ class FileStorageManagerImpl : FileStorageManager {
 
 // Written aside, then put in place whole: a file cut by a crash, a full disk or a network that goes
 // in the middle must not look there, as sync would then never bring it again. Nothing is left aside
-private suspend fun saveWhole(folder: File, fileName: String, write: suspend (java.io.OutputStream) -> Unit): String {
+private suspend fun saveWhole(folder: File, fileName: String, size: Long? = null, write: suspend (java.io.OutputStream) -> Unit): String {
     requirePlainFileName(fileName)
     return withContext(Dispatchers.IO) {
         val file = File(folder, fileName)
         val part = File(folder, "$fileName.part")
         try {
             part.outputStream().use { write(it) }
+            if (size != null && part.length() != size) throw WrongSizeException(size, part.length())
             moveIntoPlace(part.toPath(), file.toPath())
             file.absolutePath
         } catch (cancelled: CancellationException) {
             part.delete()
             throw cancelled
+        } catch (wrongSize: WrongSizeException) {
+            part.delete()
+            throw wrongSize
         } catch (e: Exception) {
             part.delete()
             throw Exception("Failed to save file: ${e.message}")

@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -117,10 +118,15 @@ internal class DriveAttachments(
         (drive.findAttachmentsFolder(rootId) ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))).id
 
     // A download that fails says so in the pane and is tried again at the next pass. One cut by the
-    // network stops the pass: the files left wait for the next one
+    // network stops the pass: the files left wait for the next one. One that came at another size
+    // than Drive's is thrown away and tried once more at once
     private suspend fun download(name: String, file: DriveFile) {
         try {
-            drive.downloadTo(file.id) { storage.saveFileNamed(name, it) }
+            try {
+                drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
+            } catch (_: WrongSizeException) {
+                drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
+            }
             transfers.update { it - name }
         } catch (cancelled: CancellationException) {
             throw cancelled

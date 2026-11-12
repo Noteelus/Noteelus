@@ -45,6 +45,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         var modifiedTime: Instant,
         val createdTime: Instant,
         val appProperties: MutableMap<String, String>,
+        var reportedSize: Long? = null, // a size Drive says that is not the bytes', as a broken answer
     )
 
     val files = linkedMapOf<String, File>()
@@ -255,6 +256,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
         if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
         put("appProperties", buildJsonObject { file.appProperties.forEach { (key, value) -> put(key, value) } })
