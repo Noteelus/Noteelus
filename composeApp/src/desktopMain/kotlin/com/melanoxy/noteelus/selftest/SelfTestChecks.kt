@@ -108,6 +108,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
     Check("system unlock bridge") { systemUnlockBridge() },
+    Check("phone app carried") { phoneAppCarried() },
     // Last: its containers and notes would change what the explorer and the zip checks see
     Check("demo content") { app().demoContent() },
 )
@@ -141,6 +142,14 @@ private suspend fun SelfTestApp.demoContent(): String {
             "a video of ${poster.width} by ${poster.height}; « ${reference.title} » in ${items.everyItem().size} parts of " +
             "${items.everyItem().map { it.kind() }.distinct().size} kinds"
     }
+}
+
+// Whether this build carries the Android app that Réglages > « Installer sur mon téléphone » hands
+// to a phone, and its size. Said, not failed: a build made without the .apk has a guide that says
+// so. No server is started, so that no firewall question is asked
+private fun phoneAppCarried(): String {
+    val size = com.melanoxy.noteelus.data.install.bundledApkSize() ?: return "NO .apk in this build: the guide says the Android app is missing"
+    return "Noteelus.apk carried, signed, %.1f MB".format(java.util.Locale.ROOT, size / 1_000_000.0)
 }
 
 // The Mac's LocalAuthentication loads in the shrunk build and says whether this Mac can verify its
