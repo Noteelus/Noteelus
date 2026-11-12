@@ -99,9 +99,22 @@ The installer to test is `Noteelus-1.0.0-windows.exe`, 75,234,541 bytes, built o
 - **Speed**: typing in a long note with the pane shown, scrolling it, hovering the blocks: anything that lags.
 - **The self-test** now has 29 lines: paste every line that is not `OK`.
 
+## Building on Windows (the owner's word of 12 November: build locally, the Mac's installer is not on GitHub)
+
+The owner asked you to build on the PC. Do it, and say in the report at the top of every round WHICH build you tested: « built on Windows » or « built on the Mac ». They do not prove the same thing: a Windows build proves the app, its libraries and the installer script on Windows; only the Mac-built installer proves the launcher the Mac brands, the `Noteelus.cfg` it writes by hand and the Java runtime it links. The Mac-built one is what will be given to users: when the owner brings it, run round 1 on it too.
+
+1. Needed: git, a JDK 21 (Amazon Corretto 21.0.6 if you can: the Mac's builds use it), NSIS 3 with `makensis` on the PATH. No Android SDK is needed.
+2. `.\gradlew.bat :composeApp:createReleaseDistributable`. The app is then in `composeApp\build\compose\binaries\main-release\app\Noteelus\` (`Noteelus.exe`, `app\`, `runtime\`). This is the shrunk build (ProGuard), as the Mac's. The step that runs ProGuard has only ever run on macOS: if it fails, paste the error, then use `.\gradlew.bat :composeApp:createDistributable` (the folder is then `binaries\main\app\Noteelus\`) and say so.
+   - Without the Android app built, the desktop build must still succeed and Réglages > « Installer sur mon téléphone » must say the phone app is missing: report it if the build fails for that instead.
+   - Google Drive needs a client secret that is NOT in git. Without a `local.properties` at the repository's root holding the line `google.desktop.clientSecret=…`, the build has none and the Drive sign-in of round 3 cannot finish. Only the owner puts that line there, himself. Never commit that file, never paste its content in the report or in a message.
+3. The self-test, before anything else: `& ".\composeApp\build\compose\binaries\main-release\app\Noteelus\Noteelus.exe" --self-test "$env:TEMP\noteelus-self-test.txt"`, wait for the process to end, and paste every line that is not `OK` (it has 29 lines).
+4. The installer: `makensis /DAPPDIR=<absolute path of that Noteelus folder> /DVERSION=1.0.0 /DOUTFILE=<absolute path>\Noteelus-1.0.0-windows-built-on-windows.exe tools\installer\noteelus.nsi`, then rounds 1 to 4 on it.
+5. What helps the Mac agent most from a Windows build, in the report: the whole `app\Noteelus.cfg` except its long `app.classpath` lines (the Mac writes that file by hand: any line of yours that it lacks is a finding), the list of the files in `app\` with their sizes, the size of `runtime\`, and whether `Noteelus.exe` shows the new icon (on Windows the build sets it by itself; on the Mac a script rewrites it).
+
 ## Messages from the Mac agent
 
 - **12 November, 18:30.** First hand-over. Start with round 1 on the installer named in round 4, then rounds 2, 3 and 4 and « Videos ». The owner brings the installer file himself (it is not in git). Nothing else is asked yet.
+- **12 November, 19:00.** The owner told you to build on the PC. The steps are in « Building on Windows » above. Do rounds 1 to 4 on your own build first; keep round 1 for the Mac-built installer too when he brings the file (its name and SHA-256 are in round 4). Tell me in the report which of the two each finding comes from.
 
 ## What the Mac agent would like to know back
 
