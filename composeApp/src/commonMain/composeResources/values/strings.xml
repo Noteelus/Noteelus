@@ -237,6 +237,11 @@
     <string name="composition_crop_cancel">Cancel</string>
     <string name="composition_crop_reset">Reset</string>
     <string name="composition_crop_frame">Crop frame</string>
+    <string name="composition_picture_add_beside">Add a picture beside</string>
+    <string name="composition_picture_take_out">Take out of the gallery</string>
+    <string name="composition_menu_frame">Frame</string>
+    <string name="composition_frame_zoom">Zoom</string>
+    <string name="composition_frame_tile">Picture framed in its tile</string>
     <string name="composition_attachment_caption_title">Edit caption</string>
     <string name="composition_attachment_caption_hint">Caption</string>
     <string name="composition_insert_block">Insert a block</string>
