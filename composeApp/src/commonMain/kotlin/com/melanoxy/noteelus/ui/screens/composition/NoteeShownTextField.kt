@@ -213,6 +213,11 @@ internal fun NoteeShownTextField(
                 tabTaken[0]
             }
             isTab -> tabTaken[0]
+            // Past a picture, from the last line down or the first line up
+            (event.key == Key.DirectionDown || event.key == Key.DirectionUp) && current.onArrowOut != null &&
+                !event.isShiftPressed && editor.value.selection.collapsed && editor.value.composition == null &&
+                isOnTheEdgeLine(layout, editor.value.selection.start, down = event.key == Key.DirectionDown) ->
+                event.type != KeyEventType.KeyDown || requireNotNull(current.onArrowOut).invoke(event.key == Key.DirectionDown)
             event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
                 event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
             else -> false
@@ -286,6 +291,13 @@ internal fun NoteeShownTextField(
     }
     // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
     LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
+}
+
+// Whether the caret at offset is on the text's last line, going down, or on its first, going up
+private fun isOnTheEdgeLine(layout: TextLayoutResult?, offset: Int, down: Boolean): Boolean {
+    if (layout == null) return false
+    val line = layout.getLineForOffset(offset.coerceIn(0, layout.layoutInput.text.length))
+    return if (down) line == layout.lineCount - 1 else line == 0
 }
 
 // The link field open on a text of the pane, under the start of the selection it was opened on.

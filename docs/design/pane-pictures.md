@@ -64,6 +64,10 @@ The rules, in `NoteeMosaicLayout.kt`, a pure function (each picture's proportion
 |---|---|---|
 | ![](pictures/framing-light.png) | ![](pictures/framing-dark.png) | ![](pictures/pill-light.png) ![](pictures/pill-dark.png) |
 
+## A line before and after a picture
+
+A click in the gap above or under a picture, a gallery or a video (the gap between two blocks, where the « + » shows; above the first block when the note starts with one), puts the caret on an empty line of its own there. So does Down on the last line of the paragraph just above a picture (the line comes after the picture) and Up on the first line of the paragraph just under one (the line comes before it). Nothing is written until a key is typed: the first key writes the line there with a blank line on each side, in one step of Annuler; a line left empty goes when it loses the focus. The « + » between blocks stays. It works on the pane's own list (not inside a section yet), and next to a block that is only pictures (a gallery inside a paragraph of text is reached through that text).
+
 ## In the note's text
 
 The spec (4.14) already reserves a `{…}` group right after a picture, read and ignored in v1. It now means something for pictures:

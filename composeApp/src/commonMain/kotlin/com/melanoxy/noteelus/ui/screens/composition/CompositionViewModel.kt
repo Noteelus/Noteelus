@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import kotlinx.coroutines.flow.asStateFlow
+import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
+import com.melanoxy.noteelus.notee.noteeBlockInsertBeforeEdit
+import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.notee.noteeEditBetween
 import com.melanoxy.noteelus.notee.noteeGalleryWithAdded
 import com.melanoxy.noteelus.notee.noteeGalleryWithJoined
@@ -515,6 +519,9 @@ class CompositionViewModel(
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
     private val sourceStarts get() = sourceStartsFlow.value
 
+    // The empty paragraph opened next to a picture, shown until it loses the focus
+    private val placedParagraph = MutableStateFlow<PlacedParagraph?>(null)
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -579,6 +586,8 @@ class CompositionViewModel(
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
+        placedParagraphStateFlow = placedParagraph.asStateFlow(),
+        onGapClicked = ::openParagraphInGap,
         builtTextStateFlow = sourceStartsFlow.map { built ->
             // The items of the pane's own list only: those inside a container scroll with it
             PaneBuiltText(built.bufferId, built.text) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
@@ -976,6 +985,7 @@ class CompositionViewModel(
 
         // An emptied paragraph on the last line, or a note left empty, comes last
         itemsOf(blocks).let { items -> if (emptiedAt != null && !isEmptiedShown) items + emptied("") else items }
+            .let { items -> if (starts == null) items else withArrowsPastPictures(items, starts) }
 
     } catch (e: CancellationException) {
         throw e
@@ -1519,7 +1529,10 @@ class CompositionViewModel(
     }
 
     // What a paragraph of the pane writes, and how it keeps its key while it has the focus
-    private fun paragraphEditing(bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors) =
+    private fun paragraphEditing(
+        bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors,
+        place: (note: String, source: String) -> Triple<Int, String, Int>? = ::noteeParagraphAtTheEndOf,
+    ) =
         NoteeShownEditing(
             block = block,
             write = { expected, base, baseShown, from, to, typed, burst ->
@@ -1529,6 +1542,7 @@ class CompositionViewModel(
                     // Only the paragraph with the focus writes. It keeps its key in the parse of
                     // what it writes, which can begin before the write returns
                     writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                    place = place,
                 )
             },
             isInNote = { lines ->
@@ -1576,6 +1590,73 @@ class CompositionViewModel(
             }),
             isNew = true,
         )
+    }
+
+    // ---- A LINE BEFORE AND AFTER A PICTURE ----
+
+    // A picture alone in its block of the pane's own list, or a gallery, or a video
+    private fun isPictureBlock(item: CompositionItem?, items: List<CompositionItem>, starts: Map<String, PaneItemSource>): Boolean {
+        if (item !is CompositionItem.Attachment) return false
+        if (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video) return false
+        val source = starts[item.key] ?: return false
+        return source.group == "" && items.count { starts[it.key] == source } == 1
+    }
+
+    // A paragraph just over a picture opens a line of its own past it with Down on its last line,
+    // one just under a picture with Up on its first
+    private fun withArrowsPastPictures(items: List<CompositionItem>, starts: Map<String, PaneItemSource>): List<CompositionItem> =
+        items.mapIndexed { index, item ->
+            val editing = (item as? CompositionItem.Text)?.editing ?: return@mapIndexed item
+            val below = items.getOrNull(index + 1)?.takeIf { isPictureBlock(it, items, starts) }
+            val above = items.getOrNull(index - 1)?.takeIf { isPictureBlock(it, items, starts) }
+            if (below == null && above == null) item else item.copy(editing = editing.copy(onArrowOut = { down ->
+                val past = if (down) below else above
+                past != null && openParagraphAt(past.key, after = down)
+            }))
+        }
+
+    // A click in a gap of the pane: under a picture, a line after it; over one, a line before it
+    private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
+        val items = compositionUiState.compositionItemListStateFlow.value
+        val starts = sourceStarts.starts
+        val above = items.firstOrNull { it.key == aboveKey }
+        val below = items.firstOrNull { it.key == belowKey }
+        when {
+            isPictureBlock(above, items, starts) -> openParagraphAt(requireNotNull(above).key, after = true)
+            isPictureBlock(below, items, starts) -> openParagraphAt(requireNotNull(below).key, after = false)
+        }
+    }
+
+    // An empty paragraph right after or right before the picture anchorKey, with the focus. Its first
+    // key writes it there with a blank line on each side, one step of Annuler; left empty, nothing is
+    // written. False when the note was not built as the pane shows it, or is read-only
+    private fun openParagraphAt(anchorKey: String, after: Boolean): Boolean {
+        val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return false
+        val built = sourceStarts
+        val source = built.starts[anchorKey]?.takeIf { built.bufferId == end.bufferId && it.group == "" } ?: return false
+        val range = source.range
+        val anchor = built.text.substring(source.start, source.end)
+        val place: (String, String) -> Triple<Int, String, Int>? = { note, text ->
+            if (!note.startsWith(anchor, range.first)) null
+            else (if (after) noteeBlockInsertEdit(note, range, text) else noteeBlockInsertBeforeEdit(note, range, text))
+                ?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
+        }
+        val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
+        val editing = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, place)
+        placedParagraph.value = PlacedParagraph(
+            anchorKey = anchorKey,
+            after = after,
+            item = CompositionItem.Text(
+                key = key,
+                text = AnnotatedString(""),
+                editing = editing.copy(onFocusChange = { hasFocus, lines ->
+                    editing.onFocusChange(hasFocus, lines)
+                    if (!hasFocus && placedParagraph.value?.item?.key == key) placedParagraph.value = null
+                }),
+                isNew = true,
+            ),
+        )
+        return true
     }
 
     // ---- TITLES, ITEMS, QUOTES, CALLOUTS, SECTION TITLES AND CODE (lot 6f) ----

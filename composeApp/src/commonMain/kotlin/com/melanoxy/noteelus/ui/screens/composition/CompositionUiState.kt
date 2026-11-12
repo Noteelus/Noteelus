@@ -31,10 +31,19 @@ data class CompositionUiState(
     // A click below the last block: an empty paragraph there, that onLeave closes when it loses the
     // focus. Null in a note that is read-only
     val newParagraphAtTheEnd: (onLeave: () -> Unit) -> CompositionItem.Text? = { null },
+    // An empty paragraph opened before or after a picture, until it loses the focus or the note has
+    // the paragraph it wrote, on the same key
+    val placedParagraphStateFlow: StateFlow<PlacedParagraph?> = MutableStateFlow(null),
+    // A click in the gap under the block aboveKey and over the block belowKey, either null at an
+    // edge of the note: next to a picture, a line of its own there
+    val onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> },
     // The text the pane was last built from, and where each item of the pane is in it, for the
     // editor and the pane to scroll together
     val builtTextStateFlow: StateFlow<PaneBuiltText?> = MutableStateFlow(null),
 )
+
+// An empty paragraph shown right after or right before the item anchorKey, not in the note yet
+class PlacedParagraph(val anchorKey: String, val after: Boolean, val item: CompositionItem.Text)
 
 // A build of the pane: its note, its text, and the range of the text each item of the pane shows
 class PaneBuiltText(val bufferId: Long, val text: String, val rangeOf: (itemKey: String) -> IntRange?)
