@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph.NoteeGraphChipUiState
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeCellWritten
 import com.melanoxy.noteelus.data.services.NoteeKeyInfo
 import com.melanoxy.noteelus.notee.NoteeKey
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -58,6 +59,10 @@ import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertSame
+import kotlin.test.assertNotSame
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -879,6 +884,25 @@ class RenderedPaneTest {
         assertPaneShows(*shown)
     }
 
+    // Types text in the editor while the pane cannot read it yet: what meanwhile does is done on the
+    // pane of the note as it was. The pane then reads it
+    private suspend fun typeWhileThePaneIsBehind(text: String, meanwhile: suspend () -> Unit) {
+        val mayRead = CountDownLatch(1)
+        val reads = paneParser
+        paneParser = { note ->
+            if (note == text) mayRead.await(5, TimeUnit.SECONDS)
+            reads(note)
+        }
+        try {
+            app.type(text)
+            app.waitForEditorText(text)
+            meanwhile()
+        } finally {
+            mayRead.countDown()
+            paneParser = reads
+        }
+    }
+
     @Test
     fun eachItemHasAKeyOfItsOwnEvenForPartsThatAreAlike() = runBlocking {
         openNote("---\n---\nsame\n\nsame\n::var[A]{a=1}\n::var[A]{a=1}\n# T\n# T")
@@ -1035,19 +1059,108 @@ class RenderedPaneTest {
         assertEquals(TextRange(line.length - 4), app.selection)
     }
 
+    // The pane keeps a field that did not change, and the field it shows then writes where its line
+    // is now: the one of the old pane is that one
     @Test
     fun aFieldWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
         openNote("::var[Age]{age=4}")
         assertPaneShows("variable edit-num 'Age' age=4")
         val fieldOfTheOldPane = app.openVariable!!
 
-        typeAndWaitFor("x\n\n::var[Age]{age=4}", "text 'x'", "variable edit-num 'Age' age=4")
-        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
-        app.settle()
-        assertEquals("x\n\n::var[Age]{age=4}", app.editorText)
+        typeWhileThePaneIsBehind("x\n\n::var[Age]{age=4}") {
+            app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
+            app.settle()
+            assertEquals("x\n\n::var[Age]{age=4}", app.editorText)
+        }
+        assertPaneShows("text 'x'", "variable edit-num 'Age' age=4")
 
-        app.ui { app.openVariable!!.uiState.onValueChange("43") }
+        assertSame(fieldOfTheOldPane, app.openVariable)
+        app.ui { fieldOfTheOldPane.uiState.onValueChange("43") }
         app.waitForEditorText("x\n\n::var[Age]{age=43}")
+    }
+
+    // The pane keeps only what it would build the same: a part whose own lines did not change but
+    // that shows a value of another part is built again when that value changes, a paragraph, a
+    // computed field, a cell's formula and a graph alike, and each then writes into the note as it is
+    @Test
+    fun aPartThatShowsAValueOfAnotherPartIsNewWhenThatValueChanges() = runBlocking {
+        val note = "::var[A]{a=1}\n\nLe double est \${a * 2}.\n\n::var-ro[B]{b=\${a * 3}}\n\n" +
+            "| x | p |\n|---|---|\n| u | =a * 4 |\n\n```graph G\nx: [1, 2]\ny: [a, 5]\n```"
+        openNote(note)
+        assertPaneShows(
+            "variable edit-num 'A' a=1", "text 'Le double est 2.'", "variable ro-str 'B' b=3",
+            "table [[x None, p None], [u, 4]]", "graph line 'G' [ [1.0, 2.0] [1.0, 5.0]]",
+        )
+        val before = app.renderedItems
+
+        val changed = note.replace("a=1", "a=2")
+        typeAndWaitFor(
+            changed,
+            "variable edit-num 'A' a=2", "text 'Le double est 4.'", "variable ro-str 'B' b=6",
+            "table [[x None, p None], [u, 8]]", "graph line 'G' [ [1.0, 2.0] [2.0, 5.0]]",
+        )
+        app.renderedItems.zip(before).filter { (now, _) -> now !is CompositionItem.Text || now.text.text.isNotBlank() }.forEach { (now, old) ->
+            assertNotSame(old, now, "the pane built ${now.key} again")
+        }
+
+        // The cell of the new table writes where it is, on the text the note holds
+        val table = app.renderedItems.filterIsInstance<CompositionItem.Table>().single().uiState
+        app.ui { table.onCellChange!!(0, 0, "u", "uv") }
+        app.waitForEditorText(changed.replace("| u |", "| uv |"))
+    }
+
+    // A section is built again when a part inside it changes, its own line the same: it shows the new
+    // text, and the parts inside it that did not change stay the ones the pane had
+    @Test
+    fun aSectionWhosePartChangedInTheEditorShowsItAndKeepsTheOthers() = runBlocking {
+        val note = "Avant\n\n:::details[Plus]\nDedans\n\n- [ ] pain\n:::\n\nAprès"
+        openNote(note)
+        assertPaneShows("text 'Avant'", "details closed 'Plus' [text 'Dedans', list - [ ] 'pain']", "text 'Après'")
+        val before = section
+        val list = before.items.filterIsInstance<CompositionItem.ItemList>().single()
+
+        typeAndWaitFor(note.replace("Dedans", "Dedans bis"), "text 'Avant'", "details closed 'Plus' [text 'Dedans bis', list - [ ] 'pain']", "text 'Après'")
+        assertNotSame(before, section)
+        assertSame(list, section.items.filterIsInstance<CompositionItem.ItemList>().single())
+
+        // The box of the list it kept ticks the item where its line is now
+        app.ui { list.uiState.items.single().onCheckedChange(true) }
+        app.waitForEditorText(note.replace("Dedans", "Dedans bis").replace("- [ ] pain", "- [x] pain"))
+    }
+
+    // A table inside a section of a note of \r\n, kept while the editor moves the section: a letter
+    // typed in a cell, which is not read back, goes into that cell where it is now, and a | typed
+    // after it, which is, goes in escaped
+    @Test
+    fun aCellOfATableInASectionTheEditorMovedWritesWhereItIsNow() = runBlocking {
+        val note = "Avant\r\n\r\n:::details[Plus]\r\n| a | b |\r\n|---|---|\r\n| 1 | 2 |\r\n:::\r\n\r\nAprès"
+        openNote(note)
+        assertPaneShows("text 'Avant'", "details closed 'Plus' [table [[a None, b None], [1, 2]]]", "text 'Après'")
+        val table = section.items.filterIsInstance<CompositionItem.Table>().single()
+
+        val moved = note.replace("Avant", "Bien avant")
+        typeAndWaitFor(moved, "text 'Bien avant'", "details closed 'Plus' [table [[a None, b None], [1, 2]]]", "text 'Après'")
+        assertSame(table, section.items.filterIsInstance<CompositionItem.Table>().single())
+        app.ui { assertEquals("2x", (table.uiState.onCellChange!!(0, 1, "2", "2x") as NoteeCellWritten.Written).text) }
+        app.waitForEditorText(moved.replace("| 1 | 2 |", "| 1 | 2x |"))
+        app.ui { assertEquals("2x\\|", (table.uiState.onCellChange!!(0, 1, "2x", "2x|") as NoteeCellWritten.Written).text) }
+        app.waitForEditorText(moved.replace("| 1 | 2 |", "| 1 | 2x\\| |"))
+    }
+
+    // Two dividers are alike, whatever marks they are written with: the pane keeps both, and each
+    // takes out its own line, where it is now
+    @Test
+    fun aDividerTheEditorMovedTakesOutItsOwnLine() = runBlocking {
+        val note = "Avant\n\n---\n\nEntre\n\n***\n\nAprès"
+        openNote(note)
+        assertPaneShows("text 'Avant'", "divider", "text 'Entre'", "divider", "text 'Après'")
+        val second = app.renderedItems.filterIsInstance<CompositionItem.Divider>()[1]
+
+        val moved = note.replace("Avant", "Bien avant").replace("Entre", "Tout entre")
+        typeAndWaitFor(moved, "text 'Bien avant'", "divider", "text 'Tout entre'", "divider", "text 'Après'")
+        assertSame(second, app.renderedItems.filterIsInstance<CompositionItem.Divider>()[1])
+        app.ui { second.onDelete!!() }
+        app.waitForEditorText(moved.replace("***\n\n", ""))
     }
 
     // An app that writes no other byte causes no conflict copy on another device. Typed: the
@@ -1447,18 +1560,23 @@ class RenderedPaneTest {
         assertEquals(TextRange(2, 11), app.selection)
     }
 
+    // The pane keeps a list that did not change, and its box then writes where its line is now: the
+    // box of the old pane is that one
     @Test
     fun aBoxWhoseLineHasMovedWritesNothingUntilThePaneCatchesUp() = runBlocking {
         openNote("- [ ] a")
         assertPaneShows("list - [ ] 'a'")
         val boxOfTheOldPane = tasks[0]
 
-        typeAndWaitFor("x\n\n- [ ] a", "text 'x'", "list - [ ] 'a'")
-        app.ui { boxOfTheOldPane.onCheckedChange(true) }
-        app.settle()
-        assertEquals("x\n\n- [ ] a", app.editorText)
+        typeWhileThePaneIsBehind("x\n\n- [ ] a") {
+            app.ui { boxOfTheOldPane.onCheckedChange(true) }
+            app.settle()
+            assertEquals("x\n\n- [ ] a", app.editorText)
+        }
+        assertPaneShows("text 'x'", "list - [ ] 'a'")
 
-        app.ui { tasks[0].onCheckedChange(true) }
+        assertSame(boxOfTheOldPane, tasks[0])
+        app.ui { boxOfTheOldPane.onCheckedChange(true) }
         app.waitForEditorText("x\n\n- [x] a")
     }
 

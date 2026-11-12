@@ -12,8 +12,13 @@ class NoteeCellWrite(val edits: List<NoteeEdit>, val text: String)
 // written as a space, and a | that would cut the row as \|. Null when what is typed would still
 // change another cell or the shape of the table, as a ` that opens code over the next |: nothing
 // is written then
-fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCellWrite? {
-    val read = tableOf(table) ?: return null
+fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCellWrite? =
+    tableOf(table)?.let { read -> noteeCellWrite(table, read, row, column, typed) }
+
+// The same with read, the table this text is, already in hand. A text that cannot change how the
+// row reads is not read back, so that a key typed in a cell reads no table. checksAll reads every
+// write back, for the test that holds both ways to the same writes
+internal fun noteeCellWrite(table: String, read: NoteeBlock.Table, row: Int, column: Int, typed: String, checksAll: Boolean = false): NoteeCellWrite? {
     if (row == NOTEE_HEADER_ROW) return noteeHeaderWrite(table, read, column, typed)
     if (column !in read.rows.getOrNull(row)?.cells?.indices ?: return null) return null
     val plain = typed.withLineEndsAsSpaces()
@@ -21,17 +26,31 @@ fun noteeCellWrite(table: String, row: Int, column: Int, typed: String): NoteeCe
     for (shown in listOf(plain, plain.withEscapedNoteePipes()).distinct()) {
         val text = shown.trimNoteeSpaces()
         val edits = cellEditsOf(table, read.rows[row], column, text)
-        if (edits.isEmpty() || readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)) {
+        if (edits.isEmpty() || !checksAll && readsAlike(table, read.rows[row], column, text) ||
+            readsBack(tableOf(table.withNoteeEdits(edits)), read, row, column, text)
+        ) {
             return NoteeCellWrite(edits, shown)
         }
     }
     return null
 }
 
+// Whether the table reads the same once text replaces the cell's text, but for that cell: a cell
+// its line writes, without {settings}, on a line that starts with a |, so that no text of it can
+// start another part, and a text without what cuts or reads a row: | \ ` { } and line ends. The |
+// around the cell then cut the line where they did. Any other write is read back
+internal fun readsAlike(table: String, row: NoteeTableRow, column: Int, text: String): Boolean {
+    val cell = row.cells.getOrNull(column) ?: return false
+    return text.isNotEmpty() && column < row.writtenCells && cell.settings == null && table.getOrNull(row.start) == '|' &&
+        text.none { it == '|' || it == '\\' || it == '`' || it == '{' || it == '}' || it < ' ' }
+}
+
 // What the cell at row and column of the table that is this text holds, as the parser reads it: \|
 // and \= in, without the spaces around it. Null when there is no such cell
-fun noteeCellText(table: String, row: Int, column: Int): String? {
-    val read = tableOf(table) ?: return null
+fun noteeCellText(table: String, row: Int, column: Int): String? = tableOf(table)?.let { read -> noteeCellText(read, row, column) }
+
+// The same with read, the table, already in hand
+internal fun noteeCellText(read: NoteeBlock.Table, row: Int, column: Int): String? {
     return if (row == NOTEE_HEADER_ROW) read.columns.getOrNull(column)?.header?.text else read.rows.getOrNull(row)?.cells?.getOrNull(column)?.text
 }
 
@@ -83,11 +102,17 @@ fun noteeCaptionWrite(table: String, typed: String): NoteeCellWrite? {
 }
 
 // What the Table: line holds after its colon, as typed, without the spaces around it
-fun noteeCaptionText(table: String): String? = noteeCaptionRange(table)?.let { table.substring(it.first, it.last + 1) }
+fun noteeCaptionText(table: String): String? = noteeCaptionText(table, tableOf(table))
+
+// The same with read, the table this text is, already in hand
+internal fun noteeCaptionText(table: String, read: NoteeBlock.Table?): String? =
+    noteeCaptionRange(table, read)?.let { table.substring(it.first, it.last + 1) }
 
 // Where the text of the Table: line is, null when the table has no such line
-fun noteeCaptionRange(table: String): IntRange? {
-    if (tableOf(table)?.caption == null) return null
+fun noteeCaptionRange(table: String): IntRange? = noteeCaptionRange(table, tableOf(table))
+
+internal fun noteeCaptionRange(table: String, read: NoteeBlock.Table?): IntRange? {
+    if (read?.caption == null) return null
     var end = 0
     while (end < table.length && table[end] != '\n' && table[end] != '\r') end++
     var start = table.indexOf(':').takeIf { it in 0 until end }?.plus(1) ?: return null

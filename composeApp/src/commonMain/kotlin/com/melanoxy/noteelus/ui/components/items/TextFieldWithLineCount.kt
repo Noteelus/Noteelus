@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.components.items
 
 import com.melanoxy.noteelus.ui.components.utils.NoSuggestions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -334,24 +336,7 @@ fun TextFieldWithLineCount(
                 .padding(bottom = if (typewriterMode) with(LocalDensity.current) { (scrollState.viewportSize / 2).toDp() } else 0.dp)
         ) {
             // Line numbers
-            if (showLineNumbers) {
-                repeat(lineCount) { line ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(lineNumberMetrics.height)
-                            .offset(y = totalLineSpacing * line),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Text(
-                            text = " ${line + 1}",
-                            color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                            style = editorStyle
-                        )
-                    }
-                }
-            }
+            if (showLineNumbers) LineNumbers(lineCount, currentLine, lineNumberMetrics.height, totalLineSpacing, editorStyle)
 
             val customTextSelectionColors = TextSelectionColors(
                 handleColor = MaterialTheme.colorScheme.primary,
@@ -550,6 +535,29 @@ fun TextFieldWithLineCount(
         )
     }
 }
+// The number of each line beside the text, the caret's line in its own colour. A function of its
+// own, so that a key that changes neither the count of lines nor the caret's line composes none of
+// them again: they were composed again for every line of the note at each key
+@Composable
+private fun LineNumbers(lineCount: Int, currentLine: Int, height: Dp, spacing: Dp, style: TextStyle) {
+    repeat(lineCount) { line ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .offset(y = spacing * line),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = " ${line + 1}",
+                color = if (line == currentLine) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
+                style = style
+            )
+        }
+    }
+}
+
 // The line files dragged over the editor would land at, while they are over it
 class EditorFileDrop {
     var at by mutableStateOf<EditorDropLine?>(null)

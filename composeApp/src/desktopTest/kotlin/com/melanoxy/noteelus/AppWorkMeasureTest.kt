@@ -68,6 +68,8 @@ class AppWorkMeasureTest {
     private val compositionsByFile = ConcurrentHashMap<String, AtomicInteger>()
     private val parses = AtomicInteger()
     private val parsesOnTheMainThread = AtomicInteger()
+    // The readings of the whole note, apart from those of one of its blocks
+    private val noteParses = AtomicInteger()
     private val measured = AtomicInteger()
     private val measuredKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
     // Who read the whole note, for the report: the first function of the app above the parser
@@ -124,6 +126,7 @@ class AppWorkMeasureTest {
         Composer.setTracer(tracer)
         noteeParseProbe = { length ->
             parses.incrementAndGet()
+            if (length >= NOTE_LENGTH_AT_LEAST) noteParses.incrementAndGet()
             val isMain = SwingUtilities.isEventDispatchThread()
             if (isMain) parsesOnTheMainThread.incrementAndGet()
             if (isCountingByName) recordParseCaller(isMain, length)
@@ -154,7 +157,7 @@ class AppWorkMeasureTest {
 
     // What one step cost
     data class Work(
-        val parses: Int, val parsesOnTheMainThread: Int, val composables: Int, val blocksComposed: Int, val framesComposed: Int,
+        val parses: Int, val noteParses: Int, val parsesOnTheMainThread: Int, val composables: Int, val blocksComposed: Int, val framesComposed: Int,
         val blocksMeasured: Int, val distinctBlocksMeasured: Int, val blocksDrawn: Int, val mainThreadMillis: Long, val mainThreadEvents: Int, val millis: Long,
     )
 
@@ -164,7 +167,7 @@ class AppWorkMeasureTest {
     private fun reset() {
         compositions.clear()
         composedTotal.set(0)
-        parses.set(0); parsesOnTheMainThread.set(0); measured.set(0); drawn.set(0)
+        parses.set(0); noteParses.set(0); parsesOnTheMainThread.set(0); measured.set(0); drawn.set(0)
         measuredKeys.clear(); parseCallers.clear(); compositionsByFile.clear()
         mainThreadNanos.set(0); mainThreadEvents.set(0)
     }
@@ -217,7 +220,7 @@ class AppWorkMeasureTest {
         sampler.interrupt()
         sampler.join()
         return Work(
-            parses = parses.get(), parsesOnTheMainThread = parsesOnTheMainThread.get(), composables = composedCount(),
+            parses = parses.get(), noteParses = noteParses.get(), parsesOnTheMainThread = parsesOnTheMainThread.get(), composables = composedCount(),
             blocksComposed = composedCount(BLOCK), framesComposed = composedCount(FRAME), blocksMeasured = measured.get(), distinctBlocksMeasured = measuredKeys.size, blocksDrawn = drawn.get(),
             mainThreadMillis = mainThreadNanos.get() / 1_000_000, mainThreadEvents = mainThreadEvents.get(), millis = millis,
         )
@@ -281,6 +284,8 @@ class AppWorkMeasureTest {
                     compositionsByFile.entries.sortedByDescending { it.value.get() }.take(12).map { "${it.value.get()} ${it.key}" } +
                         compositions.entries.filter { it.key.startsWith("com.melanoxy") }.sortedByDescending { it.value.get() }.take(15)
                             .map { "${it.value.get()} ${it.key.substringAfterLast('.')}()" } +
+                        // And those of the libraries too, which the app's call
+                        compositions.entries.sortedByDescending { it.value.get() }.take(15).map { "all: ${it.value.get()} ${it.key}" } +
                         parseCallers.entries.sortedByDescending { it.value.get() }.map { "parse ${it.value.get()} ${it.key}" } +
                         samples.entries.filter { !it.key.startsWith(" ") }.sortedByDescending { it.value.get() }.map { "main thread, ${it.key}: ${it.value.get()} ms" } +
                         samples.entries.filter { it.key.startsWith("  in") }.sortedByDescending { it.value.get() }.take(20).map { "main thread ${it.key}: ${it.value.get()} ms" } +
@@ -463,8 +468,8 @@ class AppWorkMeasureTest {
 
         // The counts of the first run, and the median times of the others
         val lines = mutableListOf(
-            "| step | parses | on main | composables | blocks composed | blocks measured (distinct) | blocks drawn | main thread ms | median ms |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| step | parses | of the note | on main | composables | blocks composed | blocks measured (distinct) | blocks drawn | main thread ms | median ms |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         )
         table.forEach { (name, works) ->
             val w = works.first()
@@ -472,7 +477,7 @@ class AppWorkMeasureTest {
             val timed = works.drop(1).ifEmpty { works }
             val median = timed.map { it.millis }.sorted()[timed.size / 2]
             val mainMedian = timed.map { it.mainThreadMillis }.sorted()[timed.size / 2]
-            lines += "| $name | ${w.parses} | ${w.parsesOnTheMainThread} | ${w.composables} | ${w.blocksComposed} | ${w.blocksMeasured} (${w.distinctBlocksMeasured}) | ${w.blocksDrawn} | $mainMedian | $median |"
+            lines += "| $name | ${w.parses} | ${w.noteParses} | ${w.parsesOnTheMainThread} | ${w.composables} | ${w.blocksComposed} | ${w.blocksMeasured} (${w.distinctBlocksMeasured}) | ${w.blocksDrawn} | $mainMedian | $median |"
         }
         val top = tops.entries.joinToString("\n\n") { (name, names) -> "$name:\n" + names.joinToString("\n") }
         println(lines.joinToString("\n"))
@@ -491,6 +496,19 @@ class AppWorkMeasureTest {
         assertTrue(wheel.blocksComposed <= wheel.distinctBlocksMeasured + 10, "the wheel composes blocks again: $wheel")
         assertTrue(first("menu: open and close").blocksComposed <= 5, "a menu composes the blocks again: ${first("menu: open and close")}")
         assertTrue(first("editor: 40 keys").parsesOnTheMainThread == 0, "the editor reads the note on the main thread: ${first("editor: 40 keys")}")
+        // A key composes again the block it changed, not the blocks around it: until 12 November each
+        // key composed every block on the screen again, 327 for the 40 keys in the editor
+        assertTrue(first("editor: 40 keys").blocksComposed <= 2 * 40, "a key in the editor composes the blocks again: ${first("editor: 40 keys")}")
+        assertTrue(first("pane cell: 10 keys").blocksComposed <= 2 * 10, "a key in a cell composes the blocks again: ${first("pane cell: 10 keys")}")
+        // Nor the number of every line of the editor: 113,708 composables for the 40 keys with them,
+        // 29,242 without, on 12 November
+        assertTrue(first("editor: 40 keys").composables <= 50_000, "a key in the editor composes too much again: ${first("editor: 40 keys")}")
+        // One reading of the note per key, which the pane and the editor's hints share: until 12
+        // November each read it on its own
+        assertTrue(first("editor: 40 keys").noteParses <= 40, "the note is read more than once per key: ${first("editor: 40 keys")}")
+        assertTrue(first("pane cell: 10 keys").noteParses <= 10, "the note is read more than once per key: ${first("pane cell: 10 keys")}")
+        // A key in a cell read its table three times on the main thread until 12 November
+        assertTrue(first("pane cell: 10 keys").parsesOnTheMainThread == 0, "a cell reads its table on the main thread: ${first("pane cell: 10 keys")}")
     }
 
     private fun writePicture(file: File, colour: Int) {
@@ -509,6 +527,9 @@ class AppWorkMeasureTest {
         private const val FRAME = "com.melanoxy.noteelus.ui.screens.composition.PaneBlockFrame"
         // 24 on 12 November, where reading the pointer in every frame composed 128 of them
         private const val FRAMES_UNDER_THE_POINTER = 40
+        // A reading this long is one of the whole note, of about 10,000 characters: its longest
+        // block, a table, has fewer than 300
+        private const val NOTE_LENGTH_AT_LEAST = 2_000
 
         // A week of notes, as the owner writes them: about 300 lines that hold every kind of block
         fun richNote(): String {

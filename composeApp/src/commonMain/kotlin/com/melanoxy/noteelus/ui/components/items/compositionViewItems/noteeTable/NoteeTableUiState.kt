@@ -47,8 +47,9 @@ data class NoteeTableUiState(
     val toolbar: NoteeCellToolbar? = null,
 )
 
-// What the toolbar's buttons and Cmd+B, Cmd+I and Cmd+U do in a cell of a table (lot 6k)
-class NoteeCellToolbar(
+// What the toolbar's buttons and Cmd+B, Cmd+I and Cmd+U do in a cell of a table (lot 6k). Equal
+// when its functions are, as a table built again that the pane keeps
+data class NoteeCellToolbar(
     val bufferId: Long,
     // Writes the formatted text into the cell at row and column, if the cell still holds expected in
     // the note, as one step of Annuler
