@@ -86,12 +86,11 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **Files dropped on a picture or a gallery join it** (rows D and G together), on the side of the half under the pointer, the accent line showing where; what is no picture goes under it.
   - **The small sweep:** six title sizes, complete French strings, a list's bullet on the first line, no legend without names; on Android the language change keeps Réglages, landscape with the keyboard, the explorer's search, no desktop rows on a phone.
 
+- **Typing speed, merged on 12 November.** A key composes again only the block that changed (40 editor keys: 327 blocks to 48; 10 cell keys: 61 to 10), the note is parsed once per key, a cell reads no table on the main thread, the editor's line numbers are skipped; the same pictures to the byte. Pane items are kept across builds and their functions re-pointed (`PaneItemsKept`, `PaneCalls.kt`); reviewed with 19 mutations, 2,466 tests. Left: the editor's own text paint and relayout on a long note (inside BasicTextField), about 700 composables for the changed block's menu per key. Installers rebuilt the same morning (`dist/`), the Mac one signed locally; the new APK is on the Pixel.
+
 ## In progress
 
-Launched on 12 November at 05:45 (weekly usage 84 %; nothing more is launched above about 90 % until the owner resets it):
-
-- **The rest of row « P »** (one Opus agent in its own worktree): at each key only the block that changed is composed again, one parse per key shared by the pane and the editor's hints, no table parse on the main thread; the same look. To be checked by a second agent, then merged.
-- **Installers** from the merged `main` (`tools/release.sh all`, no agent): `dist/Noteelus-1.0.0-mac.pkg`, `-windows.exe`, `-android.apk`.
+Nothing is building. Weekly usage was 90 % on 12 November at 09:40: nothing more is launched until the owner resets it. Next, in this order: the Pixel's findings (see « Small findings »), Drive part 2 (row « 7 »), unlocking with the system (row « L (more) »), the phone install guide (row « 7b »).
 
 ## To do next
 
