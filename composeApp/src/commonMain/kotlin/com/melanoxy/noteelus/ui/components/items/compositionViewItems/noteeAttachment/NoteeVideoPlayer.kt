@@ -179,7 +179,7 @@ internal fun NoteeVideoPlayer(
                     if (length != null) {
                         Text(
                             modifier = Modifier.padding(horizontal = MediumPadding),
-                            text = "${noteeTimeOf(own?.positionMillis ?: 0)} / ${noteeTimeOf(length)}",
+                            text = "${noteeTimeOf(if (own?.hasEnded == true) 0 else own?.positionMillis ?: 0)} / ${noteeTimeOf(length)}",
                             color = colors.textMuted,
                             maxLines = 1,
                             softWrap = false,

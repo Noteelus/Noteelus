@@ -48,13 +48,14 @@ import noteelus.composeapp.generated.resources.drive_sync_now
 import noteelus.composeapp.generated.resources.drive_title
 import noteelus.composeapp.generated.resources.drive_untitled
 import org.jetbrains.compose.resources.stringResource
+import com.melanoxy.noteelus.ui.components.fileTree.explorerDateLabel
 import kotlin.time.Instant
 
-// Formats an instant as local "yyyy-MM-dd HH:mm", matching the Corbeille date format.
+// Formats an instant in the language's own way, as the explorer's dates are: « 12 nov. 08:36 »
+// or « Nov 12, 08:36 », not an ISO date. Also what the Corbeille shows.
 internal fun formatDriveDateTime(instant: Instant): String {
     return try {
-        val local = (instant + localOffsetAt(instant)).toString()
-        if (local.length >= 16) "${local.substring(0, 10)} ${local.substring(11, 16)}" else local
+        explorerDateLabel(instant)
     } catch (_: Throwable) {
         instant.toString()
     }

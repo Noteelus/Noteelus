@@ -610,8 +610,9 @@ fun SettingsScreen(
                         // Réglages meanwhile must not leave half a tree
                         val createDemoNotes = {
                             coroutineScope.launch {
-                                val message = withContext(NonCancellable) { createDemoNotes(noteRepository, fileStorageManager) }
-                                noteeManager?.triggerNoteeSnackBar(NativeText.StringText(message))
+                                val (message, isGood) = withContext(NonCancellable) { createDemoNotes(noteRepository, fileStorageManager) }
+                                if (isGood) noteeManager?.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
+                                else noteeManager?.triggerNoteeSnackBar(NativeText.StringText(message))
                             }
                             Unit
                         }
@@ -749,12 +750,7 @@ private fun TrashedNoteRow(
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
 ) {
-    val dateStr = try {
-        val local = (note.deletedAt + localOffsetAt(note.deletedAt)).toString()
-        if (local.length >= 16) "${local.substring(0, 10)} ${local.substring(11, 16)}" else local
-    } catch (_: Throwable) {
-        note.deletedAt.toString()
-    }
+    val dateStr = formatDriveDateTime(note.deletedAt)
     Column(
         Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
@@ -774,19 +770,19 @@ private fun TrashedNoteRow(
 }
 
 // Makes the demo notes and opens « Bienvenue », or says why it added nothing: what the snackbar says
-private suspend fun createDemoNotes(noteRepository: NoteRepository, storage: FileStorageManager): String = try {
+private suspend fun createDemoNotes(noteRepository: NoteRepository, storage: FileStorageManager): Pair<String, Boolean> = try {
     when (val outcome = DemoContent.create(noteRepository, storage)) {
         is DemoContent.Outcome.Created -> {
             noteRepository.noteEditorSession.openNote(outcome.welcomeNoteId)
-            getString(Res.string.snackbar_demo_notes_created, outcome.notes)
+            getString(Res.string.snackbar_demo_notes_created, outcome.notes) to true
         }
         is DemoContent.Outcome.AlreadyThere ->
-            getString(if (outcome.inTrash) Res.string.snackbar_demo_notes_in_trash else Res.string.snackbar_demo_notes_already_there)
+            getString(if (outcome.inTrash) Res.string.snackbar_demo_notes_in_trash else Res.string.snackbar_demo_notes_already_there) to false
     }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    getString(Res.string.snackbar_demo_notes_failed)
+    getString(Res.string.snackbar_demo_notes_failed) to false
 }
 
 private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {

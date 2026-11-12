@@ -1,5 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -333,6 +341,8 @@ fun NoteeTable(
     // open (false for a column), and the grid's lines, which place them
     val lines = remember { GridLines() }
     val scroll = rememberScrollState()
+    // Read as a flag, so that a table that fits never pays for the cue
+    val isWiderThanThePane by remember { derivedStateOf { scroll.maxValue > 0 } }
     var pointerCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var activeGrip by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
     val isTouch = LocalPaneBlocks.current?.isTouch == true
@@ -447,6 +457,7 @@ fun NoteeTable(
                     }
                 }
                 .focusTarget()
+                .then(if (isWiderThanThePane) Modifier.fadedAtTheCutEdges(scroll) else Modifier)
                 .horizontalScroll(scroll)
         ) {
             NoteeTableCells(
@@ -775,3 +786,29 @@ private fun GridLines.cellAt(point: Offset): Pair<Int, Int>? {
     if (row < 0 || row >= rows.size - 1 || column < 0 || column >= columns.size - 1) return null
     return row - 1 to column
 }
+
+
+// A soft fade where the table is cut while more of it is hidden, on each side, to say that it
+// scrolls sideways. The content itself fades, so it is right on any background. Read in the draw
+// phase only: a scroll redraws it and recomposes nothing
+internal fun Modifier.fadedAtTheCutEdges(scroll: ScrollState, length: Dp = 28.dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = length.toPx().coerceAtMost(size.width / 3f)
+            if (scroll.value > 0) {
+                drawRect(
+                    brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                    size = Size(fade, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (scroll.value < scroll.maxValue) {
+                drawRect(
+                    brush = Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                    topLeft = Offset(size.width - fade, 0f),
+                    size = Size(fade, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }

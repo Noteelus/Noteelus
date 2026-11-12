@@ -84,4 +84,9 @@ data class NoteePlayback(
     val durationMillis: Long,
     // The pictures of the video loaded, null for a sound
     val video: Video? = null,
-)
+) {
+    // Played to its end: it shows its length, and the next tap plays it again from the start
+    val hasEnded: Boolean get() = !isPlaying && durationMillis > 0 && positionMillis >= durationMillis - ENDED_MARGIN_MILLIS
+}
+
+private const val ENDED_MARGIN_MILLIS = 50L

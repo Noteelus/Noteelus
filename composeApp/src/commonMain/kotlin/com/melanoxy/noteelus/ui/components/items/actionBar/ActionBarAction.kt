@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
 sealed class ActionBarAction {
     object OnToggleDrawerButtonClicked : ActionBarAction()
+    // A note was chosen in the drawer: it closes over the note instead of staying on top of it
+    object CloseDrawer : ActionBarAction()
     object OnToggleSwitchViewButtonClicked : ActionBarAction()
     object OpenNoteeSettings : ActionBarAction()
     object CreateNewNote : ActionBarAction()

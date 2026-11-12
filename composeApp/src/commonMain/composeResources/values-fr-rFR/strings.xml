@@ -67,9 +67,9 @@
     <string name="dialog_box_title_edit_explorer_element_name">Renommer l'élément</string>
     <string name="dialog_box_hint_rename_explorer_element">Nouveau nom</string>
     <string name="dialog_box_title_add_files">Joindre des fichiers</string>
-    <string name="dialog_box_text_file_supported">Formats supportés : image, audio, format brut</string>
+    <string name="dialog_box_text_file_supported">Formats acceptés : images, sons, vidéos, tout autre fichier</string>
     <string name="dialog_box_confirm_add_new_files">Ajouter de nouveaux fichiers</string>
-    <string name="dialog_box_confirm_add_old_files">Utiliser anciens fichiers</string>
+    <string name="dialog_box_confirm_add_old_files">Utiliser d'anciens fichiers</string>
     <string name="dialog_box_hint_legend">Ajouter une description</string>
     <string name="dialog_box_confirm_delete">Supprimer</string>
     <string name="dialog_box_title_delete_folder">Supprimer ce dossier ?</string>
@@ -610,4 +610,6 @@
     <string name="app_name" translatable="false">Noteelus</string>
     <string name="dialog_box_confirm_button" translatable="false">Ok</string>
     <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
+    <string name="action_bar_drawer">Ouvrir la liste des notes</string>
+    <string name="action_bar_switch_view">Passer de l'éditeur à la note</string>
 </resources>

@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.BigTextSize
 import com.melanoxy.noteelus.ui.theme.CompactPaneWidth
@@ -50,6 +52,9 @@ fun NoteeVariable(
     // What is typed while the field has the focus. The field shows it rather than the value read
     // from the note, which comes back from a parse that can be behind, so no keystroke is lost
     var typed by remember { mutableStateOf<String?>(null) }
+    // A phone's pane gives a yes/no field the air of a text field, so that two of them in a row
+    // stand as far apart as any two fields
+    val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val isCompact = maxWidth < CompactPaneWidth
@@ -72,6 +77,7 @@ fun NoteeVariable(
                     typed = typed,
                     onTypedChange = { typed = it },
                     isCompact = true,
+                    isTouch = isTouch,
                 )
             } else {
                 Row(
@@ -92,6 +98,8 @@ fun NoteeVariable(
                         typed = typed,
                         onTypedChange = { typed = it },
                         isCompact = false,
+                        isTouch = isTouch,
+                        rowModifier = Modifier.weight(1f),
                     )
 
                 }
@@ -122,33 +130,25 @@ private fun NoteeVariableInput(
     typed: String?,
     onTypedChange: (String?) -> Unit,
     isCompact: Boolean,
+    isTouch: Boolean,
+    // Where the row gives the input its width: the rest of the row beside the name, or all of it
+    rowModifier: Modifier = Modifier.fillMaxWidth(),
 ) {
     when (uiState.inputType) {
         "bool" -> {
-            if (isCompact) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    NoteeInlineText(
-                        text = uiState.label,
-                        style = NoteeStyle().copy(
-                            fontWeight = FontWeight.Normal,
-                            fontStyle = FontStyle.Italic,
-                        ),
-                        modifier = Modifier.weight(1f, fill = false).padding(start = BigPadding, end = BigPadding)
-                    )
-
-                    NoteeVariableSwitch(uiState = uiState)
-                }
-            } else {
+            // On a phone, the same air round it as a text field has, so the gaps between fields are
+            // even. The description wraps and the Oui | Non control keeps its width, so it is never cut
+            Row(
+                modifier = if (isTouch) rowModifier.padding(vertical = BigPadding) else rowModifier,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 NoteeInlineText(
                     text = uiState.label,
                     style = NoteeStyle().copy(
                         fontWeight = FontWeight.Normal,
                         fontStyle = FontStyle.Italic,
                     ),
-                    modifier = Modifier.padding(start = BigPadding, end = BigPadding)
+                    modifier = Modifier.weight(1f, fill = false).padding(start = BigPadding, end = BigPadding)
                 )
 
                 NoteeVariableSwitch(uiState = uiState)
