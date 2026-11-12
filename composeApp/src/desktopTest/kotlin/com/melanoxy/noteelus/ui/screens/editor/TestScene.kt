@@ -282,6 +282,30 @@ class TestScene(
         send(PointerEventType.Release, points.last(), isDown = false)
     }
 
+    // A finger in parts, for what shows while it is still down: down at one point, held for a long
+    // press, moved, and lifted when the test says
+    fun touchDown(at: Offset, isLongPress: Boolean = true) {
+        sendTouch(PointerEventType.Press, at, isDown = true)
+        if (isLongPress) {
+            Thread.sleep(LONG_PRESS_MILLIS)
+            renderFrame()
+        }
+    }
+
+    fun touchMove(from: Offset, to: Offset, steps: Int = 10) {
+        for (step in 1..steps) sendTouch(PointerEventType.Move, from + (to - from) * (step.toFloat() / steps), isDown = true)
+    }
+
+    fun touchUp(at: Offset) = sendTouch(PointerEventType.Release, at, isDown = false)
+
+    private fun sendTouch(type: PointerEventType, at: Offset, isDown: Boolean) = SwingUtilities.invokeAndWait {
+        scene.sendPointerEvent(
+            type, at, type = PointerType.Touch,
+            buttons = PointerButtons(isPrimaryPressed = isDown), button = PointerButton.Primary,
+        )
+        if (!isFrozen) scene.render(clockMillis * 1_000_000)
+    }
+
     // Scrolls down by so many pixels what holds the first element that matches, as a screen reader
     // asks it to. It goes there as an animation does: the clock has to move for it to get there.
     // The mouse wheel goes by the time of the events, which the clock of the frames does not keep

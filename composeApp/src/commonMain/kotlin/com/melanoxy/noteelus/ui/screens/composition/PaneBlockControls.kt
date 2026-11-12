@@ -167,6 +167,8 @@ internal class PaneBlocks(val isTouch: Boolean) {
     fun startDrag(key: String, groupId: String, group: List<String>, index: Int, pointer: Offset, piece: PanePiece?) {
         val row = piece?.let { rows[key]?.rows?.getOrNull(it.index) }
         val left = (bounds[key]?.left ?: 0f) + (row?.left ?: 0f)
+        // From now on what is lit is what moves; the handle it started on is left behind
+        lit = null
         drag = PaneDrag(key, groupId, group, index, piece, takesEsc = true).also {
             it.pointerY = pointer.y
             it.pointerX = pointer.x
