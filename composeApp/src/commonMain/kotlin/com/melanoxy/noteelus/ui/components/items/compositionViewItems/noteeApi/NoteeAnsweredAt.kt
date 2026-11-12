@@ -23,7 +23,8 @@ internal sealed interface NoteeAgo {
     data object JustNow : NoteeAgo
     data class Minutes(val count: Long) : NoteeAgo
     data class Hours(val count: Long) : NoteeAgo
-    data class Date(val at: Instant) : NoteeAgo
+    // With the time it was read at, which says whether the year is written
+    data class Date(val at: Instant, val now: Instant) : NoteeAgo
 }
 
 internal fun noteeAgoOf(atMillis: Long, nowMillis: Long): NoteeAgo {
@@ -33,7 +34,7 @@ internal fun noteeAgoOf(atMillis: Long, nowMillis: Long): NoteeAgo {
         since < MINUTE_MILLIS -> NoteeAgo.JustNow
         since < HOUR_MILLIS -> NoteeAgo.Minutes(since / MINUTE_MILLIS)
         since < DAY_MILLIS -> NoteeAgo.Hours(since / HOUR_MILLIS)
-        else -> NoteeAgo.Date(Instant.fromEpochMilliseconds(atMillis))
+        else -> NoteeAgo.Date(Instant.fromEpochMilliseconds(atMillis), Instant.fromEpochMilliseconds(nowMillis))
     }
 }
 
@@ -42,7 +43,7 @@ internal fun noteeAgoText(ago: NoteeAgo): String = when (ago) {
     NoteeAgo.JustNow -> stringResource(Res.string.time_just_now)
     is NoteeAgo.Minutes -> stringResource(Res.string.time_minutes_ago, ago.count)
     is NoteeAgo.Hours -> stringResource(Res.string.time_hours_ago, ago.count)
-    is NoteeAgo.Date -> explorerDateLabel(ago.at)
+    is NoteeAgo.Date -> explorerDateLabel(ago.at, ago.now)
 }
 
 // The text of atMillis, read again each half minute so that it ages while it shows. Only the text

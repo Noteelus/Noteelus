@@ -234,6 +234,25 @@ class PaneEmptyLinesTest {
         }
     }
 
+    // Under an open section the caret goes to its last text; under a closed one, whose texts are
+    // not shown, to the text above the section
+    @Test
+    fun backspaceOnAnEmptyLineUnderASectionGoesToTheTextShownAboveIt() = runBlocking {
+        for ((opener, expected) in listOf(":::details[S]{open}" to "dedans", ":::details[S]" to "Avant")) {
+            val withSection = "Avant\n\n$opener\ndedans\n:::\n\n\nBas"
+            openNote(withSection)
+            drawn("Bas")
+            app.waitUntil("one empty line shows under the section") { app.renderedItems.count { it.isAnEmptyLine } == 1 }
+            settled()
+            scene.clickAt(200f, boundsOf("Bas").top - gap - (line - gap) / 2f)
+            app.waitUntil("the empty line has the caret, the focus shows '$field'") { scene.renderFrame(); field == "" }
+            settled()
+            scene.pressKey(Key.Backspace)
+            app.waitForEditorText("Avant\n\n$opener\ndedans\n:::\n\nBas")
+            app.waitUntil("« $expected » has the caret, the focus shows '$field'") { scene.renderFrame(); field == expected }
+        }
+    }
+
     @Test
     fun enterAtTheEndOfAParagraphWritesOneLineEnd() = runBlocking {
         openNote(note)

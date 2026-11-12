@@ -489,9 +489,9 @@ private fun Modifier.besideThePictures(controls: NoteePictureControls) = layout 
         !controls.isTouch && frameWidth - right >= placeable.width -> right to besideY
         !controls.isTouch && left >= placeable.width -> left - placeable.width to besideY
         else -> {
-            // Clear of the grip at the bottom right corner
+            // Clear of the desktop's grip at the bottom right corner; a phone keeps it centred
             val centre = box?.center?.x ?: (frameWidth / 2f)
-            val clearOfTheGrip = right - GripReserve.toPx() - placeable.width + margin
+            val clearOfTheGrip = if (controls.isTouch) Float.MAX_VALUE else right - GripReserve.toPx() - placeable.width + margin
             val inside = (centre - placeable.width / 2f).coerceAtMost(clearOfTheGrip).coerceAtMost((frameWidth - placeable.width).toFloat()).coerceAtLeast(0f)
             inside to bottom - placeable.height + margin - MediumPadding.toPx()
         }

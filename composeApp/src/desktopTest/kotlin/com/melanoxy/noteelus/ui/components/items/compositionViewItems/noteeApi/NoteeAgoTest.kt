@@ -43,7 +43,7 @@ class NoteeAgoTest {
         assertEquals(NoteeAgo.Minutes(3), noteeAgoOf(now - 3 * 60_000 - 5_000, now))
         assertEquals(NoteeAgo.Hours(23), noteeAgoOf(now - 23 * 3_600_000 - 59 * 60_000, now))
         val dayBefore = now - 24 * 3_600_000
-        assertEquals(NoteeAgo.Date(Instant.fromEpochMilliseconds(dayBefore)), noteeAgoOf(dayBefore, now))
+        assertEquals(NoteeAgo.Date(Instant.fromEpochMilliseconds(dayBefore), Instant.fromEpochMilliseconds(now)), noteeAgoOf(dayBefore, now))
     }
 
     @Test
