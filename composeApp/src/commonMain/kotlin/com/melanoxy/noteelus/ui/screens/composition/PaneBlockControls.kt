@@ -154,6 +154,10 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // A block whose controls reach over the next one, as a picture's pill of sizes under it
     var raised by mutableStateOf<String?>(null)
 
+    // The blocks of each section, by the section's key, as their frames last read them: files
+    // dragged over a section land between its blocks
+    val sections = HashMap<String, List<String>>()
+
     // Set by a press on the selected block, so that a press anywhere else unselects it
     var isPressOnTheSelected = false
 
@@ -317,8 +321,10 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // onto a mosaic. Started once, then only its pointer moves, so that the blocks are not composed
     // again at each move
     fun dragFilesTo(group: List<String>, pointer: Offset) {
-        val current = drag?.takeIf { it.key == FILES_DRAG_KEY && it.group == group }
-            ?: PaneDrag(FILES_DRAG_KEY, groupId = "", group = group, index = -1).also { drag = it }
+        // Over the blocks of a section, the innermost one: its own blocks, its landing line at its indent
+        val (groupId, blocksThere) = sectionUnder(pointer.y) ?: ("" to group)
+        val current = drag?.takeIf { it.key == FILES_DRAG_KEY && it.groupId == groupId && it.group == blocksThere }
+            ?: PaneDrag(FILES_DRAG_KEY, groupId = groupId, group = blocksThere, index = -1).also { drag = it }
         current.pointerY = pointer.y
         val list = listCoordinates?.takeIf { it.isAttached }
         val onto = list?.let { coordinates -> galleries.values.firstOrNull { it.place() != null && it.contains(coordinates, pointer) } }
@@ -332,6 +338,27 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // The picture or the gallery the files dragged over the pane would join
     private var filesTarget: PaneGalleryTarget? = null
 
+    // The innermost open section whose blocks are at y, from half a gap above its first block to the
+    // bottom of its last: under that the gap is the section's own, in the list that holds it
+    private fun sectionUnder(y: Float): Pair<String, List<String>>? {
+        var found: Pair<String, List<String>>? = null
+        var height = Float.MAX_VALUE
+        for ((id, keys) in sections) {
+            val laid = keys.mapNotNull { bounds[it] }
+            if (laid.isEmpty()) continue
+            val top = laid.minOf { it.top } - blockSpacingPx / 2
+            val bottom = laid.maxOf { it.bottom }
+            if (y in top..bottom && bottom - top < height) {
+                found = id to keys
+                height = bottom - top
+            }
+        }
+        return found
+    }
+
+    // The gap between two blocks, in the list's pixels, as the frames last measured it
+    var blockSpacingPx = 0f
+
     // Where the files would land: above a block, under the last one for no block, or into the
     // pictures shown; and the drag ends. Null when no files drag is on
     fun dropFiles(): FilesLanding? {
@@ -342,7 +369,9 @@ internal class PaneBlocks(val isTouch: Boolean) {
         val pictures = onto?.place()
         if (pictures != null && at != null) return FilesLanding(beforeKey = null, pictures = pictures, at = at)
         val gap = landingOf(current)
-        return FilesLanding(gap?.let { current.group.getOrNull(it) })
+        // Under the last block of a section: after it, inside the section
+        val after = current.group.lastOrNull()?.takeIf { gap == current.group.size && current.groupId.isNotEmpty() }
+        return FilesLanding(gap?.let { current.group.getOrNull(it) }, afterKey = after)
     }
 
     fun endFilesDrag() {
@@ -388,7 +417,7 @@ private const val FILES_DRAG_KEY = "\u0000files"
 
 // Where files dropped on the pane land: above the block with this key, under the last for null, or
 // into these pictures at the rank at
-internal class FilesLanding(val beforeKey: String?, val pictures: NoteeGalleryPlace? = null, val at: Int = 0)
+internal class FilesLanding(val beforeKey: String?, val pictures: NoteeGalleryPlace? = null, val at: Int = 0, val afterKey: String? = null)
 
 // Pictures of the pane something can be dropped on: where its tiles are in the pane's list, and what
 // a drop at a rank writes. A mosaic of several takes a picture alone dragged onto it; files dropped
@@ -600,6 +629,8 @@ internal fun PaneBlockFrame(
     val hasRows = isMovable && span.first == span.last
 
     val dragger = remember(blocks, key) { PaneBlockDragger(blocks, key) }
+    if (groupId.isNotEmpty() && isMovable) blocks.sections[groupId] = group
+    blocks.blockSpacingPx = with(LocalDensity.current) { BlockSpacing.toPx() }
     dragger.pinnable = LocalPinnableContainer.current
     dragger.groupId = groupId
     dragger.group = group
