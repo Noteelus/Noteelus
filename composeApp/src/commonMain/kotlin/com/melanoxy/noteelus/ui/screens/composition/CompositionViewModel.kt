@@ -553,6 +553,8 @@ class CompositionViewModel(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
+        onPaneGone = { attachments.stop() },
+        onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
@@ -726,7 +728,7 @@ class CompositionViewModel(
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
-            insertedToFocus = InsertedToFocus(written.text, at)
+            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind == PaneInsertKind.Title)
         }
     }
 
@@ -741,7 +743,7 @@ class CompositionViewModel(
 
     // The block the + of a phone just wrote: where it starts in the note as written, until the pane
     // builds that note and gives the block's text the caret
-    private class InsertedToFocus(val text: String, val at: Int)
+    private class InsertedToFocus(val text: String, val at: Int, val selectsWord: Boolean = false)
 
     @Volatile
     private var insertedToFocus: InsertedToFocus? = null
@@ -939,8 +941,9 @@ class CompositionViewModel(
                 }
                 val source = PaneItemSource(block.start, block.end, group)
                 starts?.put(key, source)
-                if (!isTooNew) focusInsertedAt(text, block.start)?.let { textKeyOf(block, key) }?.let { textKey ->
-                    pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE))
+                if (!isTooNew) focusInsertedAt(text, block.start)?.let { inserted -> textKeyOf(block, key)?.let { it to inserted } }?.let { (textKey, inserted) ->
+                    // The word a title is written with is selected, as the editor selects it
+                    pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE, selectsAll = inserted.selectsWord))
                 }
 
                 // A paragraph with lines of embeds gives the text around them and the attachments

@@ -115,6 +115,21 @@ class NoteeMosaicLayoutTest {
         }
     }
 
+    // A portrait as the large picture of a phone's mosaic keeps a tile taller than wide-ish, not a band
+    @Test
+    fun aPortraitLeadKeepsATallerTileOnAPhone() {
+        val phone = 368f
+        for (n in listOf(3, 5, 7)) {
+            val mosaic = noteeMosaicOf(List(n) { if (it == 0) portrait else landscape }, phone, gap, narrow = true)
+            assertSound(mosaic, n, phone)
+            val lead = mosaic.tiles.first()
+            assertTrue(lead.width / lead.height < 1.6f, "the portrait lead is not a thin band for $n: $lead")
+        }
+        // A landscape lead keeps the cap it had
+        val landscapeLead = noteeMosaicOf(listOf(landscape, landscape, landscape), phone, gap, narrow = true).tiles.first()
+        assertEquals(phone * 0.5f, landscapeLead.height, 0.01f)
+    }
+
     // A panorama of ten to one and a strip of one to ten get tiles of sane proportions: they show
     // their middle, and no tile is a thin band
     @Test

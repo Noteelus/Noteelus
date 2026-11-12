@@ -666,6 +666,8 @@ fun BonsaiContent(
     // the ViewModel's value, which the last gesture has already set
     val selectionState = actionBarUiState.explorerSelectionStateFlow.collectAsState()
     val selection by selectionState
+    // A phone's drawer closes over the note chosen; a test draws a phone through LocalPaneIsTouch
+    val isTouch = com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch.current ?: !platformIsDesktop()
     val isPicking by actionBarUiState.explorerPickingStateFlow.collectAsState()
     val currentSelection = { actionBarUiState.explorerSelectionStateFlow.value }
     val setSelection = { keys: Set<String> -> onAction(ActionBarAction.SetExplorerSelection(keys)) }
@@ -802,7 +804,7 @@ fun BonsaiContent(
             selectNode(node, takesTheUserIn)
             if (takesTheUserIn) focusTheEditor?.invoke() else takeTheKeys()
             // On a phone the drawer closes over the note that was chosen
-            if (node.content is NoteElement && !platformIsDesktop()) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
+            if (node.content is NoteElement && isTouch) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
             if (node is BranchNode) {
                 tree.toggleExpansion(node)
             }
