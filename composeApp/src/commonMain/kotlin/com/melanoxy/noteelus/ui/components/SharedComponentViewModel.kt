@@ -183,7 +183,8 @@ import org.koin.core.component.inject
 private val IMPORTED_EXTENSIONS = listOf("md", "txt")
 
 // Components: TWO PANE - DRAWER - ACTION BAR - SPLIT LAYOUT
-class SharedComponentViewModel : ViewModel(), KoinComponent {
+// isDesktop chooses the first view: both side by side on desktop, one at a time on a phone
+class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewModel(), KoinComponent {
 
     // ---- DI ----
 
@@ -252,7 +253,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val twoPaneLayoutEventSharedFlow = _twoPaneLayoutEventMutableSharedFlow.asSharedFlow()
 
     // A phone starts on the rendered pane (1): the raw markup is the first thing a new user would see
-    private val indexTwoPaneViewMutableStateFlow = MutableStateFlow(firstPaneIndex(platformIsDesktop()))
+    private val indexTwoPaneViewMutableStateFlow = MutableStateFlow(firstPaneIndex(isDesktop))
     private val indexTwoPaneViewStateFlow = indexTwoPaneViewMutableStateFlow.asStateFlow()
 
     private val drawerStateMutableStateFlow = MutableStateFlow(DrawerState(DrawerValue.Closed))

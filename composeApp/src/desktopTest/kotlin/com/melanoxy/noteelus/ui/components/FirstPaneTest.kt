@@ -21,6 +21,15 @@ class FirstPaneTest {
     }
 
     @Test
+    fun aPhonesViewModelOpensOnThePaneAndItsSwitchGoesToTheEditor() {
+        val phone = SharedComponentViewModel(isDesktop = false)
+        val index = phone.twoPaneLayoutUiState.paneIndexStateFlow
+        assertEquals(1, index.value)
+        phone.onActionClick(ActionBarAction.OnToggleSwitchViewButtonClicked)
+        assertEquals(0, index.value)
+    }
+
+    @Test
     fun theViewTheUserChoseIsKeptAndTheSwitchStillGoesToTheEditor() {
         val viewModel = app.sharedComponentViewModel
         val index = viewModel.twoPaneLayoutUiState.paneIndexStateFlow
