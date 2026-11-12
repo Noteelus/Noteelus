@@ -37,6 +37,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -413,6 +414,27 @@ class LinkFieldTest {
         }
         app.settle()
         assertEquals("see the site", app.editorText)
+    }
+
+    // The link field left open on a text of the pane while the editor moves that text: the pane
+    // keeps the text, and the link is written where the text is now
+    @Test
+    fun inThePaneALinkFieldLeftOpenWhileTheEditorMovesItsTextWritesWhereTheTextIsNow() = runBlocking {
+        openNote("Avant\n\nsee the site")
+        focusThePaneText("see the site")
+        selectInThePane(8, 12)
+        pressWithCommand(Key.K)
+        waitForTheLinkField("")
+        val paragraph = app.renderedItems.filterIsInstance<CompositionItem.Text>().single { it.text.text == "see the site" }
+        app.type("Bien avant\n\nsee the site")
+        app.waitForEditorText("Bien avant\n\nsee the site")
+        app.waitUntil("the pane reads the note again") { app.renderedItems.any { it is CompositionItem.Text && it.text.text == "Bien avant" } }
+        scene.renderFrame()
+        assertSame(paragraph, app.renderedItems.filterIsInstance<CompositionItem.Text>().single { it.text.text == "see the site" })
+        typeOver("example.com")
+        scene.pressKey(Key.Enter)
+        app.waitForEditorText("Bien avant\n\nsee the [site](https://example.com)")
+        undo("Bien avant\n\nsee the site")
     }
 
     @Test
