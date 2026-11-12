@@ -100,6 +100,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.compose.currentKoinScope
+import com.melanoxy.noteelus.utils.platformIsDesktop
 
 
 @Composable
@@ -243,8 +244,15 @@ fun TextFieldWithLineCount(
     // The text the last scroll saw: typewriter mode centres the line only when the text changes,
     // so a click or an arrow key moves the caret without moving the page
     var textAtLastScroll by remember { mutableStateOf(textFieldValue.text) }
+    // On the desktop, a field that starts scrolled was put back where the user left it, after the
+    // lock or the pane shown alone: it stays there, though the caret is out of sight, until the
+    // caret moves or the text changes. Its layouts while the split slides in move nothing. A phone
+    // keeps bringing the caret back in sight, as it always did
+    val startsScrolled = remember { platformIsDesktop() && scrollState.value > 0 }
+    val startedWith = remember { textFieldValue.text to textFieldValue.selection }
     LaunchedEffect(textFieldValue.selection, textLayoutResultState.value) {
         textLayoutResultState.value?.let { textLayoutResult ->
+            if (startsScrolled && startedWith == (textFieldValue.text to textFieldValue.selection)) return@let
             val cursorPosition = textFieldValue.selection.start
             val cursorLine = textLayoutResult.getLineForOffset(cursorPosition)
 
