@@ -208,10 +208,14 @@ kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
 // The desktop app carries the Android .apk, to hand to a phone (Réglages > Installer sur mon
 // téléphone). It is taken from the release build of androidApp, which this task does not run: when
 // the .apk is not built, nothing is copied and the guide says so. tools/release.sh builds the .apk
-// before any desktop installer
+// before any desktop installer. Kept under a name that is not an archive's: ProGuard opens a nested
+// .apk as an archive and writes it again, without its signature, and a phone refuses that one
+val phoneApkName = "Noteelus.apk.bin"
 val phoneApkResource = tasks.register<Sync>("phoneApkResource") {
+    // The name is an input: a copy made under another name is not left in place
+    inputs.property("name", phoneApkName)
     from(rootProject.layout.projectDirectory.file("androidApp/build/outputs/apk/release/androidApp-release.apk")) {
-        rename { "Noteelus.apk" }
+        rename { phoneApkName }
         into("install")
     }
     into(layout.buildDirectory.dir("generated/phoneApk"))
