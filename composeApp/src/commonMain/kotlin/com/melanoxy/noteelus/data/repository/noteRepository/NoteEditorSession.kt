@@ -61,6 +61,12 @@ interface NoteePaneFocus {
     // Writes the block a toolbar function writes on an empty line, after the block that text is in
     fun insertAfter(function: (TextAndSelection) -> TextAndSelection)
 
+    // Writes a block of files at the line of that text the caret is on, as a block of its own under
+    // it: after the block when the caret is on its last line. asBlock writes the files at an offset
+    // of the note, onAnEmptyLine where insertAfter would write them
+    fun insertAtCaretLine(asBlock: (TextAndSelection, Int) -> TextAndSelection, onAnEmptyLine: (TextAndSelection) -> TextAndSelection) =
+        insertAfter(onAnEmptyLine)
+
     // Opens the link field on the selection of that text. A cell of a table has none yet
     fun link() {}
 }
