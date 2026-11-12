@@ -319,12 +319,18 @@ class PictureCropTest {
     fun aPictureLowInThePaneIsBroughtIntoViewWithItsBar() = runBlocking {
         val lines = (1..8).joinToString("\n\n") { "Ligne $it" }
         openNote("$lines\n\n![a](q.png)\n\nAprès")
-        app.settle()
-        scene.renderFrame()
+        app.waitUntil("the last line shows above the picture") { scene.renderFrame(); scene.texts.any { it.first == "Ligne 8" } }
         val below = scene.texts.first { it.first == "Ligne 8" }.second.bottom
-        val box = openCrop(Offset(300f, below + 40f))
-        val apply = checkNotNull(scene.boundsOf(text(APPLY)))
-        assertTrue(box.top >= 0f && apply.height > 0f && apply.top >= box.bottom && apply.bottom <= 600f, "the picture and Valider in the pane: $box, $apply")
+        openCrop(Offset(300f, below + 40f))
+        // The scroll that brings the picture in starts once its size is read, which a loaded
+        // machine may give after the clock's first jump: the clock goes on until it has run
+        app.waitUntil("the picture and Valider in the pane", timeoutMillis = 10_000) {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            val box = scene.boundsOf(described(FRAME))
+            val apply = scene.boundsOf(text(APPLY))
+            box != null && apply != null && box.top >= 0f && apply.height > 0f && apply.top >= box.bottom && apply.bottom <= 600f
+        }
     }
 
     // The frame is drawn on the picture as it is turned, since rot applies before crop
