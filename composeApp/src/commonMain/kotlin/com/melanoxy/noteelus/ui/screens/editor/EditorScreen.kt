@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.melanoxy.noteelus.ui.components.utils.keyboardLeavesNoRoom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -170,7 +174,11 @@ fun EditorScreen(
         // The buttons work on the note's selection and the user goes on typing after them: the
         // note keeps the focus, and a phone keeps its keyboard as it was
         if (!keyboardLeavesNoRoom()) ResponsiveToolbar(
-            modifier = Modifier.fillMaxWidth(),
+            // On a desktop the bar floats in the editor's card, rounded as the window's corners are: a
+            // square slab stuck out of them. A phone keeps it edge to edge over its bottom bar
+            modifier = if (platformIsDesktop()) {
+                Modifier.fillMaxWidth().padding(start = SmallPadding, end = SmallPadding, bottom = SmallPadding).clip(RoundedCornerShape(CornerShapeInSize))
+            } else Modifier.fillMaxWidth(),
             responsiveToolbarStyle = DefaultResponsiveToolbarStyle(),
             items = toolbarItemList,
             isFocusable = false,
