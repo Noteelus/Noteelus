@@ -244,6 +244,9 @@ compose.desktop {
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there
             modules(*runtimeModules.toTypedArray())
+            // Built on Windows, the app also reads the roots Windows trusts (data/services/SystemTrust.kt),
+            // as tools/installer/build-windows.sh adds it: the module only exists in a Windows JDK
+            if (System.getProperty("os.name").startsWith("Windows")) modules("jdk.crypto.mscapi")
             macOS {
                 bundleID = "com.melanoxy.noteelus"
                 // Made from branding/icon-macos.svg, the owner's hashtag
