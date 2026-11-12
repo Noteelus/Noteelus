@@ -83,6 +83,12 @@ fun DesktopActionBar(
         label = ""
     )
 
+    val actionBarIconSizeScale by animateDpAsState(
+        targetValue = if (isToggled) SmallIconSize * 1.2f else SmallIconSize,
+        animationSpec = spring(),
+        label = ""
+    )
+
     val actionBarExpansionSize by animateDpAsState(
         targetValue = if (isToggled) 300.dp else 0.dp, animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow
@@ -167,9 +173,7 @@ fun DesktopActionBar(
                 if (isToggled) {
                     val gear = @Composable {
                         AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.SETTINGS,
-                            // In the accent only while Réglages are open, as a lit entry: at rest it is
-                            // an icon among the others
-                            iconColor = if (isSettingsOpen) MaterialTheme.colorScheme.outline else Notee.colors.icon.copy(alpha = 0.7f),
+                            iconColor = MaterialTheme.colorScheme.outline,
                             animationType = AnimationType.HOVER,
                             withReverseAnimation = false,
                             modifier = Modifier.size(IconSize),
@@ -237,35 +241,31 @@ fun DesktopActionBar(
                 ) {
 
 
-                    // The bars' own icon button (a muted icon, a rounded band and a tooltip under the
-                    // pointer), as the title band and the tab bar: heavy black icons and three-dot
-                    // separators, which read as menus, did not sit with the rest (the owner, 12 November)
                     actionBarUiState.actionStateItems.forEach { actionItem ->
-                        if (actionItem.imageVector == ActionbarIconPack.Dots) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = MediumPadding).width(ActionBarDividerWidth),
-                                color = Notee.colors.borderSoft,
-                                thickness = 1.dp,
+
+
+                        NoteeTooltip(
+                            labelResourceId = actionItem.labelResourceId,
+                            isWithCaret = false
+                        ) {
+
+                            HoverAccentIcon(
+                                modifier = Modifier.padding(vertical =if (actionItem.imageVector == ActionbarIconPack.Dots) SmallPadding else MediumPadding)
+                                    .size(actionBarIconSizeScale),
+                                imageVector = actionItem.imageVector,
+                                tint = actionItem.iconTint
+                                    ?: if (actionItem.imageVector == ActionbarIconPack.Dots) MaterialTheme.colorScheme.surfaceTint else MaterialTheme.colorScheme.onPrimaryContainer,
+                                accentColor = MaterialTheme.colorScheme.outline,
+                                onClick = actionItem.onClick
                             )
-                        } else {
-                            NoteeIconButton(
-                                icon = actionItem.imageVector,
-                                onClick = { actionItem.onClick?.invoke() },
-                                modifier = Modifier.padding(vertical = 1.dp),
-                                tooltip = actionItem.labelResourceId,
-                                size = ActionBarButtonSize,
-                                iconSize = ActionBarIconSize,
-                                tint = actionItem.iconTint ?: Notee.colors.icon.copy(alpha = 0.7f),
-                            )
+
                         }
+
                     }
+
                 }
             }
         }
     }
 }
 
-// The buttons of the bar: the tab bar's icon button, a little larger for a bar of its own
-private val ActionBarButtonSize = 30.dp
-private val ActionBarIconSize = 19.dp
-private val ActionBarDividerWidth = 16.dp
