@@ -40,6 +40,8 @@ android {
 dependencies {
     implementation(projects.composeApp)
     implementation(libs.androidx.activity.compose)
+    // MainActivity is a FragmentActivity: BiometricPrompt shows from one
+    implementation(libs.androidx.fragment)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)

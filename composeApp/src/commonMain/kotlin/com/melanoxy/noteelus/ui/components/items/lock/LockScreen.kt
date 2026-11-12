@@ -1,10 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.lock
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +22,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +38,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -54,6 +62,7 @@ import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.lock.ResetOutcome
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Fingerprint
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -73,6 +82,7 @@ import noteelus.composeapp.generated.resources.lock_password
 import noteelus.composeapp.generated.resources.lock_reset_sign_in
 import noteelus.composeapp.generated.resources.lock_reset_sign_in_text
 import noteelus.composeapp.generated.resources.lock_sign_out
+import noteelus.composeapp.generated.resources.lock_system_or
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.lock_unlock
 import noteelus.composeapp.generated.resources.lock_wait
@@ -92,6 +102,32 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
     var otherAccount by remember { mutableStateOf<String?>(null) }
 
     val fieldFocus = remember { FocusRequester() }
+
+    // The system's prompt, when Réglages turned it on and the device can still verify. Read once
+    // for this lock screen: a lock screen asks it by itself once, then only from its button
+    val systemKind = remember(state.systemUnlock) { if (state.systemUnlock) appLock.systemKind() else null }
+    val systemReason = systemKind?.let { stringResource(it.reason) }
+    var isAskingSystem by remember { mutableStateOf(false) }
+    fun askSystem() {
+        val reason = systemReason ?: return
+        if (isAskingSystem) return
+        isAskingSystem = true
+        scope.launch {
+            try {
+                appLock.unlockWithSystem(reason)
+            } finally {
+                isAskingSystem = false
+            }
+        }
+    }
+    // Asked once the window has the focus: a lock after a time away comes while the owner is in
+    // another app, and the prompt must not show over it
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(systemKind) {
+        if (systemKind == null) return@LaunchedEffect
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        askSystem()
+    }
 
     // The seconds a wrong password still waits, counted down on the screen
     var secondsLeft by remember { mutableStateOf(0L) }
@@ -157,6 +193,41 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
+
+            // Above the password, which stays the fallback under it
+            if (systemKind != null) {
+                OutlinedButton(
+                    onClick = { askSystem() },
+                    enabled = !isAskingSystem,
+                    shape = RoundedCornerShape(CornerShapeInSize),
+                    border = BorderStroke(0.5.dp, Notee.colors.border),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Notee.colors.cardBg,
+                        contentColor = Notee.colors.text,
+                        disabledContainerColor = Notee.colors.cardBg,
+                        disabledContentColor = Notee.colors.textHint,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Fingerprint,
+                        contentDescription = null,
+                        tint = if (isAskingSystem) Notee.colors.textHint else Notee.colors.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(systemKind.buttonLabel), style = NoteeStyle().copy(fontWeight = FontWeight.Medium, color = if (isAskingSystem) Notee.colors.textHint else Notee.colors.text))
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+                    Text(
+                        text = stringResource(Res.string.lock_system_or),
+                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textHint),
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                    HorizontalDivider(Modifier.weight(1f), thickness = 0.5.dp, color = Notee.colors.border)
+                }
+            }
 
             OutlinedTextField(
                 value = password,
