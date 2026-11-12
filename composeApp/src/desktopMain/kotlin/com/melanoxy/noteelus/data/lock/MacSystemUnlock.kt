@@ -83,7 +83,7 @@ class MacSystemUnlock : SystemUnlock {
 }
 
 // Trusted only as the reply says it: a success with no error
-private fun answerOf(success: Boolean, code: Long?): SystemAnswer = when {
+internal fun answerOf(success: Boolean, code: Long?): SystemAnswer = when {
     success && code == null -> SystemAnswer.Verified
     code in CANCELLED_CODES -> SystemAnswer.Cancelled
     code in REFUSED_CODES -> SystemAnswer.Refused
