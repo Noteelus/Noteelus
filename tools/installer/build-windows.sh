@@ -45,6 +45,7 @@ JAVA_HOME="$mac_jdk" ./gradlew :composeApp:windowsAppJars :composeApp:windowsSki
 # Windows app says Drive is not set up: stop, unless that is wanted. Only whether it is there is
 # said, never the secret
 secret_source=composeApp/build/generated/driveSecret/kotlin/com/melanoxy/noteelus/data/drive/DriveBuildSecret.kt
+[ -f "$secret_source" ] || { echo "The build wrote no $secret_source: whether Drive is set up cannot be told"; exit 1; }
 if grep -q 'GOOGLE_DESKTOP_CLIENT_SECRET = ""' "$secret_source"; then
     if [ "${NOTEELUS_NO_DRIVE:-}" != 1 ]; then
         echo "No Google client secret reached this build: Drive would not be set up on Windows."

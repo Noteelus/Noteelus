@@ -97,6 +97,20 @@ class AttachmentSyncTest {
         assertEquals(emptyList(), drive.requests)
     }
 
+    // The data folder also holds the crash log, the key files and the api answers: a note that
+    // names them sends nothing and brings nothing
+    @Test
+    fun aNoteThatNamesAnotherFileOfTheDataFolderSendsNothing() = runBlocking {
+        for (name in listOf("crash.log", "com.melanoxy.noteelus.drive.keys", "com.melanoxy.noteelus.drive.dpapi")) a.file(name, byteArrayOf(1, 2))
+        a.note(a.folder("Work"), "Curieux", "![a](crash.log) ![b](com.melanoxy.noteelus.drive.keys)\n![c](com.melanoxy.noteelus.drive.dpapi)")
+        a.synced()
+        drive.requests.clear()
+        a.sync.syncFilesNow()
+        assertEquals(emptyList(), drive.requests)
+        assertTrue(drive.attachmentFiles().isEmpty())
+        assertEquals(setOf(picture), attachmentNamesOf("![a](crash.log) ![b](../$picture) ![c]($picture)"))
+    }
+
     @Test
     fun aDownloadThatFailsSaysSoAndComesWithTheNextTry() = runBlocking {
         aNoteWithAPicture()

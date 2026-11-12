@@ -17,7 +17,10 @@ const val DRIVE_ATTACHMENTS_NAME = "Pièces jointes"
 // So many files go across at once: a large video never holds back the others for long
 private const val FILES_AT_ONCE = 3
 
-private val STORED_NAME = Regex("[A-Za-z0-9._-]+")
+// The names the app gives the files it keeps (storageFileName): a random uuid and a plain
+// extension. Nothing else of the data folder, as its crash log or its key files, is ever sent or
+// written by a note that names it
+private val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
 
 // Where a file a note uses and this device lacks stands with Drive. A file that is in neither
 // state is not on Drive either: the pane says it is not on this device
@@ -26,15 +29,15 @@ enum class AttachmentTransfer {
     Failed, // on Drive, its download failed: the next pass or Réessayer tries again
 }
 
-// The stored names of the files a note's embeds use, ![légende](nom.ext): only plain names, as the
-// app stores them, never an address or a path
+// The stored names of the files a note's embeds use, ![légende](nom.ext): only names as the app
+// stores them, never an address, a path or another file of the data folder
 fun attachmentNamesOf(content: String): Set<String> {
     if ("![" !in content) return emptySet()
     val names = mutableSetOf<String>()
     for (line in content.lineSequence()) {
         if ("![" !in line) continue
         readNoteeEmbeds(line.removeSuffix("\r"))?.forEach { embed ->
-            if (STORED_NAME.matches(embed.dest) && ".." !in embed.dest && embed.dest != ".") names += embed.dest
+            if (STORED_NAME.matches(embed.dest)) names += embed.dest
         }
     }
     return names
