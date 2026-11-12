@@ -66,7 +66,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The app can be locked** (lot L): the padlock beside the pin (beside the gear on Windows, in the drawer's bar on a phone) asks for a password twice the first time, then locks at once; the window shows only the lock screen and nothing of the notes is composed. Réglages > Verrouillage locks now, at launch or after 1, 5 or 15 minutes away, and changes or removes the password. « Mot de passe oublié ? » signs out of Google; the same account signed in again clears the password, another one is signed out. No Touch ID or fingerprint unlock yet.
   - **No test reads the owner's keychain any more**: the tests, the self-test and the app a test starts in a JVM of its own keep the api keys, the Drive sign-in and the lock in memory (`noteelus.keystore=memory`, with `noteelus.drive=off`).
 - **Every button of the action bar is built.** The toolbar's paperclip (« Fichier joint ») opens the file picker for any file since 12 November.
-- **Tests:** 2,449 desktop tests; the language has 247 conformance cases.
+- **Tests:** 2,521 desktop tests; the language has 247 conformance cases.
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
@@ -90,14 +90,17 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 - **The demo on a new installation, 12 November.** The launch that finds no database makes the demo tree and opens « Bienvenue » (desktop `main.kt`, Android `MainApplication`), once: notes thrown away do not come back, and an installation that already has a database gets nothing (Réglages > « Notes de démonstration » stays). The demo's containers and folders now have fixed uuids, as its notes, so two devices that each made theirs hold one tree once on Drive. Not seen on a really new installation yet; the demo already on the owner's Drive has the old random folder ids and would double on a new device.
 
+- **The Pixel findings, merged on 12 November (7bfba44f, 661e0c58).** What the pass on the real Pixel 6a found (`docs/pixel-report.md`), in two lots:
+  - **The phone's bars and wording:** the whole long part of the bottom bar opens the drawer, and choosing a note or « Nouvelle » closes it over the note; the pane opens another note at its top; a yes/no field keeps « Oui | Non » whole and fields are spaced evenly; a table wider than the pane fades where it is cut; bar graphs keep their labels at a phone's width; the raw editor forces no capital; a picture's size chips sit inside it on touch; « d'anciens fichiers », the formats accepted, dates in the language's format, a success message with a check; a sound played to its end is at rest.
+  - **The phone's pane and crop:** Rogner's handles stay clear of Android's Back gesture and Back is Annuler; a tap or a click in any gap between two blocks opens a line there, on the desktop too; « + » > Texte, Titre, Liste and the picture entries stay in the pane on a phone; the view is kept after Back, which acts as Home at the root; the editor's line numbers count the note's lines; a block is dragged with a finger. Drive's sign-in is untouched: the owner's rule holds.
+
 ## In progress
 
-The owner reset the weekly usage on 12 November at 13:45 (0 % then). Two workflows run, each task in its own worktree, each build checked by an Opus agent:
+The owner reset the weekly usage on 12 November at 13:45 (0 % then). One workflow runs, each task in its own worktree, each build checked by an Opus agent:
 
-- **The Pixel findings** (`noteelus-finish-batch-pixel.js`, launched at 10:00, both builds done, verifies running): phone-bars-and-wording (Sonnet), phone-pane-and-crop (Opus). To be merged by the main session; at the merge, the Drive rule is the owner's (an account already authorised may connect again by itself).
 - **Batch M + L + 7** (`noteelus-finish-batch-m-l-7.js`, launched at 13:50): several rows selected in the explorer (row « M », Opus); unlocking with the system (row « L (more) », Opus); Drive part 2: attachments, two devices at once, Windows (row « 7 », Opus); the phone install guide and the rendered pane first on a phone (row « 7b », Sonnet with Gemini for the QR code).
 
-Held until the Pixel lot is merged, since it works in the same block controls: **handles per line** (the extent of what moves shown on hover and during the drag; a handle per list item and per line of a paragraph; the owner did not object on 12 November). Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
+Free to start now that the Pixel lot is merged (it works in the same block controls): **handles per line** (the extent of what moves shown on hover and during the drag; a handle per list item and per line of a paragraph; the owner did not object on 12 November). Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
 
 ## To do next
 
@@ -261,7 +264,18 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 - **Moving by the handle, what the owner meant (12 November):** « les lignes ne se déplaçaient pas tant que ça, rien ne bougeait vraiment, certaines parties semblaient packées de manière invisible ». The drag works on whole blocks, and nothing shows what a block is: a paragraph of several lines is one block, a whole list is one block, so a line he drags does not move by itself. To build after his answer: show the extent of what will move when the handle is hovered and during the drag; a handle per list item and, if he says so, per line of a paragraph, each moving one line of the note.
 - **The desktop's left action bar and the app's icon, 12 November.** The owner chose both from pictures shown in the conversation, after a first restyle of the bar built without asking was undone at his word: for looks, show examples BEFORE touching the code. The bar: each GROUP of actions in one card (« groupes en cartes »), after tiles (« pastilles ») tried on the real app and not liked. The icon: his hashtag on a tilted sheet of paper with a folded corner (« G1 »), `branding/icon-square.svg` and `icon-macos.svg`; `tools/installer/make_icns.py` makes the Mac, window and iOS pictures, `make_ico.py` the Windows one, the Android layers are drawn by hand from the same box.
 
-**Found on the real Pixel 6a (12 November, `docs/pixel-report.md`, 20 findings; the next lot to build).** No crash; frames well inside the budget (scroll p99 15 ms, typing p99 11 ms, 0.6 % janky); the phone saw the Mac's notes through Drive. To fix first: Rogner's side and corner handles sit under Android's Back gesture (a drag leaves the app and loses the crop); only the square around the menu sign opens the drawer, the long part of the bottom bar does nothing; the drawer stays open over a note opened from it; the pane keeps the previous note's scroll; a tap in the gap between two paragraphs does nothing; « + » > Texte and « Ajouter une image à côté » drop into the raw editor; a yes/no field with a long description clips « Non »; wide tables are cut with no cue and bar graphs drop labels; autocorrect and capitals in the raw editor (SwiftKey); line numbers count screen lines. Fixed the same day: the bottom bar's long part and menu sign in a dark theme (8237b810). **Settled by the owner on 12 November (« si déjà autorisé, parfait »):** on Android an account that has already authorised Noteelus may be connected again without the button; only an account that never authorised it needs « Se connecter ». The phone lot was briefed with the stricter rule (first connection only from the button): at its merge, keep any fix that stops a connection to a NEVER authorised account, and drop anything that blocks the silent return of an authorised one.
+**Found on the real Pixel 6a (12 November, `docs/pixel-report.md`), still open after the Pixel lot:** the fields' names stay large capitals (finding 18, the gaps are even now); an export prints a video's round play mark, as built (17); the lock dialog shows the Drive address in clear (19); landscape, a pinch and a real finger on a block's handle were not tried. Drive keeps the owner's rule (« si déjà autorisé, parfait »): an account that already authorised Noteelus connects again by itself, only a never authorised one needs « Se connecter ».
+
+Left by the reviews of the Pixel lot (12 November):
+- A tap on a note row sending CloseDrawer to the phone's drawer has no test.
+- The phone's toast, moved to the bottom, was never seen on a phone.
+- `hasEnded` takes a sound as ended within 50 ms of its length: one that a player stops further short is not seen as ended.
+- Dates follow the device's language, not the app's.
+- « + » > Titre on a phone leaves the caret after the word instead of selecting it.
+- Back at the root acts as Home, so Android's predictive back animation no longer plays there.
+- The crop's gesture exclusion was never tried against a real edge swipe.
+- On a phone the block's grip sits next to the crop's top-left handle.
+- SwiftKey may still autocorrect in the raw editor, which asks it off: to try on the phone.
 
 Fixed in the sweep of 12 November: the .md import under the lock, the picture controls test's wait, the French strings (and a names test), a list's bullet on the first line, a graph's empty legend and its y ticks at a small height, the six title sizes, and on Android the language change, landscape with the keyboard, the explorer's search, the desktop rows of Réglages, the Drive row, three French typos. What is left of the emulator's findings is in `docs/android-emulator-report.md` (pictures, touch targets, menus under the status bar, the unlock button, Gboard's autocorrect to try on a phone).
 
@@ -378,6 +392,12 @@ The owner's rule (10 November): the project is finished within one week of Claud
   - Files dropped above a block land under the empty lines over it, one empty line above the block; under the last block, right under it.
   - Files dropped on a picture join its gallery on the side of the half under the pointer; what is no picture goes under its block. A picture alone takes files, not a picture dragged onto it, which moves its block.
   - A picture that joins a mosaic leaves the larger gap around it behind, as a moved block does.
+- **The Pixel lot (12 November):**
+  - A tap or a click in any gap between two blocks opens a line there, on the desktop too, not only next to a picture; where the note has empty lines there, the caret goes on them.
+  - The pane opens at its top for every note opened, one opened again included: no note keeps its own scroll. A tap on the note already open, or the lock, leaves the pane where it is.
+  - The phone's toast moved to the bottom of the screen, where it covers no title or close button.
+  - At a phone's width a bar graph's labels go on two lines, or slant when a word does not fit.
+  - In crop mode on a phone the picture stands in from both sides of the screen (about 77 % of its width), out of Android's Back gesture.
 
 Change any of them by saying so.
 
