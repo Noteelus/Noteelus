@@ -222,8 +222,10 @@ fun CompositionScreen(
         val carets = remember { PaneCarets() }
         // A click in a gap next to a picture: where empty lines of the note are there, the caret goes
         // on the one under the gap (4.2); where there are none, a line is opened next to the picture
-        paneBlocks.onGapClicked = { aboveKey, belowKey ->
+        paneBlocks.onGapClicked = gap@{ aboveKey, belowKey ->
             val above = shownItems.indexOfFirst { it.key == aboveKey }
+            // A gap inside a section is in no list of the pane's own: no empty line of the note there
+            if (above < 0 && aboveKey != null) return@gap compositionUiState.onGapClicked(aboveKey, belowKey)
             val next = shownItems.getOrNull(above + 1)
             val isNextToAPicture = shownItems.getOrNull(above)?.isAPicture == true ||
                 shownItems.drop(above + 1).firstOrNull { !it.isAnEmptyLine }?.isAPicture == true
