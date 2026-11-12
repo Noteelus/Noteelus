@@ -347,7 +347,7 @@ class PictureControlsTest {
     @Test
     fun inAGallerySupprimerIsThePointedPictures() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        hover(Offset(400f, 350f))
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(DELETE)) != null }
@@ -390,14 +390,14 @@ class PictureControlsTest {
     @Test
     fun inAGalleryTheSizeIsTheFirstPicturesAndTheTurnThePointedOnes() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        // Two pictures one over the other, in a 16:9 frame across the pane
-        hover(Offset(400f, 350f))
+        // Two pictures side by side across the pane
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(ROTATE)) != null }
         clickText(ROTATE)
         look("![a](q.png)\n![b](r.png){rot=90}")
-        hover(Offset(400f, 100f))
+        hover(Offset(200f, 150f))
         clickText(MEDIUM)
         look("![a](q.png){w=66%}\n![b](r.png){rot=90}")
         undo("![a](q.png)\n![b](r.png){rot=90}")
@@ -408,7 +408,7 @@ class PictureControlsTest {
     @Test
     fun inAGalleryAlignerIsWrittenOnTheFirstPicture() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        hover(Offset(400f, 350f))
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(ALIGN)) != null }

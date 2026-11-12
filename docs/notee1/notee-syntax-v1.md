@@ -316,7 +316,7 @@ blank     = ws*
 - A newline inside a paragraph is a visible line break.
 - A line that starts a block ends the paragraph above it. To start a line with a literal `- `, write `\- `.
 
-**Galleries.** Consecutive lines made only of picture embeds and spaces form one gallery, shown side by side (NoteePictureCollage). Audio and file embeds take a row each.
+**Galleries.** Consecutive lines made only of picture embeds and spaces form one gallery, shown side by side as a mosaic in which no picture is ever hidden (NoteePictureCollage, docs/design/pane-pictures.md). Audio and file embeds take a row each.
 
 ### 4.3 Inline
 
