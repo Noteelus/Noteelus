@@ -11,6 +11,7 @@ sealed class NoteeEvent {
         val onActionClicked: (() -> Unit)? = null,
         val onActionDismissed: () -> Unit = {},
         val isWithInfiniteDuration: Boolean = false,
+        val isSuccess: Boolean = false,
     ) : NoteeEvent()
 
     data class DisplayNoteeDialogBox(val noteeDialogBoxStateItem: NoteeDialogBoxStateItem) : NoteeEvent()

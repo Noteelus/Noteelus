@@ -43,6 +43,7 @@ import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
+import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.navigation.AppNavigation
@@ -312,8 +313,7 @@ private fun observeEvent(
                 snackbarHostState.currentSnackbarData?.dismiss()
 
                 val actionToPerformed = snackbarHostState.showSnackbar(
-                    message = noteeEvent.messageNativeText.toTextString(),
-                    duration = SnackbarDuration.Short/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
+                    NoteeSnackbarVisuals(noteeEvent.messageNativeText.toTextString(), noteeEvent.isSuccess)/*actionLabel = if (cogTelEvent.actionLabelNativeText == null) null else cogTelEvent.actionLabelNativeText.toCharSequence(
                                 this@RootActivity
                             )
                                 .toString(),

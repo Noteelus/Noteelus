@@ -659,6 +659,8 @@ fun BonsaiContent(
             val takesTheUserIn = focusTheEditor != null && node.content is NoteElement
             selectNode(node, takesTheUserIn)
             if (takesTheUserIn) focusTheEditor?.invoke()
+            // On a phone the drawer closes over the note that was chosen
+            if (node.content is NoteElement && !platformIsDesktop()) actionBarUiState.onActionClick(ActionBarAction.CloseDrawer)
             if (node is BranchNode) {
                 tree.toggleExpansion(node)
             }

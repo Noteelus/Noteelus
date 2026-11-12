@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
@@ -438,6 +439,8 @@ fun TextFieldWithLineCount(
                         ),
                         visualTransformation = VisualTransformation.None,
                         keyboardOptions = KeyboardOptions(
+                            // The note is markup: no capital forced after a line break, nothing corrected
+                            capitalization = KeyboardCapitalization.None,
                             autoCorrectEnabled = false,
                             keyboardType = KeyboardType.Text
                         ),

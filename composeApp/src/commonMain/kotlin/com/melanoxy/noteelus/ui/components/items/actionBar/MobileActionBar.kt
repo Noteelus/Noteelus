@@ -27,6 +27,10 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Menu2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Transfer
 import com.melanoxy.noteelus.ui.theme.ActionBarSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.action_bar_drawer
+import noteelus.composeapp.generated.resources.action_bar_switch_view
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MobileActionBar(
@@ -35,6 +39,8 @@ fun MobileActionBar(
 ) {
 
 
+    val drawerLabel = stringResource(Res.string.action_bar_drawer)
+    val switchLabel = stringResource(Res.string.action_bar_switch_view)
     BoxWithConstraints(
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
@@ -47,12 +53,17 @@ fun MobileActionBar(
                 .clip(RoundedCutoutShape())
                 // Its own colour: the pane's header colour was dark on the dark bar in a dark theme
                 .background(Notee.colors.inverseBarGrip)
+                // The whole long part is the button, as it looks; the switch button and the menu
+                // sign above it keep their own targets
+                .clickable(onClickLabel = drawerLabel) {
+                    actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked)
+                }
         )
 
 
         Icon(
             ActionbarIconPack.Transfer,
-            contentDescription = "switchViewIcon",
+            contentDescription = switchLabel,
             modifier = Modifier
                 .padding(end = maxWidth * 0.02f)
                 .padding(bottom = maxHeight - maxHeight * 0.75f + DefaultPadding, top = 2.dp)
@@ -82,14 +93,14 @@ fun MobileActionBar(
 
             Icon(
                 ActionbarIconPack.Menu2,
-                contentDescription = "tt",
+                contentDescription = null,
                 modifier = Modifier.size(ActionBarSize).offset(x = 2.dp, y = 2.dp),
                 tint = Notee.colors.inverseBarGripContent.copy(alpha = 0.1f)
             )
 
             Icon(
                 ActionbarIconPack.Menu2,
-                contentDescription = "tt",
+                contentDescription = drawerLabel,
                 modifier = Modifier.size(ActionBarSize),
                 tint = Notee.colors.inverseBarGripContent,
             )

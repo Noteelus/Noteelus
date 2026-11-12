@@ -202,9 +202,15 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val isSettingsOpenMutableStateFlow = MutableStateFlow(false)
     val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
 
+    private fun closeDrawer() {
+        viewModelScope.launch { _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.CloseDrawer) }
+    }
+
     fun openSettings() {
         // Réglages live in the explorer's panel, which the compact layout hides: leave it first
         noteeManager.setIsOnMinimalistVersion(false)
+        // On a phone Réglages cover the drawer: closing them must land on the note, not on the drawer
+        closeDrawer()
         isSettingsOpenMutableStateFlow.value = true
     }
 
@@ -422,6 +428,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 }
             }
 
+            ActionBarAction.CloseDrawer -> closeDrawer()
+
             // ---- ACTIONS ITEMS ----
             ActionBarAction.OpenNoteeSettings -> openSettings()
             //---
@@ -448,6 +456,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     viewModelScope.launch {
                         noteRepository.createNewNote(place)
                     }
+                    closeDrawer()
                 } else {
 
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
@@ -456,6 +465,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
             is ActionBarAction.CreateNewNoteIn -> {
                 viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
+                closeDrawer()
             }
             is ActionBarAction.SetContainerColor -> {
                 viewModelScope.launch { noteRepository.setContainerColor(actionBarAction.containerId, actionBarAction.color) }
@@ -795,7 +805,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
         } catch (e: Throwable) { // a folder the system will not write to, a full disk, a zip too big
             Res.string.snackbar_download_failed
         }
-        message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+        message?.let {
+            val text = NativeText.ResourceText(it)
+            if (it == savedMessage) noteeManager.triggerNoteeSuccessSnackBar(text) else noteeManager.triggerNoteeSnackBar(text)
+        }
     }
 
     // The open note's text, with its title as the subject: the share sheet on a phone or an iPad,
@@ -821,7 +834,10 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             } catch (e: Throwable) { // no window or activity to show it from, a text too big for Android
                 Res.string.snackbar_share_failed
             }
-            message?.let { noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(it)) }
+            message?.let {
+                val text = NativeText.ResourceText(it)
+                if (it == Res.string.snackbar_note_copied) noteeManager.triggerNoteeSuccessSnackBar(text) else noteeManager.triggerNoteeSnackBar(text)
+            }
         }
     }
 
@@ -868,7 +884,9 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 if (notes.isEmpty()) null else getString(Res.string.snackbar_notes_imported, notes.size),
                 if (leftOutNames.isEmpty()) null else getString(Res.string.snackbar_files_not_imported, leftOutNames.joinToString(", ")),
             ).joinToString(". ")
-            noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            // Notes imported is good news, even with a file left out; only files left out is not
+            if (notes.isEmpty()) noteeManager.triggerNoteeSnackBar(NativeText.StringText(message))
+            else noteeManager.triggerNoteeSuccessSnackBar(NativeText.StringText(message))
         }
     }
 

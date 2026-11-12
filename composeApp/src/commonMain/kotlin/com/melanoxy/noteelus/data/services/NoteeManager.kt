@@ -45,6 +45,9 @@ interface NoteeManager {
         isWithInfiniteDuration: Boolean = false*/
     )
 
+    // A message that says something went well: without the error's sign
+    fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) = triggerNoteeSnackBar(messageNativeText)
+
     fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem)
 }
 
@@ -90,6 +93,10 @@ class NoteeManagerImpl : NoteeManager {
     override fun triggerNoteeSnackBar(messageNativeText: NativeText) {
         eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText))
 
+    }
+
+    override fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) {
+        eventChannel.trySend(NoteeEvent.DisplaySnackBar(messageNativeText, isSuccess = true))
     }
 
     override fun triggerNoteeDialogBox(noteeDialogBoxStateItem: NoteeDialogBoxStateItem) {

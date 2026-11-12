@@ -114,6 +114,11 @@ class RecordingNoteeManager(
         snackbars += messageNativeText
         noteeManager.triggerNoteeSnackBar(messageNativeText)
     }
+
+    override fun triggerNoteeSuccessSnackBar(messageNativeText: NativeText) {
+        snackbars += messageNativeText
+        noteeManager.triggerNoteeSuccessSnackBar(messageNativeText)
+    }
 }
 
 // Stands for the save dialog: keeps each file it is given, and saves it unless told otherwise

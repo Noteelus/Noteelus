@@ -89,6 +89,8 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 
@@ -97,6 +99,8 @@ fun CompositionScreen(
     compositionUiState: CompositionUiState,
     // The split's pane scrolls with the editor beside it; the full screen pane has none
     scrollSync: ScrollSync? = null,
+    // A finger's pane: the phone's, or a test's that draws it
+    isTouch: Boolean = !platformIsDesktop(),
 ) {
 
     val scrollState = rememberKeptLazyListState("pane")
@@ -107,6 +111,16 @@ fun CompositionScreen(
     LaunchedEffect(scrollState) {
         snapshotFlow { scrollState.isScrollInProgress }.distinctUntilChanged()
             .collect { isScrollInProgress = it }
+    }
+
+    // Another note opens at its top, not where the previous one was scrolled. The first note shown
+    // keeps the place kept across the app lock, and so does the same note: its buffer is the same
+    LaunchedEffect(compositionUiState.builtTextStateFlow) {
+        var previous: Long? = null
+        compositionUiState.builtTextStateFlow.map { it?.bufferId }.filterNotNull().distinctUntilChanged().collect { buffer ->
+            if (previous != null && previous != buffer) scrollState.scrollToItem(0)
+            previous = buffer
+        }
     }
 
     val isDragging by interactionSource.collectIsDraggedAsState()
@@ -181,7 +195,7 @@ fun CompositionScreen(
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
-        val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
+        val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
         LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
