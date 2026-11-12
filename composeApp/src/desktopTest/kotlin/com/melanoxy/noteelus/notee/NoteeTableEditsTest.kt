@@ -100,4 +100,35 @@ class NoteeTableEditsTest {
         assertNull(noteeCaptionWrite("| a |\n|---|\n| 1 |", "x"))
         assertEquals("courses", noteeCaptionText(table))
     }
+
+    // A key typed in a cell is not read back when it cannot change how the table reads. Whatever the
+    // table and whatever is typed, that gives the very writes that reading every one back gives
+    @Test
+    fun aWriteNotReadBackIsTheOneReadingItBackGives() {
+        val random = kotlin.random.Random(12)
+        val pieces = listOf("a", "Café", "12", "=qté * prix", " ", "|", "\\|", "\\", "`", "``", "`x`", "{bg=red}", " {bg=blue}", "#", "- ", "> ", "::", ":::", "---", "1. ", "*", "**x**", "\$", "é", "\t", "{", "}", "[", "]")
+        fun cellText() = (0 until random.nextInt(0, 4)).joinToString("") { pieces.random(random) }
+        var fast = 0
+        repeat(3_000) {
+            val columns = random.nextInt(1, 4)
+            val leading = random.nextBoolean()
+            val closing = random.nextBoolean()
+            fun line(cells: List<String>) = (if (leading) "| " else "") + cells.joinToString(" | ") + (if (closing) " |" else "")
+            val rows = (0 until random.nextInt(1, 4)).map { line((0 until random.nextInt(1, columns + 1)).map { cellText() }) }
+            val table = (listOf(line((1..columns).map { "h$it" }), line((1..columns).map { "---" })) + rows).joinToString("\n")
+            val read = tableOf(table) ?: return@repeat
+            read.rows.forEachIndexed { row, cells ->
+                cells.cells.indices.forEach { column ->
+                    val typed = cellText()
+                    val trusted = noteeCellWrite(table, read, row, column, typed)
+                    val checked = noteeCellWrite(table, read, row, column, typed, checksAll = true)
+                    assertEquals(checked?.edits, trusted?.edits, "'$typed' in $row, $column of\n$table")
+                    assertEquals(checked?.text, trusted?.text, "'$typed' in $row, $column of\n$table")
+                    if (trusted != null && trusted.edits.isNotEmpty() && readsAlike(table, cells, column, trusted.text.trimNoteeSpaces())) fast++
+                }
+            }
+        }
+        // Most keys are letters typed between two |: they are the ones not read back
+        assert(fast > 1_000) { "only $fast writes were not read back" }
+    }
 }
