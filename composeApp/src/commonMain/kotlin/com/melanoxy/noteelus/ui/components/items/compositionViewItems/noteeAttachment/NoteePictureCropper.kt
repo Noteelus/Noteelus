@@ -136,9 +136,12 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
     // The whole picture and its bar fit in the pane, so that a tall photo shows all its handles and
     // Valider: its height is capped there, its width follows its proportions, read off its size
     var ratio by remember { mutableStateOf<Float?>(null) }
+    // The picture's size as shown, which the keys size the frame against, as a handle's drag does
+    var shown by remember { mutableStateOf(Size.Zero) }
+    val minSide = with(density) { MinCropSide.toPx() }
     val paneHeight = controls.dragger?.listCoordinates?.takeIf { it.isAttached }?.size?.height
-    val maxWidth = ratio?.let { shown ->
-        paneHeight?.let { with(density) { (it.toDp() - CropBarRoom).coerceAtLeast(MinCropHeight) * shown } }
+    val maxWidth = ratio?.let { proportions ->
+        paneHeight?.let { with(density) { (it.toDp() - CropBarRoom).coerceAtLeast(MinCropHeight) * proportions } }
     } ?: Dp.Unspecified
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(ratio) { if (ratio != null) runCatching { view.bringIntoView() } }
@@ -148,10 +151,15 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
             Modifier
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
-                .onSizeChanged { if (it.width > 0 && it.height > 0) ratio = it.width.toFloat() / it.height }
+                .onSizeChanged {
+                    if (it.width > 0 && it.height > 0) {
+                        ratio = it.width.toFloat() / it.height
+                        shown = it.toSize()
+                    }
+                }
                 .focusRequester(focus)
                 .focusable()
-                .onPreviewKeyEvent { event -> controls.onCropKey(event.key, event.type == KeyEventType.KeyDown, event.isShiftPressed, file) }
+                .onPreviewKeyEvent { event -> controls.onCropKey(event.key, event.type == KeyEventType.KeyDown, event.isShiftPressed, file, shown, minSide) }
                 .semantics { contentDescription = label }
         ) {
             NoteePicture(
@@ -160,7 +168,7 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
                 fill = false,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(CornerShapeInSize)),
             )
-            CropFrame(controls, draft, held, onHold = { held = it }, minSide = with(density) { MinCropSide.toPx() })
+            CropFrame(controls, draft, held, onHold = { held = it }, minSide = minSide)
         }
         CropBar(controls, file)
     }
@@ -284,15 +292,18 @@ private fun dragged(start: NoteePictureCrop, hold: CropHold, delta: Offset, box:
         left = (start.left + dx).coerceIn(0f, 1f - start.width),
         top = (start.top + dy).coerceIn(0f, 1f - start.height),
     )
-    val minWidth = maxOf(MIN_CROP_SHARE, minSide / box.width).coerceAtMost(1f)
-    val minHeight = maxOf(MIN_CROP_SHARE, minSide / box.height).coerceAtMost(1f)
-    return edged(start, minWidth, minHeight,
+    return edged(start, minShareOf(box.width, minSide), minShareOf(box.height, minSide),
         left = if (hold.left) start.left + dx else null,
         top = if (hold.top) start.top + dy else null,
         right = if (hold.right) start.left + start.width + dx else null,
         bottom = if (hold.bottom) start.top + start.height + dy else null,
     )
 }
+
+// The least share of a side of the picture the frame keeps: a tenth, and never fewer than minSide
+// pixels on a small picture
+private fun minShareOf(side: Float, minSide: Float): Float =
+    if (side <= 0f) MIN_CROP_SHARE else maxOf(MIN_CROP_SHARE, minSide / side).coerceAtMost(1f)
 
 // The frame with the edges given moved there, each kept inside the picture and the minimum away
 // from the edge across
@@ -307,8 +318,11 @@ private fun edged(crop: NoteePictureCrop, minWidth: Float, minHeight: Float, lef
 }
 
 // The keys of the crop mode: Enter is Valider, Esc Annuler, an arrow moves the frame and Shift and
-// an arrow sizes it from its right or bottom edge. True for a key it takes, down and up
-private fun NoteePictureControls.onCropKey(key: Key, isDown: Boolean, isShift: Boolean, file: NoteeAttachedFile): Boolean {
+// an arrow sizes it from its right or bottom edge, down to the handles' minimum on the picture as
+// shown. True for a key it takes, down and up
+private fun NoteePictureControls.onCropKey(
+    key: Key, isDown: Boolean, isShift: Boolean, file: NoteeAttachedFile, shown: Size, minSide: Float,
+): Boolean {
     val draft = cropDraft ?: return false
     val isArrow = key == Key.DirectionLeft || key == Key.DirectionRight || key == Key.DirectionUp || key == Key.DirectionDown
     val isTaken = isArrow || key == Key.Enter || key == Key.NumPadEnter || key == Key.Escape
@@ -319,7 +333,7 @@ private fun NoteePictureControls.onCropKey(key: Key, isDown: Boolean, isShift: B
         isShift -> {
             val dx = when (key) { Key.DirectionRight -> KEY_STEP; Key.DirectionLeft -> -KEY_STEP; else -> 0f }
             val dy = when (key) { Key.DirectionDown -> KEY_STEP; Key.DirectionUp -> -KEY_STEP; else -> 0f }
-            cropDraft = edged(draft, MIN_CROP_SHARE, MIN_CROP_SHARE, left = null, top = null,
+            cropDraft = edged(draft, minShareOf(shown.width, minSide), minShareOf(shown.height, minSide), left = null, top = null,
                 right = if (dx != 0f) draft.left + draft.width + dx else null,
                 bottom = if (dy != 0f) draft.top + draft.height + dy else null)
         }
