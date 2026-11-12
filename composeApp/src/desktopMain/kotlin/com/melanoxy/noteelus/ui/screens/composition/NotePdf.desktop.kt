@@ -3,10 +3,12 @@ package com.melanoxy.noteelus.ui.screens.composition
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import coil3.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,8 +32,14 @@ private val BUNDLED_FONTS = listOf(
 )
 private var bundledTypefaces: List<Typeface>? = null
 
+// The layer is drawn again as SVG, which needs nothing recorded
+internal actual fun ContentDrawScope.recordedForPdf(): Any? = null
+
+// Skia draws the pictures on the CPU here
+internal actual fun ImageRequest.Builder.drawableInPdf(): ImageRequest.Builder = this
+
 // A note the SVG could not describe, or that SvgPdf could not read, is written of pictures
-internal actual suspend fun drawnPdfOf(content: GraphicsLayer, raster: NoteRaster, pageEnds: List<Int>): ByteArray? {
+internal actual suspend fun drawnPdfOf(content: GraphicsLayer, recorded: Any?, raster: NoteRaster, pageEnds: List<Int>): ByteArray? {
     val perDp = content.size.width.toFloat() / raster.width
     val size = Size(content.size.width.toFloat(), content.size.height.toFloat())
     return try {
