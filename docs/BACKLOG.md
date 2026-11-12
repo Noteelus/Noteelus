@@ -66,7 +66,7 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The app can be locked** (lot L): the padlock beside the pin (beside the gear on Windows, in the drawer's bar on a phone) asks for a password twice the first time, then locks at once; the window shows only the lock screen and nothing of the notes is composed. Réglages > Verrouillage locks now, at launch or after 1, 5 or 15 minutes away, and changes or removes the password. « Mot de passe oublié ? » signs out of Google; the same account signed in again clears the password, another one is signed out. No Touch ID or fingerprint unlock yet.
   - **No test reads the owner's keychain any more**: the tests, the self-test and the app a test starts in a JVM of its own keep the api keys, the Drive sign-in and the lock in memory (`noteelus.keystore=memory`, with `noteelus.drive=off`).
 - **Every button of the action bar is built.** The toolbar's paperclip (« Fichier joint ») opens the file picker for any file since 12 November.
-- **Tests:** 2,521 desktop tests; the language has 247 conformance cases.
+- **Tests:** 2,623 desktop tests; the language has 247 conformance cases.
 
 - **Demo content, merged on 11 November (98cc3564).** Réglages > « Notes de démonstration » > Créer, or `Noteelus --demo` with the app closed, makes 14 notes in French in three coloured containers (Maison, Voyages, Travail) and a root folder « Démarrer ici » (« Bienvenue », « Syntaxe en un coup d'œil » with every element once). A second run adds nothing. The app's window now holds a lock on `database/noteelus.lock`, which `--demo` respects. Created in the owner's data the same evening. Also: « + ligne » under a table is gone (eb42f4ee).
 
@@ -94,13 +94,18 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
   - **The phone's bars and wording:** the whole long part of the bottom bar opens the drawer, and choosing a note or « Nouvelle » closes it over the note; the pane opens another note at its top; a yes/no field keeps « Oui | Non » whole and fields are spaced evenly; a table wider than the pane fades where it is cut; a graph's categories (bars or a line) keep their labels at a phone's width; the raw editor forces no capital; a picture's size chips sit inside it on touch; « d'anciens fichiers », the formats accepted, dates in the language's format, a success message with a check; a sound played to its end is at rest.
   - **The phone's pane and crop:** Rogner's handles stay clear of Android's Back gesture and Back is Annuler; a tap or a click in any gap between two blocks opens a line there, on the desktop too; « + » > Texte, Titre, Liste and the picture entries stay in the pane on a phone; the view is kept after Back, which acts as Home at the root; the editor's line numbers count the note's lines; a block is dragged with a finger. Drive's sign-in is untouched: the owner's rule holds.
 
+- **Batch M + L + 7, merged on 12 November (1a326e14, 1788cf93, 7a20af66, 875b9b6f, then the fixes of the merge).** Four lots, each reviewed, merged on top of the Pixel lot; pictures to choose from in `docs/design/choices-12-nov/`:
+  - **Several rows of the explorer at once** (row « M »): Cmd+click (Ctrl+click), Shift+click and Cmd+A select rows; their menu, Suppr and a drag act on all of them (« Supprimer 5 notes »), Copier, Couper and Coller take them all; on a phone « Sélectionner » in a row's menu starts a mode with a bar (the count, Déplacer, Supprimer, Annuler). Only his hands: a real Cmd+click and drag on the Mac, the phone's mode with a finger.
+  - **The lock opens with the system** (row « L (more) »): Réglages > Verrouillage has the switch where the system can verify, and the lock screen asks once its window has the focus, then from « Utiliser Touch ID » or « Utiliser l'empreinte »; the password stays the fallback. Only his hands: Touch ID and the Mac's password prompt, the fingerprint or the code on the phone.
+  - **A note's files follow it through Drive** (row « 7 »): pictures, sounds, videos and files go to « Noteelus/Pièces jointes » and come to the other device, the pane saying « Arrive de Google Drive… » meanwhile and « Réessayer » after a failure; two devices at once proven against the fake Drive; Android connects again by itself an account that already authorised the app; the Windows build carries Drive. Only his hands: attachments against the real Google, two real devices, Drive on Windows (round 3 of `docs/WINDOWS-AGENT.md`).
+  - **The phone install guide** (row « 7b »): Réglages > « Installer sur mon téléphone » shows a QR code the app draws and serves the `.apk` the desktop app carries, GET only, on the local network, for ten minutes, until the guide closes or the lock falls; on a phone a note first opens on its rendered pane. Only his hands: a real phone scanning the code and installing, and the Mac's question about incoming connections the first time.
+  - **Found and fixed at the merge:** ProGuard opened the carried `.apk` as an archive and wrote it again without its signature, so a phone would have refused it: it is now carried as `install/Noteelus.apk.bin`, a test compares it with the built one and the self-test checks its signature; the guide reads the `.apk` and starts its server off the main thread, with a quiet wait; a missing file's block asks Drive once per sync, not each time it is composed; « Se connecter » tapped during Android's quiet attempt connects once the attempt ends; `tools/release.sh mac` or `windows` goes on without the `.apk` when the Android build fails, and its guide says so. The database is unchanged (version 7).
+
 ## In progress
 
-The owner reset the weekly usage on 12 November at 13:45 (0 % then). One workflow runs, each task in its own worktree, each build checked by an Opus agent:
+- **Handles per line**, one Opus agent in its own worktree: the extent of what moves shown on hover and during the drag, a handle per list item and per line of a paragraph. Pictures for the owner before its merge.
 
-- **Batch M + L + 7** (`noteelus-finish-batch-m-l-7.js`, launched at 13:50): several rows selected in the explorer (row « M », Opus); unlocking with the system (row « L (more) », Opus); Drive part 2: attachments, two devices at once, Windows (row « 7 », Opus); the phone install guide and the rendered pane first on a phone (row « 7b », Sonnet with Gemini for the QR code).
-
-Free to start now that the Pixel lot is merged (it works in the same block controls): **handles per line** (the extent of what moves shown on hover and during the drag; a handle per list item and per line of a paragraph; the owner did not object on 12 November). Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
+Then: rebuild the installers (two for the Mac), the Windows agent's pass, the small findings.
 
 ## To do next
 
@@ -109,11 +114,10 @@ The order puts first what needs the owner's hands, so that his part is never wha
 | Batch | Content | What the owner does |
 |---|---|---|
 | 6b | A real-text PDF on Android. | tries it |
-| L (more) | **Unlocking with the system** where there is one (Touch ID or the session password on the Mac, the fingerprint or the phone's code on Android, Windows Hello): asked in lot L, not built with it. **The owner confirmed on 12 November that he wants it** (« oui c'est bien »): the app's own password stays as the fallback and is still what « Mot de passe oublié ? » resets. **Built on 12 November**: Réglages > Verrouillage has the switch where the system can verify (Mac: Touch ID, or the Mac's password without it; Android: fingerprint or the phone's code); the lock screen asks once when its window has the focus, then from « Utiliser Touch ID » / « Utiliser l'empreinte ». Windows keeps the password only: Windows Hello is reached only through WinRT, not cleanly from JNA. | tries the real prompts |
 | P | **What is left of a faster app** (measured on 12 November by `AppWorkMeasureTest`; the same rule: nothing seen may change): every visible block of the pane is composed again at each key typed in it, about 2 ms; the note is parsed twice per key, off the main thread; three small table parses run on the main thread for each key typed in a cell. | says where he feels it most |
-| M | **Several rows selected in the explorer, to delete or move them together** (the owner, 12 November, on a folder of twelve notes). Desktop: Cmd+click (Ctrl on Windows) adds or takes a row, Shift+click takes the range from the last one clicked, Cmd+A takes every row of the open folder, Esc or a plain click goes back to one; the selected rows are lit as the open one is, the open note keeping its own mark. The row menu then acts on the selection and says how many (« Supprimer 5 notes », Couper, Copier, favourites), Suppr deletes after the usual question asked once, and a drag of one selected row carries them all to a folder or a container, or reorders them together, with the count on the dragged copy; one undo-able change per action where the single one is, Drive told once per row. Rows of different kinds may be selected together only where the action makes sense for all (a move refuses what cannot go there and says so). Phone: a long press already starts a drag, so selection is entered from the row menu (« Sélectionner ») and shows a small bar with the count, Déplacer, Supprimer and Annuler. Opus. | tries it |
-| 7b | **The desktop app helps install the phone app**: Réglages > « Installer sur mon téléphone » opens a guide. Android: the desktop app carries the Android `.apk` (about 9 MB more per desktop installer); while the guide is open it serves it on the local network only, at an address with a random part, and shows a QR code; the phone scans it, downloads and installs (the guide shows Android's own screens), then the guide ends with the Google Drive sign-in on the phone. The server stops when the guide closes. A « par câble USB » way when adb is there. iPhone: not possible from a desktop app without an Apple developer account; the guide says so. `tools/release.sh` builds the `.apk` before the desktop apps. | installs the phone app from the Mac |
-| 7 | Drive sync, part 2: attachments, sync on both devices together, Drive in the Windows build. | tries a note on both devices |
+| L (Windows) | **Windows Hello** to open the lock: reached only through WinRT, not cleanly from JNA, so Windows keeps the password alone. | says if he wants it |
+| 7 (more) | **An upload is still read whole into memory**, as adding a file is: one large video going up from a phone at a time. Streamed downloads are done. | nothing |
+| 7b (more) | The guide's « par câble USB » way when adb is there, and its end with the Google Drive sign-in on the phone: neither was built. | says if he wants them |
 | 8 | Installers again with everything in, on the Mac, Android and Windows. | installs them; the Windows agent reports |
 | 9 | A pass on the real Pixel 6a and the small findings below. | nothing |
 
@@ -167,7 +171,7 @@ The order puts first what needs the owner's hands, so that his part is never wha
   - the released code is shrunk: ProGuard on the desktop (`composeApp/proguard-desktop.pro`), R8 on Android (`androidApp/proguard-rules.pro`). Names are not scrambled, so an error report still reads like the source;
   - the Java runtime only holds the modules listed in `tools/installer/runtime-modules.txt`, which says why each one is there. **A feature that needs a module missing from that file fails only when it is used: add the module there**;
   - on Windows the runtime is left uncompressed for the installer to compress, and the Mac and Linux native libraries are taken out of the jars.
-- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 24 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
+- **The desktop app checks itself: `Noteelus --self-test [report-file]`.** No window opens and the notes are never touched: it works in a temporary folder. It runs 29 checks through the app's real code (the Java modules, the database, a note with every construct with undo and redo, the pane drawn in English, French and the dark theme, the whole app drawn off screen with Réglages and the keys dialog, the JPG, PDF, zip and import, an api box against a local server, HTTPS, the key store, the file dialog's library, sound, French dates, charsets, preferences, Drive and the lock kept out, Drive's sign-in parts, the Mac's system unlock bridge, and whether the app carries the phone's signed `.apk` and its size), writes one line each (`OK` or `FAIL` with the error) and ends with `SELF-TEST PASSED` or `FAILED`.
   - `tools/self-test.sh` builds the shrunk Mac app and runs it (6 seconds after the build). `tools/release.sh mac` runs it first and stops when it fails.
   - On Windows the agent runs it on the installed app (`docs/WINDOWS-AGENT.md`, round 1).
   - **It found a real bug on its first run:** ProGuard's optimizer wrote code Java refuses, and no note with a graph could be shown or exported in the shrunk build. The optimizer is now off (`-dontoptimize`), shrinking stays; the installers grew by 2 MB.
@@ -259,12 +263,21 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Small findings, to fix in one sweep
 
-- **Seen on the real Pixel after a fresh install (12 November 13:35):** the first launch made the demo and opened « Bienvenue » (cold start 314 ms, no crash), but in the RAW editor: a new user's first sight is the note's markup. On a phone the first launch should show the rendered pane of « Bienvenue » (and probably any note opened from the explorer should open rendered by default there).
+- **Seen on the real Pixel after a fresh install (12 November 13:35):** the first launch made the demo and opened « Bienvenue » (cold start 314 ms, no crash), but in the RAW editor: a new user's first sight is the note's markup. On a phone the first launch should show the rendered pane of « Bienvenue » (and probably any note opened from the explorer should open rendered by default there). Done in batch M + L + 7: a phone opens a note on its rendered pane.
 
 - **Moving by the handle, what the owner meant (12 November):** « les lignes ne se déplaçaient pas tant que ça, rien ne bougeait vraiment, certaines parties semblaient packées de manière invisible ». The drag works on whole blocks, and nothing shows what a block is: a paragraph of several lines is one block, a whole list is one block, so a line he drags does not move by itself. To build after his answer: show the extent of what will move when the handle is hovered and during the drag; a handle per list item and, if he says so, per line of a paragraph, each moving one line of the note.
 - **The desktop's left action bar and the app's icon, 12 November.** The owner chose both from pictures shown in the conversation, after a first restyle of the bar built without asking was undone at his word: for looks, show examples BEFORE touching the code. The bar: each GROUP of actions in one card (« groupes en cartes »), after tiles (« pastilles ») tried on the real app and not liked. The icon: his hashtag on a tilted sheet of paper with a folded corner (« G1 »), `branding/icon-square.svg` and `icon-macos.svg`; `tools/installer/make_icns.py` makes the Mac, window and iOS pictures, `make_ico.py` the Windows one, the Android layers are drawn by hand from the same box.
 
 **Found on the real Pixel 6a (12 November, `docs/pixel-report.md`), still open after the Pixel lot:** the fields' names stay large capitals (finding 18, the gaps are even now); an export prints a video's round play mark, as built (17); the lock dialog shows the Drive address in clear (19); landscape, a pinch and a real finger on a block's handle were not tried. Drive keeps the owner's rule (« si déjà autorisé, parfait »): an account that already authorised Noteelus connects again by itself, only a never authorised one needs « Se connecter ».
+
+Left by the reviews of batch M + L + 7 and its merge (12 November):
+- The guide's server listens on every address of the Mac, not only the local network's one; its path is random and it lives ten minutes.
+- The first guide opened may make macOS ask whether Noteelus accepts incoming connections: never seen, the app being signed locally.
+- BiometricPrompt and the FragmentActivity that MainActivity became have never run, on the emulator or the phone; R8 kept the release building with no rule added.
+- `AndroidDriveAuth.reconnectQuietly` and its turn with « Se connecter » are tested through `SignInTurns` only, never on a phone.
+- Each start and end of a file coming from Drive reads the note again once (no block is composed again for it).
+- A file two devices sent at once stays twice on Drive: the oldest copy is used, the other never deleted.
+- The explorer's selection on a phone was tried with a simulated finger only.
 
 Left by the reviews of the Pixel lot (12 November):
 - A tap on a note row sending CloseDrawer to the phone's drawer has no test.
@@ -398,6 +411,18 @@ The owner's rule (10 November): the project is finished within one week of Claud
   - The phone's toast moved to the bottom of the screen, where it covers no title or close button.
   - At a phone's width a graph's category labels (bars or a line, up to eight) go on two lines, or slant when a word does not fit, instead of dropping some.
   - In crop mode on a phone the picture stands in from both sides of the screen (about 77 % of its width), out of Android's Back gesture.
+- **Batch M + L + 7 (12 November):**
+  - Cmd+A takes what the last clicked folder holds, or the rows beside the last clicked one.
+  - A folder and a row inside it, selected together, count as one: the folder.
+  - The selection is cleared by the search and the favourites filter, and is not kept across a restart.
+  - On a Mac without Touch ID the switch speaks of the Mac's password.
+  - The system's prompt shows only once the window has the focus: a lock after a time away never pops it over another app.
+  - Attachments live in « Noteelus/Pièces jointes » and are never deleted by sync; only the names the app gives its files are synced.
+  - When two devices send the same file, the oldest copy on Drive is the one used.
+  - A missing file is asked of Drive once between two syncs of the notes; Réessayer asks at once.
+  - The guide's server listens ten minutes at a random address, GET only; it stops with the guide or the lock.
+  - The guide shows the code's place and « Préparation du lien… » while the `.apk` is read and the server starts.
+  - On a phone the rendered pane is the first view; the switch still goes to the editor, and the view chosen is kept after Back.
 
 Change any of them by saying so.
 
