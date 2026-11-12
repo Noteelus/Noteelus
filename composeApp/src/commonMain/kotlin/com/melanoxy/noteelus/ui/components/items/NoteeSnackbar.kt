@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,6 +48,16 @@ import com.melanoxy.noteelus.ui.theme.DefaultTextSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
 
+// What a snackbar says and whether it is good news: the sign in front of it depends on that
+class NoteeSnackbarVisuals(
+    override val message: String,
+    val isSuccess: Boolean = false,
+) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction: Boolean = false
+    override val duration: SnackbarDuration = SnackbarDuration.Short
+}
+
 @Composable
 fun NoteeSnackbar(snackBarData: SnackbarData) {
 
@@ -57,10 +73,11 @@ fun NoteeSnackbar(snackBarData: SnackbarData) {
             modifier = Modifier.let {
                 if (platformIsDesktop()) it.align(
                     Alignment.TopEnd
-                ) else it.align(Alignment.Center)
+                ) else it.align(Alignment.BottomCenter).padding(bottom = 72.dp) // clear of the bottom bar, and of the title and close button of Réglages
             },
             message = snackBarData.visuals.message,
             actionLabel = snackBarData.visuals.actionLabel,
+            isSuccess = (snackBarData.visuals as? NoteeSnackbarVisuals)?.isSuccess == true,
             onActionClicked = { snackBarData.performAction() },
         )
 
@@ -74,6 +91,7 @@ fun CustomSnackbar(
     actionLabel: String? = null,
     onActionClicked: () -> Unit = {},
     actionTextColor: Color = Color.Black,
+    isSuccess: Boolean = false,
 ) {
 
     Card(
@@ -104,7 +122,14 @@ fun CustomSnackbar(
                 horizontalArrangement = Arrangement.Center
             ) {
 
-                AnimatedIcon(
+                if (isSuccess) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(BigIconSize).padding(end = MediumPadding),
+                    )
+                } else AnimatedIcon(
                     animatedIconAnimation = AnimatedIconAnimation.ALERT,
                     iconColor = MaterialTheme.colorScheme.onPrimary,
                     animationType = AnimationType.INFINITE,
