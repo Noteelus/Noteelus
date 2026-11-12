@@ -377,6 +377,26 @@ class EditorTablesTest {
         return bounds.left + layout.getCursorRect(shown?.toShown(noteOffset) ?: noteOffset).left
     }
 
+    // The caret or the selection the field tells, in the text it shows
+    private fun TestScene.inShown(selection: TextRange): TextRange {
+        val shown = NoteeTableAligner().shownOf(app.editorText, 1_000)?.takeIf { it.text == shownText() } ?: return selection
+        return TextRange(shown.toShown(selection.start), shown.toShown(selection.end))
+    }
+
+    // What f reads once the frames have stopped moving it: a menu grows into its place over its
+    // first frames, from the clock's time at the first of them, which the test moves on
+    private suspend fun TestScene.whenStill(f: () -> Float): Float {
+        var last = Float.NaN
+        app.waitUntil("it stops moving, at $last") {
+            clockMillis += 1_000
+            renderFrame()
+            renderFrame()
+            val now = f()
+            (now == last).also { last = now }
+        }
+        return last
+    }
+
     // The list of choices and the link field open at the caret, where the cell's text is drawn: as
     // far from it as they open from their text in a note shown as it is. A cell of the last column,
     // which the pads move far from where the note's offset would put it
@@ -390,24 +410,20 @@ class EditorTablesTest {
         suspend fun openings(): Pair<Float, Float> {
             app.ui { app.editorViewModel.onEditorTextFieldValueChange(app.bufferId, TextFieldValue(text, TextRange(cell + 3))) }
             // The field holds the caret before the keys, which it types where it shows it
-            app.waitUntil("the field has the caret") { screen.renderFrame(); screen.focusedFieldSelection == TextRange(cell + 3) }
+            app.waitUntil("the field has the caret") { screen.renderFrame(); screen.focusedFieldSelection == screen.inShown(TextRange(cell + 3)) }
             screen.typeText("\${bu")
             app.waitForEditorText(text.substring(0, cell + 3) + "\${bu" + text.substring(cell + 3))
             app.waitUntil("the list shows « budget », it shows ${screen.popupTexts}") { screen.renderFrame(); screen.popupTexts.any { it.first == "budget" } }
-            screen.clockMillis += 1_000
-            app.settle()
-            val list = screen.popupTexts.first { it.first == "budget" }.second.left - screen.caretX(cell + 3)
+            val list = screen.whenStill { screen.popupTexts.first { it.first == "budget" }.second.left } - screen.caretX(cell + 3)
             screen.pressKey(Key.Escape)
             app.waitUntil("the list closes") { screen.renderFrame(); screen.popupCount == 0 }
 
             app.ui { app.editorViewModel.onEditorTextFieldValueChange(app.bufferId, TextFieldValue(text, TextRange(cell, cell + 3))) }
-            app.waitUntil("the field has the selection") { screen.renderFrame(); screen.focusedFieldSelection == TextRange(cell, cell + 3) }
+            app.waitUntil("the field has the selection") { screen.renderFrame(); screen.focusedFieldSelection == screen.inShown(TextRange(cell, cell + 3)) }
             screen.pressKey(Key.K, withCommandKey = true)
             app.waitUntil("the link field opens") { screen.renderFrame(); screen.popupCount > 0 }
-            screen.clockMillis += 1_000
-            app.settle()
             // The field itself, not the layer it is drawn in, which takes the whole screen
-            val link = screen.popupNodeBounds.filter { it.width < 600f }.minOf { it.left } - screen.caretX(cell)
+            val link = screen.whenStill { screen.popupNodeBounds.filter { it.width < 600f }.minOf { it.left } } - screen.caretX(cell)
             screen.pressKey(Key.Escape)
             app.waitUntil("the link field closes") { screen.renderFrame(); screen.popupCount == 0 }
             return list to link
@@ -421,10 +437,11 @@ class EditorTablesTest {
         // The pads move the cell far
         assertTrue(linedX - screen.caretX(cell) > 60f, "the pads move the cell by ${linedX - screen.caretX(cell)}")
         val plain = openings()
-        // Within a column: once in a few runs the list opens a column to the left, in either case.
-        // Without the way through the pads it would open 13 columns off
-        assertTrue(abs(lined.first - plain.first) < 10f, "the list opens ${lined.first} from its text, ${plain.first} without the pads")
-        assertTrue(abs(lined.second - plain.second) < 10f, "the link field opens ${lined.second} from its text, ${plain.second} without the pads")
+        // To the pixel the menu is placed at: without the way through the pads it would open 13
+        // columns off. A column off, once in a few runs, was the menu read while it still grew from
+        // its first frame, with the pads or without
+        assertTrue(abs(lined.first - plain.first) < 1f, "the list opens ${lined.first} from its text, ${plain.first} without the pads")
+        assertTrue(abs(lined.second - plain.second) < 1f, "the link field opens ${lined.second} from its text, ${plain.second} without the pads")
     }
 
     // A search lights the word in its cell and not the pads around it; the line files dropped would
@@ -442,6 +459,18 @@ class EditorTablesTest {
         val shown = layout.layoutInput.text
         val lit = shown.spanStyles.filter { it.item.background.isSpecified }.map { shown.text.substring(it.start, it.end) }
         assertEquals(listOf("Loyer"), lit)
+        // A match from the space after a cell's text: the pad between them stays out of it
+        app.search(" | 95")
+        app.waitUntil("the search lights its matches") {
+            screen.renderFrame()
+            screen.field().first.layoutInput.text.let { text -> text.spanStyles.count { it.item.background.isSpecified } == 2 }
+        }
+        val shownNow = screen.field().first.layoutInput.text
+        val alignedNote = NoteeTableAligner().shownOf(note, 1_000)!!
+        val matches = Regex(Regex.escape(" | 95")).findAll(note).map { it.range.first to it.range.last + 1 }.toList()
+        val expected = matches.map { (start, end) -> alignedNote.text.substring(alignedNote.startToShown(start), alignedNote.endToShown(end)) }
+        assertTrue(expected.first().startsWith(" |"), expected.first())
+        assertEquals(expected, shownNow.spanStyles.filter { it.item.background.isSpecified }.sortedBy { it.start }.map { shownNow.text.substring(it.start, it.end) })
         app.search("")
 
         val aligned = NoteeTableAligner().shownOf(note, 1_000)!!
@@ -456,6 +485,32 @@ class EditorTablesTest {
         }
         val numbers = screen.texts.filter { it.first.trim().toIntOrNull() != null }.map { it.first.trim().toInt() }
         assertEquals((1..lineStarts.size).toList(), numbers)
+    }
+
+    // The editor's font has no glyph for a CJK character or an emoji: the system draws it with another
+    // font, over a part of a column that no spaces can line up. Such a row shows as typed, and every
+    // other row of the table lines up to the pixel, accents, € and — with them
+    @Test
+    fun aRowDrawnByAnotherFontShowsAsTypedAndTheOthersLineUpToThePixel() = runBlocking {
+        val table = "| Mot | Sens |\n|---|---|\n| 漢字 | kanji |\n| café 👍 | ok |\n| é € — | x |\n| un long mot | y |"
+        val text = "Avant\n\n$table\n\nAprès"
+        val screen = openTheNote(text)
+        app.waitUntil("the table is lined up") { screen.renderFrame(); screen.shownText() != text }
+        val (layout, _) = screen.field()
+        val shown = layout.layoutInput.text.text
+        val lines = shown.lines()
+        assertTrue("| 漢字 | kanji |" in lines && "| café 👍 | ok |" in lines, shown)
+        var start = 0
+        val pipes = lines.mapNotNull { line ->
+            val xs = line.indices.filter { line[it] == '|' }.map { layout.getBoundingBox(start + it).left }
+            start += line.length + 1
+            xs.takeIf { line.startsWith("|") && line !in listOf("| 漢字 | kanji |", "| café 👍 | ok |") }
+        }
+        assertEquals(4, pipes.size)
+        for (pipe in pipes.first().indices) {
+            val at = pipes.map { it[pipe] }
+            assertTrue(at.all { abs(it - at.first()) < 0.5f }, "pipe $pipe at $at in\n$shown")
+        }
     }
 
     @Test

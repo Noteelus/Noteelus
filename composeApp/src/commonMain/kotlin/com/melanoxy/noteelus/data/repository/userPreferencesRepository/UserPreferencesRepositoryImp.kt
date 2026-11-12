@@ -88,7 +88,7 @@ class UserPreferencesRepositoryImp(
     }
 
     override suspend fun setAlignEditorTables(enabled: Boolean) {
-        userPreferencesDao.update { it.copy(alignEditorTables = enabled) }
+        userPreferencesDao.update { it.copy(editorTablesAsTyped = !enabled) }
     }
 
     // Off forgets nothing: the folder stays for the next time the switch goes on

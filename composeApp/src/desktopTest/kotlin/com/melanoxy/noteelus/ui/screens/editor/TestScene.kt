@@ -48,6 +48,8 @@ class TestScene(
     private val width: Int = 800,
     private val height: Int = 600,
     private val density: Float = 1f,
+    // The scene's first frame drawn by the test too, as the frame an editor appears in
+    isDrawnByTheTestOnlyAtFirst: Boolean = false,
     content: @Composable () -> Unit,
 ) : AutoCloseable {
 
@@ -65,7 +67,7 @@ class TestScene(
     // While true only the test draws frames, with renderFrame: a test that counts the work of each
     // frame gets the same count however fast the machine is
     @Volatile
-    var isDrawnByTheTestOnly = false
+    var isDrawnByTheTestOnly = isDrawnByTheTestOnlyAtFirst
 
     // A window hands an Esc that nothing on the screen took to the back handlers, as Back on a
     // phone. The scene has no window, so it does the same here
