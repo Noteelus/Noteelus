@@ -2,11 +2,20 @@ package com.melanoxy.noteelus.notee
 
 // Reads a note line by line into the parts the rendered pane shows. A part starts at the start of
 // a line, so a #, a | or a --- inside a sentence stays in its sentence
-fun parseNoteeBlocks(text: String): List<NoteeBlock> = NoteeBlockParser(text).parse()
+fun parseNoteeBlocks(text: String): List<NoteeBlock> {
+    noteeParseProbe?.invoke(text.length)
+    return NoteeBlockParser(text).parse()
+}
+
+// Told of every reading of a whole note, with its length, for the test that measures the app's
+// work. Always null in the app
+@kotlin.concurrent.Volatile
+internal var noteeParseProbe: ((length: Int) -> Unit)? = null
 
 // The parts of the note, and what the editor says about the lines a table nearly holds, from one
 // reading of it
 internal fun noteeBlocksAndHintsOf(text: String): Pair<List<NoteeBlock>, List<NoteeEditorHint>> {
+    noteeParseProbe?.invoke(text.length)
     val parser = NoteeBlockParser(text)
     return parser.parse() to parser.hints
 }

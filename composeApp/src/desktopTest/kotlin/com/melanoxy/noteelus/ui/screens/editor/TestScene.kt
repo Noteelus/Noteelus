@@ -62,6 +62,11 @@ class TestScene(
     @Volatile
     var clockMillis = 0L
 
+    // While true only the test draws frames, with renderFrame: a test that counts the work of each
+    // frame gets the same count however fast the machine is
+    @Volatile
+    var isDrawnByTheTestOnly = false
+
     // A window hands an Esc that nothing on the screen took to the back handlers, as Back on a
     // phone. The scene has no window, so it does the same here
     private val backInput = DirectNavigationEventInput()
@@ -82,7 +87,7 @@ class TestScene(
     private val frames = thread(isDaemon = true) {
         try {
             while (true) {
-                SwingUtilities.invokeLater { if (!isFrozen) scene.render(clockMillis * 1_000_000) }
+                if (!isDrawnByTheTestOnly) SwingUtilities.invokeLater { if (!isFrozen && !isDrawnByTheTestOnly) scene.render(clockMillis * 1_000_000) }
                 Thread.sleep(16)
             }
         } catch (_: InterruptedException) {
