@@ -6,8 +6,8 @@
 From branding/icon-square.svg (the full-bleed drawing):
 - composeApp/icons/noteelus.icns, the square shrunk into Apple's 1024 grid (824 wide, corners of
   185) on a transparent ground, as branding/icon-macos.svg draws it;
-- composeApp/src/desktopMain/resources/noteelus-icon.png, the same at 256, for the window on
-  Windows and Linux;
+- composeApp/src/desktopMain/resources/noteelus-icon.png, the full square at 256 (the .ico's
+  picture, no margin), for the window on Windows and Linux;
 - iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png, the full square;
 - tools/installer/mac-installer-background.png, the icon the Mac's installer shows in its window.
 qlmanage draws an SVG on a white ground, never a transparent one: the rounded square is cut here.
@@ -80,7 +80,9 @@ def main():
         icns = os.path.join(ROOT, "composeApp", "icons", "noteelus.icns")
         subprocess.run(["iconutil", "-c", "icns", iconset, "-o", icns], check=True)
         window = os.path.join(ROOT, "composeApp", "src", "desktopMain", "resources", "noteelus-icon.png")
-        subprocess.run(["sips", "-z", "256", "256", mac, "--out", window], check=True, stdout=subprocess.DEVNULL)
+        # The full square, as the .ico: with the Mac's clear margin the title bar of Windows showed
+        # the icon small, with an odd padding (the owner, on his PC, 12 November)
+        subprocess.run(["sips", "-z", "256", "256", square, "--out", window], check=True, stdout=subprocess.DEVNULL)
         ios = os.path.join(ROOT, "iosApp", "iosApp", "Assets.xcassets", "AppIcon.appiconset", "app-icon-1024.png")
         shutil.copyfile(square, ios)
         preview = os.path.join(ROOT, "branding", "icon-preview.png")
