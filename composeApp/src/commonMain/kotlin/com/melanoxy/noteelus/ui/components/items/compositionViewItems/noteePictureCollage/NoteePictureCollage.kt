@@ -158,13 +158,14 @@ internal class NoteeMosaicRatios {
 // a mosaic starts, so that a picture decoded in one gallery lays out no other
 internal object NoteePictureRatios {
     private const val KEPT = 500
-    private val known = object : LinkedHashMap<String, Float>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?) = size > KEPT
-    }
+    private val known = LinkedHashMap<String, Float>()
 
     operator fun get(path: String): Float? = known[path]
+    // The oldest file goes once there are too many
     operator fun set(path: String, ratio: Float) {
+        known.remove(path)
         known[path] = ratio
+        if (known.size > KEPT) known.remove(known.keys.first())
     }
 }
 
