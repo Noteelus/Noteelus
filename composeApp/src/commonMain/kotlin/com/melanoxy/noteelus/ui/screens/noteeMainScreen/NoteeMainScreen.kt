@@ -77,6 +77,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
 import com.melanoxy.noteelus.ui.components.fileTree.node.Node
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrag
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragEffects
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDragOverlay
+import com.melanoxy.noteelus.ui.components.fileTree.explorerDragList
+import com.melanoxy.noteelus.ui.components.fileTree.explorerDragRow
+import androidx.compose.ui.layout.LocalPinnableContainer
 import com.melanoxy.noteelus.ui.components.fileTree.tree.Tree
 import com.melanoxy.noteelus.ui.components.items.LeftRightSelector
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -430,7 +436,11 @@ fun ExplorerContent(
                 ExplorerEvent.ExpandAllExplorerItems -> explorerTree.expandUntil(EXPLORER_BRANCH_DEPTH)
                 ExplorerEvent.CollapseAllExplorerItems -> explorerTree.collapseAll()
                 ExplorerEvent.UnselectNode -> explorerTree.clearSelection()
-                is ExplorerEvent.FocusElement -> focus(event.keys)
+                is ExplorerEvent.FocusElement -> {
+                    // Until then the row may still be found at its old place
+                    if (event.waitsForThePlace) withTimeoutOrNull(2_000) { snapshotFlow { currentElements }.first { it.holdsPath(event.keys) } }
+                    focus(event.keys)
+                }
             }
         }
 
@@ -594,11 +604,33 @@ fun BonsaiContent(
     var shownMenu by remember { mutableStateOf<ExplorerRowMenu?>(null) }
     val showMenu: (ExplorerRowMenu) -> Unit = { openMenu = it; shownMenu = it }
 
+    // A row dragged onto another or between two: a move as Couper and Coller make
+    val drag = remember { ExplorerDrag() }
+    drag.tree = tree
+    drag.onDrop = { dragged, drop -> actionBarUiState.onActionClick(ActionBarAction.DropExplorerItem(dragged, drop)) }
+    // On a phone a long press starts a drag; one that lifts without moving opens the row's menu
+    val onLongPressLifted by rememberUpdatedState { node: Node<ExplorerElement> ->
+        selectNode(node, false)
+        showMenu(ExplorerRowMenu(node.key, null))
+    }
+    val rowModifier: @Composable (Node<ExplorerElement>) -> Modifier = remember(drag) {
+        { node -> Modifier.explorerDragRow(drag, node, LocalPinnableContainer.current) { onLongPressLifted(it) } }
+    }
+    LaunchedEffect(drag.dragged != null) {
+        if (drag.dragged != null) {
+            openMenu = null
+            runCatching { drag.focus.requestFocus() }
+        }
+    }
+    ExplorerDragEffects(drag, tree, listState)
+
     Bonsai(
         tree = tree,
         style = ExplorerBonsaiStyle(showDates, clipboard),
-        modifier = modifier,
+        modifier = modifier.explorerDragList(drag),
         listState = listState,
+        rowModifier = rowModifier,
+        overlay = { scope -> ExplorerDragOverlay(drag, scope) },
         // No double click: a click on a row acts at once instead of waiting 300 ms for a second one
         onDoubleClick = null,
         onClick = { node ->
@@ -611,11 +643,10 @@ fun BonsaiContent(
                 tree.toggleExpansion(node)
             }
         },
-        // On a phone, where there is no right click, a long press opens the row's menu too, under it
-        onLongClick = { node ->
-            selectNode(node, false)
-            if (!platformIsDesktop()) showMenu(ExplorerRowMenu(node.key, null))
-        },
+        // A long press highlights the row. On a phone, where there is no right click, its menu opens
+        // under it once the finger lifts without having moved: a menu open at once would take the
+        // drag that may follow
+        onLongClick = { node -> selectNode(node, false) },
         // A right click highlights the row and opens its menu where the pointer is
         onContextMenu = { node, offset ->
             tree.clearSelection()
@@ -649,6 +680,13 @@ private fun Tree<ExplorerElement>.openKeys(): Set<String> =
 private fun NotesTree.branchKeys(): Set<String> =
     (containers.map { containerKey(it.container.id) } +
         (containers.flatMap { it.folders } + folders).map { folderKey(it.folder.id) }).toSet()
+
+// The rows of these keys, each holding the next
+private fun List<ExplorerElement>.holdsPath(keys: List<String>): Boolean {
+    var level = this
+    for (key in keys) level = (level.firstOrNull { it.key == key } ?: return false).children.orEmpty()
+    return true
+}
 
 private fun List<ExplorerElement>.holdsKey(key: String): Boolean =
     any { it.key == key || it.children.orEmpty().holdsKey(key) }

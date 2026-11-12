@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.actionBar
 
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 
 sealed class ActionBarAction {
@@ -32,6 +33,8 @@ sealed class ActionBarAction {
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
+    // A row of the explorer dragged and dropped onto a row or between two
+    data class DropExplorerItem(val dragged: ExplorerElement, val drop: ExplorerDrop) : ActionBarAction()
     object MoveExplorerSelectedItemUp : ActionBarAction()
     object MoveExplorerSelectedItemDown : ActionBarAction()
     object FocusSelectedExplorerElementOnExplorer : ActionBarAction()
