@@ -11,7 +11,10 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteePlayback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,8 +105,12 @@ internal class AttachmentActions(
         scope.launch {
             if (!isOnTheDevice(file.path) || mine != request) return@launch
             if (!playsItself(file.name)) return@launch openOutside(file.path)
+            val isSound = !isVideo(file.name)
+            // A sound is read whole before it plays: a long one would hold the window, so it is
+            // read off the main thread, its chip waiting quietly meanwhile
+            if (isSound) playbackFlow.value = NoteePlayback(file.path, isPlaying = false, positionMillis = 0, durationMillis = 0, isLoading = true)
             val loaded = try {
-                if (isVideo(file.name)) videos().load(file.path) else player().load(file.path)
+                if (isSound) withContext(Dispatchers.IO) { player().load(file.path) } else videos().load(file.path)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -111,7 +118,10 @@ internal class AttachmentActions(
                 // unless the note was left or another file tapped while it tried. A player whose
                 // native code does not load, as JavaFX's might on a computer it was never tried
                 // on, throws an Error: the pane must not go down with it
-                if (mine == request) openOutside(file.path)
+                if (mine == request) {
+                    playbackFlow.value = null
+                    openOutside(file.path)
+                }
                 return@launch
             }
             if (mine != request) return@launch loaded.release()
