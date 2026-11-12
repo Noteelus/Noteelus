@@ -285,7 +285,7 @@ fun CompositionScreen(
                             val landing = paneBlocks.dropFiles()
                             val pictures = landing?.pictures
                             if (pictures != null) compositionUiState.onDropFilesOnPictures(files, pictures, landing.at)
-                            else compositionUiState.onDropFiles(files, landing?.beforeKey)
+                            else compositionUiState.onDropFiles(files, landing?.beforeKey, landing?.afterKey)
                         },
                     )
                     .pointerInput(Unit) {

@@ -198,6 +198,61 @@ class PaneEmptyLinesTest {
         app.waitForEditorText(note)
     }
 
+    // Annuler right after typing on an empty line: the line is empty again, and the caret is on it
+    @Test
+    fun undoRightAfterTypingOnAnEmptyLineLeavesTheCaretOnIt() = runBlocking {
+        openNote(note)
+        clickOnEmptyLine(0)
+        scene.typeText("x")
+        app.waitForEditorText("Haut\n\nx\n\nBas")
+        settled()
+        undo()
+        app.waitForEditorText(note)
+        app.waitUntil("the empty line has the caret again, the focus shows '$field'") { scene.renderFrame(); field == "" }
+        settled()
+        scene.typeText("y")
+        app.waitForEditorText("Haut\n\ny\n\nBas")
+    }
+
+    // Under a table or a picture, which hold no caret, Backspace on an empty line takes it out and
+    // gives the caret to the end of the nearest text above
+    @Test
+    fun backspaceOnAnEmptyLineUnderATableOrAPictureGoesToTheTextAboveIt() = runBlocking {
+        for (block in listOf("| a | b |\n|---|---|\n| 1 | 2 |", "![a](absent.png)")) {
+            val withBlock = "Avant\n\n$block\n\n\nBas"
+            openNote(withBlock)
+            drawn("Bas")
+            app.waitUntil("one empty line shows under the block") { app.renderedItems.count { it.isAnEmptyLine } == 1 }
+            settled()
+            scene.clickAt(200f, boundsOf("Bas").top - gap - (line - gap) / 2f)
+            app.waitUntil("the empty line has the caret, the focus shows '$field'") { scene.renderFrame(); field == "" }
+            settled()
+            scene.pressKey(Key.Backspace)
+            app.waitForEditorText("Avant\n\n$block\n\nBas")
+            app.waitUntil("« Avant » has the caret, the focus shows '$field'") { scene.renderFrame(); field == "Avant" }
+            assertEquals(5, scene.focusedFieldSelection?.start)
+        }
+    }
+
+    // Under an open section the caret goes to its last text; under a closed one, whose texts are
+    // not shown, to the text above the section
+    @Test
+    fun backspaceOnAnEmptyLineUnderASectionGoesToTheTextShownAboveIt() = runBlocking {
+        for ((opener, expected) in listOf(":::details[S]{open}" to "dedans", ":::details[S]" to "Avant")) {
+            val withSection = "Avant\n\n$opener\ndedans\n:::\n\n\nBas"
+            openNote(withSection)
+            drawn("Bas")
+            app.waitUntil("one empty line shows under the section") { app.renderedItems.count { it.isAnEmptyLine } == 1 }
+            settled()
+            scene.clickAt(200f, boundsOf("Bas").top - gap - (line - gap) / 2f)
+            app.waitUntil("the empty line has the caret, the focus shows '$field'") { scene.renderFrame(); field == "" }
+            settled()
+            scene.pressKey(Key.Backspace)
+            app.waitForEditorText("Avant\n\n$opener\ndedans\n:::\n\nBas")
+            app.waitUntil("« $expected » has the caret, the focus shows '$field'") { scene.renderFrame(); field == expected }
+        }
+    }
+
     @Test
     fun enterAtTheEndOfAParagraphWritesOneLineEnd() = runBlocking {
         openNote(note)

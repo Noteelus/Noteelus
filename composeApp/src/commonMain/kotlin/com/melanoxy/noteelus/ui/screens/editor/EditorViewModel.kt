@@ -801,7 +801,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             val at = place?.takeIf { it.bufferId == bufferId }
             val intoPictures = at?.intoPictures
             if (pane != null && pane.bufferId == bufferId) {
-                pane.insertAfter { it.insertAttachments(attachments) }
+                // At the line of the pane's caret, as a block of its own
+                pane.insertAtCaretLine(asBlock = { text, at -> text.insertAttachmentsAsBlock(attachments, at) }) { it.insertAttachments(attachments) }
             } else if (intoPictures != null) {
                 // On a picture or a gallery: its pictures join it, the other files go under its block,
                 // all in one step. Where the note no longer holds it, they go at the cursor

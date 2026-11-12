@@ -339,6 +339,18 @@ class FilesDroppedTest {
         app.waitForEditorText("Avant Après")
     }
 
+    // On the empty line right above a paragraph the picture is a block of its own, the gap of a
+    // dropped file under it: it does not join the paragraph
+    @Test
+    fun aPicturePastedOnTheEmptyLineAboveAParagraphKeepsAGapUnderIt() = runBlocking {
+        openNote("Avant\n\n\nAprès")
+        app.ui { app.noteRepository.noteEditorSession.edit(app.bufferId) { it.copy(selection = TextRange(7)) } }
+        app.ui { app.editorViewModel.paste(ClipboardPaste.Picture("2026-11-12 14.03.05.png", byteArrayOf(1))) }
+        app.waitUntil("the picture is stored") { app.joinedFiles().size == 1 }
+        val name = stored("2026-11-12 14.03.05.png")
+        app.waitForEditorText("Avant\n\n![2026-11-12 14.03.05]($name)\n\nAprès")
+    }
+
     @Test
     fun filesCopiedInTheFinderAndPastedGoInAsDropped() = runBlocking {
         openNote("Texte")
