@@ -196,6 +196,20 @@ class PictureFrameTest {
         assertEquals(note, app.editorText)
     }
 
+    // Zoomed back out to what the tile shows without a crop, Valider takes the key out rather than
+    // writing a crop of the whole picture
+    @Test
+    fun aFramingZoomedBackToTheWholeTileTakesTheCropOut() = runBlocking {
+        val note = "![a](q.png)\n![b](r.png){crop=25,25,50,50}"
+        openNote(note)
+        frameByDoubleClick(second)
+        scene.setProgress(slider, 1f)
+        scene.renderFrame()
+        scene.clickOn(text(APPLY))
+        look("![a](q.png)\n![b](r.png)")
+        undo(note)
+    }
+
     // « Cadrer » in a picture's menu opens the same framing
     @Test
     fun cadrerInTheMenuFramesThePicture() = runBlocking {
