@@ -12,6 +12,8 @@ source tools/jdk21.sh
 report="${1:-${TMPDIR:-/tmp}/noteelus-self-test.txt}"
 
 JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable
+# Signed as the installed app is, so that the Keychain knows every build as the same program
+tools/signing/sign-mac.sh composeApp/build/compose/binaries/main-release/app/Noteelus.app
 
 # The app prints each line as it goes, and writes it to the report. An old report must not pass
 # for the new one when the app cannot even start
