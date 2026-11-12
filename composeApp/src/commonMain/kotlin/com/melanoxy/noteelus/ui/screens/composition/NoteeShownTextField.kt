@@ -68,6 +68,9 @@ import noteelus.composeapp.generated.resources.composition_menu_edit_link
 import noteelus.composeapp.generated.resources.composition_menu_remove_link
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.math.abs
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.staticCompositionLocalOf
 
 // A text of the pane that can be typed in, in its laid-out look. At rest it is the text the pane
 // shows, its links working; a tap puts a caret where it fell, and the same text, in the same place
@@ -93,6 +96,9 @@ internal fun NoteeShownTextField(
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.block, editing) }
     var isEditing by remember { mutableStateOf(startsFocused) }
+    // ↑ at its start and ↓ at its end take the caret to the text of the pane above or under it, an
+    // empty line of the note included (4.2). Outside the pane, as in an export, there is none
+    val carets = LocalPaneCarets.current
     val menuScope = LocalPaneMenuScope.current
     val isMenuOpen = isItemMenuOpen || menuKey != null && menuScope?.menus?.openMenu?.key == menuKey
     val closeMenu: () -> Unit = if (menuKey != null) ({ menuScope?.menus?.close() }) else closeItemMenu
@@ -144,6 +150,14 @@ internal fun NoteeShownTextField(
         onDispose { paneMenus?.removeAtPoint(linkEntries) }
     }
 
+    // How this text takes the caret that ↑ or ↓ sends it, told to the pane each time it is placed
+    val takeCaret = remember(editor) {
+        { caret: Int ->
+            editor.startAt(caret)
+            isEditing = true
+        }
+    }
+
     if (!isEditing) {
         val rest = editor.restText(text, editing)
         if (rest.isEmpty() && showsNothingWhenEmpty) return
@@ -151,7 +165,7 @@ internal fun NoteeShownTextField(
         val showsPlaceholder = rest.isBlank() && placeholder != null
         linkMenu.text = rest
         NoteeInlineText(
-            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it },
+            modifier = modifier.onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret) },
             text = if (showsPlaceholder) placeholder!! else rest,
             style = style,
             onTapAt = { at ->
@@ -213,6 +227,14 @@ internal fun NoteeShownTextField(
                 tabTaken[0]
             }
             isTab -> tabTaken[0]
+            carets != null && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) && !event.isShiftPressed &&
+                editor.value.selection.collapsed && editor.value.composition == null -> {
+                val isDown = event.key == Key.DirectionDown
+                val isAtTheEdge = editor.value.selection.start == if (isDown) editor.value.text.length else 0
+                val take = if (isAtTheEdge) carets.next(editor, isDown) else null
+                if (take != null && event.type == KeyEventType.KeyDown) take(if (isDown) 0 else Int.MAX_VALUE)
+                take != null
+            }
             event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
                 event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
             else -> false
@@ -242,7 +264,7 @@ internal fun NoteeShownTextField(
                 }
             }
             .onPreviewKeyEvent(keys)
-            .onGloballyPositioned { linkMenu.coordinates = it }
+            .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret) }
             // After the item's menu asked to open on this press, before anything is drawn
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -363,3 +385,29 @@ private object NoteeShownTransformation : VisualTransformation {
         return TransformedText(drawn, OffsetMapping.Identity)
     }
 }
+
+// The texts of the pane the caret goes across with ↑ and ↓ (4.2), the empty lines of the note
+// among them, each where it was last placed, and how it takes the caret. A text that left the
+// pane is no longer placed, and is forgotten
+internal class PaneCarets {
+    private class Text(val coordinates: LayoutCoordinates, val take: (caret: Int) -> Unit)
+
+    private val texts = HashMap<Any, Text>()
+
+    fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit) {
+        texts[id] = Text(coordinates, take)
+    }
+
+    // How the text nearest under the one of id, or over it, takes the caret: null when none is placed
+    fun next(id: Any, isDown: Boolean): ((Int) -> Unit)? {
+        texts.values.removeAll { !it.coordinates.isAttached }
+        val from = texts[id]?.coordinates?.positionInRoot()?.y ?: return null
+        return texts.entries.asSequence()
+            .filter { it.key != id }
+            .map { (_, text) -> text.coordinates.positionInRoot().y to text.take }
+            .filter { (top, _) -> if (isDown) top > from else top < from }
+            .minByOrNull { (top, _) -> abs(top - from) }?.second
+    }
+}
+
+internal val LocalPaneCarets = staticCompositionLocalOf<PaneCarets?> { null }

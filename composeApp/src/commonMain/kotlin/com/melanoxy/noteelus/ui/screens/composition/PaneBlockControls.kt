@@ -252,6 +252,9 @@ internal fun PaneBlockFrame(
     groupId: String,
     group: List<String>,
     index: Int,
+    // An empty line of the note is no block: it has no handle and no +, and nothing lands on it. It
+    // is framed all the same, so that typing on it makes it a paragraph without a new field
+    isMovable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val blocks = LocalPaneBlocks.current
@@ -261,9 +264,9 @@ internal fun PaneBlockFrame(
     }
 
     val drag = blocks.drag
-    val isDragged = drag?.key == key
+    val isDragged = isMovable && drag?.key == key
     // The parts of one paragraph move as one block, and nothing goes between them
-    val span = blocks.spanOf(group, index)
+    val span = if (isMovable) blocks.spanOf(group, index) else index..index
     val joinsNext = index < span.last
     val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
     var isInsertMenuOpen by remember { mutableStateOf(false) }
@@ -276,7 +279,7 @@ internal fun PaneBlockFrame(
     }
     // The gap under a section's last block is the gap under the section too: the section's gap
     // shows both +, the block's indented as the block is
-    val isLastInSection = groupId.isNotEmpty() && index == group.lastIndex
+    val isLastInSection = isMovable && groupId.isNotEmpty() && index == group.lastIndex
     val isGapPointedAt by remember(blocks, key, groupId, isLastInSection) {
         derivedStateOf { blocks.hoveredGap == key || isLastInSection && blocks.hoveredGap == groupId }
     }
@@ -285,8 +288,8 @@ internal fun PaneBlockFrame(
     // under it, instead of the handle, while the pointer is in that gap. A phone shows both on the
     // block a long press selected, the + in the middle of the gap
     val isAtThePlus = !blocks.isTouch && (isGapPointedAt || isPlusHovered || isInsertMenuOpen)
-    val showsHandle = isDragged || (drag == null && isPointedAt && !isAtThePlus)
-    val showsPlus = isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus)
+    val showsHandle = isMovable && (isDragged || (drag == null && isPointedAt && !isAtThePlus))
+    val showsPlus = isMovable && (isInsertMenuOpen || drag == null && !joinsNext && (if (blocks.isTouch) isPointedAt else isAtThePlus))
     // The fades are read where they are drawn, so that a fade draws the handle or the + again
     // without composing the block again at each of its frames
     val handleAlpha = animateFloatAsState(if (showsHandle) 1f else 0f)
@@ -303,10 +306,10 @@ internal fun PaneBlockFrame(
     dragger.index = index
 
     // The same while the block's place in its list is the same: the menus of the block read it
-    val moves = remember(blocks, key, group, span) {
+    val moves = remember(blocks, key, group, span, isMovable) {
         PaneBlockMoves(
-            up = if (span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
-            down = if (span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
+            up = if (isMovable && span.first > 0) ({ blocks.onMove(key, group[span.first - 1], false) }) else null,
+            down = if (isMovable && span.last < group.lastIndex) ({ blocks.onMove(key, group[span.last + 1], true) }) else null,
         )
     }
 
@@ -327,15 +330,18 @@ internal fun PaneBlockFrame(
             .zIndex(if (showsPlus || isDragged || isRaised) 1f else 0f)
             .onGloballyPositioned { coordinates ->
                 val list = blocks.listCoordinates
-                if (list != null && list.isAttached && coordinates.isAttached) {
+                if (isMovable && list != null && list.isAttached && coordinates.isAttached) {
                     blocks.bounds[key] = list.localBoundingBoxOf(coordinates, clipBounds = false)
                 }
             }
-            .pointerInput(blocks, key) {
+            .pointerInput(blocks, key, isMovable) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (blocks.isTouch) {
+                        if (!isMovable) {
+                            // Over an empty line, the pointer is over no block
+                            if (!blocks.isTouch && event.type == PointerEventType.Enter) blocks.hovered = null
+                        } else if (blocks.isTouch) {
                             if (event.type != PointerEventType.Press) continue
                             if (blocks.selected == key) blocks.isPressOnTheSelected = true
                             val down = event.changes.firstOrNull { it.pressed } ?: continue
@@ -366,7 +372,7 @@ internal fun PaneBlockFrame(
         // The gap under the block, where its + shows. It holds nothing else, so it takes no click
         // from the blocks around it, and the block's own parts come before it: the + of a section's
         // last block is in that part. A paragraph has none between its text and its pictures
-        if (!joinsNext) Box(
+        if (!joinsNext && isMovable) Box(
             modifier = Modifier
                 .matchParentSize()
                 .inGapBelow(BlockSpacing, Gutter)
@@ -404,7 +410,7 @@ internal fun PaneBlockFrame(
                     firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
                 }
         ) {
-            CompositionLocalProvider(LocalPaneBlockMoves provides moves, LocalPaneBlockDragger provides dragger) {
+            CompositionLocalProvider(LocalPaneBlockMoves provides moves.takeIf { isMovable }, LocalPaneBlockDragger provides dragger) {
                 content()
             }
         }
@@ -416,11 +422,11 @@ internal fun PaneBlockFrame(
             modifier = Modifier
                 .matchParentSize()
                 .inGutter(Gutter)
-                .pointerInput(blocks, key) {
+                .pointerInput(blocks, key, isMovable) {
                     awaitPointerEventScope {
                         while (true) {
                             when (awaitPointerEvent().type) {
-                                PointerEventType.Enter, PointerEventType.Move -> if (!blocks.isTouch) blocks.hovered = key
+                                PointerEventType.Enter, PointerEventType.Move -> if (!blocks.isTouch && isMovable) blocks.hovered = key
                                 PointerEventType.Exit -> if (blocks.hovered == key) blocks.hovered = null
                             }
                         }

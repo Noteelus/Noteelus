@@ -7,10 +7,12 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeEdit
 import com.melanoxy.noteelus.notee.NoteeShownValue
+import com.melanoxy.noteelus.notee.isNoteeEmptyLineAt
 import com.melanoxy.noteelus.notee.isNoteeOfANewerVersion
 import com.melanoxy.noteelus.notee.noteeKeepsItsBlocks
 import com.melanoxy.noteelus.notee.noteeLineEndOf
 import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
+import com.melanoxy.noteelus.notee.noteeParagraphOnAnEmptyLine
 import com.melanoxy.noteelus.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.parseNoteeInline
@@ -76,6 +78,7 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         // A burst begun on another reading of the values: what it saw is not what the note shows
         if (parseNoteeInline(base, valueOf).text != baseShown) return NoteeShownWritten.Stale
         if (expected == null) return create(bufferId, base, from, to, typed, burst, valueOf, styled, writing)
+        if (expected.text.isEmpty()) return onAnEmptyLine(bufferId, expected.start, base, from, to, typed, burst, valueOf, styled, writing)
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, current ->
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
@@ -90,6 +93,32 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
             listOf(changeOf(current, text))
         }
         return if (written == null && result is NoteeShownWritten.Written) NoteeShownWritten.Stale else result
+    }
+
+    // The first keys typed on an empty line of the note: the paragraph starts on that very line, and
+    // an empty line is written between it and a line right above or under it that holds something,
+    // so that it never joins a block there (4.2). Nothing is written once the line holds something
+    private fun onAnEmptyLine(
+        bufferId: Long, at: Int, base: String, from: Int, to: Int, typed: String, burst: Any,
+        valueOf: (String) -> NoteeShownValue, styled: (String) -> AnnotatedString, writing: (NoteePaneBlock) -> Unit,
+    ): NoteeShownWritten {
+        var result: NoteeShownWritten = NoteeShownWritten.Stale
+        session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
+            val note = value.text
+            if (isNoteeOfANewerVersion(note) || !isNoteeEmptyLineAt(note, at)) return@edit value
+            val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
+                noteeParagraphOnAnEmptyLine(note, at, changed).first.let { keepsItsBlocks(note, it.start, it.end - it.start, it.text) }
+            }
+            if (edit == null) {
+                result = NoteeShownWritten.Refused
+                return@edit value
+            }
+            val source = base.replaceRange(edit.start, edit.end, edit.text)
+            val (written, start) = noteeParagraphOnAnEmptyLine(note, at, source)
+            result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
+            value.replaceKeepingSelection(written.start, written.end, written.text)
+        }
+        return result
     }
 
     // The first keys of a paragraph opened below the last block: a blank line and what they type are

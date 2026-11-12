@@ -587,11 +587,14 @@ class RenderedPaneTest {
     }
 
     @Test
-    fun blankLinesAreNotItems() = runBlocking {
+    fun blankLinesShowLineForLine() = runBlocking {
         openNote("\none\n\n \n\ntwo\n\n")
 
-        assertPaneShows("text 'one'", "text 'two'")
-        assertEquals(2, app.renderedItems.size, "${app.renderedItems}")
+        // One empty line at the start; between the paragraphs the first of three is the usual gap
+        // and two show, a line of spaces among them; none at the end (4.2)
+        val texts = app.renderedItems.map { it as CompositionItem.Text }
+        assertEquals(listOf("", "one", "", "", "two"), texts.map { it.text.text })
+        assertEquals(listOf(true, false, true, true, false), texts.map { it.isEmptyLine })
     }
 
     @Test

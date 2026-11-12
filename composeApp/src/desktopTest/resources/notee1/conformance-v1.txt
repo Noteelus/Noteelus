@@ -235,3 +235,13 @@ CELL COLOURS | « Couleur » > red on the selection of the two cells of row 1 in
 CELL COLOURS | « Ligne » > « Couleur » > blue in `| a | b | c |⏎|---|---|---|⏎| 1 |` -> `| 1 {bg=blue} | {bg=blue} | {bg=blue} |`; « Colonne » > « Couleur » > green on column a -> `| a {bg=green} | b | c |` and `| 1 {bg=green} |`
 CELL COLOURS | typing x in the empty cell of `| {bg=red} |` -> `| x {bg=red} |`; emptying `| x {bg=red} |` or clearing it -> `| {bg=red} |`; the cell with the focus shows « x », without the group
 CELL COLOURS | cells copied in the app from `| x {bg=red} | y |` and pasted over `| 1 | 2 {bg=green} |` -> `| x {bg=red} | y |`; the same text pasted from another app -> `| x | y {bg=green} |`
+EMPTY LINES | `- un⏎- deux`, twelve empty lines, then `| a | b |⏎|---|---|⏎| 1 | 2 |` (the owner's note) -> the list, eleven empty lines, the table
+EMPTY LINES | `:::details[S]{open}⏎- a⏎- b⏎:::⏎fin` -> a section holding a list of two items, then « fin »; `:::details[S]{open}⏎⏎x⏎⏎:::` -> a section holding « x » and no empty line
+EMPTY LINES | `# A⏎B` and `# A⏎⏎B` -> a title and a paragraph, no empty line between them; `# A⏎⏎⏎B` -> one empty line between them; `# A⏎` and 12 line ends, then `B` -> eleven
+EMPTY LINES | `⏎⏎A⏎⏎⏎` -> two empty lines, then « A », and nothing after it
+EMPTY LINES | `:::details[S]{open}⏎⏎⏎A⏎⏎⏎:::` -> a section holding one empty line, « A », one empty line: the opener and the closer count as blocks
+EMPTY LINES | `- a⏎⏎- b` -> two lists, no empty line between them; `- a⏎⏎⏎- b` -> two lists, one empty line between them
+EMPTY LINES | `> a⏎>⏎> b` -> one quote of three lines, the middle one empty; `> a⏎⏎> b` -> two quotes; `Table: t⏎⏎| a |⏎|---|` -> a paragraph, then a table without a name, no empty line
+EMPTY LINES | ```` ```⏎a⏎⏎⏎b⏎``` ```` -> one code block « a⏎⏎⏎b », no empty line; `::notee{v=2}⏎⏎⏎A` -> the banner, one empty line, « A »
+EMPTY LINES | `A⏎⏎⏎B`: typing x on its empty line -> `A⏎⏎x⏎⏎B`, as one step that Annuler takes back; Enter on it -> `A⏎⏎⏎⏎B`; Backspace on it -> `A⏎⏎B`
+EMPTY LINES | `A⏎⏎B⏎⏎⏎⏎C`: B moved under C -> `A⏎⏎⏎⏎C⏎⏎B`; A moved under B -> `B⏎⏎A⏎⏎⏎⏎C`
