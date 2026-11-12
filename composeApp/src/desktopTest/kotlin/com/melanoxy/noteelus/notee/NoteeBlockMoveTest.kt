@@ -39,6 +39,34 @@ class NoteeBlockMoveTest {
         assertEquals("C\n\nA\n\nB\n", moved(note, c, a, after = false))
     }
 
+    // The empty lines around a moved block (4.2): the larger gap stays where it leaves, whichever side
+    // it is on, and it lands with one empty line, the gap that was there staying on its other side
+    @Test
+    fun theLargerGapStaysWhereTheBlockLeaves() {
+        val below = "A\n\nB\n\n\n\nC"
+        val (_, b, c) = parts(below)
+        assertEquals("A\n\n\n\nC\n\nB", moved(below, b, c, after = true))
+        val above = "A\n\n\n\nB\n\nC"
+        val (_, b2, c2) = parts(above)
+        assertEquals("A\n\n\n\nC\n\nB", moved(above, b2, c2, after = true))
+        // As large: the gap under it stays, as before the rule
+        val even = "A\n\n\nB\n\n\nC"
+        val (a3, b3, _) = parts(even)
+        assertEquals("B\n\nA\n\n\nC", moved(even, b3, a3, after = false))
+    }
+
+    @Test
+    fun aBlockLandsWithOneEmptyLineAndTheGapThatWasThereStaysOnItsOtherSide() {
+        val note = "A\n\nB\n\n\n\nC"
+        val (a, b, c) = parts(note)
+        assertEquals("B\n\nA\n\n\n\nC", moved(note, a, b, after = true))
+        assertEquals("A\n\n\n\nC\n\nB", moved(note, b, c, after = true))
+        // Before C: the three empty lines stay above it, between A and the moved block
+        val other = "B\n\nA\n\n\n\nC"
+        val (b2, _, c2) = parts(other)
+        assertEquals("A\n\n\n\nB\n\nC", moved(other, b2, c2, after = false))
+    }
+
     @Test
     fun aDropWhereTheBlockIsWritesNothing() {
         val note = "A\n\nB\n\nC"

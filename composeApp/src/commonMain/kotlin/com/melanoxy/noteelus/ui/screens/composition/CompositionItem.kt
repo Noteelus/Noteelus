@@ -54,6 +54,9 @@ sealed class CompositionItem {
         val editing: NoteeShownEditing? = null,
         // A paragraph opened below the last block, empty until a key is typed: it takes the focus
         val isNew: Boolean = false,
+        // An empty line of the note that shows (4.2, line for line): one line of the body text high,
+        // the gap around it included. Typing on it starts a paragraph on that line, on the same key
+        val isEmptyLine: Boolean = false,
     ) : CompositionItem ()
 
     // The lines of a list, with their bullets, numbers or boxes

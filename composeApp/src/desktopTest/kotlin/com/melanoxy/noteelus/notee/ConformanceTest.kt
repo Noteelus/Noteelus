@@ -15,6 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import com.melanoxy.noteelus.ui.screens.composition.NoteePaneBlock
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownKey
+import com.melanoxy.noteelus.ui.screens.composition.NoteeShownEditing
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_CHIP_TAG
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.screens.composition.NOTEE_UNKNOWN_DIRECTIVE_TAG
@@ -71,6 +74,8 @@ private val VIDEO_CASES = (220..224).toSet()
 private val GRAPH_SETTINGS_CASES = (225..228).toSet()
 // The colours of a table's cells (4.11), lot T
 private val CELL_COLOUR_CASES = (229..237).toSet()
+// The empty lines, what is typed is what is seen (4.2), lot B
+private val EMPTY_LINE_CASES = (238..247).toSet()
 
 // The notes the tests of M9 link to, by uuid. ABSENT_UUID is on no device
 private const val BUDGET_UUID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
@@ -930,6 +935,49 @@ class ConformanceTest {
         val copied = listOf(listOf("x", "y"))
         writesTable(237, target, "| a | b |\n|---|---|\n| x {bg=red} | y |") { onAction!!(NoteeTableAction.Paste(0, 0, copied, listOf(listOf(NoteeColor.Red, null)))) }
         writesTable(237, target, "| a | b |\n|---|---|\n| x | y {bg=green} |") { onAction!!(NoteeTableAction.Paste(0, 0, copied)) }
+
+        // ---- EMPTY LINES (lot B) ----
+        val eleven = Array(11) { "E" }
+        shows(238, "- un\n- deux" + "\n".repeat(13) + "| a | b |\n|---|---|\n| 1 | 2 |", "List[0:- un | 0:- deux]", *eleven, "Table[a ¦ b⏎1 ¦ 2]")
+        shows(239, ":::details[S]{open}\n- a\n- b\n:::\nfin", "Details(open 'S')[List[0:- a | 0:- b]]", "P[fin]")
+        shows(239, ":::details[S]{open}\n\nx\n\n:::", "Details(open 'S')[P[x]]")
+        shows(240, "# A\nB", "H1[A]", "P[B]")
+        shows(240, "# A\n\nB", "H1[A]", "P[B]")
+        shows(240, "# A\n\n\nB", "H1[A]", "E", "P[B]")
+        shows(240, "# A\n" + "\n".repeat(12) + "B", "H1[A]", *eleven, "P[B]")
+        shows(241, "\n\nA\n\n\n", "E", "E", "P[A]")
+        shows(242, ":::details[S]{open}\n\n\nA\n\n\n:::", "Details(open 'S')[E · P[A] · E]")
+        shows(243, "- a\n\n- b", "List[0:- a]", "List[0:- b]")
+        shows(243, "- a\n\n\n- b", "List[0:- a]", "E", "List[0:- b]")
+        shows(244, "> a\n>\n> b", "Q[a⏎⏎b]")
+        shows(244, "> a\n\n> b", "Q[a]", "Q[b]")
+        shows(244, "Table: t\n\n| a |\n|---|", "P[Table: t]", "Table[a]")
+        shows(245, "```\na\n\n\nb\n```", "Code()[a⏎⏎⏎b]")
+        shows(245, "::notee{v=2}\n\n\nA", "Banner[$NEWER_VERSION]", "E", "P[A]")
+        writesOnAnEmptyLine(246, "A\n\n\nB", "A\n\nx\n\nB", undoes = true) { block -> write(block, "", "", 0, 0, "x", Any()) }
+        writesOnAnEmptyLine(246, "A\n\n\nB", "A\n\n\n\nB") { block -> onKey!!(NoteeShownKey.Enter, block, 0, "") {} }
+        writesOnAnEmptyLine(246, "A\n\n\nB", "A\n\nB") { block -> onKey!!(NoteeShownKey.BackspaceAtStart, block, 0, "") {} }
+        checks += Check(247, "a block moved keeps the larger gap where it leaves") {
+            val note = "A\n\nB\n\n\n\nC"
+            val (a, b, c) = parseNoteeBlocks(note).filter { it !is NoteeBlock.Blank }.map { it.start until it.end }
+            assertEquals("A\n\n\n\nC\n\nB", note.withNoteeEdits(noteeBlockMoveEdits(note, b, c, after = true)!!))
+            assertEquals("B\n\nA\n\n\n\nC", note.withNoteeEdits(noteeBlockMoveEdits(note, a, b, after = true)!!))
+        }
+    }
+
+    // What a key or a typed letter on the first empty line the pane shows for the note writes into
+    // it, and Annuler takes it back as one step
+    private fun writesOnAnEmptyLine(case: Int, note: String, written: String, undoes: Boolean = false, act: NoteeShownEditing.(NoteePaneBlock) -> Unit) {
+        checks += Check(case, "'${note.shown()}' + a key on its empty line") {
+            val line = paneOf(note).withTheItemsInside().first { it is CompositionItem.Text && it.isEmptyLine } as CompositionItem.Text
+            val editing = line.editing ?: fail("the empty line takes no caret")
+            app.ui { editing.act(editing.block!!) }
+            assertWritten(note, written)
+            if (undoes) {
+                app.ui { editing.onUndo() }
+                assertWritten(written, note)
+            }
+        }
     }
 
     // ---- THE LIST IS THE ONE OF THE SPEC ----
@@ -937,15 +985,15 @@ class ConformanceTest {
     @Test
     fun theTestsAreTheOnesOfTheSpec() {
         assertEquals(File("../docs/notee1/conformance-v1.txt").readText(), listText, "the copy of the list in the resources")
-        assertEquals(237, listLines.size)
+        assertEquals(247, listLines.size)
 
         // Each test is either one of M1 to M7, written here, or one of a later milestone
         assertEquals(emptySet(), builtCases intersect laterCases.keys)
-        assertEquals((1..237).toList(), (builtCases + laterCases.keys).sorted())
+        assertEquals((1..247).toList(), (builtCases + laterCases.keys).sorted())
         assertEquals(emptySet(), STILL_TO_BUILD - builtCases, "tests of STILL_TO_BUILD that are not built")
         assertTrue(
-            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES + GRAPH_SETTINGS_CASES + CELL_COLOUR_CASES),
-            "M2 to M9, the pictures, the videos, the graph settings and the cell colours are built"
+            builtCases.containsAll(M2_CASES + M3_CASES + M4_CASES + M5_CASES + M6_CASES + M7_CASES + M9_CASES + PICTURE_CASES + VIDEO_CASES + GRAPH_SETTINGS_CASES + CELL_COLOUR_CASES + EMPTY_LINE_CASES),
+            "M2 to M9, the pictures, the videos, the graph settings, the cell colours and the empty lines are built"
         )
     }
 
@@ -973,10 +1021,10 @@ class ConformanceTest {
             }
 
             val failing = failures.keys
-            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES - GRAPH_SETTINGS_CASES - CELL_COLOUR_CASES
+            val m1Cases = builtCases - M2_CASES - M3_CASES - M4_CASES - M5_CASES - M6_CASES - M7_CASES - M9_CASES - PICTURE_CASES - VIDEO_CASES - GRAPH_SETTINGS_CASES - CELL_COLOUR_CASES - EMPTY_LINE_CASES
             listOf(
                 "M1" to m1Cases, "M2" to M2_CASES, "M3" to M3_CASES, "M4" to M4_CASES, "M5" to M5_CASES, "M6" to M6_CASES, "M7" to M7_CASES,
-                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES, "6h" to GRAPH_SETTINGS_CASES, "T" to CELL_COLOUR_CASES,
+                "M9" to M9_CASES, "6g-1" to PICTURE_CASES, "videos" to VIDEO_CASES, "6h" to GRAPH_SETTINGS_CASES, "T" to CELL_COLOUR_CASES, "B" to EMPTY_LINE_CASES,
             ).forEach { (milestone, cases) ->
                 val held = cases.count { it !in failing }
                 println("Notee 1 conformance, $milestone: ${cases.size} tests, $held hold, ${cases.size - held} still to build")
@@ -1184,6 +1232,7 @@ class ConformanceTest {
         // The key says which part of the note the text is
         is CompositionItem.Text -> when (val kind = key.split(':').getOrNull(1)) {
             "paragraph" -> "P[${text.shown()}]"
+            "empty" -> "E"
             else -> "Text($kind)[${text.shown()}]"
         }
         is CompositionItem.Table -> with(uiState) {
