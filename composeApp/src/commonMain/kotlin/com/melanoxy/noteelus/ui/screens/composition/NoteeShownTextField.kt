@@ -96,7 +96,7 @@ internal fun NoteeShownTextField(
     // The key the pane gives the caret to this text by, as to an empty line of the note under a gap
     caretKey: String? = null,
 ) {
-    val editor = remember { NoteeShownTextEditor(text, editing.block, editing) }
+    val editor = remember { NoteeShownTextEditor(text, editing.blockNow(), editing) }
     var isEditing by remember { mutableStateOf(startsFocused) }
     // ↑ at its start and ↓ at its end take the caret to the text of the pane above or under it, an
     // empty line of the note included (4.2). Outside the pane, as in an export, there is none
@@ -111,7 +111,7 @@ internal fun NoteeShownTextField(
         if (read[0] !== text || read[1] !== editing) {
             read[0] = text
             read[1] = editing
-            editor.onRead(text, editing.block, editing)
+            editor.onRead(text, editing.blockNow(), editing)
         }
     }
 

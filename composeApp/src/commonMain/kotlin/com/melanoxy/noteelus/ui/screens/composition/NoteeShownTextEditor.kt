@@ -51,10 +51,22 @@ data class NoteeShownEditing(
     val focusSentElsewhere: () -> NoteeFocusRequest? = { null },
     // What the toolbar's buttons and Cmd+B, Cmd+I and Cmd+U do in this text while it has the focus
     val toolbar: NoteeShownToolbar? = null,
-)
+    // Its lines where the newest reading of the note has them: the pane keeps an item that did not
+    // change from one reading to the next, and its lines may have moved
+    val blockNow: () -> NoteePaneBlock? = { block },
+) {
+    // The same lines are the same text to type in, wherever they are in the note: blockNow says
+    // where. Everything else counts, so that a reading that changes anything of it is a new one
+    override fun equals(other: Any?): Boolean = this === other || other is NoteeShownEditing &&
+        block?.text == other.block?.text && write == other.write && isInNote == other.isInNote && onUndo == other.onUndo && onRedo == other.onRedo &&
+        onFocusChange == other.onFocusChange && onKey == other.onKey && tabText == other.tabText && onArrowOut == other.onArrowOut &&
+        focus == other.focus && focusSentElsewhere == other.focusSentElsewhere && toolbar == other.toolbar && blockNow == other.blockNow
+
+    override fun hashCode(): Int = listOf(block?.text, write, isInNote, onUndo, onRedo, onFocusChange, onKey, tabText, onArrowOut, focus, focusSentElsewhere, toolbar, blockNow).hashCode()
+}
 
 // What the toolbar does in a text of the pane (lot 6k), as the view model writes it into the note
-class NoteeShownToolbar(
+data class NoteeShownToolbar(
     val bufferId: Long,
     // Writes what a toolbar function makes of the selection of shown, the text the field shows of the
     // block expected, as one step of Annuler. A function that writes text, as a link, says so: it
@@ -121,7 +133,11 @@ internal class NoteeShownTextEditor(
     // The block the note holds for what committed shows, as the last write or read left it
     private var expected: NoteePaneBlock? = block
 
-    val expectedBlock: NoteePaneBlock? get() = expected
+    val expectedBlock: NoteePaneBlock?
+        get() {
+            catchUp()
+            return expected
+        }
 
     private var burst: NoteeShownBurst? = null
 
@@ -146,6 +162,7 @@ internal class NoteeShownTextEditor(
 
     // A click put the caret there, out of any value it falls in
     fun startAt(offset: Int) {
+        catchUp()
         val caret = offset.coerceIn(0, committed.text.length)
         committed = committed.copy(selection = TextRange(snapped(caret, caret)))
         value = committed
@@ -158,6 +175,14 @@ internal class NoteeShownTextEditor(
         this.block = block
         this.editing = editing
         if (!isComposing) followTheNote()
+    }
+
+    // A text the pane kept from one reading of the note to the next is not read again, and its lines
+    // may have moved: before it writes or acts, it reads where the newest reading has them, as that
+    // reading would have told it
+    private fun catchUp() {
+        val now = editing.blockNow()
+        if (now !== block) onRead(shown, now, editing)
     }
 
     private fun followTheNote() {
@@ -199,6 +224,7 @@ internal class NoteeShownTextEditor(
         override val bufferId get() = editing.toolbar?.bufferId ?: -1L
         override fun format(function: (TextAndSelection) -> TextAndSelection) = formatSelection(function)
         override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
+            catchUp()
             editing.toolbar?.insertAfter?.invoke(expected, function)
         }
         override fun link() = openLinkField()
@@ -221,6 +247,7 @@ internal class NoteeShownTextEditor(
 
     // What the link field would edit at this selection of the shown text, or null
     fun linkEditAt(selection: TextRange): LinkEdit? {
+        catchUp()
         val toolbar = editing.toolbar ?: return null
         val block = expected ?: return null
         var edit: LinkEdit? = null
@@ -256,6 +283,7 @@ internal class NoteeShownTextEditor(
     }
 
     private fun writeWithFunction(selection: TextRange, writesText: Boolean, function: (TextAndSelection) -> TextAndSelection): Boolean {
+        catchUp()
         val toolbar = editing.toolbar ?: return false
         val block = expected ?: return false
         return when (val result = toolbar.format(block, committed.text, selection, writesText, function)) {
@@ -280,6 +308,7 @@ internal class NoteeShownTextEditor(
         val toolbar = editing.toolbar ?: return
         // A phone's keyboard composes the word under a tapped caret: it is written as it is first
         if (isComposing) onValueChange(value.copy(composition = null))
+        catchUp()
         val block = expected ?: return
         when (val result = toolbar.format(block, committed.text, committed.selection, false, function)) {
             is NoteeShownWritten.Written -> {
@@ -336,6 +365,7 @@ internal class NoteeShownTextEditor(
     }
 
     fun onValueChange(changed: TextFieldValue) {
+        catchUp()
         if (changed.composition != null) {
             // Shown in the styles around it, never written until it is committed
             value = changed.copy(annotatedString = restyled(changed.text, changed.selection.min))

@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.notee
 
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
 // Reads a note line by line into the parts the rendered pane shows. A part starts at the start of
 // a line, so a #, a | or a --- inside a sentence stays in its sentence
 fun parseNoteeBlocks(text: String): List<NoteeBlock> {
@@ -13,12 +16,36 @@ fun parseNoteeBlocks(text: String): List<NoteeBlock> {
 internal var noteeParseProbe: ((length: Int) -> Unit)? = null
 
 // The parts of the note, and what the editor says about the lines a table nearly holds, from one
-// reading of it
+// reading of it. The pane and the editor's hints both ask for each text the editor holds, at the
+// same moment and off the main thread: the one that comes second waits for the other's reading
+// rather than reading the note again
+@OptIn(ExperimentalAtomicApi::class)
 internal fun noteeBlocksAndHintsOf(text: String): Pair<List<NoteeBlock>, List<NoteeEditorHint>> {
-    noteeParseProbe?.invoke(text.length)
-    val parser = NoteeBlockParser(text)
-    return parser.parse() to parser.hints
+    while (true) {
+        val known = sharedReadings.load()
+        known.firstOrNull { it.text == text }?.let { return it.reading }
+        val reading = SharedReading(text)
+        if (sharedReadings.compareAndSet(known, listOf(reading) + known.take(SHARED_READINGS - 1))) return reading.reading
+    }
 }
+
+// The parts of the note, from the reading the editor's hints share
+internal fun noteeSharedBlocksOf(text: String): List<NoteeBlock> = noteeBlocksAndHintsOf(text).first
+
+// A text and its reading, made once by the first that asks for it
+private class SharedReading(val text: String) {
+    val reading by lazy {
+        noteeParseProbe?.invoke(text.length)
+        val parser = NoteeBlockParser(text)
+        parser.parse() to parser.hints
+    }
+}
+
+// The texts last read, the newest first: the open note, and a few notes it links to
+@OptIn(ExperimentalAtomicApi::class)
+private val sharedReadings = AtomicReference<List<SharedReading>>(emptyList())
+
+private const val SHARED_READINGS = 4
 
 // The cells of one line of a table, each from its start until its end with its spaces in, as the
 // parser cuts them: a | at the start or at the end of the line only opens or closes it, a \| and a
