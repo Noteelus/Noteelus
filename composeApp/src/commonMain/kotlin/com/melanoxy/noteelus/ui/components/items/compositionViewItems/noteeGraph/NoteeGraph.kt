@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -168,17 +169,26 @@ fun NoteeGraph(
                     labelWidth = maxXLabelWidth + maxXLabelHeight / 2
                 )
                 // ... except the few categories of a graph: each keeps its label, on two lines and
-                // in smaller letters when it must, cut with … when it still does not fit
+                // in smaller letters when its words fit, slanted on one line when a word does not:
+                // a word is never broken in two
                 var xLabelWidth: Float? = null
                 var xLabelSize = 12.sp
+                var isXLabelSlanted = false
                 if (xLabelEvery > 1 && noteeGraphUiState.xLabels != null && xLabels.size <= MAX_WRAPPED_LABELS) {
                     xLabelEvery = 1
-                    xLabelWidth = tickGap * 0.92f
-                    val longestWord = xLabels.flatMap { it.split(' ') }.maxOfOrNull { word ->
-                        textMeasurer.measure(word, TextStyle(fontSize = 12.sp)).size.width
+                    val room = tickGap * 0.92f
+                    fun longestWord(size: TextUnit) = xLabels.flatMap { it.split(' ') }.maxOfOrNull { word ->
+                        textMeasurer.measure(word, TextStyle(fontSize = size)).size.width
                     } ?: 0
-                    if (longestWord > xLabelWidth) xLabelSize = 10.sp
-                    maxXLabelHeight = xLabels.maxOf { label -> textMeasurer.measureXLabel(label, xLabelWidth, xLabelSize).size.height.toFloat() }
+                    when {
+                        longestWord(12.sp) <= room -> xLabelWidth = room
+                        longestWord(10.sp) <= room -> { xLabelWidth = room; xLabelSize = 10.sp }
+                        else -> { isXLabelSlanted = true; xLabelWidth = SLANTED_LABEL_LENGTH.dp.toPx(); xLabelSize = 10.sp }
+                    }
+                    maxXLabelHeight = xLabels.maxOf { label ->
+                        val measured = textMeasurer.measureXLabel(label, xLabelWidth, xLabelSize, isXLabelSlanted).size
+                        if (isXLabelSlanted) measured.width * SLANT_SIN + measured.height * SLANT_COS else measured.height.toFloat()
+                    }
                 }
                 val bottomPadding = maxXLabelHeight + basePadding
                 val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
@@ -199,6 +209,7 @@ fun NoteeGraph(
                     xLabelEvery = xLabelEvery,
                     xLabelWidth = xLabelWidth,
                     xLabelSize = xLabelSize,
+                    isXLabelSlanted = isXLabelSlanted,
                     textMeasurer = textMeasurer,
                     xLabels = xLabels,
                     yUnitLabel = yUnitLabel,
@@ -323,6 +334,7 @@ private fun DrawScope.drawGridLines(
     xLabelEvery: Int,
     xLabelWidth: Float?,
     xLabelSize: TextUnit,
+    isXLabelSlanted: Boolean,
     textMeasurer: TextMeasurer,
     xLabels: List<String>,
     yUnitLabel: String,
@@ -342,7 +354,19 @@ private fun DrawScope.drawGridLines(
 
         // X-axis labels, on the ticks they have room for
         if (index % xLabelEvery != 0) return@forEachIndexed
-        val xLabel = textMeasurer.measureXLabel(xLabels.getOrElse(index) { "" }, xLabelWidth, xLabelSize)
+        val xLabel = textMeasurer.measureXLabel(xLabels.getOrElse(index) { "" }, xLabelWidth, xLabelSize, isXLabelSlanted)
+        if (isXLabelSlanted) {
+            // Its end at the tick, the label runs down to the left
+            val top = canvasHeight - bottomPadding + 10
+            rotate(-SLANT_DEGREES, pivot = Offset(xPos, top)) {
+                drawText(
+                    textLayoutResult = xLabel,
+                    color = labelColor,
+                    topLeft = Offset(xPos - xLabel.size.width, top - xLabel.size.height / 2),
+                )
+            }
+            return@forEachIndexed
+        }
         drawText(
             textLayoutResult = xLabel,
             color = labelColor,
@@ -412,8 +436,15 @@ internal const val BAR_GROUP_WIDTH = 0.8
 // How many categories a graph writes each of on two lines rather than dropping some
 private const val MAX_WRAPPED_LABELS = 8
 
-// A label of the x axis: on one line, or, in a room of this width, on two at most, cut with … after
-private fun TextMeasurer.measureXLabel(text: String, width: Float?, size: TextUnit): TextLayoutResult =
+// A slanted label: how steep, and how long at most before it ends with …
+private const val SLANT_DEGREES = 40f
+private const val SLANTED_LABEL_LENGTH = 72
+private val SLANT_SIN = kotlin.math.sin(SLANT_DEGREES * kotlin.math.PI.toFloat() / 180f)
+private val SLANT_COS = kotlin.math.cos(SLANT_DEGREES * kotlin.math.PI.toFloat() / 180f)
+
+// A label of the x axis: on one line, or, in a room of this width, on two at most, or slanted on
+// one, cut with … after
+private fun TextMeasurer.measureXLabel(text: String, width: Float?, size: TextUnit, isSlanted: Boolean = false): TextLayoutResult =
     if (width == null) {
         measure(text = text, style = TextStyle(fontSize = size, textAlign = TextAlign.Center))
     } else {
@@ -421,7 +452,8 @@ private fun TextMeasurer.measureXLabel(text: String, width: Float?, size: TextUn
             text = text,
             style = TextStyle(fontSize = size, textAlign = TextAlign.Center),
             overflow = TextOverflow.Ellipsis,
-            maxLines = 2,
+            maxLines = if (isSlanted) 1 else 2,
+            softWrap = !isSlanted,
             constraints = Constraints(maxWidth = width.toInt()),
         )
     }
