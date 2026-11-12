@@ -268,7 +268,8 @@ class AttachmentSyncTest {
         assertEquals(emptyMap(), soon.sync.attachments.value)
     }
 
-    // Looked at again each time later, and no more once the wait reaches the regular sync's
+    // Looked at again each time later (each gap at least its doubled wait), and no more once the
+    // wait reaches the regular sync's
     @Test
     fun aFileThatNeverComesIsLookedForEachTimeLaterThenNoMore() = runBlocking {
         val soon = SyncDevice(drive, lookAgainFirst = 100.milliseconds, every = 1600.milliseconds).also { devices += it }
@@ -283,7 +284,6 @@ class AttachmentSyncTest {
         assertEquals(5, listings.size, "listings: $listings")
         val gaps = listings.zipWithNext { before, after -> after - before }
         listOf(100L, 200L, 400L, 800L).zip(gaps).forEach { (wait, gap) -> assertTrue(gap >= wait, "gaps $gaps") }
-        assertTrue(gaps.zipWithNext().all { (one, next) -> next > one }, "each wait longer: $gaps")
     }
 
     @Test

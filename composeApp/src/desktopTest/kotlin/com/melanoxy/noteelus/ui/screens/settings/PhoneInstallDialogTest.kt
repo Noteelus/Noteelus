@@ -227,4 +227,31 @@ class PhoneInstallDialogTest {
             assertEquals(1, installer.sessions.size)
         }
     }
+
+    // Réglages give the guide whether this computer is connected to Drive
+    @Test
+    fun reglagesConnectedToDriveOpenTheGuideWithItsDriveStep() = runBlocking {
+        val installer = FakeInstaller(PhoneInstallOffer.Serving(address))
+        TestScene {
+            Themed {
+                SettingsScreen(
+                    onClose = {},
+                    userPreferencesRepository = app.userPreferencesRepository,
+                    noteRepository = app.noteRepository,
+                    sharedComponentViewModel = app.sharedComponentViewModel,
+                    fileStorageManager = app.fileStorageManager,
+                    driveAuth = com.melanoxy.noteelus.data.drive.FakeDriveAuth(),
+                    phoneInstaller = installer,
+                )
+            }
+        }.use { scene ->
+            val label = getString(Res.string.settings_phone_install)
+            scene.scrollIntoView { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+            app.settle()
+            val action = getString(Res.string.settings_phone_install_action)
+            scene.clickOn { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == action } == true }
+            app.waitUntil("the guide shows its steps") { scene.has(address) }
+            assertTrue(scene.has(getString(Res.string.phone_install_step_drive)))
+        }
+    }
 }
