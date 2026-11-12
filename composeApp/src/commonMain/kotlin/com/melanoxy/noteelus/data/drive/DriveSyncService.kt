@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,6 +60,9 @@ class DriveSyncService(
     private val filesOneAtATime = Mutex()
     @kotlin.concurrent.Volatile
     private var filesAgain = false
+    // The files the pane asked for since the last sync of the notes: asked again, they start no
+    // other pass, and no other listing of Drive
+    private val askedSinceSync = MutableStateFlow<Set<String>>(emptySet())
 
     // The last failure no sync expected, for the tests: the state alone says nothing of it
     internal var lastUnexpected: Exception? = null
@@ -109,6 +113,8 @@ class DriveSyncService(
                 stateFlow.value = DriveSyncState.Syncing
                 stateFlow.value = try {
                     engine.syncOnce()
+                    // The pass after this sync looks for every file: the pane may ask again
+                    askedSinceSync.value = emptySet()
                     // The notes are synced already: their files go after, out of this lock, so
                     // that a large one never holds back the next sync of the notes
                     if (filesAfterNotes) startFiles()
@@ -174,6 +180,19 @@ class DriveSyncService(
 
     override fun fetchAttachments(names: Set<String>) {
         if (files == null || names.isEmpty()) return
+        var fresh = emptySet<String>()
+        askedSinceSync.update { asked ->
+            fresh = names - asked
+            asked + names
+        }
+        if (fresh.isEmpty()) return
+        files.wantFirst(names)
+        startFiles()
+    }
+
+    override fun retryAttachments(names: Set<String>) {
+        if (files == null || names.isEmpty()) return
+        askedSinceSync.update { it + names }
         files.wantFirst(names)
         startFiles()
     }

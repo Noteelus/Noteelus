@@ -262,6 +262,42 @@ class AttachmentSyncTest {
         assertContentEquals(pictureBytes, slow.fileOrNull(picture))
     }
 
+    // The pane asks for a missing file each time its block is composed, as when it scrolls back
+    // in: Drive is listed once for it until the next sync of the notes. Réessayer always tries again
+    @Test
+    fun aFileAskedAgainAndAgainListsDriveOnceUntilTheNextSync() = runBlocking {
+        aNoteWithAPicture()
+        a.syncedWithFiles()
+        drive.failDownloads = true
+        b.synced()
+        drive.requests.clear()
+        fun listings() = drive.requests.count { it == "GET /drive/v3/files" }
+        suspend fun failedAgain() {
+            withTimeout(5_000) { while (b.sync.attachments.value[picture] != AttachmentTransfer.Failed) delay(10) }
+            delay(300) // a pass asked for meanwhile would have run by now
+        }
+
+        repeat(5) { b.sync.fetchAttachments(setOf(picture)) }
+        failedAgain()
+        assertEquals(1, listings(), "the block composed again listed Drive again: ${drive.requests}")
+        b.sync.fetchAttachments(setOf(picture))
+        delay(300)
+        assertEquals(1, listings())
+
+        // Réessayer
+        b.sync.retryAttachments(setOf(picture))
+        withTimeout(5_000) { while (listings() < 2) delay(10) }
+        failedAgain()
+        assertEquals(2, listings())
+
+        // After the next sync of the notes the pane may ask again, and the file comes
+        drive.failDownloads = false
+        b.synced()
+        b.sync.fetchAttachments(setOf(picture))
+        withTimeout(5_000) { while (b.fileOrNull(picture) == null) delay(10) }
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+    }
+
     @Test
     fun theOpenNotesFilesComeFirst() = runBlocking {
         val other = "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"
