@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,10 +116,12 @@ fun PhoneInstallDialog(installer: PhoneInstaller, onDismiss: () -> Unit) {
                 when {
                     // A quiet wait while the link is made: the code's place, and a word under it
                     offer == null -> {
+                        // With Réglages' hairline: the inset colour alone barely shows on the light card
                         Box(
                             Modifier.size(QrTileSize)
                                 .clip(RoundedCornerShape(CornerShapeInSize))
                                 .background(Notee.colors.insetBg)
+                                .border(0.5.dp, Notee.colors.border, RoundedCornerShape(CornerShapeInSize))
                         )
                         Note(stringResource(Res.string.phone_install_preparing))
                     }
