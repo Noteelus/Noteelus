@@ -47,7 +47,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     private val scopes = listOf(Scope(DRIVE_FILE_SCOPE))
 
     private val tokens = Mutex()
-    private val signingIn = Mutex()
+    private val turns = SignInTurns()
     private var token: String? = null
     private var tokenAt = 0L
 
@@ -93,13 +93,13 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         result.accessToken
     }
 
-    // One at a time: a second tap while Google's screen shows does nothing
-    override suspend fun signIn() {
-        if (!signingIn.tryLock()) return
+    // One at a time: a second tap while Google's screen shows does nothing. A tap during the quiet
+    // attempt at launch waits for it, and shows the screen only if it did not connect
+    override suspend fun signIn() = turns.byTap(stillNeeded = { accountState.value !is DriveAccount.SignedIn }) {
         try {
             var result = client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
             if (result.hasResolution()) {
-                val answer = consent(result.pendingIntent ?: return) ?: return
+                val answer = consent(result.pendingIntent ?: return@byTap) ?: return@byTap
                 result = client.getAuthorizationResultFromIntent(answer)
             }
             finishSignIn(result)
@@ -108,8 +108,6 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
         } catch (_: Exception) {
             // Cancelled on Google's screen, no network, or a key Google does not know: the account
             // stays as it was
-        } finally {
-            signingIn.unlock()
         }
     }
 
@@ -118,8 +116,7 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
     override suspend fun reconnectQuietly() {
         val account = accountState.value
         if (account !is DriveAccount.SignedOut && account !is DriveAccount.MustReconnect) return
-        if (!signingIn.tryLock()) return
-        try {
+        turns.quietly {
             val known = (account as? DriveAccount.MustReconnect)?.email
             val (email, accessToken) = quietlyConnectedAccount(preferences.getBoolean(SIGNED_OUT_HERE, false), http) {
                 val request = AuthorizationRequest.builder().setRequestedScopes(scopes)
@@ -132,10 +129,8 @@ class AndroidDriveAuth(context: Context, private val http: HttpClient) : DriveAu
                 }
                 val token = result.accessToken
                 if (result.hasResolution() || token == null) QuietGrant.NeedsScreen else QuietGrant.Token(token, result.grantedScopes)
-            } ?: return
+            } ?: return@quietly
             signedIn(email, accessToken)
-        } finally {
-            signingIn.unlock()
         }
     }
 
