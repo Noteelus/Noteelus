@@ -100,6 +100,30 @@ class SettingsScreenTest {
         }
     }
 
+    // How the desktop opens is no longer chosen in Réglages: it opens in the layout it was left in.
+    // Général keeps its first row and has no Minimal / Avancé choice
+    @Test
+    fun generalHasNoChoiceOfLayout() = runBlocking {
+        TestScene {
+            NoteeTheme {
+                SettingsScreen(
+                    onClose = {},
+                    userPreferencesRepository = preferences,
+                    noteRepository = app.noteRepository,
+                    sharedComponentViewModel = app.sharedComponentViewModel,
+                    fileStorageManager = app.fileStorageManager
+                )
+            }
+        }.use { scene ->
+            val reopenLabel = getString(Res.string.settings_reopen_last_note)
+            app.waitUntil("Général is shown") { scene.texts.any { it.first == reopenLabel } }
+            val shown = scene.texts.map { it.first }
+            for (gone in listOf("Opening a note", "Minimal", "Advanced")) {
+                assertFalse(gone in shown, "Réglages still show « $gone »")
+            }
+        }
+    }
+
     // 2. Each switch writes its setting.
     @Test
     fun eachSwitchWritesItsSetting() = runBlocking {
