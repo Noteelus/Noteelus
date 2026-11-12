@@ -94,6 +94,12 @@ import noteelus.composeapp.generated.resources.composition_crop_cancel
 import noteelus.composeapp.generated.resources.composition_crop_frame
 import noteelus.composeapp.generated.resources.composition_crop_reset
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.ui.components.utils.notSystemGestures
+import com.melanoxy.noteelus.ui.components.utils.rememberGestureClearance
 import kotlin.math.roundToInt
 
 // The smallest frame, as a share of a side of the picture, and in points on a small picture
@@ -103,6 +109,11 @@ private val MinCropSide = 32.dp
 // What the pane keeps under the picture for the bar and a margin, and the least height it takes
 private val CropBarRoom = 96.dp
 private val MinCropHeight = 160.dp
+
+// How far a finger reaches around a handle's middle, and how large a handle is drawn on a phone:
+// a finger's size. The mouse's are smaller
+internal val TouchHandleReach = 24.dp
+private val TouchHandleSize = 24.dp
 
 // What an arrow moves or sizes the frame by, a share of the picture
 private const val KEY_STEP = 0.01f
@@ -131,10 +142,17 @@ private val CropHold.place: Offset
 // with a handle at each corner and side. A drag of a handle or of the frame changes the frame, never
 // smaller than a few points nor out of the picture; arrows move it, Shift and arrows size it.
 // Valider (Enter) writes crop in one step of Annuler, Annuler (Esc) writes nothing, Réinitialiser
-// takes the crop out
+// takes the crop out. On a phone the picture stands in from the sides, so that no handle is under
+// the system's Back gesture, and Back is Annuler: it never leaves the app with the crop lost
 @Composable
 internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAttachedFile) {
     val draft = controls.cropDraft ?: return
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = controls.isTouch,
+        onBackCompleted = { controls.endCrop() },
+    )
+    val clearance = rememberGestureClearance(isOn = controls.isTouch, reach = TouchHandleReach)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         // The menu that opened the mode gives the focus back as it closes: take it after
@@ -156,9 +174,10 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(ratio) { if (ratio != null) runCatching { view.bringIntoView() } }
 
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(view), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().then(clearance.measure).bringIntoViewRequester(view), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(
             Modifier
+                .absolutePadding(left = with(density) { clearance.left.toDp() }, right = with(density) { clearance.right.toDp() })
                 .widthIn(max = maxWidth)
                 .fillMaxWidth()
                 .onSizeChanged {
@@ -195,9 +214,9 @@ private fun androidx.compose.foundation.layout.BoxScope.CropFrame(
 ) {
     val isTouch = controls.isTouch
     val density = LocalDensity.current
-    // A finger needs a larger target than the mouse: the handle drawn stays small
-    val hitRadius = with(density) { (if (isTouch) 22.dp else 14.dp).toPx() }
-    val handleSize = if (isTouch) 18.dp else 14.dp
+    // A finger needs a larger target than the mouse, and a handle it can see under it
+    val hitRadius = with(density) { (if (isTouch) TouchHandleReach else 14.dp).toPx() }
+    val handleSize = if (isTouch) TouchHandleSize else 14.dp
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)
     // Light over any picture, in both themes
     val line = Notee.colors.onAccent
@@ -271,9 +290,11 @@ private fun androidx.compose.foundation.layout.BoxScope.CropFrame(
                         )
                     }
                     .pointerHoverIcon(PointerIcon.Hand)
+                    // The whole reach of a finger around it is the app's, never the Back gesture's
+                    .notSystemGestures(outset = with(density) { (hitRadius - half).toDp() })
             ) {
                 NoteeRoundControl(size = handleSize, isLit = held == hold || held == CropHold.Frame, label = null) { tint ->
-                    Box(Modifier.size(if (isTouch) 6.dp else 5.dp).background(tint, CircleShape))
+                    Box(Modifier.size(if (isTouch) 8.dp else 5.dp).background(tint, CircleShape))
                 }
             }
         }

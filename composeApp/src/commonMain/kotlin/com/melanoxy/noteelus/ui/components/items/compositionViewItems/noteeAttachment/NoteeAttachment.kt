@@ -39,6 +39,11 @@ import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_audio_plays_outside
 import noteelus.composeapp.generated.resources.composition_warning_attributes_ignored
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.utils.rememberGestureClearance
+
+// What a framed tile keeps between it and a gesture zone at a side of a phone's screen
+private val FramingReach = 8.dp
 
 // A gallery, a sound, a video, a file chip, or the word that a file is not on this device. A {…} after an
 // embed shows a dot and says it is ignored
@@ -71,8 +76,9 @@ fun NoteeAttachment(
                     // The picture framed in its tile shows the part being chosen, the framing's bar under the mosaic
                     val framedIndex = controls?.framing
                     val framed = framedIndex?.let { uiState.files.getOrNull(it) }
+                    val clearance = rememberGestureClearance(isOn = controls?.isTouch == true && framed != null, reach = FramingReach)
                     Column {
-                        Box(Modifier.noteePictureHover(controls).noteePictureMove(controls)) {
+                        Box(Modifier.then(clearance.measure).noteeFramingClear(clearance).noteePictureHover(controls).noteePictureMove(controls)) {
                             NoteePictureCollage(
                                 modifier = Modifier.fillMaxWidth(),
                                 pictures = pictures,
