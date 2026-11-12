@@ -8,7 +8,8 @@ From branding/icon-square.svg (the full-bleed drawing):
   185) on a transparent ground, as branding/icon-macos.svg draws it;
 - composeApp/src/desktopMain/resources/noteelus-icon.png, the same at 256, for the window on
   Windows and Linux;
-- iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png, the full square.
+- iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png, the full square;
+- tools/installer/mac-installer-background.png, the icon the Mac's installer shows in its window.
 qlmanage draws an SVG on a white ground, never a transparent one: the rounded square is cut here.
 Uses qlmanage, sips and iconutil, which macOS ships. tools/installer/make_ico.py makes the .ico.
 """
@@ -84,7 +85,17 @@ def main():
         shutil.copyfile(square, ios)
         preview = os.path.join(ROOT, "branding", "icon-preview.png")
         subprocess.run(["sips", "-z", "256", "256", mac, "--out", preview], check=True, stdout=subprocess.DEVNULL)
-        for path in (icns, window, ios, preview):
+        # What the Mac's installer shows at the lower left of its window, where jpackage puts Java's
+        # mascot: the app's icon on a clear ground of the same size (143 by 222)
+        small_icon = os.path.join(tmp, "installer-icon.png")
+        subprocess.run(["sips", "-z", "112", "112", mac, "--out", small_icon], check=True, stdout=subprocess.DEVNULL)
+        _, _, icon_rows = read_png(small_icon)
+        canvas = [bytearray(4 * 143) for _ in range(222)]
+        for y, row in enumerate(icon_rows):
+            canvas[222 - 112 - 20 + y][4 * 15:4 * (15 + 112)] = bytes(row[:4 * 112])
+        background = os.path.join(ROOT, "tools", "installer", "mac-installer-background.png")
+        write_png(background, 143, 222, canvas)
+        for path in (icns, window, ios, preview, background):
             print(path, os.path.getsize(path), "bytes")
 
 

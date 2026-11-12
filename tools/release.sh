@@ -57,6 +57,9 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
         "$work/parts/Noteelus-app.pkg" >/dev/null
     # One installer per kind of Mac: the Java runtime inside is built for one processor
     if file "$jdk/bin/java" | grep -q x86_64; then mac=mac-intel; else mac=mac-apple-silicon; fi
+    # The installer's window shows the app's icon, not Java's mascot that jpackage puts there
+    cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background.png"
+    cp tools/installer/mac-installer-background.png "$work/gradle/Resources/Noteelus-background-darkAqua.png"
     productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
         --package-path "$work/parts" "dist/Noteelus-$version-$mac.pkg" >/dev/null
     rm -rf "$work"
