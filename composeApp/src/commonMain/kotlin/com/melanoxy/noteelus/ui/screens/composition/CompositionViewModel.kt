@@ -553,6 +553,8 @@ class CompositionViewModel(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
+        onPaneGone = { attachments.stop() },
+        onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
