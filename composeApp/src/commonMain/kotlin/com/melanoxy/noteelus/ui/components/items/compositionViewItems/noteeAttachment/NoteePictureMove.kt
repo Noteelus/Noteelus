@@ -25,6 +25,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import kotlin.math.abs
 
 // The pictures of a gallery moved by themselves (lot 6g-4). A drag up or down moves the block, as
@@ -141,7 +142,8 @@ internal fun Modifier.noteePictureTileOf(controls: NoteePictureControls, index: 
                 color = controls.accent,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                cornerRadius = CornerRadius(6.dp.toPx()),
+                // The theme's corners for pictures, which the gallery's own corners have
+                cornerRadius = CornerRadius(CornerShapeInSize.toPx()),
                 style = Stroke(stroke),
             )
         }
