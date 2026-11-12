@@ -24,12 +24,14 @@ internal class LocalHttpsServer(private val json: String) : AutoCloseable {
         stream.use { load(it, PASSWORD) }
     }
 
+    // This certificate alone, in a store of its own
+    val trusted: KeyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+        load(null, null)
+        setCertificateEntry("selftest", keyStore.getCertificate(ALIAS))
+    }
+
     // A client that trusts this certificate, and no other
     val clientContext: SSLContext = SSLContext.getInstance("TLS").apply {
-        val trusted = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setCertificateEntry("selftest", keyStore.getCertificate(ALIAS))
-        }
         init(null, TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }.trustManagers, null)
     }
 
