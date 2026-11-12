@@ -236,6 +236,7 @@ class DriveClient(
         val type = ContentType.parse(mimeType)
         var sent = 0L
         var failures = 0
+        var stalled = 0
         while (true) {
             val length = minOf(pieceBytes.toLong(), size - sent).toInt()
             val piece = readPiece(sent, length)
@@ -265,7 +266,14 @@ class DriveClient(
             when (step) {
                 is UploadStep.Done -> return step.file
                 is UploadStep.Received -> {
-                    if (step.bytes > sent) failures = 0
+                    // An answer that holds no more than before, again and again, ends the upload:
+                    // a phone must not send the same piece forever
+                    if (step.bytes > sent) {
+                        failures = 0
+                        stalled = 0
+                    } else if (++stalled > MAX_RETRIES) {
+                        throw DriveException.Http(502, "uploadStalled")
+                    }
                     sent = step.bytes
                 }
             }
