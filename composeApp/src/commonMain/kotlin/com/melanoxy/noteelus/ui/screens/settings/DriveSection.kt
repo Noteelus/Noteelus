@@ -140,6 +140,7 @@ fun driveSettingsRows(
                 SettingsRow(
                     label = stringResource(Res.string.drive_title),
                     description = stringResource(Res.string.drive_signed_out_description),
+                    trailingGoesUnderWhenNarrow = true,
                     trailing = {
                         SettingsAction(
                             text = stringResource(Res.string.drive_sign_in),
@@ -196,6 +197,7 @@ fun driveSettingsRows(
                 SettingsRow(
                     label = account.email,
                     description = stringResource(Res.string.drive_error_must_reconnect),
+                    trailingGoesUnderWhenNarrow = true,
                     trailing = {
                         SettingsAction(
                             text = stringResource(Res.string.drive_reconnect),
