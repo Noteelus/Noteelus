@@ -105,14 +105,21 @@ Last updated: 12 November 2026, night. This file is the one place that says wher
 
 ## In progress
 
-Launched on 12 November at 18:10 (weekly usage 10 % after the owner's reset; the main session had stopped on its report although nothing waited on the owner: it must chain the next batch by itself): workflow `noteelus-finish-batch-sweep.js`, four builds each checked by an Opus agent, to be merged together.
+State on 12 November at 22:45 (weekly usage 18 % all models, which the owner can no longer reset before 17 November; Fable's own bar at 0 %, which he can). **From now on builders stay on Opus, Sonnet and Gemini, and the VERIFY of each build and the integrations with real conflicts run on Fable** (`model: 'fable'`), a little more load there, without overdoing it.
 
-- **pane-and-desktop-sweep** (Opus): the keys back after a drag, a flaky crop test, a pasted picture's line, file drops inside a section, the caret after Cmd+Z and Backspace on empty lines, a picture's controls on a small picture, level 6 titles, the api answer's time and file, dates in the app's language, sounds loaded off the main thread.
-- **phone-sweep** (Sonnet): touch targets, menus under the status bar, the unlock button over the keyboard, a portrait in a phone mosaic, a sound playing on after its note, « + » > Titre, the grip in crop mode, a picture pasted on Android, the selection mode and the toast on the emulator.
-- **android-real-text-pdf** (Opus): row « 6b ».
-- **drive-and-guide-hardening** (Opus): a streamed upload, twin files, a size check, the open note's files first, a file not on Drive yet, the guide's server bound to the local address, its Drive step.
+Building or being checked, each in its own worktree, none merged yet:
 
-Waiting on the owner, none blocking: the explorer selection's look (grey, built, or pale blue), the whole-block grip or a tab, Windows Hello, a date field in the language; and what only his hands can try (Touch ID, the fingerprint, the QR code, attachments on real Drive, the Windows agent's pass).
+- **The small findings** (workflow `noteelus-finish-batch-sweep.js`, run `wf_e4b5d795-525`, launched at 18:10): pane-and-desktop-sweep (Opus), phone-sweep (Sonnet), android-real-text-pdf (Opus), drive-and-guide-hardening (Opus), each with its own verify. To merge together when it returns.
+- **Aligned table columns in the raw editor** (the owner chose « colonnes alignées » from pictures; display only, the note's text unchanged): built on branch `worktree-agent-a4dba4bdedb1bb096`; a verify agent is fixing what the builder admitted (a word key dropped right after an edit, a click lost in the first frame, the suggestions one column off) and moving its setting out of the database, which the builder had taken to version 8. Merge only on its MERGE.
+- **The layout mode remembered, and the rendered pane alone as the default** (the owner's words of the evening; the setting « Ouverture d'une note » goes): one Opus builder. Then a Fable verify. It will bring pictures of a three-way control (Minimal | Avancé | Rendu) and an alternative, NOT wired: show them to the owner.
+- **Lag in the real window** (the owner: « c'est pas encore ça », in « animations et panneaux », and most of all the explorer's panel opened by the three-lines button): one Opus builder making `Noteelus --perf-run` (the real window, frame times, the stacks of long frames), `docs/perf/before.md` and `after.md`, then fixes. A Noteelus window opens by itself on the Mac while it measures. Then a Fable verify; pictures at the middle of each animation touched, for the owner.
+- **Encrypted containers, lot K1 (the cipher)**: one Opus builder, new files only. Then a Fable verify, then K2 (storage and the lock, schema change: local notes start empty, tell the owner first), K3 to K6 as `docs/design/encrypted-containers.md` says. The icon is settled: a padlock in the box's place.
+
+Next to launch: row « R » (everything added by a right click in the rendered pane) once the small findings are merged; on Windows, a video opened again after a short wait and its player let go before its file is deleted, and the self-test's local api check saying « cannot be checked here » when an antivirus answers in the local server's place (`docs/windows-report.md`, 19:50).
+
+Waiting on the owner, none blocking: the explorer selection's look (grey, built, or pale blue: pictures in `docs/design/choices-12-nov/`); the whole-block grip or a tab above the block; whether the Mac-built Windows installer may be attached to a release of the private repository; Windows Hello; a date field in the language. On his PC, switched off for the night: the Windows agent must pull, build again and do « my first five » of `docs/WINDOWS-AGENT.md` with his hands.
+
+How to resume after a break: `git pull` (it keeps merges: `pull.rebase=merges`), read `docs/windows-report.md` for what is new, look at `git worktree list` for the branches above, and merge each only after its verify says so; then `tools/release.sh all`, the Intel installer with `NOTEELUS_JDK`, the app copied to /Applications and the APK to the Pixel if it is plugged in (lock it after).
 
 ## To do next
 
