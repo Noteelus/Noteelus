@@ -230,13 +230,17 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
         if (controls.framing != null) controls.endFrame()
         if (!controls.isMoving) controls.arrangement = null
     }
-    // A mosaic is a place a picture alone dragged over the pane joins
+    // A mosaic is a place a picture alone dragged over the pane joins, and any picture a place files
+    // dropped on it join
     val canJoin = uiState.kind == NoteeAttachmentKind.Gallery && uiState.files.size > 1 && uiState.onJoin != null
-    DisposableEffect(blocks, itemKey, canJoin) {
-        val target = if (blocks != null && itemKey != null && canJoin) PaneGalleryTarget(
+    val takesFiles = uiState.kind == NoteeAttachmentKind.Gallery && uiState.gallery != null
+    DisposableEffect(blocks, itemKey, canJoin, takesFiles) {
+        val target = if (blocks != null && itemKey != null && (canJoin || takesFiles)) PaneGalleryTarget(
             coordinates = { controls.picturesCoordinates },
             slots = { controls.slots },
             join = { picture, at -> controls.uiState?.onJoin?.invoke(picture, at) == true },
+            isMosaic = canJoin,
+            place = { controls.uiState?.gallery },
         ) else null
         controls.galleryTarget = target
         if (target != null) blocks?.galleries?.set(requireNotNull(itemKey), target)

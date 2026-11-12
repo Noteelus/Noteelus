@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.WindowControlButtonStateItem
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeKeys.NoteeKeysUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,9 @@ data class CompositionUiState(
     // item with this key, or under the last one for null
     val acceptsFiles: () -> Boolean = { false },
     val onDropFiles: (files: List<PlatformFile>, beforeKey: String?) -> Unit = { _, _ -> },
+    // Files dropped on a picture or a gallery: its pictures join it at the rank at, the other files
+    // go under it
+    val onDropFilesOnPictures: (files: List<PlatformFile>, pictures: NoteeGalleryPlace, at: Int) -> Unit = { _, _, _ -> },
     // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and no field pastes
     val onPasteFiles: () -> Boolean = { false },
 )

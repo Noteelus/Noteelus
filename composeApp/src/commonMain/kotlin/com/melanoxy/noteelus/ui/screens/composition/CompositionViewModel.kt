@@ -11,6 +11,8 @@ import com.melanoxy.noteelus.notee.noteeGalleryWithAdded
 import com.melanoxy.noteelus.notee.noteeGalleryWithJoined
 import com.melanoxy.noteelus.notee.noteeGalleryWithTakenOut
 import com.melanoxy.noteelus.notee.noteeGalleryWithout
+import com.melanoxy.noteelus.notee.noteeGalleryWithInserted
+import com.melanoxy.noteelus.notee.noteeGalleryBlockEnd
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import kotlin.concurrent.Volatile
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
@@ -644,6 +646,19 @@ class CompositionViewModel(
             ?: parseNoteeBlocks(built.text).lastOrNull { it !is NoteeBlock.Blank }?.end
             ?: built.text.length
         return FileDropPlace(built.bufferId, built.text, offset)
+    }
+
+    // Files dropped on a picture or a gallery of the pane: its pictures join it at the rank at, as a
+    // picture alone dropped on it does, and the other files go under the block that holds it
+    fun fileDropPlaceOn(pictures: NoteeGalleryPlace, at: Int): FileDropPlace {
+        val built = sourceStarts
+        return FileDropPlace(pictures.bufferId, built.text, built.text.length, intoPictures = { note, embeds ->
+            pictures.spansIn(note)?.let { spans ->
+                val joined = if (embeds.isEmpty()) note else noteeGalleryWithInserted(note, spans, at.coerceIn(0, spans.size), embeds)
+                // Every picture goes before the block's end: it moves by what they add
+                joined?.let { it to noteeGalleryBlockEnd(note, spans) + it.length - note.length }
+            }
+        })
     }
 
     // The + under an item: what the toolbar writes for this kind, after the item's part. The words

@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -165,26 +166,42 @@ internal class PaneBlocks(val isTouch: Boolean) {
     }
 
     // Files dragged from the system over the pane: a drag of no block of the list, which shows the
-    // same landing line between its blocks and scrolls the pane the same way. Started once, then
-    // only its pointer moves, so that the blocks are not composed again at each move
-    fun dragFilesTo(group: List<String>, pointerY: Float) {
+    // same landing line between its blocks and scrolls the pane the same way. Over a picture or a
+    // gallery, the accent line where they would join it shows instead, as for a picture dragged
+    // onto a mosaic. Started once, then only its pointer moves, so that the blocks are not composed
+    // again at each move
+    fun dragFilesTo(group: List<String>, pointer: Offset) {
         val current = drag?.takeIf { it.key == FILES_DRAG_KEY && it.group == group }
             ?: PaneDrag(FILES_DRAG_KEY, groupId = "", group = group, index = -1).also { drag = it }
-        current.pointerY = pointerY
-        current.landing = landingOf(current)
+        current.pointerY = pointer.y
+        val list = listCoordinates?.takeIf { it.isAttached }
+        val onto = list?.let { coordinates -> galleries.values.firstOrNull { it.place() != null && it.contains(coordinates, pointer) } }
+        if (filesTarget !== onto) filesTarget?.joinAt = null
+        filesTarget = onto
+        onto?.joinAt = list?.let { onto.rankAt(it, pointer) }
+        current.landing = if (onto == null) landingOf(current) else null
     }
 
-    // The block the files would land above, null for under the last one, and the drag ends. Null
-    // when no files drag is on
+    // The picture or the gallery the files dragged over the pane would join
+    private var filesTarget: PaneGalleryTarget? = null
+
+    // Where the files would land: above a block, under the last one for no block, or into the
+    // pictures shown; and the drag ends. Null when no files drag is on
     fun dropFiles(): FilesLanding? {
         val current = drag?.takeIf { it.key == FILES_DRAG_KEY } ?: return null
-        drag = null
+        val onto = filesTarget
+        val at = onto?.joinAt
+        endFilesDrag()
+        val pictures = onto?.place()
+        if (pictures != null && at != null) return FilesLanding(beforeKey = null, pictures = pictures, at = at)
         val gap = landingOf(current)
         return FilesLanding(gap?.let { current.group.getOrNull(it) })
     }
 
     fun endFilesDrag() {
         if (drag?.key == FILES_DRAG_KEY) drag = null
+        filesTarget?.joinAt = null
+        filesTarget = null
     }
 
     // No line while the dragged block would go elsewhere than between two blocks, as into a mosaic
@@ -219,17 +236,42 @@ internal class PaneBlocks(val isTouch: Boolean) {
 // The key of a drag of files from the system, which is no block of the pane
 private const val FILES_DRAG_KEY = "\u0000files"
 
-// Where files dropped on the pane land: above the block with this key, under the last for null
-internal class FilesLanding(val beforeKey: String?)
+// Where files dropped on the pane land: above the block with this key, under the last for null, or
+// into these pictures at the rank at
+internal class FilesLanding(val beforeKey: String?, val pictures: NoteeGalleryPlace? = null, val at: Int = 0)
 
-// A mosaic a picture alone can be dropped on: where its tiles are in the pane's list, and what a
-// drop at a rank writes. joinAt is the rank the dragged picture would take, drawn in the accent
+// Pictures of the pane something can be dropped on: where its tiles are in the pane's list, and what
+// a drop at a rank writes. A mosaic of several takes a picture alone dragged onto it; files dropped
+// take a picture alone too, as the place of one tile. joinAt is the rank the dragged picture or the
+// files would take, drawn in the accent, read only where it is drawn
 internal class PaneGalleryTarget(
     val coordinates: () -> LayoutCoordinates?,
     val slots: () -> List<Rect>,
     val join: (picture: NoteeGalleryPlace, at: Int) -> Boolean,
+    val isMosaic: Boolean = true,
+    // Where its pictures are in the note, null when read-only
+    val place: () -> NoteeGalleryPlace? = { null },
 ) {
     var joinAt by mutableStateOf<Int?>(null)
+
+    // Whether a point of the pane's list is over its pictures
+    fun contains(list: LayoutCoordinates, at: Offset): Boolean {
+        val box = coordinates()?.takeIf { it.isAttached } ?: return false
+        val local = box.localPositionOf(list, at)
+        return local.x >= 0f && local.y >= 0f && local.x <= box.size.width && local.y <= box.size.height
+    }
+
+    // The rank a picture dropped at a point of the pane's list takes: before the place under the
+    // pointer, or after it on its right half; the nearest place when it is in none. A picture alone
+    // is one place, its whole box
+    fun rankAt(list: LayoutCoordinates, at: Offset): Int? {
+        val box = coordinates()?.takeIf { it.isAttached } ?: return null
+        val local = box.localPositionOf(list, at)
+        val places = slots().takeIf { isMosaic }.orEmpty().ifEmpty { listOf(Rect(Offset.Zero, box.size.toSize())) }
+        val slot = places.indexOfFirst { it.contains(local) }.takeIf { it >= 0 }
+            ?: places.indices.minByOrNull { (places[it].center - local).getDistance() } ?: return null
+        return if (local.x > places[slot].center.x) slot + 1 else slot
+    }
 }
 
 // A block being dragged by its handle, in its list of blocks, and the gap it would land in
@@ -253,6 +295,10 @@ internal interface PaneBlockProbe {
 }
 
 internal val LocalPaneBlockProbe = staticCompositionLocalOf<PaneBlockProbe?> { null }
+
+// Handed the pane's blocks, for a test that drags files over them as the system does, which a test
+// cannot. Always null in the app
+internal val LocalPaneBlocksTaker = staticCompositionLocalOf<((PaneBlocks) -> Unit)?> { null }
 
 private fun Modifier.probed(probe: PaneBlockProbe?, key: String): Modifier = if (probe == null) this else this
     .layout { measurable, constraints ->

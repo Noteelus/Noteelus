@@ -130,6 +130,42 @@ class NoteeGalleryTest {
         assertEquals("Un\n\n\n\nDeux\n\n![a](a.png) ![b](b.png) ![x](x.png)", noteeGalleryWithJoined(under, spansOf(under, "x.png").single(), spansOf(under, "a.png", "b.png"), 2))
     }
 
+    // ---- FILES DROPPED ON PICTURES ----
+
+    // Files dropped on a picture join its gallery at their rank: on the left half of the first,
+    // first, with the gallery's w and align; else before the picture at that rank, on its line
+    @Test
+    fun picturesDroppedOnAGalleryJoinItAtTheirRank() {
+        val note = "![a](a.png){w=80% align=right}\n![b](b.png)"
+        val spans = spansOf(note)
+        val new = listOf("![n](n.png)", "![m](m.png)")
+        assertEquals("![n](n.png){w=80% align=right} ![m](m.png) ![a](a.png)\n![b](b.png)", noteeGalleryWithInserted(note, spans, 0, new))
+        assertEquals("![a](a.png){w=80% align=right}\n![n](n.png) ![m](m.png) ![b](b.png)", noteeGalleryWithInserted(note, spans, 1, new))
+        assertEquals("![a](a.png){w=80% align=right}\n![b](b.png) ![n](n.png) ![m](m.png)", noteeGalleryWithInserted(note, spans, 2, new))
+        assertNull(noteeGalleryWithInserted(note, spans, 3, new))
+        assertNull(noteeGalleryWithInserted(note, spans, 0, emptyList()))
+    }
+
+    // A picture alone is a gallery of one: its left half before it, its right half after it
+    @Test
+    fun picturesDroppedOnAPictureAloneMakeAGalleryWithIt() {
+        val note = "Avant\n\n![a](a.png){w=30% rot=90}\n\nAprès"
+        val spans = spansOf(note)
+        assertEquals("Avant\n\n![a](a.png){w=30% rot=90} ![n](n.png)\n\nAprès", noteeGalleryWithInserted(note, spans, 1, listOf("![n](n.png)")))
+        assertEquals("Avant\n\n![n](n.png){w=30%} ![a](a.png){rot=90}\n\nAprès", noteeGalleryWithInserted(note, spans, 0, listOf("![n](n.png)")))
+    }
+
+    // What joins no gallery goes under the block that holds it: the paragraph of text around it too
+    @Test
+    fun theBlockOfAGalleryEndsWhereItsParagraphEnds() {
+        val alone = "Avant\n\n![a](a.png) ![b](b.png)\n\nAprès"
+        assertEquals(alone.indexOf("\n\nAprès"), noteeGalleryBlockEnd(alone, spansOf(alone)))
+        val inText = "Avant\n![a](a.png)\nSuite\n\nAprès"
+        assertEquals(inText.indexOf("\n\nAprès"), noteeGalleryBlockEnd(inText, spansOf(inText)))
+        val inSection = ":::details[S]{open}\n![a](a.png)\n:::"
+        assertEquals(inSection.indexOf("\n:::"), noteeGalleryBlockEnd(inSection, spansOf(inSection)))
+    }
+
     // ---- THE ONE EDIT ----
 
     @Test

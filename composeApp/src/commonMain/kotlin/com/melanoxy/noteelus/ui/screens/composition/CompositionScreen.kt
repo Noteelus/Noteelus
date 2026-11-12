@@ -182,6 +182,7 @@ fun CompositionScreen(
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
         val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
+        LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
@@ -241,14 +242,17 @@ fun CompositionScreen(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
                     // Files from the Finder or the Explorer: the landing line shows between the
-                    // blocks, as for a block's drag, and the drop writes them there
+                    // blocks, as for a block's drag, and the drop writes them there. Over a picture
+                    // or a gallery, they join it where its accent line shows
                     .filesDropTarget(
                         canDrop = { canMoveBlocks && compositionUiState.acceptsFiles() },
-                        onMove = { paneBlocks.dragFilesTo(itemKeys, it.y) },
+                        onMove = { paneBlocks.dragFilesTo(itemKeys, it) },
                         onExit = paneBlocks::endFilesDrag,
                         onDrop = { files, _ ->
                             val landing = paneBlocks.dropFiles()
-                            compositionUiState.onDropFiles(files, landing?.beforeKey)
+                            val pictures = landing?.pictures
+                            if (pictures != null) compositionUiState.onDropFilesOnPictures(files, pictures, landing.at)
+                            else compositionUiState.onDropFiles(files, landing?.beforeKey)
                         },
                     )
                     .pointerInput(Unit) {

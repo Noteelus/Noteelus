@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.editor
 
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
 import com.melanoxy.noteelus.ui.screens.composition.isAnEmptyLine
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
@@ -179,6 +181,96 @@ class FilesDroppedTest {
         app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("a.png"))), app.compositionViewModel.fileDropPlace(beforeKey = null)) }
         app.waitUntil("a is stored") { app.joinedFiles().size == 1 }
         app.waitForEditorText("Un\n\n![a](${stored("a.png")})\n\n\n")
+    }
+
+    // ---- ON A PICTURE OR A GALLERY ----
+
+    // Pictures the note shows, among the app's attachments
+    private fun present(vararg names: String) = names.forEach { app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$it"] = byteArrayOf(1) }
+
+    private suspend fun picturesShown(): NoteeGalleryPlace {
+        app.waitUntil("the pane shows the pictures") { app.renderedItems.any { it is CompositionItem.Attachment } }
+        return app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState.gallery!!
+    }
+
+    // Dropped on a picture: the pictures join it at their rank, the other files go under its block,
+    // all in one step that Annuler takes back
+    @Test
+    fun filesDroppedOnAPictureJoinItAndTheOthersGoUnderItInOneStep() = runBlocking {
+        val note = "Avant\n\n![a](a.png){w=50%}\n\nAprès"
+        present("a.png")
+        openNote(note)
+        val pictures = picturesShown()
+        app.ui {
+            app.editorViewModel.dropFiles(
+                listOf(fileNamed("n.png"), fileNamed("devis.pdf"), fileNamed("m.jpg")).map { PlatformFile(it) },
+                app.compositionViewModel.fileDropPlaceOn(pictures, at = 0),
+            )
+        }
+        app.waitUntil("the three are stored") { app.joinedFiles().size == 3 }
+        val n = storedNames()
+        app.waitForEditorText("Avant\n\n![n](${n["n.png"]}){w=50%} ![m](${n["m.jpg"]}) ![a](a.png)\n\n![devis](${n["devis.pdf"]})\n\nAprès")
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    // Files that are no picture, dropped on a gallery, all go under it
+    @Test
+    fun filesThatAreNoPictureDroppedOnAGalleryGoUnderIt() = runBlocking {
+        val note = "![a](a.png) ![b](b.png)\n\nAprès"
+        present("a.png", "b.png")
+        openNote(note)
+        val pictures = picturesShown()
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("devis.pdf"))), app.compositionViewModel.fileDropPlaceOn(pictures, at = 1)) }
+        app.waitUntil("it is stored") { app.joinedFiles().size == 1 }
+        app.waitForEditorText("![a](a.png) ![b](b.png)\n\n![devis](${stored("devis.pdf")})\n\nAprès")
+    }
+
+    // The gallery went while the files were read: they go at the cursor, as when the note moved on
+    @Test
+    fun filesDroppedOnAGalleryThatWentGoAtTheCursor() = runBlocking {
+        present("a.png")
+        openNote("![a](a.png)\n\nTexte")
+        val pictures = picturesShown()
+        app.ui { app.noteRepository.noteEditorSession.edit(app.bufferId) { TextFieldValue("Texte", TextRange(5)) } }
+        app.waitForEditorText("Texte")
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("n.png"))), app.compositionViewModel.fileDropPlaceOn(pictures, at = 1)) }
+        app.waitUntil("it is stored") { app.joinedFiles().size == 1 }
+        app.waitForEditorText("Texte\n![n](${stored("n.png")})")
+    }
+
+    @Test
+    fun nothingDroppedOnAPictureReachesTheNoteWhileTheAppIsLocked() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        val note = "![a](a.png)\n\nTexte"
+        present("a.png")
+        openNote(note)
+        val pictures = picturesShown()
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        app.ui { app.editorViewModel.dropFiles(listOf(PlatformFile(fileNamed("n.png"))), app.compositionViewModel.fileDropPlaceOn(pictures, at = 1)) }
+        delay(1_000)
+        assertEquals(note, app.editorText)
+        assertEquals(emptyList(), app.joinedFiles())
+    }
+
+    // « Ajouter une image à côté », then the lock before the file dialog answers: nothing is written
+    @Test
+    fun picturesPickedBesideAPictureWhileTheAppIsLockedAreNotWritten() = runBlocking {
+        val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+        loadKoinModules(module { single { lock } })
+        val note = "![a](a.png)\n\nTexte"
+        present("a.png")
+        openNote(note)
+        app.waitUntil("the pane shows the picture") { app.renderedItems.any { it is CompositionItem.Attachment } }
+        val picture = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState
+        val write = picture.onAddBeside!!.invoke(picture.files[0])
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        app.ui { app.editorViewModel.joinFilesBeside(write) }
+        lock.lock()
+        app.ui { app.editorViewModel.editorUiState.onSelectedNewFilesToJoin(listOf(PlatformFile(fileNamed("n.png")))) }
+        delay(1_000)
+        assertEquals(note, app.editorText)
     }
 
     @Test

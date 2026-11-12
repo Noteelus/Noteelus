@@ -62,9 +62,8 @@ private fun formatAttachmentLines(files: List<StoredAttachment>, nl: String): St
     val pictureRun = mutableListOf<String>()
 
     for (file in files) {
-        val embed = "![${escapeAttachmentLabel(file.originalName.substringBeforeLast('.'))}](${file.storedName})"
-        val ext = file.storedName.substringAfterLast('.', "")
-        if (FileType.fromExtension(ext) == FileType.PICTURE) {
+        val embed = file.embed
+        if (file.isAPicture) {
             pictureRun.add(embed)
         } else {
             if (pictureRun.isNotEmpty()) {
@@ -80,6 +79,12 @@ private fun formatAttachmentLines(files: List<StoredAttachment>, nl: String): St
 
     return lines.joinToString(nl)
 }
+
+// The embed a file is written with, its name without its extension as its label
+val StoredAttachment.embed: String get() = "![${escapeAttachmentLabel(originalName.substringBeforeLast('.'))}]($storedName)"
+
+// Whether a file is a picture, which joins the pictures beside it in a gallery
+val StoredAttachment.isAPicture: Boolean get() = FileType.fromExtension(storedName.substringAfterLast('.', "")) == FileType.PICTURE
 
 // Brackets and backslashes inside an embed label would otherwise close or escape the label early.
 private fun escapeAttachmentLabel(raw: String): String = buildString(raw.length) {

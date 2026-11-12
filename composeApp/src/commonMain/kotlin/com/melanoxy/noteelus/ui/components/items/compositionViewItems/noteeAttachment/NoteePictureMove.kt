@@ -63,7 +63,11 @@ internal fun Modifier.noteePictureMove(controls: NoteePictureControls?): Modifie
                 val gap = OutOfTheMosaic.toPx() / 2
                 landingLine(controls.accent, if (edge) -gap else size.height + gap)
             }
-            controls.galleryTarget?.joinAt?.let { at -> joinLine(controls.accent, controls.rim, controls.slots, at) }
+            // A picture alone is the one place files dropped on it go beside
+            controls.galleryTarget?.joinAt?.let { at ->
+                val places = controls.slots.takeIf { controls.galleryTarget?.isMosaic == true }.orEmpty()
+                joinLine(controls.accent, controls.rim, places.ifEmpty { listOf(Rect(Offset.Zero, size)) }, at)
+            }
         }
         .pointerInput(controls) {
             awaitEachGesture {
@@ -196,13 +200,12 @@ private fun NoteePictureControls.slotAt(position: Offset): Int? {
     return slots.indices.minByOrNull { (slots[it].center - position).getDistance() }
 }
 
-// A mosaic of the pane under a point of its list, other than this one
+// A mosaic of the pane under a point of its list, other than this one: a picture alone dragged
+// over another picture alone moves its block, as the pane's line shows
 private fun NoteePictureControls.galleryAt(at: Offset): PaneGalleryTarget? {
     val list = dragger?.listCoordinates?.takeIf { it.isAttached } ?: return null
     return blocks?.galleries?.entries?.firstOrNull { (key, target) ->
-        val box = target.coordinates()?.takeIf { it.isAttached } ?: return@firstOrNull false
-        val local = box.localPositionOf(list, at)
-        key != itemKey && local.x >= 0f && local.y >= 0f && local.x <= box.size.width && local.y <= box.size.height
+        key != itemKey && target.isMosaic && target.contains(list, at)
     }?.value
 }
 
@@ -213,12 +216,7 @@ private fun NoteePictureControls.joinTo(target: PaneGalleryTarget?, at: Offset) 
     joining = target
     if (target == null) return
     val list = dragger?.listCoordinates?.takeIf { it.isAttached } ?: return
-    val box = target.coordinates()?.takeIf { it.isAttached } ?: return
-    val local = box.localPositionOf(list, at)
-    val slots = target.slots()
-    val slot = slots.indexOfFirst { it.contains(local) }.takeIf { it >= 0 }
-        ?: slots.indices.minByOrNull { (slots[it].center - local).getDistance() } ?: return
-    target.joinAt = if (local.x > slots[slot].center.x) slot + 1 else slot
+    target.rankAt(list, at)?.let { target.joinAt = it }
 }
 
 // One tile of the gallery: where it is, for the move to find it, and while it is the one dragged,

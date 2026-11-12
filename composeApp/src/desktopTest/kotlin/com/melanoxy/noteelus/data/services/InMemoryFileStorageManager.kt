@@ -24,6 +24,8 @@ class InMemoryFileStorageManager : FileStorageManager {
         writeFailure?.let { throw it }
         val path = "${getStoragePath()}/${storageFileName(fileName)}"
         files[path] = data
+        // On the disk too, where a test's pictures decode: Coil reads them there
+        if (folder != "/memory") java.io.File(path).writeBytes(data)
         return path
     }
 

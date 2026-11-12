@@ -39,8 +39,16 @@ data class EditorUiState(
 )
 
 // Where files dropped go: a line boundary at offset, in this text of this note. Once their copies
-// are made, a note that has moved on since takes them at its cursor
-data class FileDropPlace(val bufferId: Long, val text: String, val offset: Int)
+// are made, a note that has moved on since takes them at its cursor. Dropped on a picture or a
+// gallery of the pane, intoPictures writes their pictures into it, in the note as it is then, and
+// gives where the block that holds it ends, the other files going under it; null when the note no
+// longer holds it there
+data class FileDropPlace(
+    val bufferId: Long,
+    val text: String,
+    val offset: Int,
+    val intoPictures: ((note: String, embeds: List<String>) -> Pair<String, Int>?)? = null,
+)
 
 // The link field of the editor: the note and its text it was opened on, the selection, and what it
 // edits there

@@ -27,6 +27,8 @@ import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertAttachments
 import com.melanoxy.noteelus.notee.format.insertAttachmentsAsBlock
+import com.melanoxy.noteelus.notee.format.embed
+import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
@@ -797,8 +799,19 @@ class EditorViewModel : ViewModel(), KoinComponent {
             val attachments = read.filterNotNull().map { (file, bytes) -> storeAttachment(file.name, file.extension, bytes) }
             if (isLocked()) return@launch
             val at = place?.takeIf { it.bufferId == bufferId }
+            val intoPictures = at?.intoPictures
             if (pane != null && pane.bufferId == bufferId) {
                 pane.insertAfter { it.insertAttachments(attachments) }
+            } else if (intoPictures != null) {
+                // On a picture or a gallery: its pictures join it, the other files go under its block,
+                // all in one step. Where the note no longer holds it, they go at the cursor
+                val (pictures, others) = attachments.partition { it.isAPicture }
+                format(bufferId) { current ->
+                    val (joined, blockEnd) = intoPictures(current.text, pictures.map { it.embed })
+                        ?: return@format current.insertAttachments(attachments)
+                    val withPictures = TextAndSelection(joined, TextRange(blockEnd, blockEnd))
+                    if (others.isEmpty()) withPictures else withPictures.insertAttachmentsAsBlock(others, blockEnd)
+                }
             } else {
                 format(bufferId) { current ->
                     if (at != null && current.text == at.text) current.insertAttachmentsAsBlock(attachments, at.offset)
