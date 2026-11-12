@@ -89,6 +89,8 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 
@@ -107,6 +109,16 @@ fun CompositionScreen(
     LaunchedEffect(scrollState) {
         snapshotFlow { scrollState.isScrollInProgress }.distinctUntilChanged()
             .collect { isScrollInProgress = it }
+    }
+
+    // Another note opens at its top, not where the previous one was scrolled. The first note shown
+    // keeps the place kept across the app lock, and so does the same note: its buffer is the same
+    LaunchedEffect(compositionUiState.builtTextStateFlow) {
+        var previous: Long? = null
+        compositionUiState.builtTextStateFlow.map { it?.bufferId }.filterNotNull().distinctUntilChanged().collect { buffer ->
+            if (previous != null && previous != buffer) scrollState.scrollToItem(0)
+            previous = buffer
+        }
     }
 
     val isDragging by interactionSource.collectIsDraggedAsState()
