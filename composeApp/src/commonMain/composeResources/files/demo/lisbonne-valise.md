@@ -29,3 +29,9 @@ ${if(soute, "Prévoir 35 € par bagage en soute, à payer en ligne.", "Un sac c
 
 > [!note]
 > Un billet de 24 heures, environ 7 €, couvre le métro, les trams et les bus ; un trajet seul dans le tram 28 coûte 3,10 €.
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

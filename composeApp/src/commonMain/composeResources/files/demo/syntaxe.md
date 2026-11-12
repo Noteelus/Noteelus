@@ -234,3 +234,9 @@ Un lien ouvre l'autre note et lit ses valeurs : il reste $budget_mois.reste € 
 ## Marqueur de version
 
 La première ligne de cette note, `::notee{v=1}`, dit pour quelle version du langage elle est écrite. Elle ne s'affiche pas ; une note d'une version plus récente afficherait un bandeau.
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

@@ -41,3 +41,9 @@ La rosace, de près :
 ![La rosace](93593688-7f1b-45eb-b03d-639ba4ec1cee.png){w=45% align=center crop=25,15,50,70}
 
 ::note[Menu de la semaine]{menu=287061e5-230e-4bff-bea2-07e61bf36cf5}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

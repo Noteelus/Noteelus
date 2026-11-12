@@ -45,3 +45,9 @@ Devenu le comte de Monte-Cristo, il revient à Paris et défait ses ennemis un �
 Un roman-feuilleton qui se lit comme une série : chaque chapitre finit sur une :u[question]. Les 200 premières pages sont les meilleures, et le milieu parisien s'étire un peu.
 
 ::note[Liste de lecture]{lecture=02b3e3ac-0f09-4ac5-b438-3566fc663d9b}
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

@@ -41,3 +41,9 @@ La fonction `premierLibre` rend `null` quand la journée est pleine.
 
 > [!caution]
 > Ne jamais coller un vrai jeton dans une note : il partirait sur Drive avec elle.
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}

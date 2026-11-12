@@ -13,3 +13,9 @@ Lu sur le site de [l'ADEME](https://www.ademe.fr) : baisser le chauffage d'un de
 ---
 
 *Ce qui est rayé est réglé.*
+
+---
+
+Retour au point de départ :
+
+::note[Bienvenue]{bienvenue=9d589599-f801-4186-9c2a-660621359295}
