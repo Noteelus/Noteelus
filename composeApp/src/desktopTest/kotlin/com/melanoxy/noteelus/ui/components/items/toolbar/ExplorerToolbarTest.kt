@@ -49,6 +49,7 @@ class ExplorerToolbarTest {
     private val expectedFrenchButtons = listOf(
         "Nouveau conteneur",
         "Nouveau dossier",
+        "Nouvelle note",
         "Copier",
         "Couper",
         "Coller",
@@ -64,6 +65,7 @@ class ExplorerToolbarTest {
     private val expectedEnglishButtons = listOf(
         "New container",
         "New folder",
+        "New note",
         "Copy",
         "Cut",
         "Paste",
