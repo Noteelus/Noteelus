@@ -67,6 +67,8 @@ data class UserPreferencesEntity (
     val typewriterMode: Boolean = false,
     @ColumnInfo(defaultValue = "1")
     val scrollSync: Boolean = true, // the editor and the pane scroll together
+    @ColumnInfo(defaultValue = "1")
+    val alignEditorTables: Boolean = true, // the raw editor lines up its tables' columns, on the screen only
     @ColumnInfo(defaultValue = "0")
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null, // where the user chose, as the platform names it

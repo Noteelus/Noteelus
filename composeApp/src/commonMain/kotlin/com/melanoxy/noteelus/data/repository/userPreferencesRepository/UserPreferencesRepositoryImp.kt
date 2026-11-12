@@ -87,6 +87,10 @@ class UserPreferencesRepositoryImp(
         userPreferencesDao.update { it.copy(scrollSync = enabled) }
     }
 
+    override suspend fun setAlignEditorTables(enabled: Boolean) {
+        userPreferencesDao.update { it.copy(alignEditorTables = enabled) }
+    }
+
     // Off forgets nothing: the folder stays for the next time the switch goes on
     override suspend fun setAutoBackup(enabled: Boolean, folder: String?) {
         userPreferencesDao.update { it.copy(autoBackupEnabled = enabled, autoBackupFolder = folder ?: it.autoBackupFolder) }
