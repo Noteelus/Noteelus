@@ -47,6 +47,23 @@ class FileStorageManagerImpl(
         }
     }
 
+    override suspend fun fileSize(filePath: String): Long? = withContext(Dispatchers.IO) {
+        val file = File(filePath)
+        if (file.isFile && isFileInAppDirectory(file)) file.length() else null
+    }
+
+    override suspend fun readPiece(filePath: String, offset: Long, length: Int): ByteArray? = withContext(Dispatchers.IO) {
+        val file = File(filePath)
+        if (!file.isFile || !isFileInAppDirectory(file)) return@withContext null
+        java.io.RandomAccessFile(file, "r").use { opened ->
+            val start = minOf(offset, opened.length())
+            val piece = ByteArray(minOf(length.toLong(), opened.length() - start).toInt())
+            opened.seek(start)
+            opened.readFully(piece)
+            piece
+        }
+    }
+
     override suspend fun deleteFile(filePath: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val file = File(filePath)

@@ -109,8 +109,8 @@ class AttachmentSyncTest {
         assertTrue(drive.attachmentFiles().isEmpty())
     }
 
-    // Each upload holds its file whole in memory: they go one at a time, so a phone with several
-    // large videos waiting never holds more than one
+    // Each upload holds a piece of its file in memory: they go one at a time, so a phone with
+    // several large videos waiting holds one piece
     @Test
     fun filesGoUpOneAtATime() = runBlocking {
         val names = listOf(
@@ -389,5 +389,78 @@ class AttachmentSyncTest {
         withTimeout(5_000) { while ((open + other).any { b.fileOrNull(it) == null }) delay(10) }
         assertEquals(open.toSet(), order.take(3).toSet(), "$order")
         assertEquals(other, order.last())
+    }
+
+    private val video = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"
+    private val piece = UPLOAD_PIECE_UNIT
+    private val videoBytes = ByteArray(2 * UPLOAD_PIECE_UNIT + 1000) { (it % 253).toByte() }
+
+    // A device whose uploads go in pieces of 256 KiB, with a note that shows a video of two and a bit
+    private suspend fun aVideoInPieces(): SyncDevice {
+        val phone = SyncDevice(drive, pieceBytes = piece).also { devices += it }
+        phone.file(video, videoBytes)
+        phone.note(phone.folder("Vidéos"), "Film", "![Le film]($video)")
+        phone.synced()
+        return phone
+    }
+
+    // A large video goes up a piece at a time, read from the disk as it goes: never whole
+    @Test
+    fun aLargeFileGoesUpInPiecesNeverReadWhole() = runBlocking {
+        val phone = aVideoInPieces()
+        phone.storage.wholeReads.set(0)
+        phone.sync.syncFilesNow()
+        assertEquals(listOf(piece, piece, 1000), drive.pieceSizes)
+        assertEquals(0, phone.storage.wholeReads.get(), "the file was read whole")
+        assertContentEquals(videoBytes, drive.attachmentFiles().single().bytes)
+        b.syncedWithFiles()
+        assertContentEquals(videoBytes, b.fileOrNull(video))
+    }
+
+    // A piece Drive failed on: Drive is asked where it stopped and the upload goes on from there
+    @Test
+    fun aPieceDriveFailedOnIsSentAgainFromWhereDriveStopped() = runBlocking {
+        val phone = aVideoInPieces()
+        var puts = 0
+        drive.beforeAnswer = { method, _ ->
+            if (method == "PUT" && ++puts == 2) drive.scripted.add(503 to """{"error":{"code":503,"errors":[{"reason":"backendError"}]}}""")
+        }
+        phone.sync.syncFilesNow()
+        assertContentEquals(videoBytes, drive.attachmentFiles().single().bytes)
+        // The first piece, the failed second, the question, the second again and the last
+        assertEquals(5, puts)
+        assertEquals(1, phone.pauses.size)
+    }
+
+    // The network cut in the middle of an upload, before or after Drive took the piece: nothing is
+    // made on Drive, and the next pass sends the whole file once
+    @Test
+    fun anUploadCutInTheMiddleStartsAgainCleanly() = runBlocking {
+        for (answerLost in listOf(false, true)) {
+            drive.files.values.removeAll { it.appProperties[DRIVE_KIND] == DRIVE_KIND_ATTACHMENT }
+            val phone = aVideoInPieces()
+            var puts = 0
+            drive.loseAnswers = answerLost
+            drive.beforeAnswer = { method, _ -> if (method == "PUT" && ++puts == 2) drive.requestsBeforeCut = 0 }
+            phone.sync.syncFilesNow()
+            assertTrue(drive.attachmentFiles().isEmpty(), "no file made by a cut upload")
+            drive.beforeAnswer = null
+            drive.offline = false
+            drive.requestsBeforeCut = null
+            drive.loseAnswers = false
+            phone.sync.syncFilesNow()
+            assertContentEquals(videoBytes, drive.attachmentFiles().single().bytes)
+            phone.sync.syncFilesNow()
+            assertEquals(1, drive.attachmentFiles().size, "sent once")
+        }
+    }
+
+    @Test
+    fun anEmptyFileGoesUpToo() = runBlocking {
+        val empty = "0f5c7a52-2a43-4f6b-9a40-3d1f0c6e2b11.txt"
+        a.file(empty, ByteArray(0))
+        a.note(a.folder("Vide"), "Rien", "![rien]($empty)")
+        a.syncedWithFiles()
+        assertContentEquals(ByteArray(0), drive.attachmentFiles().single().bytes)
     }
 }

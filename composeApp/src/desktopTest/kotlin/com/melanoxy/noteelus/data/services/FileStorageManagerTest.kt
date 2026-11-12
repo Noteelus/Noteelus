@@ -92,6 +92,19 @@ class FileStorageManagerTest {
         assertEquals(listOf(name), filesUnderHome().map { it.name })
     }
 
+    // A file going up to Drive is read a piece at a time, never whole
+    @Test
+    fun aFileIsReadAPieceAtATime() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        val data = ByteArray(1000) { (it % 251).toByte() }
+        val path = fileStorageManager.saveFileNamed(name, data)
+        assertEquals(1000L, fileStorageManager.fileSize(path))
+        assertContentEquals(data.copyOfRange(0, 400), fileStorageManager.readPiece(path, 0, 400))
+        assertContentEquals(data.copyOfRange(800, 1000), fileStorageManager.readPiece(path, 800, 400))
+        assertEquals(null, fileStorageManager.fileSize("${fileStorageManager.getStoragePath()}/absent.mp4"))
+        assertEquals(null, fileStorageManager.readPiece("${home.path}/../outside.mp4", 0, 10))
+    }
+
     // A stream shorter or longer than the size Drive gave is thrown away, and the file there stays
     @Test
     fun aStreamOfAnotherSizeIsThrownAway() = runTest {
