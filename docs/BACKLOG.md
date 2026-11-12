@@ -147,6 +147,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 ## Installers
 
+**Local signature on the Mac (12 November, the owner's yes).** Every Mac build is signed by `tools/signing/sign-mac.sh` with a self-signed certificate « Noteelus Local Signing » kept in `~/.noteelus/signing/` (its own keychain file and password, made on first use, never in git; the login keychain and its search list are untouched). Why: the Keychain gives the Google sign-in back only to the program that stored it, and an unsigned app was another program at each build, so each update asked for the session's password. Signed with one certificate, every build has the same designated requirement. `tools/self-test.sh` signs the app it tests; `tools/release.sh mac` puts Gradle's installer together again around the signed app (pkgbuild and productbuild with Gradle's own scripts, pictures and Distribution), since jpackage signs ad hoc again. It is not Apple's signature: Gatekeeper still says the developer is not identified. Not yet seen: an update of the installed app that asks nothing (the first signed build asks once, or the owner signs out of Drive and in again); the rebuilt `.pkg` run through the Installer. Lose `~/.noteelus/signing` and the next build asks once more.
+
 - `tools/release.sh` builds them into `dist/` (not in git): `mac`, `android`, `windows` or all three.
 - **Sizes on 11 November, after shrinking** (the owner asked for a smaller installer and for minification): Windows 54 MB (was 122), Mac 83 MB (was 115), Android 8.7 MB (was 26).
 - **What makes them smaller:**

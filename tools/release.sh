@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the installers into dist/, all three on the Mac: the .pkg, the Android .apk and the
-# Windows installer (tools/installer/build-windows.sh). Nothing is signed.
+# Windows installer (tools/installer/build-windows.sh). The Mac app is signed with this Mac's own
+# identity (tools/signing/sign-mac.sh), not Apple's; nothing else is signed.
 #
 #   tools/release.sh              all three
 #   tools/release.sh mac          only the .pkg, once the shrunk app has passed its self-test
@@ -20,7 +21,27 @@ if [ "$what" = all ] || [ "$what" = mac ]; then
     # The shrunk app checks itself first: one whose self-test fails is not packaged
     tools/self-test.sh
     JAVA_HOME="$jdk" ./gradlew :composeApp:packageReleasePkg
-    cp "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "dist/Noteelus-$version-mac.pkg"
+    # Gradle's .pkg holds an app it signed ad hoc. The same installer is put together again
+    # around the app signed with the local identity (tools/signing/sign-mac.sh), with Gradle's
+    # own scripts, pictures and settings: jpackage would sign ad hoc again
+    app=composeApp/build/compose/binaries/main-release/app/Noteelus.app
+    tools/signing/sign-mac.sh "$app"
+    work=$(mktemp -d)
+    pkgutil --expand-full "composeApp/build/compose/binaries/main-release/pkg/Noteelus-$version.pkg" "$work/gradle"
+    mkdir "$work/root" "$work/parts"
+    ditto "$app" "$work/root/Noteelus.app"
+    pkgbuild --analyze --root "$work/root" "$work/component.plist" >/dev/null
+    # Not relocatable, as Gradle's: the installer must not update another copy found on the disk
+    /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$work/component.plist" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Set :0:BundleIsRelocatable false" "$work/component.plist"
+    # The same version installed again replaces the app: builds of one version differ while it is tested
+    /usr/libexec/PlistBuddy -c "Set :0:BundleIsVersionChecked false" "$work/component.plist"
+    pkgbuild --root "$work/root" --component-plist "$work/component.plist" --install-location /Applications \
+        --scripts "$work/gradle/Noteelus-app.pkg/Scripts" --identifier com.melanoxy.noteelus --version "$version" \
+        "$work/parts/Noteelus-app.pkg" >/dev/null
+    productbuild --distribution "$work/gradle/Distribution" --resources "$work/gradle/Resources" \
+        --package-path "$work/parts" "dist/Noteelus-$version-mac.pkg" >/dev/null
+    rm -rf "$work"
 fi
 
 if [ "$what" = all ] || [ "$what" = android ]; then

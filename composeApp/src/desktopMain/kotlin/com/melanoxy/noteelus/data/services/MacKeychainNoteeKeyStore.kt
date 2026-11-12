@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.services
 
 import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.data.drive.DRIVE_KEYCHAIN_SERVICE
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -16,9 +17,9 @@ import com.sun.jna.platform.mac.CoreFoundation.CFTypeRef
 import com.sun.jna.ptr.PointerByReference
 
 // The keys of a Mac, in the login Keychain through the Security framework: each a generic password
-// of the service it is given (com.melanoxy.noteelus.keys for the api keys), its account the name, its label the host, only so that
+// of the service it is given (com.melanoxy.noteelus.keys for the api keys), its account the name, its label « Noteelus » and what it is, its comment the host, only so that
 // the list reads no secret, and its data the key as noteeKeyText writes it, host and secret. The
-// host a key is sent to is the one in that data, never the label, which another process of the
+// host a key is sent to is the one in that data, never the comment, which another process of the
 // user can change without touching the secret. The secret goes from this process to the Keychain
 // and back, never through a command line, which any process can read.
 // A store that fails keeps nothing, says nothing and throws nothing, even when the frameworks
@@ -64,13 +65,21 @@ class MacKeychainNoteeKeyStore(internal val service: String = NOTEE_KEYS_SERVICE
                     if (!item.isTypeID(CoreFoundation.DICTIONARY_TYPE_ID)) return@mapNotNull null
                     NoteeKeyInfo(
                         Keychain.textOf(item, "kSecAttrAccount") ?: return@mapNotNull null,
-                        Keychain.textOf(item, "kSecAttrLabel") ?: return@mapNotNull null,
+                        Keychain.textOf(item, "kSecAttrComment") ?: Keychain.textOf(item, "kSecAttrLabel") ?: return@mapNotNull null,
                     )
                 }.sortedBy { it.name }
             } finally {
                 items.release()
             }
         }
+    }
+
+    // The name macOS shows for the item, in Trousseaux d'accès and when it asks to let the app read
+    // it: the app's name and what the item is, never the account's address or a host
+    private fun labelOf(name: String) = when (service) {
+        DRIVE_KEYCHAIN_SERVICE -> "Noteelus (Google Drive)"
+        NOTEE_KEYS_SERVICE -> "Noteelus ($name)"
+        else -> "Noteelus"
     }
 
     // The item is added; when the name has one, it is updated in place. Nothing is deleted first, so
@@ -82,14 +91,16 @@ class MacKeychainNoteeKeyStore(internal val service: String = NOTEE_KEYS_SERVICE
             val added = Keychain.withQuery(
                 service,
                 Keychain.constant("kSecAttrAccount") to small,
-                Keychain.constant("kSecAttrLabel") to key.host,
+                Keychain.constant("kSecAttrLabel") to labelOf(small),
+                Keychain.constant("kSecAttrComment") to key.host,
                 Keychain.constant("kSecValueData") to data,
             ) { attributes -> Keychain.security.SecItemAdd(attributes, null) }
             when (added) {
                 0 -> true
                 DUPLICATE_ITEM -> Keychain.withQuery(service, Keychain.constant("kSecAttrAccount") to small) { query ->
                     Keychain.withDictionary(
-                        Keychain.constant("kSecAttrLabel") to key.host,
+                        Keychain.constant("kSecAttrLabel") to labelOf(small),
+                        Keychain.constant("kSecAttrComment") to key.host,
                         Keychain.constant("kSecValueData") to data,
                     ) { changes -> Keychain.security.SecItemUpdate(query, changes) == 0 }
                 }
