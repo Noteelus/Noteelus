@@ -66,6 +66,38 @@ fun noteeGalleryWithJoined(note: String, picture: IntRange, spans: List<IntRange
     return rewrite.text
 }
 
+// Pictures not in the note yet, as files dropped on the gallery, joining it at rank at as a picture
+// alone does: before the picture at that rank, on its line, or after the last one. The first of them
+// takes the gallery's w and align when they come first
+fun noteeGalleryWithInserted(note: String, spans: List<IntRange>, at: Int, embeds: List<String>): String? {
+    if (embeds.isEmpty() || !readsAsEmbeds(note, spans) || at !in 0..spans.size) return null
+    return when (at) {
+        0 -> {
+            val first = note.substring(spans[0])
+            val firstWithout = withoutGalleryKeys(first) ?: return null
+            val lead = withGalleryKeysOf(first, embeds.first()) ?: return null
+            val joined = (listOf(lead) + embeds.drop(1) + firstWithout).joinToString(" ")
+            note.replaceRange(spans[0].first, spans[0].last + 1, joined)
+        }
+        spans.size -> note.replaceRange(spans.last().last + 1, spans.last().last + 1, embeds.joinToString("") { " $it" })
+        else -> note.replaceRange(spans[at].first, spans[at].first, embeds.joinToString("") { "$it " })
+    }
+}
+
+// Where the block that holds the gallery ends, its last line end left out: what joins no gallery
+// goes under it. The end of the gallery's last line when no block of the note holds it
+fun noteeGalleryBlockEnd(note: String, spans: List<IntRange>): Int {
+    val last = spans.lastOrNull() ?: return note.length
+    fun holding(blocks: List<NoteeBlock>): NoteeBlock? = blocks.firstNotNullOfOrNull { block ->
+        when {
+            block is NoteeBlock.Blank || last.first < block.start || last.first >= block.end -> null
+            block is NoteeBlock.Container -> holding(block.blocks)
+            else -> block
+        }
+    }
+    return holding(parseNoteeBlocks(note))?.end ?: lineEndOf(note, last.last + 1)
+}
+
 // The value a framing writes for the part of a picture that shows in its tile, in tenths of a
 // percent, as 12.5,0,62.5,100: its edges are rounded, not its sides, so that it never reads past 100
 fun noteeTileCropValue(crop: NoteePictureCrop): String {
