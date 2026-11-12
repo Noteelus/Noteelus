@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,6 +71,8 @@ data class BonsaiScope<T> internal constructor(
     internal val onContextMenu: ((Node<T>, Offset) -> Unit)? = null,
     // Drawn over each row, for the row's own menu
     internal val nodeMenu: (@Composable (Node<T>) -> Unit)? = null,
+    // Added to each row, as for the explorer's drag
+    internal val rowModifier: (@Composable (Node<T>) -> Modifier)? = null,
 )
 
 data class BonsaiStyle<T>(
@@ -124,6 +127,9 @@ fun <T> Bonsai(
     listState: LazyListState = rememberLazyListState(),
     onContextMenu: ((Node<T>, Offset) -> Unit)? = null,
     nodeMenu: (@Composable (Node<T>) -> Unit)? = null,
+    rowModifier: (@Composable (Node<T>) -> Modifier)? = null,
+    // Drawn over the list, as what a drag shows
+    overlay: (@Composable BoxScope.(BonsaiScope<T>) -> Unit)? = null,
 ) {
 
     //val state = rememberLazyListState()
@@ -151,7 +157,7 @@ fun <T> Bonsai(
 
 
     // A new style, as a row cut in the explorer, reaches the rows
-    val scope = remember(tree, style, nodeMenu) {
+    val scope = remember(tree, style, nodeMenu, rowModifier) {
         BonsaiScope(
             expandableManager = tree,
             selectableManager = tree,
@@ -161,6 +167,7 @@ fun <T> Bonsai(
             onDoubleClick = onDoubleClick,
             onContextMenu = onContextMenu,
             nodeMenu = nodeMenu,
+            rowModifier = rowModifier,
         )
     }
 
@@ -188,6 +195,8 @@ fun <T> Bonsai(
                 style = DefaultSpaceExploreScrollbarStyle(),
                 enablePressToScroll = enablePressToScroll,
             )
+
+            overlay?.invoke(this, scope)
 
         }
     }

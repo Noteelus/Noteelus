@@ -5,6 +5,7 @@ sealed class ExplorerEvent {
     object CollapseAllExplorerItems : ExplorerEvent()
     object UnselectNode : ExplorerEvent()
     // The open note, or its folder or container: the rows from the root to it, by their keys
-    data class FocusElement(val keys: List<String>) : ExplorerEvent()
+    // A row that has just moved waits for the explorer to show it at its new place first
+    data class FocusElement(val keys: List<String>, val waitsForThePlace: Boolean = false) : ExplorerEvent()
     //data class createNewFolder(val noteeManager: NoteeManager) : ExplorerEvent()
 }

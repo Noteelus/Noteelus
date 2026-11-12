@@ -11,7 +11,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NOTE_TABLE_NAME
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.USER_PREFERENCES_TABLE_NAME
+import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.MoveDirection
+import com.melanoxy.noteelus.data.local.domain.model.withPlacedBeside
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
@@ -169,22 +171,61 @@ interface ExplorerOrderDao {
     }
 
     // The same row, last at the place: its id, uuid and favourite flag stay
+    // With a neighbour, a drag of the explorer, it goes beside it instead, in the order shown;
+    // under Nom or Date that order is frozen and the sort turns to manual, as Monter does. Only a
+    // new place goes to Drive: the order stays on this device
     @Transaction
-    suspend fun moveNoteTo(noteId: Long, target: NotePlace, now: Instant): PasteOutcome {
+    suspend fun moveNoteTo(noteId: Long, target: NotePlace, now: Instant, beside: ExplorerNeighbour? = null): PasteOutcome {
         val note = liveNote(noteId) ?: return PasteOutcome.SourceGone
         if (!isLive(target)) return PasteOutcome.TargetGone
-        if (note.place == target) return PasteOutcome.AlreadyThere
-        writeNotePlace(noteId, target.folderId, target.containerId, nextNotePosition(target), now.toEpochMilliseconds())
+        val isNewPlace = note.place != target
+        if (beside == null) {
+            if (!isNewPlace) return PasteOutcome.AlreadyThere
+            writeNotePlace(noteId, target.folderId, target.containerId, nextNotePosition(target), now.toEpochMilliseconds())
+            return PasteOutcome.Pasted
+        }
+        val sortMode = sortMode() ?: SortMode.Manual
+        val shown = notesAt(target).inExplorerOrder(sortMode).map { it.id }
+        val order = shown.withPlacedBeside(noteId, beside) ?: return PasteOutcome.TargetGone
+        if (!isNewPlace && order == shown) return PasteOutcome.AlreadyThere
+        freezeTheOrderShown(sortMode)
+        if (isNewPlace) writeNotePlace(noteId, target.folderId, target.containerId, order.indexOf(noteId), now.toEpochMilliseconds())
+        order.forEachIndexed { position, id -> writeNotePosition(id, position) }
         return PasteOutcome.Pasted
     }
 
-    // Into a container, or to the root for null. The folder goes last there, its notes with it
+    // Into a container, or to the root for null. The folder goes last there, its notes with it, or
+    // beside a neighbour as a note does
     @Transaction
-    suspend fun moveFolderTo(folderId: Long, containerId: Long?, now: Instant): PasteOutcome {
+    suspend fun moveFolderTo(folderId: Long, containerId: Long?, now: Instant, beside: ExplorerNeighbour? = null): PasteOutcome {
         val folder = liveFolder(folderId) ?: return PasteOutcome.SourceGone
         if (containerId != null && liveContainer(containerId) == null) return PasteOutcome.TargetGone
-        if (folder.containerId == containerId) return PasteOutcome.AlreadyThere
-        writeFolderContainer(folderId, containerId, nextFolderPosition(containerId), now.toEpochMilliseconds())
+        val isNewPlace = folder.containerId != containerId
+        if (beside == null) {
+            if (!isNewPlace) return PasteOutcome.AlreadyThere
+            writeFolderContainer(folderId, containerId, nextFolderPosition(containerId), now.toEpochMilliseconds())
+            return PasteOutcome.Pasted
+        }
+        val sortMode = sortMode() ?: SortMode.Manual
+        val shown = foldersIn(containerId).inExplorerOrder(sortMode).map { it.id }
+        val order = shown.withPlacedBeside(folderId, beside) ?: return PasteOutcome.TargetGone
+        if (!isNewPlace && order == shown) return PasteOutcome.AlreadyThere
+        freezeTheOrderShown(sortMode)
+        if (isNewPlace) writeFolderContainer(folderId, containerId, order.indexOf(folderId), now.toEpochMilliseconds())
+        order.forEachIndexed { position, id -> writeFolderPosition(id, position) }
+        return PasteOutcome.Pasted
+    }
+
+    // A container goes beside another one: containers have one level, so only their order changes
+    @Transaction
+    suspend fun moveContainerBeside(containerId: Long, beside: ExplorerNeighbour): PasteOutcome {
+        if (liveContainer(containerId) == null) return PasteOutcome.SourceGone
+        val sortMode = sortMode() ?: SortMode.Manual
+        val shown = containers().inExplorerOrder(sortMode).map { it.id }
+        val order = shown.withPlacedBeside(containerId, beside) ?: return PasteOutcome.TargetGone
+        if (order == shown) return PasteOutcome.AlreadyThere
+        freezeTheOrderShown(sortMode)
+        order.forEachIndexed { position, id -> writeContainerPosition(id, position) }
         return PasteOutcome.Pasted
     }
 
