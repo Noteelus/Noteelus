@@ -246,6 +246,8 @@
     <string name="composition_attachment_caption_hint">Caption</string>
     <string name="composition_insert_block">Insert a block</string>
     <string name="composition_move_block">Move the block</string>
+    <string name="composition_move_line">Move the line</string>
+    <string name="composition_move_item">Move the item</string>
     <string name="composition_insert_text">Text</string>
     <string name="composition_insert_title">Title</string>
     <string name="composition_insert_list">List</string>

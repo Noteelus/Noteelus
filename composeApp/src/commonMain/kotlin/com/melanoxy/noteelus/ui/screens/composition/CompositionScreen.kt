@@ -49,6 +49,11 @@ import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
 import com.melanoxy.noteelus.data.local.domain.model.isPasteKey
 import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
 import androidx.compose.ui.platform.LocalDensity
@@ -143,12 +148,20 @@ fun CompositionScreen(
     val fieldDialogs = remember { PaneFieldDialogs() }
     PaneFieldDialogHost(fieldDialogs)
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
+    val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
 
 
     Card(
         modifier = Modifier.fillMaxSize().leadsTheScroll(scrollSync, SyncSide.Pane)
-            // Before any paragraph or cell of the pane: files or a picture copied go in as blocks
-            .onPreviewKeyEvent { it.isPasteKey() && compositionUiState.onPasteFiles() }
+            // Before any paragraph or cell of the pane: files or a picture copied go in as blocks,
+            // and Esc during a drag by a handle moves nothing
+            .onPreviewKeyEvent { event ->
+                if (event.key == Key.Escape && paneBlocks.drag?.takesEsc == true) {
+                    if (event.type == KeyEventType.KeyDown) paneBlocks.cancelByKey()
+                    true
+                } else event.isPasteKey() && compositionUiState.onPasteFiles()
+            }
+            .onFocusChanged { paneBlocks.hasFocus = it.hasFocus }
             .padding(top = if (isFullScreen) 0.dp else DefaultPadding)
             .padding(horizontal = if (platformIsDesktop() && !isFullScreen) DefaultPadding else 0.dp),
         shape = RoundedCornerShape(if (platformIsDesktop() && !isFullScreen) CornerShapeInSize else 0.dp),
@@ -195,9 +208,11 @@ fun CompositionScreen(
         val uriHandler = remember(platformUriHandler) { NoteeUriHandler(platformUriHandler) }
         val itemMenuState = remember { ItemMenuState() }
         val graphPanels = remember { PaneGraphPanels() }
-        val paneBlocks = remember { PaneBlocks(isTouch = isTouch) }
         LocalPaneBlocksTaker.current?.invoke(paneBlocks)
         paneBlocks.onMove = compositionUiState.onMoveBlock
+        paneBlocks.onMovePiece = compositionUiState.onMovePiece
+        paneBlocks.menus = itemMenuState
+        PaneDragFocus(paneBlocks)
         paneBlocks.onInsert = compositionUiState.onInsertBlock
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
@@ -384,11 +399,14 @@ private fun NoteeCompositionItemContent(
             val style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
             // The same field for an empty line and for the paragraph typed on it, in another height
             val modifier = if (item.isEmptyLine) Modifier.asAnEmptyLine(style.lineHeight) else Modifier
+            // Each line of the paragraph has a handle of its own, where its block's frame shows them
+            val rows = LocalPaneRows.current?.takeIf { !item.isEmptyLine }?.also { it.paragraphLines = item.lineCount }
             if (item.editing != null) NoteeShownTextField(
                 text = item.text, style = style, editing = item.editing, modifier = modifier, startsFocused = item.isNew,
                 caretKey = item.key.takeIf { item.isEmptyLine },
                 isItemMenuOpen = menus?.openMenu?.key == item.key,
                 closeItemMenu = { menus?.close() },
+                paneRows = rows,
             ) else if (item.text.isNotEmpty()) NoteeInlineText(
                 modifier = Modifier, style = style, text = item.text
             ) else if (item.isEmptyLine) Spacer(modifier.fillMaxWidth())
