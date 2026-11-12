@@ -73,6 +73,8 @@ fun NoteeAttachment(
                             modifier = Modifier.fillMaxWidth(),
                             pictures = pictures,
                             onPhotoClicked = {},
+                            arrangement = controls?.arrangement,
+                            onSlots = controls?.let { { slots -> it.slots = slots } },
                             tile = { _, index, tileModifier, picture ->
                                 // The file as the note holds it, not as the grip shows it
                                 val file = uiState.files[index]

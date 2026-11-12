@@ -19,7 +19,7 @@ The owner showed another notes app for the idea only (11 Nov 2026): a menu butto
 | Reset | the same menu: Réinitialiser, the picture as it was added | the `{…}` group is removed | built |
 | Caption, delete | the same menu: Modifier la légende, Supprimer | as in `pane-editable.md` | built |
 | Crop | Rogner in the same menu: the whole picture shows with a crop frame and its handles; Valider or Annuler | `crop=10,5,80,90` | lot 6g-3 |
-| Move | drag the picture up or down: a line shows between which blocks it will land. In a gallery, drag sideways to change the order. On a phone a long press starts the move | the picture's line moves | lot 6g-4 |
+| Move | drag a picture alone up or down: a line shows between which blocks it will land; over a mosaic it joins it. In a mosaic, drag a picture to another place, or past its edge to take it out (see « The mosaic of a gallery »). On a phone a long press starts the move | the picture's line moves, or its embed | built |
 
 Each write is one step of Annuler, through the pane's writer. The menu of the « ··· » and of a right click is the same: the picture's entries, then those of its block (Monter, Descendre, Modifier dans l'éditeur). **In a gallery** the « ··· » is that of the picture under the pointer, and its Pivoter, Réinitialiser, caption and Supprimer act on that picture; the pill, the grip and Aligner act on the gallery, written on its first picture (see below). **A video** has the pill, the grip and Aligner, Réinitialiser, caption and Supprimer, no Pivoter; its grip is on the corner of its picture, above its buttons, and never makes it narrower than its buttons. Pictures and videos have the rounded corners of the app's cards.
 
@@ -46,6 +46,17 @@ The rules, in `NoteeMosaicLayout.kt`, a pure function (each picture's proportion
 - The proportions are those of the picture turned, **its crop not counted**, so that framing a picture in its tile (« Cadrer ») never changes the mosaic. Until a file is decoded it counts as 4:3; the proportions of files decoded once are kept for the rest of the session.
 - Even gaps of 4 points across and down, each tile with the theme's corners for pictures (8 points). The whole mosaic takes the gallery's `w` and `align`, read on its first picture.
 - The order is the note's, read left to right and top to bottom.
+
+**Adding, taking out, moving.** Each is one step of Annuler; each embed moves whole with its `{…}`; `w` and `align` stay the gallery's, on whichever picture comes first, and a picture that leaves the gallery leaves them behind.
+
+- « Ajouter une image à côté » in a picture's menu: the app's file dialog, and the pictures chosen are written right after that picture on its line (`![a](a.png) ![new](n.png)`): a picture alone and the new ones become a gallery, a gallery grows. A chosen file that is no picture goes at the cursor, as from the toolbar.
+- « Sortir de la galerie » in the menu of a gallery's picture: it goes alone right under the gallery, a blank line between them. « Supprimer » takes that one picture out of the note.
+- In a mosaic a picture is dragged to another place, in any direction: the others slide to make room, and the dragged one, faded, is outlined in the accent where it would go (the places are read on the mosaic at rest, so the place under the pointer does not change while the tiles slide). Dragged past the mosaic's top or bottom edge, it goes alone above or under the gallery, the pane's landing line there.
+- A picture alone dragged over a mosaic joins it: a line in the accent, rimmed with the card's colour, shows the gap it takes (before the picture under the pointer, or after it on its right half).
+
+| inside the mosaic | out of it, under | joining it |
+|---|---|---|
+| ![](pictures/drag-inside.png) | ![](pictures/drag-out.png) | ![](pictures/drag-join.png) |
 
 ## In the note's text
 

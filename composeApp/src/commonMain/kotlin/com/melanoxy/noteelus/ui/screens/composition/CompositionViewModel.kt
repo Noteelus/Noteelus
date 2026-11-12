@@ -1,5 +1,11 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.notee.noteeEditBetween
+import com.melanoxy.noteelus.notee.noteeGalleryWithAdded
+import com.melanoxy.noteelus.notee.noteeGalleryWithJoined
+import com.melanoxy.noteelus.notee.noteeGalleryWithTakenOut
+import com.melanoxy.noteelus.notee.noteeGalleryWithout
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import kotlin.concurrent.Volatile
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
@@ -330,7 +336,16 @@ class CompositionViewModel(
     // An attachment with what its chip or its player does
     // paragraph is the block of the embeds, null when they are read-only
     private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?): CompositionItem =
-        if (item !is CompositionItem.Attachment) item else item.copy(
+        if (item !is CompositionItem.Attachment) item else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph))
+
+    private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?): NoteeGalleryPlace? {
+        if (paragraph == null || item.uiState.kind != NoteeAttachmentKind.Gallery) return null
+        val files = item.uiState.files
+        return NoteeGalleryPlace(bufferId) { note -> gallerySpansIn(note, paragraph, files) }
+    }
+
+    private fun withActions(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, gallery: NoteeGalleryPlace?): CompositionItem =
+        item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
                 // Only a sound or a video asks its player, so that a picture or a chip never needs one
@@ -341,10 +356,35 @@ class CompositionViewModel(
                 posterOf = attachments::posterOf,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> { file -> openCaptionDialog(bufferId, block, file) } },
-                onDelete = paragraph?.let { block -> { file -> writeEmbedRemoved(bufferId, block, file) } },
+                // In a gallery the next picture keeps its w and align when the first goes
+                onDelete = paragraph?.let { block ->
+                    { file ->
+                        val index = item.uiState.files.indexOf(file)
+                        if (gallery == null || index < 0) writeEmbedRemoved(bufferId, block, file)
+                        else writeGallery(gallery) { note, spans -> noteeGalleryWithout(note, spans, index) }
+                    }
+                },
                 onPictureKey = paragraph?.let { block -> { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
                 onPictureReset = paragraph?.let { block -> { file -> writePictureReset(bufferId, block, file) } },
                 onPictureOrder = paragraph?.let { block -> { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
+                gallery = gallery,
+                onAddBeside = gallery?.let { place ->
+                    { file ->
+                        val index = item.uiState.files.indexOf(file)
+                        val write: (List<String>) -> Boolean = { embeds -> writeGallery(place) { note, spans -> noteeGalleryWithAdded(note, spans, index, embeds) } }
+                        write
+                    }
+                },
+                onTakeOut = gallery?.let { place ->
+                    { index, above -> writeGallery(place) { note, spans -> noteeGalleryWithTakenOut(note, spans, index, above) } }
+                },
+                onJoin = gallery?.let { place ->
+                    { picture, at ->
+                        writeGallery(place) { note, spans ->
+                            picture.spansIn(note)?.singleOrNull()?.let { noteeGalleryWithJoined(note, it, spans, at) }
+                        }
+                    }
+                },
             )
         )
 
@@ -1820,6 +1860,32 @@ class CompositionViewModel(
             }
             noteeGalleryOrderEdits(current, spans, from, to)
         } != null
+
+    // The spans of a gallery's embeds in the note, found again where the pane saw them
+    private fun gallerySpansIn(note: String, paragraph: NoteePaneBlock, files: List<NoteeAttachedFile>): List<IntRange>? {
+        val current = currentBlockOf(note, paragraph, owned = null) ?: return null
+        return files.map { file ->
+            val place = file.place ?: return null
+            if (place.lineEnd > current.length) return null
+            val span = noteeEmbedSpansOf(current.substring(place.lineStart, place.lineEnd))?.getOrNull(place.index) ?: return null
+            if (span.embed.dest != file.name) return null
+            val start = paragraph.start + place.lineStart
+            (start + span.start) until (start + span.end)
+        }
+    }
+
+    // A change of a gallery, made on the note as it is and written as its one smallest edit, so one
+    // step of Annuler. Nothing when the note no longer holds the gallery where the pane saw it
+    internal fun writeGallery(gallery: NoteeGalleryPlace, change: (note: String, spans: List<IntRange>) -> String?): Boolean {
+        var isWritten = false
+        noteEditorSession.edit(gallery.bufferId) { value ->
+            val note = value.text
+            val edit = gallery.spansIn(note)?.let { change(note, it) }?.let { noteeEditBetween(note, it) }
+            isWritten = edit != null
+            if (edit == null) value else value.replaceKeepingSelection(edit.start, edit.end, edit.text)
+        }
+        return isWritten
+    }
 
     // One edit of the embed of the file, found again where the pane saw it, in one step of Annuler
     private fun writeIntoEmbed(

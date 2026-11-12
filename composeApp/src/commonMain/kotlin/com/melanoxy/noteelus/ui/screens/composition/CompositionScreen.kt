@@ -172,6 +172,7 @@ fun CompositionScreen(
         val paneBlocks = remember { PaneBlocks(isTouch = !platformIsDesktop()) }
         paneBlocks.onMove = compositionUiState.onMoveBlock
         paneBlocks.onInsert = compositionUiState.onInsertBlock
+        paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()
         PaneBlocksAutoScroll(paneBlocks, scrollState)

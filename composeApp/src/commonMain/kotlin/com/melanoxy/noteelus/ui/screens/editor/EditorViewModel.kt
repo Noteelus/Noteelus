@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.TextColor
 import com.melanoxy.noteelus.notee.format.clearFormatting
 import com.melanoxy.noteelus.notee.format.insertAttachments
+import com.melanoxy.noteelus.notee.noteeEscapedAlt
+import com.melanoxy.noteelus.ui.screens.composition.FileType
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
 import com.melanoxy.noteelus.notee.format.linkEdit
@@ -699,12 +701,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                     }
 
+                    // Pictures asked for beside a picture of the pane go beside it, in its gallery.
+                    // What is no picture, or what the note no longer has room for, goes on
+                    val beside = picturesBeside
+                    picturesBeside = null
+                    val rest = if (beside == null) attachments else {
+                        val pictures = attachments.filter { FileType.fromExtension(it.storedName.substringAfterLast('.', "")) == FileType.PICTURE }
+                        val embeds = pictures.map { "![${noteeEscapedAlt(it.originalName.substringBeforeLast('.'))}](${it.storedName})" }
+                        if (pictures.isNotEmpty() && beside(embeds)) attachments.filter { it !in pictures } else attachments
+                    }
                     // A picture the pane's + asked for goes there, with a blank line on each side.
                     // If the note moved on since, it goes at the cursor, as from the toolbar
                     val place = pictureBlockPlace?.takeIf { it.bufferId == bufferId }
                     pictureBlockPlace = null
-                    if (attachments.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(attachments) })) {
-                        format(bufferId) { it.insertAttachments(attachments) }
+                    if (rest.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(rest) })) {
+                        format(bufferId) { it.insertAttachments(rest) }
                     }
 
                     filesLegendMutableStateFlow.value = ""
@@ -1052,6 +1063,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
             ToolbarItemAction.OnMediaButtonClicked -> {
                 pictureBlockPlace = null
+                picturesBeside = null
                 triggerJoinFileDialogBox()
             }
 
@@ -1189,8 +1201,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
         if (isWritten || isUnchanged || editorStateFlow.value.bufferId != field.bufferId) linkFieldMutableStateFlow.value = null
     }
 
+    // « Ajouter une image à côté » of a picture of the pane, until its files are chosen: what writes
+    // them beside it
+    private var picturesBeside: ((List<String>) -> Boolean)? = null
+
+    // The picture's « Ajouter une image à côté »: the toolbar's file dialog, and the pictures go
+    // beside it, in its gallery
+    fun joinFilesBeside(write: (embeds: List<String>) -> Boolean) {
+        pictureBlockPlace = null
+        picturesBeside = write
+        triggerJoinFileDialogBox()
+    }
+
     // The pane's + for a picture: the toolbar's file dialog, and the files go at that place
     fun joinFilesAsABlock(place: PanePlace) {
+        picturesBeside = null
         pictureBlockPlace = place
         triggerJoinFileDialogBox()
     }

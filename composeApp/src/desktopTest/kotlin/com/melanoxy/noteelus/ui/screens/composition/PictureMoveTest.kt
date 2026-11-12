@@ -241,6 +241,62 @@ class PictureMoveTest {
         assertEquals(gallery, app.editorText)
     }
 
+    // ---- A MOSAIC ----
+
+    // Four wide pictures, two by two: each tile 382 by 191, 4 pixels apart, from 56 down
+    private val topLeft = Offset(207f, 151f)
+    private val bottomRight = Offset(591f, 346f)
+
+    // Down and across: the first takes the last place, the others slide to make room
+    @Test
+    fun aPictureOfAMosaicIsDraggedToAnotherPlaceInBothDirections() = runBlocking {
+        val gallery = "![a](q.png)\n![b](r.png)\n![c](s.png)\n![d](q.png){crop=0,0,50,100}"
+        openNote(gallery)
+        val (texts, stop) = watchTexts()
+        scene.drag(listOf(topLeft, topLeft + Offset(0f, 30f), bottomRight), steps = 15)
+        look("![b](r.png)\n![c](s.png)\n![d](q.png){crop=0,0,50,100}\n![a](q.png)")
+        stop()
+        assertEquals(listOf(gallery, app.editorText), texts.distinct(), "one write, on the drop")
+        undo(gallery)
+    }
+
+    // Past the mosaic's bottom edge the picture goes alone under the gallery, its size left to it
+    @Test
+    fun aPictureDraggedUnderTheMosaicGoesAloneUnderIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png){w=90%}\n![b](r.png)\n\nAprès"
+        openNote(note)
+        val from = Offset(150f, boundsOfText("Avant").bottom + 60f)
+        scene.drag(listOf(from, from + Offset(0f, 30f), Offset(from.x, boundsOfText("Après").bottom + 20f)), steps = 15)
+        look("Avant\n\n![b](r.png){w=90%}\n\n![a](q.png)\n\nAprès")
+        undo(note)
+    }
+
+    @Test
+    fun aPictureDraggedAboveTheMosaicGoesAloneAboveIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png)\n![b](r.png)\n\nAprès"
+        openNote(note)
+        val from = Offset(600f, boundsOfText("Avant").bottom + 60f)
+        scene.drag(listOf(from, from - Offset(0f, 30f), Offset(from.x, boundsOfText("Avant").top - 4f)), steps = 15)
+        look("Avant\n\n![b](r.png)\n\n![a](q.png)\n\nAprès")
+        undo(note)
+    }
+
+    // A picture alone dropped on the right half of a mosaic's last picture joins it after it, its
+    // own size left behind
+    @Test
+    fun aPictureAloneDroppedOnAMosaicJoinsIt() = runBlocking {
+        val note = "![x](s.png){w=30%}\n\n![a](q.png)\n![b](r.png)"
+        openNote(note)
+        // x is 230 by 57 at the top; the mosaic under it, two tiles 382 by 191
+        val from = Offset(130f, 85f)
+        val (texts, stop) = watchTexts()
+        scene.drag(listOf(from, from + Offset(0f, 30f), Offset(700f, 216f)), steps = 15)
+        look("![a](q.png)\n![b](r.png) ![x](s.png)")
+        stop()
+        assertEquals(listOf(note, app.editorText), texts.distinct(), "one write, on the drop")
+        undo(note)
+    }
+
     // ---- A REAL SEQUENCE ----
 
     @Test

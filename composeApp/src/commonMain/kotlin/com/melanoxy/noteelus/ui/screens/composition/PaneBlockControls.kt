@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
@@ -102,6 +103,10 @@ internal class PaneBlocks(val isTouch: Boolean) {
     var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
+    var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
+
+    // The mosaics of the pane, which a picture alone dragged over joins. Only a drag reads them
+    val galleries = HashMap<String, PaneGalleryTarget>()
 
     // The items of the list that show the block of the item at index: more than one for a paragraph
     // with pictures, whose text and pictures are items of their own
@@ -155,6 +160,11 @@ internal class PaneBlocks(val isTouch: Boolean) {
         drag = null
     }
 
+    // No line while the dragged block would go elsewhere than between two blocks, as into a mosaic
+    fun hideLanding() {
+        drag?.landing = null
+    }
+
     // The gap of its list the pointer is nearest: 0 above the first block, the list's size under the
     // last. Null where the block already is. Blocks scrolled away are not laid out: the pointer is
     // never near them
@@ -175,6 +185,16 @@ internal class PaneBlocks(val isTouch: Boolean) {
         val own = spanOf(drag.group, drag.index)
         return landing.takeIf { it < own.first || it > own.last + 1 }
     }
+}
+
+// A mosaic a picture alone can be dropped on: where its tiles are in the pane's list, and what a
+// drop at a rank writes. joinAt is the rank the dragged picture would take, drawn in the accent
+internal class PaneGalleryTarget(
+    val coordinates: () -> LayoutCoordinates?,
+    val slots: () -> List<Rect>,
+    val join: (picture: NoteeGalleryPlace, at: Int) -> Boolean,
+) {
+    var joinAt by mutableStateOf<Int?>(null)
 }
 
 // A block being dragged by its handle, in its list of blocks, and the gap it would land in

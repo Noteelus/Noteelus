@@ -27,6 +27,8 @@ import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_large
 import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_take_out
+import noteelus.composeapp.generated.resources.composition_picture_add_beside
 import noteelus.composeapp.generated.resources.composition_picture_resize
 import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_table_align_center
@@ -356,6 +358,60 @@ class PictureControlsTest {
         undo("![a](q.png)\n![b](r.png)")
     }
 
+    // The first picture deleted leaves the gallery's size to the next one
+    @Test
+    fun inAGallerySupprimerOfTheFirstLeavesItsSizeToTheNext() = runBlocking {
+        val note = "![a](q.png){w=80%}\n![b](r.png)"
+        openNote(note)
+        hover(Offset(150f, 120f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(DELETE)) != null }
+        clickText(DELETE)
+        look("![b](r.png){w=80%}")
+        undo(note)
+    }
+
+    // « Sortir de la galerie »: the picture goes alone under the gallery
+    @Test
+    fun sortirDeLaGalerieTakesThePointedPictureOut() = runBlocking {
+        val note = "![a](q.png)\n![b](r.png)"
+        openNote(note)
+        hover(Offset(600f, 150f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(TAKE_OUT)) != null }
+        clickText(TAKE_OUT)
+        look("![a](q.png)\n\n![b](r.png)")
+        undo(note)
+    }
+
+    // A picture alone has no gallery to leave, but pictures can be added beside it
+    @Test
+    fun aPictureAloneOffersToAddPicturesBesideButNotToLeave() = runBlocking {
+        openNote("![a](q.png)")
+        openMenu()
+        assertNotNull(scene.boundsOf(text(ADD_BESIDE)))
+        assertNull(scene.boundsOf(text(TAKE_OUT)))
+    }
+
+    // « Ajouter une image à côté »: the files chosen in the file dialog go beside the picture, in
+    // one step of Annuler; a file that is no picture goes on at the cursor, as from the toolbar
+    @Test
+    fun ajouterUneImageACotePutsTheChosenPicturesBesideIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png)\n![b](r.png)\n\nAprès"
+        openNote(note)
+        val gallery = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState
+        val write = assertNotNull(gallery.onAddBeside).invoke(gallery.files[0])
+        app.ui { app.editorViewModel.joinFilesBeside(write) }
+        val picked = File(folder, "Plage.png").also { File(folder, "q.png").copyTo(it) }
+        app.ui { app.joinFiles(picked) }
+        app.waitUntil("the picture is written beside a") { Regex("""!\[a]\(q\.png\) !\[Plage]\([^)]+\.png\)\n!\[b]""").containsMatchIn(app.editorText) }
+        assertTrue(app.editorText.startsWith("Avant\n\n![a](q.png) ![Plage]("))
+        assertTrue(app.editorText.endsWith(")\n![b](r.png)\n\nAprès"))
+        undo(note)
+    }
+
     // ---- A REAL SEQUENCE ----
 
     @Test
@@ -491,6 +547,8 @@ class PictureControlsTest {
     // The words of the resources, in the language the tests run in
     private val HANDLE = words(Res.string.composition_move_block)
     private val OPTIONS = words(Res.string.composition_picture_options)
+    private val TAKE_OUT = words(Res.string.composition_picture_take_out)
+    private val ADD_BESIDE = words(Res.string.composition_picture_add_beside)
     private val RESIZE = words(Res.string.composition_picture_resize)
     private val SMALL = words(Res.string.composition_picture_small)
     private val MEDIUM = words(Res.string.composition_picture_medium)
