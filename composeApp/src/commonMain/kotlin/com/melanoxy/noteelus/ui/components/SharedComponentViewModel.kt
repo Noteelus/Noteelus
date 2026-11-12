@@ -202,9 +202,15 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
     private val isSettingsOpenMutableStateFlow = MutableStateFlow(false)
     val isSettingsOpenStateFlow = isSettingsOpenMutableStateFlow.asStateFlow()
 
+    private fun closeDrawer() {
+        viewModelScope.launch { _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.CloseDrawer) }
+    }
+
     fun openSettings() {
         // Réglages live in the explorer's panel, which the compact layout hides: leave it first
         noteeManager.setIsOnMinimalistVersion(false)
+        // On a phone Réglages cover the drawer: closing them must land on the note, not on the drawer
+        closeDrawer()
         isSettingsOpenMutableStateFlow.value = true
     }
 
@@ -422,6 +428,8 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                 }
             }
 
+            ActionBarAction.CloseDrawer -> closeDrawer()
+
             // ---- ACTIONS ITEMS ----
             ActionBarAction.OpenNoteeSettings -> openSettings()
             //---
@@ -448,6 +456,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
                     viewModelScope.launch {
                         noteRepository.createNewNote(place)
                     }
+                    closeDrawer()
                 } else {
 
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_no_folder_selected))
@@ -456,6 +465,7 @@ class SharedComponentViewModel : ViewModel(), KoinComponent {
             }
             is ActionBarAction.CreateNewNoteIn -> {
                 viewModelScope.launch { noteRepository.createNewNote(actionBarAction.place) }
+                closeDrawer()
             }
             is ActionBarAction.SetContainerColor -> {
                 viewModelScope.launch { noteRepository.setContainerColor(actionBarAction.containerId, actionBarAction.color) }

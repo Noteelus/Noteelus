@@ -101,6 +101,11 @@ actual fun TwoPaneLayout(
                         drawerState.open()
                     }
                 }
+                is TwoPaneEvent.CloseDrawer -> {
+                    scope.launch {
+                        drawerState.close()
+                    }
+                }
             }
         }
     }
