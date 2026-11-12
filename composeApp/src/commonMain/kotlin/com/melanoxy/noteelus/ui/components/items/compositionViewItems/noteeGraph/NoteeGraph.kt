@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeGraph
 
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -153,19 +155,33 @@ fun NoteeGraph(
                     // Keeping some right padding for visual balance, and room for half the last x label
                     right = maxOf(basePadding, maxXLabelWidth / 2)
                 )
-                val bottomPadding = maxXLabelHeight + basePadding
                 val topPadding = basePadding / 2  // Reduced top padding for better vertical balance
 
                 // Calculate scales with dynamic padding
                 val xScale = (canvasWidth - (leftPadding + rightPadding)) / (xAxis.end - xAxis.start)
-                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
+                val tickGap = (xAxis.step * xScale).toFloat()
 
                 // Labels of the x axis too wide for their ticks are written on fewer of them, with
-                // half a line of space between two
-                val xLabelEvery = graphLabelEvery(
-                    tickGap = (xAxis.step * xScale).toFloat(),
+                // half a line of space between two...
+                var xLabelEvery = graphLabelEvery(
+                    tickGap = tickGap,
                     labelWidth = maxXLabelWidth + maxXLabelHeight / 2
                 )
+                // ... except the few categories of a graph: each keeps its label, on two lines and
+                // in smaller letters when it must, cut with … when it still does not fit
+                var xLabelWidth: Float? = null
+                var xLabelSize = 12.sp
+                if (xLabelEvery > 1 && noteeGraphUiState.xLabels != null && xLabels.size <= MAX_WRAPPED_LABELS) {
+                    xLabelEvery = 1
+                    xLabelWidth = tickGap * 0.92f
+                    val longestWord = xLabels.flatMap { it.split(' ') }.maxOfOrNull { word ->
+                        textMeasurer.measure(word, TextStyle(fontSize = 12.sp)).size.width
+                    } ?: 0
+                    if (longestWord > xLabelWidth) xLabelSize = 10.sp
+                    maxXLabelHeight = xLabels.maxOf { label -> textMeasurer.measureXLabel(label, xLabelWidth, xLabelSize).size.height.toFloat() }
+                }
+                val bottomPadding = maxXLabelHeight + basePadding
+                val yScale = (canvasHeight - (topPadding + bottomPadding)) / (yAxis.end - yAxis.start)
 
                 // Draw grid lines with dynamic padding
                 drawGridLines(
@@ -181,6 +197,8 @@ fun NoteeGraph(
                     xScale = xScale,
                     yScale = yScale,
                     xLabelEvery = xLabelEvery,
+                    xLabelWidth = xLabelWidth,
+                    xLabelSize = xLabelSize,
                     textMeasurer = textMeasurer,
                     xLabels = xLabels,
                     yUnitLabel = yUnitLabel,
@@ -303,6 +321,8 @@ private fun DrawScope.drawGridLines(
     xScale: Double,
     yScale: Double,
     xLabelEvery: Int,
+    xLabelWidth: Float?,
+    xLabelSize: TextUnit,
     textMeasurer: TextMeasurer,
     xLabels: List<String>,
     yUnitLabel: String,
@@ -322,10 +342,7 @@ private fun DrawScope.drawGridLines(
 
         // X-axis labels, on the ticks they have room for
         if (index % xLabelEvery != 0) return@forEachIndexed
-        val xLabel = textMeasurer.measure(
-            text = xLabels.getOrElse(index) { "" },
-            style = TextStyle(fontSize = 12.sp, textAlign = TextAlign.Center)
-        )
+        val xLabel = textMeasurer.measureXLabel(xLabels.getOrElse(index) { "" }, xLabelWidth, xLabelSize)
         drawText(
             textLayoutResult = xLabel,
             color = labelColor,
@@ -390,3 +407,21 @@ private fun DrawScope.drawLines(points: List<Offset>, color: Color) {
 
 // The width of a group of bars, in steps between two labels
 internal const val BAR_GROUP_WIDTH = 0.8
+
+
+// How many categories a graph writes each of on two lines rather than dropping some
+private const val MAX_WRAPPED_LABELS = 8
+
+// A label of the x axis: on one line, or, in a room of this width, on two at most, cut with … after
+private fun TextMeasurer.measureXLabel(text: String, width: Float?, size: TextUnit): TextLayoutResult =
+    if (width == null) {
+        measure(text = text, style = TextStyle(fontSize = size, textAlign = TextAlign.Center))
+    } else {
+        measure(
+            text = text,
+            style = TextStyle(fontSize = size, textAlign = TextAlign.Center),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
+            constraints = Constraints(maxWidth = width.toInt()),
+        )
+    }
