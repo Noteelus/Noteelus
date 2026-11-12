@@ -18,6 +18,10 @@ fun TextAndSelection.insertAttachments(files: List<StoredAttachment>): TextAndSe
     val hasTextBefore = insertOffset > 0 && text[insertOffset - 1] != '\n' && text[insertOffset - 1] != '\r'
     val hasTextAfter = insertOffset < text.length && text[insertOffset] != '\n' && text[insertOffset] != '\r'
 
+    // On an empty line the files are a block of their own, with the gap a dropped file gets: right
+    // above a paragraph they would otherwise join it
+    if (!hasTextBefore && !hasTextAfter) return insertAttachmentsAsBlock(files, insertOffset)
+
     val leading = if (hasTextBefore) nl else ""
     val trailing = if (hasTextAfter) nl else ""
     val embeds = formatAttachmentLines(files, nl)

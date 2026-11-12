@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_api_answered
+import noteelus.composeapp.generated.resources.time_minutes_ago
 import noteelus.composeapp.generated.resources.composition_api_no_network
 import noteelus.composeapp.generated.resources.composition_api_refresh
 import noteelus.composeapp.generated.resources.composition_banner_newer_version
@@ -838,6 +839,18 @@ class CompositionItemsDrawTest {
         )
         assertEquals(3, asked)
         assertEquals(0, keysOpened)
+    }
+
+    // An answer that arrived says when, quietly after it
+    @Test
+    fun anAnsweredApiSaysWhenItsAnswerArrived() {
+        val at = kotlin.time.Clock.System.now().toEpochMilliseconds() - 3 * 60_000 - 5_000
+        val pane = paneOf(
+            CompositionItem.Api(key = "code 0", uiState = NoteeApiUiState(name = "meteo", host = "api.open-meteo.com", status = NoteeApiStatus.Answered, onRefresh = {}, receivedAt = at))
+        )
+        val texts = assertDraws("an api answered 3 minutes ago") { CompositionScreen(compositionUiState = pane) }
+        val (answered, ago) = runBlocking { getString(Res.string.composition_api_answered) to getString(Res.string.time_minutes_ago, 3) }
+        assertTrue("$answered · $ago" in texts, "$texts")
     }
 
     // A choice is a drop-down list: a tap on the field opens it, and a tap on an item writes it. A

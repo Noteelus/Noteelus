@@ -1,5 +1,9 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import com.melanoxy.noteelus.ui.theme.Notee
+
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -48,11 +52,16 @@ fun NoteeTitle(
             } ?: candidates.last()
         }
 
-        // A long title goes on over several lines, as far apart as its size needs
+        // A long title goes on over several lines, as far apart as its size needs. The smallest
+        // level has the body's size: it stands apart by the muted colour and the letter spacing of
+        // the app's small headings, a little lighter than the levels above it
+        val isSmallest = uiState.level >= SMALLEST_TITLE_LEVEL
         val style = baseStyle.copy(
             fontSize = fontSize,
             lineHeight = fontSize * 1.2,
-            fontWeight = FontWeight.Bold
+            fontWeight = if (isSmallest) FontWeight.SemiBold else FontWeight.Bold,
+            color = if (isSmallest) Notee.colors.textMuted else Color.Unspecified,
+            letterSpacing = if (isSmallest) SmallestTitleLetterSpacing else TextUnit.Unspecified,
         )
         val editing = uiState.editing
         if (editing != null) NoteeShownTextField(text = uiState.title, style = style, editing = editing, menuKey = menuKey)
@@ -60,3 +69,7 @@ fun NoteeTitle(
     }
 
 }
+
+// The level of # shown at the body's size, set apart by its colour and its spacing instead
+internal const val SMALLEST_TITLE_LEVEL = 6
+private val SmallestTitleLetterSpacing = 0.6.sp

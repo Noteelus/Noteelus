@@ -159,6 +159,7 @@
     <string name="composition_attachment_retry">Réessayer</string>
     <string name="composition_audio_play">Lire</string>
     <string name="composition_audio_pause">Pause</string>
+    <string name="composition_audio_loading">Chargement du son</string>
     <string name="composition_audio_plays_outside">Se lit dans le lecteur du système</string>
     <string name="composition_video_full_window">Plein écran, dans le lecteur du système</string>
     <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
@@ -275,6 +276,9 @@
     <string name="composition_api_no_answer">pas de réponse</string>
     <string name="composition_api_http_error">l'api a répondu avec l'erreur %1$s</string>
     <string name="composition_api_answered">réponse reçue</string>
+    <string name="time_just_now">à l'instant</string>
+    <string name="time_minutes_ago">il y a %1$d min</string>
+    <string name="time_hours_ago">il y a %1$d h</string>
     <string name="composition_api_refresh">demander à nouveau</string>
     <string name="composition_api_enter_key">saisir la clé</string>
     <string name="composition_keys_title">Clés de cet appareil</string>

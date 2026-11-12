@@ -53,7 +53,7 @@ data class CompositionUiState(
     // Files dragged from the system: whether the open note takes them now, and the drop above the
     // item with this key, or under the last one for null
     val acceptsFiles: () -> Boolean = { false },
-    val onDropFiles: (files: List<PlatformFile>, beforeKey: String?) -> Unit = { _, _ -> },
+    val onDropFiles: (files: List<PlatformFile>, beforeKey: String?, afterKey: String?) -> Unit = { _, _, _ -> },
     // Files dropped on a picture or a gallery: its pictures join it at the rank at, the other files
     // go under it
     val onDropFilesOnPictures: (files: List<PlatformFile>, pictures: NoteeGalleryPlace, at: Int) -> Unit = { _, _, _ -> },
