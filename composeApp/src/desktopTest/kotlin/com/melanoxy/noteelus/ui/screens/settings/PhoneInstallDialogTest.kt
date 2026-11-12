@@ -25,6 +25,7 @@ import noteelus.composeapp.generated.resources.phone_install_expired
 import noteelus.composeapp.generated.resources.phone_install_iphone
 import noteelus.composeapp.generated.resources.phone_install_no_apk
 import noteelus.composeapp.generated.resources.phone_install_no_network
+import noteelus.composeapp.generated.resources.phone_install_preparing
 import noteelus.composeapp.generated.resources.phone_install_qr_description
 import noteelus.composeapp.generated.resources.phone_install_step_allow
 import noteelus.composeapp.generated.resources.phone_install_step_open
@@ -32,6 +33,9 @@ import noteelus.composeapp.generated.resources.phone_install_step_scan
 import noteelus.composeapp.generated.resources.settings_phone_install
 import noteelus.composeapp.generated.resources.settings_phone_install_action
 import org.jetbrains.compose.resources.getString
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,9 +61,15 @@ class PhoneInstallDialogTest {
         }
     }
 
-    private class FakeInstaller(val offer: PhoneInstallOffer) : PhoneInstaller {
-        val sessions = mutableListOf<FakeSession>()
-        override fun open() = FakeSession(offer).also { sessions += it }
+    // gate holds open() back, as a large .apk read and a server started do
+    private class FakeInstaller(val offer: PhoneInstallOffer, val gate: CountDownLatch? = null) : PhoneInstaller {
+        val sessions = CopyOnWriteArrayList<FakeSession>()
+        val openedOnTheMainThread = CopyOnWriteArrayList<Boolean>()
+        override fun open(): FakeSession {
+            openedOnTheMainThread += SwingUtilities.isEventDispatchThread()
+            gate?.await()
+            return FakeSession(offer).also { sessions += it }
+        }
     }
 
     private fun described(value: String): (SemanticsNode) -> Boolean = { node ->
@@ -117,6 +127,40 @@ class PhoneInstallDialogTest {
             assertEquals(0, installer.sessions.single().closedCount)
             isShown = false
             app.waitUntil("the session is closed") { installer.sessions.single().closedCount == 1 }
+        }
+    }
+
+    // The .apk is read and the server started off the main thread: the guide waits quietly meanwhile
+    @Test
+    fun theGuideOpensItsSessionOffTheMainThreadAndWaitsQuietly() = runBlocking {
+        val gate = CountDownLatch(1)
+        val installer = FakeInstaller(PhoneInstallOffer.Serving(address), gate)
+        TestScene { Themed { PhoneInstallDialog(installer) {} } }.use { scene ->
+            val preparing = getString(Res.string.phone_install_preparing)
+            app.waitUntil("the guide says it prepares the link") { scene.has(preparing) }
+            assertEquals(listOf(false), installer.openedOnTheMainThread.toList(), "opened off the main thread")
+            assertFalse(scene.has(address))
+            assertTrue(scene.has(getString(Res.string.phone_install_iphone)), "the rest of the guide is there meanwhile")
+            gate.countDown()
+            app.waitUntil("the address shows") { scene.has(address) }
+            assertFalse(scene.has(preparing))
+        }
+    }
+
+    // A guide closed, or a lock fallen, while the server was starting: the server it started is
+    // closed as soon as it is there, never left listening
+    @Test
+    fun aSessionThatOpensAfterTheGuideLeftIsClosedAtOnce() = runBlocking {
+        val gate = CountDownLatch(1)
+        val installer = FakeInstaller(PhoneInstallOffer.Serving(address), gate)
+        var isShown by mutableStateOf(true)
+        TestScene { Themed { if (isShown) PhoneInstallDialog(installer) {} } }.use { scene ->
+            app.waitUntil("the guide is opening") { scene.has(runBlocking { getString(Res.string.phone_install_preparing) }) }
+            isShown = false
+            app.waitUntil("the guide is gone") { !scene.has(runBlocking { getString(Res.string.phone_install_iphone) }) }
+            gate.countDown()
+            app.waitUntil("the late session is closed") { installer.sessions.singleOrNull()?.closedCount == 1 }
+            assertFalse(installer.sessions.single().isOpen.value)
         }
     }
 

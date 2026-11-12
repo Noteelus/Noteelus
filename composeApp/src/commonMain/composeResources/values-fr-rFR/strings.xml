@@ -498,6 +498,7 @@
     <string name="phone_install_no_apk">Cette copie de Noteelus ne contient pas l'application Android.</string>
     <string name="phone_install_no_network">Aucun réseau trouvé. Connectez cet ordinateur au même réseau Wi-Fi que le téléphone, puis rouvrez ce guide.</string>
     <string name="phone_install_expired">Le lien s'est fermé au bout de dix minutes. Fermez ce guide et rouvrez-le pour un nouveau code.</string>
+    <string name="phone_install_preparing">Préparation du lien…</string>
     <string name="phone_install_qr_description">QR code de l'adresse</string>
     <string name="phone_install_iphone">L'application iPhone n'est pas encore distribuée.</string>
     <string name="settings_demo_notes_action">Créer</string>

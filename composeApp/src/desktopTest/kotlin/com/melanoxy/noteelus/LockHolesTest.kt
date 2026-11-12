@@ -11,6 +11,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.install.PhoneInstallOffer
+import com.melanoxy.noteelus.data.install.PhoneInstallSession
+import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
@@ -33,12 +36,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
 import noteelus.composeapp.generated.resources.lock_padlock
 import noteelus.composeapp.generated.resources.lock_title
+import noteelus.composeapp.generated.resources.settings_phone_install_action
 import noteelus.composeapp.generated.resources.window_always_on_top
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
@@ -324,6 +330,55 @@ class LockHolesTest {
             assertEquals(typed, app.editorText)
             assertEquals(caretBefore, app.selection, "the caret moved")
             assertEquals(before, screen.scrollOffsets(), "the screens are not scrolled where they were")
+        }
+    }
+
+    // The guide « Installer sur mon téléphone » serves the Android app on the local network while it
+    // is open: the lock takes Réglages off the screen, and the server with them. The guide does not
+    // come back by itself after the unlock
+    @Test
+    fun thePhoneGuidesServerStopsWhenTheLockFalls() = runBlocking {
+        val lock = lockOn()
+        val sessions = java.util.concurrent.CopyOnWriteArrayList<MutableStateFlow<Boolean>>()
+        val installer = object : PhoneInstaller {
+            override fun open(): PhoneInstallSession = object : PhoneInstallSession {
+                val open = MutableStateFlow(true).also { sessions += it }
+                override val offer = PhoneInstallOffer.Serving("http://192.168.1.23:54321/0123456789abcdef")
+                override val isOpen: StateFlow<Boolean> = open
+                override fun close() { open.value = false }
+            }
+        }
+        loadKoinModules(module {
+            single { lock }
+            single<PhoneInstaller> { installer }
+        })
+        openNote("$secret et du pain")
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.ui { app.sharedComponentViewModel.openSettings() }
+            // Its row's button, by its click action: the row is out of sight in Réglages' list
+            val action = getString(Res.string.settings_phone_install_action)
+            app.waitUntil("Réglages show the guide's row", WAIT) {
+                var clicked = false
+                screen.allBoundsOf { node ->
+                    if (!clicked && node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == action } == true) {
+                        node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()?.let { clicked = true }
+                    }
+                    false
+                }
+                clicked
+            }
+            app.waitUntil("the guide serves the app", WAIT) { sessions.singleOrNull()?.value == true }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            app.waitUntil("the server is stopped", WAIT) { !sessions.single().value }
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the app is back", WAIT) { !screen.shows(getString(Res.string.lock_title)) }
+            app.settle()
+            assertEquals(1, sessions.size, "the guide served the app again by itself after the unlock")
         }
     }
 
