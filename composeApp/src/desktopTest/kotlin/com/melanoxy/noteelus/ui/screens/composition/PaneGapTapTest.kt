@@ -105,6 +105,21 @@ class PaneGapTapTest {
         undo(note)
     }
 
+    // Under the last block the tap is one below the note: one line opens there, not two
+    @Test
+    fun aTapUnderTheLastBlockOpensOneLine() = runBlocking {
+        val note = "Avant\n\nAprès"
+        openNote(note)
+        val apres = boundsOf("Après")
+        tap(Offset(400f, apres.bottom + 3f))
+        app.waitUntil("a new line has the caret") { scene.renderFrame(); scene.focusedFieldText == "" }
+        settled()
+        // The line under the last block is the pane's own, never a second one next to « Après »
+        kotlin.test.assertNull(app.compositionViewModel.compositionUiState.placedParagraphStateFlow.value, "one new line")
+        scene.typeText("X")
+        app.waitForEditorText("Avant\n\nAprès\n\nX")
+    }
+
     // A line opened and left empty writes nothing
     @Test
     fun aLineOpenedAndLeftEmptyWritesNothing() = runBlocking {
