@@ -134,9 +134,11 @@ fun DesktopActionBar(
             // Top section with menu and settings ICONS
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(vertical = DefaultPadding, horizontal = SmallPadding),
+                    .padding(DefaultPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                // Alone in the closed bar, the menu sign sits in its middle, over the cards: at the
+                // bar's left edge it looked off, with an odd padding (the owner, 12 November)
+                horizontalArrangement = if (isToggled) Arrangement.SpaceBetween else Arrangement.Center,
             ) {
 
                 Column(

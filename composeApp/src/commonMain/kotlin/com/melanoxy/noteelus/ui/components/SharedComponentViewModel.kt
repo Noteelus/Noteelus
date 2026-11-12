@@ -348,6 +348,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             labelResourceId = Res.string.explorer_tool_new_folder,
             action = { onActionClick(ActionBarAction.CreateNewFolder) }
         ),
+        // After the container and the folder, the note: the three things the tree holds, made from
+        // the same place (the owner, 12 November)
+        ToolbarItem(
+            icon = NoteeIconPack.FilePlus2,
+            labelResourceId = Res.string.action_item_new_note,
+            action = { onActionClick(ActionBarAction.CreateNewNote) }
+        ),
         ToolbarItem(
             icon = ActionbarIconPack.Files,
             labelResourceId = Res.string.explorer_tool_copy,
