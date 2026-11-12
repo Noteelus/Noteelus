@@ -205,6 +205,19 @@ val selfTestResources = tasks.register<Sync>("selfTestResources") {
 }
 kotlin.sourceSets.getByName("desktopMain").resources.srcDir(selfTestResources)
 
+// The desktop app carries the Android .apk, to hand to a phone (Réglages > Installer sur mon
+// téléphone). It is taken from the release build of androidApp, which this task does not run: when
+// the .apk is not built, nothing is copied and the guide says so. tools/release.sh builds the .apk
+// before any desktop installer
+val phoneApkResource = tasks.register<Sync>("phoneApkResource") {
+    from(rootProject.layout.projectDirectory.file("androidApp/build/outputs/apk/release/androidApp-release.apk")) {
+        rename { "Noteelus.apk" }
+        into("install")
+    }
+    into(layout.buildDirectory.dir("generated/phoneApk"))
+}
+kotlin.sourceSets.getByName("desktopMain").resources.srcDir(phoneApkResource)
+
 compose.desktop {
     application {
         mainClass = "com.melanoxy.noteelus.MainKt"

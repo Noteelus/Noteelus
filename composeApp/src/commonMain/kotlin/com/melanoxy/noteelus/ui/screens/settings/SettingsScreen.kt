@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.NoteeManager
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -133,6 +134,9 @@ import com.melanoxy.noteelus.utils.NativeText
 import org.jetbrains.compose.resources.getString
 import noteelus.composeapp.generated.resources.settings_demo_notes
 import noteelus.composeapp.generated.resources.settings_demo_notes_action
+import noteelus.composeapp.generated.resources.settings_phone_install
+import noteelus.composeapp.generated.resources.settings_phone_install_action
+import noteelus.composeapp.generated.resources.settings_phone_install_detail
 import noteelus.composeapp.generated.resources.settings_demo_notes_detail
 import noteelus.composeapp.generated.resources.snackbar_demo_notes_already_there
 import noteelus.composeapp.generated.resources.snackbar_demo_notes_created
@@ -227,9 +231,11 @@ fun SettingsScreen(
     driveAuth: DriveAuth? = currentKoinScope().getOrNull(),
     driveSync: DriveSync? = currentKoinScope().getOrNull(),
     appLock: AppLock? = currentKoinScope().getOrNull(),
+    phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
     val coroutineScope = rememberCoroutineScope()
+    var isPhoneGuideOpen by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
 
@@ -622,6 +628,17 @@ fun SettingsScreen(
                             trailing = { SettingsAction(stringResource(Res.string.settings_demo_notes_action), onClick = createDemoNotes) },
                         )
                     },
+                    // Installer sur mon téléphone: only a desktop app carries the phone's app to hand over
+                    if (phoneInstaller == null || !platformIsDesktop()) null else {
+                        {
+                            SettingsRow(
+                                label = stringResource(Res.string.settings_phone_install),
+                                description = stringResource(Res.string.settings_phone_install_detail),
+                                modifier = Modifier.clickable(role = Role.Button) { isPhoneGuideOpen = true },
+                                trailing = { SettingsAction(stringResource(Res.string.settings_phone_install_action)) { isPhoneGuideOpen = true } },
+                            )
+                        }
+                    },
                 )
 
                 // RACCOURCIS: keys of a keyboard, none on a phone
@@ -675,6 +692,8 @@ fun SettingsScreen(
                 )
             }
         }
+
+        if (isPhoneGuideOpen && phoneInstaller != null) PhoneInstallDialog(phoneInstaller) { isPhoneGuideOpen = false }
 
         // Confirm Delete Forever Dialog
         if (noteToDeleteForever != null) {
