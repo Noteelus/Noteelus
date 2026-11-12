@@ -1703,7 +1703,7 @@ class CompositionViewModel(
         val starts = sourceStarts.starts
         val above = items.firstOrNull { it.key == aboveKey }
         val below = items.firstOrNull { it.key == belowKey }
-        val next = if (above == null) items.firstOrNull() else items.getOrNull(items.indexOf(above) + 1)
+        val next = if (aboveKey == null) items.firstOrNull() else above?.let { items.getOrNull(items.indexOf(it) + 1) }
         if (next?.isAnEmptyLine == true) return
         when {
             isPictureBlock(above, items, starts) -> openParagraphAt(requireNotNull(above).key, after = true)

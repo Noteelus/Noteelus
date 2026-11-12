@@ -236,6 +236,20 @@ class PictureCaretTest {
         undo(note)
     }
 
+    // A gap inside a section is no gap of the pane's own list: a note that starts with empty lines
+    // over a picture does not send the caret up to them from there
+    @Test
+    fun aClickInAGapInsideASectionPutsNoCaretOnTheEmptyLinesAtTheTop() = runBlocking {
+        val note = "\n\n![a](q.png){w=30%}\n\n:::details[S]{open}\nUn\n\nDeux\n:::"
+        openNote(note)
+        app.waitUntil("the section shows") { scene.renderFrame(); scene.texts.any { it.first == "Deux" } }
+        scene.clickAt(400f, boundsOfText("Un").bottom + 3f)
+        repeat(3) { scene.renderFrame(); app.settle() }
+        assertTrue(field != "", "no empty line has the caret, the focus shows '$field'")
+        assertNull(placed, "no line is opened")
+        assertEquals(note, app.editorText)
+    }
+
     // ---- ANOTHER ELEMENT ----
 
     // A table from the toolbar, with the caret on the line under the picture, goes right under it
