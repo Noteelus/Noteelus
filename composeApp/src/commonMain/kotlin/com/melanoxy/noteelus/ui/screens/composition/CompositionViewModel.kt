@@ -1716,19 +1716,18 @@ class CompositionViewModel(
             }))
         }
 
-    // A click in a gap of the pane: under a picture, a line after it; over one, a line before it.
-    // Where empty lines of the note are between them, the pane puts the caret on them, and nothing
-    // is opened
+    // A click in a gap between two blocks of the pane's own list: a line after the block over it, or
+    // before the first block. Where empty lines of the note are there, the pane puts the caret on
+    // them, and nothing is opened. A gap inside a section opens nothing: its blocks are no anchor
     private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
         val items = compositionUiState.compositionItemListStateFlow.value
-        val starts = sourceStarts.starts
         val above = items.firstOrNull { it.key == aboveKey }
         val below = items.firstOrNull { it.key == belowKey }
         val next = if (aboveKey == null) items.firstOrNull() else above?.let { items.getOrNull(items.indexOf(it) + 1) }
         if (next?.isAnEmptyLine == true) return
         when {
-            isPictureBlock(above, items, starts) -> openParagraphAt(requireNotNull(above).key, after = true)
-            isPictureBlock(below, items, starts) -> openParagraphAt(requireNotNull(below).key, after = false)
+            above != null -> openParagraphAt(above.key, after = true)
+            aboveKey == null && below != null -> openParagraphAt(below.key, after = false)
         }
     }
 

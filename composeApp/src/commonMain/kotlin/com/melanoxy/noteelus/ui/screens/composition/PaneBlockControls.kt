@@ -306,6 +306,10 @@ internal val LocalPaneBlockProbe = staticCompositionLocalOf<PaneBlockProbe?> { n
 // cannot. Always null in the app
 internal val LocalPaneBlocksTaker = staticCompositionLocalOf<((PaneBlocks) -> Unit)?> { null }
 
+// True for a test that plays a phone on the desktop: the pane's blocks are then a touch screen's.
+// Always null in the app, which asks the platform
+internal val LocalPaneIsTouch = staticCompositionLocalOf<Boolean?> { null }
+
 private fun Modifier.probed(probe: PaneBlockProbe?, key: String): Modifier = if (probe == null) this else this
     .layout { measurable, constraints ->
         probe.measured(key)
