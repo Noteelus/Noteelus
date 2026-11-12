@@ -249,6 +249,21 @@ windowsSkiko.dependencies.addLater(provider {
     dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:${skiko.version}")
 })
 
+// An Intel Mac. androidx.sqlite's bundled driver stopped shipping its Intel Mac library with 2.7.0
+// (« Cannot find a suitable SQLite binary for mac os x | x86_64 »): the one of 2.6.2, the last that
+// has it, is put where the driver looks for it. It registers the same native methods as the
+// library of the version in use; the self-test of the Intel build opens a database with it.
+// Only when the build itself runs on an Intel Java (tools/release.sh mac with NOTEELUS_JDK)
+val macIntelSqlite by configurations.creating { isTransitive = false }
+dependencies { macIntelSqlite("androidx.sqlite:sqlite-bundled-jvm:2.6.2") }
+val macIntelSqliteNative by tasks.registering(Sync::class) {
+    from({ zipTree(macIntelSqlite.singleFile) }) { include("natives/osx_x64/**") }
+    into(layout.buildDirectory.dir("mac-intel/sqlite"))
+}
+if (System.getProperty("os.name").lowercase().contains("mac") && System.getProperty("os.arch") !in setOf("aarch64", "arm64")) {
+    kotlin.sourceSets.getByName("desktopMain").resources.srcDir(macIntelSqliteNative)
+}
+
 // JavaFX's jars of Windows hold its natives and its own Windows classes: they replace the ones of
 // this machine as they are, not shrunk, as ProGuard keeps every JavaFX class anyway
 val windowsJavaFx by configurations.creating { isTransitive = false }
