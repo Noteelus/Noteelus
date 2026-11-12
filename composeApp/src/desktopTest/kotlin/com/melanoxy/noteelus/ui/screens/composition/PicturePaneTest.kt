@@ -197,6 +197,20 @@ class PicturePaneTest {
         assertEquals(null, boxOf(frame, RED, Box(0, 0, 400, 600)), "nothing on the left half")
     }
 
+    // A mosaic narrower than a phone's limit takes a phone's layout: five pictures are one large on
+    // top, then two and two, where a wide pane puts two over three
+    @Test
+    fun aNarrowMosaicTakesThePhoneLayout() {
+        val five = List(5) { "![p$it](q.png)" }.joinToString(" ")
+        val isDecoded: (BufferedImage) -> Boolean = { boxOf(it, YELLOW, Box(0, 0, 400, 205))?.let { box -> box.right > 380 } == true }
+        // 400 wide: the first picture across the whole width, 2:1, its red quarter its top left
+        val phone = drawn(five, width = 400, isReady = isDecoded)
+        assertNear(Box(0, 0, 200, 100), boxOf(phone, RED, Box(0, 0, 400, 100)))
+        // 800 wide: two side by side on the first row, each about 398 by 199
+        val wide = drawn(five)
+        assertNear(Box(0, 0, 199, 99), boxOf(wide, RED, Box(0, 0, 300, 99)), slack = 6)
+    }
+
     // A large photo shown small is decoded near the size it shows at, not at the size of its file
     @Test
     fun aLargePictureIsDecodedNearTheSizeItShowsAt() {
