@@ -165,7 +165,10 @@ internal object NoteeMenuLook {
     val MinWidth = 180.dp
     val Border = 0.5.dp // Réglages' hairline
     val Shadow = 8.dp
-    val WindowMargin = 24.dp // a long menu scrolls rather than touch the window's top and bottom
+    // A long menu scrolls rather than touch the window's top and bottom. Material keeps a menu 48 dp
+    // from both edges when it can, and a menu taller than that fell back to the window's very top,
+    // under a phone's status bar: it is cut short of that, with a little to spare
+    val WindowMargin = 50.dp
     val HoverDelayMillis = 180L // the pointer passing over a sub-menu's entry on its way opens nothing
 }
 
