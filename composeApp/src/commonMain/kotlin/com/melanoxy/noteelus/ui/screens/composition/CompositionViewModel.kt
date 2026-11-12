@@ -1343,6 +1343,7 @@ class CompositionViewModel(
                         else -> NoteeApiStatus.Answered
                     },
                     onRefresh = calls.of0(key, "refresh") { ask(note, request.name, block, shown.values) },
+                    receivedAt = answer?.receivedAt,
                     onKeys = if (keys.canKeepKeys) calls.of0(key, "keys") { openKeys() } else null
                 )
             )

@@ -275,6 +275,9 @@
     <string name="composition_api_no_answer">pas de réponse</string>
     <string name="composition_api_http_error">l'api a répondu avec l'erreur %1$s</string>
     <string name="composition_api_answered">réponse reçue</string>
+    <string name="time_just_now">à l'instant</string>
+    <string name="time_minutes_ago">il y a %1$d min</string>
+    <string name="time_hours_ago">il y a %1$d h</string>
     <string name="composition_api_refresh">demander à nouveau</string>
     <string name="composition_api_enter_key">saisir la clé</string>
     <string name="composition_keys_title">Clés de cet appareil</string>
