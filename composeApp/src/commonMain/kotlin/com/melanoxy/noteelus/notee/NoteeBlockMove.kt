@@ -25,14 +25,16 @@ fun noteeBlockMoveEdits(text: String, moved: IntRange, target: IntRange, after: 
     val end = lineEndAt(text, moved.last + 1)
     val lines = text.substring(start, end)
     // The block goes with one of the gaps around it, and the other stays between its two neighbours:
-    // the one with a blank line, so that they never join into one paragraph. When neither gap has
-    // one, the neighbours get one (principle 8)
+    // the larger one, the one under it when they are as large, so that the empty lines the writer left
+    // there stay (4.2) and the neighbours never join into one paragraph. When neither gap has a blank
+    // line, the neighbours get one (principle 8)
     val previous = siblings.getOrNull(index - 1)
     val next = siblings.getOrNull(index + 1)
-    val isTight = !hasABlankLineOrNothingAfter(text, end) && !hasABlankLineOrNothingBefore(text, start)
+    val blanksAfter = blankLinesAfter(text, end)
+    val blanksBefore = blankLinesBefore(text, start)
+    val isTight = blanksAfter == 0 && blanksBefore == 0
     val kept = if (previous != null && next != null && isTight) lineEndOf(text, start) else ""
-    val withTheGapBefore = next == null || previous != null &&
-        (hasABlankLineOrNothingAfter(text, end) || !hasABlankLineOrNothingBefore(text, start))
+    val withTheGapBefore = next == null || previous != null && blanksBefore <= blanksAfter
     val cut = if (withTheGapBefore) {
         NoteeEdit(lineEndAt(text, previous!!.end), end, kept)
     } else {
@@ -143,4 +145,37 @@ private fun hasABlankLineOrNothingBefore(text: String, lineStart: Int): Boolean 
         }
     }
     return true
+}
+
+// How many blank lines come before the next line that holds something, or the end of the note
+private fun blankLinesAfter(text: String, lineEnd: Int): Int {
+    var offset = lineEnd
+    var ends = 0
+    while (offset < text.length) {
+        val char = text[offset]
+        when {
+            char == '\r' && text.getOrNull(offset + 1) == '\n' -> { ends++; offset += 2 }
+            char == '\n' || char == '\r' -> { ends++; offset++ }
+            char.isNoteeSpace() -> offset++
+            else -> return ends - 1
+        }
+    }
+    return ends
+}
+
+// How many blank lines come after the last line above that holds something, or the start of the note
+private fun blankLinesBefore(text: String, lineStart: Int): Int {
+    var offset = lineStart
+    var ends = 0
+    val first = noteeFirstLineStart(text)
+    while (offset > first) {
+        val char = text[offset - 1]
+        when {
+            char == '\n' && text.getOrNull(offset - 2) == '\r' -> { ends++; offset -= 2 }
+            char == '\n' || char == '\r' -> { ends++; offset-- }
+            char.isNoteeSpace() -> offset--
+            else -> return ends - 1
+        }
+    }
+    return ends
 }

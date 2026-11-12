@@ -172,7 +172,7 @@ C1 to C19 come from the merged draft. C20 to C30 are new, from the second attack
    - A broken one is a red card on its own line, and the next line reads as usual.
    - No input can swallow the rest of the note, freeze the app or crash it.
 7. **The raw text reads well,** in Drive's raw view, in the phone editor and in older apps.
-8. **Canonical blank lines.** The toolbar writes a blank line around every block it inserts, `:::` bodies included.
+8. **Canonical blank lines.** The toolbar writes a blank line around every block it inserts, `:::` bodies included. One empty line is the usual gap, so what the toolbar writes shows no empty line of its own (4.2).
 9. **Tolerant of phones and French keyboards.** It accepts:
    - smart quotes and the em dash;
    - the no-break spaces typed with ⌥;
@@ -268,7 +268,7 @@ blank     = ws*
 - **On a directive's fence line,** a trailing `{attrs}` holds the directive's settings. A `{…}` that is not valid attributes stays in the title. A graph reads two settings, `height` and `colors` (4.12). Any other setting is kept and ignored.
 
 **Containers**
-- A container's body is any blocks. It nests up to 8 deep. A deeper opener is a card « trop imbriqué ».
+- A container's body is any blocks, read exactly as the note itself is read, with or without empty lines inside: a list typed on the line right under `:::details[Titre]` is a list, and a title right above the closer is a title. It nests up to 8 deep. A deeper opener is a card « trop imbriqué ».
 - **Closing.** A closer pairs with the innermost open container whose opener has **no more colons than the closer**. To nest, put MORE colons on the outer one (MyST's rule).
   - Containers opened inside the one it closes, and still open, become cards (their opener lines), and their blocks stay where they are.
   - A closer with no container to close is a card « ::: sans ouverture ».
@@ -315,6 +315,26 @@ blank     = ws*
 **Paragraphs**
 - A newline inside a paragraph is a visible line break.
 - A line that starts a block ends the paragraph above it. To start a line with a literal `- `, write `\- `.
+
+**Empty lines: what is typed is what is seen** (the owner's rule, 11 November 2026, « ligne pour ligne »). An empty line is a line that holds nothing, or only spaces. It still ends a paragraph, a list, a quote and a table as above, and it also shows: one empty line in the editor is one empty line in the pane.
+- **No empty line** between two blocks: they are still two blocks, with the tight gap. The tight gap is the gap the pane puts between any two blocks (8 dp), the same as the usual one: a subtitle right under its title, or three field lines one under the other, look as they always did, and a note written before this rule looks the same.
+- **One empty line** between two blocks is the usual gap. It is the line the toolbar writes around what it inserts (principle 8), so a note written with the toolbar looks as before.
+- **Each further empty line** adds one empty line of the body text's height. Two empty lines show one empty line under the usual gap, twelve show eleven.
+- **At the very start of the note,** each empty line shows as one empty line: no block is above them to be the gap from, and space left at the top is space the writer wanted.
+- **At the very end of the note,** empty lines push nothing. Editors and sync tools leave line ends at the end of a file that nobody sees, the pane already keeps room under the last block, and a tap there opens a new paragraph.
+- **Inside a paragraph** there is no empty line: an empty line ends it, and the text under it is the next paragraph. A line break inside a paragraph shows as a line break.
+- **In a code block,** and any other fence, the lines are kept as they are, empty ones included.
+- **Between two items of a list,** an empty line ends the list: the items above and the items below are two lists, with the usual gap, and each further empty line adds one. A numbered list under it keeps the numbers as typed.
+- **Between a table and its caption,** an empty line takes the caption away: the `Table:` line is an ordinary paragraph, with the editor's hint, then the usual gap, then a table without a name. Inside a table, an empty line ends it.
+- **Inside a quote or a callout,** an empty line ends the card, as in Markdown. A `>` line with nothing after it is a line of the card, and shows as an empty line inside it.
+- **Inside a section or any other `:::` container,** its body follows the same rule, and its opener and closer count as the blocks around the body: one empty line after the opener or before the closer is the usual gap, each further one adds a line. The toolbar's section (the opener, an empty line, the text, an empty line, the closer) looks as before.
+- **Reading never writes.** Empty lines are shown, never added, taken out or moved by reading the note, and nothing computed is written. The PDF with real text, the picture and the print show them as the pane does.
+- **In the editable pane,** each empty line that shows is a line the caret can be on: a click in its space, or ↓ at the end of the text above it (a paragraph, a title, an item…) and ↑ at the start of the text under it, puts it there, and ↑ and ↓ go on from line to line. Each key below is one step that Annuler takes back:
+  - typing on an empty line starts a paragraph on that very line. Where the line right above it or right under it holds something, an empty line is written between them, so that the new paragraph is a block of its own and joins nothing;
+  - Enter at the end of a paragraph writes one line end there: an empty line under the text, as in the editor, which stays a line break of the paragraph if text is typed on it;
+  - Enter on an empty line writes one more empty line, and the caret goes down onto it;
+  - Backspace on an empty line takes it out, and the caret goes to the end of the line above: the empty line above, or the text of the block above when it is one, as a paragraph, a title or an item.
+- **A block that moves** (Monter, Descendre or a drag) takes no empty line with it. Where it leaves, the larger of the two gaps around it stays between its neighbours (the gap under it when they are as large), and the smaller one goes; where neither gap has an empty line, the neighbours get one, so that they never join. Where it lands, it is written with one empty line between it and the block it goes next to, and the gap that was there stays on its other side.
 
 **Galleries.** Consecutive lines made only of picture embeds and spaces form one gallery, shown side by side (NoteePictureCollage). Audio and file embeds take a row each.
 
@@ -896,7 +916,7 @@ These were checked with GitHub's renderer (`gh api markdown`, mode gfm and mode 
 - **Shown literally:**
   - `:red[avant midi]`, `::var[…]{…}`, `$budget`, `${…}`, `:::details[…]`;
   - consecutive `::var` lines form one paragraph;
-  - without blank lines inside it, a `:::details` block's lines join one paragraph, hence the toolbar's blank lines.
+  - a run of empty lines shows as one gap there: the line for line rule of 4.2 is Noteelus's own.
 - **Embeds.** `![…](x.m4a)` and `![…](x.pdf)` show as broken images with their alt text.
 - **Known divergences, checked:**
   - **TeX math.** A line with a `$name` before a `${…}` is rendered as inline math between the two `$` in gfm mode. It cannot be fixed without giving up `$`, which the owner accepted.
@@ -1413,7 +1433,7 @@ About 6 h, the graph tests apart (they are in option B's 5 h).
 
 ## 13. Conformance tests
 
-Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 237 tests:
+Each line is one test: the input, then what the pane must show or the app must write. `⏎` is a line break inside the input, and ` -> ` separates the input from what is expected. They are written for desktopTest (M1 onwards). They cover the cases of both attacks, the "tested, no break" prose and the reference note, and are also kept one per line in conformance-v1.txt. 247 tests:
 - 1 to 174 are the v1 cases, each checked once its milestone ships (section 12).
 - 175 to 182 pin that pre-v1 forms are not read (8.7).
 - 183 to 190 pin the graph fences of M1 (option B, section 12). A test marked « (M1 to M4) » or « (M1 to M3) » holds from M1 through the last milestone it names. The next milestone replaces it, as section 12 says.
@@ -1422,6 +1442,7 @@ Each line is one test: the input, then what the pane must show or the app must w
 - 220 to 224 pin the videos (4.14, docs/design/video.md).
 - 225 to 228 pin the settings of a graph and what the settings panel writes (4.12), from lot 6h.
 - 229 to 237 pin the colours of a table's cells (4.11), lot T.
+- 238 to 247 pin the empty lines, what is typed is what is seen (4.2), lot B.
 
 ### Blocks
 
@@ -1717,6 +1738,19 @@ In these tests v.mp4, v.MOV, v.m4v, w.webm, k.MKV and x.avi are videos on the de
 235. « Ligne » > « Couleur » > blue in `| a | b | c |⏎|---|---|---|⏎| 1 |` -> `| 1 {bg=blue} | {bg=blue} | {bg=blue} |`; « Colonne » > « Couleur » > green on column a -> `| a {bg=green} | b | c |` and `| 1 {bg=green} |`
 236. typing x in the empty cell of `| {bg=red} |` -> `| x {bg=red} |`; emptying `| x {bg=red} |` or clearing it -> `| {bg=red} |`; the cell with the focus shows « x », without the group
 237. cells copied in the app from `| x {bg=red} | y |` and pasted over `| 1 | 2 {bg=green} |` -> `| x {bg=red} | y |`; the same text pasted from another app -> `| x | y {bg=green} |`
+
+### Empty lines (4.2, line for line, lot B)
+
+238. `- un⏎- deux`, twelve empty lines, then `| a | b |⏎|---|---|⏎| 1 | 2 |` (the owner's note) -> the list, eleven empty lines, the table
+239. `:::details[S]{open}⏎- a⏎- b⏎:::⏎fin` -> a section holding a list of two items, then « fin »; `:::details[S]{open}⏎⏎x⏎⏎:::` -> a section holding « x » and no empty line
+240. `# A⏎B` and `# A⏎⏎B` -> a title and a paragraph, no empty line between them; `# A⏎⏎⏎B` -> one empty line between them; `# A⏎` and 12 line ends, then `B` -> eleven
+241. `⏎⏎A⏎⏎⏎` -> two empty lines, then « A », and nothing after it
+242. `:::details[S]{open}⏎⏎⏎A⏎⏎⏎:::` -> a section holding one empty line, « A », one empty line: the opener and the closer count as blocks
+243. `- a⏎⏎- b` -> two lists, no empty line between them; `- a⏎⏎⏎- b` -> two lists, one empty line between them
+244. `> a⏎>⏎> b` -> one quote of three lines, the middle one empty; `> a⏎⏎> b` -> two quotes; `Table: t⏎⏎| a |⏎|---|` -> a paragraph, then a table without a name, no empty line
+245. ```` ```⏎a⏎⏎⏎b⏎``` ```` -> one code block « a⏎⏎⏎b », no empty line; `::notee{v=2}⏎⏎⏎A` -> the banner, one empty line, « A »
+246. `A⏎⏎⏎B`: typing x on its empty line -> `A⏎⏎x⏎⏎B`, as one step that Annuler takes back; Enter on it -> `A⏎⏎⏎⏎B`; Backspace on it -> `A⏎⏎B`
+247. `A⏎⏎B⏎⏎⏎⏎C`: B moved under C -> `A⏎⏎⏎⏎C⏎⏎B`; A moved under B -> `B⏎⏎A⏎⏎⏎⏎C`
 
 ---
 
