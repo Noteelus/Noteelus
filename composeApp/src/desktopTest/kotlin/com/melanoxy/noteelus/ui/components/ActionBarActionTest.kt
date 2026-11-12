@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components
 
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerElement
 import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
@@ -64,6 +65,8 @@ class ActionBarActionTest {
                     ActionBarAction.DeleteNote::class.java -> ActionBarAction.DeleteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
+                    // A row dropped on the root's empty space: a note is refused there, a folder goes
+                    ActionBarAction.DropExplorerItem::class.java -> element?.let { ActionBarAction.DropExplorerItem(it, ExplorerDrop.Into(null)) }
                     else -> actionClass.fields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? ActionBarAction
                         ?: fail("Give a sample of ${actionClass.simpleName}")
                 }
@@ -81,8 +84,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 31 actions: a list that misses some would let them through
-        assertEquals(31, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 32 actions: a list that misses some would let them through
+        assertEquals(32, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
