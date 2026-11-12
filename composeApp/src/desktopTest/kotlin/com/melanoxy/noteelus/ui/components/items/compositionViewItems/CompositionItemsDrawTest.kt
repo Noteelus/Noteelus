@@ -135,20 +135,23 @@ class CompositionItemsDrawTest {
     // The ink of the labels under a graph, in runs of columns, left to right: one run per label, or
     // one for two labels that run into each other. They are the lowest text of the graph's canvas,
     // 300 px high under its title
-    private fun xLabelRuns(scene: ImageComposeScene, pixels: PixelMap, title: String): List<IntRange> {
+    // With topRows, only the highest rows of the labels count: where slanted labels end, at their ticks,
+    // the tops of a few letters each, joined into one run when within joinedWithin px
+    private fun xLabelRuns(scene: ImageComposeScene, pixels: PixelMap, title: String, topRows: Int? = null, joinedWithin: Int = 7): List<IntRange> {
         // The scene has no background: ink is a dark pixel that is not transparent
         fun isInk(x: Int, y: Int) = pixels[x, y].let { it.alpha > 0.5f && it.red < 0.4f && it.green < 0.4f && it.blue < 0.4f }
         fun hasInk(y: Int) = (0 until pixels.width).any { x -> isInk(x, y) }
 
         // From the bottom of the canvas up, the first rows with ink are the labels, up to a blank row
-        val rows = canvasRows(scene, title, height = 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
+        val band = canvasRows(scene, title, height = 300).reversed().dropWhile { !hasInk(it) }.takeWhile { hasInk(it) }
+        val rows = if (topRows == null) band else band.takeLast(topRows)
         val columns = (0 until pixels.width).filter { x -> rows.any { y -> isInk(x, y) } }
 
         // Ink at most 6 px apart is one label: the space between two of its letters, or between two
         // labels too close to tell apart
         val runs = mutableListOf<IntRange>()
         columns.forEach { x ->
-            if (runs.isNotEmpty() && x - runs.last().last <= 7) runs[runs.lastIndex] = runs.last().first..x
+            if (runs.isNotEmpty() && x - runs.last().last <= joinedWithin) runs[runs.lastIndex] = runs.last().first..x
             else runs += x..x
         }
         return runs
@@ -165,6 +168,7 @@ class CompositionItemsDrawTest {
         labels: List<String>,
         xUnitLabel: String = "",
         xLabels: List<String>? = null,
+        widths: List<Int> = listOf(800, 400),
     ) {
         val uiState = NoteeGraphUiState(
             title = what,
@@ -173,7 +177,7 @@ class CompositionItemsDrawTest {
             xLabels = xLabels
         )
 
-        listOf(800, 400).forEach { width ->
+        widths.forEach { width ->
             var widestLabel = 0
             var narrowestLabel = 0
             var runs = emptyList<IntRange>()
@@ -279,16 +283,51 @@ class CompositionItemsDrawTest {
         assertEquals(listOf("days"), texts)
     }
 
+    // More categories than a graph keeps a label for each of (8): their labels go on fewer ticks
     @Test
     fun theLabelsOfAGraphOfLongWordsStandApart() {
-        val words = List(8) { "Pâtes complètes $it" }
+        val words = List(12) { "Pâtes complètes $it" }
         assertLabelsStandApart(
             "long words",
-            xValues = List(8) { it.toDouble() },
-            yValues = List(8) { (it % 3).toDouble() },
+            xValues = List(12) { it.toDouble() },
+            yValues = List(12) { (it % 3).toDouble() },
             labels = words,
             xLabels = words
         )
+    }
+
+    // Eight categories each keep their label (the Pixel pass, finding 14): on a wide graph they stand
+    // apart on their ticks; on a phone's, where a word does not fit, slanted, each ending at its own
+    // tick, none cut at an edge
+    @Test
+    fun theEightLabelsOfAGraphOfLongWordsAreAllWrittenApart() {
+        val words = List(8) { "Pâtes complètes $it" }
+        assertLabelsStandApart(
+            "eight long words",
+            xValues = List(8) { it.toDouble() },
+            yValues = List(8) { (it % 3).toDouble() },
+            labels = words,
+            xLabels = words,
+            widths = listOf(800),
+        )
+
+        val uiState = NoteeGraphUiState(
+            title = "eight long words",
+            graphType = "line",
+            graphItems = listOf(NoteeGraphItem("", Color.Blue, "", "", List(8) { it.toDouble() }, List(8) { (it % 3).toDouble() })),
+            xLabels = words
+        )
+        var ends = emptyList<IntRange>()
+        var whole = emptyList<IntRange>()
+        assertDraws("a graph of eight long words, 400 px wide", 400, inspect = { scene, pixels ->
+            ends = xLabelRuns(scene, pixels, "eight long words", topRows = 3, joinedWithin = 15)
+            whole = xLabelRuns(scene, pixels, "eight long words")
+        }) {
+            NoteeGraph(noteeGraphUiState = uiState)
+        }
+        assertEquals(8, ends.size, "The ends of the slanted labels at their ticks, 400 px wide: $ends")
+        assertTrue(ends.zipWithNext().all { (left, right) -> right.first - left.last > 15 }, "Two slanted labels run into each other, 400 px wide: $ends")
+        assertTrue(whole.first().first > 0 && whole.last().last < 400 - 1, "A slanted label cut at an edge, 400 px wide: $whole")
     }
 
     @Test
