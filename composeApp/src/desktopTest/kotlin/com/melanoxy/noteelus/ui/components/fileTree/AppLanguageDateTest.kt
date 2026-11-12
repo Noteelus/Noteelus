@@ -43,7 +43,7 @@ class AppLanguageDateTest {
     }
 
     @Test
-    fun anEnglishAppOnAFrenchDeviceWritesEnglishDatesAndBack() = runBlocking {
+    fun anEnglishAppOnAFrenchDeviceWritesEnglishDatesThenFrenchOnes() = runBlocking {
         Locale.setDefault(Locale.FRANCE)
         app.folder("Dossier", "Note" to "1")
         app.userPreferencesRepository.setSortMode(SortMode.Date)
@@ -59,7 +59,8 @@ class AppLanguageDateTest {
                 screen.renderFrame()
                 screen.dates().any { Regex("""^\d+ [A-Z][a-z]{2} """).containsMatchIn(it) }
             }
-            language.value = AppLanguage.System
+            // French by the app's own Langue: the device's, kept once per run, may be another
+            language.value = AppLanguage.French
             app.waitUntil("a French date shows again, ${screen.dates()}") {
                 screen.renderFrame()
                 screen.dates().any { Regex("""^\d+ [a-zé]+\. """).containsMatchIn(it) }

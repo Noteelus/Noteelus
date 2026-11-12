@@ -1156,8 +1156,14 @@ class CompositionViewModel(
                 if (block is NoteeBlock.Blank) {
                     emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
                 } else {
-                    // A table, a picture or a section holds no caret: Backspace under it goes on to the text above
-                    itemsOfBlock(block, group).also { items -> items.lastOrNull()?.let(::caretKeyOf)?.let { previousFocus = it } }
+                    // A table or a picture holds no caret: Backspace under it goes on to the text above
+                    // it. Under an open section that is its last text; under a closed one, the text
+                    // above the section, since its own are not shown
+                    val above = previousFocus
+                    itemsOfBlock(block, group).also { items ->
+                        val last = items.lastOrNull()
+                        previousFocus = last?.let(::caretKeyOf) ?: if (last is CompositionItem.Details && !last.isOpen) above else previousFocus ?: above
+                    }
                 }
             }
         }
