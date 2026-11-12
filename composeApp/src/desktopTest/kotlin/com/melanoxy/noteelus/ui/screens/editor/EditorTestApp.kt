@@ -39,7 +39,7 @@ import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
 import com.melanoxy.noteelus.notee.NoteeBlock
-import com.melanoxy.noteelus.notee.parseNoteeBlocks
+import com.melanoxy.noteelus.notee.noteeSharedBlocksOf
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchOptionType
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
@@ -247,8 +247,9 @@ class EditorTestApp(
     // What the repository goes through to reach Room, for a test to step in between
     repositoryNoteDao: (NoteDao) -> NoteDao = { it },
     repositoryFolderDao: (FolderDao) -> FolderDao = { it },
-    // How the rendered pane reads a note, for a test to slow it down
-    notePaneParser: (String) -> List<NoteeBlock> = ::parseNoteeBlocks,
+    // How the rendered pane reads a note, for a test to slow it down: as the app does, in one
+    // reading shared with the editor's hints
+    notePaneParser: (String) -> List<NoteeBlock> = ::noteeSharedBlocksOf,
     // What the screens and the tests reach the preferences through, for a test to hold them back
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
 ) : AutoCloseable {
