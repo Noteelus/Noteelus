@@ -109,6 +109,33 @@ class AttachmentSyncTest {
         assertTrue(drive.attachmentFiles().isEmpty())
     }
 
+    // Each upload holds its file whole in memory: they go one at a time, so a phone with several
+    // large videos waiting never holds more than one
+    @Test
+    fun filesGoUpOneAtATime() = runBlocking {
+        val names = listOf(
+            "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png",
+            "93593688-7f1b-45eb-b03d-639ba4ec1cee.png",
+            "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4",
+        )
+        for (name in names) a.file(name, ByteArray(100) { 3 })
+        a.note(a.folder("Photos"), "Trois", names.joinToString("\n\n") { "![x]($it)" })
+        a.synced()
+        val sending = java.util.concurrent.atomic.AtomicInteger()
+        val most = java.util.concurrent.atomic.AtomicInteger()
+        drive.beforeAnswer = { method, _ ->
+            if (method == "PUT") {
+                val now = sending.incrementAndGet()
+                most.updateAndGet { maxOf(it, now) }
+                delay(50)
+                sending.decrementAndGet()
+            }
+        }
+        a.sync.syncFilesNow()
+        assertEquals(3, drive.attachmentFiles().size)
+        assertEquals(1, most.get())
+    }
+
     // Two devices that sent one file at the same moment: both take the oldest copy, as for a note
     @Test
     fun twoCopiesOfOneFileOnDriveTheOldestIsTaken() = runBlocking {

@@ -92,7 +92,10 @@ internal class DriveAttachments(
         val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
         coroutineScope {
             for (name in others) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
-            if (folderId != null) for (name in uploads) launch { atOnce.withPermit { upload(name, folderId) } }
+            // One upload at a time: each is read whole into memory, as when a file is added, and
+            // three large videos at once could run a phone out of it
+            val oneUpload = Semaphore(1)
+            if (folderId != null) for (name in uploads) launch { oneUpload.withPermit { atOnce.withPermit { upload(name, folderId) } } }
         }
     }
 
