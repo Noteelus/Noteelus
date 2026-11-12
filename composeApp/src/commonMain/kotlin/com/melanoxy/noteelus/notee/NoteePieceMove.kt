@@ -295,6 +295,15 @@ private fun expectedShapes(
 
 // ---- LINES ----
 
+// How many lines a text holds: \r\n, \r and \n each end one
+fun noteeLineCountOf(text: String): Int {
+    var count = 1
+    text.forEachIndexed { index, char ->
+        if (char == '\n' || char == '\r' && text.getOrNull(index + 1) != '\n') count++
+    }
+    return count
+}
+
 // The lines from start to end, each from its start to its end, its line end left out
 private fun linesOf(text: String, start: Int, end: Int): List<Pair<Int, Int>> {
     val lines = mutableListOf<Pair<Int, Int>>()

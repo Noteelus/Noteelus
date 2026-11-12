@@ -11,6 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneRows
+import com.melanoxy.noteelus.ui.screens.composition.PaneRows
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +47,17 @@ fun NoteeList(
     uiState: NoteeListUiState,
 ) {
 
+    // In the pane, each item has a handle of its own, where its block's frame shows them
+    val rows = LocalPaneRows.current
+    val levelWidth = with(LocalDensity.current) { BigPadding.toPx() }
+    SideEffect {
+        if (rows != null) {
+            rows.isList = true
+            rows.levels = uiState.items.map { it.level }
+            rows.levelWidth = levelWidth
+        }
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(DefaultPadding)
@@ -48,7 +66,7 @@ fun NoteeList(
         uiState.items.forEachIndexed { index, item ->
             // Each item keeps its field and its focus while the items around it come and go
             key(index) {
-                NoteeListItemMenu(item, index) { NoteeListItemRow(item) }
+                NoteeListItemMenu(item, index) { NoteeListItemRow(item, rows, index) }
             }
         }
 
@@ -56,11 +74,15 @@ fun NoteeList(
 
 }
 
-// One item: its bullet, its number or its box, then its text
+// One item: its bullet, its number or its box, then its text. Where it is is told to the rows of
+// its block, from the start of its mark
 @Composable
-private fun NoteeListItemRow(item: NoteeListItemUiState) {
+private fun NoteeListItemRow(item: NoteeListItemUiState, rows: PaneRows?, index: Int) {
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    if (rows != null) DisposableEffect(rows, index) { onDispose { rows.forgetItem(index, placed[0]) } }
     Row(
-        modifier = Modifier.padding(start = BigPadding * item.level),
+        modifier = Modifier.padding(start = BigPadding * item.level)
+            .then(if (rows == null) Modifier else Modifier.onGloballyPositioned { placed[0] = it; rows.placeItem(index, it) }),
         verticalAlignment = Alignment.Top // the bullet sits on the first line of a wrapped item
     ) {
 
@@ -92,6 +114,7 @@ private fun NoteeListItemRow(item: NoteeListItemUiState) {
         val editing = item.editing
         if (editing != null) NoteeShownTextField(
             modifier = textModifier, text = item.text, style = textStyle, editing = editing, menuKey = item.menuKey,
+            paneRows = rows, paneRow = index,
         ) else NoteeInlineText(modifier = textModifier, text = item.text, style = textStyle)
 
     }

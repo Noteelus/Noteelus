@@ -70,6 +70,9 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.N
 import com.melanoxy.noteelus.notee.NoteeData
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.NoteePiece
+import com.melanoxy.noteelus.notee.NoteePieceLanding
+import com.melanoxy.noteelus.notee.noteeLineCountOf
 import com.melanoxy.noteelus.notee.NoteeCalloutType
 import com.melanoxy.noteelus.notee.NoteePaneText
 import com.melanoxy.noteelus.notee.isNoteeItemEmpty
@@ -599,6 +602,7 @@ class CompositionViewModel(
         keysStateFlow = keysDialog,
         onEditInEditor = ::moveEditorCursorToItem,
         onMoveBlock = ::moveItem,
+        onMovePiece = ::movePiece,
         onInsertBlock = ::insertAfterItem,
         isOneBlock = ::isOneBlock,
         canMoveBlocksStateFlow = noteEditorSession.editorStateFlow
@@ -634,6 +638,25 @@ class CompositionViewModel(
         val target = built.starts[targetKey] ?: return
         if (moved.group != target.group || moved.start == target.start) return
         noteEditorSession.writePaneMove(built.bufferId, built.text, moved.range, target.range, after)
+    }
+
+    // A line or an item handle. The piece is found in the text the pane was built from, whose part
+    // must still have as many lines or items as the pane showed; nothing moves if the note moved on
+    private fun movePiece(itemKey: String, piece: PanePiece, target: PanePieceTarget) {
+        val built = sourceStarts
+        val moved = built.starts[itemKey] ?: return
+        val place = built.starts[target.key] ?: return
+        if (moved.group != place.group) return
+        val part = built.text.substring(moved.start, moved.end)
+        val rows = if (piece.isItem) parseNoteeBlocks(part).filterIsInstance<NoteeBlock.ItemList>().singleOrNull()?.items?.size else noteeLineCountOf(part)
+        if (rows != piece.count) return
+        val notePiece = if (piece.isItem) NoteePiece.Item(moved.range, piece.index) else NoteePiece.Line(moved.range, piece.index)
+        val landing = when (target) {
+            is PanePieceTarget.NextTo -> NoteePieceLanding.NextTo(place.range, target.after)
+            is PanePieceTarget.Into -> if (piece.isItem) NoteePieceLanding.IntoList(place.range, target.before, target.level)
+            else NoteePieceLanding.IntoParagraph(place.range, target.before)
+        }
+        noteEditorSession.writePanePieceMove(built.bufferId, built.text, notePiece, landing)
     }
 
     // The parts of one paragraph share its range
@@ -1062,6 +1085,8 @@ class CompositionViewModel(
                             key = key,
                             text = noteeEditableText(raw, shown::of, colors),
                             editing = paragraphEditing(bufferId, key, noteePaneBlockOf(text, block.start, block.start + raw.length), shown, colors, calls),
+                            // A paragraph with the focus that shows more than its part has no line handles
+                            lineCount = if (raw.length == block.end - block.start) noteeLineCountOf(raw) else 0,
                         )
 
                         is NoteeBlock.Table -> {
