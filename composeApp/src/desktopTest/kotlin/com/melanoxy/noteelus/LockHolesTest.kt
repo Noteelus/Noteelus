@@ -10,7 +10,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.data.drive.AttachmentTransfer
+import com.melanoxy.noteelus.data.drive.ConflictChoice
+import com.melanoxy.noteelus.data.drive.DriveConflict
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
+import com.melanoxy.noteelus.ui.screens.composition.CompositionItem
+import androidx.compose.ui.input.key.Key
 import com.melanoxy.noteelus.data.install.PhoneInstallOffer
 import com.melanoxy.noteelus.data.install.PhoneInstallSession
 import com.melanoxy.noteelus.data.install.PhoneInstaller
@@ -36,13 +44,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.dialog_box_title_create_new_folder
 import noteelus.composeapp.generated.resources.lock_padlock
+import noteelus.composeapp.generated.resources.composition_attachment_coming
 import noteelus.composeapp.generated.resources.lock_title
 import noteelus.composeapp.generated.resources.settings_phone_install_action
 import noteelus.composeapp.generated.resources.window_always_on_top
@@ -63,8 +74,20 @@ private const val WAIT = 10_000L
 // back as it was (caret and scroll) once unlocked
 class LockHolesTest {
 
+    // Drive as the screens see it: off, with files that a test can make come
+    private class BringingDrive : DriveSync {
+        override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
+        override val conflicts: Flow<List<DriveConflict>> = flowOf(emptyList())
+        override fun start() {}
+        override suspend fun syncNow() {}
+        override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {}
+        override val attachments = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
+    }
+
+    private val drive = BringingDrive()
+
     // Autosave waits long: only the lock's own save can write the note in the time of a test
-    private val app = EditorTestApp(autosaveDebounceMillis = 60_000)
+    private val app = EditorTestApp(autosaveDebounceMillis = 60_000, driveSync = drive)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val secret = "lait-secret-4242"
 
@@ -379,6 +402,73 @@ class LockHolesTest {
             app.waitUntil("the app is back", WAIT) { !screen.shows(getString(Res.string.lock_title)) }
             app.settle()
             assertEquals(1, sessions.size, "the guide served the app again by itself after the unlock")
+        }
+    }
+
+    // The explorer's selection is kept by the app while it is locked, but nothing of it shows, and
+    // neither Suppr nor Cmd+A reaches it: no question, no note deleted, before or after the unlock
+    @Test
+    fun theExplorersSelectionShowsNothingAndDeletesNothingUnderTheLock() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        val (_, notes) = app.folder("Projets", "Courses" to "$secret et du pain", "pain-secret-31" to "un", "lait-secret-32" to "deux")
+        app.noteRepository.noteEditorSession.openNote(notes.first().id)
+        app.settle()
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            app.waitUntil("the note shows", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.ui { app.sharedComponentViewModel.onActionClick(ActionBarAction.SetExplorerSelection(notes.map { "n${it.id}" }.toSet())) }
+            app.waitUntil("three rows selected", WAIT) { app.sharedComponentViewModel.explorerSelectionStateFlow.value.size == 3 }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            screen.pressKey(Key.Delete)
+            screen.pressKey(Key.Backspace)
+            screen.pressKey(Key.A, withCommandKey = true)
+            screen.pressKey(Key.Delete)
+            app.settle()
+            assertEquals(0, screen.nodesHolding("pain-secret-31") + screen.nodesHolding("lait-secret-32") + screen.nodesHolding(secret))
+            assertTrue(app.noteeManager.dialogs.isEmpty(), "a question was asked under the lock")
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.settle()
+            assertTrue(app.noteeManager.dialogs.isEmpty(), "a question came after the unlock")
+            assertEquals(3, app.liveNotes().size, "a note was deleted under the lock")
+        }
+    }
+
+    // A file of the note that Drive brings while the app is locked lands on the disk, but nothing
+    // of the note is shown or written before the unlock; then the pane shows the picture
+    @Test
+    fun aFileFromDriveThatComesUnderTheLockShowsNothingUntilTheUnlock() = runBlocking {
+        val lock = lockOn()
+        loadKoinModules(module { single { lock } })
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.png"
+        val text = "$secret et du pain\n\n![Le tram-secret]($name)"
+        drive.attachments.value = mapOf(name to AttachmentTransfer.Coming)
+        val noteId = openNote(text)
+        assertTrue(lock.setPassword("bon", lockNow = false))
+        TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+            val coming = getString(Res.string.composition_attachment_coming)
+            app.waitUntil("the pane says the file comes", WAIT) { screen.shows(coming) }
+
+            lock.lock()
+            app.waitUntil("the lock screen", WAIT) { screen.shows(getString(Res.string.lock_title)) }
+            // It comes
+            app.fileStorageManager.files["${app.fileStorageManager.getStoragePath()}/$name"] = ByteArray(10) { 1 }
+            drive.attachments.value = emptyMap()
+            delay(1_000)
+            assertEquals(0, screen.nodesHolding(secret) + screen.nodesHolding("Le tram-secret"), "the note showed under the lock")
+            assertEquals(text, app.databaseText(noteId), "the note was written under the lock")
+
+            assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+            app.waitUntil("the note is back", WAIT) { screen.nodesHolding(secret) > 0 }
+            app.waitUntil("the pane shows the file, not its absence", WAIT) {
+                app.renderedItems.filterIsInstance<CompositionItem.Attachment>().singleOrNull()?.uiState?.kind == NoteeAttachmentKind.Gallery
+            }
+            assertFalse(screen.shows(coming))
+            assertEquals(text, app.databaseText(noteId))
         }
     }
 
