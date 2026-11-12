@@ -42,7 +42,7 @@ come from `LocalNoteeMenuSizes`.
 Groups by what they act on, the most used first, one divider between two groups:
 
 - A block of the pane: what its kind does (Niveau, Type, Réglages du champ…) | Monter, Descendre |
-  Modifier dans l'éditeur | Supprimer. A picture: Aligner, Pivoter, Réinitialiser | Modifier la
+  Modifier dans l'éditeur | Supprimer. A picture: Aligner, Pivoter, Rogner, Réinitialiser | Modifier la
   légende | its block's entries | Supprimer.
 - A table's row: Insérer au-dessus, Insérer au-dessous, Dupliquer | Monter, Descendre | Couleur |
   Supprimer la ligne. Its column: Insérer à gauche, à droite | Déplacer à gauche, à droite |

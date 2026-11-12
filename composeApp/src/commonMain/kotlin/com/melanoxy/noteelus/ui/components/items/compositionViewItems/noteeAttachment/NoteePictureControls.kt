@@ -49,6 +49,7 @@ import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.notee.NoteePictureAlign
+import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
@@ -57,11 +58,16 @@ import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Crop
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.RotateClockwise
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
+import androidx.compose.ui.focus.FocusRequester
+import com.melanoxy.noteelus.ui.screens.composition.ItemMenuState
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
+import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneMenuScope
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
@@ -76,6 +82,7 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
@@ -126,6 +133,49 @@ internal class NoteePictureControls(val isTouch: Boolean) {
 
     val sized get() = uiState?.files?.firstOrNull()
 
+    // The crop mode of lot 6g-3: the rank of the picture whose whole shows with its frame, and the
+    // frame as dragged, until Valider writes it or Annuler drops it
+    var cropping by mutableStateOf<Int?>(null)
+    var cropDraft by mutableStateOf<NoteePictureCrop?>(null)
+
+    // Opens the crop mode on the picture at index, its frame where its crop is, or the whole picture
+    fun startCrop(index: Int) {
+        val file = uiState?.files?.getOrNull(index) ?: return
+        openMenu = null
+        cropDraft = file.look.crop ?: NoteePictureCrop(0f, 0f, 1f, 1f)
+        cropping = index
+    }
+
+    fun endCrop() {
+        cropping = null
+        cropDraft = null
+    }
+
+    // The move of lot 6g-4: the picture dragged by itself, up or down as its block, or sideways in
+    // its gallery, from the picture at reorderFrom to the one at reorderTarget
+    var isMoving by mutableStateOf(false)
+    var reorderFrom by mutableStateOf<Int?>(null)
+    var reorderTarget by mutableStateOf<Int?>(null)
+
+    // The block's drag, the pane's menus a move closes, and where the pictures and each tile are
+    var dragger: PaneBlockDragger? = null
+    var menus: ItemMenuState? = null
+    var picturesCoordinates: LayoutCoordinates? = null
+    val tiles = HashMap<Int, LayoutCoordinates>()
+
+    // The theme's accent, which outlines where a picture of a gallery would go
+    var accent: Color = Color.Unspecified
+
+    // Takes Esc while a move goes on
+    val moveFocus = FocusRequester()
+
+    // Esc: nothing moves, and the rest of the gesture is ignored
+    fun cancelMove() {
+        dragger?.end()
+        isMoving = false
+        reorderTarget = null
+    }
+
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
 }
@@ -139,6 +189,10 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
     controls.uiState = uiState
     controls.itemKey = itemKey
     controls.blocks = blocks
+    controls.dragger = LocalPaneBlockDragger.current
+    controls.menus = LocalPaneMenuScope.current?.menus
+    controls.accent = Notee.colors.accent
+    LaunchedEffect(controls.isMoving) { if (controls.isMoving) runCatching { controls.moveFocus.requestFocus() } }
     val width = uiState.files.firstOrNull()?.look?.width
     // The note now holds what the grip wrote, or it changed otherwise: the preview gives way to it
     LaunchedEffect(width) { if (!controls.isDragging) controls.preview = null }
@@ -152,6 +206,8 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
 private fun NoteePictureControls.isShown(): Boolean {
     val blocks = LocalPaneBlocks.current
     val isTapShown = isTapped && (blocks == null || blocks.selected == itemKey)
+    // The crop mode has its own frame and bar, and nothing else; a move shows only where it lands
+    if (cropping != null || isMoving) return false
     return isHovered || isPillHovered || isTapShown || openMenu != null || isDragging
 }
 
@@ -227,7 +283,7 @@ internal fun NoteePictureTile(
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index)) {
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index)) {
         Box { content() }
     }
 }
@@ -449,7 +505,7 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
 // A round control in the family of the pane's « + »: the card's colour with a soft rim at rest, the
 // accent once the pointer is over it or it is held
 @Composable
-private fun NoteeRoundControl(
+internal fun NoteeRoundControl(
     size: Dp,
     isLit: Boolean,
     label: String?,
@@ -485,7 +541,7 @@ private fun NoteeRoundControl(
     }
 }
 
-// The menu of one picture, the same from its « ··· » and from a right click: Aligner, Pivoter,
+// The menu of one picture, the same from its « ··· » and from a right click: Aligner, Pivoter, Rogner,
 // Réinitialiser, then Modifier la légende, then what its block's menu does, then Supprimer. Size and
 // side are written on the first picture of a gallery, which holds them for all of it (4.14)
 @Composable
@@ -519,14 +575,19 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         icon = ActionbarIconPack.RotateClockwise,
         onClick = { onKey(file, NOTEE_PICTURE_ROTATION, turn.takeIf { it != 0 }?.toString()) },
     )
-    // Rogner, the crop mode of lot 6g-3, comes here, after Pivoter
+    // Rogner opens the crop mode on this picture: nothing is written until Valider
+    val crop = NoteeMenuEntry.Action(
+        label = stringResource(Res.string.composition_menu_crop),
+        icon = ActionbarIconPack.Crop,
+        onClick = { controls.startCrop(uiState.files.indexOf(file)) },
+    )
     val reset = NoteeMenuEntry.Action(
         label = stringResource(Res.string.composition_menu_reset),
         icon = ToolbarIconPack.Eraser,
         isEnabled = !file.look.isPlain || file.hasIgnoredAttributes,
         onClick = { onReset(file) },
     )
-    val looks = if (isVideo) listOf(align, reset) else listOf(align, rotate, reset)
+    val looks = if (isVideo) listOf(align, reset) else listOf(align, rotate, crop, reset)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
     }.orEmpty()

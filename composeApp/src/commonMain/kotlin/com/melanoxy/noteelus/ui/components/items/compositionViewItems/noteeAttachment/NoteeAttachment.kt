@@ -63,8 +63,12 @@ fun NoteeAttachment(
                 val first = uiState.files.first()
                 val look = controls?.lookOf(first.look) ?: first.look
                 val pictures = if (look == first.look) uiState.files else listOf(first.copy(look = look)) + uiState.files.drop(1)
-                NoteePictureFrame(look = look) {
-                    Box(Modifier.noteePictureHover(controls)) {
+                // The crop mode shows the whole of the one picture it crops, in the gallery's place
+                val cropped = controls?.cropping?.let { uiState.files.getOrNull(it) }
+                if (cropped != null) NoteePictureFrame(look = look) {
+                    NoteePictureCropper(requireNotNull(controls), cropped)
+                } else NoteePictureFrame(look = look) {
+                    Box(Modifier.noteePictureHover(controls).noteePictureMove(controls)) {
                         NoteePictureCollage(
                             modifier = Modifier.fillMaxWidth(),
                             pictures = pictures,
