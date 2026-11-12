@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.demo
 
+import kotlin.test.assertFalse
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.notee.NoteeBlock
@@ -70,6 +71,39 @@ class DemoContentTest {
         }
         assertEquals(DEMO_NOTES.size, (outcome as DemoContent.Outcome.Created).notes)
         assertEquals("Bienvenue", app.noteRepository.getNoteById(outcome.welcomeNoteId).first()?.title)
+    }
+
+    // A new installation starts with the demo and « Bienvenue » open; any later launch adds nothing
+    @Test
+    fun theFirstLaunchMakesTheDemoAndOpensBienvenue() = runBlocking {
+        assertTrue(DemoContent.createOnFirstLaunch(isFirstLaunch = true, app.noteRepository, app.fileStorageManager))
+        val tree = app.noteRepository.getNotesTreeFlow().first()
+        assertEquals(DEMO_NOTES.size, tree.allNotes.size)
+        val welcome = tree.allNotes.single { it.uuid == DEMO_WELCOME.uuid }
+        assertEquals(welcome.id, app.noteRepository.noteEditorSession.editorStateFlow.first { it.noteId == welcome.id }.noteId)
+    }
+
+    @Test
+    fun aLaterLaunchMakesNothing() = runBlocking {
+        assertFalse(DemoContent.createOnFirstLaunch(isFirstLaunch = false, app.noteRepository, app.fileStorageManager))
+        assertEquals(0, app.noteRepository.getNotesTreeFlow().first().allNotes.size)
+        // A first launch whose files cannot be read is still a launch: nothing is made, nothing thrown
+        assertFalse(DemoContent.createOnFirstLaunch(true, app.noteRepository, app.fileStorageManager) { throw IllegalStateException("no file") })
+        assertEquals(0, app.noteRepository.getNotesTreeFlow().first().allNotes.size)
+    }
+
+    // The demo's containers and folders have the same uuid on every device, so that two demos
+    // made apart are one tree once Drive has joined them
+    @Test
+    fun theDemosContainersAndFoldersKeepTheirUuids() = runBlocking {
+        create()
+        val tree = app.noteRepository.getNotesTreeFlow().first()
+        val containers = tree.containers.associate { it.container.name to it.container.uuid }
+        val folders = (tree.containers.flatMap { it.folders } + tree.folders).associate { it.folder.name to it.folder.uuid }
+        assertEquals("d0c801bb-af63-47cb-882f-543d75d62c4b", containers["Maison"])
+        assertEquals("58114bca-588b-4760-9ba4-238e3f1622f0", folders["Démarrer ici"])
+        assertEquals((containers + folders).values.toSet().size, containers.size + folders.size, "no uuid twice")
+        (containers + folders).forEach { (name, uuid) -> assertEquals(demoPlaceUuid(name), uuid) }
     }
 
     @Test

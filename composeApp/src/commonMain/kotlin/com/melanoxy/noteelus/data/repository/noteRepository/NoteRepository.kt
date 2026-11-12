@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.repository.noteRepository
 
+import kotlin.uuid.Uuid
 import kotlin.time.Instant
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -22,7 +23,7 @@ interface NoteRepository {
 
     // ---- CONTAINER ----
     // A container holds folders, and notes directly; it never holds another container
-    suspend fun createContainer(name: String, color: ContainerColor = ContainerColor.Grey): Long // last among them
+    suspend fun createContainer(name: String, color: ContainerColor = ContainerColor.Grey, uuid: String = Uuid.random().toString()): Long // last among them
     suspend fun renameContainer(containerId: Long, name: String)
     suspend fun setContainerColor(containerId: Long, color: ContainerColor)
     // Its notes to the Corbeille, each remembering its folder or the container, its folders with them
