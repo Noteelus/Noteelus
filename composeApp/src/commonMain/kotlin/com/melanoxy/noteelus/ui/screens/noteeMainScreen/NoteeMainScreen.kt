@@ -184,6 +184,10 @@ fun NoteeMainScreen(
             sharedComponentViewModel.showEditor()
             paneUiState.onLeaveFullScreen()
             editorFocusRequests++
+        }, onAddPicturesBeside = { write ->
+            // The toolbar's file dialog, and its picker, which the editor holds
+            sharedComponentViewModel.showEditor()
+            editorViewModel.joinFilesBeside(write)
         }, onInsertBlock = { itemKey, kind ->
             when (kind) {
                 // The toolbar's file dialog, and its picker, which the editor holds

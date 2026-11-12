@@ -65,6 +65,15 @@ fun noteeBlockInsertEdit(text: String, after: IntRange, block: String): Pair<Not
     return edit to edit.start + lineEndOf(text, edit.start).length * 2
 }
 
+// The edit that writes a new block before the block at before, with one blank line on each side,
+// and where the new block starts in the text once written. Null when before is no part of this text
+fun noteeBlockInsertBeforeEdit(text: String, before: IntRange, block: String): Pair<NoteeEdit, Int>? {
+    val place = partAt(parseNoteeBlocks(text), before) ?: return null
+    if (place is NoteeBlock.UnclosedFence || place is NoteeBlock.ContainerCard) return null
+    val edit = insertionBefore(text, place, block)
+    return edit to edit.start + edit.text.length - block.length - lineEndOf(text, edit.start).length * 2
+}
+
 // After the place: a blank line, then the lines. One more line end when the place had no blank line
 // under it, so that the lines never join what follows
 private fun insertionAfter(text: String, place: NoteeBlock, lines: String): NoteeEdit {

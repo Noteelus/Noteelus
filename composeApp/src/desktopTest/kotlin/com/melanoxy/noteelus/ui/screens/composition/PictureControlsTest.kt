@@ -21,11 +21,14 @@ import noteelus.composeapp.generated.resources.composition_attachment_caption_ti
 import noteelus.composeapp.generated.resources.composition_menu_delete
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_move_down
+import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_large
 import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_take_out
+import noteelus.composeapp.generated.resources.composition_picture_add_beside
 import noteelus.composeapp.generated.resources.composition_picture_resize
 import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_table_align_center
@@ -135,6 +138,31 @@ class PictureControlsTest {
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the picture's menu is open") { scene.boundsOf(text(ROTATE)) != null }
+    }
+
+    // ---- THE BLOCK'S HANDLE ----
+
+    // Beside a tall picture the six dots stand at its top, where they stand beside a paragraph's
+    // first line, though the pill of sizes under it holds a line of text
+    @Test
+    fun theHandleOfATallPictureStandsAtItsTopAsBesideAParagraph() = runBlocking {
+        val note = "Avant\n\n![a](q.png)"
+        openNote(note)
+        app.settle()
+        scene.renderFrame()
+        val avant = scene.texts.first { it.first == "Avant" }.second
+        scene.hoverAt(300f, avant.center.y)
+        scene.renderFrame()
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        val paragraphHandle = scene.allBoundsOf(described(HANDLE)).single()
+        hover(Offset(300f, avant.bottom + 150f))
+        scene.clockMillis += 1_000
+        scene.renderFrame()
+        val pictureHandle = scene.allBoundsOf(described(HANDLE)).maxBy { it.top }
+        // The « ··· » sits a medium padding inside the picture's top right corner
+        val pictureTop = assertNotNull(scene.boundsOf(described(OPTIONS))).top - 8f
+        assertEquals(paragraphHandle.top - avant.top, pictureHandle.top - pictureTop, 2f, "as far below the block's top as beside a paragraph")
     }
 
     // ---- AT REST ----
@@ -322,13 +350,67 @@ class PictureControlsTest {
     @Test
     fun inAGallerySupprimerIsThePointedPictures() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        hover(Offset(400f, 350f))
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(DELETE)) != null }
         clickText(DELETE)
         look("![a](q.png)")
         undo("![a](q.png)\n![b](r.png)")
+    }
+
+    // The first picture deleted leaves the gallery's size to the next one
+    @Test
+    fun inAGallerySupprimerOfTheFirstLeavesItsSizeToTheNext() = runBlocking {
+        val note = "![a](q.png){w=80%}\n![b](r.png)"
+        openNote(note)
+        hover(Offset(150f, 120f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(DELETE)) != null }
+        clickText(DELETE)
+        look("![b](r.png){w=80%}")
+        undo(note)
+    }
+
+    // « Sortir de la galerie »: the picture goes alone under the gallery
+    @Test
+    fun sortirDeLaGalerieTakesThePointedPictureOut() = runBlocking {
+        val note = "![a](q.png)\n![b](r.png)"
+        openNote(note)
+        hover(Offset(600f, 150f))
+        scene.clickOn(described(OPTIONS))
+        scene.renderFrame()
+        app.waitUntil("the menu is open") { scene.boundsOf(text(TAKE_OUT)) != null }
+        clickText(TAKE_OUT)
+        look("![a](q.png)\n\n![b](r.png)")
+        undo(note)
+    }
+
+    // A picture alone has no gallery to leave, but pictures can be added beside it
+    @Test
+    fun aPictureAloneOffersToAddPicturesBesideButNotToLeave() = runBlocking {
+        openNote("![a](q.png)")
+        openMenu()
+        assertNotNull(scene.boundsOf(text(ADD_BESIDE)))
+        assertNull(scene.boundsOf(text(TAKE_OUT)))
+    }
+
+    // « Ajouter une image à côté »: the files chosen in the file dialog go beside the picture, in
+    // one step of Annuler; a file that is no picture goes on at the cursor, as from the toolbar
+    @Test
+    fun ajouterUneImageACotePutsTheChosenPicturesBesideIt() = runBlocking {
+        val note = "Avant\n\n![a](q.png)\n![b](r.png)\n\nAprès"
+        openNote(note)
+        val gallery = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState
+        val write = assertNotNull(gallery.onAddBeside).invoke(gallery.files[0])
+        app.ui { app.editorViewModel.joinFilesBeside(write) }
+        val picked = File(folder, "Plage.png").also { File(folder, "q.png").copyTo(it) }
+        app.ui { app.joinFiles(picked) }
+        app.waitUntil("the picture is written beside a") { Regex("""!\[a]\(q\.png\) !\[Plage]\([^)]+\.png\)\n!\[b]""").containsMatchIn(app.editorText) }
+        assertTrue(app.editorText.startsWith("Avant\n\n![a](q.png) ![Plage]("))
+        assertTrue(app.editorText.endsWith(")\n![b](r.png)\n\nAprès"))
+        undo(note)
     }
 
     // ---- A REAL SEQUENCE ----
@@ -365,14 +447,14 @@ class PictureControlsTest {
     @Test
     fun inAGalleryTheSizeIsTheFirstPicturesAndTheTurnThePointedOnes() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        // Two pictures one over the other, in a 16:9 frame across the pane
-        hover(Offset(400f, 350f))
+        // Two pictures side by side across the pane
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(ROTATE)) != null }
         clickText(ROTATE)
         look("![a](q.png)\n![b](r.png){rot=90}")
-        hover(Offset(400f, 100f))
+        hover(Offset(200f, 150f))
         clickText(MEDIUM)
         look("![a](q.png){w=66%}\n![b](r.png){rot=90}")
         undo("![a](q.png)\n![b](r.png){rot=90}")
@@ -383,7 +465,7 @@ class PictureControlsTest {
     @Test
     fun inAGalleryAlignerIsWrittenOnTheFirstPicture() = runBlocking {
         openNote("![a](q.png)\n![b](r.png)")
-        hover(Offset(400f, 350f))
+        hover(Offset(600f, 150f))
         scene.clickOn(described(OPTIONS))
         scene.renderFrame()
         app.waitUntil("the menu is open") { scene.boundsOf(text(ALIGN)) != null }
@@ -464,7 +546,10 @@ class PictureControlsTest {
     }
 
     // The words of the resources, in the language the tests run in
+    private val HANDLE = words(Res.string.composition_move_block)
     private val OPTIONS = words(Res.string.composition_picture_options)
+    private val TAKE_OUT = words(Res.string.composition_picture_take_out)
+    private val ADD_BESIDE = words(Res.string.composition_picture_add_beside)
     private val RESIZE = words(Res.string.composition_picture_resize)
     private val SMALL = words(Res.string.composition_picture_small)
     private val MEDIUM = words(Res.string.composition_picture_medium)

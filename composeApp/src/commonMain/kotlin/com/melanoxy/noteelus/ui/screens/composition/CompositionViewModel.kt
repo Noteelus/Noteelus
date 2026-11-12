@@ -1,6 +1,17 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
+import com.melanoxy.noteelus.notee.withNoteeEdits
+import kotlinx.coroutines.flow.asStateFlow
+import com.melanoxy.noteelus.notee.noteeParagraphAtTheEndOf
+import com.melanoxy.noteelus.notee.noteeBlockInsertBeforeEdit
+import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
+import com.melanoxy.noteelus.notee.noteeEditBetween
+import com.melanoxy.noteelus.notee.noteeGalleryWithAdded
+import com.melanoxy.noteelus.notee.noteeGalleryWithJoined
+import com.melanoxy.noteelus.notee.noteeGalleryWithTakenOut
+import com.melanoxy.noteelus.notee.noteeGalleryWithout
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
 import kotlin.concurrent.Volatile
 import com.melanoxy.noteelus.ui.theme.codeThemeOf
 import com.melanoxy.noteelus.ui.theme.lightNoteeColors
@@ -336,7 +347,16 @@ class CompositionViewModel(
     // An attachment with what its chip or its player does
     // paragraph is the block of the embeds, null when they are read-only
     private fun withActions(item: CompositionItem, bufferId: Long, paragraph: NoteePaneBlock?): CompositionItem =
-        if (item !is CompositionItem.Attachment) item else item.copy(
+        if (item !is CompositionItem.Attachment) item else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph))
+
+    private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?): NoteeGalleryPlace? {
+        if (paragraph == null || item.uiState.kind != NoteeAttachmentKind.Gallery) return null
+        val files = item.uiState.files
+        return NoteeGalleryPlace(bufferId) { note -> gallerySpansIn(note, paragraph, files) }
+    }
+
+    private fun withActions(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, gallery: NoteeGalleryPlace?): CompositionItem =
+        item.copy(
             uiState = item.uiState.copy(
                 playback = attachments.playback,
                 // Only a sound or a video asks its player, so that a picture or a chip never needs one
@@ -347,10 +367,35 @@ class CompositionViewModel(
                 posterOf = attachments::posterOf,
                 onFullWindow = attachments::openFullWindow,
                 onEditCaption = paragraph?.let { block -> { file -> openCaptionDialog(bufferId, block, file) } },
-                onDelete = paragraph?.let { block -> { file -> writeEmbedRemoved(bufferId, block, file) } },
+                // In a gallery the next picture keeps its w and align when the first goes
+                onDelete = paragraph?.let { block ->
+                    { file ->
+                        val index = item.uiState.files.indexOf(file)
+                        if (gallery == null || index < 0) writeEmbedRemoved(bufferId, block, file)
+                        else writeGallery(gallery) { note, spans -> noteeGalleryWithout(note, spans, index) }
+                    }
+                },
                 onPictureKey = paragraph?.let { block -> { file, key, value -> writePictureKey(bufferId, block, file, key, value) } },
                 onPictureReset = paragraph?.let { block -> { file -> writePictureReset(bufferId, block, file) } },
                 onPictureOrder = paragraph?.let { block -> { from, to -> writePictureOrder(bufferId, block, item.uiState.files, from, to) } },
+                gallery = gallery,
+                onAddBeside = gallery?.let { place ->
+                    { file ->
+                        val index = item.uiState.files.indexOf(file)
+                        val write: (List<String>) -> Boolean = { embeds -> writeGallery(place) { note, spans -> noteeGalleryWithAdded(note, spans, index, embeds) } }
+                        write
+                    }
+                },
+                onTakeOut = gallery?.let { place ->
+                    { index, above -> writeGallery(place) { note, spans -> noteeGalleryWithTakenOut(note, spans, index, above) } }
+                },
+                onJoin = gallery?.let { place ->
+                    { picture, at ->
+                        writeGallery(place) { note, spans ->
+                            picture.spansIn(note)?.singleOrNull()?.let { noteeGalleryWithJoined(note, it, spans, at) }
+                        }
+                    }
+                },
             )
         )
 
@@ -481,6 +526,9 @@ class CompositionViewModel(
     private val sourceStartsFlow = MutableStateFlow(ItemSourceStarts(bufferId = -1, text = "", starts = emptyMap()))
     private val sourceStarts get() = sourceStartsFlow.value
 
+    // The empty paragraph opened next to a picture, shown until it loses the focus
+    private val placedParagraph = MutableStateFlow<PlacedParagraph?>(null)
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
@@ -545,6 +593,8 @@ class CompositionViewModel(
             .distinctUntilChanged()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), true),
         newParagraphAtTheEnd = ::newParagraphAtTheEnd,
+        placedParagraphStateFlow = placedParagraph.asStateFlow(),
+        onGapClicked = ::openParagraphInGap,
         builtTextStateFlow = sourceStartsFlow.map { built ->
             // The items of the pane's own list only: those inside a container scroll with it
             PaneBuiltText(built.bufferId, built.text) { key -> built.starts[key]?.takeIf { it.group == "" }?.range }
@@ -993,7 +1043,7 @@ class CompositionViewModel(
         // An emptied paragraph that no run of blank lines holds, as in a note left empty, comes last
         itemsOf(blocks).let { items ->
             if (emptiedAt == null || isEmptiedShown) items else items + emptyLine(emptiedAt, group = "", rank = partsOfKind["empty"] ?: 0)
-        }
+        }.let { items -> if (starts == null) items else withArrowsPastPictures(items, starts) }
 
     } catch (e: CancellationException) {
         throw e
@@ -1537,7 +1587,10 @@ class CompositionViewModel(
     }
 
     // What a paragraph of the pane writes, and how it keeps its key while it has the focus
-    private fun paragraphEditing(bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors) =
+    private fun paragraphEditing(
+        bufferId: Long, key: String, block: NoteePaneBlock?, shown: NoteeShownValues, colors: NoteeColors,
+        place: (note: String, source: String) -> Triple<Int, String, Int>? = ::noteeParagraphAtTheEndOf,
+    ) =
         NoteeShownEditing(
             block = block,
             write = { expected, base, baseShown, from, to, typed, burst ->
@@ -1547,6 +1600,7 @@ class CompositionViewModel(
                     // Only the paragraph with the focus writes. It keeps its key in the parse of
                     // what it writes, which can begin before the write returns
                     writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
+                    place = place,
                 )
             },
             isInNote = { lines ->
@@ -1594,6 +1648,113 @@ class CompositionViewModel(
             }),
             isNew = true,
         )
+    }
+
+    // ---- A LINE BEFORE AND AFTER A PICTURE ----
+
+    // A picture alone in its block of the pane's own list, or a gallery, or a video
+    private fun isPictureBlock(item: CompositionItem?, items: List<CompositionItem>, starts: Map<String, PaneItemSource>): Boolean {
+        if (item !is CompositionItem.Attachment) return false
+        if (item.uiState.kind != NoteeAttachmentKind.Gallery && item.uiState.kind != NoteeAttachmentKind.Video) return false
+        val source = starts[item.key] ?: return false
+        return source.group == "" && items.count { starts[it.key] == source } == 1
+    }
+
+    // A paragraph just over a picture opens a line of its own past it with Down on its last line,
+    // one just under a picture with Up on its first, an empty line of the note as a paragraph does.
+    // Where the picture has an empty line past it, the caret goes on that line instead (4.2): the
+    // arrows take it there as from any text, and no line is opened
+    private fun withArrowsPastPictures(items: List<CompositionItem>, starts: Map<String, PaneItemSource>): List<CompositionItem> =
+        items.mapIndexed { index, item ->
+            val editing = (item as? CompositionItem.Text)?.editing ?: return@mapIndexed item
+            val below = items.getOrNull(index + 1)
+                ?.takeIf { isPictureBlock(it, items, starts) && items.getOrNull(index + 2)?.isAnEmptyLine != true }
+            val above = items.getOrNull(index - 1)
+                ?.takeIf { isPictureBlock(it, items, starts) && items.getOrNull(index - 2)?.isAnEmptyLine != true }
+            if (below == null && above == null) item else item.copy(editing = editing.copy(onArrowOut = { down ->
+                val past = if (down) below else above
+                past != null && openParagraphAt(past.key, after = down)
+            }))
+        }
+
+    // A click in a gap of the pane: under a picture, a line after it; over one, a line before it.
+    // Where empty lines of the note are between them, the pane puts the caret on them, and nothing
+    // is opened
+    private fun openParagraphInGap(aboveKey: String?, belowKey: String?) {
+        val items = compositionUiState.compositionItemListStateFlow.value
+        val starts = sourceStarts.starts
+        val above = items.firstOrNull { it.key == aboveKey }
+        val below = items.firstOrNull { it.key == belowKey }
+        val next = if (above == null) items.firstOrNull() else items.getOrNull(items.indexOf(above) + 1)
+        if (next?.isAnEmptyLine == true) return
+        when {
+            isPictureBlock(above, items, starts) -> openParagraphAt(requireNotNull(above).key, after = true)
+            isPictureBlock(below, items, starts) -> openParagraphAt(requireNotNull(below).key, after = false)
+        }
+    }
+
+    // An empty paragraph right after or right before the picture anchorKey, with the focus. Its first
+    // key writes it there with a blank line on each side, one step of Annuler; left empty, nothing is
+    // written. False when the note was not built as the pane shows it, or is read-only
+    private fun openParagraphAt(anchorKey: String, after: Boolean): Boolean {
+        val end = endParagraph?.takeIf { !it.isTooNew && it.bufferId == noteEditorSession.editorStateFlow.value.bufferId } ?: return false
+        val built = sourceStarts
+        val source = built.starts[anchorKey]?.takeIf { built.bufferId == end.bufferId && it.group == "" } ?: return false
+        val range = source.range
+        val anchor = built.text.substring(source.start, source.end)
+        val place: (String, String) -> Triple<Int, String, Int>? = { note, text ->
+            if (!note.startsWith(anchor, range.first)) null
+            else (if (after) noteeBlockInsertEdit(note, range, text) else noteeBlockInsertBeforeEdit(note, range, text))
+                ?.let { (edit, start) -> Triple(edit.start, edit.text, start) }
+        }
+        val key = "${end.bufferId}:paragraph-new:${newParagraphs++}"
+        val opened = paragraphEditing(end.bufferId, key, block = null, end.shown, end.colors, place)
+        // A block of the toolbar, before the first key, goes next to the picture too
+        val toolbar = opened.toolbar?.let { toolbar ->
+            NoteeShownToolbar(
+                bufferId = toolbar.bufferId,
+                format = toolbar.format,
+                insertAfter = { expected, function ->
+                    if (expected != null) toolbar.insertAfter(expected, function)
+                    else insertNextToPicture(end.bufferId, range, anchor, after, function)
+                },
+                onFocus = toolbar.onFocus,
+            )
+        }
+        val editing = opened.copy(toolbar = toolbar)
+        placedParagraph.value = PlacedParagraph(
+            anchorKey = anchorKey,
+            after = after,
+            item = CompositionItem.Text(
+                key = key,
+                text = AnnotatedString(""),
+                editing = editing.copy(onFocusChange = { hasFocus, lines ->
+                    editing.onFocusChange(hasFocus, lines)
+                    if (!hasFocus && placedParagraph.value?.item?.key == key) placedParagraph.value = null
+                }),
+                isNew = true,
+            ),
+        )
+        return true
+    }
+
+    // What a toolbar function writes on an empty line, as a block of its own right after or right
+    // before the part at range, in one step of Annuler, the editor selecting what the toolbar would.
+    // Nothing when the note no longer holds that part there
+    private fun insertNextToPicture(bufferId: Long, range: IntRange, anchor: String, after: Boolean, write: (TextAndSelection) -> TextAndSelection) {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || !text.startsWith(anchor, range.first)) return
+        if (after) {
+            noteEditorSession.writePaneInsert(PanePlace(bufferId, text, range), write)
+            return
+        }
+        val (block, selection) = paneBlockOf(text, range, write) ?: return
+        val (edit, start) = noteeBlockInsertBeforeEdit(text, range, block) ?: return
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value
+            else TextFieldValue(text.withNoteeEdits(listOf(edit)), TextRange(start + selection.start, start + selection.end))
+        }
     }
 
     // ---- TITLES, ITEMS, QUOTES, CALLOUTS, SECTION TITLES AND CODE (lot 6f) ----
@@ -1907,6 +2068,32 @@ class CompositionViewModel(
             }
             noteeGalleryOrderEdits(current, spans, from, to)
         } != null
+
+    // The spans of a gallery's embeds in the note, found again where the pane saw them
+    private fun gallerySpansIn(note: String, paragraph: NoteePaneBlock, files: List<NoteeAttachedFile>): List<IntRange>? {
+        val current = currentBlockOf(note, paragraph, owned = null) ?: return null
+        return files.map { file ->
+            val place = file.place ?: return null
+            if (place.lineEnd > current.length) return null
+            val span = noteeEmbedSpansOf(current.substring(place.lineStart, place.lineEnd))?.getOrNull(place.index) ?: return null
+            if (span.embed.dest != file.name) return null
+            val start = paragraph.start + place.lineStart
+            (start + span.start) until (start + span.end)
+        }
+    }
+
+    // A change of a gallery, made on the note as it is and written as its one smallest edit, so one
+    // step of Annuler. Nothing when the note no longer holds the gallery where the pane saw it
+    internal fun writeGallery(gallery: NoteeGalleryPlace, change: (note: String, spans: List<IntRange>) -> String?): Boolean {
+        var isWritten = false
+        noteEditorSession.edit(gallery.bufferId) { value ->
+            val note = value.text
+            val edit = gallery.spansIn(note)?.let { change(note, it) }?.let { noteeEditBetween(note, it) }
+            isWritten = edit != null
+            if (edit == null) value else value.replaceKeepingSelection(edit.start, edit.end, edit.text)
+        }
+        return isWritten
+    }
 
     // One edit of the embed of the file, found again where the pane saw it, in one step of Annuler
     private fun writeIntoEmbed(

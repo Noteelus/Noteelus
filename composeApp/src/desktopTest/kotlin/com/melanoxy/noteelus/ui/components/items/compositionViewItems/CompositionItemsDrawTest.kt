@@ -419,12 +419,13 @@ class CompositionItemsDrawTest {
     }
 
     @Test
-    fun aCollageOfFivePhotosIsStillDrawn() {
+    fun aCollageOfFivePhotosIsStillDrawnWithNoneHidden() {
         val photos = List(5) { NoteeAttachedFile("", "missing-photo-$it.jpg", "missing-photo-$it.jpg", hasIgnoredAttributes = false) }
 
         val texts = assertDraws("a collage of five photos") { NoteePictureCollage(pictures = photos, onPhotoClicked = {}) }
 
-        assertEquals(listOf("+2 more"), texts)
+        // No « +2 more » tile: every photo has its own
+        assertEquals(emptyList(), texts)
     }
 
     @Test

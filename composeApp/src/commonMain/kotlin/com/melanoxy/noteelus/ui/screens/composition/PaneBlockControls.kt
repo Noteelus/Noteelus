@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -70,6 +73,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeGalleryPlace
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -98,6 +106,11 @@ internal class PaneBlocks(val isTouch: Boolean) {
     var onMove: (itemKey: String, targetKey: String, after: Boolean) -> Unit = { _, _, _ -> }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
+    var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
+    var onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> }
+
+    // The mosaics of the pane, which a picture alone dragged over joins. Only a drag reads them
+    val galleries = HashMap<String, PaneGalleryTarget>()
 
     // The items of the list that show the block of the item at index: more than one for a paragraph
     // with pictures, whose text and pictures are items of their own
@@ -174,6 +187,11 @@ internal class PaneBlocks(val isTouch: Boolean) {
         if (drag?.key == FILES_DRAG_KEY) drag = null
     }
 
+    // No line while the dragged block would go elsewhere than between two blocks, as into a mosaic
+    fun hideLanding() {
+        drag?.landing = null
+    }
+
     // The gap of its list the pointer is nearest: 0 above the first block, the list's size under the
     // last. Null where the block already is. Blocks scrolled away are not laid out: the pointer is
     // never near them
@@ -203,6 +221,16 @@ private const val FILES_DRAG_KEY = "\u0000files"
 
 // Where files dropped on the pane land: above the block with this key, under the last for null
 internal class FilesLanding(val beforeKey: String?)
+
+// A mosaic a picture alone can be dropped on: where its tiles are in the pane's list, and what a
+// drop at a rank writes. joinAt is the rank the dragged picture would take, drawn in the accent
+internal class PaneGalleryTarget(
+    val coordinates: () -> LayoutCoordinates?,
+    val slots: () -> List<Rect>,
+    val join: (picture: NoteeGalleryPlace, at: Int) -> Boolean,
+) {
+    var joinAt by mutableStateOf<Int?>(null)
+}
 
 // A block being dragged by its handle, in its list of blocks, and the gap it would land in
 internal class PaneDrag(val key: String, val groupId: String, val group: List<String>, val index: Int) {
@@ -286,6 +314,9 @@ internal fun PaneBlockFrame(
     // An empty line of the note is no block: it has no handle and no +, and nothing lands on it. It
     // is framed all the same, so that typing on it makes it a paragraph without a new field
     isMovable: Boolean = true,
+    // A block whose first line is no line of text, as a picture, a graph or a table: its handle
+    // stands where it would beside a paragraph's first line, never level with a text deep inside
+    isTall: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val blocks = LocalPaneBlocks.current
@@ -302,6 +333,7 @@ internal fun PaneBlockFrame(
     val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
     var isInsertMenuOpen by remember { mutableStateOf(false) }
     var firstBaseline by remember { mutableIntStateOf(-1) }
+    val paragraphBaseline = if (isTall) rememberParagraphBaseline() else -1
     var isPlusHovered by remember { mutableStateOf(false) }
     // Each block reads only whether it is the one pointed at: the pointer going from one block to
     // the next composes those two again, not every block of the pane
@@ -417,6 +449,14 @@ internal fun PaneBlockFrame(
                         }
                     }
                 })
+                // A click in the gap that the + did not take: next to a picture, a line there
+                .pointerInput(blocks, key, group, index) {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        if (!up.isConsumed) blocks.onGapClicked(key, group.getOrNull(index + 1))
+                    }
+                }
         ) {
             if (showsPlus || isPlusDrawn) {
                 PaneBlockPlus(
@@ -438,7 +478,8 @@ internal fun PaneBlockFrame(
                 .probed(LocalPaneBlockProbe.current, key)
                 // The baseline of the block's first line of text, which its handle stands level with
                 .onGloballyPositioned { coordinates ->
-                    firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                    firstBaseline = if (isTall) paragraphBaseline
+                    else coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
                 }
         ) {
             CompositionLocalProvider(LocalPaneBlockMoves provides moves.takeIf { isMovable }, LocalPaneBlockDragger provides dragger) {
@@ -477,6 +518,15 @@ internal fun PaneBlockFrame(
     }
 }
 
+// The baseline of a paragraph's first line, in pixels: a tall block's handle stands level with it.
+// The pill of a picture's sizes, under it, has a line of text that would otherwise pull it down
+@Composable
+private fun rememberParagraphBaseline(): Int {
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+    return remember(measurer, style) { measurer.measure("A", style).firstBaseline.roundToInt() }
+}
+
 // What Modifier.alpha draws, a layer clipped to its bounds while it is not opaque, with the alpha
 // read in the drawing alone
 internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
@@ -501,8 +551,8 @@ private fun Modifier.inGutter(width: Dp) = layout { measurable, constraints ->
 }
 
 // Level with the block's first line of text: its middle is about two thirds of the way down to the
-// baseline, for a line of text as for a title. A block without text, as a picture, has it in its
-// middle when it is short and at its top when it is taller. The baseline is read while laid out, so
+// baseline, for a line of text as for a title. A tall block, as a picture, gets a paragraph's
+// baseline; another block without text has it in its middle when it is short, at its top else. The baseline is read while laid out, so
 // that it moves the handle without composing it again
 private fun Modifier.besideTheFirstLine(firstBaseline: () -> Int) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))

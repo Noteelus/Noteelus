@@ -74,10 +74,13 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
         valueOf: (String) -> NoteeShownValue,
         styled: (String) -> AnnotatedString,
         writing: (NoteePaneBlock) -> Unit,
+        // Where a paragraph not written yet goes: at the note's end, or as place says, which gives
+        // where the edit goes, what it inserts and where the paragraph starts, null when it cannot
+        place: (note: String, source: String) -> Triple<Int, String, Int>? = ::noteeParagraphAtTheEndOf,
     ): NoteeShownWritten {
         // A burst begun on another reading of the values: what it saw is not what the note shows
         if (parseNoteeInline(base, valueOf).text != baseShown) return NoteeShownWritten.Stale
-        if (expected == null) return create(bufferId, base, from, to, typed, burst, valueOf, styled, writing)
+        if (expected == null) return create(bufferId, base, from, to, typed, burst, valueOf, styled, writing, place)
         if (expected.text.isEmpty()) return onAnEmptyLine(bufferId, expected.start, base, from, to, typed, burst, valueOf, styled, writing)
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         val written = session.writeIntoBlockOfNote(bufferId, expected, kind = EditKind.FieldKeys, burst = burst) { note, current ->
@@ -122,10 +125,12 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
     }
 
     // The first keys of a paragraph opened below the last block: a blank line and what they type are
-    // written at the note's end. Nothing is written in a note of a newer version
+    // written at the note's end, or where place puts them, as beside a picture. Nothing is written
+    // in a note of a newer version
     private fun create(
         bufferId: Long, base: String, from: Int, to: Int, typed: String, burst: Any,
         valueOf: (String) -> NoteeShownValue, styled: (String) -> AnnotatedString, writing: (NoteePaneBlock) -> Unit,
+        place: (note: String, source: String) -> Triple<Int, String, Int>?,
     ): NoteeShownWritten {
         var result: NoteeShownWritten = NoteeShownWritten.Stale
         session.edit(bufferId, EditKind.FieldKeys, burst) { value ->
@@ -135,7 +140,7 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
                 return@edit value
             }
             val edit = noteeSourceEditOf(base, from, to, typed.withLineEnds(noteeLineEndOf(note)), valueOf) { changed ->
-                val (at, text, _) = noteeParagraphAtTheEndOf(note, changed)
+                val (at, text, _) = place(note, changed) ?: return@noteeSourceEditOf false
                 keepsItsBlocks(note, at, 0, text)
             }
             if (edit == null) {
@@ -143,7 +148,10 @@ internal class NoteeParagraphWriter(private val session: NoteEditorSession) {
                 return@edit value
             }
             val source = base.replaceRange(edit.start, edit.end, edit.text)
-            val (at, text, start) = noteeParagraphAtTheEndOf(note, source)
+            val (at, text, start) = place(note, source) ?: run {
+                result = NoteeShownWritten.Stale
+                return@edit value
+            }
             result = NoteeShownWritten.Written(NoteePaneBlock(start, source).also(writing), styled(source))
             value.replaceKeepingSelection(at, at, text)
         }
