@@ -36,6 +36,10 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.lock.MacSystemUnlock
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
+import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
+import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -65,9 +69,12 @@ actual fun platformModule() = module {
     // The lock's own keychain service. The self-test and the tests say noteelus.lock=memory: a lock
     // the owner set on this machine never meets them, and theirs never reaches his keychain
     single {
-        val store = if (System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()) InMemoryLockStore()
-        else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
-        AppLock(store, get(), get())
+        val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
+        val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
+        // The system's prompt on the Mac only, and never for the self-test or the tests. Windows
+        // Hello is reached only through WinRT: Windows keeps the password alone
+        val system = if (!inMemory && PlatformUtil.current == Platform.MacOS) MacSystemUnlock() else UnavailableSystemUnlock
+        AppLock(store, get(), get(), system = system)
     }
 }
 

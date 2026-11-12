@@ -10,7 +10,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,7 +25,8 @@ import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
 
-class MainActivity : ComponentActivity() {
+// A FragmentActivity, which BiometricPrompt needs to show the lock's system prompt
+class MainActivity : FragmentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -106,6 +106,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("Drive kept out") { app(); driveKeptOut() },
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
+    Check("system unlock bridge") { systemUnlockBridge() },
     // Last: its containers and notes would change what the explorer and the zip checks see
     Check("demo content") { app().demoContent() },
 )
@@ -140,6 +141,12 @@ private suspend fun SelfTestApp.demoContent(): String {
             "${items.everyItem().map { it.kind() }.distinct().size} kinds"
     }
 }
+
+// The Mac's LocalAuthentication loads in the shrunk build and says whether this Mac can verify its
+// user, without ever showing its prompt. Elsewhere the lock keeps the password alone
+private fun systemUnlockBridge(): String =
+    if (PlatformUtil.current == Platform.MacOS) com.melanoxy.noteelus.data.lock.MacSystemUnlock().selfCheck()
+    else "the password only on ${PlatformUtil.current}"
 
 // A lock set on the owner's machine must never block the self-test, and the self-test's must never
 // reach his keychain: the graph's lock keeps its password in memory and starts unlocked. The hash

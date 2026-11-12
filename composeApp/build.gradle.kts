@@ -135,6 +135,9 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             // the Drive sign-in
             implementation(libs.play.services.auth)
+            // the lock's system prompt
+            implementation(libs.androidx.biometric)
+            implementation(libs.androidx.fragment)
         }
 
         desktopMain.dependencies {
