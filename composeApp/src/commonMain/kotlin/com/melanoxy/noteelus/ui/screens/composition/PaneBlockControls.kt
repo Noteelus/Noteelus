@@ -70,6 +70,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -252,6 +256,9 @@ internal fun PaneBlockFrame(
     groupId: String,
     group: List<String>,
     index: Int,
+    // A block whose first line is no line of text, as a picture, a graph or a table: its handle
+    // stands where it would beside a paragraph's first line, never level with a text deep inside
+    isTall: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val blocks = LocalPaneBlocks.current
@@ -268,6 +275,7 @@ internal fun PaneBlockFrame(
     val isMoving = isDragged || drag != null && drag.groupId == groupId && blocks.isOneBlock(drag.key, key)
     var isInsertMenuOpen by remember { mutableStateOf(false) }
     var firstBaseline by remember { mutableIntStateOf(-1) }
+    val paragraphBaseline = if (isTall) rememberParagraphBaseline() else -1
     var isPlusHovered by remember { mutableStateOf(false) }
     // Each block reads only whether it is the one pointed at: the pointer going from one block to
     // the next composes those two again, not every block of the pane
@@ -401,7 +409,8 @@ internal fun PaneBlockFrame(
                 .probed(LocalPaneBlockProbe.current, key)
                 // The baseline of the block's first line of text, which its handle stands level with
                 .onGloballyPositioned { coordinates ->
-                    firstBaseline = coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
+                    firstBaseline = if (isTall) paragraphBaseline
+                    else coordinates[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: -1
                 }
         ) {
             CompositionLocalProvider(LocalPaneBlockMoves provides moves, LocalPaneBlockDragger provides dragger) {
@@ -440,6 +449,15 @@ internal fun PaneBlockFrame(
     }
 }
 
+// The baseline of a paragraph's first line, in pixels: a tall block's handle stands level with it.
+// The pill of a picture's sizes, under it, has a line of text that would otherwise pull it down
+@Composable
+private fun rememberParagraphBaseline(): Int {
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
+    return remember(measurer, style) { measurer.measure("A", style).firstBaseline.roundToInt() }
+}
+
 // What Modifier.alpha draws, a layer clipped to its bounds while it is not opaque, with the alpha
 // read in the drawing alone
 internal fun Modifier.fadedBy(alpha: State<Float>): Modifier = graphicsLayer {
@@ -463,8 +481,8 @@ private fun Modifier.inGutter(width: Dp) = layout { measurable, constraints ->
 }
 
 // Level with the block's first line of text: its middle is about two thirds of the way down to the
-// baseline, for a line of text as for a title. A block without text, as a picture, has it in its
-// middle when it is short and at its top when it is taller. The baseline is read while laid out, so
+// baseline, for a line of text as for a title. A tall block, as a picture, gets a paragraph's
+// baseline; another block without text has it in its middle when it is short, at its top else. The baseline is read while laid out, so
 // that it moves the handle without composing it again
 private fun Modifier.besideTheFirstLine(firstBaseline: () -> Int) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))

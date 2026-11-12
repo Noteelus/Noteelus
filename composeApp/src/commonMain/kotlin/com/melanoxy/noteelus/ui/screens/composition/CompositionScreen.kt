@@ -227,7 +227,7 @@ fun CompositionScreen(
             ) {
 
                 itemsIndexed(items = shownItems, key = { _, item -> item.key }) { index, item ->
-                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index) {
+                    PaneBlockFrame(key = item.key, groupId = "", group = itemKeys, index = index, isTall = item.isTallBlock) {
                         NoteeCompositionItem(
                             item = item,
                             onEditInEditor = compositionUiState.onEditInEditor,
@@ -430,7 +430,7 @@ private fun NoteeCompositionItems(
     Column(verticalArrangement = Arrangement.spacedBy(MediumPadding)) {
         items.forEachIndexed { index, item ->
             key(item.key) {
-                PaneBlockFrame(key = item.key, groupId = groupId, group = keys, index = index) {
+                PaneBlockFrame(key = item.key, groupId = groupId, group = keys, index = index, isTall = item.isTallBlock) {
                     NoteeCompositionItem(
                         item = item,
                         onEditInEditor = onEditInEditor,
