@@ -17,7 +17,9 @@ import noteelus.composeapp.generated.resources.composition_table_row_insert_belo
 import org.jetbrains.compose.resources.getString
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import androidx.compose.ui.input.key.Key
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 // The owner's day in one go: the editor typed in above a table while a cell of that table has the
 // focus in the pane, then the cell typed in, a row's menu, a block moved above, a paragraph below
@@ -88,6 +90,12 @@ class PaneTypingSequenceTest {
 
     private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
 
+    private fun theTable() = app.renderedItems.filterIsInstance<CompositionItem.Table>().single()
+
+    private fun theList() = app.renderedItems.filterIsInstance<CompositionItem.ItemList>().single()
+
+    private fun paragraph(text: String) = app.renderedItems.filterIsInstance<CompositionItem.Text>().single { it.text.text == text }
+
     @Test
     fun everyWriteLandsWhereItIsMeantThroughTheEditorTheCellsTheMenusAndAnnuler() = runBlocking {
         // The text the pane was built from is told only while someone reads it, as the editor does
@@ -108,8 +116,10 @@ class PaneTypingSequenceTest {
         val musee = scene.texts.first { it.first == "Musée" }.second
         scene.clickAt(musee.center.x, musee.center.y)
         app.waitUntil("the cell has the focus") { scene.textFields.any { it.first == "Musée" } }
+        val tableBefore = theTable()
         typeInTheEditorBefore("au-dessus.", "bien ")
         step(note.replace("au-dessus.", "bien au-dessus."))
+        assertSame(tableBefore, theTable(), "the pane keeps the table, which has moved")
 
         // The cell is typed in: its key goes in its cell, where the table now is
         scene.typeText("s")
@@ -144,18 +154,39 @@ class PaneTypingSequenceTest {
 
         // The editor typed in above the paragraph under the table, then that paragraph typed in the
         // pane, at its end: the pane has kept it, and it has moved
+        val paragraphBefore = paragraph("Encore Un paragraphe en dessous.")
         typeInTheEditorBefore("Titre", "Grand ")
         step(steps.last().replace("# Titre", "# Grand Titre"))
+        assertSame(paragraphBefore, paragraph("Encore Un paragraphe en dessous."), "the pane keeps the paragraph, which has moved")
         val below = scene.texts.first { it.first == "Encore Un paragraphe en dessous." }.second
         scene.clickAt(below.right - 1f, below.center.y)
         app.waitUntil("the paragraph has the focus") { scene.textFields.any { it.first == "Encore Un paragraphe en dessous." } }
         scene.typeText("!")
         step(steps.last().replace("Encore Un paragraphe en dessous.", "Encore Un paragraphe en dessous.!"))
 
-        // A paragraph typed above them all in the editor, then a box ticked in the list, which has
-        // moved three times
+        // A paragraph typed above them all in the editor, then Enter at the end of the list's last
+        // item, which writes by its own rule, and a box ticked in it: the list has moved three times
+        val listBefore = theList()
         typeInTheEditorBefore("# Grand Titre", "Avant\n\n")
         step("Avant\n\n" + steps.last())
+        assertSame(listBefore, theList(), "the pane keeps the list, which has moved")
+        val lait = scene.texts.first { it.first == "lait" }.second
+        scene.clickAt(lait.right - 1f, lait.center.y)
+        app.waitUntil("the item has the focus") { scene.textFields.any { it.first == "lait" } }
+        scene.pressKey(Key.Enter)
+        step(steps.last().replace("- [ ] lait", "- [ ] lait\n- [ ] "))
+        // The new item has the focus while the editor is typed in above the list, twice: the second
+        // time the pane keeps the list as it was built after the focus came, and Tab indents the item
+        // where it is now, by its own rule, with no key typed in it before
+        app.waitUntil("the new item has the focus") { scene.focusedFieldText == "" }
+        typeInTheEditorBefore("Avant", "Tout ")
+        step("Tout " + steps.last())
+        val listWithTheFocus = theList()
+        typeInTheEditorBefore("Avant", "et ")
+        step(steps.last().replace("Tout Avant", "Tout et Avant"))
+        assertSame(listWithTheFocus, theList(), "the pane keeps the list, which has moved")
+        scene.pressKey(Key.Tab)
+        step(steps.last().replace("- [ ] lait\n- [ ] ", "- [ ] lait\n  - [ ] "))
         val box = scene.toggles.first().second
         scene.clickAt(box.x, box.y)
         step(steps.last().replace("- [ ] pain", "- [x] pain"))
