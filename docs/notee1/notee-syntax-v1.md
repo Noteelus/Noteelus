@@ -729,7 +729,7 @@ header    = hname ":" ws* hvalue                     hname = aletter { aletter |
   - anything else shows a file chip that opens the file.
 - **In the code.** FileType.fromExtension (TagCode.kt:93-97 at 1d3863c) knows jpg, jpeg and png (a picture) and mp3 and wav (audio), compared exactly. M6 adds heic, webp, gif, m4a and aac, and makes it ignore case; the video lot adds the six of a video (docs/design/video.md). It moves to a file of its own when TagCode.kt is deleted in M1.
 - Consecutive picture-only lines form one gallery (4.2).
-- A file not yet on this device shows « fichier absent de cet appareil » with the alt text.
+- A file not yet on this device shows « fichier absent de cet appareil » with the alt text. With Google Drive connected the pane says instead where Drive stands: « Arrive de Google Drive… », « N'a pas pu venir de Google Drive » with « Réessayer », or « Pas encore sur Google Drive : il arrivera dès qu'il y sera ».
 - An `https://` image shows as a link in v1, because Coil's network module was removed (31de040).
 - A `{…}` right after a link, a sound or a file is parsed, kept and ignored in v1, with a warning dot. That reserves it for later without changing a note written in v1.
 
