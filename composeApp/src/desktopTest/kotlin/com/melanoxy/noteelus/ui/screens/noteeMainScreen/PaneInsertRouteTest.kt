@@ -50,8 +50,14 @@ class PaneInsertRouteTest {
         repeat(3) { app.settle(); scene.renderFrame() }
     }
 
-    private fun insertUnderAvant(kind: PaneInsertKind, isThePaneAlone: Boolean) {
-        val avant = app.renderedItems.first { it is CompositionItem.Text && it.text.text == "Avant" }.key
+    private suspend fun insertUnderAvant(kind: PaneInsertKind, isThePaneAlone: Boolean) {
+        // Once the pane shows the note as it is now: a place chosen in an older text writes nothing
+        fun avantKey() = app.renderedItems.firstOrNull { it is CompositionItem.Text && it.text.text == "Avant" }?.key
+        app.waitUntil("the pane is built from the note as it is") {
+            scene.renderFrame()
+            avantKey()?.let { app.compositionViewModel.placeAfter(it)?.text } == app.editorText
+        }
+        val avant = avantKey()!!
         app.ui {
             insertFromThePane(
                 avant, kind, isThePaneAlone, app.compositionViewModel, app.editorViewModel,
@@ -108,8 +114,10 @@ class PaneInsertRouteTest {
         // A paragraph is typed in the editor, which is shown where one view shows at a time
         insertUnderAvant(PaneInsertKind.Text, isThePaneAlone = false)
         app.waitUntil("the editor was shown and given the keys") { editorShown.get() == 1 && editorFocused.get() == 1 }
-        assertEquals("Avant\n\n\n\nAprès", app.editorText)
+        // The line is written once its words are read, a moment after the click
+        app.waitForEditorText("Avant\n\n\n\nAprès")
         app.ui { session.undo(app.bufferId) }
+        app.waitForEditorText(note)
 
         // The others show in the pane, the editor selecting what the toolbar would
         insertUnderAvant(PaneInsertKind.Heading1, isThePaneAlone = false)
