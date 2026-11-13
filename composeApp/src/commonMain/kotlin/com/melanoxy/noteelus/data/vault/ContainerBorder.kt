@@ -471,7 +471,12 @@ class ContainerBorder(private val vault: ContainerVault) {
                 border.placeOpenedFolder(folderId, containerId, position, head.name, head.created, now.toEpochMilliseconds())
             }
             folderCrossed(folder, plan.from, plan.to)
-            for (note in border.everyNoteOf(folderId)) crossing[note.id]?.let { crossInPlace(it, toKey) }
+            // Each of them was opened before the transaction; one that was not (nothing can add one
+            // while the session's order is held) would stay sealed in a plain place, or plain in an
+            // encrypted one, with no write for the guard to refuse: the whole action is refused
+            for (note in border.everyNoteOf(folderId).filter { !it.waitsForSeal }) {
+                crossInPlace(crossing[note.id] ?: throw Refused(PasteOutcome.SourceGone), toKey)
+            }
             if (beside != null) order.moveFolderTo(folderId, containerId, now, beside)
         } else {
             val copy = FolderEntity(name = "${head.name} $copySuffix", updatedInstant = now, creationInstant = now, position = position, containerId = containerId)
