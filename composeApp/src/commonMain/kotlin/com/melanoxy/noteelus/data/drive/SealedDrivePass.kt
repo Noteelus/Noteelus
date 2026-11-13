@@ -29,6 +29,7 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.OpenContainer
 import com.melanoxy.noteelus.data.vault.OpenedFolder
 import com.melanoxy.noteelus.data.vault.OpenedNote
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -336,11 +337,17 @@ internal class SealedDrivePass(
     // The files made in this sync, by the plain pass and by this one: on Drive, not in the listing
     private val made = mutableSetOf<String>()
 
+    // The containers encrypted here that Drive holds under another device's key, by uuid, as the
+    // last whole pass found them: kept out of Drive, and said to the owner
+    val keptOutOfDrive = MutableStateFlow<Set<String>>(emptySet())
+    private val keptOut = mutableSetOf<String>()
+
     private fun isOnDrive(fileId: String?, tree: SealedTree) = fileId != null && (fileId in tree.byId || fileId in made)
 
     suspend fun pass(rootId: String, files: List<DriveFile>, unsealing: Map<String, DriveFile>, madeByThePlainPass: Set<String> = emptySet()) {
         made.clear()
         made += madeByThePlainPass
+        keptOut.clear()
         var containerRows = dao.sealedSyncRowsOfKind(SEALED_CONTAINER)
         var tree = SealedTree(rootId, files, containerRows.associate { it.uuid to it.fileId })
         val containers = driveDao.allContainers().associateBy { it.uuid }
@@ -370,6 +377,7 @@ internal class SealedDrivePass(
         for (container in driveDao.allContainers().filter { it.isEncrypted }) syncContainer(container, tree, rootId)
         // This device's own: the sealed files they left, once their new side is up
         crossings.finishMine(tree) { isOnDrive(it, tree) }
+        keptOutOfDrive.value = keptOut.toSet()
     }
 
     // A container that came sealed from Drive, with its key file: locked here, its folders and notes
@@ -466,6 +474,7 @@ internal class SealedDrivePass(
         // first wins; this one, the second, stops before it sends anything over the first's
         if (isASecondEncryption(container, folder, tree)) {
             secondEncryption(container, folder, tree)
+            keptOut += container.uuid
             return
         }
         // (§6, step 1) its key file, then every item, up into its folder
@@ -1086,8 +1095,10 @@ internal class SealedDrivePass(
             gone += plain.id
         }
         for (note in done) {
-            // Never one by one out of a folder moved in: it goes whole, later
-            if (!goesAlong(note) && note.id in crossedIds) continue
+            // One by one out of a folder that waits, one moved in too: a note of it that waits (a
+            // clear edit to take in while locked, a conflict the owner has not chosen) no longer
+            // keeps the folder's other notes in clear on Drive. Another device then holds such a note
+            // out of both passes until the folder itself goes (DriveCrossings: its place is not there)
             if (!goesAlong(note)) drive.delete(note.id)
             gone += note.id
         }

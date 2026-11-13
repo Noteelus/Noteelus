@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.local.dao
 
 import androidx.room3.Dao
 import androidx.room3.Query
+import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
@@ -78,6 +79,10 @@ interface BorderDao {
     )
     suspend fun placeOpenedFolderAt(folderId: Long, containerId: Long?, position: Int, name: String, created: Long, edited: Long, deletedAt: Long?): Int
 
+    // A plain note to another plain place, nothing else of it changed
+    @Query("UPDATE note SET folderId = :folderId, containerId = :containerId, position = :position WHERE id = :noteId AND sealedHead IS NULL")
+    suspend fun movePlainNote(noteId: Long, folderId: Long?, containerId: Long?, position: Int): Int
+
     // Every note of a folder, those of the Corbeille included: they follow it wherever it goes
     @Query("SELECT * FROM note WHERE folderId = :folderId ORDER BY id")
     suspend fun everyNoteOf(folderId: Long): List<NoteEntity>
@@ -89,6 +94,9 @@ interface BorderDao {
 
     @Query("DELETE FROM noteSync WHERE uuid = :uuid")
     suspend fun deleteNoteSyncRow(uuid: String)
+
+    @Upsert
+    suspend fun upsertNoteSyncRow(row: NoteSyncEntity)
 
     @Query("SELECT * FROM folderSync WHERE uuid = :uuid")
     suspend fun folderSyncRow(uuid: String): FolderSyncEntity?

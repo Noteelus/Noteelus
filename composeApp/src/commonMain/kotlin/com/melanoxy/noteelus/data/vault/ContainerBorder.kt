@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CROSSED
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_FOLDER
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_PLAIN_NOTE
@@ -462,8 +464,17 @@ class ContainerBorder(private val vault: ContainerVault) {
         val row = dao.sealedSyncRow(kind, uuid)
         when {
             row == null -> Unit
-            // Never up sealed: its old plain file follows it, or, out, the plain pass meets it by its uuid
-            row.isOldPlainFile -> if (to != null) dao.upsertSealedSync(row.copy(containerUuid = to.uuid)) else dao.deleteSealedSyncRow(kind, uuid)
+            // Never up sealed: its old plain file follows it to another container. Out, a note's
+            // file is its own again, with nothing known of what it held (the row that said so went
+            // with the move in): the plain pass compares both sides, and a move in again before any
+            // sync still knows the file it has to take in and delete. Without it that file stayed on
+            // Drive in clear for ever, and no other device followed the note in
+            row.isOldPlainFile -> {
+                if (to != null) dao.upsertSealedSync(row.copy(containerUuid = to.uuid)) else {
+                    if (kind == SEALED_NOTE) row.fileId?.let { border.upsertNoteSyncRow(NoteSyncEntity(uuid, it, NOTE_SYNC_UNKNOWN_BASE, "", "", "", deleted = false)) }
+                    dao.deleteSealedSyncRow(kind, uuid)
+                }
+            }
             else -> {
                 row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, from.uuid, uuid, DELETE_CROSSED, row.revision, row.bytesSha256)) }
                 dao.deleteSealedSyncRow(kind, uuid)

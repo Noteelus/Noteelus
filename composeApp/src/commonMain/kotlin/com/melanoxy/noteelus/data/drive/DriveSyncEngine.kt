@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
@@ -490,7 +491,11 @@ internal class DriveSyncEngine(
                 // Its sync row is Drive's side already: the merged text goes as an edit made here
                 dao.deleteConflict(uuid)
             }
-            pass.syncNote(uuid, local, bases[uuid], tree.notes[uuid])
+            // A row that keeps only the note's file (moved into an encrypted container and out again
+            // before any sync) is no base: both sides are compared, as after a sync cut
+            val base = bases[uuid]?.takeIf { it.revision != NOTE_SYNC_UNKNOWN_BASE }
+            if (base == null && local == null && tree.notes[uuid] == null) dao.deleteNoteSyncRow(uuid)
+            pass.syncNote(uuid, local, base, tree.notes[uuid])
         }
         return pass.deletedOnDrive
     }
