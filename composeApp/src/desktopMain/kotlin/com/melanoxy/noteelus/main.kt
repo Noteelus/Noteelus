@@ -71,6 +71,7 @@ import com.melanoxy.noteelus.selftest.runSelfTest
 import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
 import com.melanoxy.noteelus.demo.holdTheDataFolder
 import com.melanoxy.noteelus.demo.runDemo
+import com.melanoxy.noteelus.perf.PerfRun
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -87,8 +88,11 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == DEMO_ARGUMENT) {
         exitProcess(runDemo(args.getOrNull(1)?.let(::File)))
     }
+    // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
+    // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
+    val perfRun = PerfRun.startIfAsked(args)
     // Held while the window runs, so that a --demo run can tell the app is open
-    holdTheDataFolder()
+    if (perfRun == null) holdTheDataFolder()
 
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()
@@ -103,6 +107,7 @@ fun main(args: Array<String>) {
     val isFirstLaunch = !databaseFile().exists()
     initKoin()
     val koin = KoinPlatform.getKoin()
+    perfRun?.afterKoin(koin)
     // A new installation starts with the demo notes, « Bienvenue » open
     CoroutineScope(Dispatchers.IO).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
 
