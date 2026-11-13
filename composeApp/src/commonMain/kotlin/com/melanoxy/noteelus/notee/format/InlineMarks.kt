@@ -287,6 +287,12 @@ private class LineRead(text: String, start: Int, end: Int) {
 private fun isInsideSpanOf(text: String, start: Int, end: Int, kind: MarkKind): Boolean =
     LineRead(text, start, end).holdersOf(kind).isNotEmpty()
 
+// Whether a span of the mark shares a character with the part from start until end of a line
+private fun touchesSpanOf(text: String, start: Int, end: Int, kind: MarkKind): Boolean {
+    val read = LineRead(text, start, end)
+    return read.pairs.any { it.style == kind.style() && it.shownStart < read.to && read.from < it.shownEnd }
+}
+
 // Another colour right around or inside a part that a span of the asked colour holds, as :blue[b] in
 // :red[a :blue[b] c] with red asked: whether written, that colour taken out, shows the line the same,
 // the part without that colour, so in the asked one. Else the colour is renamed, as before
@@ -1051,8 +1057,9 @@ private fun toggleMultiline(text: String, selStart: Int, selEnd: Int, kind: Mark
     // If every non-empty selected line already has the mark, remove it from all of them;
     // otherwise add it where it is missing.
     val removeAll = selectedLines.isNotEmpty() && selectedLines.all { it.alreadyMarked }
-    // A line whose part lies inside a span of the mark would get the mark inside it: nothing is written
-    if (!removeAll && selectedLines.any { !it.alreadyMarked && isInsideSpanOf(text, it.partStart, it.partEnd, kind) }) return Unwritten
+    // A line whose part holds a span of the mark, runs over its edge or lies inside it would get the
+    // mark around or inside the mark: nothing is written
+    if (!removeAll && selectedLines.any { !it.alreadyMarked && touchesSpanOf(text, it.partStart, it.partEnd, kind) }) return Unwritten
 
     val (opener, closer) = when (kind) {
         is MarkKind.Bold -> "**" to "**"
