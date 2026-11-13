@@ -163,6 +163,17 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // under the last block
     var canInsert = true
 
+    // Whether a gap's menu was asked for in this pane: its menu is composed from then on only, so
+    // that drawing the pane composes nothing more until then
+    var hasGapMenu by mutableStateOf(false)
+        private set
+
+    // Opens the menu of a gap, or the one under the last block, where the pointer is in the list
+    fun openGapMenu(menuKey: String, depth: Int, downUptimeMillis: Long, at: Offset) {
+        hasGapMenu = true
+        menus?.requestOpen(menuKey, depth, downUptimeMillis, at)
+    }
+
     // Whether the keys go to the pane now, where Esc cancels a drag
     var hasFocus = false
 
@@ -1072,7 +1083,7 @@ private fun Density.openGapMenu(blocks: PaneBlocks, key: String, frame: LayoutCo
     val placed = frame?.takeIf { it.isAttached } ?: return
     val list = blocks.listCoordinates?.takeIf { it.isAttached } ?: return
     val inFrame = Offset(down.position.x - Gutter.toPx(), down.position.y + placed.size.height)
-    blocks.menus?.requestOpen(paneGapMenuKey(key), depth, down.uptimeMillis, list.localPositionOf(placed, inFrame))
+    blocks.openGapMenu(paneGapMenuKey(key), depth, down.uptimeMillis, list.localPositionOf(placed, inFrame))
 }
 
 // How a finger's press in a gap ended before its long press: lifted, or null when a scroll took it

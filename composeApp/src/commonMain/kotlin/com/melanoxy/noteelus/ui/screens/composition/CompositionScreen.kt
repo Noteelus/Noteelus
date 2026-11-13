@@ -1,8 +1,6 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.MeasurePolicy
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -300,8 +298,9 @@ fun CompositionScreen(
             LocalPaneFieldDialogs provides fieldDialogs,
         ) {
 
-            // The list, and the menu of its gaps in its coordinates
-            Layout(modifier = Modifier.fillMaxSize(), measurePolicy = OneOverTheOther, content = {
+            // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
+            // Only once a gap's menu was asked for, and not in a note of a newer Notee
+            if (canMoveBlocks && paneBlocks.hasGapMenu) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
             LazyColumn(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
@@ -327,7 +326,7 @@ fun CompositionScreen(
                                 val event = awaitPointerEvent()
                                 val down = event.changes.firstOrNull() ?: continue
                                 if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed && paneBlocks.canInsert && isBelowTheLastBlock(scrollState, down.position.y, topPadding)) {
-                                    itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
+                                    paneBlocks.openGapMenu(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
                                 }
                             }
                         }
@@ -342,7 +341,7 @@ fun CompositionScreen(
                         val up = if (!(paneBlocks.isTouch && paneBlocks.canInsert && isBelowTheLastBlock())) waitForUpOrCancellation() else {
                             val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
                             if (lifted == null) {
-                                itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
+                                paneBlocks.openGapMenu(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
                                 takeTheLift(down)
                                 return@awaitEachGesture
                             }
@@ -377,8 +376,6 @@ fun CompositionScreen(
                 }
             }
             // Nothing is written into a note of a newer Notee
-            if (canMoveBlocks) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
-            })
 
         }
 
@@ -388,13 +385,6 @@ fun CompositionScreen(
 
 }
 
-
-// Its children one over the other, each as large as it, at its top left: the pane's list and the
-// menu of its gaps. A Box would compose its own way of measuring each time the pane is drawn again
-private val OneOverTheOther = MeasurePolicy { measurables, constraints ->
-    val placeables = measurables.map { it.measure(constraints) }
-    layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
-}
 
 // Whether a point of the pane's list, at y, is under its last block, or the list is empty
 private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Float): Boolean {
