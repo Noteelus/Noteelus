@@ -54,7 +54,14 @@ fun noteePaneFormatEditOf(
     val range = (if (writesText) noteeCaretRangeOf(text, shown, valueOf) else noteeFormatRangeOf(text, shown, valueOf)) ?: return null
     val result = format(TextAndSelection(text, range))
     val formatted = result.text
-    if (formatted == text || !writesText && parseNoteeInline(formatted, valueOf).text != parseNoteeInline(text, valueOf).text) return null
+    if (formatted == text) return null
+    if (!writesText) {
+        val before = parseNoteeInline(text, valueOf)
+        val after = parseNoteeInline(formatted, valueOf)
+        // A mark that changes no style of what is shown would only leave marks in the note that
+        // nobody sees, as :red[:red[rouge]] for a colour asked from the space before a red word
+        if (after.text != before.text || shownStylesOf(after) == shownStylesOf(before)) return null
+    }
     val edit = lines.blockEditOf(block, noteeChangeOf(text, formatted)) ?: return null
     val newBlock = block.replaceRange(edit.start, edit.end, edit.text)
     val newNote = note.substring(0, start) + newBlock + note.substring(start + block.length)
@@ -69,6 +76,19 @@ fun noteePaneFormatEditOf(
     val (_, map) = parseNoteeInlineWithMap(formatted, valueOf)
     val caret = (0 until map.size).count { map.sourceEnd(it) <= result.selection.max }
     return NoteePaneFormatted(newBlock, formatted, caret)
+}
+
+// The styles each character of a text shows, whatever marks give them
+private fun shownStylesOf(inline: NoteeInline): List<Set<Any>> = inline.text.indices.map { index ->
+    inline.spans.filter { index >= it.start && index < it.end }.map { span ->
+        when (span) {
+            is NoteeSpan.Colored -> span.color
+            is NoteeSpan.Link -> "link " + span.url
+            is NoteeSpan.UnknownDirective -> "directive " + span.name
+            is NoteeSpan.Value -> "value " + span.isChip
+            else -> span::class
+        }
+    }.toSet()
 }
 
 // What a toolbar function wrote into a block of the pane: the block, its text, and the caret it gave

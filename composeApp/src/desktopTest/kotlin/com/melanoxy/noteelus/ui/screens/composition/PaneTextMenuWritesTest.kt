@@ -38,7 +38,7 @@ class PaneTextMenuWritesTest {
     private fun noteOf(nl: String) = listOf(
         "# Titre **gras** 😀 é fin",
         "",
-        "Un *mot* et \$prix 😀 café ~~barré~~ :red[rouge] `code` [lien](https://a.b) fin",
+        "Un *mot* et \$prix 😀 café ~~barré~~ :red[rouge] :hl[fluo] :u[trait] `code` [lien](https://a.b) fin",
         "",
         "> une *citation* é😀 ici",
         "> deuxième **ligne** là",
@@ -61,7 +61,7 @@ class PaneTextMenuWritesTest {
 
     private val shownTexts = listOf(
         "Titre gras 😀 é fin",
-        "Un mot et 30 😀 café barré rouge code lien fin",
+        "Un mot et 30 😀 café barré rouge fluo trait code lien fin",
         "une citation é😀 ici\ndeuxième ligne là",
         "une case à cocher 😀",
         "faite 30 ici",
