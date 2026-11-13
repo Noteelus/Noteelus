@@ -64,6 +64,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun driveDao() : DriveDao
     abstract fun containerDao() : ContainerDao
     abstract fun sealedDao() : SealedDao
+    abstract fun borderDao() : com.melanoxy.noteelus.data.local.dao.BorderDao
 
 
 }

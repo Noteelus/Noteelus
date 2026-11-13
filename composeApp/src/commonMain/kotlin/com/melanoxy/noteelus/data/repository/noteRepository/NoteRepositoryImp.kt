@@ -45,7 +45,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.ContainerBorder
+import com.melanoxy.noteelus.data.vault.sealedExportEntries
+import com.melanoxy.noteelus.data.services.fileNameFor
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.sealed_export_folder
+import noteelus.composeapp.generated.resources.sealed_export_readme
+import noteelus.composeapp.generated.resources.sealed_export_readme_name
+import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
@@ -201,14 +212,37 @@ class NoteRepositoryImp(
         explorerOrderDao.writeSortMode(SortMode.Manual)
     }
 
-    // Whether a note or a folder may go from one place to another: both plain, or both in one open
-    // encrypted container. Across the border nothing moves yet (lot K4)
+    // Whether a note or a folder may go from one place to another in the paste of before K4: both
+    // plain, or both in one open encrypted container. Across the border, the border carries it
     private suspend fun sameSideOf(from: String?, to: String?): Boolean = from == to && (from == null || vault?.isOpen(from) == true)
+
+    // The border of the encrypted containers (lot K4), none without a vault
+    internal val border = vault?.let { ContainerBorder(it) }
 
 
     // ---- COLLER ----
 
+    override suspend fun crossingOf(paste: RowsPaste): BorderCrossing = border?.crossingOf(paste) ?: BorderCrossing.None
+
+    // In the vault's turn then the session's order, never inside the session's order: a lock takes
+    // them in that order
+    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String): PasteOutcome {
+        val border = border ?: return PasteOutcome.Encrypted
+        if (paste.beside != null) freezeTheOrderOfEncryptedContainers()
+        return border.paste(paste, copySuffix, Clock.System.now())
+    }
+
+    override suspend fun isEncryptedPlace(place: NotePlace): Boolean = vault?.containerOf(place) != null
+
+    // One row that crosses the border goes through it, its questions asked by the explorer before
+    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String): PasteOutcome? {
+        val border = border ?: return null
+        if (border.crossingOf(paste) == BorderCrossing.None) return null
+        return pasteAcross(paste, copySuffix)
+    }
+
     override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfNote(noteId)?.uuid
@@ -226,6 +260,7 @@ class NoteRepositoryImp(
 
     // A folder moved keeps the open note open: the note still names the same folder
     override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfFolder(folderId)?.uuid
@@ -477,11 +512,29 @@ class NoteRepositoryImp(
     // ---- EXPORT ----
 
     // The notes are read once the open one is saved, so its last keys are in the zip. An encrypted
-    // container is left out, open or not: its text must never reach the backup folder in clear, and
-    // lot K4 puts it in sealed
+    // container goes in as it is stored, sealed, open or locked (lot K4): its text never reaches the
+    // backup folder in clear. Its folder is « <nom> (chiffré) », never the name of a plain one's
     override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
         noteEditorSession.flush()
         val tree = getNotesTreeFlow().first()
-        return zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
+        val plain = zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
+        val vault = vault ?: return plain
+        val taken = plain.map { it.path.substringBefore('/').lowercase() }.toMutableSet()
+        val encrypted = vault.encryptedContainers()
+        val folderNames = encrypted.associate { it.name to getString(Res.string.sealed_export_folder, it.name) }
+        val readmes = encrypted.associate { it.name to getString(Res.string.sealed_export_readme, it.name) }
+        val sealed = vault.sealedExportEntries(
+            folderName = { name ->
+                val base = fileNameFor(folderNames[name] ?: name, untitled, "zip")
+                var unique = base
+                var number = 2
+                while (!taken.add(unique.lowercase())) unique = "$base (${number++})"
+                unique
+            },
+            readmeName = getString(Res.string.sealed_export_readme_name),
+            readme = { name -> readmes[name].orEmpty() },
+            at = Clock.System.now(),
+        )
+        return plain + sealed
     }
 }

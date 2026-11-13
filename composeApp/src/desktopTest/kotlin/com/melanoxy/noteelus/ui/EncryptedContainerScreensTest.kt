@@ -320,7 +320,7 @@ class EncryptedContainerScreensTest {
         assertEquals(getPluralString(Res.plurals.move_out_text, 3, 3), all.dialogTextArgument)
         assertEquals("Coffre", all.dialogTitleArgument)
         val some = moveOutQuestion("Coffre", leaving = 2, moved = 5) {}
-        assertEquals(getString(Res.string.move_out_some, 2, 5, "Coffre"), some.dialogTextArgument)
+        assertEquals(getPluralString(Res.plurals.move_out_some, 2, 2, 5, "Coffre"), some.dialogTextArgument)
         assertEquals(Res.string.copy_out_text, copyOutQuestion("Coffre") {}.dialogTextResourceId)
     }
 

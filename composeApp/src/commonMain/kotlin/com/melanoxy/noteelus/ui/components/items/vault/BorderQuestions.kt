@@ -17,15 +17,15 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
 // The questions at the border (docs/design/encrypted-containers.md, §5), asked before notes leave an
-// encrypted container for a plain place. Lot K4 asks them: until then the border is closed (K2's
-// « Les notes n'entrent pas encore dans un conteneur chiffré et n'en sortent pas »), and a question
+// encrypted container for a plain place. Lot K4 asks them (SharedComponentViewModel.crossBorder);
+// before it the border was closed (K2's refusal), and a question
 // put before that refusal would ask for nothing
 
 // « Sortir de « Coffre » ? » with how many notes leave the encryption: all those moved, or some of
 // the rows selected (« 2 des 5 notes sortent de « Coffre » »)
 suspend fun moveOutQuestion(containerName: String, leaving: Int, moved: Int, onMove: suspend () -> Unit): NoteeDialogBoxStateItem {
     val text = if (leaving == moved) getPluralString(Res.plurals.move_out_text, leaving, leaving)
-    else getString(Res.string.move_out_some, leaving, moved, containerName)
+    else getPluralString(Res.plurals.move_out_some, leaving, leaving, moved, containerName)
     return NoteeDialogBoxStateItem(
         topCenterImageVector = ActionbarIconPack.LockOpen,
         dialogTitleResourceId = Res.string.move_out_title,
