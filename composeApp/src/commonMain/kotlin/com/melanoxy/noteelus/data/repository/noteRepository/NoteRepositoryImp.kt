@@ -126,7 +126,8 @@ class NoteRepositoryImp(
     // ---- CRUD ----
 
     // Sealed from its first write in an encrypted container, in the session's order, where the
-    // lock's wipe runs too: a seal can never meet a key being zeroed
+    // lock's wipe runs too: a seal can never meet a key being zeroed. -1, with nothing written, for
+    // a locked container
     override suspend fun createFolder(folder: FolderEntity): Long {
         val vault = vault
         val containerId = folder.containerId
@@ -254,7 +255,8 @@ class NoteRepositoryImp(
 
     override suspend fun duplicateNote(noteId: Long, copySuffix: String): Long? {
         return noteEditorSession.afterSavingTheOpenNote {
-            if (vault?.containerOfNote(noteId) != null) vault.duplicateNote(noteId, copySuffix, Clock.System.now())
+            // null for a note of a container locked meanwhile, as for one that is gone
+            if (vault?.containerOfNote(noteId) != null) try { vault.duplicateNote(noteId, copySuffix, Clock.System.now()) } catch (e: ContainerLockedException) { null }
             else explorerOrderDao.duplicateNote(noteId, copySuffix, Clock.System.now())
         }
     }

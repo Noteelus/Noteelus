@@ -8,6 +8,9 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
+import androidx.room3.useReaderConnection
+import androidx.room3.withReadTransaction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -229,4 +232,148 @@ class EncryptionTest {
     }
 
     private fun assertNotEquals(a: Any, b: Any) = kotlin.test.assertNotEquals(a, b)
+
+    // The encryption removed while one of its notes is open, a key typed just before and another
+    // just after: the editor keeps the note, and both keys are in its row, in clear now
+    @Test
+    fun theNoteOpenWhileTheEncryptionIsRemovedKeepsWhatIsTypedBeforeAndAfter() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Une", "texte")
+        app.encrypt(containerId)
+        app.session.openNote(noteId)
+        app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = it.text + " avant") }
+
+        assertEquals(VaultAnswer.Done, app.vault.removeEncryption(containerId, PASSWORD.toCharArray()))
+        assertEquals(noteId, app.session.editorStateFlow.value.noteId)
+        assertEquals("texte avant", app.row(noteId)?.content)
+        app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = it.text + " après") }
+        app.session.flush()
+        assertEquals("texte avant après", app.row(noteId)?.content)
+        assertNull(app.row(noteId)?.sealedHead)
+        assertEquals("Une", app.row(noteId)?.title)
+    }
+
+    // VACUUM really runs: the pages a note deleted for good had freed, which the sealed rows do not
+    // need, are gone from the file after the encryption
+    @Test
+    fun theEncryptionLeavesNoFreePageInTheDatabasesFile() = runBlocking<Unit> {
+        val containerId = app.container()
+        val big = app.note(NotePlace.Container(containerId), "Grosse", "x".repeat(1_000_000))
+        app.note(NotePlace.Container(containerId), "Petite", "texte")
+        app.repository.deleteNote(big)
+        app.repository.emptyTrash()
+        assertTrue(freePages() > 0, "the test would see a free page")
+
+        app.encrypt(containerId)
+        assertEquals(0, freePages())
+    }
+
+    private suspend fun freePages(): Long = app.database.useReaderConnection { connection ->
+        connection.usePrepared("PRAGMA freelist_count") { statement -> if (statement.step()) statement.getLong(0) else -1 }
+    }
+
+    // A draft has no row yet: the empty folder of an encrypted container, where the first save
+    // will seal the note. A picture pasted into it is sealed at once, never stored in clear first
+    @Test
+    fun aFileAddedToADraftOfAPlaceOfTheContainerIsSealedAtOnceToo() = runBlocking<Unit> {
+        val containerId = app.container()
+        val folderId = app.folder("Vide", containerId)
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        app.session.selectFolder(folderId)
+        assertNull(app.session.editorStateFlow.value.noteId)
+        val place = checkNotNull(app.session.editorStateFlow.value.place)
+
+        val stored = checkNotNull(app.vault.sealNewFile(null, "photo $marker.png", "image $marker".encodeToByteArray(), draftPlace = place))
+        assertEquals(emptyList(), app.filesHolding(marker))
+        assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, stored))))
+        // A draft of a plain place, or of none, is not the vault's: the editor stores its file as before
+        assertNull(app.vault.sealNewFile(null, "a.png", ByteArray(1), draftPlace = NotePlace.Container(app.container("Clair"))))
+        assertNull(app.vault.sealNewFile(null, "a.png", ByteArray(1)))
+    }
+
+    // A reader that keeps the journal's checkpoint busy, as a screen's query may: what runs
+    // meanwhile cannot clean the database's file
+    private suspend fun <T> whileAReaderKeepsTheJournalBusy(block: suspend () -> T): T {
+        val reading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val reader = app.scope.launch {
+            app.database.withReadTransaction {
+                usePrepared("SELECT COUNT(*) FROM note") { it.step() }
+                reading.complete(Unit)
+                release.await()
+            }
+        }
+        reading.await()
+        try {
+            return block()
+        } finally {
+            release.complete(Unit)
+            reader.join()
+        }
+    }
+
+    // An encryption cut between its transaction and its clean-up (the app killed, or the
+    // checkpoint kept busy until it gave up, as here) leaves the old pages, in clear, in the
+    // database's file. The next launch cleans them before anything else
+    @Test
+    fun whatAnEncryptionCouldNotCleanInTheDatabaseGoesAtTheNextLaunch() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre $marker", "Le texte $marker ".repeat(2_000))
+        app.checkpoint()
+        whileAReaderKeepsTheJournalBusy { app.encrypt(containerId) }
+        assertTrue(app.filesHolding(marker).isNotEmpty(), "the test would find the marker")
+
+        app.vault.cleanUpFiles()
+        assertEquals(emptyList(), app.filesHolding(marker))
+        assertEquals("Titre $marker", app.repository.getNoteById(noteId).first()?.title)
+    }
+
+    // The dialog that asked for the encryption closes while it cleans up: the rows are sealed
+    // already, so the rest is done all the same, the api answers kept in clear deleted and the
+    // files sealed, and the recovery key is still given
+    @Test
+    fun anEncryptionWhoseCallerIsCancelledOnceTheRowsAreSealedStillFinishes() = runBlocking<Unit> {
+        val containerId = app.container()
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        val stored = attachment("f.txt", "contenu $marker".encodeToByteArray())
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte\n![p]($stored)\n")
+        File(app.folder, apiAnswersFileName(noteId)).writeText("{\"x\":{\"at\":1,\"json\":\"$marker\"}}")
+        val answer = CompletableDeferred<Encryption>()
+
+        whileAReaderKeepsTheJournalBusy {
+            val caller = app.scope.launch { answer.complete(app.vault.encrypt(containerId, PASSWORD.toCharArray())) }
+            repeat(500) { if (!app.vault.isOpen(uuid)) kotlinx.coroutines.delay(10) }
+            assertTrue(app.vault.isOpen(uuid), "the rows were not sealed")
+            caller.cancel()
+            caller.join()
+        }
+        app.vault.filesDone(uuid)
+        assertFalse(File(app.folder, apiAnswersFileName(noteId)).exists(), "the api answers stayed in clear")
+        assertFalse(File(app.folder, stored).exists(), "the file stayed in clear")
+        assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, stored))))
+        assertIs<Encryption.Encrypted>(answer.await())
+    }
+
+    // A removal refused, here by a file that does not open, takes back the plain copies it made:
+    // the container is still encrypted, locked maybe, and nothing of it stays in clear beside it
+    @Test
+    fun aRemovalRefusedLeavesNoFileOfTheContainerInClear() = runBlocking<Unit> {
+        val containerId = app.container()
+        val whole = attachment("a.txt", "entier $marker".encodeToByteArray())
+        val damaged = attachment("b.txt", "abîmé $marker".encodeToByteArray())
+        app.note(NotePlace.Container(containerId), "Une", "![a]($whole)\n![b]($damaged)\n")
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        app.vault.filesDone(uuid)
+        val sealedFile = File(checkNotNull(app.files.sealedFile(uuid, damaged)).toString())
+        sealedFile.writeBytes(sealedFile.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        app.vault.lock(containerId)
+        assertEquals(emptyList(), app.filesHolding(marker))
+
+        assertEquals(VaultAnswer.RowsDamaged, app.vault.removeEncryption(containerId, PASSWORD.toCharArray()))
+        assertEquals(emptyList(), app.filesHolding(marker))
+        assertTrue(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted)
+        assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, whole))))
+    }
 }

@@ -670,6 +670,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
                 val bufferId = editorStateFlow.value.bufferId
                 val noteId = editorStateFlow.value.noteId
+                val place = editorStateFlow.value.place
 
                 viewModelScope.launch {
 
@@ -679,7 +680,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     files.forEach {
 
                         try {
-                            attachments.add(storeAttachment(noteId, it.name, it.extension, it.readBytes()))
+                            attachments.add(storeAttachment(noteId, place, it.name, it.extension, it.readBytes()))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
@@ -720,9 +721,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // Copies a file into the app's attachments and registers it, as Média does: what the note's
     // line is written with. For a note of an encrypted container it is sealed at once, never plain
     // first, and its name, extension and legend are not registered in clear
-    private suspend fun storeAttachment(noteId: Long?, name: String, extension: String, bytes: ByteArray): StoredAttachment {
+    // A draft has no row yet: its place tells whether its first save will seal it
+    private suspend fun storeAttachment(noteId: Long?, place: NotePlace?, name: String, extension: String, bytes: ByteArray): StoredAttachment {
         val vault = getKoin().getOrNull<ContainerVault>()
-        val sealedName = noteId?.let { vault?.sealNewFile(it, name, bytes) }
+        val sealedName = vault?.sealNewFile(noteId, name, bytes, draftPlace = place)
         if (sealedName != null) return StoredAttachment(storedName = sealedName, originalName = name)
 
         // 1. Save file in private app space
@@ -788,6 +790,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
     private fun joinTogether(files: List<FileToJoin>, place: FileDropPlace?, pane: NoteePaneFocus?) {
         val bufferId = editorStateFlow.value.bufferId
         val noteId = editorStateFlow.value.noteId
+        val draftPlace = editorStateFlow.value.place
         viewModelScope.launch {
             val read = files.map { file ->
                 try {
@@ -807,7 +810,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
             // its file is then refused, as a drop that failed, and nothing is written
             val attachments = try {
-                read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, file.name, file.extension, bytes) }
+                read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, draftPlace, file.name, file.extension, bytes) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

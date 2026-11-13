@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
@@ -327,5 +328,29 @@ class ContainerVaultTest {
             branch.folders.single { it.folder.id == otherFolder }.notes.map { it.title }.toSet(),
         )
         assertEquals("texte clair", app.row(plainNote)?.content)
+    }
+
+    // A locked container's row shows in the explorer, with its menu: « Nouveau dossier » and
+    // « Nouvelle note » on it, a rename confirmed as the lock came, write nothing and throw nothing
+    @Test
+    fun aNewFolderANewNoteARenameAndADuplicateAreRefusedWithNothingWrittenWhileLocked() = runBlocking<Unit> {
+        val containerId = app.container()
+        val folderId = app.folder("Dossier", containerId)
+        val noteId = app.note(NotePlace.Folder(folderId), "Titre", "texte")
+        app.encrypt(containerId)
+        app.vault.lock(containerId)
+        val sealed = app.database.sealedDao()
+        val before = sealed.foldersOfContainer(containerId).map { it.sealedHead?.toList() } to sealed.notesOfContainer(containerId).map { it.sealedHead?.toList() }
+
+        assertEquals(-1L, app.repository.createFolder(FolderEntity(name = "Nouveau", containerId = containerId)))
+        assertEquals(-1L, app.repository.createNewNote(NotePlace.Container(containerId)))
+        app.repository.renameNote(noteId, "Autre")
+        app.repository.renameFolder(folderId, "Autre")
+        assertNull(app.repository.duplicateNote(noteId, "(copie)"))
+
+        assertEquals(before, sealed.foldersOfContainer(containerId).map { it.sealedHead?.toList() } to sealed.notesOfContainer(containerId).map { it.sealedHead?.toList() })
+        app.unlock(containerId)
+        assertEquals("Titre", app.repository.getNoteById(noteId).first()?.title)
+        assertEquals("Dossier", app.repository.getFolderById(folderId).first()?.name)
     }
 }
