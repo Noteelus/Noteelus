@@ -244,6 +244,9 @@
     <string name="composition_picture_add_beside">Ajouter une image à côté</string>
     <string name="composition_picture_take_out">Sortir de la galerie</string>
     <string name="composition_menu_frame">Cadrer</string>
+    <string name="composition_picture_ratio_original">Proportions d'origine</string>
+    <string name="composition_picture_ratio_mosaic">Recadrer en mosaïque</string>
+    <string name="composition_picture_ratio_frame">Cadre 16:9</string>
     <string name="composition_frame_zoom">Zoom</string>
     <string name="composition_frame_tile">Image cadrée dans sa case</string>
     <string name="composition_attachment_caption_title">Modifier la légende</string>
@@ -656,6 +659,7 @@
     <string name="editor_suggestion_callout">encadré</string>
     <string name="editor_suggestion_key_width">largeur, %</string>
     <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_ratio">original : proportions du fichier</string>
     <string name="editor_suggestion_key_crop">gauche, haut, largeur, hauteur en %</string>
     <string name="editor_suggestion_key_rotation">90, 180, 270</string>
     <string name="editor_suggestion_key_options">les choix</string>

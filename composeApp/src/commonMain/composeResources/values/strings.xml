@@ -251,6 +251,9 @@
     <string name="composition_picture_add_beside">Add a picture beside</string>
     <string name="composition_picture_take_out">Take out of the gallery</string>
     <string name="composition_menu_frame">Frame</string>
+    <string name="composition_picture_ratio_original">Original proportions</string>
+    <string name="composition_picture_ratio_mosaic">Crop to a mosaic</string>
+    <string name="composition_picture_ratio_frame">16:9 frame</string>
     <string name="composition_frame_zoom">Zoom</string>
     <string name="composition_frame_tile">Picture framed in its tile</string>
     <string name="composition_attachment_caption_title">Edit caption</string>
@@ -664,6 +667,7 @@
     <string name="editor_suggestion_callout">callout</string>
     <string name="editor_suggestion_key_width">width, %</string>
     <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_ratio">original: the file's proportions</string>
     <string name="editor_suggestion_key_crop">left, top, width, height in %</string>
     <string name="editor_suggestion_key_rotation">90, 180, 270</string>
     <string name="editor_suggestion_key_options">the choices</string>

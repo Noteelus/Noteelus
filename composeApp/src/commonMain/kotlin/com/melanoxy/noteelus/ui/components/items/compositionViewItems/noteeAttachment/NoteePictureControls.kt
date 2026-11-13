@@ -59,6 +59,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_RATIO
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_RATIO_ORIGINAL
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import noteelus.composeapp.generated.resources.composition_picture_ratio_original
+import noteelus.composeapp.generated.resources.composition_picture_ratio_mosaic
+import noteelus.composeapp.generated.resources.composition_picture_ratio_frame
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.notee.NoteePictureAlign
 import com.melanoxy.noteelus.notee.NoteePictureCrop
@@ -774,7 +780,25 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         icon = ActionbarIconPack.Focus2,
         onClick = { controls.startFrame(index) },
     ).takeIf { !isVideo && uiState.files.size > 1 && index >= 0 }
-    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, reset)
+    // « Proportions d'origine »: a gallery's pictures, or a picture alone in its 16:9 tile, at their
+    // file's own proportions, nothing cut, written on the first picture as w and align are; then back
+    // to the mosaic, or to the 16:9 tile when the key was all its {…} held
+    val isGallery = uiState.files.size > 1
+    val ratio = when {
+        isVideo || index < 0 -> null
+        !sized.look.isOriginalRatio && (isGallery || sized.look.isPlain) -> NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_picture_ratio_original),
+            icon = ToolbarIconPack.Polaroid,
+            onClick = { onKey(sized, NOTEE_PICTURE_RATIO, NOTEE_PICTURE_RATIO_ORIGINAL) },
+        )
+        sized.look.isOriginalRatio && (isGallery || sized.look.copy(isOriginalRatio = false).isPlain) -> NoteeMenuEntry.Action(
+            label = stringResource(if (isGallery) Res.string.composition_picture_ratio_mosaic else Res.string.composition_picture_ratio_frame),
+            icon = ActionbarIconPack.Crop,
+            onClick = { onKey(sized, NOTEE_PICTURE_RATIO, null) },
+        )
+        else -> null
+    }
+    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))

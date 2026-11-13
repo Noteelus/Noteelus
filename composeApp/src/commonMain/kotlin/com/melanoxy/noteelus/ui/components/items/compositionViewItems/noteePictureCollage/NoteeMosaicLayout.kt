@@ -148,3 +148,60 @@ private fun leadOnTheLeft(r: List<Float>, width: Float, gap: Float): NoteeMosaic
         height = height,
     )
 }
+
+// ---- AT THEIR ORIGINAL PROPORTIONS (ratio=original) ----
+
+// The most pictures side by side in a row at their proportions, on a wide pane and on a phone
+private const val MOST_IN_A_ROW = 3
+private const val MOST_IN_A_ROW_NARROW = 2
+
+// The height a row aims at, as a share of the gallery's width
+private const val AIMED_ROW_HEIGHT = 0.38f
+private const val AIMED_ROW_HEIGHT_NARROW = 0.55f
+
+// A gallery whose pictures keep their proportions, nothing cut: rows as wide as the gallery, in each
+// row the pictures as high as each other, each as wide as its proportions want. The note's order is
+// kept; how many go in each row is chosen so that the rows' heights come nearest the aimed one. A
+// panorama gets a low row, portraits a high one: no row is ever cut to a height
+internal fun noteeNaturalRowsOf(ratios: List<Float>, width: Float, gap: Float, narrow: Boolean): NoteeMosaic {
+    if (ratios.isEmpty() || width <= 0f) return NoteeMosaic(emptyList(), 0f)
+    val r = ratios.map { if (it.isFinite() && it > 0f) it else 1f }
+    val most = if (narrow) MOST_IN_A_ROW_NARROW else MOST_IN_A_ROW
+    val aimed = width * if (narrow) AIMED_ROW_HEIGHT_NARROW else AIMED_ROW_HEIGHT
+    fun heightOf(from: Int, to: Int) = (width - gap * (to - from - 1)) / r.subList(from, to).sum()
+    // The fewest squared misses from the aimed height for the first i pictures, and the size of the
+    // last row that gives it
+    val best = FloatArray(r.size + 1) { Float.MAX_VALUE }
+    val lastRow = IntArray(r.size + 1)
+    best[0] = 0f
+    for (i in 1..r.size) for (count in 1..minOf(most, i)) {
+        val miss = (heightOf(i - count, i) - aimed) / width
+        val cost = best[i - count] + miss * miss
+        if (cost < best[i]) {
+            best[i] = cost
+            lastRow[i] = count
+        }
+    }
+    val rows = ArrayList<Int>()
+    var end = r.size
+    while (end > 0) {
+        rows.add(0, lastRow[end])
+        end -= lastRow[end]
+    }
+    val tiles = ArrayList<Rect>(r.size)
+    var top = 0f
+    var first = 0
+    rows.forEach { count ->
+        val height = heightOf(first, first + count)
+        var left = 0f
+        for (index in first until first + count) {
+            // The last one ends at the gallery's edge, whatever the sums lost
+            val right = if (index == first + count - 1) width else left + r[index] * height
+            tiles += Rect(left, top, right, top + height)
+            left = right + gap
+        }
+        top += height + gap
+        first += count
+    }
+    return NoteeMosaic(tiles, top - gap)
+}
