@@ -40,6 +40,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -129,6 +131,8 @@ internal fun NoteeVideoPlayer(
     uiState: NoteeAttachmentUiState,
     // What a click on its picture does, beside the round mark and the controls: open it large
     onOpenLarge: (() -> Unit)? = null,
+    // Hears where its picture is, its bar left out: the pill of its sizes goes by the grip at its corner
+    onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
     // Drawn over its picture: the pane's controls of the video
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -166,7 +170,8 @@ internal fun NoteeVideoPlayer(
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar)
-                    .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } }),
+                    .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } })
+                    .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
                 contentAlignment = Alignment.Center
             ) {
                 val video = own?.video?.takeIf { !isShownLarge }

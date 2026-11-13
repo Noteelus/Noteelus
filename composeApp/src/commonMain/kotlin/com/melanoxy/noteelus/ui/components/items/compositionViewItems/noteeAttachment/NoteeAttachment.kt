@@ -130,7 +130,7 @@ fun NoteeAttachment(
                 Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
                     NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
                         NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                            NoteeVideoPlayer(file = file, uiState = uiState, onOpenLarge = opens?.let { open -> { open(index) } }) {
+                            NoteeVideoPlayer(file = file, uiState = uiState, onOpenLarge = opens?.let { open -> { open(index) } }, onPicturePlaced = shown?.let { c -> { coordinates -> c.videoPicture = coordinates } }) {
                                 NoteePictureMenuButton(shown, file, index)
                                 NoteePictureGripControl(shown, minWidth = minWidth)
                             }
