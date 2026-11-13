@@ -389,6 +389,7 @@ Found while writing the demo notes (11 November):
 - On the desktop, when a picture's size pill has no room beside the pictures and goes inside them, its 4 dp mouse margin still covers the pictures.
 - On a phone the size pill covers the lower middle of a two-tile mosaic and the first tap of a double tap is what shows it: the second tap probably lands on Petit, Moyen or Grand and resizes instead of framing. Worked out from the layout, not run.
 - A letter then plain ← in the same frame loses the letter, and repeated plain arrows in one frame collapse to one: Compose's own text field, seen while reviewing the editor's tables.
+- `LayoutModesTest.thePaneAloneComposesNothingOfTheEditorAndStillSavesWhatIsTypedInIt` failed once in the full suite of 13 November (it counted one composition of the editor) and passes alone three times of three: its composition tracer is global, so a scene another test class left alive in the same JVM is probably what it counted. Make it count its own scene only.
 - `tools/self-test.sh` and `tools/perf-run.sh` call Gradle without `--max-workers`.
 
 ## How the work is organised
