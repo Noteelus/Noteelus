@@ -203,6 +203,50 @@ class FilesOnPicturesTest {
 
     // Three pictures dropped between two paragraphs: one gallery, drawn as a mosaic of three in
     // which each of them shows
+    // Inside an open section the files land between its own blocks, its landing line at the
+    // section's indent, and under its last block they stay inside it
+    @Test
+    fun filesDroppedInsideASectionLandBetweenItsBlocks() = runBlocking {
+        val note = "Avant\n\n:::details[Section]{open}\nUn\n\nDeux\n:::\n\nAprès"
+        openNote(note)
+        app.waitUntil("the section shows its blocks") { scene.renderFrame(); scene.texts.any { it.first == "Deux" } }
+        settled()
+        val un = boundsOfText("Un")
+        val deux = boundsOfText("Deux")
+        // In the gap between « Un » and « Deux »
+        dragFilesTo(Offset(un.center.x, (un.bottom + deux.top) / 2))
+        val drag = requireNotNull(blocks?.drag)
+        assertTrue(drag.groupId.isNotEmpty(), "the files are over the section's own list")
+        assertEquals(1, drag.landing, "between its two blocks")
+        // The landing line starts at the section's indent, not at the pane's left
+        val line = ImageIO.read(ByteArrayInputStream(scene.png()))
+        val y = ((un.bottom + deux.top) / 2).toInt()
+        val accent = (un.left.toInt() - 40..un.right.toInt()).firstOrNull { x ->
+            // The theme's accent, an orange
+            (y - 3..y + 3).any { yy -> val c = java.awt.Color(line.getRGB(x, yy)); c.red > 200 && c.green < 180 && c.blue < 160 }
+        }
+        assertTrue(accent != null && accent >= un.left - 4f, "the line starts at the section's text at ${un.left}, at $accent")
+        val landing = dropFiles()
+        app.ui { app.editorViewModel.dropFiles(listOf(file("r.png")), app.compositionViewModel.fileDropPlace(landing.beforeKey, landing.afterKey)) }
+        app.waitUntil("r is stored") { app.joinedFiles().size == 1 }
+        val r = stored("r.png")
+        app.waitForEditorText("Avant\n\n:::details[Section]{open}\nUn\n\n![r]($r)\n\nDeux\n:::\n\nAprès")
+        undo(note)
+        settled()
+
+        // Over the lower half of its last block: under it, still in the section
+        val last = boundsOfText("Deux")
+        dragFilesTo(Offset(last.center.x, last.bottom - 2f))
+        val under = dropFiles()
+        assertEquals(null, under.beforeKey)
+        app.ui { app.editorViewModel.dropFiles(listOf(file("s.png")), app.compositionViewModel.fileDropPlace(under.beforeKey, under.afterKey)) }
+        app.waitUntil("s is stored") { app.joinedFiles().size == 2 }
+        val s = stored("s.png")
+        app.waitUntil("s is in the section, the note is ${app.editorText}") {
+            app.editorText.startsWith("Avant\n\n:::details[Section]{open}\nUn\n\nDeux\n\n![s]($s)\n") && app.editorText.endsWith(":::\n\nAprès")
+        }
+    }
+
     @Test
     fun threePicturesDroppedBetweenTwoParagraphsDrawAsAMosaicOfThree() = runBlocking {
         openNote("Avant\n\nAprès")

@@ -11,7 +11,10 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -165,7 +168,11 @@ internal object NoteeMenuLook {
     val MinWidth = 180.dp
     val Border = 0.5.dp // Réglages' hairline
     val Shadow = 8.dp
-    val WindowMargin = 24.dp // a long menu scrolls rather than touch the window's top and bottom
+    // A long menu scrolls rather than touch the window's top and bottom. Material keeps a menu 48 dp
+    // from both edges when it can, and a menu taller than that fell back to the window's very top,
+    // under a phone's status bar: it is cut short of that, with a little to spare
+    val WindowMargin = 50.dp
+    val TouchTarget = 44.dp // the least a finger's target is, in each direction
     val HoverDelayMillis = 180L // the pointer passing over a sub-menu's entry on its way opens nothing
 }
 
@@ -387,7 +394,8 @@ private fun NoteeMenuPopup(
 }
 
 // A Swatches entry with its label is laid out as an entry is: the same height, icon and label, the
-// dots at the right. Without, the dots start where the words of the entries do
+// dots at the right. Without, the dots start where the words of the entries do. With a finger the
+// dots are too many to be 44 dp each on one line: they wrap, under the label if there is one
 @Composable
 private fun NoteeMenuSwatches(
     entry: NoteeMenuEntry.Swatches,
@@ -400,6 +408,21 @@ private fun NoteeMenuSwatches(
     val isHovered by interactionSource.collectIsHoveredAsState()
     LaunchedEffect(isHovered) { onHover(isHovered) }
     val label = entry.label
+    if (sizes.entryHeight >= NoteeMenuLook.TouchTarget) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = NoteeMenuLook.Inset)) {
+            if (label != null) Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().height(sizes.entryHeight).padding(horizontal = NoteeMenuLook.EntryPadding),
+            ) {
+                MenuIconSlot(entry.icon, Notee.colors.textMuted, reservesIcon)
+                Text(text = label, style = menuText(sizes.labelSize, Notee.colors.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.padding(start = if (label == null && reservesIcon) sizes.iconSize + NoteeMenuLook.IconGap else 0.dp)) {
+                NoteeMenuSwatchDots(entry, onSelect)
+            }
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -427,13 +450,14 @@ private fun NoteeMenuSwatches(
 }
 
 // The dots of a Swatches entry. A dot the pointer is on, or that has the keyboard's focus, is
-// ringed faintly in its colour; the one in use fully
+// ringed faintly in its colour; the one in use fully. With a finger each dot's target is a square of
+// 44 dp around it, and the dots wrap
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val sizes = LocalNoteeMenuSizes.current
+    val isTouch = sizes.entryHeight >= NoteeMenuLook.TouchTarget
+    val dots: @Composable () -> Unit = {
         entry.swatches.forEachIndexed { index, (color, name) ->
             val interactionSource = remember { MutableInteractionSource() }
             val isHovered by interactionSource.collectIsHoveredAsState()
@@ -444,12 +468,19 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
                 isHovered || isFocused -> color.copy(alpha = 0.45f)
                 else -> Color.Transparent
             }
-            Box(
-                Modifier.size(LocalNoteeMenuSizes.current.dotSize)
-                    .border(1.5.dp, ring, CircleShape)
-                    .padding(3.5.dp)
-                    .clip(CircleShape)
-                    .background(color)
+            val dot = Modifier.size(sizes.dotSize)
+                .border(1.5.dp, ring, CircleShape)
+                .padding(3.5.dp)
+                .clip(CircleShape)
+                .background(color)
+            if (isTouch) Box(
+                Modifier.size(NoteeMenuLook.TouchTarget)
+                    .hoverable(interactionSource)
+                    .semantics { selected = isLit; contentDescription = name }
+                    .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) { Box(dot) } else Box(
+                dot
                     .pointerHoverIcon(PointerIcon.Hand)
                     .hoverable(interactionSource)
                     .semantics { selected = isLit; contentDescription = name }
@@ -457,6 +488,10 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
             )
         }
     }
+    if (isTouch) FlowRow { dots() } else Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { dots() }
 }
 
 // The icon at the left of an entry, or the room for one when another entry of the menu has one

@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -90,9 +91,12 @@ actual fun TwoPaneLayout(
         firstContent = firstContent,
         secondContent = secondContent,
         actionBar = actionBar,
-        splitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition),
+        splitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
     )
 }
+
+// Where the split goes when the pane shows: where the user left it
+private fun TwoPaneLayoutUiState.keptSplitPosition(): Float = splitPositionStateFlow?.value ?: splitPosition
 
 @OptIn(ExperimentalSplitPaneApi::class)
 @Composable
@@ -103,7 +107,7 @@ internal fun TwoPaneLayout(
     firstContent: @Composable () -> Unit,
     secondContent: @Composable () -> Unit,
     actionBar: @Composable (ActionBarUiState) -> Unit,
-    splitPaneState: SplitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.splitPosition),
+    splitPaneState: SplitPaneState = rememberSplitPaneState(initialPositionPercentage = twoPaneLayoutUiState.keptSplitPosition()),
 ) {
 
     val isOnMinimalist by twoPaneLayoutUiState.isOnMinimalistVersionStateFlow.collectAsStateWithLifecycle()
@@ -129,17 +133,26 @@ internal fun TwoPaneLayout(
         ), animationSpec = tween(durationMillis = 300), label = ""
     )
 
-    LaunchedEffect(hideSecondScreen) {
+    // Where the bar goes: the place the user left it at, which App may read after the first frame.
+    // The pane slides in from the right edge when it shows, as at launch; a new kept place moves the
+    // bar from where it is
+    val keptSplit by remember(twoPaneLayoutUiState) {
+        twoPaneLayoutUiState.splitPositionStateFlow ?: MutableStateFlow(twoPaneLayoutUiState.splitPosition)
+    }.collectAsState()
+    val wasHidden = remember { booleanArrayOf(true) }
+    LaunchedEffect(hideSecondScreen, keptSplit) {
 
         if (hideSecondScreen) {
             splitPaneState.positionPercentage = 1f
+            wasHidden[0] = true
 
         } else {
 
-            val animator = Animatable(1f)
+            val animator = Animatable(if (wasHidden[0]) 1f else splitPaneState.positionPercentage)
+            wasHidden[0] = false
 
             animator.animateTo(
-                targetValue = twoPaneLayoutUiState.splitPosition,
+                targetValue = keptSplit,
                 animationSpec = tween(300)
             ) {
                 splitPaneState.positionPercentage = this.value
@@ -242,11 +255,14 @@ internal fun TwoPaneLayout(
                                                     startPointerX = barCentreX + grabOffset
                                                     total = 0f
                                                 },
+                                                // The bar's new place is kept for the next launch
                                                 onDragEnd = {
                                                     isDragging = false
+                                                    twoPaneLayoutUiState.onSplitPositionChange(splitPaneState.positionPercentage)
                                                 },
                                                 onDragCancel = {
                                                     isDragging = false
+                                                    twoPaneLayoutUiState.onSplitPositionChange(splitPaneState.positionPercentage)
                                                 },
                                                 onDrag = { change, dragAmount ->
                                                     change.consume()

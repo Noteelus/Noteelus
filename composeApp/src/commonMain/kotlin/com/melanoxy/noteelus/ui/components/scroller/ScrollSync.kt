@@ -26,7 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.TextLayoutResult
+import com.melanoxy.noteelus.ui.components.items.EditorLayout
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -90,7 +90,8 @@ class ScrollSync {
     // The editor, as it last composed. Kept once it leaves the screen, so that the view coming in
     // on a phone opens where the editor was
     internal var editorScroll by mutableStateOf<ScrollState?>(null)
-    internal var editorLayout by mutableStateOf<TextLayoutResult?>(null)
+    // The text the editor shows, its tables lined up: offsets of the note go through it
+    internal var editorLayout by mutableStateOf<EditorLayout?>(null)
     internal var editorBufferId by mutableStateOf(-1L)
     internal var editorText = ""
     internal var editorTextVersion by mutableIntStateOf(0)
@@ -123,7 +124,14 @@ class ScrollSync {
         handKind = kind
     }
 
-    internal fun onEditorLayout(result: TextLayoutResult) {
+    // The split taken away for the pane alone: when it comes back, the editor and the pane are each
+    // where the user left them, and neither opens where the other is
+    fun forgetTheHand() {
+        hand = null
+        handKind = null
+    }
+
+    internal fun onEditorLayout(result: EditorLayout) {
         editorLayout = result
         editorLayoutVersion++
     }
@@ -255,8 +263,8 @@ private fun ScrollSync.isEditorReady(): Boolean {
 
 // The editor's layout, once it is that of the text the editor holds: a letter is in the text a
 // moment before it is laid out
-private fun ScrollSync.currentLayout(): TextLayoutResult? =
-    editorLayout?.takeIf { it.layoutInput.text.length == editorText.length }
+private fun ScrollSync.currentLayout(): EditorLayout? =
+    editorLayout?.takeIf { it.noteLength == editorText.length }
 
 private fun ScrollSync.isPaneReady(): Boolean {
     val info = paneList?.layoutInfo ?: return false
@@ -351,7 +359,7 @@ private fun ScrollSync.editorAnchorNow(): ScrollAnchor? {
     val sources = currentSources()
     if (sources == null) {
         // No build of this text: the line at the top stands for its block
-        val start = layout.getLineStart(layout.getLineForVerticalPosition(scroll.value.toFloat()))
+        val start = layout.lineStart(layout.layout.getLineForVerticalPosition(scroll.value.toFloat()))
         return ScrollAnchor(editorBufferId, editorText, start, start, 0f)
     }
     val point = editorPoint(layout, scroll.value.toFloat(), sources)
@@ -413,9 +421,9 @@ private suspend fun ScrollSync.caretIntoPane() {
 }
 
 // The block at the top of the editor, and how far the editor is through it
-internal fun editorPoint(layout: TextLayoutResult, y: Float, sources: PaneSources): SyncPoint {
-    val line = layout.getLineForVerticalPosition(y)
-    val offset = layout.getLineStart(line)
+internal fun editorPoint(layout: EditorLayout, y: Float, sources: PaneSources): SyncPoint {
+    val line = layout.layout.getLineForVerticalPosition(y)
+    val offset = layout.lineStart(line)
     val block = sources.blockAt(offset)!!
     val top = layout.topOf(block.start)
     val bottom = layout.bottomOf(block.end - 1, block.start)
@@ -442,11 +450,11 @@ internal fun SyncPoint.itemAndShare(): Pair<Int, Float> {
     return block.first + part to (at - part).coerceIn(0f, 1f)
 }
 
-private fun TextLayoutResult.topOf(offset: Int): Float =
-    getLineTop(getLineForOffset(offset.coerceIn(0, layoutInput.text.length)))
+private fun EditorLayout.topOf(offset: Int): Float =
+    layout.getLineTop(lineForOffset(offset.coerceIn(0, noteLength)))
 
-private fun TextLayoutResult.bottomOf(offset: Int, atLeast: Int): Float =
-    getLineBottom(getLineForOffset(max(offset, atLeast).coerceIn(0, layoutInput.text.length)))
+private fun EditorLayout.bottomOf(offset: Int, atLeast: Int): Float =
+    layout.getLineBottom(lineForOffset(max(offset, atLeast).coerceIn(0, noteLength)))
 
 // A step a frame follows the leader as it goes; a jump of half the view or more is a short animation
 private suspend fun LazyListState.followTo(index: Int, share: Float, animate: Boolean) {

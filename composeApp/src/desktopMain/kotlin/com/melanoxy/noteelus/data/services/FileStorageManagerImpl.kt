@@ -30,8 +30,8 @@ class FileStorageManagerImpl : FileStorageManager {
     override suspend fun saveFileNamed(fileName: String, data: ByteArray): String =
         saveWhole(fileDir, fileName) { it.write(data) }
 
-    override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel): String =
-        saveWhole(fileDir, fileName) { data.copyWholeTo(it) }
+    override suspend fun saveFileNamed(fileName: String, data: ByteReadChannel, size: Long?): String =
+        saveWhole(fileDir, fileName, size) { data.copyWholeTo(it) }
 
     override suspend fun readFile(filePath: String): ByteArray? = withContext(Dispatchers.IO) {
         try {
@@ -44,10 +44,29 @@ class FileStorageManagerImpl : FileStorageManager {
         }
     }
 
+    override suspend fun fileSize(filePath: String): Long? = withContext(Dispatchers.IO) {
+        val file = File(filePath)
+        if (file.isFile && isFileInAppDirectory(file)) file.length() else null
+    }
+
+    override suspend fun readPiece(filePath: String, offset: Long, length: Int): ByteArray? = withContext(Dispatchers.IO) {
+        val file = File(filePath)
+        if (!file.isFile || !isFileInAppDirectory(file)) return@withContext null
+        java.io.RandomAccessFile(file, "r").use { opened ->
+            val start = minOf(offset, opened.length())
+            val piece = ByteArray(minOf(length.toLong(), opened.length() - start).toInt())
+            opened.seek(start)
+            opened.readFully(piece)
+            piece
+        }
+    }
+
     override suspend fun deleteFile(filePath: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val file = File(filePath)
             if (isFileInAppDirectory(file)) {
+                // A video's player lets its file go first: Windows deletes no file that is held
+                letGoOfVideos(file.path)
                 file.delete()
             } else false
         } catch (e: Exception) {
@@ -77,25 +96,40 @@ class FileStorageManagerImpl : FileStorageManager {
 
 // Written aside, then put in place whole: a file cut by a crash, a full disk or a network that goes
 // in the middle must not look there, as sync would then never bring it again. Nothing is left aside
-private suspend fun saveWhole(folder: File, fileName: String, write: suspend (java.io.OutputStream) -> Unit): String {
+private suspend fun saveWhole(folder: File, fileName: String, size: Long? = null, write: suspend (java.io.OutputStream) -> Unit): String {
     requirePlainFileName(fileName)
     return withContext(Dispatchers.IO) {
         val file = File(folder, fileName)
         val part = File(folder, "$fileName.part")
         try {
             part.outputStream().use { write(it) }
-            java.nio.file.Files.move(
-                part.toPath(), file.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-            )
+            if (size != null && part.length() != size) throw WrongSizeException(size, part.length())
+            moveIntoPlace(part.toPath(), file.toPath())
             file.absolutePath
         } catch (cancelled: CancellationException) {
             part.delete()
             throw cancelled
+        } catch (wrongSize: WrongSizeException) {
+            part.delete()
+            throw wrongSize
         } catch (e: Exception) {
             part.delete()
             throw Exception("Failed to save file: ${e.message}")
         }
+    }
+}
+
+// Atomic where the system can, as on the app's own disk; a plain replace where it cannot, as on
+// some network or FAT disks, which would otherwise never take a file
+internal fun moveIntoPlace(
+    from: java.nio.file.Path,
+    to: java.nio.file.Path,
+    move: (java.nio.file.Path, java.nio.file.Path, Array<java.nio.file.CopyOption>) -> Unit = { a, b, options -> java.nio.file.Files.move(a, b, *options) },
+) {
+    try {
+        move(from, to, arrayOf(java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE))
+    } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+        move(from, to, arrayOf(java.nio.file.StandardCopyOption.REPLACE_EXISTING))
     }
 }
 

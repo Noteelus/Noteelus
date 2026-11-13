@@ -33,7 +33,9 @@ import coil3.size.Scale
 import com.melanoxy.noteelus.notee.NoteePictureAlign
 import com.melanoxy.noteelus.notee.NoteePictureCrop
 import com.melanoxy.noteelus.notee.NoteePictureLook
+import com.melanoxy.noteelus.ui.screens.composition.LocalDrawsPdf
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import com.melanoxy.noteelus.ui.screens.composition.drawableInPdf
 import com.melanoxy.noteelus.ui.theme.Notee
 import kotlinx.coroutines.flow.update
 import kotlin.math.ceil
@@ -76,12 +78,14 @@ fun NoteePicture(
         val shownHeight = if (fill && constraints.hasBoundedHeight) constraints.maxHeight else null
         val decoded = noteePictureDecodeSize(shownWidth, shownHeight, look.crop, look.rotation)
         val context = LocalPlatformContext.current
+        val forPdf = LocalDrawsPdf.current
         val request = remember(path, decoded, fill) {
             ImageRequest.Builder(context)
                 .data(path)
                 .size(coil3.size.Size(decoded.first?.let(::Dimension) ?: Dimension.Undefined, decoded.second?.let(::Dimension) ?: Dimension.Undefined))
                 .scale(if (fill) Scale.FILL else Scale.FIT)
                 .precision(Precision.INEXACT)
+                .apply { if (forPdf) drawableInPdf() }
                 .build()
         }
         val painter = rememberAsyncImagePainter(model = request)

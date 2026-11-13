@@ -12,6 +12,10 @@ data class CompositionUiState(
     val compositionItemListStateFlow: StateFlow<List<CompositionItem>>,
     val isFullScreenStateFlow: StateFlow<Boolean>,
     val onLeaveFullScreen: () -> Unit,
+    // The pane left the screen (a phone going back to the explorer): a sound or a video stops
+    val onPaneGone: () -> Unit = {},
+    // The files the pane shows now: the sound or video of a line that was deleted stops
+    val onPaneFiles: (paths: Set<String>) -> Unit = {},
     // The dialog of the keys of this device, while it is open
     val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
@@ -53,7 +57,7 @@ data class CompositionUiState(
     // Files dragged from the system: whether the open note takes them now, and the drop above the
     // item with this key, or under the last one for null
     val acceptsFiles: () -> Boolean = { false },
-    val onDropFiles: (files: List<PlatformFile>, beforeKey: String?) -> Unit = { _, _ -> },
+    val onDropFiles: (files: List<PlatformFile>, beforeKey: String?, afterKey: String?) -> Unit = { _, _, _ -> },
     // Files dropped on a picture or a gallery: its pictures join it at the rank at, the other files
     // go under it
     val onDropFilesOnPictures: (files: List<PlatformFile>, pictures: NoteeGalleryPlace, at: Int) -> Unit = { _, _, _ -> },

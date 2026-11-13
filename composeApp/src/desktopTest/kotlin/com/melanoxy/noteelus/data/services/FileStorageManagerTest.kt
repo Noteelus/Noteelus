@@ -92,6 +92,34 @@ class FileStorageManagerTest {
         assertEquals(listOf(name), filesUnderHome().map { it.name })
     }
 
+    // A file going up to Drive is read a piece at a time, never whole
+    @Test
+    fun aFileIsReadAPieceAtATime() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        val data = ByteArray(1000) { (it % 251).toByte() }
+        val path = fileStorageManager.saveFileNamed(name, data)
+        assertEquals(1000L, fileStorageManager.fileSize(path))
+        assertContentEquals(data.copyOfRange(0, 400), fileStorageManager.readPiece(path, 0, 400))
+        assertContentEquals(data.copyOfRange(800, 1000), fileStorageManager.readPiece(path, 800, 400))
+        assertEquals(null, fileStorageManager.fileSize("${fileStorageManager.getStoragePath()}/absent.mp4"))
+        assertEquals(null, fileStorageManager.readPiece("${home.path}/../outside.mp4", 0, 10))
+    }
+
+    // A stream shorter or longer than the size Drive gave is thrown away, and the file there stays
+    @Test
+    fun aStreamOfAnotherSizeIsThrownAway() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879a.mp4"
+        fileStorageManager.saveFileNamed(name, byteArrayOf(7))
+        for (size in listOf(999L, 1001L)) {
+            val failure = runCatching { fileStorageManager.saveFileNamed(name, io.ktor.utils.io.ByteReadChannel(ByteArray(1000)), size) }.exceptionOrNull()
+            assertTrue(failure is WrongSizeException, "$failure")
+        }
+        assertEquals(listOf(name), filesUnderHome().map { it.name })
+        assertContentEquals(byteArrayOf(7), fileStorageManager.readFile("${fileStorageManager.getStoragePath()}/$name"))
+        fileStorageManager.saveFileNamed(name, io.ktor.utils.io.ByteReadChannel(ByteArray(1000)), 1000L)
+        assertEquals(1000L, File(fileStorageManager.getStoragePath(), name).length())
+    }
+
     // A stream cut in the middle leaves the file as it was, and nothing written aside
     @Test
     fun aStreamCutInTheMiddleLeavesNothingHalfWritten() = runTest {
@@ -115,5 +143,25 @@ class FileStorageManagerTest {
         listOf("no extension", "a.b/c", "a.b c", "a.", "a.\u00e9t\u00e9", "a." + "x".repeat(17)).forEach { fileName ->
             assertFalse('.' in storageFileName(fileName), "For '$fileName'")
         }
+    }
+
+    // A disk that cannot move atomically, as some network or FAT ones: the file is still put in
+    // place, with a plain replace
+    @Test
+    fun withoutAnAtomicMoveTheFileIsStillPutInPlace() {
+        val folder = createTempDirectory().toFile()
+        val part = File(folder, "a.png.part").apply { writeBytes(byteArrayOf(4, 5)) }
+        val target = File(folder, "a.png").apply { writeBytes(byteArrayOf(1)) }
+        val tried = mutableListOf<List<java.nio.file.CopyOption>>()
+        moveIntoPlace(part.toPath(), target.toPath()) { from, to, options ->
+            tried += options.toList()
+            if (java.nio.file.StandardCopyOption.ATOMIC_MOVE in options) throw java.nio.file.AtomicMoveNotSupportedException(from.toString(), to.toString(), "no")
+            java.nio.file.Files.move(from, to, *options)
+        }
+        assertEquals(2, tried.size)
+        assertEquals(listOf<java.nio.file.CopyOption>(java.nio.file.StandardCopyOption.REPLACE_EXISTING), tried[1])
+        assertContentEquals(byteArrayOf(4, 5), target.readBytes())
+        assertFalse(part.exists())
+        folder.deleteRecursively()
     }
 }

@@ -33,5 +33,8 @@ data class ActionBarUiState(
     val noteToRevealStateFlow: StateFlow<List<String>?> = MutableStateFlow(null),
     val onNoteRevealed: () -> Unit = {},
     val onCloseSettings: () -> Unit = {},
+    // The desktop's panel of the explorer, open or not: kept from one launch to the next
+    val isExplorerOpenStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onExplorerOpenChange: (Boolean) -> Unit = {},
     val settingsContent: @Composable () -> Unit = { },
 )

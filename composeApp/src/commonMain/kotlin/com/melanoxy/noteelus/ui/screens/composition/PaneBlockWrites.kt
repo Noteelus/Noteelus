@@ -120,10 +120,14 @@ internal fun paneBlockOf(text: String, after: IntRange, write: (TextAndSelection
     val rest = text.substring(at)
     val written = write(TextAndSelection(before + rest, TextRange(before.length)))
     if (!written.text.startsWith(before) || !written.text.endsWith(rest) || written.text.length < before.length + rest.length) return null
-    val block = written.text.substring(before.length, written.text.length - rest.length)
+    // A function that keeps a gap around what it writes on an empty line, as files do, writes it
+    // here with no gap: the insert puts the blank lines between blocks
+    val raw = written.text.substring(before.length, written.text.length - rest.length)
+    val lead = raw.length - raw.trimStart('\n', '\r').length
+    val block = raw.trim('\n', '\r')
     val selection = TextRange(
-        (written.selection.start - before.length).coerceIn(0, block.length),
-        (written.selection.end - before.length).coerceIn(0, block.length),
+        (written.selection.start - before.length - lead).coerceIn(0, block.length),
+        (written.selection.end - before.length - lead).coerceIn(0, block.length),
     )
     return block to selection
 }

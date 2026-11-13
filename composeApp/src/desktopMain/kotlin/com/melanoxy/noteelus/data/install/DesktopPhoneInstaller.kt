@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.security.SecureRandom
@@ -18,7 +19,8 @@ private const val APK_RESOURCE = "/install/Noteelus.apk.bin"
 private const val TEN_MINUTES = 10 * 60 * 1000L
 
 // Serves the Android .apk the desktop app carries, to the local network, while a guide is open.
-// The server answers GET at one random path and nothing else; it stops when the guide closes, or
+// The server listens on the address given to the phone alone and answers GET at one random
+// path and nothing else; it stops when the guide closes, or
 // after ten minutes. The parameters are what a test changes: the file, the address given to the
 // phone and the time limit
 class DesktopPhoneInstaller(
@@ -46,7 +48,9 @@ private class ClosedSession(override val offer: PhoneInstallOffer) : PhoneInstal
 
 private class ServingSession(apk: ByteArray, host: String, lifetimeMillis: Long) : PhoneInstallSession {
     private val path = "/" + ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-    private val server = HttpServer.create(InetSocketAddress(0), 0)
+    // On the one address the code names, never on every address of the machine: another network
+    // it is also on, as a VPN's or a second Wi-Fi's, cannot reach the file
+    private val server = HttpServer.create(InetSocketAddress(InetAddress.getByName(host), 0), 0)
     private val timer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "phone-install-timer").apply { isDaemon = true }
     }

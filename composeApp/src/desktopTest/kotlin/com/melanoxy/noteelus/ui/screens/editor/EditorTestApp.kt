@@ -16,6 +16,7 @@ import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
@@ -292,10 +293,10 @@ class EditorTestApp(
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
 
     init {
-        // The tests draw the whole window, with its explorer and pane: Avancé. A note opens
-        // in Minimal by default, which a test of that asks for
+        // The tests draw the whole window, with its explorer and pane: Avancé. A new installation
+        // opens on the rendered pane alone, which a test of that asks for
         kotlinx.coroutines.runBlocking {
-            database.userPreferencesDao().update { it.copy(isEditorStartInMinimalistMode = false) }
+            database.userPreferencesDao().update { it.copy(layoutMode = LayoutMode.Advanced.stored) }
         }
         startKoin {
             modules(module {

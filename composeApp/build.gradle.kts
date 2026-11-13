@@ -226,6 +226,13 @@ compose.desktop {
     application {
         mainClass = "com.melanoxy.noteelus.MainKt"
 
+        // The Java runtime's options, in Noteelus.cfg; tools/installer/build-windows.sh writes the
+        // same in the Windows app's. Skiko asks for a full collection every 30 s while frames are
+        // drawn (its FrameWatcher, to free the native memory of old pictures): a stop of 50 to 90 ms
+        // in the middle of an animation, measured by Noteelus --perf-run (docs/perf). Asked so, the
+        // collector frees the same memory in a concurrent cycle, which stops the app 1 or 2 ms
+        jvmArgs += "-XX:+ExplicitGCInvokesConcurrent"
+
         // The released app is shrunk by ProGuard: the code no path reaches is left out. Names are
         // kept as they are, so an error report still reads like the source
         buildTypes.release.proguard {

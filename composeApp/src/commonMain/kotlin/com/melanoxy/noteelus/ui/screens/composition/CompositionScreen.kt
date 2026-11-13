@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,6 +144,11 @@ fun CompositionScreen(
     }
 
     val compositionItems by compositionUiState.compositionItemListStateFlow.collectAsStateWithLifecycle()
+    // A sound stops when the pane leaves the screen, or when its line goes
+    DisposableEffect(Unit) { onDispose { compositionUiState.onPaneGone() } }
+    LaunchedEffect(compositionItems) {
+        compositionUiState.onPaneFiles(filesOf(compositionItems, HashSet()))
+    }
     val keys by compositionUiState.keysStateFlow.collectAsStateWithLifecycle()
     keys?.let { NoteeKeysDialog(uiState = it) }
     val fieldDialogs = remember { PaneFieldDialogs() }
@@ -285,7 +291,7 @@ fun CompositionScreen(
                             val landing = paneBlocks.dropFiles()
                             val pictures = landing?.pictures
                             if (pictures != null) compositionUiState.onDropFilesOnPictures(files, pictures, landing.at)
-                            else compositionUiState.onDropFiles(files, landing?.beforeKey)
+                            else compositionUiState.onDropFiles(files, landing?.beforeKey, landing?.afterKey)
                         },
                     )
                     .pointerInput(Unit) {
@@ -596,4 +602,17 @@ internal fun Modifier.asAnEmptyLine(lineHeight: TextUnit) = layout { measurable,
     val height = (lineHeight.toPx() - MediumPadding.toPx()).roundToInt().coerceAtLeast(0)
     val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+}
+
+// The path of every file the items show, those inside a section or a frame too
+private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set<String> {
+    items.forEach { item ->
+        when (item) {
+            is CompositionItem.Attachment -> item.uiState.files.mapTo(into) { it.path }
+            is CompositionItem.Details -> filesOf(item.items, into)
+            is CompositionItem.Frame -> filesOf(item.items, into)
+            else -> Unit
+        }
+    }
+    return into
 }

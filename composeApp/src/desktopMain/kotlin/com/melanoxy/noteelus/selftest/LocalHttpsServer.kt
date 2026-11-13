@@ -4,11 +4,15 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import java.security.KeyStore
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.thread
 
 // The api of the self-test, on this machine only: a server on 127.0.0.1 that answers one JSON to a
@@ -23,6 +27,9 @@ internal class LocalHttpsServer(private val json: String) : AutoCloseable {
         val stream = checkNotNull(LocalHttpsServer::class.java.getResourceAsStream("/selftest/localhost.p12")) { "selftest/localhost.p12 is not in the app" }
         stream.use { load(it, PASSWORD) }
     }
+
+    // What this server hands a client that greets it
+    val certificate: X509Certificate = keyStore.getCertificate(ALIAS) as X509Certificate
 
     // This certificate alone, in a store of its own
     val trusted: KeyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
@@ -80,10 +87,41 @@ internal class LocalHttpsServer(private val json: String) : AutoCloseable {
         }
     }
 
+    // Whether a client of this machine that greets `port`, this server's own unless a test names
+    // another, is handed another certificate than this server's: an antivirus that scans HTTPS
+    // answers in the server's place, on the loopback address too, and signs with its own root.
+    // No client that trusts this certificate alone can then pass, whatever the app does. False
+    // when no greeting ends at all: that is a failure of its own
+    fun isAnsweredInItsPlace(port: Int = this.port): Boolean = certificateHandedAt(port)?.let { it != certificate } ?: false
+
     override fun close() = serverSocket.close()
 
     private companion object {
         const val ALIAS = "selftest"
         val PASSWORD = "noteelus".toCharArray()
+    }
+}
+
+// The certificate a client is handed at this port of the loopback address, whoever signed it, or
+// null when the greeting does not end. The client only looks: it trusts nothing, sends no request
+// and reads no answer
+internal fun certificateHandedAt(port: Int): X509Certificate? {
+    var handed: X509Certificate? = null
+    val looking = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+            handed = chain?.firstOrNull()
+        }
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+    return try {
+        val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(looking), SecureRandom()) }
+        (context.socketFactory.createSocket(InetAddress.getLoopbackAddress(), port) as SSLSocket).use { socket ->
+            socket.soTimeout = 5_000
+            socket.startHandshake()
+        }
+        handed
+    } catch (_: IOException) {
+        handed
     }
 }

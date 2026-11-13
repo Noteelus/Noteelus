@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.data.local.domain.model.AppLanguage
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,7 +20,8 @@ interface UserPreferencesRepository {
     suspend fun setReopenLastNoteAtLaunch(reopen: Boolean)
     suspend fun setLastOpenNoteId(noteId: Long?) // null for a draft
     suspend fun setEditorShowLineNumber(show: Boolean)
-    suspend fun setEditorStartInMinimalistMode(minimalist: Boolean)
+    // The desktop window's layout, as it was left: the mode with its split, panels and windows
+    suspend fun setLayout(mode: LayoutMode, layout: DesktopLayout)
     suspend fun setAlwaysOnTop(alwaysOnTop: Boolean)
     suspend fun setTextScale(scale: Float) // brought into TEXT_SCALE_RANGE, NaN is ignored
     // Réglages version 2
@@ -31,6 +34,7 @@ interface UserPreferencesRepository {
     suspend fun setEditorLineSpacing(spacing: Float) // brought into EDITOR_LINE_SPACING_RANGE, NaN is ignored
     suspend fun setTypewriterMode(enabled: Boolean)
     suspend fun setScrollSync(enabled: Boolean)
+    suspend fun setAlignEditorTables(enabled: Boolean)
     suspend fun setAutoBackup(enabled: Boolean, folder: String?)
     suspend fun setLastAutoBackupMillis(millis: Long)
     suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean)

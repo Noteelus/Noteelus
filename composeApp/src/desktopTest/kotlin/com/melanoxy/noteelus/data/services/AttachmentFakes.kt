@@ -42,7 +42,13 @@ class FakeSoundPlayer : SoundPlayer {
 
     override fun playsItself(name: String) = name.substringAfterLast('.').lowercase() !in opensOutside
 
-    override fun load(path: String): Sound = FakeSound(path).also { loaded += it }
+    // Runs on the thread that loads, before the sound is read: a test holds it there as a long sound would
+    @Volatile var beforeLoad: () -> Unit = {}
+
+    override fun load(path: String): Sound {
+        beforeLoad()
+        return FakeSound(path).also { loaded += it }
+    }
 
     // The sounds that play now
     val playing get() = loaded.filter { it.isPlaying }.map { it.path }

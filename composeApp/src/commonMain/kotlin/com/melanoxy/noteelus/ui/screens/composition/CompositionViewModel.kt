@@ -553,6 +553,8 @@ class CompositionViewModel(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
+        onPaneGone = { attachments.stop() },
+        onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
@@ -689,11 +691,13 @@ class CompositionViewModel(
     }
 
     // Where files dropped above this item go, in the text the pane was built from: the start of its
-    // part, after the empty lines above it, or right under the last block, before the empty lines
-    // that end the note and show nothing (4.2), as a block moved there would land
-    fun fileDropPlace(beforeKey: String?): FileDropPlace {
+    // part, after the empty lines above it, a section's own block too; under afterKey, the last
+    // block of a section; or right under the last block, before the empty lines that end the note
+    // and show nothing (4.2), as a block moved there would land
+    fun fileDropPlace(beforeKey: String?, afterKey: String? = null): FileDropPlace {
         val built = sourceStarts
-        val offset = beforeKey?.let { built.starts[it] }?.takeIf { it.group == "" }?.start
+        val offset = beforeKey?.let { built.starts[it] }?.start
+            ?: afterKey?.let { built.starts[it] }?.end
             ?: parseNoteeBlocks(built.text).lastOrNull { it !is NoteeBlock.Blank }?.end
             ?: built.text.length
         return FileDropPlace(built.bufferId, built.text, offset)
@@ -724,7 +728,7 @@ class CompositionViewModel(
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
-            insertedToFocus = InsertedToFocus(written.text, at)
+            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind == PaneInsertKind.Title)
         }
     }
 
@@ -739,7 +743,7 @@ class CompositionViewModel(
 
     // The block the + of a phone just wrote: where it starts in the note as written, until the pane
     // builds that note and gives the block's text the caret
-    private class InsertedToFocus(val text: String, val at: Int)
+    private class InsertedToFocus(val text: String, val at: Int, val selectsWord: Boolean = false)
 
     @Volatile
     private var insertedToFocus: InsertedToFocus? = null
@@ -853,9 +857,11 @@ class CompositionViewModel(
         if (starts != null) {
             endParagraph = EndParagraph(bufferId, isTooNew, shown, colors)
         }
-        // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was
+        // A paragraph with the focus that was emptied is an empty line: it stays, empty, where it was.
+        // So does one whose lines are no longer anywhere and whose place is an empty line again, as
+        // after Annuler of what was typed on an empty line: the caret stays on it
         val emptiedAt = pinnedText?.takeIf { pin ->
-            pin.text.isEmpty() && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
+            (pin.text.isEmpty() || pinnedAt == null) && !isTooNew && pin.start <= text.length && isNoteeLineStart(text, pin.start) && isNoteeLineEnd(text, pin.start)
         }?.start
         var isEmptiedShown = false
         // The text above the empty line being built that Backspace on it sends the caret to, if any
@@ -935,8 +941,9 @@ class CompositionViewModel(
                 }
                 val source = PaneItemSource(block.start, block.end, group)
                 starts?.put(key, source)
-                if (!isTooNew) focusInsertedAt(text, block.start)?.let { textKeyOf(block, key) }?.let { textKey ->
-                    pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE))
+                if (!isTooNew) focusInsertedAt(text, block.start)?.let { inserted -> textKeyOf(block, key)?.let { it to inserted } }?.let { (textKey, inserted) ->
+                    // The word a title is written with is selected, as the editor selects it
+                    pendingFocus = PendingFocus(textKey, NoteeFocusRequest(Int.MAX_VALUE, selectsAll = inserted.selectsWord))
                 }
 
                 // A paragraph with lines of embeds gives the text around them and the attachments
@@ -1152,7 +1159,14 @@ class CompositionViewModel(
                 if (block is NoteeBlock.Blank) {
                     emptyLinesOf(block, isFirst = index == 0, isLast = index == blocks.lastIndex, isInTheNote = group.isEmpty(), group)
                 } else {
-                    itemsOfBlock(block, group).also { items -> previousFocus = items.lastOrNull()?.let(::caretKeyOf) }
+                    // A table or a picture holds no caret: Backspace under it goes on to the text above
+                    // it. Under an open section that is its last text; under a closed one, the text
+                    // above the section, since its own are not shown
+                    val above = previousFocus
+                    itemsOfBlock(block, group).also { items ->
+                        val last = items.lastOrNull()
+                        previousFocus = last?.let(::caretKeyOf) ?: if (last is CompositionItem.Details && !last.isOpen) above else previousFocus ?: above
+                    }
                 }
             }
         }
@@ -1343,6 +1357,7 @@ class CompositionViewModel(
                         else -> NoteeApiStatus.Answered
                     },
                     onRefresh = calls.of0(key, "refresh") { ask(note, request.name, block, shown.values) },
+                    receivedAt = answer?.receivedAt,
                     onKeys = if (keys.canKeepKeys) calls.of0(key, "keys") { openKeys() } else null
                 )
             )
@@ -1742,6 +1757,7 @@ class CompositionViewModel(
                     )
                 },
                 insertAfter = calls.of2(key, "insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
+                insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
                 onFocus = ::onToolbarFocus,
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
@@ -1949,6 +1965,33 @@ class CompositionViewModel(
             block.text.isEmpty() -> writeOnAnEmptyLine(bufferId, text, block.start, write)
             currentBlockOf(text, block, owned = null) != null -> insertAfterPart(bufferId, block.start, write)
         }
+    }
+
+    // Files pasted with the caret on a line of a paragraph that is not its last: a block of their own
+    // right under that line, as one step of Annuler. False when the note no longer holds the
+    // paragraph there, or the caret is on its last line, which insertAfterBlock writes after
+    private fun insertAfterLine(bufferId: Long, block: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection): Boolean {
+        val state = noteEditorSession.editorStateFlow.value
+        val text = state.textFieldValue.text
+        if (state.bufferId != bufferId || isNoteeOfANewerVersion(text)) return false
+        val current = currentBlockOf(text, block, owned = null) ?: return false
+        if (noteeBlockAt(parseNoteeBlocks(text), block.start) !is NoteeBlock.Paragraph) return false
+        // The end of the line-th line of the paragraph, in the note
+        var end = block.start
+        var seen = 0
+        while (end < block.start + current.length) {
+            if (text[end] == '\n') {
+                if (seen == line) break
+                seen++
+            }
+            end++
+        }
+        if (end >= block.start + current.trimEnd('\n', '\r').length) return false
+        val lineEnd = if (end > block.start && text[end - 1] == '\r') end - 1 else end
+        noteEditorSession.edit(bufferId) { value ->
+            if (value.text != text) value else asBlock(TextAndSelection(text, TextRange(lineEnd)), lineEnd).let { TextFieldValue(it.text, it.selection) }
+        }
+        return true
     }
 
     // What a toolbar function writes with the caret on the empty line at at, as one step of Annuler,

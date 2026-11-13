@@ -111,6 +111,8 @@ $cfg += "java-options=-Djpackage.app-version=$version"
 $cfg += 'java-options=-Dcompose.application.resources.dir=$APPDIR\resources'
 $cfg += 'java-options=-Dcompose.application.configure.swing.globals=true'
 $cfg += 'java-options=-Dskiko.library.path=$APPDIR'
+# As the Mac's (composeApp/build.gradle.kts): Skiko's System.gc() every 30 s, concurrent
+$cfg += 'java-options=-XX:+ExplicitGCInvokesConcurrent'
 [System.IO.File]::WriteAllText((Join-Path $image 'app\Noteelus.cfg'), (($cfg -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
 $outAbs = [System.IO.Path]::GetFullPath((Join-Path $root $Out))

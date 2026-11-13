@@ -67,12 +67,26 @@ class AttachmentsTest {
         )
     }
 
+    // On an empty line the files are a block of their own, with the gap a dropped file gets: they
+    // never join the paragraph under or above them
     @Test
     fun cursorOnEmptyLineAndInEmptyNote() {
         val betweenLines = s("first\n‸\nlast")
         assertEquals(
-            "first\n![photo](x.png)‸\nlast",
+            "first\n\n![photo](x.png)‸\n\nlast",
             betweenLines.insertAttachments(listOf(StoredAttachment("x.png", "photo.png"))).toMarked()
+        )
+
+        val aboveAParagraph = s("first\n\n‸\nlast")
+        assertEquals(
+            "first\n\n![photo](x.png)‸\n\nlast",
+            aboveAParagraph.insertAttachments(listOf(StoredAttachment("x.png", "photo.png"))).toMarked()
+        )
+
+        val underTheLast = s("first\n‸")
+        assertEquals(
+            "first\n\n![photo](x.png)‸",
+            underTheLast.insertAttachments(listOf(StoredAttachment("x.png", "photo.png"))).toMarked()
         )
 
         val emptyNote = s("‸")

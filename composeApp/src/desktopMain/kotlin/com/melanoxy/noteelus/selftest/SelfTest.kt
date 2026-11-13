@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.selftest
 
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
+import com.melanoxy.noteelus.data.services.letGoOfVideos
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
 import com.melanoxy.noteelus.di.KEY_STORE_SWITCH
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
@@ -65,6 +66,8 @@ fun runSelfTest(reportFile: File? = null): Int {
         }
         val checks = selfTestChecks(app::get) + Check("temporary folder removed") {
             closeTheApp()
+            // No player of a video still holds a file of the folder: Windows would keep it
+            letGoOfVideos()
             check(folder.deleteRecursively()) { "$folder is still there" }
             null
         }
