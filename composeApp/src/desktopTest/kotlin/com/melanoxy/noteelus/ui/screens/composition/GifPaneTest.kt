@@ -18,7 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.App
 import com.melanoxy.noteelus.data.drive.FakeDriveAuth
@@ -39,6 +43,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictu
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.LocalNoteeAnimatesGifs
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeGifProbe
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteePicture
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeGifFramesHeld
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeGifProbe
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.writeColourGif
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
@@ -54,7 +59,9 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_menu_crop
+import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_small
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
@@ -63,6 +70,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -91,7 +100,11 @@ class GifPaneTest {
 
     // The window as the gifs see it, with or without the focus
     private var isFocused by mutableStateOf(true)
-    private val window = object : WindowInfo { override val isWindowFocused get() = isFocused }
+    // Its size is the scenes': a menu is as high as its window lets it
+    private val window = object : WindowInfo {
+        override val isWindowFocused get() = isFocused
+        override val containerSize get() = IntSize(800, 600)
+    }
 
     init {
         app.fileStorageManager.folder = folder.path
@@ -107,11 +120,50 @@ class GifPaneTest {
         }, "png", still)
         app.fileStorageManager.files["${folder.path}/q.png"] = still.readBytes()
         noteeGifProbe = object : NoteeGifProbe {
-            override fun opened(path: String) { events += "opened" }
-            override fun decoded(path: String, frame: Int) { events += "decoded $frame" }
+            override fun opened(path: String) {
+                everOpened.incrementAndGet()
+                events += "opened"
+                threads += Thread.currentThread().name
+                onOpened?.invoke()
+            }
+            override fun decoded(path: String, frame: Int) {
+                events += "decoded $frame"
+                threads += Thread.currentThread().name
+                mostHeld = maxOf(mostHeld, noteeGifFramesHeld.get())
+            }
             override fun shown(path: String, frame: Int) { events += "shown $frame" }
-            override fun closed(path: String) { events += "closed" }
+            override fun closed(path: String) {
+                everClosed.incrementAndGet()
+                events += "closed"
+            }
         }
+    }
+
+    // The threads that opened a gif's file or decoded one of its frames
+    private val threads = CopyOnWriteArrayList<String>()
+    private var mostHeld = 0
+    private var onOpened: (() -> Unit)? = null
+
+    // The gifs open now, whatever a test cleared of the events
+    private val everOpened = AtomicInteger()
+    private val everClosed = AtomicInteger()
+    private fun open() = everOpened.get() - everClosed.get()
+
+    // The pane of the scenes, taken away at the end of a test: a scene that closes runs nothing more,
+    // so the gifs are seen closed while it still runs
+    private var isPaneShown by mutableStateOf(true)
+
+    // A scene of the pane for the test, then the pane left: every gif the test opened is closed,
+    // and none holds a frame
+    private suspend fun played(isTouch: Boolean = false, test: suspend (TestScene) -> Unit) = pane(isTouch).use { scene ->
+        test(scene)
+        leave(scene)
+    }
+
+    private suspend fun leave(scene: TestScene) {
+        isPaneShown = false
+        app.waitUntil("every gif is closed with the pane: $events", 5_000) { scene.renderFrame(); open() == 0 }
+        assertEquals(0, noteeGifFramesHeld.get(), "frames held once the pane is left")
     }
 
     @AfterTest
@@ -121,13 +173,13 @@ class GifPaneTest {
         folder.deleteRecursively()
     }
 
-    private fun pane() = TestScene {
+    private fun pane(isTouch: Boolean = false) = TestScene {
         CompositionLocalProvider(
             LocalUriHandler provides handler,
             LocalWindowInfo provides window,
             LocalNoteeAnimatesGifs provides app.userPreferencesRepository.animateGifsFlow,
         ) {
-            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+            NoteeTheme { if (isPaneShown) CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch) }
         }
     }
 
@@ -194,7 +246,7 @@ class GifPaneTest {
     @Test
     fun theFramesShowInOrderEachForItsDelayOnTheFramesClockAndComposeNothing() = runBlocking {
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             val start = scene.clockMillis
@@ -228,6 +280,10 @@ class GifPaneTest {
             // Each one decoded once, in order, one ahead of the one shown
             assertEquals(listOf(0, 1, 2, 0, 1), decodedFrames().take(5))
             assertTrue(decodedFrames().size <= 6, "frames decoded ahead: ${decodedFrames()}")
+            // The file is read and its frames decoded off the thread that draws, which keeps two
+            // frames at most: the one shown and the next
+            assertTrue(threads.isNotEmpty() && threads.all { it.startsWith("DefaultDispatcher-worker") }, "read or decoded on $threads")
+            assertTrue(mostHeld in 1..2, "frames held at once: $mostHeld")
         }
     }
 
@@ -236,7 +292,7 @@ class GifPaneTest {
     @Test
     fun aGifThatPlaysOnceStopsOnItsLastFrameAndItsButtonPlaysItAgain() = runBlocking {
         openNote("![a](once.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             val start = scene.clockMillis
@@ -261,7 +317,7 @@ class GifPaneTest {
     @Test
     fun aGifInAMosaicPlaysInItsTile() = runBlocking {
         openNote("![a](anim.gif) ![b](q.png)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             val start = scene.clockMillis
@@ -275,7 +331,7 @@ class GifPaneTest {
     @Test
     fun theCropModeHoldsTheFirstFrame() = runBlocking {
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             scene.hoverAt(at.center.x, at.center.y)
@@ -295,6 +351,12 @@ class GifPaneTest {
             val whole = assertNotNull(boxOf(frame(scene), GIF_COLOURS[0]), "the first frame shows")
             assertEquals(null, boxOf(frame(scene), GIF_COLOURS[1]))
             assertTrue(whole.width > 100f)
+            assertEquals(0, noteeGifFramesHeld.get(), "frames held in the crop mode")
+            // Esc leaves the crop mode: the pane's gif is opened again and plays
+            events.clear()
+            scene.pressKey(Key.Escape)
+            app.waitUntil("it plays again", 5_000) { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            assertEquals(1, events.count { it == "opened" })
         }
     }
 
@@ -309,7 +371,7 @@ class GifPaneTest {
         val pause = getString(Res.string.composition_audio_pause)
         val play = getString(Res.string.composition_audio_play)
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             // Nothing at rest
@@ -346,7 +408,7 @@ class GifPaneTest {
     @Test
     fun anExportDrawsTheFirstFrameAndOpensNoGif(): Unit = runBlocking {
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             becomes(scene, at, scene.clockMillis + 150, 1)
@@ -376,7 +438,7 @@ class GifPaneTest {
                     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                         Spacer(Modifier.height(2_000.dp))
                         Box(Modifier.width(320.dp)) {
-                            NoteePicture(path = "${folder.path}/anim.gif", look = NoteePictureLook(), fill = false)
+                            if (isPaneShown) NoteePicture(path = "${folder.path}/anim.gif", look = NoteePictureLook(), fill = false)
                         }
                     }
                 }
@@ -395,8 +457,9 @@ class GifPaneTest {
                 "shown 1" in events
             }
             app.ui { scroll.dispatchRawDelta(-10_000f) }
-            scene.renderFrame()
-            delay(100)
+            // Off the screen again it is closed: its file and its frames are let go
+            app.waitUntil("it is closed off the screen") { scene.renderFrame(); "closed" in events }
+            assertEquals(0, noteeGifFramesHeld.get(), "frames held off the screen")
             val decodedThen = decodedFrames().size
             repeat(20) {
                 scene.clockMillis += 100
@@ -404,6 +467,12 @@ class GifPaneTest {
                 delay(25)
             }
             assertEquals(decodedThen, decodedFrames().size, "frames decoded once it left the screen")
+            // Back on the screen it is opened again, and plays from its start
+            events.clear()
+            app.ui { scroll.dispatchRawDelta(10_000f) }
+            app.waitUntil("it plays again") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            assertEquals(listOf(0, 1), shownFrames().take(2))
+            leave(scene)
         }
     }
 
@@ -411,7 +480,7 @@ class GifPaneTest {
     fun withTheSettingOffAGifIsItsFirstFrameAndReadsNothing() = runBlocking {
         app.userPreferencesRepository.setAnimateGifs(false)
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             stays(scene, at, scene.clockMillis + 1_000, 0)
             stays(scene, at, scene.clockMillis + 1_000, 0)
@@ -433,7 +502,7 @@ class GifPaneTest {
     fun aGifPlaysOnlyWhileTheWindowHasTheFocus() = runBlocking {
         isFocused = false
         openNote("![a](anim.gif)\n\nAprès")
-        pane().use { scene ->
+        played { scene ->
             val at = pictureOn(scene)
             stays(scene, at, scene.clockMillis + 1_000, 0)
             assertEquals(emptyList(), events, "a gif in a window without the focus")
@@ -445,6 +514,12 @@ class GifPaneTest {
             val held = shownAt(scene, at)
             stays(scene, at, scene.clockMillis + 2_000, held)
             assertEquals(shown, shownFrames(), "frames shown without the focus")
+            // It holds the frame it showed, still open: closed, it would jump back to its first
+            assertTrue(held > 0 && "closed" !in events, "the frame held is $held, $events")
+            // The focus back, it goes on from that frame
+            isFocused = true
+            app.waitUntil("it goes on") { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size > shown.size }
+            assertEquals((held + 1) % 3, shownFrames().last())
         }
     }
 
@@ -469,9 +544,308 @@ class GifPaneTest {
                     delay(25)
                 }
                 assertEquals(decoded, decodedFrames().size, "frames decoded under the lock")
+                assertEquals(0, noteeGifFramesHeld.get(), "frames held under the lock")
+                // Nothing of the gif is there to answer: no play, no pause
+                val pause = getString(Res.string.composition_audio_pause)
+                val play = getString(Res.string.composition_audio_play)
+                scene.hoverAt(300f, 250f)
+                scene.renderFrame()
+                assertEquals(null, scene.boundsOf(described(pause)))
+                assertEquals(null, scene.boundsOf(described(play)))
             }
         } finally {
             scope.cancel()
+        }
+    }
+
+    // ---- OPENED AND CLOSED ----
+
+    // The note is left, or Réglages' switch turned off, while the gif's file is being opened: the
+    // gif just opened is closed all the same
+    @Test
+    fun aGifCancelledWhileItOpensIsClosed() = runBlocking {
+        val opening = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        onOpened = {
+            opening.countDown()
+            goOn.await(10, TimeUnit.SECONDS)
+        }
+        openNote("![a](anim.gif)\n\nAprès")
+        played { scene ->
+            app.waitUntil("the gif opens", 5_000) { scene.renderFrame(); opening.count == 0L }
+            // Still held by the thread that opens it
+            app.userPreferencesRepository.setAnimateGifs(false)
+            repeat(5) { scene.renderFrame(); delay(20) }
+            assertEquals(1, open())
+            goOn.countDown()
+            app.waitUntil("the gif opened meanwhile is closed", 5_000) { scene.renderFrame(); open() == 0 }
+            assertEquals(0, noteeGifFramesHeld.get(), "frames held by the gif cancelled")
+            assertEquals(emptyList(), shownFrames())
+        }
+    }
+
+    // Thirty gifs down a note: the wheel takes them past, and only those near the screen are open
+    @Test
+    fun thirtyGifsScrolledByAreClosedAsTheyLeave() = runBlocking {
+        val text = (1..30).joinToString("\n\n") { "![g$it](anim.gif)\n\nLigne $it" }
+        openNote(text)
+        played { scene ->
+            pictureOn(scene)
+            app.waitUntil("the first gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            var mostOpen = 0
+            var turns = 0
+            while (scene.texts.none { it.first == "Ligne 30" }) {
+                scene.wheelAt(400f, 300f, deltaY = 3f)
+                scene.clockMillis += 16
+                scene.renderFrame()
+                delay(4)
+                mostOpen = maxOf(mostOpen, open())
+                assertTrue(++turns < 3_000, "the wheel never reached the last line")
+            }
+            app.waitUntil("the gifs passed are closed") { scene.clockMillis += 16; scene.renderFrame(); open() <= 3 }
+            val opened = events.count { it == "opened" }
+            assertTrue(opened >= 15, "gifs opened on the way: $opened")
+            // A picture is 450 high in a pane of 600: two on the screen, and what the list keeps ready
+            assertTrue(mostOpen <= 4, "gifs open at once: $mostOpen")
+            assertTrue(noteeGifFramesHeld.get() <= 2 * open(), "frames held: ${noteeGifFramesHeld.get()} for ${open()} gifs open")
+        }
+    }
+
+    // The same file twice in a note is two gifs, each with its own button
+    @Test
+    fun theSameGifTwiceInANoteIsTwoGifs() = runBlocking {
+        openNote("![a](anim.gif){w=40%}\n\nEntre\n\n![b](anim.gif){w=40%}\n\nAprès")
+        played { scene ->
+            pictureOn(scene)
+            app.waitUntil("both play") { scene.clockMillis += 20; scene.renderFrame(); events.count { it == "opened" } == 2 && shownFrames().count { it == 0 } == 2 }
+            val between = scene.texts.first { it.first == "Entre" }.second
+            val first = Rect(100f, between.top - 60f, 140f, between.top - 20f)
+            val second = Rect(100f, between.bottom + 20f, 140f, between.bottom + 60f)
+            assertEquals(0, shownAt(scene, first))
+            assertEquals(0, shownAt(scene, second))
+            // The first one paused, the second plays on
+            scene.hoverAt(first.center.x, first.center.y)
+            val pause = getString(Res.string.composition_audio_pause)
+            app.waitUntil("the first one's button shows") { scene.renderFrame(); scene.allBoundsOf(described(pause)).size == 1 }
+            scene.clickOn(described(pause))
+            val held = shownAt(scene, first)
+            val start = scene.clockMillis
+            app.waitUntil("the second one plays on") { scene.clockMillis += 50; scene.renderFrame(); shownAt(scene, second) != held && scene.clockMillis - start > 400 }
+            assertEquals(held, shownAt(scene, first), "the first one moved")
+            assertEquals(2, open())
+        }
+    }
+
+    // ---- A TILE FRAMED OR DRAGGED ----
+
+    // The picture being framed in its tile holds still on its first frame; Esc, and it plays again
+    @Test
+    fun aGifFramedInItsTileHoldsItsFirstFrame() = runBlocking {
+        openNote("![a](anim.gif) ![b](q.png)\n\nAprès")
+        played { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            scene.doubleClickAt(at.center.x, at.center.y)
+            app.waitUntil("the gif framed is closed", 5_000) { scene.renderFrame(); "closed" in events }
+            repeat(20) {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                delay(25)
+            }
+            assertEquals(1, events.count { it == "opened" }, "a gif opened while it is framed: $events")
+            assertNotNull(boxOf(frame(scene), GIF_COLOURS[0]), "the first frame shows")
+            assertEquals(null, boxOf(frame(scene), GIF_COLOURS[1]))
+            assertEquals(0, noteeGifFramesHeld.get())
+            events.clear()
+            scene.pressKey(Key.Escape)
+            app.waitUntil("it plays again", 5_000) { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+        }
+    }
+
+    // A gif dragged to the other end of its mosaic goes on playing there, and the one it was is closed
+    @Test
+    fun aGifDraggedInItsMosaicPlaysWhereItLands() = runBlocking {
+        val note = "![a](anim.gif) ![b](q.png)\n\nAprès"
+        openNote(note)
+        played { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            val from = at.center
+            val to = Offset(at.right + at.width / 2, at.center.y)
+            scene.press(from)
+            scene.moveHeld(from, from + Offset(30f, 0f), steps = 5)
+            scene.moveHeld(from + Offset(30f, 0f), to, steps = 15)
+            // Held over the other tile, it has no button and still plays
+            repeat(5) { scene.clockMillis += 50; scene.renderFrame(); delay(10) }
+            assertEquals(null, scene.boundsOf(described(getString(Res.string.composition_audio_pause))))
+            assertEquals(1, open(), "while it is dragged: $events")
+            scene.release(to)
+            app.waitForEditorText("![b](q.png) ![a](anim.gif)\n\nAprès")
+            events.clear()
+            app.waitUntil("it plays where it landed", 5_000) { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size >= 2 }
+            val landed = assertNotNull(GIF_COLOURS.firstNotNullOfOrNull { boxOf(frame(scene), it) })
+            assertTrue(landed.left > at.left + at.width / 2, "the gif at $landed, it was at $at")
+            assertEquals(1, open())
+            // Annuler brings it back, playing
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
+            app.waitForEditorText(note)
+            events.clear()
+            app.waitUntil("it plays where it was", 5_000) { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size >= 2 }
+            assertEquals(1, open())
+        }
+    }
+
+    // A gif with a crop plays in the part kept; Réinitialiser gives the whole of it back, still
+    // playing, and Annuler the part again
+    @Test
+    fun aGifCroppedPlaysInItsPartThroughRéinitialiserAndAnnuler() = runBlocking {
+        val note = "![a](anim.gif){w=40% crop=0,0,50,100}\n\nAprès"
+        val whole = "![a](anim.gif)\n\nAprès"
+        fun text(value: String): (SemanticsNode) -> Boolean = { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == value } == true }
+        openNote(note)
+        played { scene ->
+            val cropped = pictureOn(scene)
+            app.waitUntil("the gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            // The left half of 160 by 90: higher than wide
+            assertTrue(cropped.height > cropped.width, "the cropped gif at $cropped")
+            scene.hoverAt(cropped.center.x, cropped.top + 100f)
+            val options = getString(Res.string.composition_picture_options)
+            app.waitUntil("the picture's options show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(options)) != null }
+            scene.clickOn(described(options))
+            val reset = getString(Res.string.composition_menu_reset)
+            app.waitUntil("the menu is open") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(text(reset)) != null }
+            // Open to its full size, so that the click lands where the entry is
+            repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
+            scene.clickOn(text(reset))
+            app.waitForEditorText(whole)
+            events.removeAll { it.startsWith("shown") }
+            app.waitUntil("it plays whole") { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size >= 2 }
+            val shown = GIF_COLOURS.firstNotNullOf { boxOf(frame(scene), it) }
+            assertTrue(shown.width > shown.height, "the whole gif at $shown")
+            app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
+            app.waitForEditorText(note)
+            events.removeAll { it.startsWith("shown") }
+            app.waitUntil("it plays in its part again") { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size >= 2 }
+            val again = GIF_COLOURS.firstNotNullOf { boxOf(frame(scene), it) }
+            assertTrue(again.height > again.width, "the gif cropped again at $again")
+            // The same gif all along, or one closed for each one opened
+            assertEquals(1, open())
+        }
+    }
+
+    // ---- THE BUTTON AND ITS NEIGHBOURS ----
+
+    // In the pane the play and pause shows with its picture's « ··· » and goes with it: while the
+    // pointer is on the pictures or on the pill of the sizes beside them
+    @Test
+    fun theButtonShowsAndGoesWithThePicturesOptions() = runBlocking {
+        val pause = getString(Res.string.composition_audio_pause)
+        val options = getString(Res.string.composition_picture_options)
+        openNote("![a](anim.gif){w=40%}\n\nAprès")
+        played { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif shows its first frame") { "shown 0" in events }
+            scene.hoverAt(at.center.x, at.center.y)
+            app.waitUntil("both show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null && scene.boundsOf(described(options)) != null }
+            val button = assertNotNull(scene.boundsOf(described(pause)))
+            val dots = assertNotNull(scene.boundsOf(described(options)))
+            // The same size, on the same line, as far from their corners
+            assertEquals(dots.size, button.size)
+            assertEquals(dots.top, button.top)
+            assertEquals(at.right - dots.right, button.left - at.left, 1f)
+            // The pointer on the pill, beside the picture: the « ··· » stays, and the button with it
+            val small = getString(Res.string.composition_picture_small)
+            val pill = assertNotNull(scene.texts.firstOrNull { it.first == small }?.second, "no pill")
+            assertTrue(pill.left > at.right, "the pill at $pill is not beside the picture at $at")
+            scene.hoverAt(pill.center.x, pill.center.y)
+            repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
+            assertNotNull(scene.boundsOf(described(options)), "the « ··· » went")
+            assertNotNull(scene.boundsOf(described(pause)), "the play and pause went while the « ··· » stays")
+            // Away from both, both go
+            scene.hoverAt(at.center.x, at.bottom + 200f)
+            app.waitUntil("both go") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) == null && scene.boundsOf(described(options)) == null }
+        }
+    }
+
+    // A finger: a tap on the gif selects its block, and the button stays as long as the « ··· »
+    // does, in a target of 44 dp as its neighbours; it is lit while held; a tap elsewhere takes
+    // them all away
+    @Test
+    fun aFingersTapShowsTheButtonInATargetOf44DpUntilATapElsewhere() = runBlocking {
+        val pause = getString(Res.string.composition_audio_pause)
+        val play = getString(Res.string.composition_audio_play)
+        val options = getString(Res.string.composition_picture_options)
+        openNote("![a](anim.gif)\n\nAprès")
+        played(isTouch = true) { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif shows its first frame") { "shown 0" in events }
+            scene.touch(listOf(at.center, at.center))
+            app.waitUntil("both show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null && scene.boundsOf(described(options)) != null }
+            // What answers a finger: the disc of 32 in its target of 44, as the « ··· »
+            val button = assertNotNull(scene.boundsOf(described(pause)))
+            val dots = assertNotNull(scene.boundsOf(described(options)))
+            assertEquals(Size(44f, 44f), button.size)
+            assertEquals(dots.size, button.size)
+            assertEquals(dots.top, button.top)
+            assertEquals(at.right - dots.right, button.left - at.left, 1f)
+            // Well after the three seconds a gif without controls shows its button for
+            delay(3_300)
+            repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
+            assertNotNull(scene.boundsOf(described(pause)), "the button went while the « ··· » stays")
+            assertNotNull(scene.boundsOf(described(options)))
+
+            // 20 px from its middle: out of the disc of 32, in the target of 44
+            val edge = Offset(button.center.x - 20f, button.center.y)
+            scene.touchDown(edge, isLongPress = false)
+            // A finger's press is told a moment after it, in case it scrolls
+            repeat(6) { delay(40); scene.clockMillis += 100; scene.renderFrame() }
+            val lit = scene.colorAt((button.left + 10).toInt(), button.center.y.toInt())
+            scene.touchUp(edge)
+            app.waitUntil("the tap in the target pauses it") { scene.renderFrame(); scene.boundsOf(described(play)) != null }
+            repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
+            val rest = scene.colorAt((button.left + 10).toInt(), button.center.y.toInt())
+            assertTrue(lit != rest, "held, the button is drawn as at rest: $lit")
+            // 26 px from its middle is the picture again
+            val out = Offset(button.center.x + 26f, button.center.y)
+            scene.touch(listOf(out, out))
+            repeat(3) { scene.clockMillis += 100; scene.renderFrame() }
+            assertNotNull(scene.boundsOf(described(play)), "a tap out of the target played it: the button at $button")
+
+            val after = scene.texts.first { it.first == "Après" }.second
+            scene.touch(listOf(after.center, after.center))
+            app.waitUntil("a tap elsewhere takes them away") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(play)) == null && scene.boundsOf(described(options)) == null }
+        }
+    }
+
+    // A picture with no controls, as outside the pane: the pointer shows the button, a finger's tap
+    // shows it for three seconds
+    @Test
+    fun withoutControlsTheButtonShowsUnderThePointerOrThreeSecondsAfterATap() = runBlocking {
+        val pause = getString(Res.string.composition_audio_pause)
+        TestScene {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                NoteeTheme {
+                    Box(Modifier.width(320.dp)) { if (isPaneShown) NoteePicture(path = "${folder.path}/anim.gif", look = NoteePictureLook(), fill = false) }
+                }
+            }
+        }.use { scene ->
+            app.waitUntil("the gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            assertEquals(null, scene.boundsOf(described(pause)))
+            scene.hoverAt(100f, 60f)
+            app.waitUntil("the pointer shows it") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null }
+            scene.hoverAt(600f, 500f)
+            app.waitUntil("the pointer gone, it goes") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) == null }
+            val tapped = System.currentTimeMillis()
+            scene.touch(listOf(Offset(100f, 60f), Offset(100f, 60f)))
+            app.waitUntil("a tap shows it") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null }
+            app.waitUntil("it goes by itself", 6_000) { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) == null }
+            val stayed = System.currentTimeMillis() - tapped
+            assertTrue(stayed >= 2_900, "the button stayed $stayed ms after the tap")
+            // A finger that slides is no tap
+            scene.touch(listOf(Offset(100f, 60f), Offset(100f, 160f)))
+            repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
+            assertEquals(null, scene.boundsOf(described(pause)), "a slide showed the button")
+            leave(scene)
         }
     }
 }

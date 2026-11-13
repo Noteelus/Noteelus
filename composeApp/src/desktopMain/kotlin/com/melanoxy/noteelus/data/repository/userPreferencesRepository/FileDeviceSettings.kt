@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.repository.userPreferencesRepository
 
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Properties
@@ -22,7 +23,12 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
             file.parentFile?.mkdirs()
             val written = File(file.parentFile, "${file.name}.tmp")
             written.outputStream().use { properties.store(it, null) }
-            Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            try {
+                Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                // A disk that cannot swap two files in one step: the setting is kept all the same
+                Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         }
         Unit
     }
