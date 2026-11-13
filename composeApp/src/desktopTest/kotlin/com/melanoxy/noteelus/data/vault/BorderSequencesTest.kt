@@ -59,6 +59,8 @@ class BorderSequencesTest {
             return row.containerId ?: checkNotNull(app.database.sealedDao().folder(checkNotNull(row.folderId))).containerId!!
         }
         val log = mutableListOf<String>()
+        // The actions that crossed the border: the test proves nothing without enough of them
+        var crossings = 0
         repeat(30) { step ->
             val liveNotes = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.deletedAt == null }
             val folders = containers.flatMap { c -> app.database.sealedDao().foldersOfContainer(c).map { it.id to c } }
@@ -68,13 +70,15 @@ class BorderSequencesTest {
                     val isCut = random.nextBoolean()
                     val (place, targetContainer) = if (folders.isNotEmpty() && random.nextBoolean()) folders.random(random).let { NotePlace.Folder(it.first) to it.second }
                         else containers.random(random).let { NotePlace.Container(it) to it }
-                    open(containerOfNote(note.id))
+                    val sourceContainer = containerOfNote(note.id)
+                    open(sourceContainer)
                     open(targetContainer)
                     val before = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.map { it.uuid }.toSet()
                     val source = checkNotNull(app.repository.getNoteById(note.id).first())
                     val outcome = app.repository.pasteNote(note.id, place, isCut, "(copie)")
                     log += "$step ${if (isCut) "move" else "copy"} note ${note.id} to $place: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
+                    if (outcome == PasteOutcome.Pasted && sourceContainer != targetContainer && (sourceContainer in encrypted || targetContainer in encrypted)) crossings++
                     if (!isCut) {
                         val made = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.single { it.uuid !in before }
                         expected[made.uuid] = Expected("${source.title} (copie)", source.content)
@@ -91,6 +95,7 @@ class BorderSequencesTest {
                     val outcome = app.repository.pasteFolder(folderId, isCut, "(copie)", containerId = to)
                     log += "$step ${if (isCut) "move" else "copy"} folder $folderId from $from to $to: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
+                    if (outcome == PasteOutcome.Pasted && from != to && (from in encrypted || to in encrypted)) crossings++
                     if (!isCut) {
                         val made = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.uuid !in before }
                         assertEquals(sources.size, made.size, "seed $seed: ${log.last()}")
@@ -114,7 +119,8 @@ class BorderSequencesTest {
                     // Several rows at once, into one place, all or nothing
                     val rows = liveNotes.shuffled(random).take(3)
                     val target = containers.random(random)
-                    rows.forEach { open(containerOfNote(it.id)) }
+                    val sides = rows.map { containerOfNote(it.id) }
+                    sides.forEach { open(it) }
                     open(target)
                     val paste = com.melanoxy.noteelus.data.local.domain.model.RowsPaste(
                         rows.map { com.melanoxy.noteelus.data.local.domain.model.PastedRow.Note(it.id) }, true, NotePlace.Container(target), null,
@@ -122,11 +128,13 @@ class BorderSequencesTest {
                     val outcome = app.repository.pasteAcross(paste, "(copie)")
                     log += "$step move ${rows.map { it.id }} to $target: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
+                    if (outcome == PasteOutcome.Pasted && sides.any { it != target && (it in encrypted || target in encrypted) }) crossings++
                 }
             }
             assertEquals(emptyList(), app.rowsBreakingTheRule(), "seed $seed: ${log.lastOrNull()}")
         }
 
+        assertTrue(crossings >= 8, "seed $seed: only $crossings crossings\n${log.joinToString("\n")}")
         encrypted.forEach { open(it) }
         val rows = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.deletedAt == null }
         assertEquals(expected.keys, rows.map { it.uuid }.toSet(), "seed $seed: every note once\n${log.joinToString("\n")}")

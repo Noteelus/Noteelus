@@ -74,9 +74,14 @@ class BorderFlowTest {
     fun french() = Locale.setDefault(Locale.FRANCE)
 
     @AfterTest
-    fun asItWas() {
-        Locale.setDefault(locale)
-        app.close()
+    fun asItWas() = runBlocking<Unit> {
+        try {
+            // The rule of §3 after every test
+            assertEquals(emptyList(), com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn(app.database))
+        } finally {
+            Locale.setDefault(locale)
+            app.close()
+        }
     }
 
     private suspend fun container(name: String, color: ContainerColor, encrypted: Boolean = false): ContainerEntity {
@@ -163,7 +168,7 @@ class BorderFlowTest {
         val e = note(NotePlace.Container(coffre.id), "Mots de passe")
         click(ActionBarAction.DropExplorerItems(listOf(element(e), element(b)), ExplorerDrop.Into(element(travail))))
         val some = question()
-        assertEquals("1 des 2 notes sortent de « Coffre » et ne seront plus chiffrées.", some.dialogTextArgument)
+        assertEquals("1 des 2 notes sort de « Coffre » et ne sera plus chiffrée.", some.dialogTextArgument)
         drawQuestion(some, "2-move-out-some")
     }
 
