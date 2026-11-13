@@ -33,7 +33,7 @@ class PanelLookTest {
             node.config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith(label) == true
     }
 
-    private fun TestScene.save(name: String) = File(folder, "$name.png").writeBytes(png())
+    private fun TestScene.save(name: String) = File(folder, "$name.png").writeBytes(pngAtTheClock())
 
     // The frames of an animation, 16 ms apart, a picture at each time asked
     private fun TestScene.play(prefix: String, untilMillis: Long, at: Set<Long>) {

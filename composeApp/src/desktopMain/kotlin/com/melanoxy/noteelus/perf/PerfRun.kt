@@ -106,6 +106,11 @@ class PerfRun private constructor(val folder: File, private val report: File, va
     }
 
     companion object {
+        // A perf run only when the app's first argument asks for one: any other launch gets null,
+        // and nothing of the run (its timed queue, its listener, its threads, its folder) exists
+        fun startIfAsked(args: Array<String>): PerfRun? =
+            if (args.firstOrNull() == PERF_RUN_ARGUMENT) start(args.drop(1)) else null
+
         // The arguments after --perf-run: the report's file, and --only with the groups of steps to
         // play (explorer, settings, menus, notes, layouts, typing, scroll, pointer, drag, resize,
         // lock, idle), so that a check of one fix takes seconds. The start is always measured

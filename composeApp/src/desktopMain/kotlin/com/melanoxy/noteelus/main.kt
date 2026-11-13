@@ -62,7 +62,6 @@ import com.melanoxy.noteelus.selftest.runSelfTest
 import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
 import com.melanoxy.noteelus.demo.holdTheDataFolder
 import com.melanoxy.noteelus.demo.runDemo
-import com.melanoxy.noteelus.perf.PERF_RUN_ARGUMENT
 import com.melanoxy.noteelus.perf.PerfRun
 import java.io.File
 import kotlin.system.exitProcess
@@ -82,7 +81,7 @@ fun main(args: Array<String>) {
     }
     // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
     // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
-    val perfRun = if (args.firstOrNull() == PERF_RUN_ARGUMENT) PerfRun.start(args.drop(1)) else null
+    val perfRun = PerfRun.startIfAsked(args)
     // Held while the window runs, so that a --demo run can tell the app is open
     if (perfRun == null) holdTheDataFolder()
 
