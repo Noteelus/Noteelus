@@ -81,6 +81,22 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
             .forEach { fileSystem.delete(it, mustExist = false) }
     }
 
+    // The uuids of the files sealed whole in a container's folder (its parts left out)
+    fun sealedUuidsOf(containerUuid: String): List<String> {
+        val folder = sealedFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return emptyList()
+        return fileSystem.list(folder).map { it.name }.filter { it.endsWith(".nfile") }.map { it.removeSuffix(".nfile") }
+    }
+
+    // The stored names of the plain files of the data folder whose uuid part is one of these
+    fun plainNamesOf(uuids: Set<String>): List<String> {
+        if (uuids.isEmpty() || !fileSystem.exists(root)) return emptyList()
+        return fileSystem.list(root).filter { fileSystem.metadataOrNull(it)?.isRegularFile == true }.map { it.name }
+            .filter { !it.endsWith(".part") && uuidPartOf(it) in uuids }
+    }
+
+    fun readBytes(path: Path): ByteArray = fileSystem.read(path) { readByteArray() }
+
     // Written aside then put in place whole: a file cut by a crash or a full disk never shows as one
     fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T {
         path.parent?.let { fileSystem.createDirectories(it) }

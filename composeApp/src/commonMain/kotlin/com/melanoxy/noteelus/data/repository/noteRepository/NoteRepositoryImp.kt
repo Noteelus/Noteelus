@@ -45,7 +45,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.ContainerBorder
 import com.melanoxy.noteelus.data.vault.VaultState
+import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
@@ -201,14 +205,37 @@ class NoteRepositoryImp(
         explorerOrderDao.writeSortMode(SortMode.Manual)
     }
 
-    // Whether a note or a folder may go from one place to another: both plain, or both in one open
-    // encrypted container. Across the border nothing moves yet (lot K4)
+    // Whether a note or a folder may go from one place to another in the paste of before K4: both
+    // plain, or both in one open encrypted container. Across the border, the border carries it
     private suspend fun sameSideOf(from: String?, to: String?): Boolean = from == to && (from == null || vault?.isOpen(from) == true)
+
+    // The border of the encrypted containers (lot K4), none without a vault
+    internal val border = vault?.let { ContainerBorder(it) }
 
 
     // ---- COLLER ----
 
+    override suspend fun crossingOf(paste: RowsPaste): BorderCrossing = border?.crossingOf(paste) ?: BorderCrossing.None
+
+    // In the vault's turn then the session's order, never inside the session's order: a lock takes
+    // them in that order
+    override suspend fun pasteAcross(paste: RowsPaste, copySuffix: String): PasteOutcome {
+        val border = border ?: return PasteOutcome.Encrypted
+        if (paste.beside != null) freezeTheOrderOfEncryptedContainers()
+        return border.paste(paste, copySuffix, Clock.System.now())
+    }
+
+    override suspend fun isEncryptedPlace(place: NotePlace): Boolean = vault?.containerOf(place) != null
+
+    // One row that crosses the border goes through it, its questions asked by the explorer before
+    private suspend fun acrossOrNull(paste: RowsPaste, copySuffix: String): PasteOutcome? {
+        val border = border ?: return null
+        if (border.crossingOf(paste) == BorderCrossing.None) return null
+        return pasteAcross(paste, copySuffix)
+    }
+
     override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Note(noteId)), isCut, target, null, beside), copySuffix)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfNote(noteId)?.uuid
@@ -226,6 +253,7 @@ class NoteRepositoryImp(
 
     // A folder moved keeps the open note open: the note still names the same folder
     override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?): PasteOutcome {
+        acrossOrNull(RowsPaste(listOf(PastedRow.Folder(folderId)), isCut, null, containerId, beside), copySuffix)?.let { return it }
         if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             val from = vault?.containerOfFolder(folderId)?.uuid

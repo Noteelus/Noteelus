@@ -60,6 +60,14 @@ interface NoteRepository {
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
     suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null): PasteOutcome
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
+    // The border of the encrypted containers (lot K4): what Coller or a drop of these rows would
+    // cross, asked before anything moves, so that the explorer asks a password or a question first
+    suspend fun crossingOf(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste): com.melanoxy.noteelus.data.local.domain.model.BorderCrossing =
+        com.melanoxy.noteelus.data.local.domain.model.BorderCrossing.None
+    // Rows of which some cross it: all of them in one transaction, all or nothing
+    suspend fun pasteAcross(paste: com.melanoxy.noteelus.data.local.domain.model.RowsPaste, copySuffix: String): PasteOutcome = PasteOutcome.Encrypted
+    // Whether a place is in an encrypted container: what is exported from it is not encrypted
+    suspend fun isEncryptedPlace(place: NotePlace): Boolean = false
     // Dupliquer: a copy of the note beside it, last in its folder or its container, named as a copy
     // pasted there. The open note is saved first, so that its copy has its last keys. The copy's
     // id, null when the note is gone

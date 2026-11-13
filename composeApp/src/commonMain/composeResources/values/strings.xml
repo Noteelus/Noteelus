@@ -112,7 +112,7 @@
     <string name="snackbar_paste_nothing_copied">Copy or cut a note or a folder first</string>
     <string name="snackbar_paste_already_there">It is already there: nothing moved</string>
     <string name="snackbar_paste_source_gone">What was copied is no longer there</string>
-    <string name="snackbar_paste_encrypted">Notes cannot go in or out of an encrypted container yet</string>
+    <string name="snackbar_paste_encrypted">An encrypted container is not copied: make a new one and paste its notes into it</string>
     <string name="snackbar_toolbar_newer_version">This note uses a newer version of Noteelus: the toolbar leaves it as it is</string>
     <string name="snackbar_note_downloaded">Note saved</string>
     <string name="snackbar_folder_downloaded">Folder saved</string>
@@ -758,4 +758,9 @@
     <string name="settings_containers_after">Lock after</string>
     <string name="settings_containers_at_close">On close</string>
     <string name="settings_containers_note">They also lock with the app.</string>
+    <string name="snackbar_paste_conflicts_first">Settle the Google Drive conflicts of these notes first: nothing moved</string>
+    <string name="snackbar_paste_damaged">A damaged note or file does not open: nothing moved</string>
+    <string name="sealed_export_folder">%1$s (encrypted)</string>
+    <string name="sealed_export_readme_name">README.txt</string>
+    <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>
 </resources>
