@@ -18,6 +18,7 @@ data class NoteSyncEntity(
     val content: String,
     val folderUuid: String, // the Drive folder it is in: its folder's uuid, or its container's
     val deleted: Boolean, // in the Corbeille
+    val version: String = "", // its file's Drive `version` then, empty when not known: any change there, its title too
 )
 
 // A folder as it was at its last sync, the same way

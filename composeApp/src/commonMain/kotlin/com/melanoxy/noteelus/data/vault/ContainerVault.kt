@@ -969,6 +969,7 @@ class ContainerVault(
                         SealedSyncEntity(
                             note.uuid, SEALED_NOTE, now.uuid, fileId = row.fileId, revision = row.revision,
                             bytesSha256 = if (isItsText) sha256Hex(sealedNoteFile(head, body)) else null, isOldPlainFile = true,
+                            plainVersion = row.version.ifEmpty { null },
                         )
                     )
                 }

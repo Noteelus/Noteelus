@@ -42,6 +42,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         var content: String = "",
         var bytes: ByteArray? = null, // a file sent as bytes, an attachment
         var revision: Int = 1,
+        var version: Int = 1, // any change, as Drive's `version`
         var modifiedTime: Instant,
         val createdTime: Instant,
         val appProperties: MutableMap<String, String>,
@@ -106,6 +107,7 @@ class FakeDrive(private val idPrefix: String = "file") {
     // What the owner does by hand on Drive's site
     fun renameByHand(file: File, name: String) {
         file.name = name
+        file.version++
         file.modifiedTime = now()
     }
 
@@ -268,6 +270,7 @@ class FakeDrive(private val idPrefix: String = "file") {
             file.content = content
             file.revision++
         }
+        file.version++
         file.modifiedTime = now()
     }
 
@@ -286,6 +289,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
         if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        put("version", file.version.toString())
         file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())

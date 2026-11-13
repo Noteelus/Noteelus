@@ -551,7 +551,7 @@ internal class DriveSyncEngine(
         NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed)
 
     private suspend fun saveRow(uuid: String, file: DriveFile, state: NoteState) {
-        dao.upsertNoteSyncRow(NoteSyncEntity(uuid, file.id, file.revision, state.title, state.content, state.folderUuid, state.deleted))
+        dao.upsertNoteSyncRow(NoteSyncEntity(uuid, file.id, file.revision, state.title, state.content, state.folderUuid, state.deleted, file.version))
     }
 
     private suspend fun Pass.createNote(local: SyncedNoteRow) {

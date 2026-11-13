@@ -65,6 +65,7 @@ data class SealedSyncEntity(
     val isOldPlainFile: Boolean = false,
     val name: String? = null, // a container's
     val color: String? = null, // a container's
+    val plainVersion: String? = null, // an old plain note's: its file's Drive `version` at its last sync
 )
 
 // A sealed note changed on both sides, or a plain text that came for it: only sealed bytes, never a
@@ -107,6 +108,8 @@ data class DriveDeleteForGoodEntity(
     val kind: String? = null, // one of the DELETE_ kinds below
     val revision: String? = null,
     val bytesSha256: String? = null,
+    // A plain note's Drive `version` as last synced: deleted unopened only at that very version
+    val plainVersion: String? = null,
 )
 
 // What a file to delete for good is: an old plain note or folder of an encryption, a sealed item
