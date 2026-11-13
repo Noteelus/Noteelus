@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalComposeUiApi::class)
+
 package com.melanoxy.noteelus.ui
 
 import androidx.compose.foundation.background
@@ -8,6 +10,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -68,6 +76,16 @@ import kotlin.test.Test
 // at and to choose from (docs/design/history-and-insert). Asserts nothing
 class PaneRightClickPicturesTest {
 
+    // A clipboard of the test's own, holding some text, so that Coller shows in every picture
+    private class TestClipboard : Clipboard {
+        private val awtClipboard = java.awt.datatransfer.Clipboard("PaneRightClickPicturesTest").apply { setContents(StringSelection("collé"), null) }
+        override val nativeClipboard get() = awtClipboard
+        override suspend fun getClipEntry(): ClipEntry? = awtClipboard.getContents(null)?.let { ClipEntry(it) }
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+            (clipEntry?.nativeClipEntry as? Transferable)?.let { awtClipboard.setContents(it, null) }
+        }
+    }
+
     private val folder = File("build/right-click-pictures").apply { mkdirs() }
     private val scale = 2f
     private val locale = Locale.getDefault()
@@ -117,7 +135,7 @@ class PaneRightClickPicturesTest {
             var overlay by mutableStateOf<Pair<List<NoteeMenuEntry>, Offset>?>(null)
             val scene = TestScene((widthDp * scale).toInt(), (heightDp * scale).toInt(), scale) {
                 ProvideNoteeContextMenus {
-                    CompositionLocalProvider(LocalPaneIsTouch provides isTouch, LocalNoteeMenuSizes provides if (isTouch) TouchMenuSizes else PointerMenuSizes) {
+                    CompositionLocalProvider(LocalPaneIsTouch provides isTouch, LocalNoteeMenuSizes provides if (isTouch) TouchMenuSizes else PointerMenuSizes, LocalClipboard provides TestClipboard()) {
                         NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
                             Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
                                 CompositionScreen(
