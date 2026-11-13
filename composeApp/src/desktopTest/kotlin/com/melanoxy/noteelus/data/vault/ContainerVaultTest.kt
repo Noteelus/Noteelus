@@ -326,10 +326,8 @@ class ContainerVaultTest {
         val duplicate = checkNotNull(app.repository.duplicateNote(noteId, "(copie)"))
         assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(created, NotePlace.Folder(otherFolder), isCut = true, copySuffix = "(copie)"))
 
-        // Across the border, nothing moves yet
-        assertEquals(PasteOutcome.Encrypted, app.repository.pasteNote(plainNote, NotePlace.Folder(folderId), isCut = true, copySuffix = "(copie)"))
-        assertEquals(PasteOutcome.Encrypted, app.repository.pasteNote(noteId, NotePlace.Folder(plainFolder), isCut = false, copySuffix = "(copie)"))
-        assertEquals(PasteOutcome.Encrypted, app.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = null))
+        // An encrypted container itself is not copied (§5). Lot K4 opened the border to notes and
+        // folders, and BorderTest proves it: the crossings K2 refused here are made there
         assertEquals(PasteOutcome.Encrypted, app.repository.pasteContainer(containerId, isCut = false, copySuffix = "(copie)"))
 
         val branch = app.liveTree().containers.single { it.container.id == containerId }
@@ -368,10 +366,11 @@ class ContainerVaultTest {
         assertEquals("le texte de la seconde", app.editorText())
     }
 
-    // « Tout exporter » and the daily backup, until lot K4 puts it in sealed: an encrypted container
-    // is left out, open or locked, and the rest is written as before
+    // « Tout exporter » and the daily backup: the plain containers are written as before, an encrypted
+    // one goes in sealed, open or locked, under its own folder (lot K4; until then it was left out).
+    // SealedExportTest proves what the sealed folder holds and that it reads back
     @Test
-    fun toutExporterLeavesAnEncryptedContainerOutOpenOrLocked() = runBlocking<Unit> {
+    fun toutExporterWritesThePlainAsBeforeAndAnEncryptedContainerSealedOpenOrLocked() = runBlocking<Unit> {
         val (containerId, _, _) = encryptedContainerWithANote()
         val plain = app.container("Travail")
         app.note(NotePlace.Container(plain), "Claire", "un texte clair")
@@ -379,8 +378,10 @@ class ContainerVaultTest {
         for (isLocked in listOf(false, true)) {
             if (isLocked) app.vault.lock(containerId)
             val entries = app.repository.exportAllEntries("Sans titre")
-            assertEquals(listOf("un texte clair"), entries.map { it.bytes.decodeToString() }, "locked: $isLocked")
-            assertTrue(entries.single().path.startsWith("Travail/"), entries.single().path)
+            val (plainEntries, sealed) = entries.partition { it.path.startsWith("Travail/") }
+            assertEquals(listOf("un texte clair"), plainEntries.map { it.bytes.decodeToString() }, "locked: $isLocked")
+            assertTrue(sealed.isNotEmpty() && sealed.all { it.path.startsWith("Coffre (") }, sealed.map { it.path }.toString())
+            assertTrue(sealed.none { "le texte d'avant" in it.bytes.decodeToString() || "Titre" in it.bytes.decodeToString() }, "locked: $isLocked")
         }
     }
 
