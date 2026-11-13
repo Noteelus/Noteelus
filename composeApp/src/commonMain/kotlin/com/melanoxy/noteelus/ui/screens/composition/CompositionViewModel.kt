@@ -707,6 +707,8 @@ class CompositionViewModel(
     // no block yet, where the block is its first
     fun placeAfter(itemKey: String?): PanePlace? {
         val built = sourceStarts
+        // Nothing is inserted into a note of a newer Notee, which the pane only reads, whatever asks
+        if (isNoteeOfANewerVersion(built.text)) return null
         if (itemKey == null) {
             val open = noteEditorSession.editorStateFlow.value
             return if (built.bufferId == open.bufferId && isANoteWithNoBlock(built.text)) PanePlace(built.bufferId, built.text, IntRange.EMPTY) else null
