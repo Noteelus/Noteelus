@@ -1402,4 +1402,273 @@ class NoteEditorSessionTest {
 
         assertTrue(session.canUndo)
     }
+
+    // ---- PRÉCÉDENT, SUIVANT ----
+
+    private val NoteEditorSession.history get() = historyStateFlow.value
+
+    @Test
+    fun precedentComesBackToTheNoteLeftAndSuivantToTheOneComeBackFrom() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        assertFalse(session.history.canGoBack, "the first note opened has nothing before it")
+        session.openNote(second)
+        assertTrue(session.history.canGoBack)
+        assertFalse(session.history.canGoForward)
+
+        assertTrue(session.navigateBack())
+        assertEquals(first to "first", session.state.noteId to session.text)
+        assertFalse(session.history.canGoBack)
+        assertTrue(session.history.canGoForward)
+
+        assertTrue(session.navigateForward())
+        assertEquals(second to "second", session.state.noteId to session.text)
+        assertTrue(session.history.canGoBack)
+        assertFalse(session.history.canGoForward)
+    }
+
+    @Test
+    fun withNowhereToGoNothingChanges() = runTest {
+        val session = newSession()
+        val note = createNote(createFolder(), "only")
+        session.openNote(note)
+        val bufferId = session.state.bufferId
+
+        assertFalse(session.navigateBack())
+        assertFalse(session.navigateForward())
+        assertEquals(bufferId, session.state.bufferId, "the note was not opened again")
+    }
+
+    @Test
+    fun precedentSavesWhatWasTypedInTheNoteLeftAndHasNothingToUndoInTheOther() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.openNote(second)
+        session.type("second, typed before going back")
+
+        session.navigateBack()
+
+        assertEquals("second, typed before going back", noteDao.note(second).content)
+        assertEquals(first, session.state.noteId)
+        session.undo(session.state.bufferId)
+        assertEquals("first", session.text, "Annuler in the note come back to is not the other note's")
+        // Typing there is no navigation: Suivant still goes to the second
+        session.type("first, typed after coming back")
+        assertTrue(session.navigateForward())
+        assertEquals("second, typed before going back", session.text)
+        assertEquals("first, typed after coming back", noteDao.note(first).content)
+    }
+
+    @Test
+    fun precedentPutsTheCursorBackWhereItWasLeft() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first long text")
+        val second = createNote(folderId, "second")
+        session.openNote(first)
+        session.edit(session.state.bufferId) { it.copy(selection = TextRange(5)) }
+        session.openNote(second)
+        session.edit(session.state.bufferId) { it.copy(selection = TextRange(2)) }
+
+        session.navigateBack()
+        assertEquals(TextRange(5), session.state.textFieldValue.selection)
+        session.navigateForward()
+        assertEquals(TextRange(2), session.state.textFieldValue.selection)
+    }
+
+    @Test
+    fun aNoteOpenedAfterPrecedentForgetsWhatWasForward() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val (first, second, third) = listOf("a", "b", "c").map { createNote(folderId, it) }
+        session.openNote(first)
+        session.openNote(second)
+        session.navigateBack()
+        session.openNote(third)
+
+        assertFalse(session.navigateForward())
+        assertTrue(session.navigateBack())
+        assertEquals(first, session.state.noteId)
+    }
+
+    @Test
+    fun theNoteReopenedAtLaunchIsWherePrecedentComesBackTo() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+        session.reopenAtLaunch(first)
+        assertFalse(session.history.canGoBack)
+        session.openNote(second)
+
+        assertTrue(session.navigateBack())
+        assertEquals(first, session.state.noteId)
+    }
+
+    @Test
+    fun aNoteDeletedIsPassedOverAndItsDeletionLeavesNoWayBackToIt() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val (first, second, third) = listOf("a", "b", "c").map { createNote(folderId, it) }
+        session.openNote(first)
+        session.openNote(second)
+        session.openNote(third)
+
+        session.deleteNote(second)
+        assertEquals(listOf(first), session.history.back.map { it.noteId })
+        assertTrue(session.navigateBack())
+        assertEquals(first, session.state.noteId)
+    }
+
+    @Test
+    fun theOpenNoteDeletedIsNotWherePrecedentGoes() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "a")
+        val second = createNote(folderId, "b")
+        session.openNote(first)
+        session.openNote(second)
+
+        session.deleteNote(second)
+
+        // The editor moved on to the first, the only note left: nothing is before it
+        assertEquals(first, session.state.noteId)
+        assertFalse(session.history.canGoBack, "the history is ${session.history}")
+        assertFalse(session.navigateBack())
+        assertFalse(session.navigateForward())
+    }
+
+    @Test
+    fun theNotesOfAFolderDeletedAreNoLongerInTheHistory() = runTest {
+        val session = newSession()
+        val gone = createFolder("gone")
+        val kept = createFolder("kept")
+        val inGone = createNote(gone, "a")
+        val inKept = createNote(kept, "b")
+        session.openNote(inGone)
+        session.openNote(inKept)
+        assertTrue(session.history.canGoBack)
+
+        session.deleteFolder(gone)
+
+        assertFalse(session.history.canGoBack, "the pane would show an arrow that leads nowhere")
+        assertFalse(session.navigateBack())
+        assertEquals(inKept, session.state.noteId)
+    }
+
+    @Test
+    fun aNoteDeletedBehindTheSessionIsPassedOverByPrecedent() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val (first, second, third) = listOf("a", "b", "c").map { createNote(folderId, it) }
+        session.openNote(first)
+        session.openNote(second)
+        session.openNote(third)
+        // As Drive does for a note deleted on another device: the history is not told
+        noteDao.softDelete(second, 1)
+
+        assertTrue(session.navigateBack())
+        assertEquals(first, session.state.noteId)
+        assertEquals(listOf(third), session.history.forward.map { it.noteId }, "and it is not forward either")
+        assertTrue(session.navigateForward())
+        assertEquals(third, session.state.noteId)
+
+        // With nothing left before, the open note stays and the history is the editor's
+        noteDao.softDelete(first, 1)
+        assertFalse(session.navigateBack())
+        assertEquals(third, session.state.noteId)
+        assertEquals(third, session.history.current?.noteId)
+    }
+
+    // Drive moved the open note to the Corbeille from another device: the editor leaves it, and
+    // Précédent never comes back to it
+    @Test
+    fun aNoteDriveTookAwayWhileOpenIsNoLongerInTheHistory() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "a")
+        val second = createNote(folderId, "b")
+        session.openNote(first)
+        session.openNote(second)
+
+        session.holdForDrive {
+            noteDao.softDelete(second, 1)
+            assertTrue(session.leaveOpenNote(second, "b"))
+        }
+
+        assertEquals(first, session.state.noteId)
+        assertEquals(setOf(first), (session.history.back + listOfNotNull(session.history.current) + session.history.forward).map { it.noteId }.toSet())
+        assertFalse(session.history.canGoBack, "the history is ${session.history}")
+    }
+
+    @Test
+    fun everyWayTheOpenNoteChangesIsInTheHistory() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val otherFolderId = createFolder("other")
+        val first = createNote(folderId, "a")
+        val inOther = createNote(otherFolderId, "b")
+        session.openNote(first)
+
+        // A folder chosen opens its first note
+        session.selectFolder(otherFolderId)
+        assertEquals(inOther, session.history.current?.noteId)
+        // A new note
+        val created = session.createNewNote(folderId)
+        assertEquals(created, session.history.current?.noteId)
+        // Notes imported: the last one opens
+        session.importNotes(folderId, listOf("T" to "imported"))
+        val imported = session.state.noteId!!
+        assertEquals(imported, session.history.current?.noteId)
+        assertEquals(listOf(first, inOther, created), session.history.back.map { it.noteId })
+
+        assertTrue(session.navigateBack())
+        assertEquals(created, session.state.noteId)
+        assertTrue(session.navigateBack())
+        assertEquals(inOther, session.state.noteId)
+    }
+
+    @Test
+    fun aDraftThatBecomesANoteIsOnePrecedentComesBackTo() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val other = createNote(folderId, "other")
+        session.type("a draft")
+        session.flush()
+        val draft = session.state.noteId!!
+        assertEquals(draft, session.history.current?.noteId)
+
+        session.openNote(other)
+        assertTrue(session.navigateBack())
+        assertEquals(draft to "a draft", session.state.noteId to session.text)
+    }
+
+    @Test
+    fun onlyANoteOpenedByALinkNamesTheNoteItCameFrom() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val (first, second, third) = listOf("a", "b", "c").map { createNote(folderId, it) }
+        session.openNote(first)
+        session.openNote(second)
+        assertNull(session.history.linkOrigin)
+
+        session.openNote(third, byLink = true)
+        assertEquals(second, session.history.linkOrigin)
+        session.navigateBack()
+        assertNull(session.history.linkOrigin)
+        session.navigateForward()
+        assertEquals(second, session.history.linkOrigin)
+
+        // The note it came from deleted: nothing to lead back to, though Précédent still goes on
+        session.deleteNote(second)
+        assertNull(session.history.linkOrigin)
+        assertTrue(session.navigateBack())
+        assertEquals(first, session.state.noteId)
+    }
 }

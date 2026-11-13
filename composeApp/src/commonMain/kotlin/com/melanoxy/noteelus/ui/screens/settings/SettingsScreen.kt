@@ -186,7 +186,9 @@ import noteelus.composeapp.generated.resources.settings_section_general
 import noteelus.composeapp.generated.resources.settings_section_notes_and_data
 import noteelus.composeapp.generated.resources.settings_section_shortcuts
 import noteelus.composeapp.generated.resources.settings_section_window
+import noteelus.composeapp.generated.resources.settings_shortcut_back
 import noteelus.composeapp.generated.resources.settings_shortcut_bold
+import noteelus.composeapp.generated.resources.settings_shortcut_forward
 import noteelus.composeapp.generated.resources.settings_shortcut_find
 import noteelus.composeapp.generated.resources.settings_shortcut_italic
 import noteelus.composeapp.generated.resources.settings_shortcut_redo
@@ -655,7 +657,9 @@ fun SettingsScreen(
                         Res.string.settings_shortcut_undo to shortcutLabel(KeyShortcut.UNDO, isMac),
                         Res.string.settings_shortcut_redo to shortcutLabel(KeyShortcut.REDO, isMac),
                         Res.string.settings_shortcut_find to shortcutLabel(KeyShortcut.FIND, isMac),
-                        Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac)
+                        Res.string.settings_shortcut_replace to shortcutLabel(KeyShortcut.REPLACE, isMac),
+                        Res.string.settings_shortcut_back to shortcutLabel(KeyShortcut.NAVIGATE_BACK, isMac),
+                        Res.string.settings_shortcut_forward to shortcutLabel(KeyShortcut.NAVIGATE_FORWARD, isMac),
                     )
                     SettingsCard(*shortcuts.map { (labelRes, keyLabel) ->
                         @Composable {
@@ -819,5 +823,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.REDO -> if (isMac) "Shift+$mod+Z" else "$mod+Y"
         KeyShortcut.FIND -> "$mod+F"
         KeyShortcut.REPLACE -> if (isMac) "Option+$mod+F" else "$mod+H"
+        KeyShortcut.NAVIGATE_BACK -> if (isMac) "$mod+[" else "Alt+←"
+        KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "$mod+]" else "Alt+→"
     }
 }

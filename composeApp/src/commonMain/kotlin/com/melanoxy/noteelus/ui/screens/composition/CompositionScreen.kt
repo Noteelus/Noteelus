@@ -194,6 +194,9 @@ fun CompositionScreen(
 
             ) {
 
+                // The way back to the note a link was followed from, when the owner chose it here
+                PaneBackInTheBand(compositionUiState)
+
                 TrafficLightControls(
                     modifier = Modifier,
                     windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
@@ -202,6 +205,9 @@ fun CompositionScreen(
             }
 
         }
+
+        // And over the note, on a line of its own, where he chose it there and on every phone
+        PaneBackLine(compositionUiState, isTouch = isTouch)
 
         /*Box(
             modifier = Modifier.fillMaxSize().weight(1f),
@@ -221,6 +227,7 @@ fun CompositionScreen(
         paneBlocks.menus = itemMenuState
         PaneDragFocus(paneBlocks)
         paneBlocks.onInsert = compositionUiState.onInsertBlock
+        PaneInsertLabelsReader(paneBlocks)
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()

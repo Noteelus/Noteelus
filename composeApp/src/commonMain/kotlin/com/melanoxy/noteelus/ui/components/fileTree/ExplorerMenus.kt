@@ -21,9 +21,11 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Palette
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FilesPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import noteelus.composeapp.generated.resources.explorer_menu_duplicate
 import noteelus.composeapp.generated.resources.explorer_menu_select
 import noteelus.composeapp.generated.resources.explorer_menu_delete_rows
 import noteelus.composeapp.generated.resources.tab_menu_add_favourite
@@ -126,7 +128,11 @@ fun explorerMenuEntries(
             newNote,
         )
         is FolderElement -> listOf(rename, NoteeMenuEntry.Divider, newNote)
-        is NoteElement -> listOf(rename)
+        // Dupliquer: a copy of the note beside it, in one go
+        is NoteElement -> listOf(
+            rename,
+            NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus, onClick = on(ActionBarAction.DuplicateNote(element.id))),
+        )
     }
     // A finger has no Cmd key: Sélectionner starts the selection of several rows with this one
     val select = if (onSelect == null) emptyList() else listOf(

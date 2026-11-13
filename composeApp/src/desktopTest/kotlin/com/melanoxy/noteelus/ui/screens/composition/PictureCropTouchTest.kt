@@ -24,13 +24,16 @@ import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_move_block
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_small
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -183,6 +186,29 @@ class PictureCropTouchTest {
         assertEquals(0, backsLeftToTheSystem.get(), "Back never left the app")
     }
 
+    // On a phone the size pill sits over the pictures: it takes the touches on what it shows and no
+    // more, so that a double tap on the picture just beside it frames the tile
+    @Test
+    fun aDoubleTapJustBesideThePillFramesTheTile() = runBlocking {
+        openNote("![a](q.png) ![b](r.png)")
+        scene.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
+        app.waitUntil("the pill shows") { scene.renderFrame(); scene.boundsOf(text(SMALL)) != null }
+        repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
+        // The pill's left edge as drawn: the first pixel of the picture left of « Petit »
+        val small = checkNotNull(scene.boundsOf(text(SMALL)))
+        val y = small.center.y.toInt()
+        val frame = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
+        val edge = (small.left.toInt() downTo 0).first { x ->
+            val rgb = frame.getRGB(x, y)
+            abs((rgb shr 16 and 0xFF) - 40) + abs((rgb shr 8 and 0xFF) - 120) + abs((rgb and 0xFF) - 200) < 24
+        }
+        assertTrue(edge > 20, "the pill lies over the left picture, its edge at $edge")
+        val beside = Offset(edge - 2f, y.toFloat())
+        scene.touch(listOf(beside, beside))
+        scene.touch(listOf(beside, beside))
+        app.waitUntil("a double tap 2 pixels beside the pill frames the tile") { scene.renderFrame(); scene.boundsOf(described(FRAMED)) != null }
+    }
+
     // A gesture zone of 30 pixels at each side, a reach of 24: what lies 16 pixels from the left
     // edge comes 38 in, what lies 80 from the right edge needs nothing
     @Test
@@ -197,6 +223,7 @@ class PictureCropTouchTest {
     private val FRAME = words(Res.string.composition_crop_frame)
     private val FRAMED = words(Res.string.composition_frame_tile)
     private val APPLY = words(Res.string.composition_crop_apply)
+    private val SMALL = words(Res.string.composition_picture_small)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }
