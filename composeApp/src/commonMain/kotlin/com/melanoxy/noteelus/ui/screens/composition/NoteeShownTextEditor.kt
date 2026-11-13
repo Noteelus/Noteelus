@@ -321,6 +321,12 @@ internal class NoteeShownTextEditor(
 
     // ---- THE MENU OF THE TEXT (row R) ----
 
+    // The menu of a right click opens on this text: what it pastes or cuts is a step of Annuler of
+    // its own, apart from the letters typed before it
+    fun endTheBurst() {
+        burst = null
+    }
+
     // The selection a right click opened the menu on: its entries act on it, whatever the press did
     fun formatAt(selection: TextRange, function: (TextAndSelection) -> TextAndSelection) {
         catchUp()

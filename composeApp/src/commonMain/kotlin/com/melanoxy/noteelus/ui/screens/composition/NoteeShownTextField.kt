@@ -169,6 +169,7 @@ internal fun NoteeShownTextField(
             val labels = blocks?.textLabels
             val toolbar = editor.editing.toolbar
             if (!isEditing || blocks == null || blocks.isTouch || labels == null || toolbar == null) null else {
+                editor.endTheBurst()
                 val selection = editor.value.selection
                 val actions = object : PaneTextActions {
                     override fun format(function: (TextAndSelection) -> TextAndSelection) = editor.formatAt(selection, function)

@@ -107,6 +107,7 @@ class PaneTextMenuTest {
 
     // A right click on the text typed in: its menu opens, with this entry or button
     private suspend fun rightClickOn(shown: String, until: () -> Boolean) {
+        app.waitUntil("the text typed in shows '$shown', the fields show ${scene.textFields.map { it.first }}") { scene.renderFrame(); scene.textFields.any { it.first == shown } }
         val field = scene.textFields.first { it.first == shown }.second
         scene.rightClickAt(field.x, field.y)
         app.waitUntil("the menu is open, it shows ${menuLabels()}") { scene.clockMillis += 100; scene.renderFrame(); until() }
@@ -144,6 +145,55 @@ class PaneTextMenuTest {
         scene.pressKey(Key.Escape)
         waitForTheMenuToClose()
         assertEquals(note, scene.focusedFieldText)
+    }
+
+    // A click elsewhere closes the menu and goes where it falls: in the same text, the caret there;
+    // in another block, the caret there
+    @Test
+    fun aClickElsewhereClosesASelectionsMenu() = runBlocking {
+        val note = "Un paragraphe simple\n\nUn autre"
+        open(note, shows = "Un autre")
+        typeIn("Un paragraphe simple")
+        scene.selectInFocusedField(3, 13)
+        scene.renderFrame()
+        val bold = getString(PaneMark.Bold.label)
+        rightClickOn("Un paragraphe simple") { scene.allBoundsOf(isDescribed(bold)).isNotEmpty() }
+        // In the same text, at its start
+        val field = scene.textFields.first { it.first == "Un paragraphe simple" }.second
+        val start = scene.texts.firstOrNull { it.first == "Un autre" }!!.second.let { androidx.compose.ui.geometry.Offset(it.left + 1f, field.y) }
+        scene.clickAt(start.x, start.y)
+        waitForTheMenuToClose()
+        app.waitUntil("the caret is at the start, the selection is ${scene.focusedFieldSelection}") { scene.renderFrame(); scene.focusedFieldSelection == TextRange(0) }
+        assertEquals("Un paragraphe simple", scene.focusedFieldText)
+
+        // In another block
+        scene.selectInFocusedField(3, 13)
+        scene.renderFrame()
+        rightClickOn("Un paragraphe simple") { scene.allBoundsOf(isDescribed(bold)).isNotEmpty() }
+        val other = scene.texts.first { it.first == "Un autre" }.second
+        scene.clickAt(other.right - 1f, other.center.y)
+        waitForTheMenuToClose()
+        app.waitUntil("« Un autre » has the caret") { scene.renderFrame(); scene.focusedFieldText == "Un autre" }
+        assertEquals(note, app.editorText)
+    }
+
+    // Coller from the menu, right after letters typed, is a step of Annuler of its own: the letters
+    // stay when it is taken back
+    @Test
+    fun pasteFromTheMenuIsAStepOfItsOwn() = runBlocking {
+        val note = "abc"
+        open(note, shows = note)
+        typeIn(note)
+        scene.typeText("d")
+        app.waitForEditorText("abcd")
+        rightClickOn("abcd") { paste in menuLabels() }
+        scene.clickOn(isText(paste))
+        waitForTheMenuToClose()
+        app.waitForEditorText("abcdcollé")
+        undo()
+        app.waitForEditorText("abcd")
+        undo()
+        app.waitForEditorText(note)
     }
 
     // What a mark of the toolbar writes in the editor, on the text a paragraph shows as its whole
