@@ -326,15 +326,40 @@ class ExplorerClipboardTest {
         assertTrue(app.fileStorageManager.fileExists(path))
     }
 
+    // Dupliquer, from a note's row or its tab: the copy is beside the note, it opens, and its row is
+    // the highlighted one, the one the explorer's tools then act on
     @Test
-    fun duplicateNoteDuplicatesInPlaceAndOpensIt() = runBlocking {
-        val (folder, notes) = app.folder("Dossier", "Recette" to "œufs")
-        val note = notes.single()
+    fun dupliquerCopiesTheNoteBesideItOpensTheCopyAndHighlightsIt() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Recette" to "œufs", "Autre" to "texte")
+        val (_, others) = app.folder("Ailleurs", "Loin" to "texte")
+        // Another row is highlighted, as when the menu of a tab asks
+        highlight(noteElement(folder, notes[1]))
+        app.noteRepository.noteEditorSession.openNote(others.single().id)
 
-        click(ActionBarAction.DuplicateNote(note.id))
+        click(ActionBarAction.DuplicateNote(notes[0].id))
 
-        assertEquals(listOf("Recette", "Recette (copy)"), titlesOf(folder))
+        assertEquals(listOf("Recette", "Autre", "Recette (copy)"), titlesOf(folder))
         val copy = app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().last()
-        assertEquals(copy.id, app.noteRepository.noteEditorSession.editorStateFlow.value.noteId, "duplicated note is opened")
+        assertEquals("œufs", copy.content)
+        app.waitUntil("the copy is the open note") { app.openNoteId == copy.id }
+        assertEquals(emptyList(), snackbars())
+
+        // Copier then Coller act on the highlighted row: the copy, no longer « Autre »
+        copier()
+        coller()
+        assertEquals(listOf("Recette", "Autre", "Recette (copy)", "Recette (copy) (copy)"), titlesOf(folder))
+    }
+
+    @Test
+    fun dupliquerOnANoteDeletedSinceSaysSoAndOpensNothing() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Recette" to "œufs", "Autre" to "texte")
+        app.noteRepository.noteEditorSession.openNote(notes[1].id)
+        app.noteRepository.deleteNote(notes[0].id)
+
+        click(ActionBarAction.DuplicateNote(notes[0].id))
+
+        assertEquals(listOf("Autre"), titlesOf(folder))
+        assertEquals(listOf("What was copied is no longer there"), snackbars())
+        assertEquals(notes[1].id, app.openNoteId)
     }
 }

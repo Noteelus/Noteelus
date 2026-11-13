@@ -149,50 +149,64 @@ class KeyShortcutTest {
         assertEquals("Ctrl+Y", KeyShortcut.REDO.keysName(PlatformOs.WINDOWS))
     }
 
-    // ---- NAVIGATE BACK & FORWARD ----
+    // ---- PRÉCÉDENT, SUIVANT ----
 
     @Test
-    fun cmdBracketsNavigateOnMac() {
-        assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.LeftBracket, cmd = true).toShortcut(PlatformOs.MAC))
-        assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.RightBracket, cmd = true).toShortcut(PlatformOs.MAC))
-    }
-
-    @Test
-    fun altArrowsNavigateOnWindowsAndAndroid() {
-        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID).forEach { os ->
-            assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.DirectionLeft, alt = true).toShortcut(os), "$os back")
-            assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.DirectionRight, alt = true).toShortcut(os), "$os forward")
+    fun cmdWithABracketGoesThroughTheNotesOnTheMacAndAnIpad() {
+        listOf(PlatformOs.MAC, PlatformOs.IOS).forEach { os ->
+            assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.LeftBracket, cmd = true).toShortcut(os), "$os back")
+            assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.RightBracket, cmd = true).toShortcut(os), "$os forward")
+            // Option with an arrow moves the cursor by a word there
+            assertEquals(null, keyDown(Key.DirectionLeft, alt = true).toShortcut(os))
+            assertEquals(null, keyDown(Key.DirectionRight, alt = true).toShortcut(os))
         }
     }
 
     @Test
-    fun altArrowsDoNotNavigateOnMac() {
-        // On Mac, Alt+Left/Right jumps words in text fields
-        assertEquals(null, keyDown(Key.DirectionLeft, alt = true).toShortcut(PlatformOs.MAC))
-        assertEquals(null, keyDown(Key.DirectionRight, alt = true).toShortcut(PlatformOs.MAC))
-    }
-
-    @Test
-    fun cmdBracketsDoNotNavigateOnWindows() {
+    fun altWithAnArrowGoesThroughTheNotesOnWindows() {
+        assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.DirectionLeft, alt = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.DirectionRight, alt = true).toShortcut(PlatformOs.WINDOWS))
         assertEquals(null, keyDown(Key.LeftBracket, cmd = true).toShortcut(PlatformOs.WINDOWS))
         assertEquals(null, keyDown(Key.RightBracket, cmd = true).toShortcut(PlatformOs.WINDOWS))
     }
 
+    // Alt with an arrow goes to an end of the line in a field of Android, and its Back does Précédent
     @Test
-    fun navigationShortcutsRequireExactModifiers() {
-        // Extra modifiers (Shift, Ctrl) invalidate shortcut
-        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, shift = true).toShortcut(PlatformOs.MAC))
-        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, ctrl = true).toShortcut(PlatformOs.MAC))
-        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, shift = true).toShortcut(PlatformOs.WINDOWS))
-        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, ctrl = true).toShortcut(PlatformOs.WINDOWS))
-
-        // Bare keys without modifiers
-        assertEquals(null, keyDown(Key.LeftBracket).toShortcut(PlatformOs.MAC))
-        assertEquals(null, keyDown(Key.DirectionLeft).toShortcut(PlatformOs.WINDOWS))
+    fun noKeyGoesThroughTheNotesOnAndroid() {
+        listOf(Key.DirectionLeft to "alt", Key.DirectionRight to "alt", Key.LeftBracket to "cmd", Key.RightBracket to "cmd").forEach { (key, with) ->
+            assertEquals(null, keyDown(key, alt = with == "alt", cmd = with == "cmd").toShortcut(PlatformOs.ANDROID), "$key with $with")
+        }
     }
 
     @Test
-    fun navigationKeysNamesMatchPlatformConventions() {
+    fun theKeysOfPrecedentAreTakenWithNoOtherModifierAndOnceDown() {
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, shift = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, ctrl = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, alt = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.RightBracket, cmd = true, alt = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, shift = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.DirectionRight, alt = true, cmd = true).toShortcut(PlatformOs.WINDOWS))
+        // AltGr, which a French keyboard of Windows types [ and ] with, is Ctrl and Alt together
+        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, ctrl = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.DirectionRight, alt = true, ctrl = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.LeftBracket).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.DirectionLeft).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, KeyEvent(Key.LeftBracket, KeyEventType.KeyUp, isMetaPressed = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, KeyEvent(Key.DirectionLeft, KeyEventType.KeyUp, isAltPressed = true).toShortcut(PlatformOs.WINDOWS))
+    }
+
+    // No other shortcut of the app is on the same keys
+    @Test
+    fun theKeysOfPrecedentAndSuivantAreNoOtherShortcut() {
+        listOf(PlatformOs.MAC, PlatformOs.WINDOWS, PlatformOs.IOS).forEach { os ->
+            val keys = if (os == PlatformOs.WINDOWS) listOf(keyDown(Key.DirectionLeft, alt = true), keyDown(Key.DirectionRight, alt = true))
+            else listOf(keyDown(Key.LeftBracket, cmd = true), keyDown(Key.RightBracket, cmd = true))
+            keys.forEach { key -> assertEquals(1, KeyShortcut.entries.count { it.shortcutRule(key, os) }, "$os") }
+        }
+    }
+
+    @Test
+    fun theKeysOfPrecedentAreNamedAsTheOthers() {
         assertEquals("⌘[", KeyShortcut.NAVIGATE_BACK.keysName(PlatformOs.MAC))
         assertEquals("⌘]", KeyShortcut.NAVIGATE_FORWARD.keysName(PlatformOs.MAC))
         assertEquals("Alt+←", KeyShortcut.NAVIGATE_BACK.keysName(PlatformOs.WINDOWS))

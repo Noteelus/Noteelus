@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,10 +78,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
-import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -89,10 +87,7 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
-import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
-import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_back_to_previous_note
 import com.melanoxy.noteelus.ui.components.scroller.PaneSources
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptLazyListState
@@ -185,43 +180,42 @@ fun CompositionScreen(
         )
     ) {
 
-        val canNavigateBack by compositionUiState.canNavigateBackStateFlow.collectAsStateWithLifecycle()
+        // The way back to the note a link was followed from, where the owner chose it
+        val linkOrigin by compositionUiState.linkOriginStateFlow.collectAsStateWithLifecycle()
+        val backInTheBand = linkOrigin?.takeIf { LocalPaneBackPlace.current == PaneBackPlace.InTheBand }
 
-        if (platformIsDesktop() || canNavigateBack) Column(
+        if (platformIsDesktop() || backInTheBand != null) Column(
             modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
                 elevation = if (isFullScreen) 0.dp else DefaultElevation,
             ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
             verticalArrangement = Arrangement.Bottom,
-        ) {
 
-            Row(
-                modifier = Modifier.fillMaxSize().weight(1f).padding(start = SmallPadding),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
 
-                if (canNavigateBack) {
-                    NoteeIconButton(
-                        icon = ActionbarIconPack.ArrowLeft,
-                        onClick = compositionUiState.onNavigateBack,
-                        tooltip = Res.string.composition_back_to_previous_note,
-                        shortcut = compositionUiState.navigateBackShortcut,
-                        size = SmallIconSize,
-                        iconSize = 16.dp,
-                        tint = Notee.colors.icon.copy(alpha = 0.55f),
-                    )
+            Row(
+                modifier = Modifier.fillMaxSize().weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+
+            ) {
+
+                if (backInTheBand != null) {
+                    Spacer(Modifier.width(MediumPadding))
+                    PaneBackInTheBand(backInTheBand, compositionUiState.onBackToLinkOrigin)
+                    Spacer(Modifier.weight(1f))
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-
-                if (platformIsDesktop()) {
-                    TrafficLightControls(
-                        modifier = Modifier,
-                        windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
-                    )
-                }
+                if (platformIsDesktop()) TrafficLightControls(
+                    modifier = Modifier,
+                    windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
+                )
 
             }
 
+        }
+
+        linkOrigin?.takeIf { backInTheBand == null }?.let { origin ->
+            PaneBackLine(origin, isTouch = isTouch, onBack = compositionUiState.onBackToLinkOrigin)
         }
 
         /*Box(
@@ -242,6 +236,7 @@ fun CompositionScreen(
         paneBlocks.menus = itemMenuState
         PaneDragFocus(paneBlocks)
         paneBlocks.onInsert = compositionUiState.onInsertBlock
+        PaneInsertLabelsReader(paneBlocks)
         paneBlocks.onAddPicturesBeside = compositionUiState.onAddPicturesBeside
         paneBlocks.isOneBlock = compositionUiState.isOneBlock
         val canMoveBlocks by compositionUiState.canMoveBlocksStateFlow.collectAsStateWithLifecycle()

@@ -27,6 +27,10 @@ import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Checkbox
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ListBullets
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.ListNumbers
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Paperclip
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Pilcrow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
@@ -39,10 +43,11 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_insert_bullet_list
 import noteelus.composeapp.generated.resources.composition_insert_divider
 import noteelus.composeapp.generated.resources.composition_insert_list
+import noteelus.composeapp.generated.resources.composition_insert_title
 import noteelus.composeapp.generated.resources.composition_insert_numbered_list
 import noteelus.composeapp.generated.resources.composition_insert_picture
 import noteelus.composeapp.generated.resources.composition_insert_text
-import noteelus.composeapp.generated.resources.composition_insert_title
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.toolbar_blockquote
 import noteelus.composeapp.generated.resources.toolbar_checkbox
 import noteelus.composeapp.generated.resources.toolbar_code
@@ -52,6 +57,8 @@ import noteelus.composeapp.generated.resources.toolbar_graph
 import noteelus.composeapp.generated.resources.toolbar_heading_1
 import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
+import noteelus.composeapp.generated.resources.toolbar_join_file
+import noteelus.composeapp.generated.resources.toolbar_note_link
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_word_column_1
 import noteelus.composeapp.generated.resources.toolbar_word_column_2
@@ -83,46 +90,66 @@ internal data class PaneItemSource(val start: Int, val end: Int, val group: Stri
 // A place the pane's + chose: after the part at after, in this text of this note
 data class PanePlace(val bufferId: Long, val text: String, val after: IntRange)
 
-// What the pane's + and context menu insert, as the toolbar does: its label and icon, the words it writes
-// for the user to type over, and how the toolbar's own function writes it on an empty line. The picture
-// goes through the toolbar's file dialog, and the divider has no button of its own
+// What « Insérer » writes after a block of the pane, from the + under it or from its menu: every
+// block the editor's toolbar writes, in the toolbar's own words and with its icons, then the three
+// the toolbar has no button for (a paragraph, the two lists with no box, the divider). words are
+// what it writes for the user to type over. A picture, a file and a link to a note first ask which,
+// through the toolbar's own dialogs; a link in a text and the marks of a text are no block
 enum class PaneInsertKind(
     val label: StringResource,
     val icon: ImageVector,
     val words: List<StringResource> = emptyList(),
+    val family: PaneInsertFamily? = null,
 ) {
     Text(Res.string.composition_insert_text, ToolbarIconPack.Pilcrow),
-    Heading1(Res.string.toolbar_heading_1, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
-    Heading2(Res.string.toolbar_heading_2, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
-    Heading3(Res.string.toolbar_heading_3, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
-    BulletList(Res.string.composition_insert_bullet_list, ToolbarIconPack.Pilcrow),
-    NumberedList(Res.string.composition_insert_numbered_list, ToolbarIconPack.Pilcrow),
-    Checklist(Res.string.toolbar_checkbox, ToolbarIconPack.Checkbox),
+    Heading1(Res.string.toolbar_heading_1, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title), PaneInsertFamily.Title),
+    Heading2(Res.string.toolbar_heading_2, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title), PaneInsertFamily.Title),
+    Heading3(Res.string.toolbar_heading_3, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title), PaneInsertFamily.Title),
+    BulletList(Res.string.composition_insert_bullet_list, ToolbarIconPack.ListBullets, family = PaneInsertFamily.List),
+    NumberedList(Res.string.composition_insert_numbered_list, ToolbarIconPack.ListNumbers, family = PaneInsertFamily.List),
+    Checklist(Res.string.toolbar_checkbox, ToolbarIconPack.Checkbox, family = PaneInsertFamily.List),
     Quote(Res.string.toolbar_blockquote, ToolbarIconPack.Blockquote),
     Code(Res.string.toolbar_code, ToolbarIconPack.Prompt),
     Table(Res.string.toolbar_table, ToolbarIconPack.TableRow, listOf(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2)),
     Graph(Res.string.toolbar_graph, ToolbarIconPack.ChartDots, listOf(Res.string.toolbar_word_title)),
     Field(Res.string.toolbar_field, ToolbarIconPack.Variable, listOf(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name)),
-    Section(Res.string.toolbar_collapsed_section, ToolbarIconPack.SourceCode, listOf(Res.string.toolbar_word_title)),
     Picture(Res.string.composition_insert_picture, ToolbarIconPack.Polaroid),
+    File(Res.string.toolbar_join_file, ToolbarIconPack.Paperclip),
+    NoteLink(Res.string.toolbar_note_link, ToolbarIconPack.NoteLink),
+    Section(Res.string.toolbar_collapsed_section, ToolbarIconPack.SourceCode, listOf(Res.string.toolbar_word_title)),
     Divider(Res.string.composition_insert_divider, ToolbarIconPack.SeparatorHorizontal);
 
-    companion object {
-        val Title: PaneInsertKind get() = Heading1
-        val List: PaneInsertKind get() = Checklist
+    // Whether the block starts with a text the user types at once: in the pane alone, its caret
+    // goes there. The others are chosen, set or typed in once they show
+    val startsWithText: Boolean get() = when (this) {
+        Text, Heading1, Heading2, Heading3, BulletList, NumberedList, Checklist -> true
+        else -> false
     }
+
+    // The first of a group of the list: a divider is drawn above it. What is written, what is
+    // quoted, what holds data, what comes from elsewhere, what lays out the page
+    val startsAGroup: Boolean get() = this == Quote || this == Table || this == Picture || this == Section
+}
+
+// The kinds « Insérer » keeps under one entry that opens on them, so that its list stays short
+// enough for a small window: the titles by size, in the words alone as a title's own « Niveau »,
+// and the three lists
+enum class PaneInsertFamily(val label: StringResource, val icon: ImageVector, val showsIcons: Boolean) {
+    Title(Res.string.composition_insert_title, ToolbarIconPack.TextSize, showsIcons = false),
+    List(Res.string.composition_insert_list, ToolbarIconPack.ListBullets, showsIcons = true),
 }
 
 // How the toolbar writes this kind on an empty line, with the words read in the app's language.
-// Null for the picture, which the editor writes once its files are chosen
+// Null for what is written once chosen in a dialog: a picture, a file, the note linked
 internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>): ((TextAndSelection) -> TextAndSelection)? = when (this) {
     PaneInsertKind.Text -> { line -> line }
     // The word to type over, then the toolbar's # on its line
     PaneInsertKind.Heading1 -> { line -> line.typed(words[0]).setHeading(1) }
     PaneInsertKind.Heading2 -> { line -> line.typed(words[0]).setHeading(2) }
     PaneInsertKind.Heading3 -> { line -> line.typed(words[0]).setHeading(3) }
-    PaneInsertKind.BulletList -> { line -> line.typed("- ").let { it.copy(selection = TextRange(it.selection.max)) } }
-    PaneInsertKind.NumberedList -> { line -> line.typed("1. ").let { it.copy(selection = TextRange(it.selection.max)) } }
+    // The toolbar has the list with boxes only: the two others are its mark, the cursor after it
+    PaneInsertKind.BulletList -> { line -> line.marked("- ") }
+    PaneInsertKind.NumberedList -> { line -> line.marked("1. ") }
     PaneInsertKind.Checklist -> { line -> line.toggleCheckbox() }
     PaneInsertKind.Quote -> { line -> line.toggleQuote() }
     PaneInsertKind.Code -> { line -> line.toggleCode() }
@@ -130,30 +157,51 @@ internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>)
     PaneInsertKind.Graph -> { line -> line.insertGraph(words[0]) }
     PaneInsertKind.Field -> { line -> line.insertField(words[0], words[1]) }
     PaneInsertKind.Section -> { line -> line.toggleDetailsSection(words[0]) }
-    PaneInsertKind.Divider -> { line -> line.typed("---").let { it.copy(selection = TextRange(it.selection.max)) } }
-    PaneInsertKind.Picture -> null
+    PaneInsertKind.Divider -> { line -> line.marked("---") }
+    PaneInsertKind.Picture, PaneInsertKind.File, PaneInsertKind.NoteLink -> null
 }
 
-// The insert actions for all kinds, grouped with dividers between major categories matching the toolbar layout
+// The words of « Insérer », of each kind and of each family, read once for the whole pane in the
+// app's language: the menu of each block is then made of them without reading a resource again.
+// The same words read again are the same labels: no menu is made again for them
+internal data class PaneInsertLabels(val insert: String, val kinds: kotlin.collections.List<String>, val families: kotlin.collections.List<String>)
+
+// Reads them into the pane's blocks. On its own, so that a note typed in, which draws the pane
+// again, reads nothing again
 @Composable
-internal fun paneInsertMenuEntries(onInsert: (PaneInsertKind) -> Unit): kotlin.collections.List<NoteeMenuEntry> {
-    return PaneInsertKind.entries.flatMap { kind ->
-        val entry = NoteeMenuEntry.Action(
-            label = stringResource(kind.label),
-            icon = kind.icon,
-            onClick = { onInsert(kind) },
-        )
-        if (kind == PaneInsertKind.BulletList ||
-            kind == PaneInsertKind.Quote ||
-            kind == PaneInsertKind.Table ||
-            kind == PaneInsertKind.Section
-        ) {
-            listOf(NoteeMenuEntry.Divider, entry)
-        } else {
-            listOf(entry)
+internal fun PaneInsertLabelsReader(blocks: PaneBlocks) {
+    blocks.insertLabels = PaneInsertLabels(
+        insert = stringResource(Res.string.composition_menu_insert),
+        kinds = PaneInsertKind.entries.map { stringResource(it.label) },
+        families = PaneInsertFamily.entries.map { stringResource(it.label) },
+    )
+}
+
+// The list of « Insérer », in groups with a divider between two, a family under its one entry
+internal fun paneInsertMenuEntries(labels: PaneInsertLabels, onInsert: (PaneInsertKind) -> Unit): kotlin.collections.List<NoteeMenuEntry> {
+    fun entryOf(kind: PaneInsertKind) = NoteeMenuEntry.Action(
+        label = labels.kinds[kind.ordinal],
+        icon = kind.icon.takeIf { kind.family?.showsIcons != false },
+        onClick = { onInsert(kind) },
+    )
+    return PaneInsertKind.entries.flatMapIndexed { index, kind ->
+        val family = kind.family
+        val entry = when {
+            family == null -> entryOf(kind)
+            // Its first kind is where the family's entry goes
+            PaneInsertKind.entries.getOrNull(index - 1)?.family != family -> NoteeMenuEntry.SubMenu(
+                label = labels.families[family.ordinal],
+                icon = family.icon,
+                entries = PaneInsertKind.entries.filter { it.family == family }.map(::entryOf),
+            )
+            else -> null
         }
+        listOfNotNull(NoteeMenuEntry.Divider.takeIf { kind.startsAGroup }, entry)
     }
 }
+
+// The text with a mark typed at the cursor, the cursor after it
+private fun TextAndSelection.marked(mark: String): TextAndSelection = typed(mark).let { it.copy(selection = TextRange(it.selection.max)) }
 
 // The text with a word typed at the cursor, selected
 internal fun TextAndSelection.typed(word: String): TextAndSelection {

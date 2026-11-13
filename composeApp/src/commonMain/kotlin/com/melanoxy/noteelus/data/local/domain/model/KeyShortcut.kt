@@ -60,39 +60,13 @@ enum class KeyShortcut(
     // The link field, as in most editors: Cmd+K on the Mac, Ctrl+K elsewhere
     LINK({ event, os -> event.isFormatKey(Key.K, os) }),
 
-    NAVIGATE_BACK({ event, os ->
-        event.type == KeyEventType.KeyDown &&
-                if (os == PlatformOs.MAC || os == PlatformOs.IOS) {
-                    event.key == Key.LeftBracket &&
-                            event.isMetaPressed &&
-                            !event.isCtrlPressed &&
-                            !event.isAltPressed &&
-                            !event.isShiftPressed
-                } else {
-                    event.key == Key.DirectionLeft &&
-                            event.isAltPressed &&
-                            !event.isCtrlPressed &&
-                            !event.isMetaPressed &&
-                            !event.isShiftPressed
-                }
-    }),
+    // Précédent and Suivant, the note open before and the one come back from, as a browser's: Cmd+[
+    // and Cmd+] on the Mac and an iPad, where Option with an arrow moves the cursor by a word;
+    // Alt+← and Alt+→ on Windows. None on Android, where Alt with an arrow goes to an end of the
+    // line and the system's Back does it
+    NAVIGATE_BACK({ event, os -> event.isHistoryKey(Key.LeftBracket, Key.DirectionLeft, os) }),
 
-    NAVIGATE_FORWARD({ event, os ->
-        event.type == KeyEventType.KeyDown &&
-                if (os == PlatformOs.MAC || os == PlatformOs.IOS) {
-                    event.key == Key.RightBracket &&
-                            event.isMetaPressed &&
-                            !event.isCtrlPressed &&
-                            !event.isAltPressed &&
-                            !event.isShiftPressed
-                } else {
-                    event.key == Key.DirectionRight &&
-                            event.isAltPressed &&
-                            !event.isCtrlPressed &&
-                            !event.isMetaPressed &&
-                            !event.isShiftPressed
-                }
-    });
+    NAVIGATE_FORWARD({ event, os -> event.isHistoryKey(Key.RightBracket, Key.DirectionRight, os) });
 
     companion object {
         fun fromKeyEvent(event: KeyEvent, platformOs: PlatformOs): KeyShortcut? {
@@ -108,6 +82,17 @@ enum class KeyShortcut(
 private fun KeyEvent.isFormatKey(letter: Key, os: PlatformOs): Boolean {
     val withTheCommandKey = if (os == PlatformOs.MAC) isMetaPressed && !isCtrlPressed else isCtrlPressed || isMetaPressed
     return type == KeyEventType.KeyDown && key == letter && withTheCommandKey && !isShiftPressed && !isAltPressed
+}
+
+// The bracket with Cmd alone on the Mac and an iPad, the arrow with Alt alone on Windows. AltGr,
+// which a French keyboard of Windows types [ and ] with, is Ctrl and Alt together: never taken
+private fun KeyEvent.isHistoryKey(bracket: Key, arrow: Key, os: PlatformOs): Boolean {
+    if (type != KeyEventType.KeyDown || isShiftPressed) return false
+    return when (os) {
+        PlatformOs.MAC, PlatformOs.IOS -> key == bracket && isMetaPressed && !isCtrlPressed && !isAltPressed
+        PlatformOs.WINDOWS -> key == arrow && isAltPressed && !isCtrlPressed && !isMetaPressed
+        PlatformOs.ANDROID -> false
+    }
 }
 
 private val platformOs by lazy { getPlatform().platformOs }

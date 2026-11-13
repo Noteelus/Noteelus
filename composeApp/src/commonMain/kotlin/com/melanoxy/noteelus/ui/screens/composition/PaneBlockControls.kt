@@ -112,6 +112,8 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // nothing once the pane was built from another, whose keys may name other blocks
     var builtText: () -> String? = { null }
     var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
+    // The words of « Insérer », once the pane has read them
+    var insertLabels by mutableStateOf<PaneInsertLabels?>(null)
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
     var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
     var onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> }
@@ -992,7 +994,7 @@ private fun PaneBlockPlus(
     DisposableEffect(Unit) {
         onDispose { onHoverChange(false) }
     }
-    val entries = paneInsertMenuEntries(onInsert)
+    val entries = LocalPaneBlocks.current?.insertLabels?.let { paneInsertMenuEntries(it, onInsert) }.orEmpty()
 
     Box(modifier = modifier) {
         Box(

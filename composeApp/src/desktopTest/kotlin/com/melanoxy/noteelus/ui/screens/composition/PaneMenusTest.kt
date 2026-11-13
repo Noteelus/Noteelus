@@ -164,7 +164,7 @@ class PaneMenusTest {
         app.select(TextRange(note.length))
         val code = boundsOfText("val answer = 42")
         scene.rightClickAt(code.center.x, code.center.y)
-        openMenuLabels(up, down, editInEditor, insert)
+        openMenuLabels(up, down, insert, editInEditor)
         // Nothing is selected: nothing to copy
         assertEquals(0, scene.allBoundsOf(isText(copy)).size)
 
@@ -179,7 +179,7 @@ class PaneMenusTest {
         scene.drag(code.left + 1f, code.center.y, code.right - 1f, code.center.y)
         scene.renderFrame()
         scene.rightClickAt(code.center.x, code.center.y)
-        openMenuLabels(copy, up, down, editInEditor, insert)
+        openMenuLabels(copy, up, down, insert, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the selection is in the clipboard, it holds '${clipboard.text}'") {
@@ -192,7 +192,7 @@ class PaneMenusTest {
         openNote()
         val paragraph = boundsOfText("Un paragraphe simple")
         scene.rightClickAt(paragraph.center.x, paragraph.center.y)
-        openMenuLabels(up, down, editInEditor, insert)
+        openMenuLabels(up, down, insert, editInEditor)
         // The entry carries its pencil left of the label, muted at rest and in the accent (coral)
         // under the pointer (docs/design/menus.md): its thin strokes are smoothed, so the warm hue
         // is looked for rather than the exact colour. The menu fades in, so the clock moves while
@@ -265,7 +265,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(cut, copy, fieldSettings, up, down, editInEditor, insert)
+        openMenuLabels(cut, copy, fieldSettings, up, down, insert, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }

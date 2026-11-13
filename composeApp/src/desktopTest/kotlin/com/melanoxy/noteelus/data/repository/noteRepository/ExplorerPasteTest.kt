@@ -357,6 +357,20 @@ class ExplorerPasteTest {
         assertNull(repository.duplicateNote(source.id, "(copy)"))
     }
 
+    // A note whose folder is in the Corbeille while it is not, as Drive may leave them for a
+    // moment: no copy is made in a folder nobody sees
+    @Test
+    fun aNoteWhoseFolderAloneIsDeletedIsNotDuplicated() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "Orphan")
+        database.useWriterConnection { connection ->
+            connection.usePrepared("UPDATE folder SET deletedAt = 1 WHERE id = $folderId") { it.step() }
+        }
+
+        assertNull(repository.duplicateNote(source.id, "(copy)"))
+        assertEquals(1L, rowCount("note"))
+    }
+
     @Test
     fun duplicatingMultipleTimesAssignsAscendingPositions() = runTest {
         val folderId = folder("Folder")

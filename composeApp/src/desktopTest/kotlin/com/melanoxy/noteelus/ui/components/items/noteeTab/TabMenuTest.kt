@@ -24,10 +24,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.explorer_copy_suffix
+import noteelus.composeapp.generated.resources.explorer_menu_duplicate
 import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.tab_menu_add_favourite
-import noteelus.composeapp.generated.resources.tab_menu_duplicate
 import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
 import noteelus.composeapp.generated.resources.tab_menu_reveal
 import org.jetbrains.compose.resources.getString
@@ -50,7 +50,7 @@ class TabMenuTest {
     private val addFavourite = runBlocking { getString(Res.string.tab_menu_add_favourite) }
     private val removeFavourite = runBlocking { getString(Res.string.tab_menu_remove_favourite) }
     private val reveal = runBlocking { getString(Res.string.tab_menu_reveal) }
-    private val duplicate = runBlocking { getString(Res.string.tab_menu_duplicate) }
+    private val duplicate = runBlocking { getString(Res.string.explorer_menu_duplicate) }
     private val delete = runBlocking { getString(Res.string.explorer_tool_delete) }
 
     // Three notes in a folder, the third one open
