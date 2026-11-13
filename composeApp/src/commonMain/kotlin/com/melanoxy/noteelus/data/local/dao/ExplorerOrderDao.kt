@@ -166,21 +166,17 @@ interface ExplorerOrderDao {
     suspend fun copyNote(noteId: Long, target: NotePlace, copySuffix: String, now: Instant): PasteOutcome {
         val source = liveNote(noteId) ?: return PasteOutcome.SourceGone
         if (!isLive(target)) return PasteOutcome.TargetGone
-        val title = if (source.title.isBlank()) copySuffix else "${source.title} $copySuffix"
-        insertNote(copyOf(source, target, title, nextNotePosition(target), now))
+        insertNote(copyOf(source, target, copyTitleOf(source.title, copySuffix), nextNotePosition(target), now))
         return PasteOutcome.Pasted
     }
 
-    // Duplicates a note into its existing folder or container, last among them, named « <titre> <copySuffix> »
-    // (or « <copySuffix> » if the title is blank). It is not a favourite and has a new UUID.
-    // Returns the new note's id, or null if the source note or its parent is gone.
+    // Dupliquer: the copy Coller would make of the note in its own folder or container, last there.
+    // Its id, null when the note or its place is gone
     @Transaction
     suspend fun duplicateNote(noteId: Long, copySuffix: String, now: Instant): Long? {
         val source = liveNote(noteId) ?: return null
-        val target = source.place
-        if (!isLive(target)) return null
-        val title = if (source.title.isBlank()) copySuffix else "${source.title} $copySuffix"
-        return insertNote(copyOf(source, target, title, nextNotePosition(target), now))
+        if (!isLive(source.place)) return null
+        return insertNote(copyOf(source, source.place, copyTitleOf(source.title, copySuffix), nextNotePosition(source.place), now))
     }
 
     // The same row, last at the place: its id, uuid and favourite flag stay
@@ -316,6 +312,9 @@ interface ExplorerOrderDao {
         writeSortMode(SortMode.Manual)
     }
 }
+
+// « Courses (copie) »; the copy of a note with no title is « (copie) », with no space before it
+private fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
 
 // A row of its own: a new id and uuid, so that sync sees a new note, and none of the source's
 // favourite flag or Corbeille date

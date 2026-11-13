@@ -19,21 +19,21 @@ import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FilesPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderSearch
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_menu_duplicate
 import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.tab_menu_add_favourite
-import noteelus.composeapp.generated.resources.tab_menu_duplicate
 import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
 import noteelus.composeapp.generated.resources.tab_menu_reveal
 import org.jetbrains.compose.resources.stringResource
 
-// What a tab's menu does to its note: the explorer's rename and delete, its favourite, and showing
-// it in the explorer. Closing a tab is not there: a tab is a note of the open folder, and the app
+// What a tab's menu does to its note: the explorer's rename, duplicate and delete, its favourite,
+// and showing it in the explorer. Closing a tab is not there: a tab is a note of the open folder, and the app
 // has no tab to close yet
 enum class NoteTabMenuAction { Rename, ToggleFavourite, Reveal, Duplicate, Delete }
 
@@ -55,7 +55,7 @@ internal fun noteTabMenuEntries(tab: NoteTabStateItem, onAction: (NoteTabMenuAct
         if (tab.isFavorite) ActionbarIconPack.BookmarkFilled else ActionbarIconPack.Bookmark,
     ) { onAction(NoteTabMenuAction.ToggleFavourite) },
     NoteeMenuEntry.Action(stringResource(Res.string.tab_menu_reveal), ActionbarIconPack.FolderSearch) { onAction(NoteTabMenuAction.Reveal) },
-    NoteeMenuEntry.Action(stringResource(Res.string.tab_menu_duplicate), ActionbarIconPack.Files) { onAction(NoteTabMenuAction.Duplicate) },
+    NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_duplicate), ActionbarIconPack.FilesPlus) { onAction(NoteTabMenuAction.Duplicate) },
     NoteeMenuEntry.Divider,
     NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash, isDestructive = true) {
         onAction(NoteTabMenuAction.Delete)

@@ -22,13 +22,14 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // A block of the pane moves by its handle or its menu, and a + under it inserts what the toolbar does
 class PaneBlocksTest {
 
     private val app = EditorTestApp()
 
-    private val scene = TestScene(height = 800) {
+    private val scene = TestScene {
         NoteeTheme {
             CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
         }
@@ -153,11 +154,16 @@ class PaneBlocksTest {
         openNote()
         pointUnder("Un paragraphe")
         scene.clickOn(isDescribed(plus))
-        val kinds = PaneInsertKind.entries.map { getString(it.label) }
+        // The titles and the lists under one entry each, the other kinds as they are: the whole
+        // list shows in the app's first window, 600 dp high, without scrolling
+        val kinds = listOf(getString(PaneInsertKind.Text.label), getString(PaneInsertFamily.Title.label), getString(PaneInsertFamily.List.label)) +
+            PaneInsertKind.entries.filter { it.family == null && it != PaneInsertKind.Text }.map { getString(it.label) }
         app.waitUntil("the + menu shows ${kinds}, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
             scene.popupCount == 1 && scene.menuLabels() == kinds
         }
+        assertEquals(13, kinds.size)
+        assertTrue(scene.popupTexts.all { it.second.top >= 24f && it.second.bottom <= 600f - 24f }, "the list is cut by the window: ${scene.popupTexts}")
         scene.clickOn(isText(getString(PaneInsertKind.Divider.label)))
         app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))
         undo()
@@ -214,7 +220,7 @@ class PaneBlocksTest {
         val firstOutOfSight = "Ligne %02d".format(lastInSight + 1)
         pointAt("Ligne 00")
         val grip = scene.allBoundsOf(isDescribed(handle)).single()
-        val edge = androidx.compose.ui.geometry.Offset(grip.center.x, 792f)
+        val edge = androidx.compose.ui.geometry.Offset(grip.center.x, 592f)
         scene.drag(listOf(grip.center, edge, edge, edge), steps = 30)
         app.waitUntil("Ligne 00 lands under $firstOutOfSight, the note is ${app.editorText.take(80)}…") {
             val text = app.editorText
@@ -230,7 +236,7 @@ class PaneBlocksTest {
         scene.rightClickAt(inner.center.x, inner.center.y)
         app.waitUntil("the block's menu shows Monter and Descendre, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
-            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, editInEditor, insert)
+            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, insert, editInEditor)
         }
         scene.clickOn(isText(up))
         app.waitForEditorText(note.replace("Dedans un\n\nDedans deux", "Dedans deux\n\nDedans un"))

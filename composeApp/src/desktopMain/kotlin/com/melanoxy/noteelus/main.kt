@@ -52,6 +52,14 @@ import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AppLockState
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
+import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
+import androidx.compose.runtime.DisposableEffect
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.unit.dp
@@ -153,12 +161,27 @@ fun main(args: Array<String>) {
             }
         }
 
+        // Précédent and Suivant are the window's: its keys before anything of the screen, and a
+        // mouse's back and forward buttons wherever the pointer is
+        val historyScope = rememberCoroutineScope()
+        val noteSession = remember { koin.get<NoteRepository>().noteEditorSession }
+        DisposableEffect(Unit) {
+            val listener = AWTEventListener { event ->
+                if (event is MouseEvent && event.id == MouseEvent.MOUSE_PRESSED) {
+                    takeHistoryMouseButtonUnlessLocked(event.button, koin.getOrNull<AppLock>(), noteSession, historyScope)
+                }
+            }
+            Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.MOUSE_EVENT_MASK)
+            onDispose { Toolkit.getDefaultToolkit().removeAWTEventListener(listener) }
+        }
+
         Window(
             onCloseRequest = { closeWindow(saveOnExit) },
             title = "Noteelus",
             icon = windowIcon,
             state = windowState,
             alwaysOnTop = alwaysOnTop,
+            onPreviewKeyEvent = { event -> takeHistoryKeyUnlessLocked(event, koin.getOrNull<AppLock>(), noteSession, historyScope) },
         ) {
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)

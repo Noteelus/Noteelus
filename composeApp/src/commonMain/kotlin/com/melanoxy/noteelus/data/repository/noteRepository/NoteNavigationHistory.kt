@@ -3,164 +3,89 @@ package com.melanoxy.noteelus.data.repository.noteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
-private const val DEFAULT_MAX_HISTORY_SIZE = 50
+// How many notes Précédent can go back through: the oldest are forgotten past it
+private const val HISTORY_SIZE = 50
 
-/**
- * In-memory navigation history stack for note editor sessions.
- * Manages back and forward stacks of note IDs with standard browser-like navigation semantics.
- */
-class NoteNavigationHistory(
-    initialNoteId: Long? = null,
-    private val maxHistorySize: Int = DEFAULT_MAX_HISTORY_SIZE,
-) {
+// The notes opened in this run, in the order they were, as a browser keeps its pages: Précédent
+// goes back to the note left, Suivant comes forward again, and a note opened from there forgets
+// what was forward. Kept in memory only: a new run starts with none. The session writes it, under
+// its lock, each time the open note changes; the screens read its state
+class NoteNavigationHistory(private val size: Int = HISTORY_SIZE) {
+
+    // byLink: the note was reached by a tap on a ::note chip of the note before it, where the
+    // pane's arrow leads back to
+    data class Entry(val noteId: Long, val byLink: Boolean = false)
+
+    // back and forward have the nearest note last. current is null on a draft or an empty folder,
+    // which is no place to come back to
     data class State(
-        val backStack: List<Long> = emptyList(),
-        val forwardStack: List<Long> = emptyList(),
-        val currentNoteId: Long? = null,
-    )
+        val back: List<Entry> = emptyList(),
+        val current: Entry? = null,
+        val forward: List<Entry> = emptyList(),
+    ) {
+        val canGoBack: Boolean get() = back.isNotEmpty()
+        val canGoForward: Boolean get() = forward.isNotEmpty()
 
-    private val _state = MutableStateFlow(
-        State(
-            backStack = emptyList(),
-            forwardStack = emptyList(),
-            currentNoteId = initialNoteId,
+        // The note a link was followed from, while the note it led to is the open one
+        val linkOrigin: Long? get() = if (current?.byLink == true) back.lastOrNull()?.noteId else null
+    }
+
+    private val mutableState = MutableStateFlow(State())
+    val state: StateFlow<State> = mutableState.asStateFlow()
+
+    // The open note changed, by anything but Précédent and Suivant. null for a draft
+    fun opened(noteId: Long?, byLink: Boolean = false) {
+        val before = mutableState.value
+        if (noteId == before.current?.noteId) return
+        mutableState.value = State(
+            back = (before.back + listOfNotNull(before.current)).takeLast(size),
+            // A link followed from a draft has no note to lead back to
+            current = noteId?.let { Entry(it, byLink = byLink && before.current != null) },
         )
-    )
-    val state: StateFlow<State> = _state.asStateFlow()
-
-    private val _canNavigateBack = MutableStateFlow(false)
-    val canNavigateBack: StateFlow<Boolean> = _canNavigateBack.asStateFlow()
-
-    private val _canNavigateForward = MutableStateFlow(false)
-    val canNavigateForward: StateFlow<Boolean> = _canNavigateForward.asStateFlow()
-
-    val currentNoteId: Long? get() = _state.value.currentNoteId
-    val backStack: List<Long> get() = _state.value.backStack
-    val forwardStack: List<Long> get() = _state.value.forwardStack
-
-    init {
-        syncFlows()
     }
 
-    /**
-     * Called when a note is opened by the user.
-     * If [noteId] is the current note, this is a no-op.
-     * Otherwise, pushes [currentNoteId] (if non-null) onto [backStack], sets [currentNoteId] to [noteId],
-     * and clears [forwardStack].
-     */
-    fun onNoteOpened(noteId: Long) {
-        _state.update { current ->
-            if (current.currentNoteId == noteId) {
-                return@update current
-            }
-            val newBackStack = if (current.currentNoteId != null) {
-                (current.backStack + current.currentNoteId).takeLast(maxHistorySize)
-            } else {
-                current.backStack
-            }
-            current.copy(
-                backStack = newBackStack,
-                forwardStack = emptyList(),
-                currentNoteId = noteId,
-            )
+    // The note Précédent opens, null when there is none
+    val previous: Long? get() = mutableState.value.back.lastOrNull()?.noteId
+
+    // The note Suivant opens
+    val next: Long? get() = mutableState.value.forward.lastOrNull()?.noteId
+
+    // Précédent opened the note before
+    fun wentBack() {
+        val before = mutableState.value
+        val target = before.back.lastOrNull() ?: return
+        mutableState.value = State(before.back.dropLast(1), target, (before.forward + listOfNotNull(before.current)).takeLast(size))
+    }
+
+    // Suivant opened the note after
+    fun wentForward() {
+        val before = mutableState.value
+        val target = before.forward.lastOrNull() ?: return
+        mutableState.value = State((before.back + listOfNotNull(before.current)).takeLast(size), target, before.forward.dropLast(1))
+    }
+
+    // Every note the history holds
+    val noteIds: Set<Long> get() = mutableState.value.run { (back + listOfNotNull(current) + forward).map { it.noteId }.toSet() }
+
+    // A note deleted is no place to go back to. The note opened right after it was reached from it:
+    // its arrow would lead elsewhere, so it is no longer one a link led to. Two entries of one note
+    // that the deleted one was between are one
+    fun forget(noteId: Long) {
+        val before = mutableState.value
+        // In the order the notes were opened
+        val timeline = before.back + listOfNotNull(before.current) + before.forward.asReversed()
+        if (timeline.none { it.noteId == noteId }) return
+        val told = timeline.mapIndexed { at, entry ->
+            if (at > 0 && timeline[at - 1].noteId == noteId) entry.copy(byLink = false) else entry
         }
-        syncFlows()
-    }
-
-    /**
-     * Navigates back in history: pops the most recent note from [backStack],
-     * pushes [currentNoteId] onto [forwardStack], and sets [currentNoteId] to the popped note.
-     * Returns the popped note ID, or null if [backStack] was empty.
-     */
-    fun navigateBack(): Long? {
-        var target: Long? = null
-        _state.update { current ->
-            val popped = current.backStack.lastOrNull()
-            if (popped == null) {
-                target = null
-                return@update current
-            }
-            target = popped
-            val newBackStack = current.backStack.dropLast(1)
-            val newForwardStack = if (current.currentNoteId != null) {
-                (current.forwardStack + current.currentNoteId).takeLast(maxHistorySize)
-            } else {
-                current.forwardStack
-            }
-            current.copy(
-                backStack = newBackStack,
-                forwardStack = newForwardStack,
-                currentNoteId = popped,
-            )
-        }
-        syncFlows()
-        return target
-    }
-
-    /**
-     * Navigates forward in history: pops the most recent note from [forwardStack],
-     * pushes [currentNoteId] onto [backStack], and sets [currentNoteId] to the popped note.
-     * Returns the popped note ID, or null if [forwardStack] was empty.
-     */
-    fun navigateForward(): Long? {
-        var target: Long? = null
-        _state.update { current ->
-            val popped = current.forwardStack.lastOrNull()
-            if (popped == null) {
-                target = null
-                return@update current
-            }
-            target = popped
-            val newForwardStack = current.forwardStack.dropLast(1)
-            val newBackStack = if (current.currentNoteId != null) {
-                (current.backStack + current.currentNoteId).takeLast(maxHistorySize)
-            } else {
-                current.backStack
-            }
-            current.copy(
-                backStack = newBackStack,
-                forwardStack = newForwardStack,
-                currentNoteId = popped,
-            )
-        }
-        syncFlows()
-        return target
-    }
-
-    /**
-     * Removes [noteId] from both back and forward stacks (e.g. when a note is deleted).
-     */
-    fun onNoteDeleted(noteId: Long) {
-        _state.update { current ->
-            val newBack = current.backStack.filter { it != noteId }
-            val newForward = current.forwardStack.filter { it != noteId }
-            val newCurrent = if (current.currentNoteId == noteId) null else current.currentNoteId
-            current.copy(
-                backStack = newBack,
-                forwardStack = newForward,
-                currentNoteId = newCurrent,
-            )
-        }
-        syncFlows()
-    }
-
-    /**
-     * Clears all navigation history.
-     */
-    fun clear() {
-        _state.value = State(
-            backStack = emptyList(),
-            forwardStack = emptyList(),
-            currentNoteId = null,
+        fun List<Entry>.kept(): List<Entry> = filter { it.noteId != noteId }
+            .fold(emptyList()) { kept, entry -> if (kept.lastOrNull()?.noteId == entry.noteId) kept else kept + entry }
+        val current = before.current?.let { told[before.back.size] }?.takeIf { it.noteId != noteId }
+        mutableState.value = State(
+            back = told.take(before.back.size).kept().dropLastWhile { it.noteId == current?.noteId },
+            current = current,
+            forward = told.drop(timeline.size - before.forward.size).asReversed().kept().dropLastWhile { it.noteId == current?.noteId },
         )
-        syncFlows()
-    }
-
-    private fun syncFlows() {
-        val s = _state.value
-        _canNavigateBack.value = s.backStack.isNotEmpty()
-        _canNavigateForward.value = s.forwardStack.isNotEmpty()
     }
 }

@@ -119,6 +119,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -1244,15 +1245,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
     }
 
+    // Dupliquer, from a note's row or its tab: the copy opens, as a new note does, and its row is
+    // the one highlighted once the tree shows it, so that what the explorer's tools act on is the
+    // note on the screen. A note deleted since says so, as Coller does
     private fun duplicateNote(noteId: Long) {
         viewModelScope.launch {
-            val copySuffix = getString(Res.string.explorer_copy_suffix)
-            val newNoteId = noteRepository.duplicateNote(noteId, copySuffix) ?: return@launch
-            noteEditorSession.openNote(newNoteId)
-            val tree = noteRepository.getNotesTreeFlow().first { tree ->
-                explorerElementsOf(tree).noteElement(newNoteId) != null
-            }
-            explorerElementSelectedMutableStateFlow.value = explorerElementsOf(tree).noteElement(newNoteId)
+            val copyId = noteRepository.duplicateNote(noteId, getString(Res.string.explorer_copy_suffix))
+                ?: return@launch showSnackbar(Res.string.snackbar_paste_source_gone)
+            noteEditorSession.openNote(copyId)
+            val copy = withTimeoutOrNull(2_000) {
+                explorerTreeStateFlow.map { explorerElementsOf(it).noteElement(copyId) }.filterNotNull().first()
+            } ?: return@launch
+            explorerElementSelectedMutableStateFlow.value = copy
         }
     }
 
