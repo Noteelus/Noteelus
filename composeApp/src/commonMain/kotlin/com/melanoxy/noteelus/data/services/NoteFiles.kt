@@ -54,16 +54,16 @@ class NoteFiles(
         suspend fun store(name: String, extension: String, bytes: ByteArray): StoredAttachment {
             vault?.sealNewFileOrTwin(noteId, name, bytes, draftPlace)?.let { return StoredAttachment(it.storedName, name) }
             plainTwinOf(name, bytes, openText, stored)?.let { twin -> return StoredAttachment(twin, name).also { stored += twin } }
-            val storedName = lock.withLock {
-                val filePath = storage.saveFile(fileName = name, data = bytes)
-                filePath.substringAfterLast('/').substringAfterLast('\\').also { keptThisRun += it }
+            val filePath = lock.withLock {
+                storage.saveFile(fileName = name, data = bytes).also { keptThisRun += storedNameOf(it) }
             }
+            val storedName = storedNameOf(filePath)
             stored += storedName
             // Its original name, extension and legend, kept with the first copy only: a reused file
             // keeps the row of the line that brought it
             documentFiles?.createDocumentFileEntry(
                 DocumentFileEntity(
-                    filePath = "${storage.getStoragePath()}/$storedName",
+                    filePath = filePath,
                     fileName = name,
                     fileExtension = extension,
                     fileSize = bytes.size.toLong(),
@@ -123,6 +123,8 @@ class NoteFiles(
     }
 
     private fun pathOf(storedName: String) = "${storage.getStoragePath()}/$storedName"
+
+    private fun storedNameOf(filePath: String) = filePath.substringAfterLast('/').substringAfterLast('\\')
 
     // ---- THE LAUNCH'S CLEAN-UP ----
 
