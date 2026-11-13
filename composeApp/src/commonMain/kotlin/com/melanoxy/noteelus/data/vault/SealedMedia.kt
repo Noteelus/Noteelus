@@ -41,7 +41,8 @@ sealed interface PaneFile {
 // stays open (§1 says what that copy does not protect against)
 class SealedFileOpener(internal val opener: FileOpener, private val vault: () -> ContainerVault?) : FileOpener {
     override suspend fun open(path: String) {
-        opener.open(vault()?.openedCopyOf(path) ?: throw IllegalStateException("the file does not open"))
+        val vault = vault() ?: return opener.open(path)
+        opener.open(vault.openedCopyOf(path) ?: throw IllegalStateException("the file does not open"))
     }
 }
 

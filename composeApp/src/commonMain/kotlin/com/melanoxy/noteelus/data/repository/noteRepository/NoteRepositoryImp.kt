@@ -281,7 +281,7 @@ class NoteRepositoryImp(
     // The opened copies of a sealed note's files go when another note opens
     init {
         if (vault != null) applicationScope.launch {
-            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { vault.emptyOpenFolders() }
+            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { vault.emptyOpenFoldersBut(it) }
         }
     }
 

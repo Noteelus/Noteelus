@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.vault
 
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
+import androidx.room3.useWriterConnection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -110,6 +111,54 @@ class ContainerLockTest {
         assertEquals("le texte du coffre tapé", app.editorText())
         assertFalse(app.vault.isOpen(firstUuid))
         assertTrue(first != second)
+    }
+
+    // A full disk at the lock: the note's text cannot be sealed, so the container stays open with
+    // the note and its text in the editor; the next lock, the disk back, seals it
+    @Test
+    fun aLockWhoseSaveFailsLeavesTheContainerOpenAndTheTextInTheEditor() = runBlocking<Unit> {
+        val (containerId, uuid) = openContainer()
+        val noteId = app.repository.getNotesDirectlyInContainerFlow(containerId).first().single().id
+        app.session.openNote(noteId)
+        app.session.edit(app.session.editorStateFlow.value.bufferId, EditKind.EditorKeys) { it.copy(text = it.text + " tapé") }
+        app.database.useWriterConnection { connection ->
+            connection.usePrepared("CREATE TRIGGER fullDisk BEFORE UPDATE ON note WHEN NEW.id = $noteId BEGIN SELECT RAISE(ABORT, 'disk full'); END") { it.step() }
+        }
+
+        assertFalse(app.vault.lock(containerId))
+        assertTrue(app.vault.isOpen(uuid))
+        assertEquals(noteId, app.session.editorStateFlow.value.noteId)
+        assertEquals("le texte du coffre tapé", app.editorText())
+
+        app.database.useWriterConnection { connection -> connection.usePrepared("DROP TRIGGER fullDisk") { it.step() } }
+        assertTrue(app.vault.lock(containerId))
+        app.unlock(containerId)
+        assertEquals("le texte du coffre tapé", app.repository.getNoteById(noteId).first()?.content)
+    }
+
+    // A crash in the middle of the files' job, both ways: a plain copy left beside its sealed one,
+    // a file whose sealed copy was never written. The next unlock finishes the job
+    @Test
+    fun theFilesJobOfTheNextUnlockFinishesWhatACrashLeft() = runBlocking<Unit> {
+        val containerId = app.container()
+        val names = (1..3).map { com.melanoxy.noteelus.data.services.storageFileName("f$it.txt") }
+        names.forEachIndexed { i, name -> java.io.File(app.folder, name).writeText("fichier $i") }
+        app.note(NotePlace.Container(containerId), "Titre", names.joinToString("\n") { "![f]($it)" })
+        app.encrypt(containerId)
+        val uuid = checkNotNull(app.database.sealedDao().container(containerId)).uuid
+        app.vault.filesDone(uuid)
+        // The crash, as the disk would show it
+        java.io.File(app.folder, names[0]).writeText("fichier 0")
+        app.files.delete(checkNotNull(app.files.sealedFile(uuid, names[1])))
+        java.io.File(app.folder, names[1]).writeText("fichier 1")
+
+        app.vault.lock(containerId)
+        app.unlock(containerId)
+        app.vault.filesDone(uuid)
+        for ((i, name) in names.withIndex()) {
+            assertFalse(java.io.File(app.folder, name).exists(), "the plain copy of $name is left")
+            assertEquals("fichier $i", app.vault.openPicture(app.files.shownPath(uuid, name))?.decodeToString())
+        }
     }
 
     private suspend fun waitUntil(condition: () -> Boolean) {

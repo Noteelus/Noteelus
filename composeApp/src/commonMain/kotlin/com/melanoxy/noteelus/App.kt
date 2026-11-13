@@ -171,11 +171,15 @@ fun App(
 
         // The lock: the time away counts from when the window lost the focus or the app went to
         // the background. Sync above goes on while locked; what the owner typed is saved at once
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { appLock?.wentAway() }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appLock?.cameBack() }
         // The encrypted containers count their time away from the same moments
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { containerVault?.wentAway() }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { containerVault?.cameBack() }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+            appLock?.wentAway()
+            containerVault?.wentAway()
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            appLock?.cameBack()
+            containerVault?.cameBack()
+        }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
         // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
         // dialog or a message of the note must not be waiting behind it when the password is typed

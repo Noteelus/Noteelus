@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.drive
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.vault.Encryption
 import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -24,8 +25,13 @@ class EncryptedContainerSyncTest {
 
     @AfterTest
     fun close() {
-        a.close()
-        b.close()
+        try {
+            // No plain row of B ever landed in A's encrypted container
+            assertEquals(emptyList(), runBlocking { rowsBreakingTheRuleIn(a.database) })
+        } finally {
+            a.close()
+            b.close()
+        }
     }
 
     private fun driveHolds(text: String) = drive.files.values.any { file ->
