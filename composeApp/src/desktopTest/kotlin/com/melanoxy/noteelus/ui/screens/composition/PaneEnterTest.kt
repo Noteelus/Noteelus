@@ -230,7 +230,6 @@ class PaneEnterTest {
                                 lines(note).apply { add(typed.line + 1, "$indent- ") }.joinToString("\n") to
                                     lines(note).apply { add(typed.line + 1, "$indent- Z") }.joinToString("\n")
                             }
-                            else -> error("no other kind")
                         }
                         if (written != afterEnter) {
                             problems += "$what wrote '${show(written)}'"
