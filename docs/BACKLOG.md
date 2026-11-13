@@ -198,6 +198,8 @@ The order puts first what needs the owner's hands, so that his part is never wha
 
 ## Decisions of the owner, 13 November: making the app public
 
+- **A video's round play mark shows only under the pointer** (the owner, 13 November, from a picture of a video in a note: « le triangle devrait se montrer qu'en hover »). With a mouse the large round mark in the middle of the video's picture is drawn only while the pointer is over the video's card, with the short fade of the picture's other controls, and goes with the pointer; the bar under the picture keeps its own ▶; a click plays as before; a finger (Android, a touch on a screen) keeps the mark as it was; an export still draws it; not drawn, it stays reachable with the keyboard. A paused GIF has no such disc (its button is the one the owner chose at the top left), so it is untouched. Built on branch `worktree-agent-aebe792f3e2517e66`, to merge; 6 new tests in `VideoPaneTest` (red without the change), pictures in `docs/design/video/`, notes in `docs/design/video.md`. Not run: Android on the emulator (the finger's rule is the pane's, `LocalPaneBlocks.isTouch`, and is tested on a desktop pane with `isTouch = true`).
+
 - **The app will be open source** (his words: « l'app sera opensource »). Not chosen yet: the licence, and when the repository `MattAzerty/Noteelus` stops being private.
 - **Pay what you want** (« pay what u want »): free to download, no account, no subscription. Not chosen yet: where the payment goes through.
 
