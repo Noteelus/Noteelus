@@ -146,6 +146,39 @@ class PaneEnterTest {
     @Test
     fun enterAtTheEndOfTheItalicParagraphBesideTheEditor() = enterAtTheEndOfTheItalicParagraph(LayoutMode.Advanced, "\n\n")
 
+    // Under the last block, the empty paragraph a click below everything opens, which the note does
+    // not hold yet: Enter writes its first line end, the caret on the line under it, and the letter
+    // typed next lands there
+    @Test
+    fun enterInTheParagraphOpenedBelowTheLastBlock() = runBlocking {
+        launch(LayoutMode.Rendered, height = 1000)
+        until({ "the pane is laid out" }) { boundsOf(italic) != null }
+        scene!!.clickAt(400f, 990f)
+        until({ "the paragraph opened below has the caret, the field shows '${field?.let(::show)}'" }) { field == "" }
+        assertEquals(note, app.editorText)
+        scene!!.pressKey(Key.Enter)
+        app.waitForEditorText(note + "\n")
+        until({ "the paragraph shows its first line end, it shows '${field?.let(::show)}'" }) { field == "\n" }
+        assertEquals(TextRange(1), scene!!.focusedFieldSelection)
+        scene!!.typeText("Z")
+        app.waitForEditorText(note + "\nZ")
+    }
+
+    // Enter with words selected in an item takes its rule as with a caret: a new item under it, which
+    // the letter typed next lands in, the words left as they were
+    @Test
+    fun enterWithASelectionInAnItem() = runBlocking {
+        launch(LayoutMode.Rendered)
+        clickIn(tulipes, atTheEnd = true)
+        scene!!.selectInFocusedField(12, 19)
+        scene!!.renderFrame()
+        scene!!.pressKey(Key.Enter)
+        app.waitForEditorText(note.replace("15 novembre\n", "15 novembre\n- \n"))
+        until({ "the new item has the caret, it shows '${field?.let(::show)}'" }) { field == "" }
+        scene!!.typeText("Z")
+        app.waitForEditorText(note.replace("15 novembre\n", "15 novembre\n- Z\n"))
+    }
+
     // ---- EVERY CARET OF EVERY TEXT ----
 
     // A text of the note the pane types in, and what Enter writes there: a title and an item have a
@@ -275,8 +308,37 @@ class PaneEnterTest {
         scene!!.isFrozen = false
         val ended = note.replace("15 novembre\n", "15 novembre\n\n\n\n")
         app.waitForEditorText(ended)
-        until({ "the paragraph between the lists has the caret, the field shows '${field?.let(::show)}'" }) { field == "" }
+        // The paragraph between the two lists has the caret: under « Planter… », and left of where the
+        // text of an item starts, after its bullet
+        until({ "the paragraph between the lists has the caret, the field shows '${field?.let(::show)}'" }) {
+            val above = boundsOf(tulipes)
+            val focused = scene!!.focusedBounds
+            field == "" && above != null && focused != null && focused.top >= above.bottom && focused.left < above.left - 4
+        }
         scene!!.typeText("Z")
+        app.waitForEditorText(note.replace("15 novembre\n", "15 novembre\n\nZ\n\n"))
+    }
+
+    // The frame that draws the paragraph a second Enter opened in place of the empty item, which goes:
+    // a letter typed right after it lands in that paragraph
+    @Test
+    fun aLetterRightAfterTheFrameThatDrawsTheParagraphEndingAList() = runBlocking {
+        launch(LayoutMode.Rendered)
+        clickIn(tulipes, atTheEnd = true)
+        scene!!.pressKey(Key.Enter)
+        val added = note.replace("15 novembre\n", "15 novembre\n- \n")
+        app.waitForEditorText(added)
+        until({ "the new item has the caret" }) { field == "" && app.compositionViewModel.compositionUiState.paneBuiltText() == added }
+        scene!!.isDrawnByTheTestOnly = true
+        scene!!.pressKey(Key.Enter)
+        val ended = note.replace("15 novembre\n", "15 novembre\n\n\n\n")
+        app.waitForEditorText(ended)
+        app.waitUntil("the pane read the ended list") { app.compositionViewModel.compositionUiState.paneBuiltText() == ended }
+        // Let the items reach the pane's state, then one frame
+        app.settle()
+        scene!!.renderFrame()
+        scene!!.typeText("Z")
+        scene!!.isDrawnByTheTestOnly = false
         app.waitForEditorText(note.replace("15 novembre\n", "15 novembre\n\nZ\n\n"))
     }
 
