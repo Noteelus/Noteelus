@@ -322,8 +322,14 @@ internal class SealedDrivePass(
         // The sealed items of a removed encryption whose folder never turned, or whose container is
         // gone: nothing waits for them. Before anything else, so that a container encrypted again
         // never takes them, sealed under its old key, for its own
+        // Each only as this device left it: one another device sealed an edit into since is that
+        // device's to take in, never deleted from here
         val stillUnsealing = dao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { containers[it.uuid]?.isEncrypted == false }.map { it.uuid }.toSet()
-        val deleted = dao.deleteForGoodRows().filter { it.kind == DELETE_SEALED && it.containerUuid !in stillUnsealing }.onEach { deleteForGood(it) }
+        val deleted = dao.deleteForGoodRows().filter { it.kind == DELETE_SEALED && it.containerUuid !in stillUnsealing }.onEach { deletion ->
+            val file = tree.byId[deletion.fileId]
+            if (file != null && deletion.revision != null && file.revision != deletion.revision) dao.deleteDeleteForGood(deletion.fileId)
+            else deleteForGood(deletion)
+        }
         if (deleted.isNotEmpty()) {
             val gone = deleted.map { it.fileId }.toSet()
             containerRows = dao.sealedSyncRowsOfKind(SEALED_CONTAINER)
@@ -432,8 +438,10 @@ internal class SealedDrivePass(
             drive.update(folder.id, appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_CONTAINER))
             dao.upsertSealedSync(row.copy(isOldPlainFile = false))
         }
-        // Step 3, what it held in clear
-        cleanUp(container, folder, tree, vault.openContainer(container.uuid))
+        // Step 3, what it held in clear. Never while another device removes the encryption: the
+        // plain items going up into the folder are that device's, not edits made in clear. This
+        // device's sealed edits still go up meanwhile, for that device to leave them to it
+        if (!folder.isUnsealing) cleanUp(container, folder, tree, vault.openContainer(container.uuid))
     }
 
     // Its folder deleted for good on Drive by another device. Unchanged here, or in the Corbeille
