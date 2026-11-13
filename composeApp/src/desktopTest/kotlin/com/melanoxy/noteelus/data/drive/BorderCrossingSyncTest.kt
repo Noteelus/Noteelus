@@ -205,6 +205,33 @@ class BorderCrossingSyncTest {
         }
     }
 
+    // A note with a file moved out while the other device, locked, changed it sealed: its crossing
+    // waits there for the unlock. The file's plain copy A sends must stay on Drive meanwhile, for a
+    // third device
+    @Test
+    fun theFileOfANoteMovedOutStaysOnDriveWhileTheOtherDeviceWaits() = runBlocking<Unit> {
+        World().use { w ->
+            w.made(What.NoteWithFile)
+            w.move(What.NoteWithFile, w.coffre)
+            w.bothSynced()
+            val uuid = checkNotNull(w.a.database.sealedDao().note(w.noteIds.single())).uuid
+            val coffreOnB = w.b.containerNamed("Coffre")
+            w.b.unlock(coffreOnB.id)
+            w.b.type(w.b.noteIdOf(uuid), "édité sur B $marker\n![légende]($stored)\n")
+            w.b.lock(coffreOnB.id)
+            w.move(What.NoteWithFile, w.travail)
+            w.a.syncedWithFiles()
+            assertEquals(1, w.drive.attachmentFiles().size)
+            w.b.syncedWithFiles()
+            assertEquals(coffreOnB.id, w.b.database.sealedDao().noteByUuid(uuid)?.containerId, "B took a change of its own for unchanged")
+            assertEquals(1, w.drive.attachmentFiles().size, "B deleted the plain copy a plain note of A names")
+            SyncDevice(w.drive).use { c ->
+                c.syncedWithFiles()
+                assertContentEquals(picture, c.fileOrNull(stored))
+            }
+        }
+    }
+
     @Test fun aNoteMovedIn() = crossing(What.Note, Way.In, bOpen = false)
     @Test fun aNoteMovedInBOpen() = crossing(What.Note, Way.In, bOpen = true)
     @Test fun aNoteMovedOut() = crossing(What.Note, Way.Out, bOpen = false)
