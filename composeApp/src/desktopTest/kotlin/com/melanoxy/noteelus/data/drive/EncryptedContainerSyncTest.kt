@@ -12,15 +12,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-// Until lot K5 seals them on Drive, the plain sync leaves an encrypted container out on both sides
-// (docs/design/encrypted-containers.md, §6): nothing of what is typed in it after the encryption
-// goes to Drive in clear, Drive's old plain copy never comes back into it, and the plain
-// containers sync as before. Against the fake Drive only
+// The plain pass leaves an encrypted container to the sealed pass on both sides (docs/design/
+// encrypted-containers.md, §6): nothing of what is typed in it after the encryption goes to Drive
+// in clear, Drive's old plain copy never comes back into it, and the plain containers sync as
+// before. Until lot K5 the container was left out of Drive altogether; it now goes sealed, and an
+// app from before K5 (the device B here) never brings its plain copy back. Against the fake Drive only
 class EncryptedContainerSyncTest {
 
     private val drive = FakeDrive()
-    private val a = SyncDevice(drive, encrypts = true)
-    private val b = SyncDevice(drive)
+    private val a = SyncDevice(drive)
+    private val b = SyncDevice(drive, encrypts = false)
     private val marker = "QXZ-après-le-chiffrement"
 
     @AfterTest
@@ -34,10 +35,7 @@ class EncryptedContainerSyncTest {
         }
     }
 
-    private fun driveHolds(text: String) = drive.files.values.any { file ->
-        text in file.name || text in file.content || file.appProperties.values.any { text in it } ||
-            file.bytes?.decodeToString()?.contains(text) == true
-    }
+    private fun driveHolds(text: String) = drive.holds(text)
 
     @Test
     fun anEncryptedContainerIsLeftOutOfThePlainSyncOnBothSides() = runBlocking<Unit> {
@@ -56,22 +54,19 @@ class EncryptedContainerSyncTest {
         a.session.flush()
         a.repository.createNote(NotePlace.Folder(folder), "Nouvelle $marker", "texte $marker", kotlin.uuid.Uuid.random().toString())
         a.edit(plainNote, "claire et changée")
-        val driveFiles = drive.files.size
         a.synced()
 
-        // Nothing typed after the encryption reached Drive; the plain container went on syncing
+        // Nothing typed after the encryption reached Drive in clear; the plain container went on syncing
         assertTrue(!driveHolds(marker))
+        assertTrue(!driveHolds("Secrète"), "the old plain copy is deleted for good")
         assertTrue(driveHolds("claire et changée"))
-        // Nor anything else of it: no emptied row sent as an empty note, no conflict between a
-        // sealed row and Drive's old text, which would keep that text in clear, no sync row
-        assertEquals(driveFiles, drive.files.size, "a file of the encrypted container was sent")
+        // No conflict between a sealed row and Drive's old text, which would keep that text in
+        // clear, and no plain sync row of it
         assertEquals(emptyList(), a.conflicts())
         assertEquals(listOf("Claire"), a.database.driveDao().noteSyncRows().map { it.title })
 
-        // Another device, plain, edits the old copy and adds a note in it: nothing comes back in
+        // An app from before K5 sees the container gone; nothing comes back into it here
         b.synced()
-        b.edit(b.note("Secrète").id, "changée sur B")
-        b.note(b.folders().single { it.name == "Dossier" }.id, "De B", "texte de B")
         b.synced()
         a.synced()
         a.synced()
@@ -80,6 +75,7 @@ class EncryptedContainerSyncTest {
         assertEquals("avant $marker", a.repository.getNoteById(sealedNote).first()?.content)
         assertEquals(setOf("Secrète", "Nouvelle $marker"), a.repository.getNotesAssociatedWithAFolderFlow(folder).first().map { it.title }.toSet())
         assertEquals(1, a.containers().count { it.name == "Coffre" })
+        assertEquals("claire et changée", b.note("Claire").content)
 
         // Locked, it syncs the same
         vault.lock(box)
@@ -88,9 +84,8 @@ class EncryptedContainerSyncTest {
         assertEquals("avant $marker", a.repository.getNoteById(sealedNote).first()?.content)
     }
 
-    // Encrypted here, then deleted and the Corbeille emptied: its rows are gone for good, while
-    // Drive still holds its plain files of before the encryption (lot K5 deletes them). They are
-    // not new notes: nothing of them comes back down in clear
+    // Encrypted here, then deleted and the Corbeille emptied: its rows are gone for good, and so is
+    // what Drive held of it, sealed or in clear. Nothing of it comes back down in clear
     @Test
     fun anEncryptedContainerDeletedForGoodDoesNotComeBackFromDrivesOldPlainCopy() = runBlocking<Unit> {
         val box = a.container("Coffre")
@@ -99,7 +94,6 @@ class EncryptedContainerSyncTest {
         a.noteIn(box, "Directe", "avant aussi")
         a.synced()
         assertIs<Encryption.Encrypted>(checkNotNull(a.vault).encrypt(box, "mot de passe".toCharArray()))
-        a.synced()
 
         a.repository.deleteContainer(box)
         a.repository.emptyTrash()
@@ -110,6 +104,7 @@ class EncryptedContainerSyncTest {
         assertEquals(emptyList(), a.containers().map { it.name })
         assertEquals(emptyList(), a.folders().map { it.name })
         assertEquals(emptyList(), a.notes().map { it.title })
-        assertTrue(driveHolds("Secrète"), "Drive's old copy is lot K5's to delete, not the plain pass's")
+        assertTrue(!driveHolds("Secrète"), "Drive's old plain copy is deleted for good")
+        assertEquals(emptyList(), drive.files.values.filter { it.name == "Coffre" }.map { it.id })
     }
 }

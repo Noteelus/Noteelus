@@ -62,6 +62,31 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
     fun sealedContainers(): List<String> =
         if (fileSystem.exists(sealedRoot)) fileSystem.list(sealedRoot).map { it.name } else emptyList()
 
+    // The uuids of a container's sealed files here, whole ones only (a part is not one): what Google
+    // Drive's pass of the files compares with its listing (lot K5)
+    fun sealedFileUuids(containerUuid: String): Set<String> {
+        val folder = sealedFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return emptySet()
+        return fileSystem.list(folder).map { it.name }.filter { it.endsWith(".nfile") }.map { it.removeSuffix(".nfile") }
+            .filter { uuidPartOf(it) == it }.toSet()
+    }
+
+    fun sealedFileOf(containerUuid: String, uuid: String): Path = sealedFolder(containerUuid) / "$uuid.nfile"
+
+    fun size(path: Path): Long? = fileSystem.metadataOrNull(path)?.size
+
+    // length bytes from offset, or fewer where the file ends
+    fun readPiece(path: Path, offset: Long, length: Int): ByteArray = fileSystem.openReadOnly(path).use { handle ->
+        val bytes = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val count = handle.read(offset + read, bytes, read, length - read)
+            if (count <= 0) break
+            read += count
+        }
+        if (read == length) bytes else bytes.copyOf(read)
+    }
+
     // The containers some of whose files are opened now
     fun openContainers(): List<String> =
         if (fileSystem.exists(openRoot)) fileSystem.list(openRoot).map { it.name } else emptyList()
@@ -157,6 +182,12 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
         override fun discard() {
             close()
             fileSystem.delete(part, mustExist = false)
+        }
+
+        // How many bytes it holds so far, once closed: a download checks it against Drive's size
+        fun written(): Long? {
+            close()
+            return fileSystem.metadataOrNull(part)?.size
         }
 
         // Once the cipher said the file is whole

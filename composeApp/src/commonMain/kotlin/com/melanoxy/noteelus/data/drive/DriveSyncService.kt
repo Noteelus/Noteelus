@@ -1,7 +1,10 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.flow.combine
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.services.FileStorageManager
 import kotlinx.coroutines.CancellationException
@@ -51,15 +54,55 @@ class DriveSyncService(
     private val filesAfterNotes: Boolean = true,
     // The first wait before Drive is looked at again for a file on the screen that is not there yet
     private val lookAgainFirst: Duration = 15.seconds,
+    // The encrypted containers (lot K5): without them, sync leaves them out on both sides
+    private val vault: ContainerVault? = null,
+    database: NoteeDatabase? = null,
+    // Whether an unlock settles what waited for the key and syncs by itself. Off only in tests,
+    // which do each step themselves
+    settlesAtUnlock: Boolean = true,
 ) : DriveSync {
 
-    private val engine = DriveSyncEngine(drive, dao, session, clock)
+    private val sealed = if (vault != null && database != null) SealedDrivePass(drive, database, session, vault, clock) else null
+    private val sealedDao = database?.sealedDao()
+    private val engine = DriveSyncEngine(drive, dao, session, clock, sealed)
     private val oneAtATime = Mutex()
     private var started = false
 
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
-    private val files = storage?.let { DriveAttachments(drive, dao, it, transfers) }
+    private val files = storage?.let { DriveAttachments(drive, dao, it, transfers, vault, sealedDao) }
+
+    init {
+        // What waited for a container's key, settled as it opens, with no network: then a sync
+        if (settlesAtUnlock) {
+            vault?.onUnlock { container ->
+                settleNow(container.uuid)
+                syncNow()
+            }
+        }
+    }
+
+    // The conflicts of an open container that settle without asking, and the plain bases kept
+    // aside, settled now. For the tests too
+    internal suspend fun settleNow(containerUuid: String) {
+        val sealed = sealed ?: return
+        val vault = vault ?: return
+        withContext(context) {
+            oneAtATime.withLock {
+                val container = sealedDao?.containerByUuid(containerUuid) ?: return@withLock
+                val open = vault.openContainer(containerUuid) ?: return@withLock
+                try {
+                    sealed.settle(container, open)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (unexpected: Exception) {
+                    // A lock that came meanwhile wiped the key: the next unlock settles again
+                    lastUnexpected = unexpected
+                }
+            }
+        }
+    }
+
     private val filesOneAtATime = Mutex()
     @kotlin.concurrent.Volatile
     private var filesAgain = false
@@ -78,8 +121,17 @@ class DriveSyncService(
     private val stateFlow = MutableStateFlow<DriveSyncState>(DriveSyncState.Off)
     override val state: StateFlow<DriveSyncState> = stateFlow.asStateFlow()
 
-    override val conflicts: Flow<List<DriveConflict>> = dao.conflictsFlow().map { conflicts ->
-        conflicts.map { it.toDriveConflict(dao.note(it.noteUuid)?.id) }
+    // Those of sealed notes only while their container is open, opened in memory: a conflict of a
+    // locked container does not light Drive's warning (§4)
+    override val conflicts: Flow<List<DriveConflict>> = run {
+        val plain = dao.conflictsFlow().map { conflicts -> conflicts.map { it.toDriveConflict(dao.note(it.noteUuid)?.id) } }
+        val sealed = sealed
+        val sealedDao = sealedDao
+        val vault = vault
+        if (sealed == null || sealedDao == null || vault == null) plain
+        else combine(plain, sealedDao.sealedConflictsFlow(), vault.state) { plainOnes, sealedOnes, state ->
+            plainOnes + sealed.openConflicts(sealedOnes, state.open)
+        }
     }
 
     override val folderId: Flow<String?> = dao.rootFolderIdFlow()
@@ -100,6 +152,8 @@ class DriveSyncService(
             }
             launch { auth.account.collect { syncNow() } }
             launch { dao.changes().drop(1).debounce(afterAnEdit).collect { syncNow() } }
+            // A sealed row's dates stay 0: the vault counts what it seals and writes
+            vault?.let { vault -> launch { vault.sealedChanges.drop(1).debounce(afterAnEdit).collect { syncNow() } } }
             launch {
                 while (true) {
                     delay(every)
@@ -230,7 +284,9 @@ class DriveSyncService(
 
     override suspend fun resolve(conflict: DriveConflict, choice: ConflictChoice) {
         withContext(context) {
-            oneAtATime.withLock { engine.resolve(conflict.noteUuid, choice) }
+            oneAtATime.withLock {
+                if (sealed?.resolve(conflict.noteUuid, choice) != true) engine.resolve(conflict.noteUuid, choice)
+            }
         }
         syncNow()
     }

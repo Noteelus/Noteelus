@@ -1,9 +1,12 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.data.drive.sealedFolderFile
+import com.melanoxy.noteelus.data.drive.sealedFolderOf
+import com.melanoxy.noteelus.data.drive.sealedNoteFile
+import com.melanoxy.noteelus.data.drive.sealedNoteOf
 import com.melanoxy.noteelus.data.services.ZipEntry
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
 // « Tout exporter » and the daily backup of an encrypted container (docs/design/encrypted-
@@ -20,28 +23,16 @@ import kotlin.time.Instant
 //                               no favourite, no date: they stay on this device (§3, §4)
 //     LISEZ-MOI.txt             what this folder is
 //
-// The .nnote and .nfolder bytes are written by sealedNoteFile and sealedFolderFile only: lot K5's
-// Drive files are the same bytes and must use them, so that K6 reads one format
-
-// The bytes of a .nnote file
-fun sealedNoteFile(head: ByteArray, body: ByteArray): ByteArray =
-    "{\"v\":1,\"head\":\"${Base64.encode(head)}\",\"body\":\"${Base64.encode(body)}\"}".encodeToByteArray()
-
-// The bytes of a .nfolder file
-fun sealedFolderFile(head: ByteArray): ByteArray = "{\"v\":1,\"head\":\"${Base64.encode(head)}\"}".encodeToByteArray()
-
-@Serializable
-internal class SealedPiecesFile(val v: Int, val head: String, val body: String? = null)
-
-private val piecesJson = Json { ignoreUnknownKeys = true }
+// The .nnote and .nfolder bytes are the ones Drive's sealed files hold (data/drive/SealedItems.kt,
+// lot K5: sealedNoteFile, sealedFolderFile), written and read by the same functions, so that lot K6
+// reads one format
 
 // A .nnote or a .nfolder read back: its head, and its body for a note. null when it does not read
 // (for lot K6, and the tests that prove the format reads back)
-fun sealedPiecesOf(bytes: ByteArray): Pair<ByteArray, ByteArray?>? = runCatching {
-    val file = piecesJson.decodeFromString(SealedPiecesFile.serializer(), bytes.decodeToString(throwOnInvalidSequence = true))
-    if (file.v != 1) return null
-    Base64.decode(file.head) to file.body?.let { Base64.decode(it) }
-}.getOrNull()
+fun sealedPiecesOf(bytes: ByteArray): Pair<ByteArray, ByteArray?>? {
+    val text = runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }.getOrNull() ?: return null
+    return sealedNoteOf(text)?.let { it.head to it.body } ?: sealedFolderOf(text)?.let { it to null }
+}
 
 @Serializable
 internal class SealedIndex(
@@ -83,8 +74,8 @@ internal suspend fun ContainerVault.sealedExportEntries(
         }
         val fileUuids = files?.sealedUuidsOf(container.uuid).orEmpty().sorted()
         entries += ZipEntry("$dir/${container.uuid}.nkey", keyFile.encodeToByteArray(), at)
-        folders.forEach { entries += ZipEntry("$dir/${it.uuid}.nfolder", sealedFolderFile(checkNotNull(it.sealedHead)), at) }
-        notes.forEach { entries += ZipEntry("$dir/${it.uuid}.nnote", sealedNoteFile(checkNotNull(it.sealedHead), checkNotNull(it.sealedBody)), at) }
+        folders.forEach { entries += ZipEntry("$dir/${it.uuid}.nfolder", sealedFolderFile(checkNotNull(it.sealedHead)).encodeToByteArray(), at) }
+        notes.forEach { entries += ZipEntry("$dir/${it.uuid}.nnote", sealedNoteFile(checkNotNull(it.sealedHead), checkNotNull(it.sealedBody)).encodeToByteArray(), at) }
         val files = files
         if (files != null) {
             for (uuid in fileUuids) {

@@ -12,6 +12,9 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
 import com.melanoxy.noteelus.data.services.InMemoryFileStorageManager
+import com.melanoxy.noteelus.data.vault.SealedFiles
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,12 +39,16 @@ class SyncDevice(
     pieceBytes: Int = UPLOAD_PIECE_BYTES,
     lookAgainFirst: Duration = 15.seconds,
     every: Duration = 5.minutes,
-    // A vault of encrypted containers, with a cipher of a small count
-    encrypts: Boolean = false,
+    // A vault of encrypted containers, with a cipher of a small count, its sealed files in a folder
+    // of its own, and Drive's sealed pass, as the app always has. Without it the device is an app
+    // from before lot K5: it never sees a sealed item
+    encrypts: Boolean = true,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val dataFolder: File? = if (encrypts) createTempDirectory("device").toFile() else null
+    val sealedFiles: SealedFiles? = dataFolder?.let { SealedFiles(it.path) }
     val vault: ContainerVault? =
-        if (encrypts) ContainerVault(ContainerCipher(checkNotNull(platformCipherSuite()), 1_000), database, scope) else null
+        if (encrypts) ContainerVault(ContainerCipher(checkNotNull(platformCipherSuite()), 1_000), database, scope, sealedFiles) else null
     val repository = NoteRepositoryImp(
         database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), scope,
         autosaveDebounceMillis = 60_000, vault = vault,
@@ -52,6 +59,7 @@ class SyncDevice(
     val sync = DriveSyncService(
         auth, DriveClient(driveHttpClient(drive.engine()), auth, pause = { pauses += it }, pieceBytes = pieceBytes), dao, session, scope, afterAnEdit = afterAnEdit, every = every, isHeld = syncHeld,
         storage = storage, filesAfterNotes = filesAfterNotes, lookAgainFirst = lookAgainFirst,
+        vault = vault, database = if (encrypts) database else null, settlesAtUnlock = false,
     )
 
     // A sync of the notes, then a pass of their files
@@ -112,5 +120,6 @@ class SyncDevice(
     override fun close() {
         scope.cancel()
         database.close()
+        dataFolder?.deleteRecursively()
     }
 }

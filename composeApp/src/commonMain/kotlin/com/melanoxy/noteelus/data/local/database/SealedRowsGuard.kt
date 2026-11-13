@@ -10,7 +10,8 @@ import androidx.sqlite.execSQL
 // in clear, and no plain row ever lands in one. A path of the app that forgets the cipher then fails
 // on its write instead of leaving text readable on the disk. A sealed row also stays in an encrypted
 // container: one moved to a plain place could no longer be opened there. Kept aside by Drive
-// (waitsForSeal) is the one plain row allowed in one, until the first unlock (lot K5)
+// (waitsForSeal, a note or a folder) is the one plain row allowed in one, until the first unlock
+// (lot K5)
 private const val ENCRYPTED_CONTAINER_OF_NOTE =
     "EXISTS (SELECT 1 FROM container WHERE isEncrypted = 1 AND id = COALESCE((SELECT containerId FROM folder WHERE id = NEW.folderId), NEW.containerId))"
 
@@ -24,7 +25,7 @@ private const val ENCRYPTED_CONTAINER_OF_FOLDER = "EXISTS (SELECT 1 FROM contain
 
 private const val FOLDER_RULE =
     "(NEW.sealedHead IS NOT NULL AND (NEW.name != '' OR NEW.creationInstant != 0 OR NEW.updatedInstant != 0 OR NOT $ENCRYPTED_CONTAINER_OF_FOLDER)) " +
-        "OR (NEW.sealedHead IS NULL AND $ENCRYPTED_CONTAINER_OF_FOLDER)"
+        "OR (NEW.sealedHead IS NULL AND NEW.waitsForSeal = 0 AND $ENCRYPTED_CONTAINER_OF_FOLDER)"
 
 // The message holds no text of the row
 private const val REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a row of an encrypted container written in clear')"

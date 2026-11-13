@@ -46,8 +46,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
         DriveDeleteForGoodEntity::class,
     ],
     // 8: the encrypted containers. Everything kept until then was test data (the owner, 11 and 12
-    // November 2026): older files start empty and the notes come back from Drive
-    version = 8,
+    // November 2026): older files start empty and the notes come back from Drive. 9: their Google
+    // Drive sync (lot K5), the same way. 10: the Drive `version` of a plain note's last sync (the
+    // review of K5), the same way
+    version = 10,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
