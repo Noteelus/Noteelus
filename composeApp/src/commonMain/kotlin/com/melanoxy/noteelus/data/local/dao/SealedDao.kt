@@ -3,14 +3,17 @@ package com.melanoxy.noteelus.data.local.dao
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
+import androidx.room3.Transaction
 import androidx.room3.Upsert
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -24,8 +27,9 @@ private const val CONTAINER_OF_NOTE =
 data class SealedNotePlace(val noteId: Long, val containerUuid: String)
 
 // The reads and writes of encrypted containers' rows (docs/design/encrypted-containers.md, §3), for
-// the vault alone: it is the only one that seals and opens them. Every write of a sealed row keeps
-// its clear columns empty and its dates 0, as the database's triggers demand
+// the vault, the only one that seals and opens them, and for Google Drive's sealed pass, which
+// moves their sealed bytes as they are (§6). Every write of a sealed row keeps its clear columns
+// empty and its dates 0, as the database's triggers demand
 @Dao
 interface SealedDao {
 
@@ -139,8 +143,8 @@ interface SealedDao {
     @Query("SELECT * FROM folderSync WHERE uuid IN (:uuids)")
     suspend fun folderSyncRowsOf(uuids: List<String>): List<FolderSyncEntity>
 
-    @Query("SELECT fileId FROM containerSync WHERE uuid = :uuid")
-    suspend fun containerSyncFileId(uuid: String): String?
+    @Query("SELECT * FROM containerSync WHERE uuid = :uuid")
+    suspend fun containerSyncRow(uuid: String): ContainerSyncEntity?
 
     @Query("DELETE FROM noteSync WHERE uuid IN (:uuids)")
     suspend fun deleteNoteSyncRows(uuids: List<String>)
@@ -168,14 +172,162 @@ interface SealedDao {
     @Query("SELECT * FROM sealedSync WHERE containerUuid = :containerUuid")
     suspend fun sealedSyncRows(containerUuid: String): List<SealedSyncEntity>
 
+    @Query("SELECT * FROM sealedSync WHERE kind = :kind")
+    suspend fun sealedSyncRowsOfKind(kind: String): List<SealedSyncEntity>
+
+    @Query("SELECT * FROM sealedSync WHERE kind = :kind AND uuid = :uuid")
+    suspend fun sealedSyncRow(kind: String, uuid: String): SealedSyncEntity?
+
+    @Query("DELETE FROM sealedSync WHERE kind = :kind AND uuid = :uuid")
+    suspend fun deleteSealedSyncRow(kind: String, uuid: String)
+
     @Query("DELETE FROM sealedSync WHERE containerUuid = :containerUuid")
     suspend fun deleteSealedSyncRows(containerUuid: String)
+
+    @Query("DELETE FROM sealedSync WHERE containerUuid = :containerUuid AND kind != 'container'")
+    suspend fun deleteSealedItemRows(containerUuid: String)
+
+    // The key file's row: a key file Drive brought and that opened here is the same text on both
+    // sides, nothing to send
+    @Query("UPDATE sealedSync SET bytesSha256 = :sha WHERE kind = 'key' AND uuid = :containerUuid")
+    suspend fun setKeyRowSha(containerUuid: String, sha: String)
 
     @Upsert
     suspend fun upsertDeleteForGood(row: DriveDeleteForGoodEntity)
 
+    @Query("SELECT * FROM driveDeleteForGood")
+    suspend fun deleteForGoodRows(): List<DriveDeleteForGoodEntity>
+
+    @Query("DELETE FROM driveDeleteForGood WHERE fileId = :fileId")
+    suspend fun deleteDeleteForGood(fileId: String)
+
+    @Query("DELETE FROM driveDeleteForGood WHERE containerUuid = :containerUuid AND kind IN ('note', 'folder')")
+    suspend fun deleteOldPlainDeletions(containerUuid: String)
+
     @Query("DELETE FROM sealedConflict WHERE noteUuid IN (:uuids)")
     suspend fun deleteSealedConflicts(uuids: List<String>)
+
+    // ---- GOOGLE DRIVE'S SEALED PASS (lot K5) ----
+
+    @Query("SELECT * FROM containerKey WHERE containerUuid = :containerUuid")
+    suspend fun key(containerUuid: String): ContainerKeyEntity?
+
+    @Query("UPDATE containerKey SET driveKeyFile = :driveKeyFile WHERE containerUuid = :containerUuid")
+    suspend fun setDriveKeyFile(containerUuid: String, driveKeyFile: String?)
+
+    @Query("SELECT * FROM sealedConflict")
+    suspend fun sealedConflicts(): List<SealedConflictEntity>
+
+    @Query("SELECT * FROM sealedConflict")
+    fun sealedConflictsFlow(): Flow<List<SealedConflictEntity>>
+
+    @Query("SELECT * FROM sealedConflict WHERE noteUuid = :uuid")
+    suspend fun sealedConflict(uuid: String): SealedConflictEntity?
+
+    @Upsert
+    suspend fun upsertSealedConflict(conflict: SealedConflictEntity)
+
+    @Query("DELETE FROM sealedConflict WHERE noteUuid = :uuid")
+    suspend fun deleteSealedConflict(uuid: String)
+
+    @Query("SELECT * FROM note WHERE uuid = :uuid")
+    suspend fun noteByUuid(uuid: String): NoteEntity?
+
+    @Query("SELECT * FROM folder WHERE uuid = :uuid")
+    suspend fun folderByUuid(uuid: String): FolderEntity?
+
+    // Drive's side into a sealed note, only over what sync read: an edit sealed since writes nothing,
+    // and the next sync sees both changes. The bytes as Drive holds them, never sealed again: equal
+    // bytes mean nothing changed (§6)
+    @Query(
+        "UPDATE note SET sealedHead = :head, sealedBody = :body, folderId = :folderId, containerId = :containerId, deletedAt = :deletedAt " +
+            "WHERE id = :id AND sealedHead = :readHead AND sealedBody = :readBody AND folderId IS :readFolderId " +
+            "AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt"
+    )
+    suspend fun writeSealedNoteIfUnchanged(
+        id: Long,
+        head: ByteArray,
+        body: ByteArray,
+        folderId: Long?,
+        containerId: Long?,
+        deletedAt: Long?,
+        readHead: ByteArray,
+        readBody: ByteArray,
+        readFolderId: Long?,
+        readContainerId: Long?,
+        readDeletedAt: Long?,
+    ): Int
+
+    @Query(
+        "UPDATE folder SET sealedHead = :head, deletedAt = :deletedAt WHERE id = :id AND sealedHead = :readHead AND deletedAt IS :readDeletedAt"
+    )
+    suspend fun writeSealedFolderIfUnchanged(id: Long, head: ByteArray, deletedAt: Long?, readHead: ByteArray, readDeletedAt: Long?): Int
+
+    // A sealed note deleted for good, only as sync read it
+    @Query("DELETE FROM note WHERE id = :id AND sealedHead = :readHead AND sealedBody = :readBody")
+    suspend fun deleteSealedNoteIfUnchanged(id: Long, readHead: ByteArray, readBody: ByteArray): Int
+
+    // ---- KEPT ASIDE BY DRIVE (waitsForSeal) ----
+
+    @Query("UPDATE note SET waitsForSeal = 1 WHERE id = :noteId")
+    suspend fun setNoteWaiting(noteId: Long)
+
+    @Query("UPDATE folder SET waitsForSeal = 1 WHERE id = :folderId")
+    suspend fun setFolderWaiting(folderId: Long)
+
+    // A row kept aside sealed at the first unlock: its clear columns emptied
+    @Query(
+        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body, " +
+            "waitsForSeal = 0 WHERE id = :noteId AND waitsForSeal = 1"
+    )
+    suspend fun sealWaitingNote(noteId: Long, head: ByteArray, body: ByteArray): Int
+
+    @Query(
+        "UPDATE folder SET name = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, waitsForSeal = 0 WHERE id = :folderId AND waitsForSeal = 1"
+    )
+    suspend fun sealWaitingFolder(folderId: Long, head: ByteArray): Int
+
+    // A plain row replaced by Drive's sealed twin at the hand-off, its clear columns emptied
+    @Query(
+        "UPDATE note SET title = '', content = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, sealedBody = :body, " +
+            "deletedAt = :deletedAt WHERE id = :noteId"
+    )
+    suspend fun putSealedTwin(noteId: Long, head: ByteArray, body: ByteArray, deletedAt: Long?): Int
+
+    @Query("UPDATE folder SET name = '', creationInstant = 0, updatedInstant = 0, sealedHead = :head, deletedAt = :deletedAt WHERE id = :folderId")
+    suspend fun putSealedFolderTwin(folderId: Long, head: ByteArray, deletedAt: Long?): Int
+
+    // Deleted on Drive while kept aside here unchanged: to the Corbeille, as the plain pass does
+    @Query("UPDATE note SET deletedAt = :at WHERE id = :noteId AND waitsForSeal = 1")
+    suspend fun trashWaitingNote(noteId: Long, at: Long)
+
+    // ---- A WHOLE CONTAINER ----
+
+    // Every row it holds, its folders and their notes; the container's own row stays
+    @Query(
+        "DELETE FROM note WHERE containerId = :containerId OR folderId IN (SELECT id FROM folder WHERE containerId = :containerId)"
+    )
+    suspend fun deleteNotesOfContainer(containerId: Long)
+
+    @Query("DELETE FROM folder WHERE containerId = :containerId")
+    suspend fun deleteFoldersOfContainer(containerId: Long)
+
+    @Transaction
+    suspend fun deleteContainerRows(containerId: Long) {
+        deleteNotesOfContainer(containerId)
+        deleteFoldersOfContainer(containerId)
+    }
+
+    // Its rows and its key file go with it (their foreign keys)
+    @Query("DELETE FROM container WHERE id = :containerId")
+    suspend fun deleteContainerForGood(containerId: Long)
+
+    @Query("DELETE FROM sealedConflict WHERE containerUuid = :containerUuid")
+    suspend fun deleteSealedConflictsOf(containerUuid: String)
+
+    // Another « Noteelus » folder on Drive: the sealed items are matched again by uuid
+    @Query("DELETE FROM sealedSync WHERE isOldPlainFile = 0")
+    suspend fun deleteSealedRowsButOldPlainFiles()
 
     // ---- THE UUIDS DRIVE'S PLAIN PASS LEAVES OUT ----
 

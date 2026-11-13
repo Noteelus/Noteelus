@@ -72,8 +72,8 @@ class NoteeDatabaseUpgradeTest {
     // Every version before the encrypted containers held test data only: each starts empty, and
     // keeps what is written into it from then on
     @Test
-    fun everyOlderDatabaseStartsEmptyAtVersion8AndKeepsWorking() = runTest {
-        for (version in 1..7) {
+    fun everyOlderDatabaseStartsEmptyAtVersion10AndKeepsWorking() = runTest {
+        for (version in 1..9) {
             directory.listFiles()?.forEach { it.delete() }
             writeDatabaseFromSchema(version)
             if (version >= 6) {
@@ -97,7 +97,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(8, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(10, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -113,14 +113,14 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion8AsExported() = runTest {
+    fun aFreshInstallIsVersion10AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/8.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/10.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(8, connection.readLong("PRAGMA user_version"))
+            assertEquals(10, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
             // The guard of encrypted containers comes with the file, not with Room's schema
             assertEquals(
@@ -132,7 +132,7 @@ class NoteeDatabaseUpgradeTest {
 
     // The file the version before the encrypted containers left behind, schema 7, as the owner's
     // devices hold it: notes, his settings, Drive's state and its sync rows. All of it was test data
-    // (the owner, 12 November 2026): it opens empty at version 8, the settings start as on a new
+    // (the owner, 12 November 2026): it opens empty at version 10 (lot K5 and its review, the encrypted containers on Drive), the settings start as on a new
     // install, and Drive, which no longer knows its folder, matches every note again by its uuid as
     // on a first sync, so that the notes come back from Drive
     @Test
@@ -163,7 +163,7 @@ class NoteeDatabaseUpgradeTest {
         database.close()
 
         withoutRoom { connection ->
-            assertEquals(8, connection.readLong("PRAGMA user_version"))
+            assertEquals(10, connection.readLong("PRAGMA user_version"))
             assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
             assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
@@ -188,9 +188,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 9") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 11") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 9 to 8 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 11 to 10 was required")
     }
 
     @Test

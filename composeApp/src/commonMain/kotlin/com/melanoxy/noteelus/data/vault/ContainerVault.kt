@@ -7,7 +7,14 @@ import com.melanoxy.noteelus.data.cipher.ContainerCipher
 import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.FileOpening
 import com.melanoxy.noteelus.data.cipher.KeyFileChange
+import com.melanoxy.noteelus.data.cipher.KeyFileFacts
 import com.melanoxy.noteelus.data.cipher.KeyFileOpening
+import com.melanoxy.noteelus.data.drive.sealedNoteFile
+import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_SEALED
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_FOLDER
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_NOTE
 import com.melanoxy.noteelus.data.cipher.NewContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
@@ -266,8 +273,9 @@ class ContainerVault(
     }
 
     // The folders of open containers with their names; those of locked ones left out
+    // Those Drive keeps aside (waitsForSeal) are left out too, until they are sealed
     suspend fun foldersOf(folders: List<FolderEntity>): List<FolderEntity> {
-        if (folders.none { it.sealedHead != null }) return folders
+        if (folders.none { it.sealedHead != null || it.waitsForSeal }) return folders
         val uuids = mutableMapOf<Long, String?>()
         for (folder in folders) {
             val containerId = folder.containerId ?: continue
@@ -275,7 +283,8 @@ class ContainerVault(
         }
         return mutex.withLock {
             folders.mapNotNull { folder ->
-                if (folder.sealedHead == null) folder
+                if (folder.waitsForSeal) null
+                else if (folder.sealedHead == null) folder
                 else folder.containerId?.let { uuids[it] }?.let { keys[it] }?.let { folderCopy(it, folder) }
             }
         }
@@ -285,10 +294,11 @@ class ContainerVault(
     // tables the explorer reads, with no query more
     suspend fun treeRows(containers: List<ContainerEntity>, folders: List<FolderEntity>, notes: List<NoteEntity>): Pair<List<FolderEntity>, List<NoteEntity>> {
         val encrypted = containers.filter { it.isEncrypted }.associate { it.id to it.uuid }
-        if (encrypted.isEmpty() && notes.none { it.waitsForSeal }) return folders to notes
+        if (encrypted.isEmpty() && notes.none { it.waitsForSeal } && folders.none { it.waitsForSeal }) return folders to notes
         val containerOfFolder = folders.associate { it.id to it.containerId }
         return mutex.withLock {
             val openFolders = folders.mapNotNull { folder ->
+                if (folder.waitsForSeal) return@mapNotNull null
                 val uuid = encrypted[folder.containerId] ?: return@mapNotNull if (folder.sealedHead == null) folder else null
                 keys[uuid]?.let { folderCopy(it, folder) }
             }
@@ -312,13 +322,14 @@ class ContainerVault(
             seal(key, PieceKind.NoteHead, row.uuid, head.copy(edited = nowMillis).bytes()),
             seal(key, PieceKind.NoteBody, row.uuid, text.encodeToByteArray()),
         )
+        changed()
         return Writing.Sealed
     }
 
     override suspend fun insert(note: NoteEntity): Insertion {
         val container = containerOf(placeOf(note)) ?: return Insertion.Plain
         val key = keyOf(container.uuid) ?: return Insertion.Locked
-        return Insertion.Sealed(noteDao.insertLast(sealedRow(key, note)))
+        return Insertion.Sealed(noteDao.insertLast(sealedRow(key, note)).also { changed() })
     }
 
     override suspend fun isLocked(place: NotePlace): Boolean {
@@ -381,6 +392,7 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return true
         val head = openNoteHead(key, row) ?: return true
         dao.writeSealedHead(noteId, seal(key, PieceKind.NoteHead, row.uuid, head.copy(title = title, edited = now()).bytes()))
+        changed()
         return true
     }
 
@@ -390,6 +402,7 @@ class ContainerVault(
         val key = keyOf(container.uuid) ?: return true
         val head = openFolderHead(key, row) ?: return true
         dao.writeSealedFolderHead(folderId, seal(key, PieceKind.FolderHead, row.uuid, head.copy(name = name, edited = now()).bytes()))
+        changed()
         return true
     }
 
@@ -400,7 +413,7 @@ class ContainerVault(
         val containerId = folder.containerId ?: return null
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return null
         val key = keyOf(container.uuid) ?: return -1L
-        return database.folderDao().insertLast(sealedFolderRow(key, folder))
+        return database.folderDao().insertLast(sealedFolderRow(key, folder)).also { changed() }
     }
 
     // A copy of a sealed note into its own container: opened, given its new uuid, title and dates,
@@ -485,24 +498,41 @@ class ContainerVault(
 
     // ---- UNLOCK ----
 
-    suspend fun unlock(containerId: Long, password: CharArray): VaultAnswer = turns.withLock {
-        val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
-        if (isOpen(container.uuid)) return@withLock VaultAnswer.Done
-        waiting(container.uuid)?.let { return@withLock it }
-        val keyFile = dao.keyFile(container.uuid) ?: return@withLock VaultAnswer.KeyFileDamaged
-        val opening = withContext(Dispatchers.Default) { cipher.openKeyFile(keyFile, container.uuid, password) }
-        answerOf(container.uuid, opening) { key -> opened(container, key) }
+    suspend fun unlock(containerId: Long, password: CharArray): VaultAnswer {
+        var unlocked: ContainerEntity? = null
+        val answer = turns.withLock {
+            val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            if (isOpen(container.uuid)) return@withLock VaultAnswer.Done
+            waiting(container.uuid)?.let { return@withLock it }
+            val (keyFile, opening) = withContext(Dispatchers.Default) {
+                firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+            } ?: return@withLock VaultAnswer.KeyFileDamaged
+            answerOf(container.uuid, opening) { key ->
+                adoptIfDrives(container.uuid, keyFile)
+                opened(container, key)
+                unlocked = container
+            }
+        }
+        unlocked?.let { afterUnlock(it) }
+        return answer
     }
 
     // « Utiliser la clé de secours »: the key opens it, and the new password replaces the old one
-    suspend fun unlockWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray): VaultAnswer = turns.withLock {
-        val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
-        val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
-        waiting(container.uuid)?.let { return@withLock it }
-        val keyFile = dao.keyFile(container.uuid) ?: return@withLock VaultAnswer.KeyFileDamaged
-        val change = withContext(Dispatchers.Default) { cipher.resetPassword(keyFile, container.uuid, recoveryKey, newPassword, now()) }
-        changeAnswerOf(container, change, open = true)
+    suspend fun unlockWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray): VaultAnswer {
+        var unlocked: ContainerEntity? = null
+        val answer = turns.withLock {
+            val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            waiting(container.uuid)?.let { return@withLock it }
+            val change = withContext(Dispatchers.Default) {
+                firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+            } ?: return@withLock VaultAnswer.KeyFileDamaged
+            val wasOpen = isOpen(container.uuid)
+            changeAnswerOf(container, change, open = true).also { if (it == VaultAnswer.Done && !wasOpen) unlocked = container }
+        }
+        unlocked?.let { afterUnlock(it) }
+        return answer
     }
 
     // « Changer le mot de passe… »: only the key file changes; the container stays open or locked
@@ -510,8 +540,9 @@ class ContainerVault(
         val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
-        val keyFile = dao.keyFile(container.uuid) ?: return@withLock VaultAnswer.KeyFileDamaged
-        val change = withContext(Dispatchers.Default) { cipher.changePassword(keyFile, container.uuid, current, newPassword, now()) }
+        val change = withContext(Dispatchers.Default) {
+            firstThatChanges(container.uuid) { cipher.changePassword(it, container.uuid, current, newPassword, now()) }
+        } ?: return@withLock VaultAnswer.KeyFileDamaged
         changeAnswerOf(container, change, open = false)
     }
 
@@ -520,16 +551,63 @@ class ContainerVault(
         val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
-        val keyFile = dao.keyFile(container.uuid) ?: return@withLock VaultAnswer.KeyFileDamaged
-        val change = withContext(Dispatchers.Default) { cipher.resetPassword(keyFile, container.uuid, recoveryKey, newPassword, now()) }
+        val change = withContext(Dispatchers.Default) {
+            firstThatChanges(container.uuid) { cipher.resetPassword(it, container.uuid, recoveryKey, newPassword, now()) }
+        } ?: return@withLock VaultAnswer.KeyFileDamaged
         changeAnswerOf(container, change, open = false)
+    }
+
+    // The key files to try, the newer first: this device's, and the one Drive brought that has not
+    // opened here yet (the password changed on another device). Their dates are claims, checked by
+    // nothing before a password opens one: good for the order, never for throwing one away (the
+    // rule of the review of K1). null when this device has none
+    private suspend fun keyFilesToTry(containerUuid: String): List<String>? {
+        val row = dao.key(containerUuid) ?: return null
+        val pending = row.driveKeyFile ?: return listOf(row.keyFile)
+        val cipher = cipher ?: return listOf(row.keyFile)
+        fun changed(keyFile: String) = (cipher.keyFileFacts(keyFile) as? KeyFileFacts.Whole)?.changedMillis ?: Long.MIN_VALUE
+        return listOf(row.keyFile, pending).sortedByDescending { changed(it) }
+    }
+
+    // The first key file that opens, with its opening; when none does, the most telling answer: a
+    // wrong password before a newer format before a damaged file
+    private suspend fun firstThatOpens(containerUuid: String, open: (String) -> KeyFileOpening): Pair<String, KeyFileOpening>? {
+        val keyFiles = keyFilesToTry(containerUuid) ?: return null
+        val tried = mutableListOf<Pair<String, KeyFileOpening>>()
+        for (keyFile in keyFiles) {
+            val opening = open(keyFile)
+            if (opening is KeyFileOpening.Opened) return keyFile to opening
+            tried += keyFile to opening
+        }
+        return tried.minBy { (_, opening) -> listOf(KeyFileOpening.Wrong, KeyFileOpening.NewerFormat, KeyFileOpening.Damaged).indexOf(opening) }
+    }
+
+    private suspend fun firstThatChanges(containerUuid: String, change: (String) -> KeyFileChange): KeyFileChange? {
+        val keyFiles = keyFilesToTry(containerUuid) ?: return null
+        val tried = mutableListOf<KeyFileChange>()
+        for (keyFile in keyFiles) {
+            val changed = change(keyFile)
+            if (changed is KeyFileChange.Changed) return changed
+            tried += changed
+        }
+        return tried.minBy { listOf(KeyFileChange.Wrong, KeyFileChange.NewerFormat, KeyFileChange.Damaged).indexOf(it) }
+    }
+
+    // The key file Drive brought opened here: it becomes this device's, the same text on both sides
+    private suspend fun adoptIfDrives(containerUuid: String, opened: String) {
+        val row = dao.key(containerUuid) ?: return
+        if (row.driveKeyFile != opened) return
+        dao.upsertKey(ContainerKeyEntity(containerUuid, opened))
+        dao.setKeyRowSha(containerUuid, sha256Hex(opened))
     }
 
     private suspend fun changeAnswerOf(container: ContainerEntity, change: KeyFileChange, open: Boolean): VaultAnswer = when (change) {
         is KeyFileChange.Changed -> {
+            // A new key file: the one Drive brought is settled with it, the later wins on Drive
             dao.upsertKey(ContainerKeyEntity(container.uuid, change.keyFile))
             succeeded(container.uuid)
             if (open && !isOpen(container.uuid)) opened(container, change.key) else change.key.wipe()
+            changed()
             VaultAnswer.Done
         }
         KeyFileChange.Wrong -> failed(container.uuid)
@@ -546,6 +624,65 @@ class ContainerVault(
         KeyFileOpening.Wrong -> failed(uuid)
         KeyFileOpening.Damaged -> VaultAnswer.KeyFileDamaged
         KeyFileOpening.NewerFormat -> VaultAnswer.NewerFormat
+    }
+
+    // After the unlock's turn: what waited for the container's key (Drive's conflicts, lot K5) runs
+    // in the app's scope, never inside a turn of the vault or the session's order
+    private fun afterUnlock(container: ContainerEntity) {
+        changed()
+        val listeners = unlockListeners
+        if (listeners.isNotEmpty()) scope.launch { listeners.forEach { runCatching { it(container) } } }
+    }
+
+    @kotlin.concurrent.Volatile
+    private var unlockListeners = listOf<suspend (ContainerEntity) -> Unit>()
+
+    // Called once a container opened, out of the vault's turn. Gives what removes it
+    fun onUnlock(listener: suspend (ContainerEntity) -> Unit): () -> Unit {
+        unlockListeners = unlockListeners + listener
+        return { unlockListeners = unlockListeners - listener }
+    }
+
+    // Counts what was sealed and written: Google Drive's sync after an edit follows it, as the plain
+    // rows' dates, which stay 0 on a sealed row
+    private val changesFlow = MutableStateFlow(0L)
+    val sealedChanges: StateFlow<Long> = changesFlow.asStateFlow()
+
+    private fun changed() = changesFlow.update { it + 1 }
+
+    // ---- GOOGLE DRIVE (lot K5) ----
+
+    // What seals and opens the pieces of an open container, for Drive's sealed pass; null while it
+    // is locked or locking. It holds the container's key, not a copy: a lock that comes meanwhile
+    // wipes it, and what is asked of it then throws rather than calling anything damaged
+    suspend fun openContainer(containerUuid: String): OpenContainer? {
+        val cipher = cipher ?: return null
+        val key = mutex.withLock { keys[containerUuid]?.takeIf { containerUuid !in closing && containerUuid !in removing } } ?: return null
+        return OpenContainer(cipher, key)
+    }
+
+    // Where the sealed files are, for Drive's pass of the files
+    val sealedFiles: SealedFiles? get() = files
+
+    // The rows Drive kept aside in clear (waitsForSeal) sealed at the first unlock, inside its turn
+    // and before anything shows it open: the folders first, then the notes
+    private suspend fun sealWaiting(container: ContainerEntity, key: ContainerKey) {
+        val folders = dao.foldersOfContainer(container.id).filter { it.waitsForSeal }
+        val notes = dao.notesOfContainer(container.id).filter { it.waitsForSeal }
+        if (folders.isEmpty() && notes.isEmpty()) return
+        val write: suspend () -> Unit = {
+            database.withWriteTransaction {
+                this.requireSecureDelete()
+                for (folder in folders) dao.sealWaitingFolder(folder.id, checkNotNull(sealedFolderRow(key, folder).sealedHead))
+                for (note in notes) {
+                    val sealed = sealedRow(key, note)
+                    dao.sealWaitingNote(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
+                }
+            }
+        }
+        val session = session
+        if (session == null) write() else session.holdForSealing { write() }
+        runCatching { cleanTheDatabase(vacuum = true) }
     }
 
     private fun waiting(uuid: String): VaultAnswer? = retryAt[uuid]?.takeIf { now() < it }?.let { VaultAnswer.Waiting(it) }
@@ -566,6 +703,13 @@ class ContainerVault(
 
     // The key kept, the container shown open, the note its lock left opened again, its files sealed
     private suspend fun opened(container: ContainerEntity, key: ContainerKey) {
+        // A failure leaves them aside, hidden, for the next unlock
+        try {
+            sealWaiting(container, key)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
         mutex.withLock {
             keys[container.uuid]?.let { key.wipe() } ?: run {
                 keys[container.uuid] = key
@@ -787,6 +931,7 @@ class ContainerVault(
                 runCatching { cleanTheDatabase(vacuum = true) }
                 runCatching { deletePlainLeftovers(container) }
                 startFilesJob(container)
+                changed()
                 Encryption.Encrypted(made.recoveryKey)
             }
         }
@@ -807,21 +952,40 @@ class ContainerVault(
             dao.setEncrypted(now.id, true)
             dao.upsertKey(ContainerKeyEntity(now.uuid, keyFile))
             for (folder in folders) dao.sealFolder(folder.id, checkNotNull(sealedFolderRow(key, folder).sealedHead))
+            val noteSyncRows = dao.noteSyncRowsOf(noteUuids).associateBy { it.uuid }
             for (note in notes) {
                 val sealed = sealedRow(key, note)
-                dao.sealNote(note.id, checkNotNull(sealed.sealedHead), checkNotNull(sealed.sealedBody))
+                val head = checkNotNull(sealed.sealedHead)
+                val body = checkNotNull(sealed.sealedBody)
+                dao.sealNote(note.id, head, body)
                 attachmentNamesOf(note.content).forEach { dao.deleteDocumentFileRows(it) }
-            }
-            // What Drive had of it in clear: only the ids stay, so that lot K5 deletes those files for good
-            dao.noteSyncRowsOf(noteUuids).filter { it.fileId.isNotEmpty() }.forEach { row ->
-                dao.upsertSealedSync(SealedSyncEntity(row.uuid, "note", now.uuid, fileId = row.fileId, isOldPlainFile = true))
+                // What Drive had of it in clear: only the id and the revision stay, so that lot K5
+                // deletes that file for good. When the sealed text is the very text of that file, the
+                // SHA-256 of the sealed bytes too: a plain edit made on Drive since is then an edit of
+                // this text, never a conflict with it
+                noteSyncRows[note.uuid]?.takeIf { it.fileId.isNotEmpty() }?.let { row ->
+                    val isItsText = row.title == note.title && row.content == note.content
+                    dao.upsertSealedSync(
+                        SealedSyncEntity(
+                            note.uuid, SEALED_NOTE, now.uuid, fileId = row.fileId, revision = row.revision,
+                            bytesSha256 = if (isItsText) sha256Hex(sealedNoteFile(head, body)) else null, isOldPlainFile = true,
+                            plainVersion = row.version.ifEmpty { null },
+                        )
+                    )
+                }
             }
             val folderUuids = folders.map { it.uuid }
             dao.folderSyncRowsOf(folderUuids).forEach { row ->
-                dao.upsertSealedSync(SealedSyncEntity(row.uuid, "folder", now.uuid, fileId = row.fileId, isOldPlainFile = true))
+                dao.upsertSealedSync(SealedSyncEntity(row.uuid, SEALED_FOLDER, now.uuid, fileId = row.fileId, isOldPlainFile = true))
             }
-            dao.containerSyncFileId(now.uuid)?.let { fileId ->
-                dao.upsertSealedSync(SealedSyncEntity(now.uuid, "container", now.uuid, fileId = fileId, isOldPlainFile = true))
+            // Its folder on Drive is not deleted but turned sealed, once all of it is up (§6)
+            dao.containerSyncRow(now.uuid)?.let { row ->
+                dao.upsertSealedSync(
+                    SealedSyncEntity(
+                        now.uuid, SEALED_CONTAINER, now.uuid, fileId = row.fileId, deleted = row.deleted, isOldPlainFile = true,
+                        name = row.name, color = row.color,
+                    )
+                )
             }
             dao.deleteNoteSyncRows(noteUuids)
             dao.deleteFolderSyncRows(folderUuids)
@@ -861,13 +1025,33 @@ class ContainerVault(
         val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
         val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
         waiting(container.uuid)?.let { return@withLock it }
-        val keyFile = dao.keyFile(container.uuid) ?: return@withLock VaultAnswer.KeyFileDamaged
-        val key = when (val opening = withContext(Dispatchers.Default) { cipher.openKeyFile(keyFile, container.uuid, password) }) {
+        val (keyFile, opening) = withContext(Dispatchers.Default) {
+            firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+        } ?: return@withLock VaultAnswer.KeyFileDamaged
+        val key = when (opening) {
             is KeyFileOpening.Opened -> opening.key.also { succeeded(container.uuid) }
             KeyFileOpening.Wrong -> return@withLock failed(container.uuid)
             KeyFileOpening.Damaged -> return@withLock VaultAnswer.KeyFileDamaged
             KeyFileOpening.NewerFormat -> return@withLock VaultAnswer.NewerFormat
         }
+        adoptIfDrives(container.uuid, keyFile)
+        removeWith(container, key, ownsTheKey = true, isPlainOnDrive = false)
+    }
+
+    // Google Drive (lot K5): another device removed the encryption, its folder is plain on Drive
+    // already. The same removal here, with the key of the open container and no password, so that
+    // what was sealed here and never sent becomes an edit or a conflict of the plain notes
+    suspend fun openInPlaceForDrive(containerId: Long): VaultAnswer = withContext(NonCancellable) {
+        turns.withLock {
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            val key = mutex.withLock { keys[container.uuid]?.takeIf { container.uuid !in closing } } ?: return@withLock VaultAnswer.NotThere
+            removeWith(container, key, ownsTheKey = false, isPlainOnDrive = true)
+        }
+    }
+
+    // Inside the turn. ownsTheKey: a key opened for this removal, wiped whatever happens; otherwise
+    // the open container's, which stays if the removal is refused
+    private suspend fun removeWith(container: ContainerEntity, key: ContainerKey, ownsTheKey: Boolean, isPlainOnDrive: Boolean): VaultAnswer {
         mutex.withLock { removing += container.uuid }
         val names: Set<String>
         // The plain copies this removal made: a removal refused (a row or a file that does not
@@ -886,17 +1070,19 @@ class ContainerVault(
                 when {
                     read == null -> VaultAnswer.RowsDamaged to emptySet()
                     !openAllFiles(container, key, read, putInClear) -> VaultAnswer.RowsDamaged to emptySet()
-                    else -> openAll(container, key) to read
+                    else -> openAll(container, key, isPlainOnDrive) to read
                 }
             }
             val (answer, opened) = if (session == null) removal() else session.holdForSealing { removal() }
-            if (answer != VaultAnswer.Done) return@withLock answer
+            if (answer != VaultAnswer.Done) return answer
             isRemoved = true
             names = opened
         } finally {
             if (!isRemoved) files?.let { files -> putInClear.forEach { runCatching { files.delete(it) } } }
-            key.wipe()
+            if (ownsTheKey) key.wipe()
             mutex.withLock { removing -= container.uuid }
+            // Its files' job, stopped for the removal, goes on when the container stays open
+            if (!isRemoved && !ownsTheKey) startFilesJob(container)
         }
         // Only the sealed copies whose plain one is there now: no file goes for good
         files?.let { files ->
@@ -907,10 +1093,31 @@ class ContainerVault(
             runCatching { files.deleteFolderIfEmpty(files.sealedFolder(container.uuid)) }
         }
         cleanTheDatabase(vacuum = false)
-        VaultAnswer.Done
+        changed()
+        return VaultAnswer.Done
     }
 
-    private suspend fun openAll(container: ContainerEntity, key: ContainerKey): VaultAnswer {
+    // ---- GOOGLE DRIVE'S HELPERS (lot K5) ----
+
+    // What a key file says of itself, checked by nothing yet; null where there is no cipher
+    fun keyFileFacts(keyFile: String): KeyFileFacts? = cipher?.keyFileFacts(keyFile)
+
+    // A key file this version could open: never a damaged one sent to Drive
+    fun isWholeKeyFile(keyFile: String): Boolean = keyFileFacts(keyFile) is KeyFileFacts.Whole
+
+    // The journal and the free pages, once Drive wrote or dropped rows that held text
+    suspend fun compact() {
+        runCatching { cleanTheDatabase(vacuum = true) }
+    }
+
+    // The sealed files of a container no longer encrypted here, or gone
+    fun forgetSealedFiles(containerUuid: String) {
+        files?.let { files -> runCatching { files.deleteFolder(files.sealedFolder(containerUuid)) } }
+    }
+
+    // isPlainOnDrive: another device removed the encryption on Drive already; nothing of Drive is
+    // left to do here but what the plain pass does
+    private suspend fun openAll(container: ContainerEntity, key: ContainerKey, isPlainOnDrive: Boolean): VaultAnswer {
         val answer = database.withWriteTransaction {
             this.requireSecureDelete()
             val now = dao.container(container.id)?.takeIf { it.isEncrypted } ?: return@withWriteTransaction VaultAnswer.NotThere
@@ -926,10 +1133,20 @@ class ContainerVault(
             for ((note, opened) in notes) {
                 dao.openNote(note.id, opened.title, opened.content, opened.creationInstant.toEpochMilliseconds(), opened.updatedInstant.toEpochMilliseconds())
             }
-            // Sealed files lot K5 sent to Drive are deleted there for good; the old plain ones are
-            // matched again by their uuids, as on a first sync
-            dao.sealedSyncRows(now.uuid).filter { !it.isOldPlainFile }.mapNotNull { it.fileId }.forEach { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it)) }
-            dao.deleteSealedSyncRows(now.uuid)
+            // Drive, the mirror of the encryption (§6, lot K5): the sealed items Drive holds are
+            // deleted for good once the plain ones are up into the same folder and it turned plain
+            // again; the container's row stays until then, as what tells this device that its folder
+            // is still sealed there. The old plain files of an encryption never finished on Drive
+            // are matched again by their uuids, as on a first sync, and its folder never turned
+            val rows = if (isPlainOnDrive) emptyList() else dao.sealedSyncRows(now.uuid)
+            val turned = rows.any { it.kind == SEALED_CONTAINER && !it.isOldPlainFile && it.fileId != null }
+            rows.filter { it.kind != SEALED_CONTAINER && !it.isOldPlainFile }.forEach { row ->
+                row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, now.uuid, row.uuid, DELETE_SEALED, row.revision)) }
+            }
+            dao.deleteSealedItemRows(now.uuid)
+            if (!turned) dao.deleteSealedSyncRows(now.uuid)
+            // Old plain files still on Drive are its notes again: matched by uuid, never deleted
+            dao.deleteOldPlainDeletions(now.uuid)
             dao.deleteSealedConflicts(notes.map { it.first.uuid })
             dao.deleteKey(now.uuid)
             VaultAnswer.Done
