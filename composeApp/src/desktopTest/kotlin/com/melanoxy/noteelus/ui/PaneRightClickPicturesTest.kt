@@ -6,9 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
@@ -22,28 +19,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.components.items.menu.LocalNoteeMenuSizes
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
-import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.components.items.menu.PointerMenuSizes
 import com.melanoxy.noteelus.ui.components.items.menu.ProvideNoteeContextMenus
 import com.melanoxy.noteelus.ui.components.items.menu.TouchMenuSizes
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
-import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
-import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.ClipboardPaste
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Cut
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
-import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
-import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.ColorFilter
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
-import com.melanoxy.noteelus.ui.screens.composition.PaneMark
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -55,11 +36,6 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
 import noteelus.composeapp.generated.resources.toolbar_bold
-import noteelus.composeapp.generated.resources.toolbar_link
-import noteelus.composeapp.generated.resources.toolbar_text_color
-import noteelus.composeapp.generated.resources.toolbar_color_red
-import noteelus.composeapp.generated.resources.toolbar_color_green
-import noteelus.composeapp.generated.resources.toolbar_color_blue
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -73,7 +49,7 @@ import kotlin.test.Test
 // The menus of a right click where the pane shows no block, and over a text being typed in (the
 // backlog's row R), drawn off screen in both themes, at a Retina density, at a desktop's and a
 // phone's width, in French as the owner reads them: written to build/right-click-pictures, to look
-// at and to choose from (docs/design/history-and-insert). Asserts nothing
+// at (docs/design/history-and-insert). Asserts nothing
 class PaneRightClickPicturesTest {
 
     // A clipboard of the test's own, holding some text, so that Coller shows in every picture
@@ -126,13 +102,11 @@ class PaneRightClickPicturesTest {
         "",
     ).joinToString("\n")
 
-    // The pane alone, as the mode Rendu shows it, on the budget, a menu opened by what open does.
-    // The menu over the pane, if any, is the alternative's, drawn where open says
-    private fun picture(name: String, widthDp: Int, heightDp: Int, isTouch: Boolean, open: suspend (EditorTestApp, TestScene, (List<NoteeMenuEntry>, Offset) -> Unit) -> Unit) {
+    // The pane alone, as the mode Rendu shows it, on the budget, a menu opened by what open does
+    private fun picture(name: String, widthDp: Int, heightDp: Int, isTouch: Boolean, open: suspend (EditorTestApp, TestScene) -> Unit) {
         for ((theme, mode) in listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)) {
             val app = EditorTestApp()
             app.appearanceState.publish(if (mode == ThemeMode.Dark) darkNoteeColors(DarkBackground.Graphite) else lightNoteeColors())
-            var overlay by mutableStateOf<Pair<List<NoteeMenuEntry>, Offset>?>(null)
             val scene = TestScene((widthDp * scale).toInt(), (heightDp * scale).toInt(), scale) {
                 ProvideNoteeContextMenus {
                     CompositionLocalProvider(LocalPaneIsTouch provides isTouch, LocalNoteeMenuSizes provides if (isTouch) TouchMenuSizes else PointerMenuSizes, LocalClipboard provides TestClipboard()) {
@@ -145,7 +119,6 @@ class PaneRightClickPicturesTest {
                                     ),
                                     isTouch = isTouch,
                                 )
-                                overlay?.let { (entries, at) -> NoteeMenu(expanded = true, onDismissRequest = {}, entries = entries, at = at, isFocusable = false) }
                             }
                         }
                     }
@@ -156,7 +129,7 @@ class PaneRightClickPicturesTest {
                     val (_, notes) = app.folder("Exemples", "Un budget" to budget)
                     app.noteRepository.noteEditorSession.openNote(notes.single().id)
                     app.waitUntil("the pane shows the budget") { scene.renderFrame(); scene.texts.any { it.first == "Penser au virement du 5." } }
-                    open(app, scene) { entries, at -> overlay = entries to at }
+                    open(app, scene)
                 }
                 scene.settle()
                 write(scene, "$name-$theme")
@@ -181,12 +154,12 @@ class PaneRightClickPicturesTest {
 
     @Test
     fun theMenuOfAGap() {
-        picture("insert-3-gap", 800, 600, isTouch = false) { app, scene, _ -> inTheGap(app, scene, isTouch = false) }
-        picture("insert-3-gap-phone", 375, 760, isTouch = true) { app, scene, _ -> inTheGap(app, scene, isTouch = true) }
+        picture("insert-3-gap", 800, 600, isTouch = false) { app, scene -> inTheGap(app, scene, isTouch = false) }
+        picture("insert-3-gap-phone", 375, 760, isTouch = true) { app, scene -> inTheGap(app, scene, isTouch = true) }
     }
 
     // Words of the paragraph selected while it is typed in, then a right click on them
-    private suspend fun selectAndRightClick(app: EditorTestApp, scene: TestScene): Offset {
+    private suspend fun selectAndRightClick(app: EditorTestApp, scene: TestScene) {
         val paragraph = scene.texts.first { it.first.startsWith("Ce que le mois") }.second
         scene.clickAt(paragraph.right - 2f, paragraph.center.y)
         app.waitUntil("the paragraph is typed in") { scene.renderFrame(); scene.focusedFieldText?.startsWith("Ce que") == true }
@@ -196,44 +169,16 @@ class PaneRightClickPicturesTest {
         val at = Offset(paragraph.left + 80f * scale, paragraph.center.y)
         scene.rightClickAt(at.x, at.y)
         scene.waitForTheMenu(app, getString(Res.string.composition_menu_edit_in_editor))
-        return at
     }
 
     @Test
     fun theMenuOfASelection() {
-        picture("insert-4-selection", 800, 600, isTouch = false) { app, scene, _ -> selectAndRightClick(app, scene) }
-        // The alternative: the same marks as entries of their own, the colours in a sub-menu
-        picture("insert-4-selection-alternative", 800, 600, isTouch = false) { app, scene, overlay ->
-            val at = selectAndRightClick(app, scene)
-            val marks = PaneMark.entries.map { mark -> NoteeMenuEntry.Action(getString(mark.label), mark.icon, mark.keys?.let { it.keysName() }) {} }
-            val link = NoteeMenuEntry.Action(getString(Res.string.toolbar_link), ToolbarIconPack.Link, KeyShortcut.LINK.keysName()) {}
-            val colours = NoteeMenuEntry.SubMenu(getString(Res.string.toolbar_text_color), ToolbarIconPack.ColorFilter,
-                listOf(Res.string.toolbar_color_red, Res.string.toolbar_color_green, Res.string.toolbar_color_blue).map { NoteeMenuEntry.Action(getString(it)) {} })
-            // Close the chosen look, then draw the other where it was, over the same selection
-            scene.pressKey(androidx.compose.ui.input.key.Key.Escape)
-            app.waitUntil("the menu is closed") { scene.renderFrame(); scene.clockMillis += 200; scene.popupCount == 0 }
-            val rest = listOf(
-                NoteeMenuEntry.Action("Couper", ActionbarIconPack.Cut, "⌘X") {},
-                NoteeMenuEntry.Action("Copier", ActionbarIconPack.Files, "⌘C") {},
-                NoteeMenuEntry.Action("Coller", ActionbarIconPack.ClipboardPaste, "⌘V") {},
-            )
-            val block = listOf(
-                NoteeMenuEntry.Action("Monter", ActionbarIconPack.ArrowMoveUp) {},
-                NoteeMenuEntry.Action("Descendre", ActionbarIconPack.ArrowMoveDown) {},
-            )
-            overlay(
-                marks.take(PaneMark.Code.ordinal + 1) + link + marks.drop(PaneMark.Code.ordinal + 1) + colours +
-                    NoteeMenuEntry.Divider + rest + NoteeMenuEntry.Divider + block + NoteeMenuEntry.Divider +
-                    NoteeMenuEntry.SubMenu("Insérer", ActionbarIconPack.Plus, emptyList()) +
-                    NoteeMenuEntry.Divider + NoteeMenuEntry.Action(getString(Res.string.composition_menu_edit_in_editor), ActionbarIconPack.Pencil) {},
-                at,
-            )
-        }
+        picture("insert-4-selection", 800, 600, isTouch = false) { app, scene -> selectAndRightClick(app, scene) }
     }
 
     @Test
     fun theMenuOfACaret() {
-        picture("insert-5-caret", 800, 600, isTouch = false) { app, scene, _ ->
+        picture("insert-5-caret", 800, 600, isTouch = false) { app, scene ->
             val paragraph = scene.texts.first { it.first.startsWith("Ce que le mois") }.second
             scene.clickAt(paragraph.right - 2f, paragraph.center.y)
             app.waitUntil("the paragraph is typed in") { scene.renderFrame(); scene.focusedFieldText?.startsWith("Ce que") == true }
@@ -244,7 +189,7 @@ class PaneRightClickPicturesTest {
             scene.waitForTheMenu(app, "loyer")
         }
         // Bold is the first button: its tooltip names it with its keys
-        picture("insert-4-selection-tooltip", 800, 600, isTouch = false) { app, scene, _ ->
+        picture("insert-4-selection-tooltip", 800, 600, isTouch = false) { app, scene ->
             selectAndRightClick(app, scene)
             scene.settle()
             val bold = getString(Res.string.toolbar_bold)
