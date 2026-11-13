@@ -28,8 +28,11 @@ internal fun apiAnswersFileName(noteId: Long): String = "api-answers-$noteId.jso
 
 // Keeps the last good answer of each api of a saved note on the device so that opening the note
 // again shows its values without asking the network or the key store
+// keepsOnDisk is false for a note of an encrypted container: its answers are never written in
+// clear, and stay in memory until its lock (docs/design/encrypted-containers.md, §3)
 internal class ApiAnswerCache(
     private val storage: FileStorageManager,
+    private val keepsOnDisk: suspend (Long) -> Boolean = { true },
 ) {
     // One lock for all file reads and writes so that concurrent answers in a note never drop one
     private val mutex = Mutex()
@@ -83,6 +86,7 @@ internal class ApiAnswerCache(
 
     // An unreadable or missing file is treated as empty and replaced at the next good answer
     private suspend fun readUnlocked(noteId: Long): Map<String, NoteeApiAnswer> {
+        if (!keepsOnDisk(noteId)) return emptyMap()
         val text = try {
             storage.readFile(filePath(noteId))?.decodeToString()
         } catch (e: CancellationException) {
@@ -119,6 +123,7 @@ internal class ApiAnswerCache(
     // Writes all good answers held for noteId into its file; a failed write is swallowed so the
     // answer still shows in the pane
     private suspend fun writeUnlocked(noteId: Long, answers: Map<String, NoteeApiAnswer>) {
+        if (!keepsOnDisk(noteId)) return
         val prefix = "$noteId:"
         val entries = buildMap {
             for ((key, answer) in answers) {

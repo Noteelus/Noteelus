@@ -30,6 +30,9 @@ internal fun keepCrashLogEnd(log: ByteArray): ByteArray {
 // would have without this
 class CrashNet(
     private val fileStorageManager: FileStorageManager,
+    // While an encrypted container is open, an exception's messages may hold its text: only the
+    // classes and the frames are written then (docs/design/encrypted-containers.md, §3)
+    private val keepsNoMessage: () -> Boolean = { false },
     private val noteEditorSession: () -> NoteEditorSession, // asked for only once it has crashed
 ) {
 
@@ -49,7 +52,8 @@ class CrashNet(
         lastCrash = throwable
 
         try {
-            fileStorageManager.appendToCrashLog("${Clock.System.now()}\n${throwable.stackTraceToString()}\n")
+            val trace = if (runCatching { keepsNoMessage() }.getOrDefault(true)) withoutMessages(throwable.stackTraceToString()) else throwable.stackTraceToString()
+            fileStorageManager.appendToCrashLog("${Clock.System.now()}\n$trace\n")
         } catch (_: Throwable) {
         }
 
@@ -62,3 +66,26 @@ class CrashNet(
 
 // Has the thread handler record a crash, then hand it to the handler that was there before
 expect fun chainUncaughtExceptionHandler(crashNet: CrashNet)
+
+// A stack trace with its messages taken out: each exception's class, « Caused by: » and
+// « Suppressed: » with their classes, and the frames. A line that is none of these is a message's
+// A frame is « at <a name with no space>(<its file>) » and nothing else: a line of a message that
+// starts with « at » (a note's text quoted by an exception) is not one
+private val FRAME = Regex("^\\s*(at [^\\s(]+\\(.*\\)|\\.\\.\\. \\d+ more)\\s*$")
+private val HEADER = Regex("^(\\s*)(Caused by: |Suppressed: )?([\\w$.]+)(: .*)?$")
+
+internal fun withoutMessages(trace: String): String {
+    var isFirst = true
+    var afterAFrame = true
+    return trace.lines().mapNotNull { line ->
+        when {
+            FRAME.containsMatchIn(line) -> line.also { afterAFrame = true }
+            isFirst || (afterAFrame && line.trimStart().let { it.startsWith("Caused by: ") || it.startsWith("Suppressed: ") }) -> {
+                isFirst = false
+                afterAFrame = false
+                HEADER.find(line)?.let { "${it.groupValues[1]}${it.groupValues[2]}${it.groupValues[3]}" }
+            }
+            else -> null
+        }
+    }.joinToString("\n")
+}

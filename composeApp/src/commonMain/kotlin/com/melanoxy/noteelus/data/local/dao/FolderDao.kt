@@ -34,14 +34,15 @@ interface FolderDao {
     fun getFolderById(id : Long) : Flow<FolderEntity?>
 
     // The name alone, see NoteDao.rename
-    @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, updatedInstant = :updatedInstant WHERE id = :folderId AND deletedAt IS NULL")
+    @Query("UPDATE $FOLDER_TABLE_NAME SET name = :name, updatedInstant = :updatedInstant WHERE id = :folderId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun rename(folderId: Long, name: String, updatedInstant: Long)
 
-    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :folderId AND deletedAt IS NULL")
+    // A sealed row's dates are in its head and stay 0 here, as in every deletion below
+    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = CASE WHEN sealedHead IS NULL THEN :deletedInstant ELSE 0 END WHERE id = :folderId AND deletedAt IS NULL")
     suspend fun softDeleteFolder(folderId: Long, deletedInstant: Long)
 
     // Notes deleted earlier keep their own deletedAt
-    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE folderId = :folderId AND deletedAt IS NULL")
+    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = CASE WHEN sealedHead IS NULL THEN :deletedInstant ELSE 0 END WHERE folderId = :folderId AND deletedAt IS NULL")
     suspend fun softDeleteNotesOfFolder(folderId: Long, deletedInstant: Long)
 
     // The rows stay so that sync can pass the deletion on to the other devices. Without a real
@@ -60,12 +61,12 @@ interface FolderDao {
     suspend fun isContainerLive(containerId: Long): Boolean
 
     @Query(
-        "UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE deletedAt IS NULL AND " +
+        "UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = CASE WHEN sealedHead IS NULL THEN :deletedInstant ELSE 0 END WHERE deletedAt IS NULL AND " +
             "(containerId = :containerId OR folderId IN (SELECT id FROM $FOLDER_TABLE_NAME WHERE containerId = :containerId))"
     )
     suspend fun softDeleteNotesOfContainer(containerId: Long, deletedInstant: Long)
 
-    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE containerId = :containerId AND deletedAt IS NULL")
+    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = CASE WHEN sealedHead IS NULL THEN :deletedInstant ELSE 0 END WHERE containerId = :containerId AND deletedAt IS NULL")
     suspend fun softDeleteFoldersOfContainer(containerId: Long, deletedInstant: Long)
 
     @Query("UPDATE $CONTAINER_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :containerId AND deletedAt IS NULL")

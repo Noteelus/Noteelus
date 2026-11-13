@@ -114,6 +114,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("container cipher") { containerCipher() },
     Check("system unlock bridge") { systemUnlockBridge() },
     Check("phone app carried") { phoneAppCarried() },
+    Check("encrypted container on disk") { app().encryptedContainer() },
     // Last: its containers and notes would change what the explorer and the zip checks see
     Check("demo content") { app().demoContent() },
 )

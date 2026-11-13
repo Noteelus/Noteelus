@@ -17,8 +17,14 @@ class FileDeviceSettings(private val file: File) : DeviceSettings {
 
     override fun boolean(key: String): Boolean? = synchronized(lock) { properties.getProperty(key)?.toBooleanStrictOrNull() }
 
-    override fun setBoolean(key: String, value: Boolean) = synchronized(lock) {
-        properties.setProperty(key, value.toString())
+    override fun setBoolean(key: String, value: Boolean) = write(key, value.toString())
+
+    override fun int(key: String): Int? = synchronized(lock) { properties.getProperty(key)?.toIntOrNull() }
+
+    override fun setInt(key: String, value: Int) = write(key, value.toString())
+
+    private fun write(key: String, value: String) = synchronized(lock) {
+        properties.setProperty(key, value)
         runCatching {
             file.parentFile?.mkdirs()
             val written = File(file.parentFile, "${file.name}.tmp")

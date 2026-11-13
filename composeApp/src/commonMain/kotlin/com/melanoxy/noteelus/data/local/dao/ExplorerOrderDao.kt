@@ -150,15 +150,16 @@ interface ExplorerOrderDao {
         is NotePlace.Container -> liveContainer(place.containerId) != null
     }
 
-    // Unlike the position, the place goes to Drive, so updatedInstant tells sync the note changed
+    // Unlike the position, the place goes to Drive, so updatedInstant tells sync the note changed.
+    // A sealed row's dates are in its head and stay 0 here
     @Query(
         "UPDATE $NOTE_TABLE_NAME SET folderId = :folderId, containerId = :containerId, position = :position, " +
-            "updatedInstant = :movedInstant WHERE id = :noteId"
+            "updatedInstant = CASE WHEN sealedHead IS NULL THEN :movedInstant ELSE 0 END WHERE id = :noteId"
     )
     suspend fun writeNotePlace(noteId: Long, folderId: Long?, containerId: Long?, position: Int, movedInstant: Long)
 
     // A folder's notes follow it without a write of their own: they name the folder, not its level
-    @Query("UPDATE $FOLDER_TABLE_NAME SET containerId = :containerId, position = :position, updatedInstant = :movedInstant WHERE id = :folderId")
+    @Query("UPDATE $FOLDER_TABLE_NAME SET containerId = :containerId, position = :position, updatedInstant = CASE WHEN sealedHead IS NULL THEN :movedInstant ELSE 0 END WHERE id = :folderId")
     suspend fun writeFolderContainer(folderId: Long, containerId: Long?, position: Int, movedInstant: Long)
 
     // A new note, last at the place, named « <titre> <copySuffix> ». It is not a favourite
@@ -314,7 +315,7 @@ interface ExplorerOrderDao {
 }
 
 // « Courses (copie) »; the copy of a note with no title is « (copie) », with no space before it
-private fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
+internal fun copyTitleOf(title: String, copySuffix: String): String = if (title.isBlank()) copySuffix else "$title $copySuffix"
 
 // A row of its own: a new id and uuid, so that sync sees a new note, and none of the source's
 // favourite flag or Corbeille date

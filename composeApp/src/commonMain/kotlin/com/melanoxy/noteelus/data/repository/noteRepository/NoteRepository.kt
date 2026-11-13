@@ -83,12 +83,18 @@ interface NoteRepository {
     fun getNoteById(noteId: Long): Flow<NoteEntity?>
     // The notes of these uuids, those of the Corbeille too, again each time one changes
     fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>>
+    // Of these uuids, those of notes of encrypted containers that are locked
+    fun getLockedUuidsFlow(uuids: List<String>): Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet())
+    // These notes with their texts, a sealed one's opened: what a download of a folder writes
+    suspend fun withTheirTexts(notes: List<NoteEntity>): List<NoteEntity> = notes
     // ---- FAVORITE ----
     suspend fun setFavorite(noteId: Long, isFavorite: Boolean)
     fun getFavoriteNotesFlow(): Flow<List<NoteEntity>>
     // ---- TRASH ----
     // The Corbeille, newest deletion first. None of these opens a note or changes the open one
     fun getTrashFlow(): Flow<List<TrashedNote>>
+    // The encrypted containers that are locked, deleted or not: one line each in the Corbeille
+    fun getLockedContainersFlow(): Flow<List<ContainerEntity>> = kotlinx.coroutines.flow.flowOf(emptyList())
     // Back where it was, with its folder and its container if they were deleted too. false for a
     // note no longer there
     suspend fun restoreNote(noteId: Long): Boolean
