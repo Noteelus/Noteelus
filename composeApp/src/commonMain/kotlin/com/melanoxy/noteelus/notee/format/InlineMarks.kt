@@ -1,6 +1,13 @@
 package com.melanoxy.noteelus.notee.format
 
 import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.notee.NoteeColor
+import com.melanoxy.noteelus.notee.NoteeInline
+import com.melanoxy.noteelus.notee.NoteeShownMap
+import com.melanoxy.noteelus.notee.NoteeSpan
+import com.melanoxy.noteelus.notee.noteeShownStylesOf
+import com.melanoxy.noteelus.notee.parseNoteeInline
+import com.melanoxy.noteelus.notee.parseNoteeInlineWithMap
 
 // The colours the toolbar offers for text coloring, written :red[text], :green[text], :blue[text].
 enum class TextColor {
@@ -124,8 +131,289 @@ private fun findEnclosingRange(text: String, wordStart: Int, wordEnd: Int): Pair
     return start to end
 }
 
-// Master dispatch function for toggling an inline mark.
+// A toggle as the toolbar, its keys and the pane run it. It writes nothing that puts a mark inside a
+// mark of its kind, as **a ***b*** c**: what writeInlineMark cannot write otherwise is not written.
+// Nor marks around a text that change nothing it shows. A toggle that only takes marks out is
+// written, and so is the empty pair at a caret by no word, which shows nothing until typed in
 private fun toggleInlineMark(target: TextAndSelection, kind: MarkKind): TextAndSelection {
+    val result = writeInlineMark(target, kind)
+    if (result === Unwritten) return target
+    if (result.text == target.text) return result
+    val (linesBefore, linesAfter) = touchedLines(target.text, result.text)
+    val before = parseNoteeInline(linesBefore)
+    val after = parseNoteeInline(linesAfter)
+    if (nestedMarksOf(after) > nestedMarksOf(before)) return target
+    val addsMarks = result.text.length > target.text.length
+    if (addsMarks && actsOnText(target) && after.text == before.text && noteeShownStylesOf(after) == noteeShownStylesOf(before)) return target
+    return result
+}
+
+// What a toggle that writes nothing gives back to toggleInlineMark, which gives back what it was given
+private val Unwritten = TextAndSelection("", TextRange.Zero)
+
+// Whether a toggle acts on a text: a selection with more than spaces, or a caret on a word
+private fun actsOnText(target: TextAndSelection): Boolean {
+    val text = target.text
+    val from = target.selection.min.coerceIn(0, text.length)
+    val to = target.selection.max.coerceIn(0, text.length)
+    return text.substring(from, to).any { !it.isNoteeSpace() } || findWordAt(text, from) != null
+}
+
+// The lines a change touched, before and after it: a mark never runs over the end of its line, so
+// they alone read differently
+private fun touchedLines(before: String, after: String): Pair<String, String> {
+    val most = minOf(before.length, after.length)
+    var start = 0
+    while (start < most && before[start] == after[start]) start++
+    var kept = 0
+    while (kept < most - start && before[before.length - 1 - kept] == after[after.length - 1 - kept]) kept++
+    while (start > 0 && before[start - 1] != '\n' && before[start - 1] != '\r') start--
+    while (kept > 0 && before[before.length - kept] != '\n' && before[before.length - kept] != '\r') kept--
+    return before.substring(start, before.length - kept) to after.substring(start, after.length - kept)
+}
+
+// How many spans of bold, italic, strike, underline, highlight or a colour lie inside a span of the
+// same style, as the b of **a **b** c** or of :red[a :red[b] c]
+private fun nestedMarksOf(inline: NoteeInline): Int = inline.spans
+    .filter { it.end > it.start }
+    .mapNotNull { span -> markStyleOf(span)?.let { it to span } }
+    .groupBy({ it.first }, { it.second })
+    .values.sumOf { spans ->
+        var reach = -1
+        spans.sortedWith(compareBy<NoteeSpan> { it.start }.thenByDescending { it.end }).count { span ->
+            (span.end <= reach).also { reach = maxOf(reach, span.end) }
+        }
+    }
+
+// The style of a span of a toolbar mark, as noteeShownStylesOf tells it, or null for any other span
+private fun markStyleOf(span: NoteeSpan): Any? = when (span) {
+    is NoteeSpan.Colored -> span.color
+    is NoteeSpan.Bold, is NoteeSpan.Italic, is NoteeSpan.Strike, is NoteeSpan.Underline, is NoteeSpan.Highlight -> span::class
+    else -> null
+}
+
+// The style a mark gives, as noteeShownStylesOf tells it
+private fun MarkKind.style(): Any = when (this) {
+    is MarkKind.Bold -> NoteeSpan.Bold::class
+    is MarkKind.Italic -> NoteeSpan.Italic::class
+    is MarkKind.Strikethrough -> NoteeSpan.Strike::class
+    is MarkKind.Underline -> NoteeSpan.Underline::class
+    is MarkKind.Highlight -> NoteeSpan.Highlight::class
+    is MarkKind.Color -> NoteeColor.entries.first { it.code == color.name.lowercase() }
+}
+
+// ---- A mark taken out of part of its span ----
+
+// A pair of marks of a line as Notee reads it: where its opening mark and its closing one are in the
+// line, the style it gives (null for code and a link), and the characters it shows
+private class MarkPair(
+    val openFrom: Int,
+    val openTo: Int,
+    val closeFrom: Int,
+    val closeTo: Int,
+    val style: Any?,
+    val shownStart: Int,
+    val shownEnd: Int,
+)
+
+// The line of the part from start until end, read: what it shows, its pairs of marks, and the
+// characters shown from..to that come from the part
+private class LineRead(text: String, start: Int, end: Int) {
+    val lineStart: Int
+    val lineEnd: Int
+    val line: String
+    val inline: NoteeInline
+    val map: NoteeShownMap
+    val pairs: List<MarkPair>
+    val from: Int
+    val to: Int
+
+    init {
+        var first = start
+        while (first > 0 && text[first - 1] != '\n' && text[first - 1] != '\r') first--
+        var last = end
+        while (last < text.length && text[last] != '\n' && text[last] != '\r') last++
+        lineStart = first
+        lineEnd = last
+        line = text.substring(first, last)
+        val read = parseNoteeInlineWithMap(line)
+        inline = read.first
+        map = read.second
+        pairs = map.styles.map { (openFrom, openTo, closeFrom, closeTo) ->
+            val opener = line.substring(openFrom, openTo)
+            val style: Any? = when {
+                opener == "**" -> NoteeSpan.Bold::class
+                opener == "*" -> NoteeSpan.Italic::class
+                opener == "~~" -> NoteeSpan.Strike::class
+                opener.startsWith(':') -> when (val name = opener.substring(1, opener.length - 1).lowercase()) {
+                    "u" -> NoteeSpan.Underline::class
+                    "hl" -> NoteeSpan.Highlight::class
+                    else -> NoteeColor.entries.firstOrNull { it.code == name }
+                }
+                else -> null
+            }
+            MarkPair(openFrom, openTo, closeFrom, closeTo, style, shownAt(openTo), shownAt(closeFrom))
+        }
+        from = shownAt(start - first)
+        var until = from
+        while (until < map.size && map.sourceEnd(until) <= end - first) until++
+        to = until
+    }
+
+    // The first character shown from at on in the line
+    private fun shownAt(at: Int): Int {
+        var index = 0
+        while (index < map.size && map.sourceStart(index) < at) index++
+        return index
+    }
+
+    // The spans of the mark that hold every character of the part
+    fun holdersOf(kind: MarkKind): List<MarkPair> =
+        if (from >= to) emptyList() else pairs.filter { it.style == kind.style() && it.shownStart <= from && to <= it.shownEnd }
+
+    // Where a mark may go before the character shown at index, or at the end of the line: straight
+    // inside span, past the marks that close before that character, before those that open on it.
+    // Null when each place there is inside another pair, as when the character is the second word of
+    // a link, or a bold word inside italic
+    fun placeIn(span: MarkPair, index: Int): Int? {
+        val first = maxOf(if (index > 0) map.sourceEnd(index - 1) else 0, span.openTo)
+        val last = minOf(if (index < map.size) map.sourceStart(index) else line.length, span.closeFrom)
+        val inner = pairs.filter { it !== span && it.openFrom >= span.openTo && it.closeTo <= span.closeFrom }
+        return (first..last).firstOrNull { at -> inner.none { at > it.openFrom && at < it.closeTo } }
+    }
+}
+
+// Whether a span of the mark holds the whole part from start until end of a line
+private fun isInsideSpanOf(text: String, start: Int, end: Int, kind: MarkKind): Boolean =
+    LineRead(text, start, end).holdersOf(kind).isNotEmpty()
+
+// Whether a span of the mark shares a character with the part from start until end of a line
+private fun touchesSpanOf(text: String, start: Int, end: Int, kind: MarkKind): Boolean {
+    val read = LineRead(text, start, end)
+    return read.pairs.any { it.style == kind.style() && it.shownStart < read.to && read.from < it.shownEnd }
+}
+
+// Another colour right around or inside a part that a span of the asked colour holds, as :blue[b] in
+// :red[a :blue[b] c] with red asked: whether written, that colour taken out, shows the line the same,
+// the part without that colour, so in the asked one. Else the colour is renamed, as before
+private fun dropsTheOtherColour(text: String, start: Int, end: Int, kind: MarkKind, other: String, written: String): Boolean =
+    isInsideSpanOf(text, start, end, kind) &&
+        showsTheSame(text, start, end, written) { styles -> styles - NoteeColor.entries.first { it.code == other } }
+
+// A part of a line wholly inside a span of the mark, as b in **a b c**: the mark is taken out of the
+// part, closed before it and opened again after it, the spaces between outside the marks, so that
+// each still opens and closes as Notee reads it: **a** b **c**. A side with nothing but spaces keeps
+// no mark. The selection covers the same characters shown; a caret stays where it was among them.
+// Null when no span of the mark holds the part. Unwritten when the line, once written, would not
+// show the same text with the mark gone from the part alone: another mark, a link or a value cut by
+// the split, a mark Notee would not read where it has to go, or a span of the mark inside another
+private fun splitOut(text: String, start: Int, end: Int, kind: MarkKind, caret: Int? = null): TextAndSelection? {
+    val read = LineRead(text, start, end)
+    val holders = read.holdersOf(kind)
+    val span = holders.singleOrNull() ?: return if (holders.isEmpty()) null else Unwritten
+    val line = read.line
+    val shown = read.inline.text
+    val opening = line.substring(span.openFrom, span.openTo)
+    val wholeClosing = line.substring(span.closeFrom, span.closeTo)
+    // A directive's {attributes} stay with its last part
+    val closing = if (opening.startsWith(':')) "]" else wholeClosing
+    var leftEnd = read.from
+    while (leftEnd > span.shownStart && shown[leftEnd - 1].isNoteeSpace() && !read.map.isAtomic(leftEnd - 1)) leftEnd--
+    var rightStart = read.to
+    while (rightStart < span.shownEnd && shown[rightStart].isNoteeSpace() && !read.map.isAtomic(rightStart)) rightStart++
+    val keepsLeft = leftEnd > span.shownStart
+    val keepsRight = rightStart < span.shownEnd
+
+    // Each change of the line: from, to, and what is written there
+    val changes = mutableListOf<Triple<Int, Int, String>>()
+    if (keepsLeft) {
+        val at = read.placeIn(span, leftEnd) ?: return Unwritten
+        changes += Triple(at, at, if (keepsRight) closing else wholeClosing)
+    } else {
+        changes += Triple(span.openFrom, span.openTo, "")
+    }
+    if (keepsRight) {
+        val at = read.placeIn(span, rightStart) ?: return Unwritten
+        changes += Triple(at, at, opening)
+    } else {
+        changes += Triple(span.closeFrom, span.closeTo, "")
+    }
+    val written = StringBuilder(line)
+    changes.sortedByDescending { it.first }.forEach { (from, to, mark) -> written.setRange(from, to, mark) }
+    val newLine = written.toString()
+
+    // The line shows the same text, and every character the same styles but the part and the spaces
+    // around it, which lose the mark
+    val (after, map) = parseNoteeInlineWithMap(newLine)
+    val stylesBefore = noteeShownStylesOf(read.inline)
+    val stylesAfter = noteeShownStylesOf(after)
+    val style = kind.style()
+    val isRight = after.text == shown && stylesAfter.indices.all { index ->
+        stylesAfter[index] == if (index in leftEnd until rightStart) stylesBefore[index] - style else stylesBefore[index]
+    }
+    if (!isRight) return Unwritten
+
+    val offset = read.lineStart
+    val selection = if (caret != null) {
+        val shownCaret = (0 until read.map.size).count { read.map.sourceEnd(it) <= caret - offset }.coerceIn(read.from, read.to)
+        TextRange(offset + if (shownCaret > read.from) map.sourceEnd(shownCaret - 1) else map.sourceStart(read.from))
+    } else {
+        TextRange(offset + map.sourceStart(read.from), offset + map.sourceEnd(read.to - 1))
+    }
+    return TextAndSelection(text.substring(0, offset) + newLine + text.substring(read.lineEnd), selection)
+}
+
+// The spans of the mark wholly inside a part of a line, as **b** in a part a **b** c: their marks
+// are taken out, so that the mark then goes once around the whole part, never around itself. The
+// text without them and the part in it; null when no span of the mark is inside the part; Unwritten
+// when the line, without them, would not show the same text with the mark gone from them alone
+private fun withoutSpansInside(text: String, start: Int, end: Int, kind: MarkKind): TextAndSelection? {
+    val read = LineRead(text, start, end)
+    if (read.from >= read.to) return null
+    val style = kind.style()
+    val inside = read.pairs.filter { it.style == style && it.shownStart >= read.from && it.shownEnd <= read.to }
+    if (inside.isEmpty()) return null
+    val cuts = inside.flatMap { listOf(it.openFrom until it.openTo, it.closeFrom until it.closeTo) }
+    val written = StringBuilder(read.line)
+    cuts.sortedByDescending { it.first }.forEach { written.deleteRange(it.first, it.last + 1) }
+    val (after, _) = parseNoteeInlineWithMap(written.toString())
+    val stylesBefore = noteeShownStylesOf(read.inline)
+    val stylesAfter = noteeShownStylesOf(after)
+    val isRight = after.text == read.inline.text && stylesAfter.indices.all { index ->
+        stylesAfter[index] == if (inside.any { index in it.shownStart until it.shownEnd }) stylesBefore[index] - style else stylesBefore[index]
+    }
+    if (!isRight) return Unwritten
+    // Where an offset of the line goes once the cuts are out
+    fun moved(at: Int) = at - cuts.sumOf { cut -> (minOf(at, cut.last + 1) - cut.first).coerceAtLeast(0) }
+    val offset = read.lineStart
+    return TextAndSelection(
+        text.substring(0, offset) + written + text.substring(read.lineEnd),
+        TextRange(offset + moved(start - offset), offset + moved(end - offset)),
+    )
+}
+
+// Whether the line of the part from start until end, once written, shows the same text, the part
+// with the mark and every other character the styles it had
+private fun marksThePart(text: String, start: Int, end: Int, written: String, kind: MarkKind): Boolean =
+    showsTheSame(text, start, end, written) { styles -> styles + kind.style() }
+
+// Whether the line of the part from start until end, once written, shows the same text, each
+// character of the part the styles part makes of those it had, and every other one those it had
+private fun showsTheSame(text: String, start: Int, end: Int, written: String, part: (Set<Any>) -> Set<Any>): Boolean {
+    val read = LineRead(text, start, end)
+    var lineEnd = read.lineStart
+    while (lineEnd < written.length && written[lineEnd] != '\n' && written[lineEnd] != '\r') lineEnd++
+    if (written.length - lineEnd != text.length - read.lineEnd) return false
+    val after = parseNoteeInline(written.substring(read.lineStart, lineEnd))
+    val stylesBefore = noteeShownStylesOf(read.inline)
+    val stylesAfter = noteeShownStylesOf(after)
+    return after.text == read.inline.text && stylesAfter.indices.all { index ->
+        stylesAfter[index] == if (index in read.from until read.to) part(stylesBefore[index]) else stylesBefore[index]
+    }
+}
+
+// Master dispatch function for toggling an inline mark.
+private fun writeInlineMark(target: TextAndSelection, kind: MarkKind): TextAndSelection {
     val text = target.text
     var selStart = minOf(target.selection.start, target.selection.end).coerceIn(0, text.length)
     var selEnd = maxOf(target.selection.start, target.selection.end).coerceIn(0, text.length)
@@ -289,6 +577,15 @@ private fun toggleCollapsed(text: String, pos: Int, kind: MarkKind): TextAndSele
     val wordEnd = wordRange.last + 1
     val (innerStart, innerEnd) = findEnclosingRange(text, wordStart, wordEnd)
 
+    // A word inside a span of the mark, with none of its marks right around it: the mark leaves the
+    // word. A colour right around it is dealt with below
+    val hugged = when (kind) {
+        is MarkKind.Bold, is MarkKind.Italic, is MarkKind.Strikethrough -> isLinePartMarkedAround(text, wordStart, wordEnd, kind)
+        is MarkKind.Underline, is MarkKind.Highlight -> isLinePartMarkedAround(text, innerStart, innerEnd, kind)
+        is MarkKind.Color -> TextColor.entries.any { isLinePartMarkedAround(text, innerStart, innerEnd, MarkKind.Color(it)) }
+    }
+    if (!hugged) splitOut(text, wordStart, wordEnd, kind, caret = pos)?.let { return it }
+
     return when (kind) {
         is MarkKind.Bold -> {
             val stars = countStarsAround(text, wordStart, wordEnd)
@@ -371,10 +668,11 @@ private fun toggleCollapsed(text: String, pos: Int, kind: MarkKind): TextAndSele
                 }
             }
 
-            if (existingColor == targetColor) {
+            val removed = if (existingColor != null) text.removeRange(innerEnd, innerEnd + 1).removeRange(innerStart - openerLen, innerStart) else text
+            // Another colour inside a span of this one: it goes, and the word shows this one
+            if (existingColor == targetColor || existingColor != null && dropsTheOtherColour(text, innerStart, innerEnd, kind, existingColor, removed)) {
                 // Same color removes it
-                val newText = text.removeRange(innerEnd, innerEnd + 1).removeRange(innerStart - openerLen, innerStart)
-                TextAndSelection(newText, TextRange(pos - openerLen))
+                TextAndSelection(removed, TextRange(pos - openerLen))
             } else if (existingColor != null) {
                 // Different color replaces the name only
                 val newOpener = ":$targetColor["
@@ -393,6 +691,20 @@ private fun toggleCollapsed(text: String, pos: Int, kind: MarkKind): TextAndSele
 // Handles a non-empty selection on a single line.
 private fun toggleSingleLine(text: String, selStart: Int, selEnd: Int, kind: MarkKind): TextAndSelection {
     val selected = text.substring(selStart, selEnd)
+
+    // Inside a span of the mark, with none of its marks right around or inside the selection: the
+    // mark leaves the selection. A colour right around or inside it is dealt with below
+    val marked = if (kind is MarkKind.Color) TextColor.entries.any { isLinePartMarked(text, selStart, selEnd, MarkKind.Color(it)) }
+    else isLinePartMarked(text, selStart, selEnd, kind)
+    if (!marked) {
+        splitOut(text, selStart, selEnd, kind)?.let { return it }
+        // Spans of the mark inside the selection lose their marks, which then go around it all
+        withoutSpansInside(text, selStart, selEnd, kind)?.let { joined ->
+            if (joined === Unwritten) return joined
+            val result = writeInlineMark(joined, kind)
+            return if (result !== Unwritten && marksThePart(text, selStart, selEnd, result.text, kind)) result else Unwritten
+        }
+    }
 
     return when (kind) {
         is MarkKind.Bold -> {
@@ -527,10 +839,11 @@ private fun toggleSingleLine(text: String, selStart: Int, selEnd: Int, kind: Mar
             }
 
             if (aroundColor != null) {
-                if (aroundColor == targetColor) {
+                val removed = text.removeRange(selEnd, selEnd + 1).removeRange(selStart - aroundLen, selStart)
+                // Another colour inside a span of this one: it goes, and the selection shows this one
+                if (aroundColor == targetColor || dropsTheOtherColour(text, selStart, selEnd, kind, aroundColor, removed)) {
                     // Same color removes it
-                    val newText = text.removeRange(selEnd, selEnd + 1).removeRange(selStart - aroundLen, selStart)
-                    TextAndSelection(newText, TextRange(selStart - aroundLen, selEnd - aroundLen))
+                    TextAndSelection(removed, TextRange(selStart - aroundLen, selEnd - aroundLen))
                 } else {
                     // Different color replaces name
                     val newOpener = ":$targetColor["
@@ -540,11 +853,10 @@ private fun toggleSingleLine(text: String, selStart: Int, selEnd: Int, kind: Mar
                 }
             } else if (insideColor != null) {
                 val prefix = ":$insideColor["
-                if (insideColor == targetColor) {
+                val removed = text.substring(0, selStart) + selected.substring(prefix.length, selected.length - 1) + text.substring(selEnd)
+                if (insideColor == targetColor || dropsTheOtherColour(text, selStart, selEnd, kind, insideColor, removed)) {
                     // Same color removes it
-                    val inner = selected.substring(prefix.length, selected.length - 1)
-                    val newText = text.substring(0, selStart) + inner + text.substring(selEnd)
-                    TextAndSelection(newText, TextRange(selStart, selEnd - (prefix.length + 1)))
+                    TextAndSelection(removed, TextRange(selStart, selEnd - (prefix.length + 1)))
                 } else {
                     // Different color replaces prefix
                     val newPrefix = ":$targetColor["
@@ -745,6 +1057,9 @@ private fun toggleMultiline(text: String, selStart: Int, selEnd: Int, kind: Mark
     // If every non-empty selected line already has the mark, remove it from all of them;
     // otherwise add it where it is missing.
     val removeAll = selectedLines.isNotEmpty() && selectedLines.all { it.alreadyMarked }
+    // A line whose part holds a span of the mark, runs over its edge or lies inside it would get the
+    // mark around or inside the mark: nothing is written
+    if (!removeAll && selectedLines.any { !it.alreadyMarked && touchesSpanOf(text, it.partStart, it.partEnd, kind) }) return Unwritten
 
     val (opener, closer) = when (kind) {
         is MarkKind.Bold -> "**" to "**"
