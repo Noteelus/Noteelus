@@ -79,4 +79,29 @@ class EncryptedContainerSyncTest {
         assertEquals(VaultAnswer.Done, vault.unlock(box, "mot de passe".toCharArray()))
         assertEquals("avant $marker", a.repository.getNoteById(sealedNote).first()?.content)
     }
+
+    // Encrypted here, then deleted and the Corbeille emptied: its rows are gone for good, while
+    // Drive still holds its plain files of before the encryption (lot K5 deletes them). They are
+    // not new notes: nothing of them comes back down in clear
+    @Test
+    fun anEncryptedContainerDeletedForGoodDoesNotComeBackFromDrivesOldPlainCopy() = runBlocking<Unit> {
+        val box = a.container("Coffre")
+        val folder = a.folder("Dossier", box)
+        a.note(folder, "Secrète", "avant")
+        a.noteIn(box, "Directe", "avant aussi")
+        a.synced()
+        assertIs<Encryption.Encrypted>(checkNotNull(a.vault).encrypt(box, "mot de passe".toCharArray()))
+        a.synced()
+
+        a.repository.deleteContainer(box)
+        a.repository.emptyTrash()
+        assertEquals(emptyList(), a.containers().map { it.name })
+        a.synced()
+        a.synced()
+
+        assertEquals(emptyList(), a.containers().map { it.name })
+        assertEquals(emptyList(), a.folders().map { it.name })
+        assertEquals(emptyList(), a.notes().map { it.title })
+        assertTrue(driveHolds("Secrète"), "Drive's old copy is lot K5's to delete, not the plain pass's")
+    }
 }

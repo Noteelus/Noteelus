@@ -75,6 +75,12 @@ interface DriveDao {
     )
     suspend fun sealedNoteUuids(): List<String>
 
+    // What an encryption here remembered of Drive's plain files of before it (note, folder,
+    // container): they are lot K5's to delete for good, and stay out of the plain pass even once
+    // their rows here are gone for good, so that Drive's old copy never comes back down in clear
+    @Query("SELECT uuid FROM sealedSync WHERE isOldPlainFile = 1 AND kind = :kind")
+    suspend fun oldPlainUuids(kind: String): List<String>
+
     // Something a sync would send changed: a note, a folder or a container written, added or
     // removed. Favourites and the order stay on this device and change nothing here
     @Query(

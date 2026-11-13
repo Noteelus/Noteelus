@@ -167,7 +167,9 @@ internal class DriveSyncEngine(
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
     // its emptied rows as empty notes, and never brings a plain note into it. Drive keeps what it
-    // had of them in clear until lot K5 seals it there and deletes those files for good
+    // had of them in clear until lot K5 seals it there and deletes those files for good. The same
+    // for what was encrypted here and then deleted for good (the Corbeille emptied): its rows are
+    // gone, but Drive's plain files of before the encryption must not be read as new notes
     private class SealedHere(val containers: Set<String> = emptySet(), val folders: Set<String> = emptySet(), val notes: Set<String> = emptySet()) {
         val places: Set<String> get() = containers + folders
     }
@@ -176,7 +178,11 @@ internal class DriveSyncEngine(
 
     suspend fun syncOnce() {
         session.flush()
-        sealedHere = SealedHere(dao.encryptedContainerUuids().toSet(), dao.sealedFolderUuids().toSet(), dao.sealedNoteUuids().toSet())
+        sealedHere = SealedHere(
+            (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
+            (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet(),
+            (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet(),
+        )
         val rootId = root()
         // The whole listing before anything is written: a deletion is only ever read from all of it
         val files = drive.listItems()
