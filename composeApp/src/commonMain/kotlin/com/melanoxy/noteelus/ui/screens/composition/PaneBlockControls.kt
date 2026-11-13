@@ -57,6 +57,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -72,6 +73,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -111,9 +113,12 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // The text the pane was built from last: a drag keeps the one of its start, and its drop moves
     // nothing once the pane was built from another, whose keys may name other blocks
     var builtText: () -> String? = { null }
-    var onInsert: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> }
+    // « Insérer »: under the block with this key, or into a note with no block for null
+    var onInsert: (itemKey: String?, kind: PaneInsertKind) -> Unit = { _, _ -> }
     // The words of « Insérer », once the pane has read them
     var insertLabels by mutableStateOf<PaneInsertLabels?>(null)
+    // Those of the menu of a text being typed in, read when it opens
+    var textLabels: PaneTextLabels? = null
     var isOneBlock: (itemKey: String, otherKey: String) -> Boolean = { _, _ -> false }
     var onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {}
     var onGapClicked: (aboveKey: String?, belowKey: String?) -> Unit = { _, _ -> }
@@ -149,6 +154,25 @@ internal class PaneBlocks(val isTouch: Boolean) {
 
     // The pane's menus: the block whose menu is open is lit, since its Monter and Descendre move it
     var menus: ItemMenuState? = null
+
+    // The last block of the note's own list, which the menu under it writes after. Read where the
+    // line it writes at is drawn
+    var lastBlockKey: String? = null
+
+    // Whether the pane writes into its note: not into a note of a newer Notee. Read by the gestures
+    // under the last block
+    var canInsert = true
+
+    // Whether a gap's menu was asked for in this pane: its menu is composed from then on only, so
+    // that drawing the pane composes nothing more until then
+    var hasGapMenu by mutableStateOf(false)
+        private set
+
+    // Opens the menu of a gap, or the one under the last block, where the pointer is in the list
+    fun openGapMenu(menuKey: String, depth: Int, downUptimeMillis: Long, at: Offset) {
+        hasGapMenu = true
+        menus?.requestOpen(menuKey, depth, downUptimeMillis, at)
+    }
 
     // Whether the keys go to the pane now, where Esc cancels a drag
     var hasFocus = false
@@ -638,6 +662,8 @@ internal fun PaneBlockFrame(
     val hasRows = isMovable && span.first == span.last
 
     val dragger = remember(blocks, key) { PaneBlockDragger(blocks, key) }
+    // The gap's menu is deeper than the menu of the section the block is in
+    val gapMenuDepth = (LocalPaneMenuScope.current?.depth ?: -1) + 1
     if (groupId.isNotEmpty() && isMovable) blocks.sections[groupId] = group
     blocks.blockSpacingPx = with(LocalDensity.current) { BlockSpacing.toPx() }
     dragger.pinnable = LocalPinnableContainer.current
@@ -727,8 +753,8 @@ internal fun PaneBlockFrame(
                     // Between two of its lines or items, or at its top or its bottom: a line without
                     // the dot, which a new block's line has, from where the text or the mark starts
                     current.inside?.takeIf { it.key == key }?.let { inside -> landingLine(accent, inside.y, startX = inside.x, hasADot = false) }
-                } else if (isPlusHovered || isInsertMenuOpen) {
-                    // Where the + inserts, faintly
+                } else if (isPlusHovered || isInsertMenuOpen || isMovable && !joinsNext && blocks.isGapMenuOpenUnder(key)) {
+                    // Where the + or the gap's menu inserts, faintly
                     landingLine(accent.copy(alpha = 0.4f), size.height + BlockSpacing.toPx() / 2)
                 }
             }
@@ -750,11 +776,33 @@ internal fun PaneBlockFrame(
                         }
                     }
                 })
-                // A click in the gap that the + did not take: next to a picture, a line there
-                .pointerInput(blocks, key, group, index) {
+                // A right click opens the list of « Insérer » for that gap, deeper than the menu of the
+                // section around it, which also hears it
+                .pointerInput(blocks, key, gapMenuDepth) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                event.changes.firstOrNull()?.let { openGapMenu(blocks, key, rows.frame, gapMenuDepth, it) }
+                            }
+                        }
+                    }
+                }
+                // A click in the gap that the + did not take: next to a picture, a line there. A finger
+                // that stays still for a long press opens the list, and its lifting is taken: no line
+                // is opened under it
+                .pointerInput(blocks, key, group, index, gapMenuDepth) {
                     awaitEachGesture {
-                        awaitFirstDown()
-                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        val down = awaitFirstDown()
+                        val up = if (!blocks.isTouch) waitForUpOrCancellation() else {
+                            val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
+                            if (lifted == null) {
+                                openGapMenu(blocks, key, rows.frame, gapMenuDepth, down)
+                                takeTheLift(down)
+                                return@awaitEachGesture
+                            }
+                            lifted.up
+                        } ?: return@awaitEachGesture
                         if (!up.isConsumed) blocks.onGapClicked(key, group.getOrNull(index + 1))
                     }
                 }
@@ -1026,6 +1074,27 @@ private fun PaneBlockPlus(
             entries = entries,
             at = null,
         )
+    }
+}
+
+// Opens the list of « Insérer » of the gap under the block with key, where the pointer is in the gap,
+// which is laid out under the block's frame from the margin left of it
+private fun Density.openGapMenu(blocks: PaneBlocks, key: String, frame: LayoutCoordinates?, depth: Int, down: PointerInputChange) {
+    val placed = frame?.takeIf { it.isAttached } ?: return
+    val list = blocks.listCoordinates?.takeIf { it.isAttached } ?: return
+    val inFrame = Offset(down.position.x - Gutter.toPx(), down.position.y + placed.size.height)
+    blocks.openGapMenu(paneGapMenuKey(key), depth, down.uptimeMillis, list.localPositionOf(placed, inFrame))
+}
+
+// How a finger's press in a gap ended before its long press: lifted, or null when a scroll took it
+internal class PaneLift(val up: PointerInputChange?)
+
+// Takes every event of this finger until it lifts, so that nothing under it reads a tap
+internal suspend fun AwaitPointerEventScope.takeTheLift(down: PointerInputChange) {
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return
+        change.consume()
+        if (!change.pressed) return
     }
 }
 

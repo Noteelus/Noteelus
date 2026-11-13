@@ -51,13 +51,17 @@ import noteelus.composeapp.generated.resources.composition_menu_move_up
 import org.jetbrains.compose.resources.stringResource
 
 // The area of the rendered pane whose menu is open, where the pointer was, and the entries the text
-// under the pointer gave at that moment: a press can clear a selection before the menu is drawn
+// under the pointer gave at that moment: a press can clear a selection before the menu is drawn.
+// keepsTheFocus for a menu opened over a text being typed in, which keeps its caret, its selection
+// and the keys, as the toolbar's buttons leave them; isRightClick for one a right click opened
 internal data class OpenItemMenu(
     val key: String,
     val depth: Int,
     val downUptimeMillis: Long,
     val offset: Offset,
     val textEntries: List<NoteeMenuEntry> = emptyList(),
+    val keepsTheFocus: Boolean = false,
+    val isRightClick: Boolean = false,
 )
 
 // Coordinates open menus across nested areas so only the innermost menu opens
@@ -79,8 +83,10 @@ internal class ItemMenuState {
         downUptimeMillis: Long,
         offset: Offset,
         textEntries: List<NoteeMenuEntry> = emptyList(),
+        keepsTheFocus: Boolean = false,
+        isRightClick: Boolean = false,
     ) {
-        val request = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries)
+        val request = OpenItemMenu(key, depth, downUptimeMillis, offset, textEntries, keepsTheFocus, isRightClick)
         if (downUptimeMillis == heldDown && released != downUptimeMillis) {
             // The innermost area's, as when it opens at once
             if (held?.takeIf { it.downUptimeMillis == downUptimeMillis && it.depth > depth } == null) held = request
@@ -133,14 +139,31 @@ class PaneTextMenus {
         pointSources -= source
     }
 
-    // The entries of what is under the pointer, then those of the first text that has something to
-    // offer now
-    fun entriesNow(at: Offset? = null): List<NoteeMenuEntry> {
+    // The text of the area being typed in, which gives what its caret or its selection offers, as the
+    // toolbar's marks: null from a text that is not typed in now
+    private val typedSources = mutableListOf<() -> List<NoteeMenuEntry>?>()
+
+    fun addTyped(source: () -> List<NoteeMenuEntry>?) {
+        typedSources += source
+    }
+
+    fun removeTyped(source: () -> List<NoteeMenuEntry>?) {
+        typedSources -= source
+    }
+
+    // The entries of what is under the pointer, then those of the text being typed in, then those
+    // of the first text that has something to offer now, as Couper, Copier and Coller, in groups
+    fun entriesNow(at: Offset? = null): PaneTextEntries {
         val atPoint = at?.let { point -> pointSources.firstNotNullOfOrNull { source -> source(point).takeIf { it.isNotEmpty() } } }.orEmpty()
+        val typed = typedSources.firstNotNullOfOrNull { it() }
         val texts = sources.firstNotNullOfOrNull { source -> source().takeIf { it.isNotEmpty() } }.orEmpty()
-        return if (atPoint.isEmpty() || texts.isEmpty()) atPoint + texts else atPoint + NoteeMenuEntry.Divider + texts
+        return PaneTextEntries(groupedMenuEntries(atPoint, typed.orEmpty(), texts), isTypedIn = typed != null)
     }
 }
+
+// What the texts of an area offer at a press, and whether one of them is being typed in: its menu
+// then leaves it the focus
+class PaneTextEntries(val entries: List<NoteeMenuEntry>, val isTypedIn: Boolean)
 
 val LocalPaneTextMenus = staticCompositionLocalOf<PaneTextMenus?> { null }
 
@@ -158,7 +181,8 @@ internal fun NoteeItemMenu(
     depth: Int,
     content: @Composable () -> Unit,
 ) {
-    val entries = paneItemMenuEntries(item, onEditInEditor)
+    val insert = paneItemInsert(item)
+    val entries = paneItemMenuEntries(item, onEditInEditor, insert)
     PaneMenuBox(
         menus = menus,
         key = item.key,
@@ -166,12 +190,39 @@ internal fun NoteeItemMenu(
         entries = entries,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        CompositionLocalProvider(LocalPaneItemMenuEntries provides entries) { content() }
+        CompositionLocalProvider(LocalPaneItemMenuEntries provides entries, LocalPaneItemInsert provides insert) { content() }
     }
 }
 
 // The entries of the item an area is in, which a part's own menu, as a list item's, shows under its own
 internal val LocalPaneItemMenuEntries = staticCompositionLocalOf<List<NoteeMenuEntry>> { emptyList() }
+
+// « Insérer » of the item an area is in, written under the item: a table's cells offer it in their
+// own menus, and a text's « Lier une note » writes there
+internal class PaneItemInsert(val entry: NoteeMenuEntry.SubMenu, val onInsert: (PaneInsertKind) -> Unit)
+
+internal val LocalPaneItemInsert = staticCompositionLocalOf<PaneItemInsert?> { null }
+
+// « Insérer »: what the + under the block offers, written under it. Not in a note of a newer Notee,
+// which the pane only reads, nor on an empty line, which is no block to write after. Made once for
+// the block, of words the pane read once
+@Suppress("NOTHING_TO_INLINE") // Inline, so that a block composed again calls no function more
+@Composable
+internal inline fun paneItemInsert(item: CompositionItem): PaneItemInsert? {
+    val blocks = LocalPaneBlocks.current
+    val insertLabels = blocks?.insertLabels
+    return if (blocks == null || insertLabels == null || item.isAnEmptyLine) null else remember(blocks, insertLabels, item.key) {
+        val onInsert = { kind: PaneInsertKind -> blocks.onInsert(item.key, kind) }
+        PaneItemInsert(
+            entry = NoteeMenuEntry.SubMenu(
+                label = insertLabels.insert,
+                icon = ActionbarIconPack.Plus,
+                entries = paneInsertMenuEntries(insertLabels, onInsert),
+            ),
+            onInsert = onInsert,
+        )
+    }
+}
 
 // A part of an item with entries of its own above those of its item, as a list item's indent or an
 // attachment's caption
@@ -189,26 +240,16 @@ internal fun PaneItemPartMenuArea(
 // The entries of an item's menu. A lot that gives an item more to do adds them here, by the item's
 // kind, above Modifier dans l'éditeur, which every item has
 @Composable
-internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String) -> Unit): List<NoteeMenuEntry> {
+internal fun paneItemMenuEntries(
+    item: CompositionItem,
+    onEditInEditor: (String) -> Unit,
+    insert: PaneItemInsert? = paneItemInsert(item),
+): List<NoteeMenuEntry> {
     val editInEditor = NoteeMenuEntry.Action(
         label = stringResource(Res.string.composition_menu_edit_in_editor),
         icon = ActionbarIconPack.Pencil,
         onClick = { onEditInEditor(item.key) },
     )
-    // « Insérer »: what the + under the block offers, written under it. Not in a note of a newer
-    // Notee, which the pane only reads, nor on an empty line, which is no block to write after.
-    // Made once for the block, of words the pane read once
-    val blocks = LocalPaneBlocks.current
-    val insertLabels = blocks?.insertLabels
-    val insert = if (blocks != null && insertLabels != null && !item.isAnEmptyLine) {
-        remember(blocks, insertLabels, item.key) {
-            NoteeMenuEntry.SubMenu(
-                label = insertLabels.insert,
-                icon = ActionbarIconPack.Plus,
-                entries = paneInsertMenuEntries(insertLabels) { kind -> blocks.onInsert(item.key, kind) },
-            )
-        }
-    } else null
 
     // A graph's « Réglages du graphique », a field's « Réglages du champ », and what the other kinds do
     val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneFieldMenuEntries(item)
@@ -231,7 +272,7 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
     }.orEmpty()
     // What destroys, as a divider's or a file's Supprimer, comes last, in a group of its own
     val (destroys, keeps) = own.partition { it is NoteeMenuEntry.Action && it.isDestructive }
-    return groupedMenuEntries(keeps, moves, listOfNotNull(insert), listOf(editInEditor), destroys)
+    return groupedMenuEntries(keeps, moves, listOfNotNull(insert?.entry), listOf(editInEditor), destroys)
 }
 
 // Groups of entries, the empty ones left out, a divider between two
@@ -363,11 +404,13 @@ private fun PaneMenuBox(
                         if (event.type != PointerEventType.Press) continue
                         val down = event.changes.firstOrNull { it.pressed } ?: continue
                         if (event.buttons.isSecondaryPressed) {
-                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)))
-                            // The text inside opens no menu of its own: this one holds its entries
+                            val texts = textMenus.entriesNow(inWindow(down.position))
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, texts.entries, keepsTheFocus = texts.isTypedIn, isRightClick = true)
+                            // The text inside opens no menu of its own: this one holds its entries,
+                            // and a text typed in keeps its caret and its selection
                             event.changes.forEach { it.consume() }
                         } else if (staysDownAndStill(down)) {
-                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)))
+                            menus.requestOpen(key, depth, down.uptimeMillis, down.position, textMenus.entriesNow(inWindow(down.position)).entries)
                         }
                     }
                 }
@@ -385,6 +428,8 @@ private fun PaneMenuBox(
             onDismissRequest = { menus.close() },
             entries = if (textEntries.isEmpty()) entries else textEntries + NoteeMenuEntry.Divider + entries,
             at = shown?.offset ?: Offset.Zero,
+            // Over a text typed in, the keys stay in the text, as the toolbar's buttons leave them
+            isFocusable = shown?.keepsTheFocus != true,
         )
     }
 }
