@@ -24,15 +24,15 @@ const val NOTE_FILE_EXTENSION = ".md" // as Tout exporter names them
 // A folder in the Corbeille stays a folder on Drive, marked: Drive's own trash would take its
 // notes with it. A folder deleted for good goes to Drive's trash, marked gone, so that no device
 // takes it for a folder in the Corbeille. A container is marked the same ways
-private const val FOLDER_DELETED = "deleted"
-private const val FOLDER_GONE = "gone"
+internal const val FOLDER_DELETED = "deleted"
+internal const val FOLDER_GONE = "gone"
 
 // A container's colour, by its name: a container is a folder of « Noteelus » marked as one
-private const val CONTAINER_COLOR = "color"
+internal const val CONTAINER_COLOR = "color"
 
 // When the note was last edited, by the device that sent it: Drive's own time is when it was sent,
 // and « keep the most recent » is about the edits
-private const val NOTE_EDITED_AT = "editedAt"
+internal const val NOTE_EDITED_AT = "editedAt"
 
 // A note on one side, what sync compares with its sync row
 internal data class NoteState(val title: String, val content: String, val folderUuid: String, val deleted: Boolean)
@@ -119,6 +119,9 @@ private class DriveTree(
     noteFileIds: Map<String, String>,
     folderFileIds: Map<String, String>,
     containerFileIds: Map<String, String>,
+    // The sealed folders of containers whose encryption this device removed: still sealed on Drive,
+    // they are those containers' folders all the same, which the plain pass fills (lot K5)
+    unsealing: Map<String, DriveFile> = emptyMap(),
 ) {
     val containers: Map<String, DriveFile>
     val folders: Map<String, DriveFile>
@@ -129,7 +132,7 @@ private class DriveTree(
 
     init {
         fun DriveFile.isLive(kind: String) = appProperties[DRIVE_KIND] == kind && appProperties[FOLDER_GONE] != "1"
-        containers = files.filter { it.isLive(DRIVE_KIND_CONTAINER) && rootId in it.parents }.byUuid(containerFileIds)
+        containers = files.filter { it.isLive(DRIVE_KIND_CONTAINER) && rootId in it.parents }.byUuid(containerFileIds) + unsealing
         containerUuidOfFile = containers.entries.associate { (uuid, file) -> file.id to uuid }
         folders = files
             .filter { file -> file.isLive(DRIVE_KIND_FOLDER) && (rootId in file.parents || file.parents.any { it in containerUuidOfFile }) }
@@ -162,14 +165,15 @@ internal class DriveSyncEngine(
     private val dao: DriveDao,
     private val session: NoteEditorSession,
     private val clock: Clock = Clock.System,
+    // The encrypted containers' pass (lot K5); none on a device without them, as in some tests
+    private val sealed: SealedDrivePass? = null,
 ) {
 
     // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
     // out on both sides, so that it never takes one for a container deleted on Drive, never sends
-    // its emptied rows as empty notes, and never brings a plain note into it. Drive keeps what it
-    // had of them in clear until lot K5 seals it there and deletes those files for good. The same
-    // for what was encrypted here and then deleted for good (the Corbeille emptied): its rows are
-    // gone, but Drive's plain files of before the encryption must not be read as new notes
+    // its emptied rows as empty notes, and never brings a plain note into it: the sealed pass syncs
+    // them. The same for what was encrypted here and is not sealed on Drive yet, deleted for good
+    // here since or not: Drive's plain files of before the encryption must not be read as new notes
     private class SealedHere(val containers: Set<String> = emptySet(), val folders: Set<String> = emptySet(), val notes: Set<String> = emptySet()) {
         val places: Set<String> get() = containers + folders
     }
@@ -178,20 +182,24 @@ internal class DriveSyncEngine(
 
     suspend fun syncOnce() {
         session.flush()
+        val rootId = root()
+        // The whole listing before anything is written: a deletion is only ever read from all of it
+        val files = drive.listItems()
+        // A container another device encrypted turns encrypted here, and one whose encryption was
+        // removed here or elsewhere plain, before the plain pass looks at anything (§6)
+        val unsealing = sealed?.beforePlainPass(rootId, files) ?: emptyMap()
         sealedHere = SealedHere(
             (dao.encryptedContainerUuids() + dao.oldPlainUuids("container")).toSet(),
             (dao.sealedFolderUuids() + dao.oldPlainUuids("folder")).toSet(),
             (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet(),
         )
-        val rootId = root()
-        // The whole listing before anything is written: a deletion is only ever read from all of it
-        val files = drive.listItems()
         val tree = DriveTree(
             rootId,
             files,
             dao.noteSyncRows().associate { it.uuid to it.fileId },
             dao.folderSyncRows().associate { it.uuid to it.fileId },
             dao.containerSyncRows().associate { it.uuid to it.fileId },
+            unsealing,
         )
         // Each level before the one it holds, the deletions for good the other way round
         val createdContainers = syncContainers(rootId, tree)
@@ -200,6 +208,7 @@ internal class DriveSyncEngine(
         val deletedOnDrive = syncNotes(tree, tree.folders.mapValues { it.value.id } + createdFolders + containerFileIds)
         val goneFolders = finishFolders(tree, createdFolders.keys, deletedOnDrive)
         finishContainers(tree, createdContainers.keys, deletedOnDrive, goneFolders)
+        sealed?.pass(rootId, files, unsealing)
         dao.restoreFoldersOfLiveNotes(now())
     }
 
@@ -207,7 +216,10 @@ internal class DriveSyncEngine(
 
     private suspend fun root(): String {
         val root = drive.findRoot() ?: drive.createFolder(DRIVE_ROOT_NAME, null, mapOf(DRIVE_KIND to DRIVE_KIND_ROOT))
-        if (dao.rootFolderId() != root.id) dao.startOverWithRoot(root.id)
+        if (dao.rootFolderId() != root.id) {
+            dao.startOverWithRoot(root.id)
+            sealed?.startOver()
+        }
         return root.id
     }
 
@@ -539,7 +551,7 @@ internal class DriveSyncEngine(
         NoteState(noteTitleOf(remote.name), content, tree.folderUuidOf(remote), remote.trashed)
 
     private suspend fun saveRow(uuid: String, file: DriveFile, state: NoteState) {
-        dao.upsertNoteSyncRow(NoteSyncEntity(uuid, file.id, file.revision, state.title, state.content, state.folderUuid, state.deleted))
+        dao.upsertNoteSyncRow(NoteSyncEntity(uuid, file.id, file.revision, state.title, state.content, state.folderUuid, state.deleted, file.version))
     }
 
     private suspend fun Pass.createNote(local: SyncedNoteRow) {

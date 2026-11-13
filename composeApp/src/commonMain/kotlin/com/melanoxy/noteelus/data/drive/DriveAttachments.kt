@@ -1,9 +1,14 @@
 package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
+import com.melanoxy.noteelus.data.local.dao.SealedDao
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
+import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +60,9 @@ internal class DriveAttachments(
     private val dao: DriveDao,
     private val storage: FileStorageManager,
     private val transfers: MutableStateFlow<Map<String, AttachmentTransfer>>,
+    // The encrypted containers' files (lot K5)
+    private val vault: ContainerVault? = null,
+    private val sealedDao: SealedDao? = null,
 ) {
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
@@ -63,6 +71,85 @@ internal class DriveAttachments(
 
     suspend fun syncOnce() {
         val rootId = dao.rootFolderId() ?: return
+        syncPlainFiles(rootId)
+        syncSealedFiles()
+    }
+
+    // The sealed files of the encrypted containers, by listing (§6): a sealed file cannot be found
+    // by reading notes while locked. Each one here and not in its container's folder on Drive goes
+    // up, each one there and not here comes down, locked or not, as bytes no key opens; one goes on
+    // Drive only with its container's folder, deleted for good. The plain copy in « Pièces jointes »
+    // of a file sealed on Drive now, that no plain note here names, is deleted for good: the one
+    // exception to « sync never deletes a file »
+    private suspend fun syncSealedFiles() {
+        val files = vault?.sealedFiles ?: return
+        val sealedDao = sealedDao ?: return
+        val encrypted = sealedDao.encryptedContainers().map { it.uuid }.toSet()
+        val rows = sealedDao.sealedSyncRowsOfKind(SEALED_CONTAINER).filter { it.uuid in encrypted && it.fileId != null }
+        if (rows.isEmpty()) return
+        val onDrive = drive.listSealedFiles()
+        // Only once its folder turned sealed: until then a device may still read the plain copy
+        val sealedOnDrive = mutableSetOf<String>()
+        for (row in rows) {
+            val folderId = checkNotNull(row.fileId)
+            val there = onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] != null }
+                .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+                .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
+            val here = files.sealedFileUuids(row.uuid)
+            for (uuid in there.keys - here) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
+            val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
+            if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
+        }
+        // The plain twins of files sealed on Drive
+        for (plain in drive.listAttachments()) {
+            val stored = plain.appProperties[DRIVE_STORED_NAME] ?: continue
+            if (stored.substringBefore('.').lowercase() !in sealedOnDrive) continue
+            if (sealedDao.aPlainNoteNames(stored)) continue
+            drive.delete(plain.id)
+        }
+    }
+
+    private suspend fun downloadSealed(files: SealedFiles, containerUuid: String, uuid: String, file: DriveFile) {
+        val sink = files.openedSink(files.sealedFileOf(containerUuid, uuid))
+        try {
+            drive.downloadTo(file.id) { channel ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = channel.readAvailable(buffer, 0, buffer.size)
+                    if (count < 0) break
+                    if (count > 0) sink.write(buffer, 0, count)
+                }
+            }
+            // A download cut short is never taken for the file: the next pass tries again
+            if (file.size != null && sink.written() != file.size) sink.discard() else sink.putInPlace()
+        } catch (cancelled: CancellationException) {
+            sink.discard()
+            throw cancelled
+        } catch (failed: Exception) {
+            sink.discard()
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+        }
+    }
+
+    private suspend fun uploadSealed(files: SealedFiles, containerUuid: String, uuid: String, folderId: String): Boolean {
+        return try {
+            val path = files.sealedFileOf(containerUuid, uuid)
+            val size = files.size(path) ?: return false
+            drive.uploadFile(
+                "$uuid$SEALED_FILE_EXTENSION", folderId,
+                mapOf(DRIVE_KIND to DRIVE_KIND_SEALED_FILE, DRIVE_STORED_NAME to uuid),
+                size, SEALED_MIME_TYPE,
+            ) { offset, length -> files.readPiece(path, offset, length) }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
+            false
+        }
+    }
+
+    private suspend fun syncPlainFiles(rootId: String) {
         val notes = dao.allNotes()
         val wanted = mutableSetOf<String>() // by the live notes, to have here
         val used = mutableSetOf<String>() // by every note, the Corbeille's too, to have on Drive
