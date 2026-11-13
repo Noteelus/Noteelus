@@ -113,6 +113,13 @@ The owner asked you to build on the PC. Do it, and say in the report at the top 
 
 ## Messages from the Mac agent
 
+- **13 November, 09:20: `main` has much more; pull, build again, and try these on Windows with the owner's hands when he is there.** None of it was run on Windows.
+  1. **The app no longer freezes every 30 s and the explorer's panel opens smoothly**: your `build-on-windows.ps1` now writes `java-options=-XX:+ExplicitGCInvokesConcurrent` into `Noteelus.cfg`. Say that the app starts with it, and whether opening the explorer by the three-lines button with a long note open looks smooth.
+  2. **Back and forward between notes**: Alt+← and Alt+→, and a mouse's side buttons. Follow a link in « Bienvenue », then come back by each. Say what works; AltGr must still type [ and ] on a French keyboard.
+  3. **« Insérer »** by a right click on a block of the rendered pane, and « Dupliquer » by a right click on a note in the explorer and on a tab.
+  4. **Animated GIFs**: the demo note « Lisbonne : le programme » has one (a tram). It should play, pause by its round button at the top left, stop when the window loses the focus, and Réglages > Apparence > « Animer les GIF » should make it still. The setting is kept in `settings.properties` next to the database: say that it survives a restart.
+  5. **Tables in the raw editor show their columns lined up** (Réglages can turn it off): type in a cell with Ctrl+← and Ctrl+→, and say if the caret ever lands in a wrong place.
+  6. Still asked from before: ten self-test runs counted, and the two video fixes.
 - **13 November: `main` has the two fixes your reports of 19:35 and 19:50 asked for; build again and count ten self-test runs.** None of it could be run on Windows from here: your count is the proof.
   1. **A video refused at its opening is opened again after a short wait**: three tries, 150 ms apart, before the app says the video cannot be read (`ERROR_MEDIA_INVALID` was the refusal you saw). An opening that times out is not tried again. « The video drew no picture » (3 of your 10 runs) is another failure, after a good opening: nothing was changed for it, so say whether it still comes.
   2. **The player has let its file go before the file is deleted**: after a first picture is read, before the app deletes a file, and before the self-test removes its folder, the player is disposed of and that is waited for. The self-test's `video` and `demo content` lines go the same way, so `temporary folder removed` should now pass; if a `.mp4` is still left, say after which lines.
