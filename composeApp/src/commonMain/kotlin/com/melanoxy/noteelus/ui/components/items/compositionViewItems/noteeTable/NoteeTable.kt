@@ -83,6 +83,7 @@ import com.melanoxy.noteelus.ui.screens.composition.LocalPaneTextMenus
 import com.melanoxy.noteelus.ui.screens.composition.PaneTextMenus
 import com.melanoxy.noteelus.ui.screens.composition.NoteeInlineText
 import com.melanoxy.noteelus.ui.screens.composition.PaneMenuArea
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneItemInsert
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultBorderSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -582,6 +583,8 @@ private fun NoteeTableCells(
     val selected = selection?.within(rowCount, columnCount)
     val selectedEntries = selected?.let { selectionEntries(it) }
     fun columnColours(column: Int) = listOf(uiState.headerBackgrounds.getOrNull(column)) + uiState.backgrounds.map { it.getOrNull(column) }
+    // The table's « Insérer », written under the table, in the menu of each of its cells
+    val insert = LocalPaneItemInsert.current?.entry
 
     Layout(
         modifier = Modifier
@@ -606,7 +609,8 @@ private fun NoteeTableCells(
                 TableGridCell(
                     uiState = uiState, row = NOTEE_HEADER_ROW, column = index, text = column.header, isHeader = true,
                     source = uiState.headerSources.getOrNull(index), editing = editing, isInPane = isInPane,
-                    menuKey = "${uiState.menuKey} column $index", entries = { tableHeaderMenuEntries(index, columnCount, columnColours(index), onAction) },
+                    menuKey = "${uiState.menuKey} column $index",
+                    entries = { withTheTablesInsert(tableHeaderMenuEntries(index, columnCount, columnColours(index), onAction), insert) },
                     background = uiState.headerBackgrounds.getOrNull(index),
                     outer = if (index == 0) rowEnd else Modifier,
                     onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
@@ -629,7 +633,7 @@ private fun NoteeTableCells(
                                     onAction(NoteeTableAction.ColourCells(NoteeCellRect(row, index, row, index), colour))
                                 }
                             )
-                            ownEntries + NoteeMenuEntry.Divider + rowEntries
+                            withTheTablesInsert(ownEntries + NoteeMenuEntry.Divider + rowEntries, insert)
                         },
                         outer = if (index == 0) rowEnd else Modifier,
                         onSelectCell = onSelectCell, onMoveCell = onMoveCell, onLeaveCell = onLeaveCell,
@@ -672,6 +676,15 @@ private fun NoteeTableCells(
             }
         }
     }
+}
+
+// A cell's menu with the table's « Insérer » in a group of its own, before what destroys, which stays
+// last: the cell keeps the table's own menu, and a block is written under the table
+private fun withTheTablesInsert(entries: List<NoteeMenuEntry>, insert: NoteeMenuEntry.SubMenu?): List<NoteeMenuEntry> {
+    if (insert == null) return entries
+    val destroys = entries.takeLastWhile { it is NoteeMenuEntry.Action && it.isDestructive }
+    val keeps = entries.dropLast(destroys.size).dropLastWhile { it == NoteeMenuEntry.Divider }
+    return keeps + NoteeMenuEntry.Divider + insert + (if (destroys.isEmpty()) emptyList() else listOf(NoteeMenuEntry.Divider) + destroys)
 }
 
 // One cell of the grid, a header (row -1) or a body cell. A tap gives it the focus when it can be

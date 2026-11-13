@@ -38,8 +38,7 @@ import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
 import com.melanoxy.noteelus.ui.window.KeepTheWindow
-import com.melanoxy.noteelus.ui.window.MIN_WINDOW_HEIGHT
-import com.melanoxy.noteelus.ui.window.MIN_WINDOW_WIDTH
+import com.melanoxy.noteelus.ui.window.setMinimumSizeKeepingTheSize
 import com.melanoxy.noteelus.ui.window.placeOnScreens
 import com.melanoxy.noteelus.data.services.restoreLayoutFrom
 import androidx.compose.ui.unit.DpSize
@@ -190,7 +189,7 @@ fun main(args: Array<String>) {
         ) {
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)
-            remember { window.minimumSize = java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT) }
+            remember { setMinimumSizeKeepingTheSize(window, windowState) }
             KeepTheWindow(windowState, noteeManager)
             val scope = rememberCoroutineScope()
             // Compose's own right-click menus take the app's look and language

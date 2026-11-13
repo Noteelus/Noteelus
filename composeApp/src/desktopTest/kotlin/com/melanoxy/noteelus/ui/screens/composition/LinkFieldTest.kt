@@ -90,6 +90,9 @@ class LinkFieldTest {
         val (folder, notes) = app.folder("Folder", "Note" to text)
         app.ui { app.clickNote(folder, notes[0]) }
         app.waitForEditorText(text)
+        // The editor has drawn the note before anything clicks in it: a click sent before that frame,
+        // as happens on a busy machine, falls on nothing and gives no focus
+        app.waitUntil("the editor draws the note, the fields show ${scene.textFields.map { it.first }}") { scene.textFields.any { it.first == text } }
     }
 
     private val field get() = scene.focusedFieldText
@@ -103,7 +106,7 @@ class LinkFieldTest {
 
     private suspend fun selectInTheEditor(selection: TextRange) {
         scene.clickAt(EDITOR_FIRST_LINE_X, EDITOR_FIRST_LINE_Y)
-        app.waitUntil("the editor has the focus") { field == app.editorText && session.paneFocus == null }
+        app.waitUntil("the editor has the focus, the focus shows '$field', the pane's is ${session.paneFocus}") { field == app.editorText && session.paneFocus == null }
         app.select(selection)
         app.waitUntil("the editor selects $selection") { scene.focusedFieldSelection == selection }
         app.settle()
