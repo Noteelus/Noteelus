@@ -252,6 +252,10 @@ class EncryptedContainerScreensTest {
         session.openNote(last)
         app.waitForEditorText("deux")
         assertTrue(vault.lock(containerId))
+        // Not among the places Précédent, Suivant and a phone's Back count either: a button left
+        // enabled by it alone would tell that a note of the locked container was read
+        val kept = session.historyStateFlow.value.run { (back + listOfNotNull(current) + forward).map { it.noteId } }
+        assertFalse(secret in kept, "the history still holds the note of the locked container")
         session.navigateBack()
         app.waitForEditorText("un")
         assertEquals(first, app.openNoteId, "Précédent passes the locked note over")

@@ -718,8 +718,10 @@ private fun RecoveryKeyField(value: TextFieldValue, onChange: (TextFieldValue) -
         label = { Text(stringResource(Res.string.recovery_enter_label)) },
         singleLine = true,
         textStyle = NoteeStyle().copy(fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+        // Shown as it is typed, but a password to the phone's keyboard: nothing of the key is
+        // suggested, corrected or learned by it
         keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Ascii,
+            keyboardType = KeyboardType.Password,
             capitalization = KeyboardCapitalization.Characters,
             autoCorrectEnabled = false,
             imeAction = ImeAction.Done,
