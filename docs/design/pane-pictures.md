@@ -73,10 +73,10 @@ A click in the gap above or under a picture, a gallery or a video (the gap betwe
 Asked by the owner on 13 November: « Noteelus doit aussi être compatible gif ». A `.gif` is a picture like the others (Média, a drop, a paste of its file, « Ajouter une image à côté »; size, side, Rogner, a tile of a mosaic, a drag) and **plays in the rendered pane**:
 
 - On the Mac and Windows, Skia's own codec decodes one frame ahead, on the composition of those before, off the main thread; each frame shows for its delay (10 ms or less counts as 100 ms, as browsers do), and it loops as many times as its file says, then stays on its last frame. At most three frames are in memory, whatever the file's length. A gif of more than 4 million pixels shows its first frame only.
-- On Android 9 and later, the platform's `AnimatedImageDrawable` plays it on the render thread, decoded down to the size it shows at. Paused and played again, it starts over from its first frame. Android 8 shows the first frame. iOS shows the first frame.
+- On Android 9 and later, the platform's `AnimatedImageDrawable` is expected to play it on the render thread, decoded down to the size it shows at, and, paused and played again, to start over from its first frame; a menu that takes the window's focus pauses it. Not yet seen on the emulator nor on a phone. Android 8 shows the first frame. iOS shows the first frame.
 - It plays only while it is on the screen and the window has the focus; it is not even opened before. It stops when its note is left or the app locks (the screens are then not composed). A frame draws again; nothing composes again.
 - A quiet play and pause, a round control of the « ··· »'s family at the top left of the picture, shows under the pointer, or for three seconds after a tap of a finger. A gif played to its end plays again from its start.
-- Réglages › Apparence › « Animer les GIF », on by default: off, a gif is its first frame. Kept on the device out of the database (a properties file beside it on a computer, SharedPreferences on a phone).
+- Réglages › Apparence › « Animer les GIF », on by default: off, a gif is its first frame. Kept on the device out of the database (`database/settings.properties` beside it on a computer, SharedPreferences on a phone).
 - The image and PDF exports, Rogner and a tile being framed draw the first frame. Drive carries the file as any attachment.
 - A gif copied as an image (a browser's « Copier l'image ») rather than as a file is pasted as a still PNG: the system hands the app a picture, not the file.
 

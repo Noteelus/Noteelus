@@ -53,6 +53,8 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_menu_crop
+import noteelus.composeapp.generated.resources.composition_picture_options
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
@@ -98,6 +100,12 @@ class GifPaneTest {
             writeColourGif(file, loops = loops)
             app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
         }
+        // A grey picture, for a mosaic
+        val still = File(folder, "q.png")
+        ImageIO.write(BufferedImage(160, 90, BufferedImage.TYPE_INT_RGB).apply {
+            createGraphics().apply { color = java.awt.Color(0x808080); fillRect(0, 0, 160, 90); dispose() }
+        }, "png", still)
+        app.fileStorageManager.files["${folder.path}/q.png"] = still.readBytes()
         noteeGifProbe = object : NoteeGifProbe {
             override fun opened(path: String) { events += "opened" }
             override fun decoded(path: String, frame: Int) { events += "decoded $frame" }
@@ -246,6 +254,47 @@ class GifPaneTest {
             app.waitUntil("it starts again") { shownFrames().size == 4 }
             assertEquals(0, shownFrames().last())
             becomes(scene, at, again + 100, 1)
+        }
+    }
+
+    // A tile of a mosaic plays as a picture alone does, filling its tile
+    @Test
+    fun aGifInAMosaicPlaysInItsTile() = runBlocking {
+        openNote("![a](anim.gif) ![b](q.png)\n\nAprès")
+        pane().use { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif shows its first frame") { "shown 0" in events }
+            val start = scene.clockMillis
+            becomes(scene, at, start + 100, 1)
+            becomes(scene, at, start + 300, 2)
+        }
+    }
+
+    // Rogner shows the whole first frame, still: the gif of the pane is closed, and none is opened
+    // until the crop mode ends
+    @Test
+    fun theCropModeHoldsTheFirstFrame() = runBlocking {
+        openNote("![a](anim.gif)\n\nAprès")
+        pane().use { scene ->
+            val at = pictureOn(scene)
+            app.waitUntil("the gif shows its first frame") { "shown 0" in events }
+            scene.hoverAt(at.center.x, at.center.y)
+            val options = getString(Res.string.composition_picture_options)
+            app.waitUntil("the picture's options show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(options)) != null }
+            scene.clickOn(described(options))
+            val crop = getString(Res.string.composition_menu_crop)
+            app.waitUntil("the menu is open") { scene.renderFrame(); scene.boundsOf { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == crop } == true } != null }
+            scene.clickOn { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == crop } == true }
+            app.waitUntil("the pane's gif is closed") { scene.renderFrame(); "closed" in events }
+            repeat(20) {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                delay(25)
+            }
+            assertEquals(1, events.count { it == "opened" }, "a gif opened in the crop mode: $events")
+            val whole = assertNotNull(boxOf(frame(scene), GIF_COLOURS[0]), "the first frame shows")
+            assertEquals(null, boxOf(frame(scene), GIF_COLOURS[1]))
+            assertTrue(whole.width > 100f)
         }
     }
 
