@@ -16,6 +16,10 @@ import com.melanoxy.noteelus.data.services.noteeApiClient
 import org.koin.android.ext.koin.androidContext
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.IntentFileOpener
+import com.melanoxy.noteelus.data.services.AndroidSystemClipboard
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.services.MediaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
 import com.melanoxy.noteelus.data.services.VideoPlayer
@@ -40,7 +44,12 @@ actual fun platformModule(
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(OkHttp)) }
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
-    single<FileOpener> { IntentFileOpener() }
+    // A sealed file is opened into the open/ folder first, for the app that opens it
+    single<FileOpener> {
+        val koinScope = this
+        SealedFileOpener(IntentFileOpener()) { koinScope.getOrNull<ContainerVault>() }
+    }
+    single<SystemClipboard> { AndroidSystemClipboard(androidContext()) }
     // Ctrl+V of a hardware keyboard pastes a picture the clipboard holds, as on the desktop
     single<ClipboardAttachments> { AndroidClipboardAttachments(androidContext()) }
     single<SoundPlayer> { MediaSoundPlayer() }

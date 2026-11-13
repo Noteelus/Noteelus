@@ -46,6 +46,16 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.cipher.CipherAvailability
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.vault.SystemClipboard
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // Platform-specific module declaration
 expect fun platformModule(): Module
@@ -96,13 +106,37 @@ val provideUseCaseModule = module {
 }
 
 val repositoryModule = module {
-    single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
+    single {
+        val koinScope = this
+        CrashNet(get(), keepsNoMessage = { koinScope.getOrNull<ContainerVault>()?.isAnyOpen == true }) { get<NoteRepository>().noteEditorSession }
+    }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
     single { AppearanceState() }
     single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get()) }
+    // The keys of the encrypted containers, in memory only: every container starts locked, and all
+    // lock with the app lock. The cipher is the system's, none on iOS
+    single {
+        val koinScope = this
+        ContainerVault(
+            cipher = (ContainerCipher.onThisSystem() as? CipherAvailability.Available)?.cipher,
+            database = get(),
+            scope = get(),
+            files = SealedFiles(get<FileStorageManager>().getStoragePath()),
+            settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
+            clipboard = getOrNull<SystemClipboard>(),
+        ).also { vault ->
+            get<CoroutineScope>().launch {
+                // No opened copy outlives a run
+                runCatching { vault.cleanUpFiles() }
+                koinScope.getOrNull<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collect { isLocked ->
+                    if (isLocked) vault.lockAll()
+                }
+            }
+        }
+    }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get()) }
     // DriveAuth and DriveClient come from the platform's module
     single { DriveConflictQueue() }
     single<DriveSync> {

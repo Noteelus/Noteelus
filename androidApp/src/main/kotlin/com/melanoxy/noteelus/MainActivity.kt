@@ -8,6 +8,9 @@ import android.view.WindowManager
 import androidx.lifecycle.lifecycleScope
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatform
 import androidx.fragment.app.FragmentActivity
@@ -43,9 +46,11 @@ class MainActivity : FragmentActivity() {
         // With a lock password the window is secure: Recents shows no picture of the note and no
         // screenshot is taken, until the password is removed. Set before the first frame, and
         // followed as the password is created or removed, with no restart
+        // While an encrypted container is open too, whether a password exists or not
         KoinPlatform.getKoin().getOrNull<AppLock>()?.let { lock ->
+            val vault = KoinPlatform.getKoin().getOrNull<ContainerVault>()
             lifecycleScope.launch {
-                lock.keepWindowSecure { secure ->
+                lock.keepWindowSecure(alsoWhile = vault?.state?.map { it.open.isNotEmpty() } ?: flowOf(false)) { secure ->
                     if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }

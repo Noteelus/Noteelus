@@ -12,7 +12,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -387,7 +391,17 @@ class InMemoryLockStore : NoteeKeyStore {
 
 // Tells whether the window must be kept out of screenshots and the Recents screen: as long as a
 // password exists, from its first value (so before the first frame), and again each time a
-// password is created or removed. Runs until its scope ends
-suspend fun AppLock.keepWindowSecure(secure: (Boolean) -> Unit) {
-    state.map { it.hasPassword }.distinctUntilChanged().collect(secure)
+// password is created or removed. Runs until its scope ends. alsoWhile keeps it secure besides:
+// while an encrypted container is open (docs/design/encrypted-containers.md, §3)
+suspend fun AppLock.keepWindowSecure(alsoWhile: Flow<Boolean> = flowOf(false), secure: (Boolean) -> Unit) {
+    var told: Boolean? = null
+    fun tell(isSecure: Boolean) {
+        if (isSecure != told) {
+            told = isSecure
+            secure(isSecure)
+        }
+    }
+    // The first value at once, before the first frame: a state's flow gives its value without waiting
+    tell(state.value.hasPassword || alsoWhile.first())
+    combine(state.map { it.hasPassword }, alsoWhile) { hasPassword, also -> hasPassword || also }.collect(::tell)
 }

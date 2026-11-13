@@ -61,6 +61,20 @@ interface DriveDao {
     @Query("SELECT * FROM container")
     suspend fun allContainers(): List<ContainerEntity>
 
+    // ---- ENCRYPTED CONTAINERS, WHICH THE PLAIN PASS LEAVES OUT ----
+
+    @Query("SELECT uuid FROM container WHERE isEncrypted = 1")
+    suspend fun encryptedContainerUuids(): List<String>
+
+    @Query("SELECT uuid FROM folder WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1)")
+    suspend fun sealedFolderUuids(): List<String>
+
+    @Query(
+        "SELECT uuid FROM note WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1) " +
+            "OR folderId IN (SELECT id FROM folder WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1))"
+    )
+    suspend fun sealedNoteUuids(): List<String>
+
     // Something a sync would send changed: a note, a folder or a container written, added or
     // removed. Favourites and the order stay on this device and change nothing here
     @Query(

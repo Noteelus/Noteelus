@@ -47,6 +47,8 @@ import com.melanoxy.noteelus.ui.components.fileTree.FolderElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
 import com.melanoxy.noteelus.ui.components.fileTree.containerKey
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
 import com.melanoxy.noteelus.ui.components.fileTree.notePlace
@@ -308,6 +310,19 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // The rows selected together, by their keys: empty, the explorer acts on the highlighted row
     private val explorerSelectionMutableStateFlow = MutableStateFlow<Set<String>>(emptySet())
     val explorerSelectionStateFlow = explorerSelectionMutableStateFlow.asStateFlow()
+
+    // The lock of an encrypted container takes its rows out of the selection, of Copier and Couper,
+    // and off the highlighted row: nothing of it answers a key or a click while it is locked (§4)
+    private val stopListeningToLocks = getKoin().getOrNull<ContainerVault>()?.onLock { locked ->
+        val keys = locked.noteIds.map { "n$it" }.toSet() + locked.folderIds.map(::folderKey) + listOfNotNull(locked.containerId?.let(::containerKey))
+        explorerSelectionMutableStateFlow.update { it - keys }
+        explorerClipboardMutableStateFlow.update { clipboard -> clipboard?.takeUnless { it.elements.any { element -> element.key in keys } } }
+        explorerElementSelectedMutableStateFlow.update { element -> element?.takeUnless { it.key in keys } }
+    }
+
+    override fun onCleared() {
+        stopListeningToLocks?.invoke()
+    }
 
     // A phone's selection mode, entered from a row's menu
     private val explorerPickingMutableStateFlow = MutableStateFlow(false)

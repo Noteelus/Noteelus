@@ -164,8 +164,19 @@ internal class DriveSyncEngine(
     private val clock: Clock = Clock.System,
 ) {
 
+    // The encrypted containers of this device and all they hold, by uuid: the plain pass leaves them
+    // out on both sides, so that it never takes one for a container deleted on Drive, never sends
+    // its emptied rows as empty notes, and never brings a plain note into it. Drive keeps what it
+    // had of them in clear until lot K5 seals it there and deletes those files for good
+    private class SealedHere(val containers: Set<String> = emptySet(), val folders: Set<String> = emptySet(), val notes: Set<String> = emptySet()) {
+        val places: Set<String> get() = containers + folders
+    }
+
+    private var sealedHere = SealedHere()
+
     suspend fun syncOnce() {
         session.flush()
+        sealedHere = SealedHere(dao.encryptedContainerUuids().toSet(), dao.sealedFolderUuids().toSet(), dao.sealedNoteUuids().toSet())
         val rootId = root()
         // The whole listing before anything is written: a deletion is only ever read from all of it
         val files = drive.listItems()
@@ -201,7 +212,7 @@ internal class DriveSyncEngine(
         val created = mutableMapOf<String, String>()
         val locals = dao.allContainers().associateBy { it.uuid }
         val bases = dao.containerSyncRows().associateBy { it.uuid }
-        for (uuid in locals.keys + bases.keys + tree.containers.keys) {
+        for (uuid in locals.keys + bases.keys + tree.containers.keys - sealedHere.containers) {
             val local = locals[uuid]
             val base = bases[uuid]
             val remote = tree.containers[uuid]
@@ -268,7 +279,7 @@ internal class DriveSyncEngine(
     // the folders, never one that still holds something somewhere
     private suspend fun finishContainers(tree: DriveTree, created: Set<String>, deletedOnDrive: Set<String>, goneFolders: Set<String>) {
         val locals = dao.allContainers().associateBy { it.uuid }
-        for (base in dao.containerSyncRows().filter { it.uuid !in created }) {
+        for (base in dao.containerSyncRows().filter { it.uuid !in created && it.uuid !in sealedHere.containers }) {
             val local = locals[base.uuid]
             val remote = tree.containers[base.uuid]
             when {
@@ -295,7 +306,7 @@ internal class DriveSyncEngine(
         val levels = Levels(rootId, dao.allContainers(), containerFileIds)
         val locals = dao.allFolders().associateBy { it.uuid }
         val bases = dao.folderSyncRows().associateBy { it.uuid }
-        for (uuid in locals.keys + bases.keys + tree.folders.keys) {
+        for (uuid in locals.keys + bases.keys + tree.folders.keys - sealedHere.folders) {
             val local = locals[uuid]
             val base = bases[uuid]
             val remote = tree.folders[uuid]
@@ -333,6 +344,8 @@ internal class DriveSyncEngine(
     // One whose container is not here waits for it
     private suspend fun importFolder(uuid: String, remote: DriveFile, tree: DriveTree, levels: Levels) {
         val state = tree.folderState(remote)
+        // A plain folder never lands in an encrypted container
+        if (state.containerUuid in sealedHere.containers) return
         val containerId = state.containerUuid?.let { levels.idOf(it) ?: return }
         dao.insertFolder(
             FolderEntity(
@@ -355,6 +368,8 @@ internal class DriveSyncEngine(
         val driveState = tree.folderState(remote)
         // No sync row, from a sync cut before it was saved: this device's
         val merged = mergeFolderStates(base?.let { FolderState(it.name, it.deleted, it.containerUuid) } ?: driveState, localState, driveState)
+        // Moved into an encrypted container on another device: it waits, a plain folder never goes in
+        if (merged.containerUuid in sealedHere.containers) return
         if (merged != localState) {
             val containerId = merged.containerUuid?.let { levels.idOf(it) ?: return }
             val deletedAt = if (merged.deleted) now() else null
@@ -387,7 +402,7 @@ internal class DriveSyncEngine(
     private suspend fun finishFolders(tree: DriveTree, created: Set<String>, deletedOnDrive: Set<String>): Set<String> {
         val gone = mutableSetOf<String>()
         val locals = dao.allFolders().associateBy { it.uuid }
-        for (base in dao.folderSyncRows().filter { it.uuid !in created }) {
+        for (base in dao.folderSyncRows().filter { it.uuid !in created && it.uuid !in sealedHere.folders }) {
             val local = locals[base.uuid]
             val remote = tree.folders[base.uuid]
             when {
@@ -418,15 +433,17 @@ internal class DriveSyncEngine(
         val deletedOnDrive = mutableSetOf<String>()
     }
 
+    // Never a place of an encrypted container: a plain note never lands in one
     private suspend fun places(): Map<String, NotePlace> =
-        dao.allFolders().associate { it.uuid to NotePlace.Folder(it.id) } + dao.allContainers().associate { it.uuid to NotePlace.Container(it.id) }
+        (dao.allFolders().associate { it.uuid to NotePlace.Folder(it.id) } + dao.allContainers().associate { it.uuid to NotePlace.Container(it.id) }) -
+            sealedHere.places
 
     private suspend fun syncNotes(tree: DriveTree, folderFileIds: Map<String, String>): Set<String> {
         val pass = Pass(tree, folderFileIds, places())
         val locals = dao.allNotes().associateBy { it.uuid }
         val bases = dao.noteSyncRows().associateBy { it.uuid }
         val conflicts = dao.conflicts().associateBy { it.noteUuid }
-        for (uuid in locals.keys + bases.keys + tree.notes.keys) {
+        for (uuid in locals.keys + bases.keys + tree.notes.keys - sealedHere.notes) {
             if (uuid in tree.elsewhere) continue
             val local = locals[uuid]
             if (uuid in conflicts) {

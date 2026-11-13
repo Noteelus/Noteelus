@@ -93,8 +93,8 @@ sealed interface Encryption {
     class Refused(val answer: VaultAnswer) : Encryption
 }
 
-// A container locking: its uuid and the notes it holds, for what has to forget them
-class LockedContainer(val uuid: String, val noteIds: Set<Long>)
+// A container locking: its uuid and the rows it holds, for what has to forget them
+class LockedContainer(val uuid: String, val containerId: Long?, val folderIds: Set<Long>, val noteIds: Set<Long>)
 
 // The open keys of the encrypted containers, in memory only, and everything that seals or opens
 // their rows and files (docs/design/encrypted-containers.md, §3 to §5). One per app. Every container
@@ -144,8 +144,11 @@ class ContainerVault(
     private val leftAtLock = mutableMapOf<String, LeftNote>()
     private val filesJobs = mutableMapOf<String, Job>()
 
-    private val beforeLock = mutableListOf<suspend (LockedContainer) -> Unit>()
-    private val afterLock = mutableListOf<suspend (LockedContainer) -> Unit>()
+    // Replaced whole at each change: a lock reads them while a screen adds or removes one
+    @kotlin.concurrent.Volatile
+    private var beforeLock = listOf<suspend (LockedContainer) -> Unit>()
+    @kotlin.concurrent.Volatile
+    private var afterLock = listOf<suspend (LockedContainer) -> Unit>()
 
     val isAvailable: Boolean get() = cipher != null
 
@@ -155,9 +158,13 @@ class ContainerVault(
     fun isOpen(containerUuid: String): Boolean = containerUuid in stateFlow.value.open
 
     // Called at each lock, before the save (the focus leaving the pane) or after the key went (the
-    // dialogs, the caches, the opened files). Must not wait on the session from inside a lock
-    fun onLock(beforeTheKeyGoes: Boolean = false, listener: suspend (LockedContainer) -> Unit) {
-        if (beforeTheKeyGoes) beforeLock += listener else afterLock += listener
+    // dialogs, the caches, the opened files). Gives what removes it, for a screen that goes
+    fun onLock(beforeTheKeyGoes: Boolean = false, listener: suspend (LockedContainer) -> Unit): () -> Unit {
+        if (beforeTheKeyGoes) beforeLock = beforeLock + listener else afterLock = afterLock + listener
+        return {
+            beforeLock = beforeLock - listener
+            afterLock = afterLock - listener
+        }
     }
 
     // ---- WHAT THE SESSION READS AND WRITES ----
@@ -514,9 +521,10 @@ class ContainerVault(
     private suspend fun lock(uuid: String) = turns.withLock {
         val container = dao.containerByUuid(uuid)
         val noteIds = container?.let { c -> dao.notesOfContainer(c.id).map { it.id }.toSet() } ?: emptySet()
+        val folderIds = container?.let { c -> dao.foldersOfContainer(c.id).map { it.id }.toSet() } ?: emptySet()
         val isOpen = mutex.withLock { (uuid in keys).also { if (it) closing += uuid } }
         if (!isOpen) return@withLock
-        val locked = LockedContainer(uuid, noteIds)
+        val locked = LockedContainer(uuid, container?.id, folderIds, noteIds)
         try {
             beforeLock.forEach { runCatching { it(locked) } }
             filesJobs.remove(uuid)?.cancel()
@@ -904,9 +912,10 @@ class ContainerVault(
         }
     }
 
-    // The opened copies of a container's files, when its note is left
-    fun emptyOpenFolder(containerUuid: String) {
-        files?.let { runCatching { it.deleteFolder(it.openFolder(containerUuid)) } }
+    // Every opened copy, when the open note changes and at the app's end: a copy serves only the
+    // note it was opened for
+    fun emptyOpenFolders() {
+        files?.let { runCatching { it.emptyOpenFolders() } }
     }
 
     // At launch and at the app's end: no opened copy outlives a run, and the sealed files of a
