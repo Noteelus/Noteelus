@@ -47,6 +47,8 @@
 | a phone, a portrait | ![](pictures-large/large-phone-portrait-light.png) | ![](pictures-large/large-phone-portrait-dark.png) |
 | a phone, a video | ![](pictures-large/large-phone-video-light.png) | ![](pictures-large/large-phone-video-dark.png) |
 
+**On the emulator** (Android 15, « Lisbonne : le programme », 14 November): a tap on the first picture opens it over the whole screen, under the system's bars with their icons light; a swipe to the left shows the next (2 / 5, the tram, whole although the note crops it); Back closes it and the note stays. ![](pictures-large/android/android-tap-opens-large.png) ![](pictures-large/android/android-swipe-next.png)
+
 **The look built**: the dark scrim in both themes, as photo viewers do, so that a picture is seen on the same black whatever the theme; glass round controls (white at 10 %, a hairline, lit under the pointer). **The alternative, drawn for the owner**: the theme's own background (paper in the light theme) with the pane's round controls, the large view then a page of the app rather than a dark room.
 
 | the alternative | light | dark |
