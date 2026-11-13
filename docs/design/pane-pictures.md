@@ -90,7 +90,6 @@ Pictures by `GifPicturesTest` (written to `composeApp/build/gif-pictures`):
 | a phone, after a tap | ![](gif/phone-light.png) | ![](gif/phone-dark.png) |
 | close up, the look built | ![](gif/chosen-light.png) | ![](gif/chosen-dark.png) |
 | close up, the pointer on the button | ![](gif/chosen-hover-light.png) | ![](gif/chosen-hover-dark.png) |
-| close up, an alternative not built: a disc in the middle, as a video's play mark | ![](gif/alternative-light.png) | ![](gif/alternative-dark.png) |
 | Réglages | ![](gif/settings-light.png) | ![](gif/settings-dark.png) |
 
 On the emulator: ![](gif/android/plays.png) ![](gif/android/tapped.png) ![](gif/android/paused-then-playing.png)
