@@ -4,6 +4,7 @@
 # report and ends with the app's exit code, 0 when every check passed.
 #
 #   tools/self-test.sh [report-file]      the report goes to $TMPDIR/noteelus-self-test.txt by default
+#   NOTEELUS_GRADLE_ARGS="--max-workers=3" tools/self-test.sh      more arguments for Gradle, none by default
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -19,7 +20,9 @@ if [ -f "$runtime/lib/libjli.dylib" ] && ! file -b "$runtime/lib/libjli.dylib" |
     rm -rf "$runtime"
 fi
 
-JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable
+# NOTEELUS_GRADLE_ARGS is split on its spaces on purpose: "--max-workers=3 --offline" is two arguments
+# shellcheck disable=SC2086
+JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable ${NOTEELUS_GRADLE_ARGS:-}
 # Signed as the installed app is, so that the Keychain knows every build as the same program
 tools/signing/sign-mac.sh composeApp/build/compose/binaries/main-release/app/Noteelus.app
 

@@ -7,6 +7,7 @@
 #   tools/perf-run.sh [folder] [runs] [groups]     the reports go to build/perf by default, 3 runs
 #   tools/perf-run.sh build/perf 1 explorer         one run of the explorer's steps alone (20 s)
 #   NOTEELUS_PERF_NO_BUILD=1 tools/perf-run.sh ...      runs the app built last, without building
+#   NOTEELUS_GRADLE_ARGS="--max-workers=3" tools/perf-run.sh ...      more arguments for Gradle, none by default
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,7 +25,9 @@ if [ -z "${NOTEELUS_PERF_NO_BUILD:-}" ]; then
     if [ -f "$runtime/lib/libjli.dylib" ] && ! file -b "$runtime/lib/libjli.dylib" | grep -q "$processor"; then
         rm -rf "$runtime"
     fi
-    JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable
+    # NOTEELUS_GRADLE_ARGS is split on its spaces on purpose: "--max-workers=3 --offline" is two arguments
+    # shellcheck disable=SC2086
+    JAVA_HOME="$jdk" ./gradlew :composeApp:createReleaseDistributable ${NOTEELUS_GRADLE_ARGS:-}
     tools/signing/sign-mac.sh "$app"
 fi
 
