@@ -171,6 +171,7 @@ internal fun NoteeVideoPlayer(
             Box(
                 modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar)
                     .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } })
+                    .noteeOpensLargeForAccessibility(onOpenLarge)
                     .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
                 contentAlignment = Alignment.Center
             ) {

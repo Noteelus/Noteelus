@@ -209,16 +209,21 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
     val label = stringResource(Res.string.composition_large_view)
-    val zoom = remember(entry) { NoteeLargeZoom() }
+    // The one shown is known by its block and rank: the pane built again (a sync, the editor beside
+    // it) gives new entries for the same one, which keep its zoom, its gestures and its video playing
+    val shownAt = entry.itemKey to entry.index
+    val zoom = remember(shownAt) { NoteeLargeZoom() }
     // The keys stay with the view as it goes from one to the next: an arrow that goes takes no focus with it
     LaunchedEffect(at) { runCatching { focus.requestFocus() } }
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { viewer.close() })
     // A video it leaves, for another one or closed, stops where it is
-    DisposableEffect(entry) {
+    DisposableEffect(shownAt) {
+        // The one it showed when it came, not the next one the view already composes
+        val left = entry
         onDispose {
-            if (entry.kind == NoteeLargeKind.Video) {
-                val playing = entry.uiState.playback.value?.takeIf { it.path == entry.file.path && it.isPlaying }
-                if (playing != null) entry.uiState.onPlayOrPause(entry.file)
+            if (left.kind == NoteeLargeKind.Video) {
+                val playing = left.uiState.playback.value?.takeIf { it.path == left.file.path && it.isPlaying }
+                if (playing != null) left.uiState.onPlayOrPause(left.file)
             }
         }
     }
@@ -317,13 +322,15 @@ private fun NoteeLargeStage(
     val currentClose by rememberUpdatedState(onClose)
     val playback by entry.uiState.playback.collectAsStateWithLifecycle()
     val own = playback?.takeIf { it.path == file.path }
+    val shownAt = entry.itemKey to entry.index
+    val latest by rememberUpdatedState(entry)
 
     Layout(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
             // The wheel zooms around the pointer, and the pane under it does not scroll
-            .pointerInput(entry) {
+            .pointerInput(shownAt) {
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -335,7 +342,7 @@ private fun NoteeLargeStage(
                 }
             }
             // Two fingers zoom; one moves a zoomed picture, or swipes at the fit; a mouse drags a zoomed one
-            .pointerInput(entry) {
+            .pointerInput(shownAt) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val byFinger = down.type == PointerType.Touch
@@ -376,12 +383,12 @@ private fun NoteeLargeStage(
                 }
             }
             .noteeClicks(
-                key = entry,
+                key = shownAt,
                 onClick = { position ->
                     val isOnIt = zoom.shown.contains(position)
                     when {
                         !isOnIt -> currentClose()
-                        isVideo -> entry.uiState.onPlayOrPause(file)
+                        isVideo -> latest.uiState.onPlayOrPause(latest.file)
                     }
                 },
                 onDoubleClick = { position ->
