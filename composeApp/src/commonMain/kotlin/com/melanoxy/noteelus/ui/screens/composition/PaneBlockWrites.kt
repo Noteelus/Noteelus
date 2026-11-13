@@ -91,8 +91,8 @@ internal data class PaneItemSource(val start: Int, val end: Int, val group: Stri
 data class PanePlace(val bufferId: Long, val text: String, val after: IntRange)
 
 // What « Insérer » writes after a block of the pane, from the + under it or from its menu: every
-// block the editor's toolbar writes, in the toolbar's own words and with its icons, then the three
-// the toolbar has no button for (a paragraph, the two lists with no box, the divider). words are
+// block the editor's toolbar writes, in the toolbar's own words and with its icons, then what the
+// toolbar has no button for: a paragraph, the two lists with no box and the divider. words are
 // what it writes for the user to type over. A picture, a file and a link to a note first ask which,
 // through the toolbar's own dialogs; a link in a text and the marks of a text are no block
 enum class PaneInsertKind(

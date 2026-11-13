@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -180,11 +179,7 @@ fun CompositionScreen(
         )
     ) {
 
-        // The way back to the note a link was followed from, where the owner chose it
-        val linkOrigin by compositionUiState.linkOriginStateFlow.collectAsStateWithLifecycle()
-        val backInTheBand = linkOrigin?.takeIf { LocalPaneBackPlace.current == PaneBackPlace.InTheBand }
-
-        if (platformIsDesktop() || backInTheBand != null) Column(
+        if (platformIsDesktop()) Column(
             modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
                 elevation = if (isFullScreen) 0.dp else DefaultElevation,
             ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
@@ -199,13 +194,10 @@ fun CompositionScreen(
 
             ) {
 
-                if (backInTheBand != null) {
-                    Spacer(Modifier.width(MediumPadding))
-                    PaneBackInTheBand(backInTheBand, compositionUiState.onBackToLinkOrigin)
-                    Spacer(Modifier.weight(1f))
-                }
+                // The way back to the note a link was followed from, when the owner chose it here
+                PaneBackInTheBand(compositionUiState)
 
-                if (platformIsDesktop()) TrafficLightControls(
+                TrafficLightControls(
                     modifier = Modifier,
                     windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
                 )
@@ -214,9 +206,8 @@ fun CompositionScreen(
 
         }
 
-        linkOrigin?.takeIf { backInTheBand == null }?.let { origin ->
-            PaneBackLine(origin, isTouch = isTouch, onBack = compositionUiState.onBackToLinkOrigin)
-        }
+        // And over the note, on a line of its own, where he chose it there and on every phone
+        PaneBackLine(compositionUiState, isTouch = isTouch)
 
         /*Box(
             modifier = Modifier.fillMaxSize().weight(1f),
