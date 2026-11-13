@@ -197,6 +197,7 @@ import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
 import noteelus.composeapp.generated.resources.snackbar_paste_encrypted
 import noteelus.composeapp.generated.resources.snackbar_paste_conflicts_first
 import noteelus.composeapp.generated.resources.snackbar_paste_damaged
+import noteelus.composeapp.generated.resources.snackbar_paste_no_room
 import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
@@ -1079,6 +1080,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             PasteOutcome.Encrypted -> showSnackbar(Res.string.snackbar_paste_encrypted)
             PasteOutcome.ConflictsFirst -> showSnackbar(Res.string.snackbar_paste_conflicts_first)
             PasteOutcome.Damaged -> showSnackbar(Res.string.snackbar_paste_damaged)
+            PasteOutcome.NoRoom -> showSnackbar(Res.string.snackbar_paste_no_room)
         }
     }
 

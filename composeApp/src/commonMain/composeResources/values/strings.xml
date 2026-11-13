@@ -760,6 +760,7 @@
     <string name="settings_containers_note">They also lock with the app.</string>
     <string name="snackbar_paste_conflicts_first">Settle the Google Drive conflicts of these notes first: nothing moved</string>
     <string name="snackbar_paste_damaged">A damaged note or file does not open: nothing moved</string>
+    <string name="snackbar_paste_no_room">A file could not be written, the disk may be full: nothing moved</string>
     <string name="sealed_export_folder">%1$s (encrypted)</string>
     <string name="sealed_export_readme_name">README.txt</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>

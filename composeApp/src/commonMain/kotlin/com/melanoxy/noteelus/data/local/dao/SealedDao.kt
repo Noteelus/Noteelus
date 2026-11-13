@@ -127,8 +127,9 @@ interface SealedDao {
     suspend fun insertFolder(folder: FolderEntity): Long
 
     // Whether a plain note still names a stored file: then its plain copy stays. A name inside a
-    // longer word only keeps a file that could go
-    @Query("SELECT EXISTS(SELECT 1 FROM note WHERE sealedHead IS NULL AND instr(content, :storedName) > 0)")
+    // longer word only keeps a file that could go. In any case: a disk that ignores case (the Mac's,
+    // Windows') serves « ABC….PNG » from the file « abc….png », and the names are ASCII
+    @Query("SELECT EXISTS(SELECT 1 FROM note WHERE sealedHead IS NULL AND instr(lower(content), lower(:storedName)) > 0)")
     suspend fun aPlainNoteNames(storedName: String): Boolean
 
     // ---- WHAT THE ENCRYPTION DROPS ----
