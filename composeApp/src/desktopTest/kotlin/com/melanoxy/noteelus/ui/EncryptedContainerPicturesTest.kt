@@ -38,6 +38,9 @@ import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptStep
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptProgressBox
+import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
@@ -332,19 +335,33 @@ class EncryptedContainerPicturesTest {
 
     // Supprimer of a locked container: no count, no password
     @Test
-    fun deletingALockedContainer() = runBlocking<Unit> {
-        for ((theme, mode) in themes) {
+    fun deletingALockedContainerAndTheQuestionsAtTheBorder() = runBlocking<Unit> {
+        val questions = listOf(
+            "9-delete-locked" to NoteeDialogBoxStateItem(
+                topCenterImageVector = ActionbarIconPack.Trash,
+                dialogTitleResourceId = Res.string.delete_locked_title,
+                dialogTitleArgument = "Coffre",
+                dialogTextResourceId = Res.string.delete_locked_text,
+                dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+            ),
+            // Lot K4's, built here
+            "10-move-out" to moveOutQuestion("Coffre", leaving = 3, moved = 3) {},
+            "10-move-out-some" to moveOutQuestion("Coffre", leaving = 2, moved = 5) {},
+            "10-copy-out" to copyOutQuestion("Coffre") {},
+        )
+        for ((name, item) in questions) for ((theme, mode) in themes) {
             val scene = TestScene((800 * scale).toInt(), (600 * scale).toInt(), scale) {
                 Themed(mode, 800, 600) {
                     NoteeDialogBox(
-                        topCenterImageVector = ActionbarIconPack.Trash,
-                        dialogTitleResourceId = Res.string.delete_locked_title,
-                        dialogTitleArgument = "Coffre",
-                        dialogTextResourceId = Res.string.delete_locked_text,
-                        dialogTextArgument = null,
-                        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                        topCenterImageVector = item.topCenterImageVector,
+                        dialogTitleResourceId = item.dialogTitleResourceId,
+                        dialogTitleArgument = item.dialogTitleArgument,
+                        dialogTextResourceId = item.dialogTextResourceId,
+                        dialogTextArgument = item.dialogTextArgument,
+                        dismissTextResourceId = item.dismissTextResourceId,
                         onDismissRequest = {},
-                        confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                        confirmTextResourceId = item.confirmTextResourceId,
                         onConfirmation = {},
                         additionalButtonTextResourceId = null,
                         onAdditionalButtonClicked = {},
@@ -354,7 +371,7 @@ class EncryptedContainerPicturesTest {
             }
             scene.use {
                 scene.settle()
-                write(scene, "9-delete-locked-$theme")
+                write(scene, "$name-$theme")
             }
         }
     }

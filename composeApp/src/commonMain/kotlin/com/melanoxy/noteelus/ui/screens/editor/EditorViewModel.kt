@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
@@ -1363,8 +1364,15 @@ class EditorViewModel : ViewModel(), KoinComponent {
             return
         }
         viewModelScope.launch {
-            val choices = noteLinkChoicesOf(noteRepository.getNotesTreeFlow().first(), open.noteId)
-            val picker = NoteLinkPickerState(choices)
+            val tree = noteRepository.getNotesTreeFlow().first()
+            val choices = noteLinkChoicesOf(tree, open.noteId)
+            // A locked container is its row, which asks for its password, then the picker again
+            val dialogs = getKoin().getOrNull<ContainerDialogs>()
+            val picker = NoteLinkPickerState(
+                choices,
+                lockedContainers = if (dialogs == null) emptyList() else tree.containers.filter { it.isLocked }.map { it.container },
+                onUnlock = { container -> dialogs?.unlock(container) { openNoteLinkPicker(place) } },
+            )
             noteeManager.triggerNoteeDialogBox(
                 NoteeDialogBoxStateItem(
                     topCenterImageVector = ToolbarIconPack.NoteLink,
