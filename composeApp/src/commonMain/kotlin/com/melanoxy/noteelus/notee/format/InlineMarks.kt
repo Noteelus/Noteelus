@@ -339,7 +339,7 @@ private fun splitOut(text: String, start: Int, end: Int, kind: MarkKind, caret: 
         changes += Triple(span.closeFrom, span.closeTo, "")
     }
     val written = StringBuilder(line)
-    changes.sortedByDescending { it.first }.forEach { (from, to, mark) -> written.replace(from, to, mark) }
+    changes.sortedByDescending { it.first }.forEach { (from, to, mark) -> written.setRange(from, to, mark) }
     val newLine = written.toString()
 
     // The line shows the same text, and every character the same styles but the part and the spaces
