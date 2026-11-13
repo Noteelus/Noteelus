@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.perf
 
 import com.melanoxy.noteelus.data.lock.LOCK_STORE_SWITCH
+import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.appDataDirectoryOverride
 import com.melanoxy.noteelus.di.DRIVE_SWITCH
@@ -49,11 +51,12 @@ class PerfRun private constructor(val folder: File, private val report: File, va
     var layer: SkiaLayer? = null
         private set
 
-    // Called once Koin is up, before the window: the notes open in Avancé, explorer and pane shown,
+    // Called once Koin is up, before the window: the app opens in Avancé (a new installation opens on
+    // the rendered pane alone), editor and pane shown, the explorer closed for the steps that open it,
     // and the window stays above the others, since one hidden draws nothing
     fun afterKoin(koin: Koin) = runBlocking {
         val preferences = koin.get<UserPreferencesRepository>()
-        preferences.setEditorStartInMinimalistMode(false)
+        preferences.setLayout(LayoutMode.Advanced, DesktopLayout())
         if (!preferences.userPreferencesFlow.first().noteeIsAlwaysOnTop) preferences.toggleAlwaysOnTop()
     }
 
