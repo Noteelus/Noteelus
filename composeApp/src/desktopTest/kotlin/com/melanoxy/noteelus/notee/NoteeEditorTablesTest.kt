@@ -283,17 +283,68 @@ class NoteeEditorTablesTest {
     }
 
     @Test
-    fun aTableWiderThanTheEditorOnceLinedUpShowsAsItIs() {
+    fun aTableWiderThanTheEditorOnceLinedUpIsCutToItsWidthAndScrolls() {
         // 36 columns once lined up
         val note = "| a | b |\n|---|---|\n| Alimentation | 372,40 € par mois |"
         val width = shown(note).lines().first().length
         assertEquals(36, width)
-        assertNotNull(shownOf(note, columns = 36))
-        assertNull(shownOf(note, columns = 35))
-        // Another table of the same note that fits is still lined up
+        assertEquals(shown(note), shown(note, columns = 36))
+        assertTrue(NoteeTableAligner().viewOf(note, 36).wideTables.isEmpty())
+        // Narrower: each line shows the same 20 columns, from the column it is scrolled to
+        val whole = shown(note).lines()
+        val aligner = NoteeTableAligner()
+        for (scroll in listOf(0, 5, 16, 40)) {
+            val view = aligner.viewOf(note, 20) { scroll }
+            val table = view.wideTables.single()
+            assertEquals(36, table.width)
+            assertEquals(minOf(scroll, 16), table.scroll)
+            assertEquals(whole.map { it.substring(table.scroll, table.scroll + 20) }, view.shown!!.text.lines(), "scrolled to $scroll")
+        }
+        // Another table of the same note that fits is still lined up as a whole
         val two = "$note\n\n| c | d |\n|---|---|\n| long | x |"
-        assertEquals(note + "\n\n| c    | d |\n|------|---|\n| long | x |", shown(two, columns = 30))
-        assertExact(shownOf(two, columns = 30)!!)
+        assertEquals(whole.joinToString("\n") { it.take(30) } + "\n\n| c    | d |\n|------|---|\n| long | x |", shown(two, columns = 30))
+    }
+
+    @Test
+    fun aCutTableKeepsEveryOffsetOfTheNoteAndAClickAtACutLandsAtTheEdge() {
+        val note = "Avant\n| a | b |\n|---|---|\n| Alimentation | 372,40 € par mois |\nAprès"
+        val shown = NoteeTableAligner().viewOf(note, 20) { 10 }.shown!!
+        val row = note.indexOf("| Alimentation")
+        val rowShown = shown.text.lines()[3]
+        assertEquals("tion | 372,40 € par ", rowShown)
+        // The row's start, cut off, is drawn at the cut; the cut goes back to the first character shown
+        val cut = shown.toShown(row)
+        assertEquals(cut, shown.toShown(row + 5))
+        assertEquals(note.indexOf("tion |"), shown.toNote(cut))
+        // Its end, cut off too, is drawn at the end of what shows, which goes back to the first one cut
+        val end = shown.toShown(note.indexOf("\nAprès"))
+        assertEquals(cut + rowShown.length, end)
+        assertEquals(note.indexOf("mois |"), shown.toNote(end))
+        // The text around it as typed
+        assertTrue(shown.text.startsWith("Avant\n") && shown.text.endsWith("\nAprès"))
+    }
+
+    @Test
+    fun aWideCharacterCutByAnEdgeShowsAsSpacesAndTheColumnsStay() {
+        val note = "| 漢字 | b |\n|---|---|\n| x | y |"
+        // | 漢字 | b |   the 漢 at columns 2 and 3, the window from 3 to 11: its half in it a space,
+        // and each | at column 4 of the window, 字 taking two
+        val view = NoteeTableAligner().viewOf(note, 8) { 3 }
+        assertEquals(listOf(" 字 | b ", "----|---", "    | y "), view.shown!!.text.lines())
+    }
+
+    @Test
+    fun theScrollKeepsTheCaretAFewColumnsFromTheEdges() {
+        // In the window: no move
+        assertEquals(10, noteeScrollToShow(scroll = 10, column = 20, columns = 30, width = 100))
+        // Near or past the right edge: 4 columns from it
+        assertEquals(24, noteeScrollToShow(scroll = 10, column = 50, columns = 30, width = 100))
+        assertEquals(12, noteeScrollToShow(scroll = 10, column = 38, columns = 30, width = 100))
+        // Near the left edge, more beyond it: 4 columns from it, never before the first
+        assertEquals(8, noteeScrollToShow(scroll = 10, column = 12, columns = 30, width = 100))
+        assertEquals(0, noteeScrollToShow(scroll = 10, column = 2, columns = 30, width = 100))
+        // At the end of the table: its last column at the edge
+        assertEquals(70, noteeScrollToShow(scroll = 10, column = 100, columns = 30, width = 100))
     }
 
     @Test

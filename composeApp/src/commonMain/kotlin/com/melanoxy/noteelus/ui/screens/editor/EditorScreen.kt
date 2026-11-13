@@ -36,6 +36,9 @@ import com.melanoxy.noteelus.ui.components.fileKit.rememberFilePickerLauncher
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditor
 import com.melanoxy.noteelus.ui.components.items.searchBar.isOpenedByTheUser
 import com.melanoxy.noteelus.ui.components.items.TextFieldWithLineCount
+import com.melanoxy.noteelus.ui.components.items.EditorResultsWay
+import com.melanoxy.noteelus.notee.NoteeEditorResults
+import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionChips
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.rememberEditorSuggestions
 import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabContent
@@ -79,6 +82,9 @@ fun EditorScreen(
     scrollSync: ScrollSync? = null, // the split's editor scrolls with the pane beside it
     // What a tab's menu does to its note: the explorer does it (NoteeMainScreen)
     onTabMenuAction: ((noteId: Long, NoteTabMenuAction) -> Unit)? = null,
+    // What the note's formulas give, from the pane's computation, for the editor to show beside them
+    editorResults: StateFlow<NoteeEditorResults?>? = null,
+    resultsWay: EditorResultsWay = EditorResultsWay.After,
 ) {
 
     // A plain value, not a delegate: a key event must carry the bufferId this field was composed
@@ -88,6 +94,7 @@ fun EditorScreen(
     val isSearchBarForEditorVisible by editorUiState.searchBarEditorUiState.isSearchBarEditorVisible.collectAsStateWithLifecycle()
     val editorHint by editorUiState.editorHintStateFlow.collectAsStateWithLifecycle()
     val linkField by editorUiState.linkFieldStateFlow.collectAsState()
+    val results = editorResults?.collectAsState()?.value
 
     val textScrollState = rememberKeptScrollState("editor")
     if (scrollSync != null) SyncedEditor(scrollSync, textScrollState, editorState.bufferId, editorState.textFieldValue)
@@ -148,6 +155,8 @@ fun EditorScreen(
             newestValue = {
                 editorUiState.editorStateFlow.value.takeIf { it.bufferId == editorState.bufferId }?.textFieldValue ?: editorState.textFieldValue
             },
+            results = results,
+            resultsWay = resultsWay,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
