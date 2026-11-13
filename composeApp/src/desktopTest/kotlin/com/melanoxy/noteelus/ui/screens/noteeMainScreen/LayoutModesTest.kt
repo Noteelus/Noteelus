@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.lock.PasswordCheck
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.data.services.restoreLayoutFrom
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.CoroutineScope
@@ -358,9 +359,17 @@ class LayoutModesTest {
         override fun traceEventEnd() {}
     }
 
+    // The layout is read before the scene opens, as main() reads it before the window opens. The
+    // scene's own read comes off the main thread, and on a loaded machine it can come after the
+    // first frames, which are in Avancé until it does: the editor then composed once before the
+    // pane took the screen, and the tracer, which counts what runs and not what stays on screen,
+    // counted it (13 November, in the full suite; with the read held back 400 ms: TwoPaneLayout,
+    // EditorScreen, the toolbar, the tab and the field). The tracer is the JVM's, and each test
+    // class has a JVM of its own, so this test's own scene is the only one it can count
     @Test
     fun thePaneAloneComposesNothingOfTheEditorAndStillSavesWhatIsTypedInIt() = runBlocking {
         keep(LayoutMode.Rendered)
+        app.noteeManager.restoreLayoutFrom(app.userPreferencesRepository)
         Composer.setTracer(tracer)
         try {
             val scene = launchOnTheNote()
