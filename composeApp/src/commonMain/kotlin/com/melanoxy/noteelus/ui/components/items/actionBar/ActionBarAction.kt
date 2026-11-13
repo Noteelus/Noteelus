@@ -31,6 +31,7 @@ sealed class ActionBarAction {
     data class DeleteNote(val noteId: Long) : ActionBarAction()
     data class ToggleFavouriteNote(val noteId: Long) : ActionBarAction()
     data class RevealNote(val noteId: Long) : ActionBarAction()
+    data class DuplicateNote(val noteId: Long) : ActionBarAction()
     data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()

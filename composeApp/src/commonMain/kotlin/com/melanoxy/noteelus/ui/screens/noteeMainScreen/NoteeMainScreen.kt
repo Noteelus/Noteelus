@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
@@ -122,7 +123,6 @@ import com.melanoxy.noteelus.ui.screens.composition.CompositionScreen
 import com.melanoxy.noteelus.ui.screens.composition.CompositionViewModel
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotHost
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
-import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorFilePicker
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
@@ -137,6 +137,7 @@ import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import com.melanoxy.noteelus.ui.components.utils.BackGoesToThePreviousNote
 import com.melanoxy.noteelus.ui.components.utils.DragKeys
 import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
@@ -220,29 +221,17 @@ fun NoteeMainScreen(
             // The toolbar's file dialog and its picker, which stay on the view the user is in
             editorViewModel.joinFilesBeside(write)
         }, onInsertBlock = { itemKey, kind ->
-            val hasText = kind == PaneInsertKind.Text || kind == PaneInsertKind.Title || kind == PaneInsertKind.List
-            when {
-                // The toolbar's file dialog and its picker, which stay on the view the user is in
-                kind == PaneInsertKind.Picture -> compositionViewModel.placeAfter(itemKey)?.let { place ->
-                    editorViewModel.joinFilesAsABlock(place)
-                }
-                // A phone stays on the pane: the new block's text takes the caret there, the
-                // keyboard up, as the editor out of sight could not show it
-                hasText && !platformIsDesktop() -> compositionViewModel.insertInPane(itemKey, kind)
-                // The desktop types a text in the editor beside the pane
-                kind == PaneInsertKind.Text -> {
-                    paneUiState.onInsertBlock(itemKey, kind)
+            insertFromThePane(
+                itemKey, kind,
+                isThePaneAlone = !platformIsDesktop() || paneUiState.isFullScreenStateFlow.value,
+                pane = compositionViewModel,
+                editor = editorViewModel,
+                showTheEditor = {
                     sharedComponentViewModel.showEditor()
                     paneUiState.onLeaveFullScreen()
-                    editorFocusRequests++
-                }
-                // The new block shows in the pane, and the editor beside it selects what the toolbar
-                // would, ready to be typed over. A phone stays on the pane
-                else -> {
-                    paneUiState.onInsertBlock(itemKey, kind)
-                    if (platformIsDesktop() && !paneUiState.isFullScreenStateFlow.value) editorFocusRequests++
-                }
-            }
+                },
+                focusTheEditor = { editorFocusRequests++ },
+            )
         },
             // Files from the system go through the editor, which copies them as Média does
             acceptsFiles = editorViewModel.editorUiState.acceptsFiles,
@@ -267,6 +256,10 @@ fun NoteeMainScreen(
     val dragKeys = remember { DragKeys() }
     CompositionLocalProvider(LocalDragKeys provides dragKeys) {
     Box(modifier = Modifier.fillMaxSize().dragKeysHome(dragKeys)) {
+        // Before the drawer, the toolbar's menus and the pane alone, which take Back first
+        BackGoesToThePreviousNote(isAPhone = !platformIsDesktop(), editorViewModel.noteHistoryStateFlow) {
+            editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_BACK)
+        }
 
         if (!isFullScreen) TwoPaneLayout(modifier = Modifier.fillMaxSize(),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,

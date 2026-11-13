@@ -60,6 +60,10 @@ interface NoteRepository {
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
     suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null): PasteOutcome
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
+    // Dupliquer: a copy of the note beside it, last in its folder or its container, named as a copy
+    // pasted there. The open note is saved first, so that its copy has its last keys. The copy's
+    // id, null when the note is gone
+    suspend fun duplicateNote(noteId: Long, copySuffix: String): Long?
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme

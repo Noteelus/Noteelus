@@ -26,6 +26,7 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_table_colour
 import noteelus.composeapp.generated.resources.composition_table_column
 import noteelus.composeapp.generated.resources.composition_table_row
@@ -141,6 +142,7 @@ class PaneMenusTest {
 
     // The labels in the language the app runs in
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val insert = runBlocking { getString(Res.string.composition_menu_insert) }
     private val copy = runBlocking { getString(Res.string.menu_text_copy) }
     private val paste = runBlocking { getString(Res.string.menu_text_paste) }
     private val cut = runBlocking { getString(Res.string.menu_text_cut) }
@@ -162,7 +164,7 @@ class PaneMenusTest {
         app.select(TextRange(note.length))
         val code = boundsOfText("val answer = 42")
         scene.rightClickAt(code.center.x, code.center.y)
-        openMenuLabels(up, down, editInEditor)
+        openMenuLabels(up, down, insert, editInEditor)
         // Nothing is selected: nothing to copy
         assertEquals(0, scene.allBoundsOf(isText(copy)).size)
 
@@ -177,7 +179,7 @@ class PaneMenusTest {
         scene.drag(code.left + 1f, code.center.y, code.right - 1f, code.center.y)
         scene.renderFrame()
         scene.rightClickAt(code.center.x, code.center.y)
-        openMenuLabels(copy, up, down, editInEditor)
+        openMenuLabels(copy, up, down, insert, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the selection is in the clipboard, it holds '${clipboard.text}'") {
@@ -190,7 +192,7 @@ class PaneMenusTest {
         openNote()
         val paragraph = boundsOfText("Un paragraphe simple")
         scene.rightClickAt(paragraph.center.x, paragraph.center.y)
-        openMenuLabels(up, down, editInEditor)
+        openMenuLabels(up, down, insert, editInEditor)
         // The entry carries its pencil left of the label, muted at rest and in the accent (coral)
         // under the pointer (docs/design/menus.md): its thin strokes are smoothed, so the warm hue
         // is looked for rather than the exact colour. The menu fades in, so the clock moves while
@@ -263,7 +265,7 @@ class PaneMenusTest {
         scene.doubleClickAt(field.x, field.y)
         scene.renderFrame()
         scene.rightClickAt(field.x, field.y)
-        openMenuLabels(cut, copy, fieldSettings, up, down, editInEditor)
+        openMenuLabels(cut, copy, fieldSettings, up, down, insert, editInEditor)
 
         scene.clickOn(isText(copy))
         app.waitUntil("the value is in the clipboard, it holds '${clipboard.text}'") { clipboard.text == "4" }
@@ -285,7 +287,7 @@ class PaneMenusTest {
         app.waitForEditorText(note.replace("| 1 | 2 |", "|  | 2 |"))
         assertEquals("1", clipboard.text)
         // Annuler gives the cell back: the cut went through the note's session
-        app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+        app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
         app.waitForEditorText(note)
     }
 

@@ -42,16 +42,23 @@ come from `LocalNoteeMenuSizes`.
 Groups by what they act on, the most used first, one divider between two groups:
 
 - A block of the pane: what its kind does (Niveau, Type, Réglages du champ…) | Monter, Descendre |
-  Modifier dans l'éditeur | Supprimer. A picture: Aligner, Pivoter, Rogner, Réinitialiser | Modifier la
+  Insérer | Modifier dans l'éditeur | Supprimer. Insérer opens the list of the « + » below, written
+  under the block. A picture: Aligner, Pivoter, Rogner, Réinitialiser | Modifier la
   légende | its block's entries | Supprimer.
 - A table's row: Insérer au-dessus, Insérer au-dessous, Dupliquer | Monter, Descendre | Couleur |
   Supprimer la ligne. Its column: Insérer à gauche, à droite | Déplacer à gauche, à droite |
   Aligner, Couleur | Supprimer la colonne.
 - The explorer: Renommer, Couleur | Nouveau dossier, Nouvelle note | Copier, Couper, Coller |
-  Supprimer; opened by a finger, Sélectionner before Supprimer. Several rows selected: Ajouter aux
+  Supprimer; opened by a finger, Sélectionner before Supprimer. A note's row: Renommer, Dupliquer |
+  Copier, Couper, Coller | Supprimer; Dupliquer has the two sheets of Copier with a plus on the
+  one in front, so that the two are told apart at a glance. Several rows selected: Ajouter aux
   favoris or Retirer des favoris (all notes only) | Copier, Couper | Supprimer 5 notes.
-- The « + » of the pane: Texte, Titre, Liste | Tableau, Graphique, Champ | Image, Section,
-  Séparateur.
+- The « + » of the pane and « Insérer » of a block's menu, one list: Texte, Titre ▸, Liste ▸ |
+  Citation, Code | Tableau, Graphique, Champ | Image, Fichier joint, Lier une note | Section réduite,
+  Séparateur. Titre opens on its three sizes, in their words alone as a title's own Niveau; Liste on
+  À puces, Numérotée and Case à cocher, with their icons. Thirteen entries, so that the list shows
+  whole in a window 600 dp high; every block the toolbar writes is in it, in the toolbar's words.
+  Pictures: `../history-and-insert/insert-*.png`.
 
 Whatever destroys comes last, alone. Entries are never renamed to fit a group.
 
@@ -85,8 +92,8 @@ keeps clear of its button and inside the window at the right edge.
 ## The tab bar and a collapsible section
 
 - A tab's menu (`NoteTabMenu.kt`) is a menu of this family: Renommer, Ajouter aux favoris or Retirer
-  des favoris, Afficher dans l'explorateur | Supprimer. It acts on the tab's note and never opens
-  it. Picture: `after/bar-04-tab-menu-*.png`.
+  des favoris, Afficher dans l'explorateur, Dupliquer | Supprimer. It acts on the tab's note and
+  never opens it; Dupliquer opens the copy, as a new note opens. Picture: `after/bar-04-tab-menu-*.png`.
 - The tab bar's « + », ‹ › and two-arrows are the icon buttons above, 22 dp, with tooltips.
 - A `:::details` section is one container in the call-outs' family: corners 8 dp, a 1 dp
   `borderSoft` outline round the header bar (`insetBg`) and, open, round the body, whose words start
