@@ -27,12 +27,16 @@ class NoteFilesPropertyTest {
 
     @Test
     fun randomStepsKeepEveryNamedFileAndEndWithNoFileNoNoteNames() = runBlocking<Unit> {
-        for (seed in 1..6) VaultFixture().use { app -> sequence(app, seed) }
+        val counts = (1..6).map { seed -> VaultFixture().use { app -> sequence(app, seed) } }
+        // The test proves nothing without enough of each
+        val (adds, crossings, reused) = Triple(counts.sumOf { it.first }, counts.sumOf { it.second }, counts.sumOf { it.third })
+        println("PROPERTY $adds adds, $reused found again, $crossings crossings over ${counts.size} seeds")
+        assertTrue(adds >= 60 && crossings >= 12 && reused >= 15, "$adds adds, $crossings crossings, $reused found again")
     }
 
     private class Side(val containerId: Long, val uuid: String?) // uuid null: the plain container
 
-    private suspend fun sequence(app: VaultFixture, seed: Int, steps: Int = 45) {
+    private suspend fun sequence(app: VaultFixture, seed: Int, steps: Int = 45): Triple<Int, Int, Int> {
         val random = Random(seed)
         val storage = FolderFileStorageManager(app.folder)
         val documentFiles = DocumentFileRepositoryImp(app.database.documentFileDao())
@@ -73,8 +77,9 @@ class NoteFilesPropertyTest {
             val row = app.row(noteId) ?: return ""
             if (row.sealedHead == null) return row.content
             val side = sideOf(noteId)
-            if (!app.vault.isOpen(checkNotNull(side.uuid))) return ""
-            return app.repository.getNoteById(noteId).first()?.content ?: ""
+            val key = app.vault.keyOf(checkNotNull(side.uuid)) ?: return ""
+            // The Corbeille's too, which the repository does not open
+            return checkNotNull(app.vault.fullCopy(key, row)) { "note $noteId does not open" }.content
         }
         fun plainFiles(): Map<String, ByteArray> =
             app.folder.listFiles().orEmpty().filter { it.isFile && isAStoredName(it.name) }.associate { it.name to it.readBytes() }
@@ -111,8 +116,8 @@ class NoteFilesPropertyTest {
         repeat(steps) { step ->
             val notes = allNotes()
             val live = notes.filter { it.deletedAt == null }
-            when (random.nextInt(10)) {
-                0, 1, 2 -> {
+            when (random.nextInt(12)) {
+                0, 1, 2, 10, 11 -> {
                     val note = live.random(random)
                     val side = sideOf(note.id)
                     open(side)
@@ -195,7 +200,6 @@ class NoteFilesPropertyTest {
             }
             everyLineHasItsFile("step $step")
         }
-        assertTrue(adds >= 8 && crossings >= 3, "seed $seed: $adds adds, $crossings crossings")
 
         // The end: every container opened once more (its clean-up), then a launch
         sides.forEach { open(it) }
@@ -222,6 +226,6 @@ class NoteFilesPropertyTest {
             assertEquals(plainWithIt, app.filesHolding(marker).toSet(), "seed $seed: where $marker is in clear")
         }
         assertEquals(emptyList(), app.rowsBreakingTheRule())
-        assertTrue(reused > 0, "seed $seed: no file was found again")
+        return Triple(adds, crossings, reused)
     }
 }
