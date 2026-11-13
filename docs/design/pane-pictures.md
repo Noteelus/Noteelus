@@ -68,6 +68,26 @@ The rules, in `NoteeMosaicLayout.kt`, a pure function (each picture's proportion
 
 A click in the gap above or under a picture, a gallery or a video (the gap between two blocks, where the « + » shows; above the first block when the note starts with one), puts the caret on an empty line of its own there. So does Down on the last line of the paragraph just above a picture (the line comes after the picture) and Up on the first line of the paragraph just under one (the line comes before it). Nothing is written until a key is typed: the first key writes the line there with a blank line on each side, in one step of Annuler; a line left empty goes when it loses the focus. The « + » between blocks stays. It works on the pane's own list (not inside a section yet), and next to a block that is only pictures (a gallery inside a paragraph of text is reached through that text).
 
+## Animated GIFs
+
+Asked by the owner on 13 November: « Noteelus doit aussi être compatible gif ». A `.gif` is a picture like the others (Média, a drop, a paste of its file, « Ajouter une image à côté »; size, side, Rogner, a tile of a mosaic, a drag) and **plays in the rendered pane**:
+
+- On the Mac and Windows, Skia's own codec decodes one frame ahead, on the composition of those before, off the main thread; each frame shows for its delay (10 ms or less counts as 100 ms, as browsers do), and it loops as many times as its file says, then stays on its last frame. At most three frames are in memory, whatever the file's length. A gif of more than 4 million pixels shows its first frame only.
+- On Android 9 and later, the platform's `AnimatedImageDrawable` plays it on the render thread, decoded down to the size it shows at. Paused and played again, it starts over from its first frame. Android 8 shows the first frame. iOS shows the first frame.
+- It plays only while it is on the screen and the window has the focus; it is not even opened before. It stops when its note is left or the app locks (the screens are then not composed). A frame draws again; nothing composes again.
+- A quiet play and pause, a round control of the « ··· »'s family at the top left of the picture, shows under the pointer, or for three seconds after a tap of a finger. A gif played to its end plays again from its start.
+- Réglages › Apparence › « Animer les GIF », on by default: off, a gif is its first frame. Kept on the device out of the database (a properties file beside it on a computer, SharedPreferences on a phone).
+- The image and PDF exports, Rogner and a tile being framed draw the first frame. Drive carries the file as any attachment.
+- A gif copied as an image (a browser's « Copier l'image ») rather than as a file is pasted as a still PNG: the system hands the app a picture, not the file.
+
+| | light | dark |
+|---|---|---|
+| a wide pane, under the pointer | ![](gif/pane-light.png) | ![](gif/pane-dark.png) |
+| a phone, after a tap | ![](gif/phone-light.png) | ![](gif/phone-dark.png) |
+| close up, the look built | ![](gif/chosen-light.png) | ![](gif/chosen-dark.png) |
+| close up, an alternative not built: a disc in the middle, as a video's play mark | ![](gif/alternative-light.png) | ![](gif/alternative-dark.png) |
+| Réglages | ![](gif/settings-light.png) | ![](gif/settings-dark.png) |
+
 ## In the note's text
 
 The spec (4.14) already reserves a `{…}` group right after a picture, read and ignored in v1. It now means something for pictures:
