@@ -480,7 +480,7 @@
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Gold</string>
     <string name="settings_animate_gifs">Animate GIFs</string>
-    <string name="settings_animate_gifs_detail">In the rendered note; off, a GIF shows its first frame</string>
+    <string name="settings_animate_gifs_detail">Off, a GIF shows its first frame</string>
     <string name="settings_typewriter_mode">Typewriter mode</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Auto backup</string>
