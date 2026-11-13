@@ -241,15 +241,17 @@ private fun SideLink(text: StringResource, onClick: () -> Unit) {
 @Composable
 private fun ProgressLines(line: String?, done: Int?, total: Int?) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The accent's own track, faint: the inset grey does not show on a white dialog
+        val track = Notee.colors.accent.copy(alpha = 0.2f)
         if (done != null && total != null && total > 0) {
             LinearProgressIndicator(
                 progress = { done.toFloat() / total },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 color = Notee.colors.accent,
-                trackColor = Notee.colors.insetBg,
+                trackColor = track,
             )
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Notee.colors.accent, trackColor = Notee.colors.insetBg)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = Notee.colors.accent, trackColor = track)
         }
         if (line != null) NoteLine(line)
     }
@@ -459,22 +461,45 @@ private fun EncryptProgress(dialogs: ContainerDialogs, dialog: ContainerDialog.E
     var total by remember { mutableStateOf<Int?>(null) }
     if (left != null && (total == null || left > total!!)) total = left
     val counted = total
-    val filesLine = if (line == null && counted != null && counted > 0 && left != null) stringResource(Res.string.encrypting_files, counted - left, counted) else null
+    EncryptProgressBox(
+        name = dialog.container.name,
+        line = line,
+        done = left?.let { l -> counted?.let { it - l } },
+        total = counted,
+        isSyncing = line != null,
+        onStop = if (canStop && left != null && left > 0) ({ dialogs.stopTheFiles(dialog.container) }) else null,
+        onDismiss = if (isCancellable && line != null) dialogs::dismiss else null,
+        onDismissRequest = dialogs::dismiss,
+    )
+}
+
+// What step 3 shows: « Chiffrement de « Coffre »… », the bar, « 12 / 40 fichiers », Arrêter. Before
+// step 1, the sync with Drive, its line and Annuler
+@Composable
+internal fun EncryptProgressBox(
+    name: String,
+    line: String?,
+    done: Int?,
+    total: Int?,
+    isSyncing: Boolean,
+    onStop: (() -> Unit)?,
+    onDismiss: (() -> Unit)?,
+    onDismissRequest: () -> Unit,
+) {
+    val filesLine = if (line == null && done != null && total != null && total > 0) stringResource(Res.string.encrypting_files, done, total) else null
     NoteeDialogBox(
         topCenterImageVector = ActionbarIconPack.Lock,
-        dialogTitleResourceId = if (line != null) Res.string.encrypt_title else Res.string.encrypting,
-        dialogTitleArgument = dialog.container.name,
+        dialogTitleResourceId = if (isSyncing) Res.string.encrypt_title else Res.string.encrypting,
+        dialogTitleArgument = name,
         dialogTextResourceId = null,
         dialogTextArgument = null,
-        dismissTextResourceId = if (isCancellable && line != null) Res.string.dialog_box_dismiss_button else null,
-        onDismissRequest = dialogs::dismiss,
-        confirmTextResourceId = if (canStop && left != null && left > 0) Res.string.encrypt_stop else null,
-        onConfirmation = { dialogs.stopTheFiles(dialog.container) },
+        dismissTextResourceId = if (onDismiss != null) Res.string.dialog_box_dismiss_button else null,
+        onDismissRequest = onDismissRequest,
+        confirmTextResourceId = if (onStop != null) Res.string.encrypt_stop else null,
+        onConfirmation = { onStop?.invoke() },
         additionalButtonTextResourceId = null,
         onAdditionalButtonClicked = {},
-        additionalContent = {
-            ProgressLines(line ?: filesLine, done = left?.let { l -> counted?.let { it - l } }, total = counted)
-        },
+        additionalContent = { ProgressLines(line ?: filesLine, done = done, total = total) },
     )
 }
 

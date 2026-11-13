@@ -151,7 +151,10 @@ fun NoteeDialogBox(
                             text = dialogTitleArgument?.let { stringResource(titleResource, it) } ?: stringResource(titleResource),
                             style = NoteeStyle().copy(
                                 fontSize = BigTextSize,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                // The body text's line height would lay a title on two lines, as a
+                                // phone's width does with a container's name, over itself
+                                lineHeight = BigTextSize * 1.2,
                             ),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = MediumPadding)

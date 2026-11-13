@@ -178,7 +178,7 @@ class ContainerDialogs(
         scope.launch { vault.lock(container.id) }
     }
 
-    private fun show(dialog: ContainerDialog) {
+    internal fun show(dialog: ContainerDialog) {
         prepared.getAndUpdate { null }?.discard()
         dialogFlow.value = dialog
     }

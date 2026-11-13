@@ -183,6 +183,7 @@ fun ContainersLockCard(vault: ContainerVault, withHeader: Boolean = false) {
                         else stringResource(Res.string.lock_settings_away_minutes, option.toString())
                     },
                     selectedIndex = CONTAINER_LOCK_MINUTES.indexOf(minutes),
+                    weights = CONTAINER_LOCK_MINUTES.map { if (it == 0) 1.9f else 1f },
                     onSelect = { index ->
                         vault.lockAfterMinutes = CONTAINER_LOCK_MINUTES[index]
                         minutes = vault.lockAfterMinutes
