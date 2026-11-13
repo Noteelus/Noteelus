@@ -55,7 +55,7 @@ internal suspend fun attachmentItemsOf(
                 if (isWebAddress(embed.dest)) {
                     // Coil has no network module: a picture on the web is a link to it
                     endGallery()
-                    items += CompositionItem.Text(nextKey(), noteeStyledText("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
+                    items += CompositionItem.Text(nextKey(), styled("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
                 } else {
                     val file = attachedFile(embed, storage)?.copy(place = place)
                     val kind = kindOf(embed.dest, isOnTheDevice = file != null)

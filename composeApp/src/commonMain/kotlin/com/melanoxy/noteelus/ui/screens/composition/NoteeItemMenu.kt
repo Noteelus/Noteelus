@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
@@ -194,6 +195,21 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
         icon = ActionbarIconPack.Pencil,
         onClick = { onEditInEditor(item.key) },
     )
+    // « Insérer »: what the + under the block offers, written under it. Not in a note of a newer
+    // Notee, which the pane only reads, nor on an empty line, which is no block to write after.
+    // Made once for the block, of words the pane read once
+    val blocks = LocalPaneBlocks.current
+    val insertLabels = blocks?.insertLabels
+    val insert = if (blocks != null && insertLabels != null && !item.isAnEmptyLine) {
+        remember(blocks, insertLabels, item.key) {
+            NoteeMenuEntry.SubMenu(
+                label = insertLabels.insert,
+                icon = ActionbarIconPack.Plus,
+                entries = paneInsertMenuEntries(insertLabels) { kind -> blocks.onInsert(item.key, kind) },
+            )
+        }
+    } else null
+
     // A graph's « Réglages du graphique », a field's « Réglages du champ », and what the other kinds do
     val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneFieldMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
@@ -215,7 +231,7 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
     }.orEmpty()
     // What destroys, as a divider's or a file's Supprimer, comes last, in a group of its own
     val (destroys, keeps) = own.partition { it is NoteeMenuEntry.Action && it.isDestructive }
-    return groupedMenuEntries(keeps, moves, listOf(editInEditor), destroys)
+    return groupedMenuEntries(keeps, moves, listOfNotNull(insert), listOf(editInEditor), destroys)
 }
 
 // Groups of entries, the empty ones left out, a divider between two

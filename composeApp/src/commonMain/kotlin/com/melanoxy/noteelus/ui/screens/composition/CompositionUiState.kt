@@ -18,6 +18,11 @@ data class CompositionUiState(
     val onPaneFiles: (paths: Set<String>) -> Unit = {},
     // The dialog of the keys of this device, while it is open
     val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
+    // The note a ::note chip was followed from, while the note it led to is open: the pane shows
+    // the quiet way back to it. Null on any note opened another way
+    val linkOriginStateFlow: StateFlow<PaneLinkOrigin?> = MutableStateFlow(null),
+    // Précédent, from the pane's arrow
+    val onBackToLinkOrigin: () -> Unit = {},
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
     // the item's text, the editor is shown and takes the focus
     val onEditInEditor: (itemKey: String) -> Unit = {},

@@ -242,6 +242,7 @@
     <string name="composition_frame_tile">Image cadrée dans sa case</string>
     <string name="composition_attachment_caption_title">Modifier la légende</string>
     <string name="composition_attachment_caption_hint">Légende</string>
+    <string name="composition_menu_insert">Insérer</string>
     <string name="composition_insert_block">Insérer un bloc</string>
     <string name="composition_move_block">Déplacer le bloc</string>
     <string name="composition_move_line">Déplacer la ligne</string>
@@ -249,6 +250,8 @@
     <string name="composition_insert_text">Texte</string>
     <string name="composition_insert_title">Titre</string>
     <string name="composition_insert_list">Liste</string>
+    <string name="composition_insert_bullet_list">Liste à puces</string>
+    <string name="composition_insert_numbered_list">Liste numérotée</string>
     <string name="composition_insert_picture">Image</string>
     <string name="composition_insert_divider">Séparateur</string>
     <string name="menu_text_cut">Couper</string>
@@ -311,6 +314,7 @@
     <plurals name="dialog_box_text_delete_container"><item quantity="one">« %1$s » et sa note iront dans la Corbeille.</item><item quantity="other">« %1$s » et ses %2$d notes iront dans la Corbeille.</item></plurals>
     <string name="explorer_menu_color">Couleur</string>
     <string name="explorer_menu_new_note">Nouvelle note</string>
+    <string name="explorer_menu_duplicate">Dupliquer</string>
     <string name="container_color_grey">Gris</string>
     <string name="explorer_tool_copy">Copier</string>
     <string name="explorer_tool_cut">Couper</string>
@@ -388,6 +392,8 @@
     <string name="settings_shortcut_redo">Rétablir</string>
     <string name="settings_shortcut_find">Rechercher</string>
     <string name="settings_shortcut_replace">Remplacer</string>
+    <string name="settings_shortcut_back">Note précédente</string>
+    <string name="settings_shortcut_forward">Note suivante</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_contact_support">Contacter le support</string>
 
@@ -661,4 +667,5 @@
     <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
     <string name="action_bar_drawer">Ouvrir la liste des notes</string>
     <string name="action_bar_switch_view">Passer de l'éditeur à la note</string>
+    <string name="composition_back_to_previous_note">Retour</string>
 </resources>

@@ -72,7 +72,7 @@ class PaneInsertTouchTest {
     @Test
     fun titreSelectsTheWordOfTheNewTitle() = runBlocking {
         val word = getString(Res.string.toolbar_word_title)
-        insertUnderAvant(PaneInsertKind.Title)
+        insertUnderAvant(PaneInsertKind.Heading1)
         app.waitUntil("the title has the caret, the focus shows '${scene.focusedFieldText}'") { scene.renderFrame(); scene.focusedFieldText == word }
         // The word is selected, as in the editor: what is typed replaces it
         typed("X", "Avant\n\n# X\n\nAprès", steps = 2)
@@ -80,7 +80,7 @@ class PaneInsertTouchTest {
 
     @Test
     fun listeGivesTheCaretToItsFirstItem() = runBlocking {
-        insertUnderAvant(PaneInsertKind.List)
+        insertUnderAvant(PaneInsertKind.Checklist)
         app.waitUntil("the item has the caret, the focus shows '${scene.focusedFieldText}'") { scene.renderFrame(); scene.focusedFieldText == "" }
         typed("X", "Avant\n\n- [ ] X\n\nAprès", steps = 2)
     }

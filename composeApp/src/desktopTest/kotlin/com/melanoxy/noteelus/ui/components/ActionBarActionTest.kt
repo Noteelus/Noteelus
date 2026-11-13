@@ -65,6 +65,7 @@ class ActionBarActionTest {
                     ActionBarAction.DeleteNote::class.java -> ActionBarAction.DeleteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
+                    ActionBarAction.DuplicateNote::class.java -> ActionBarAction.DuplicateNote((element as? NoteElement)?.id ?: 4242)
                     // A row dropped on the root's empty space: a note is refused there, a folder goes
                     ActionBarAction.DropExplorerItems::class.java -> element?.let { ActionBarAction.DropExplorerItems(listOf(it), ExplorerDrop.Into(null)) }
                     // The selection: the element alone, then the phone's mode and what its bar does
@@ -89,8 +90,8 @@ class ActionBarActionTest {
         app.noteRepository.createNewNote(NotePlace.Container(containerId))
         val containerElement = ContainerElement(container.id, container.name, emptyList(), container)
 
-        // ActionBarAction has 37 actions: a list that misses some would let them through
-        assertEquals(37, everyAction(noteElement).size, "the actions found")
+        // ActionBarAction has 38 actions: a list that misses some would let them through
+        assertEquals(38, everyAction(noteElement).size, "the actions found")
 
         // Each action once with nothing highlighted, then once with each kind of element. The note
         // and the folder come last: their round deletes them
