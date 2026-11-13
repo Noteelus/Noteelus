@@ -95,6 +95,9 @@ class InlineMarksSplitTest {
         assertEachMark("x {o}«Été café»{c} y", "x «Été café» y")
         assertEachMark("x «{o}Été café{c}» y", "x «Été café» y")
         assertEachMark("x {o}ca‸fé{c} y", "x ca‸fé y")
+        // From the space before the word, as the pane takes a selection of « rouge» (the editor wrote
+        // :red[:red[rouge]] there)
+        assertEachMark("x« {o}rouge»{c}", "x «rouge»")
     }
 
     @Test
@@ -140,17 +143,28 @@ class InlineMarksSplitTest {
         }
     }
 
-    // A selection that holds a span of the mark, or runs over the end of one, would get a mark
-    // around the mark: nothing is written either
+    // A selection that holds spans of the mark: their marks go, and the mark goes once around it all
     @Test
-    fun aSelectionOverASpanOfTheMarkIsNotWritten() {
-        for (marked in listOf("«a **b** c»", "**a «b** c»", "«a **b» c**", "«a **b** c **d** e»")) {
+    fun spansOfTheMarkInsideTheSelectionJoinIt() {
+        assertEachMark("«Été {o}café{c} noël»", "{o}«Été café noël»{c}")
+        assertEachMark("x «a {o}b{c} c {o}😀{c} d» y", "x {o}«a b c 😀 d»{c} y")
+        assertEachMark("«a {o}b{c}»", "{o}«a b»{c}")
+        // As the pane takes the selection « a b », inside the marks of b
+        assertEachMark("«a {o}b»{c}", "{o}«a b»{c}")
+        // Another colour is no span of red, and stays inside it
+        assertEquals(":red[«a :blue[b] c»]", format(parse("«a :blue[b] c»").toggleTextColor(TextColor.Red)))
+    }
+
+    // A selection that runs over the edge of a span of the mark would get a mark around a part of
+    // the mark: nothing is written
+    @Test
+    fun aSelectionOverTheEdgeOfASpanOfTheMarkIsNotWritten() {
+        for (marked in listOf("**a «b** c»", "«a **b» c**", "**a «b** c **d» e**")) {
             val input = parse(marked)
             assertEquals(input, input.toggleBold(), "on $marked")
         }
-        assertEquals(parse("«a :red[b] c»"), parse("«a :red[b] c»").toggleTextColor(TextColor.Red))
-        // Another colour is no span of red
-        assertEquals(":red[«a :blue[b] c»]", format(parse("«a :blue[b] c»").toggleTextColor(TextColor.Red)))
+        val red = parse(":red[a «b] c»")
+        assertEquals(red, red.toggleTextColor(TextColor.Red))
     }
 
     @Test
