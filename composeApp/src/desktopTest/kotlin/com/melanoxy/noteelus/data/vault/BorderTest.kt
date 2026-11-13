@@ -262,6 +262,26 @@ class BorderTest {
         assertEquals(emptyList(), app.filesHolding(marker))
     }
 
+    // ---- A DRAG BETWEEN TWO ROWS ----
+
+    // Dropped between two rows of an encrypted container, a note lands beside the row the line showed
+    @Test
+    fun aNoteDroppedBetweenTwoRowsOfAnEncryptedContainerLandsBesideItsNeighbour() = runBlocking<Unit> {
+        val plain = app.container("Travail")
+        val containerId = openContainer()
+        app.note(NotePlace.Container(containerId), "Première", "un")
+        val second = app.note(NotePlace.Container(containerId), "Seconde", "deux")
+        val moved = app.note(NotePlace.Container(plain), "Venue", "trois")
+        val drop = RowsPaste(
+            listOf(PastedRow.Note(moved)), true, NotePlace.Container(containerId), null,
+            com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour(second, isAfter = false),
+        )
+        assertEquals(PasteOutcome.Pasted, app.repository.pasteAcross(drop, "(copie)"))
+        val branch = app.liveTree().containers.single { it.container.id == containerId }
+        assertEquals(listOf("Première", "Venue", "Seconde"), branch.notes.map { it.title })
+        assertNotNull(checkNotNull(app.row(moved)).sealedHead)
+    }
+
     // ---- SUPPRIMER WHILE LOCKED ----
 
     // Supprimer of a locked container (§5): no password, no count; what it holds goes to the

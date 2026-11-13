@@ -213,6 +213,34 @@ class BorderFlowTest {
         drawExplorer("4-explorer-after-a-drop-in")
     }
 
+    // Télécharger of a note of an open encrypted container: the save step says the file will not be
+    // encrypted, and says it again once saved; a plain note's says nothing of it
+    @Test
+    fun telechargerFromAnEncryptedContainerSaysTheFileWillNotBeEncrypted() = runBlocking<Unit> {
+        val travail = container("Travail", ContainerColor.Blue)
+        val coffre = container("Coffre", ContainerColor.Violet, encrypted = true)
+        val codes = note(NotePlace.Container(coffre.id), "Codes")
+        val claire = note(NotePlace.Container(travail.id), "Claire")
+        val line = "Ce fichier ne sera pas chiffré."
+
+        app.noteRepository.noteEditorSession.openNote(codes.id)
+        app.noteeManager.snackbars.clear()
+        click(ActionBarAction.DownloadCurrentNote)
+        app.waitUntil("it is saved") { app.fileSaver.files.isNotEmpty() }
+        app.waitUntil("both lines are said") { app.noteeManager.snackbars.size >= 2 }
+        val said = app.noteeManager.snackbars.map { it.toTextString() }
+        assertEquals(line, said.first(), "as the save dialog opens")
+        assertTrue(said.last().endsWith(line), said.last())
+        assertEquals("le texte de Codes", app.fileSaver.files.single().bytes.decodeToString())
+
+        app.noteRepository.noteEditorSession.openNote(claire.id)
+        app.noteeManager.snackbars.clear()
+        click(ActionBarAction.DownloadCurrentNote)
+        app.waitUntil("it is saved") { app.fileSaver.files.size == 2 }
+        app.settle()
+        assertTrue(app.noteeManager.snackbars.map { it.toTextString() }.none { line in it })
+    }
+
     // ---- THE PICTURES ----
 
     private val themes = listOf("light" to ThemeMode.Light, "dark" to ThemeMode.Dark)
