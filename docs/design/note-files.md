@@ -31,13 +31,15 @@ For a file added to a **plain note** (`NoteFiles.plainTwinOf`):
 
 | Case | Time |
 |---|---|
-| A small picture, new | MEASURE_SMALL_NEW |
-| A small picture already there | MEASURE_SMALL_AGAIN |
-| A 200 MB video, no file of its size | MEASURE_VIDEO_NONE |
-| A 200 MB video, one of its size that differs in its last byte | MEASURE_VIDEO_LAST |
-| A 200 MB video already there (nothing written) | MEASURE_VIDEO_AGAIN |
-| The launch's clean-up, 2,000 named files and 100 orphans | MEASURE_SWEEP |
-| The same, nothing to delete | MEASURE_SWEEP_NONE |
+| A small picture (33 KB), new | 30 ms (its save alone: under 1 ms) |
+| A small picture already there | 29 ms, nothing written |
+| A 200 MB video, no file of its size | 225 ms (its save alone: 410 ms; the disk varies more than the search costs) |
+| A 200 MB video, one of its size that differs in its last byte | 360 ms (that file read once to its end, then the save) |
+| A 200 MB video already there | 200 ms (the file read once), nothing written |
+| The launch's clean-up, 2,000 named files and 100 orphans | 71 ms, off the first screen |
+| The same, nothing to delete | 25 ms |
+
+The 30 ms of a small picture are the listing of 2,000 files and their sizes; the database is asked only about the files of its size.
 
 A 200 MB video with no file of its size reads no other file: one listing and the save. With one of its size, that file is read once to its end (the price of being sure).
 
