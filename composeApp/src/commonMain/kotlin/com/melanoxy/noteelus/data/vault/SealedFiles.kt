@@ -69,6 +69,18 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
     // The opened copies of every container, at launch and at the app's end
     fun emptyOpenFolders() = fileSystem.deleteRecursively(openRoot, mustExist = false)
 
+    // What a removal of the encryption killed in the middle of a file left in the data folder: the
+    // start of that file in clear, <stored name>.part, which no note names and nothing else would
+    // ever delete. Only beside its sealed copy: a download cut short has a part too, of a plain file
+    fun deletePlainPartsOf(containerUuid: String) {
+        val folder = sealedFolder(containerUuid)
+        if (!fileSystem.exists(folder)) return
+        val sealedUuids = fileSystem.list(folder).filter { it.name.endsWith(".nfile") }.map { it.name.removeSuffix(".nfile") }.toSet()
+        fileSystem.list(root)
+            .filter { it.name.endsWith(".part") && uuidPartOf(it.name.removeSuffix(".part")) in sealedUuids }
+            .forEach { fileSystem.delete(it, mustExist = false) }
+    }
+
     // Written aside then put in place whole: a file cut by a crash or a full disk never shows as one
     fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T {
         path.parent?.let { fileSystem.createDirectories(it) }

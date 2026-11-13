@@ -1026,6 +1026,7 @@ class ContainerVault(
         if (encrypted.isNotEmpty()) runCatching { cleanTheDatabase(vacuum = false) }
         val files = files ?: return
         runCatching { files.emptyOpenFolders() }
+        encrypted.forEach { uuid -> runCatching { files.deletePlainPartsOf(uuid) } }
         files.sealedContainers().filter { it !in encrypted }.forEach { runCatching { files.deleteFolder(files.sealedFolder(it)) } }
     }
 

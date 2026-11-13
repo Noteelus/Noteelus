@@ -401,6 +401,26 @@ class EncryptionTest {
         assertEquals("Titre", app.repository.getNoteById(noteId).first()?.title)
     }
 
+    // The app killed while a removal was opening a file: the start of that file is in the data
+    // folder in clear, under a name no note has. The next launch deletes it, and leaves the part
+    // of a plain file a download was cut on
+    @Test
+    fun theStartOfAFileARemovalWasOpeningWhenTheAppWasKilledGoesAtTheNextLaunch() = runBlocking<Unit> {
+        val containerId = app.container()
+        val stored = attachment("a.txt", "entier $marker".encodeToByteArray())
+        app.note(NotePlace.Container(containerId), "Une", "![a]($stored)\n")
+        app.encrypt(containerId)
+        app.vault.filesDone(checkNotNull(app.database.sealedDao().container(containerId)).uuid)
+        val left = File(app.folder, "$stored.part").apply { writeText("ent $marker") }
+        val download = File(app.folder, "${com.melanoxy.noteelus.data.services.storageFileName("b.txt")}.part").apply { writeText("un autre fichier") }
+        app.vault.lock(containerId)
+
+        app.vault.cleanUpFiles()
+        assertFalse(left.exists())
+        assertEquals(emptyList(), app.filesHolding(marker))
+        assertTrue(download.exists())
+    }
+
     // A removal refused, here by a file that does not open, takes back the plain copies it made:
     // the container is still encrypted, locked maybe, and nothing of it stays in clear beside it
     @Test
