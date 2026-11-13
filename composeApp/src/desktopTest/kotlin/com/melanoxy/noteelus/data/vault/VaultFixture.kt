@@ -1,0 +1,124 @@
+package com.melanoxy.noteelus.data.vault
+
+import androidx.room3.Room
+import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.cipher.platformCipherSuite
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepositoryImp
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.InMemoryDeviceSettings
+import com.melanoxy.noteelus.di.buildNoteeDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.assertEquals
+
+// Small, so that the tests do not each wait half a second, as the cipher's own tests do
+internal const val VAULT_TEST_ITERATIONS = 1_000
+
+internal const val PASSWORD = "pain-et-lait"
+
+// The clipboard of a test: what was copied, and whether the lock emptied it
+internal class FakeClipboard : SystemClipboard {
+    @Volatile var copied: String? = null
+    override fun text(): String? = copied
+    override fun clear() {
+        copied = null
+    }
+}
+
+// A data folder on the disk, its database as the app opens it (a file, its journal beside it), the
+// vault with a cipher of a small count, and the repository and session over them. Never a real
+// service, never the keychain
+internal class VaultFixture(val folder: File = createTempDirectory("vault").toFile()) : AutoCloseable {
+
+    val databaseFile = File(folder, "database/notee.db").apply { parentFile.mkdirs() }
+    val database: NoteeDatabase = Room.databaseBuilder<NoteeDatabase>(name = databaseFile.path).buildNoteeDatabase()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val cipher = ContainerCipher(checkNotNull(platformCipherSuite()), VAULT_TEST_ITERATIONS)
+    val files = SealedFiles(folder.path)
+    val clipboard = FakeClipboard()
+    var nowMillis: Long? = null
+    val settings = InMemoryDeviceSettings()
+    val vault = ContainerVault(cipher, database, scope, files, settings, clipboard, now = { nowMillis ?: System.currentTimeMillis() })
+    val repository = NoteRepositoryImp(
+        database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), scope,
+        autosaveDebounceMillis = 60_000, vault = vault,
+    )
+    val session = repository.noteEditorSession
+    val noteDao = database.noteDao()
+
+    override fun close() {
+        scope.cancel()
+        database.close()
+        folder.deleteRecursively()
+    }
+
+    suspend fun container(name: String = "Coffre"): Long = repository.createContainer(name)
+
+    suspend fun folder(name: String, containerId: Long?): Long = repository.createFolder(FolderEntity(name = name, containerId = containerId))
+
+    suspend fun note(place: NotePlace, title: String, content: String, isFavorite: Boolean = false): Long =
+        repository.createNote(place, title, content, kotlin.uuid.Uuid.random().toString(), isFavorite)
+
+    suspend fun row(noteId: Long): NoteEntity? = database.sealedDao().note(noteId)
+
+    suspend fun encrypt(containerId: Long): Encryption.Encrypted =
+        vault.encrypt(containerId, PASSWORD.toCharArray()) as Encryption.Encrypted
+
+    suspend fun unlock(containerId: Long) = assertEquals(VaultAnswer.Done, vault.unlock(containerId, PASSWORD.toCharArray()))
+
+    suspend fun editorText() = session.editorStateFlow.value.textFieldValue.text
+
+    // Every row of an encrypted container that breaks the rule of §3: a title, a name, a text or a
+    // date in clear, or a plain row there that Drive did not set aside
+    suspend fun rowsBreakingTheRule(): List<String> = database.useReaderConnection { connection ->
+        val sql = listOf(
+            "SELECT 'note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+                "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) WHERE container.isEncrypted = 1 AND " +
+                "(note.title != '' OR note.content != '' OR note.creationInstant != 0 OR note.updatedInstant != 0 " +
+                "OR (note.sealedHead IS NULL AND note.waitsForSeal = 0) OR note.sealedBody IS NULL)",
+            "SELECT 'folder ' || folder.id FROM folder JOIN container ON container.id = folder.containerId WHERE container.isEncrypted = 1 AND " +
+                "(folder.name != '' OR folder.creationInstant != 0 OR folder.updatedInstant != 0 OR folder.sealedHead IS NULL)",
+            "SELECT 'sealed note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+                "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+                "WHERE note.sealedHead IS NOT NULL AND (container.isEncrypted IS NULL OR container.isEncrypted = 0)",
+        )
+        sql.flatMap { query ->
+            connection.usePrepared(query) { statement -> buildList { while (statement.step()) add(statement.getText(0)) } }
+        }
+    }
+
+    // The database's own files written out, so that what they hold is on the disk to be read
+    suspend fun checkpoint() {
+        database.useWriterConnection { it.usePrepared("PRAGMA wal_checkpoint(PASSIVE)") { statement -> statement.step() } }
+    }
+
+    // Every file of the data folder that holds these bytes, the database, its journal and the
+    // attachments included
+    fun filesHolding(marker: String): List<String> {
+        val needles = listOf(marker.encodeToByteArray(), marker.toByteArray(Charsets.UTF_16LE), marker.toByteArray(Charsets.UTF_16BE))
+        return folder.walkTopDown().filter { it.isFile }.filter { file ->
+            val bytes = file.readBytes()
+            needles.any { needle -> indexOf(bytes, needle) >= 0 }
+        }.map { it.relativeTo(folder).path }.toList()
+    }
+
+    suspend fun liveTree() = repository.getNotesTreeFlow().first()
+}
+
+internal fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
+    outer@ for (i in 0..haystack.size - needle.size) {
+        for (j in needle.indices) if (haystack[i + j] != needle[j]) continue@outer
+        return i
+    }
+    return -1
+}

@@ -183,6 +183,7 @@ import noteelus.composeapp.generated.resources.snackbar_notes_imported
 import noteelus.composeapp.generated.resources.snackbar_paste_already_there
 import noteelus.composeapp.generated.resources.snackbar_paste_nothing_copied
 import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
+import noteelus.composeapp.generated.resources.snackbar_paste_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -768,7 +769,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         launchWithFileDialog {
             noteEditorSession.flush()
             val folder = noteRepository.getFolderById(folderId).first()
-            val notes = noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first()
+            // A sealed note's text is opened for the file the owner asked for
+            val notes = noteRepository.withTheirTexts(noteRepository.getNotesAssociatedWithAFolderFlow(folderId).first())
 
             if (folder == null || notes.isEmpty()) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
@@ -788,7 +790,10 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     private fun downloadContainer(containerId: Long) {
         launchWithFileDialog {
             noteEditorSession.flush()
-            val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }
+            // The tree holds a sealed note's head alone: its text is opened for the file asked for
+            val branch = noteRepository.getNotesTreeFlow().first().containers.firstOrNull { it.container.id == containerId }?.let { shown ->
+                shown.copy(notes = noteRepository.withTheirTexts(shown.notes), folders = shown.folders.map { it.copy(notes = noteRepository.withTheirTexts(it.notes)) })
+            }
             if (branch == null || (branch.notes.isEmpty() && branch.folders.all { it.notes.isEmpty() })) {
                 noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_folder_empty))
             } else {
@@ -982,10 +987,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val outcome = when {
                 PasteOutcome.TargetGone in outcomes -> PasteOutcome.TargetGone
                 PasteOutcome.SourceGone in outcomes -> PasteOutcome.SourceGone
+                PasteOutcome.Encrypted in outcomes -> PasteOutcome.Encrypted
                 outcomes.all { it == PasteOutcome.AlreadyThere } -> PasteOutcome.AlreadyThere
                 else -> PasteOutcome.Pasted
             }
-            val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone)
+            val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone && outcome != PasteOutcome.Encrypted)
             // Unless Copier or Couper changed it in the meantime
             if (isUsedUp) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
             when (outcome) {
@@ -993,6 +999,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 PasteOutcome.AlreadyThere -> showSnackbar(Res.string.snackbar_paste_already_there)
                 PasteOutcome.SourceGone -> showSnackbar(Res.string.snackbar_paste_source_gone)
                 PasteOutcome.TargetGone -> showSnackbar(Res.string.snackbar_no_folder_selected)
+                PasteOutcome.Encrypted -> showSnackbar(Res.string.snackbar_paste_encrypted)
             }
         }
     }
@@ -1027,6 +1034,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             PasteOutcome.AlreadyThere -> return
             PasteOutcome.SourceGone -> return showSnackbar(Res.string.snackbar_paste_source_gone)
             PasteOutcome.TargetGone -> return showSnackbar(Res.string.snackbar_no_folder_selected)
+            PasteOutcome.Encrypted -> return showSnackbar(Res.string.snackbar_paste_encrypted)
         }
         // A cut row moved by hand is no longer waiting for Coller
         explorerClipboardMutableStateFlow.value?.let { clipboard ->

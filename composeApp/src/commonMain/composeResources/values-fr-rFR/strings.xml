@@ -105,6 +105,7 @@
     <string name="snackbar_paste_nothing_copied">Copiez ou coupez d'abord une note ou un dossier</string>
     <string name="snackbar_paste_already_there">Il y est déjà : rien n'a bougé</string>
     <string name="snackbar_paste_source_gone">Ce qui a été copié n'est plus là</string>
+    <string name="snackbar_paste_encrypted">Les notes n'entrent pas encore dans un conteneur chiffré et n'en sortent pas</string>
     <string name="snackbar_toolbar_newer_version">Cette note utilise une version plus récente de Noteelus : la barre d'outils la laisse telle quelle</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>

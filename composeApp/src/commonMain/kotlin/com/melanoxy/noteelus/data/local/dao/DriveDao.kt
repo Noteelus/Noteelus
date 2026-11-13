@@ -102,7 +102,7 @@ interface DriveDao {
     @Query(
         "UPDATE note SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, " +
             "deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id AND title = :readTitle AND content = :readContent " +
-            "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt"
+            "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt AND sealedHead IS NULL"
     )
     suspend fun updateNoteIfUnchanged(
         id: Long,
@@ -120,12 +120,12 @@ interface DriveDao {
     ): Int
 
     // A note of the Corbeille only, as sync read it
-    @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle")
+    @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle AND sealedHead IS NULL")
     suspend fun deleteTrashedNoteIfUnchanged(id: Long, readTitle: String, readContent: String): Int
 
     @Query(
         "UPDATE folder SET name = :name, deletedAt = :deletedAt, containerId = :containerId, updatedInstant = :updatedAt " +
-            "WHERE id = :id AND name = :readName AND deletedAt IS :readDeletedAt AND containerId IS :readContainerId"
+            "WHERE id = :id AND name = :readName AND deletedAt IS :readDeletedAt AND containerId IS :readContainerId AND sealedHead IS NULL"
     )
     suspend fun updateFolderIfUnchanged(
         id: Long,
@@ -165,7 +165,7 @@ interface DriveDao {
     suspend fun deleteContainerIfEmpty(id: Long): Int
 
     @Query(
-        "UPDATE folder SET deletedAt = NULL, updatedInstant = :updatedAt WHERE deletedAt IS NOT NULL " +
+        "UPDATE folder SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :updatedAt ELSE 0 END WHERE deletedAt IS NOT NULL " +
             "AND EXISTS (SELECT 1 FROM note WHERE note.folderId = folder.id AND note.deletedAt IS NULL)"
     )
     suspend fun restoreFoldersOfLiveNotesOnly(updatedAt: Long)

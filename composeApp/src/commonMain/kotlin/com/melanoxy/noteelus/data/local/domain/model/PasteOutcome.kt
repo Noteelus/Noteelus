@@ -6,6 +6,8 @@ enum class PasteOutcome {
     AlreadyThere, // a cut item pasted where it already is: nothing changed
     SourceGone, // the item remembered was deleted since, or is in the Corbeille
     TargetGone, // the folder to paste into was deleted since
+    // Across the border of an encrypted container, or a copy of one: nothing changed. Lot K4 crosses it
+    Encrypted,
 }
 
 // Where a row dragged between two rows of the explorer lands: just before or just after this row

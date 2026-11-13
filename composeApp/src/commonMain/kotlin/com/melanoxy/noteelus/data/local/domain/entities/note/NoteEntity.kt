@@ -59,4 +59,20 @@ data class NoteEntity(
     val isFavorite: Boolean = false,
     @ColumnInfo(index = true)
     val containerId: Long? = null, // set only for a note directly in a container
+    // In an encrypted container: the title and dates (the head) and the text (the body) sealed,
+    // while title and content are "" and the dates 0. A database trigger refuses any other row
+    // there. A copy the vault opened has sealedHead null; sealedBody is then HEAD_ONLY when only its
+    // head was opened, so that it can never become the editor's text (encrypted-containers.md, §3)
+    val sealedHead: ByteArray? = null,
+    val sealedBody: ByteArray? = null,
+    // Kept aside in clear by Drive until its container's first unlock here (lot K5)
+    @ColumnInfo(defaultValue = "0")
+    val waitsForSeal: Boolean = false,
 )
+
+// The body of an opened copy whose text was not opened: the explorer's rows, the tabs. One shared
+// instance, so that two such copies of one note compare equal
+val HEAD_ONLY = ByteArray(0)
+
+// A row as stored or a copy whose text was not opened: never a text to show or to save over
+val NoteEntity.holdsItsText: Boolean get() = sealedHead == null && sealedBody == null
