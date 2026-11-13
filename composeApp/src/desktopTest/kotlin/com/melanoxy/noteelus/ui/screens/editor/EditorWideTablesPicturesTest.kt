@@ -91,7 +91,7 @@ class EditorWideTablesPicturesTest {
             picture("wide-desktop", 640, 400, theme, EditorResultsWay.After, inText) { "→ 25" in it && "Responsable" in it && "État" !in it }
             picture("wide-desktop-scrolled", 640, 400, theme, EditorResultsWay.After, inEtat) { "En retard" in it && "| Lot" !in it }
             // A phone
-            picture("wide-phone", 360, 640, theme, EditorResultsWay.After, inReste) { "passés" in it && "→ 25" in it }
+            picture("wide-phone", 360, 640, theme, EditorResultsWay.After, inReste) { "=pré" in it && "| Lot" !in it && "→ 25" in it }
             // The results, the editor alone and wide enough for the whole table, and on a phone
             picture("chosen-desktop", 1_240, 400, theme, EditorResultsWay.After, inText) { "→ 9" in it && "État" in it }
             picture("chosen-phone", 360, 640, theme, EditorResultsWay.After, inText) { "→ 25" in it }

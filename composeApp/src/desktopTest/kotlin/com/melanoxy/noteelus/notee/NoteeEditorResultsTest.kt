@@ -62,6 +62,61 @@ class NoteeEditorResultsTest {
         assertTrue(results.none { "pas ici" in note.substring(it.start, it.end) })
     }
 
+    // What a key costs in a note of 50 formulas, 25 in a table and 25 in its text, on top of the
+    // pane's own build: finding the results again in that build, and in the editor moving them with
+    // the key, lining the table up with them and colouring them. Printed, never asserted
+    @Test
+    fun whatAKeyCostsInANoteOf50Formulas() {
+        val rows = (1..25).joinToString("\n") { "| Jour $it | ${it % 9} | 40 | =heures * tarif |" }
+        val prose = (1..25).joinToString("\n\n") { "Semaine $it : \${sum(heures.montant) / $it} € pour \$personnes, et du texte autour pour faire une ligne." }
+        var text = "# Heures\n\n::var[Personnes]{personnes=3}\n\nTable: heures\n| Jour | Heures | Tarif | Montant |\n|---|---:|---:|---:|\n$rows\n\n$prose\n"
+        val blocks = parseNoteeBlocks(text)
+        val values = noteeValuesOf(blocks)
+        val inline = HashMap<String, NoteeShownValue>()
+        fun inlineOf(source: String) = inline.getOrPut(source) { NoteeShownValue(values.valueOfFormula(source).let { if (it is NoteeData.Number) noteeShownNumber(it) else it.toString() }, isChip = false) }
+        val found = noteeEditorResultsOf(text, blocks, values, { if (it is NoteeData.Number) noteeShownNumber(it) else it.toString() }, ::inlineOf)
+        assertEquals(75, found.size) // 25 cells, 25 ${…} and 25 $personnes
+
+        val pane = mutableListOf<Long>()
+        repeat(200) {
+            val start = System.nanoTime()
+            noteeEditorResultsOf(text, blocks, values, { if (it is NoteeData.Number) noteeShownNumber(it) else it.toString() }, ::inlineOf)
+            pane += System.nanoTime() - start
+        }
+
+        val results = NoteeEditorResults(1, text, found)
+        val aligner = NoteeTableAligner()
+        val editor = mutableListOf<Long>()
+        val style = androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.Gray)
+        fun shownResults(now: String) = results.resultsFor(now).map { NoteeShownResult(it.start, it.end, " → ${it.text}", it.isError, !it.isOpenAtEnd, NoteeResultWay.After) }
+        aligner.viewOf(text, 120, shownResults(text))
+        // A key in the text, then a key in a cell of the table, a hundred times each
+        var place = text.indexOf("du texte autour")
+        repeat(100) {
+            text = text.substring(0, place) + "a" + text.substring(place)
+            place++
+            val start = System.nanoTime()
+            val shown = aligner.viewOf(text, 120, shownResults(text)).shown!!
+            com.melanoxy.noteelus.ui.components.items.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
+            editor += System.nanoTime() - start
+        }
+        place = text.indexOf("| Jour 12") + 9
+        repeat(100) {
+            text = text.substring(0, place) + "b" + text.substring(place)
+            place++
+            val start = System.nanoTime()
+            val shown = aligner.viewOf(text, 120, shownResults(text)).shown!!
+            com.melanoxy.noteelus.ui.components.items.shownAnnotated(androidx.compose.ui.text.AnnotatedString(text), shown, style, style)
+            editor += System.nanoTime() - start
+        }
+        pane.sort()
+        editor.sort()
+        println(
+            "A note of ${text.length} characters, 75 results: found again in the pane's build in ${pane[pane.size / 2] / 1_000} µs at the median; " +
+                "in the editor, a key moves, lines up and colours them in ${editor[editor.size / 2] / 1_000} µs at the median, ${editor[editor.size * 9 / 10] / 1_000} µs at the 90th percentile"
+        )
+    }
+
     @Test
     fun aNoteWithoutAFormulaHasNoResult() {
         assertEquals(emptyList(), resultsOf("# Courses\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nDu pain, 5 \$ le kilo."))
