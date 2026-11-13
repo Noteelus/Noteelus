@@ -279,13 +279,17 @@ private fun secondsLeft(dialogs: ContainerDialogs, retryAtMillis: Long?): Int =
 private fun wrongPasswordText(seconds: Int): String =
     if (seconds > 0) stringResource(Res.string.lock_wait, seconds.toString()) else stringResource(Res.string.lock_wrong_password)
 
-// The fields' texts in char arrays for the vault, wiped once it answered, the fields emptied
-private suspend fun <T> withPasswords(values: SnapshotStateList<String>, block: suspend (List<CharArray>) -> T): T {
+// The fields' texts in char arrays for the vault, in the app's scope, and wiped there once it
+// answered: a dialog closed during a derivation must neither leave an opened key unwiped nor wipe
+// a password the vault is still reading (a password changed to blanks)
+private suspend fun <T> ContainerDialogs.withPasswords(values: SnapshotStateList<String>, block: suspend (List<CharArray>) -> T): T {
     val chars = values.map { it.toCharArray() }
-    try {
-        return block(chars)
-    } finally {
-        chars.forEach { it.fill(' ') }
+    return inTheAppsScope {
+        try {
+            block(chars)
+        } finally {
+            chars.forEach { it.fill(' ') }
+        }
     }
 }
 
@@ -348,7 +352,7 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
         isWorking = true
         scope.launch {
             try {
-                withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
+                dialogs.withPasswords(values) { dialogs.prepare(dialog.container, it[0], deleteBackups) }
             } finally {
                 isWorking = false
                 values.empty()
@@ -525,7 +529,7 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         isChecking = true
         scope.launch {
             val answer = try {
-                withPasswords(values) { dialogs.inTheAppsScope { dialogs.vault.unlock(dialog.container.id, it[0]) } }
+                dialogs.withPasswords(values) { dialogs.vault.unlock(dialog.container.id, it[0]) }
             } finally {
                 isChecking = false
             }
@@ -631,7 +635,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             isWorking = true
             scope.launch {
                 val answer = try {
-                    withPasswords(values) { passwords ->
+                    dialogs.withPasswords(values) { passwords ->
                         dialogs.inTheAppsScope {
                             if (dialog.toChange) dialogs.vault.changePasswordWithRecoveryKey(dialog.container.id, key, passwords[0])
                             else dialogs.vault.unlockWithRecoveryKey(dialog.container.id, key, passwords[0])
@@ -754,7 +758,7 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
         isWorking = true
         scope.launch {
             val answer = try {
-                withPasswords(values) { dialogs.inTheAppsScope { dialogs.vault.changePassword(dialog.container.id, it[0], it[1]) } }
+                dialogs.withPasswords(values) { dialogs.vault.changePassword(dialog.container.id, it[0], it[1]) }
             } finally {
                 isWorking = false
             }
@@ -834,7 +838,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
     fun confirm() {
         if (!canConfirm()) return
         scope.launch {
-            val answer = withPasswords(values) { dialogs.removeEncryption(dialog.container, it[0]) }
+            val answer = dialogs.withPasswords(values) { dialogs.removeEncryption(dialog.container, it[0]) }
             when (answer) {
                 VaultAnswer.Done, VaultAnswer.NotThere -> Unit
                 is VaultAnswer.Wrong -> { isWrong = true; retryAt = answer.retryAtMillis; values.empty() }
