@@ -110,7 +110,8 @@ internal fun wideTableAt(layout: TextLayoutResult?, shown: NoteeShownText?, tabl
 }
 
 // The edges of a table cut to the editor's width: a fade where more of it is on that side, and a thin
-// bar under its last line, the part shown of its width lit. left is where the text starts
+// bar under its last line, the part shown of its width lit. left is where the text starts. The fade
+// is the background of each line, the caret's line its own, inside its outline
 internal fun DrawScope.drawWideTableEdges(
     layout: TextLayoutResult,
     shown: NoteeShownText?,
@@ -119,24 +120,32 @@ internal fun DrawScope.drawWideTableEdges(
     columnWidth: Float,
     background: Color,
     bar: Color,
+    currentLine: Int,
+    currentBackground: Color,
 ) {
     val length = layout.layoutInput.text.length
     val first = layout.getLineForOffset((shown?.toShown(table.start) ?: table.start).coerceIn(0, length))
     val last = layout.getLineForOffset((shown?.toShown(table.end) ?: table.end).coerceIn(0, length))
-    val top = layout.getLineTop(first)
     val bottom = layout.getLineBottom(last)
     val right = left + table.columns * columnWidth
     val fade = 2.5f * columnWidth
-    if (table.scroll > 0) drawRect(
-        Brush.horizontalGradient(listOf(background, background.copy(alpha = 0f)), startX = left, endX = left + fade),
-        topLeft = Offset(left, top),
-        size = Size(fade, bottom - top),
-    )
-    if (table.scroll < table.maxScroll) drawRect(
-        Brush.horizontalGradient(listOf(background.copy(alpha = 0f), background), startX = right - fade, endX = right + 1f),
-        topLeft = Offset(right - fade, top),
-        size = Size(fade + 1f, bottom - top),
-    )
+    for (line in first..last) {
+        val isCurrent = line == currentLine
+        val colour = if (isCurrent) currentBackground else background
+        val inset = if (isCurrent) 1f else 0f
+        val top = layout.getLineTop(line) + inset
+        val height = layout.getLineBottom(line) - inset - top
+        if (table.scroll > 0) drawRect(
+            Brush.horizontalGradient(listOf(colour, colour.copy(alpha = 0f)), startX = left + inset, endX = left + fade),
+            topLeft = Offset(left + inset, top),
+            size = Size(fade - inset, height),
+        )
+        if (table.scroll < table.maxScroll) drawRect(
+            Brush.horizontalGradient(listOf(colour.copy(alpha = 0f), colour), startX = right - fade, endX = right + 1f),
+            topLeft = Offset(right - fade, top),
+            size = Size(fade + 1f, height),
+        )
+    }
     // The bar, at the foot of the last line
     val height = 2.dp.toPx()
     val y = bottom - height

@@ -513,12 +513,20 @@ class EditorTablesTest {
         }
     }
 
+    // A table wider than the editor is cut to its width, each line on one line; a narrow one is
+    // lined up whole
     @Test
-    fun aTableWiderThanTheEditorShowsAsItIsAndANarrowOneLinedUp() = runBlocking {
+    fun aTableWiderThanTheEditorIsCutToItsWidthAndANarrowOneLinedUp() = runBlocking {
         val wide = "| Dépense | Montant |\n|---|---:|\n| Alimentation et produits d'entretien | 372,40 € par mois |"
         val narrow = "| a | b |\n|---|---|\n| long | x |"
         val text = "$wide\n\n$narrow"
         val screen = openTheNote(text, width = 380)
-        screen.waitForShown("$wide\n\n| a    | b |\n|------|---|\n| long | x |")
+        app.waitUntil("the wide table is cut") { screen.renderFrame(); screen.shownText().startsWith("| Dépense") && screen.shownText().endsWith("\n\n| a    | b |\n|------|---|\n| long | x |") }
+        val lines = screen.shownText().lines()
+        val (layout, _) = screen.field()
+        // One screen line for each line of the note, the three of the wide table as long
+        assertEquals(text.lines().size, layout.lineCount)
+        assertEquals(1, lines.take(3).map { it.length }.distinct().size)
+        assertTrue(lines[0].length < "| Dépense                              | Montant           |".length)
     }
 }

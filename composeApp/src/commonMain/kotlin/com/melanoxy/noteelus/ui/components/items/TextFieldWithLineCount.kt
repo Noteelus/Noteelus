@@ -100,6 +100,7 @@ import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.NoteeEditorResults
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setText
@@ -274,7 +275,7 @@ fun TextFieldWithLineCount(
     fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
     // The caret moved or the text changed: the caret's table, cut to the width, scrolls to show it
-    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
+    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, columns to noteResults, tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
         tableAligner.columnOf(textFieldValue.text, columns, shownResults.resultsFor(textFieldValue.text), offset)
     }
     tables.current = tables.current.forView(viewNow(), textFieldValue.text)
@@ -520,7 +521,11 @@ fun TextFieldWithLineCount(
                                 // and the bar of what shows of it
                                 val layout = currentLayout()
                                 if (layout != null) for (table in wideTables) {
-                                    drawWideTableEdges(layout, shown, table, linePadding.toPx(), columnWidth, editorBackground, tableBarColor)
+                                    drawWideTableEdges(
+                                        layout, shown, table, linePadding.toPx(), columnWidth, editorBackground, tableBarColor,
+                                        currentLine = currentLine,
+                                        currentBackground = onBackgroundColor.copy(alpha = 0.02f).compositeOver(editorBackground),
+                                    )
                                 }
                                 fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }

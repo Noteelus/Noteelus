@@ -96,16 +96,19 @@ internal class EditorTableScrolls {
 
     private var followedText: String? = null
     private var followedSelection: TextRange? = null
+    private var followedView: Any? = null
     private var fraction = 0f
 
     fun snapshot(): Map<Int, Int> = HashMap(columns)
 
-    // After the text or the selection changed: the caret's table scrolled so that the caret shows, a
-    // few columns from the edge. columnOf gives the caret's table and its column there
-    fun follow(text: String, selection: TextRange, wide: List<NoteeWideTable>, columnOf: (Int) -> Pair<Int, Int>?): Boolean {
-        if (selection == followedSelection && text == followedText) return false
+    // After the text or the selection changed, or what moves the caret's column (the results, which
+    // come a moment after a key, or the editor's width): the caret's table scrolled so that the caret
+    // shows, a few columns from the edge. columnOf gives the caret's table and its column there
+    fun follow(text: String, selection: TextRange, view: Any?, wide: List<NoteeWideTable>, columnOf: (Int) -> Pair<Int, Int>?): Boolean {
+        if (selection == followedSelection && view == followedView && text == followedText) return false
         followedText = text
         followedSelection = selection
+        followedView = view
         val caret = selection.end
         val table = wide.firstOrNull { caret >= it.start && caret <= it.end } ?: return false
         val (rank, column) = columnOf(caret) ?: return false
