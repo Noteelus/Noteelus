@@ -74,11 +74,11 @@ import com.melanoxy.noteelus.ui.components.codeDetector.utils.EditorBandTag
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestionMenu
 import com.melanoxy.noteelus.ui.components.items.editorSuggestions.EditorSuggestions
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.melanoxy.noteelus.ui.theme.Notee
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_DEFAULT
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
@@ -91,7 +91,18 @@ import com.melanoxy.noteelus.ui.components.scroller.rememberScrollbarAdapter
 import com.melanoxy.noteelus.ui.components.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.ui.components.utils.LocalSoftKeyboardInUse
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.notee.NoteeShownText
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setText
+import androidx.compose.ui.semantics.textSelectionRange
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.Constraints
+import com.melanoxy.noteelus.notee.NoteeTableAligner
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MaxPadding
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
@@ -114,14 +125,19 @@ fun TextFieldWithLineCount(
     // focuses is still that of the note before when a note is on its way: the new one then
     // takes the focus over, as below
     focusRequester: FocusRequester = remember { FocusRequester() },
-    showLineNumbers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.isEditorShowLineNumber ?: true,
-    editorFont: EditorFont = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorFont ?: EditorFont.Mono,
-    editorLineSpacing: Float = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
+    // Réglages, read once for the settings below
+    preferences: UserPreferencesEntity? = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value,
+    showLineNumbers: Boolean = preferences?.isEditorShowLineNumber ?: true,
+    editorFont: EditorFont = preferences?.editorFont ?: EditorFont.Mono,
+    editorLineSpacing: Float = preferences?.editorLineSpacing ?: EDITOR_LINE_SPACING_DEFAULT,
     // Réglages' typewriter mode: the line being written stays in the middle of the editor
-    typewriterMode: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.userPreferencesFlow?.collectAsState(null)?.value?.typewriterMode ?: false,
+    typewriterMode: Boolean = preferences?.typewriterMode ?: false,
+    // Réglages: the tables' columns lined up on the screen, with the monospaced font only
+    alignTables: Boolean = preferences?.alignEditorTables ?: true,
     // Held by the screen, for the pane beside it to scroll with the note
     scrollState: ScrollState = rememberScrollState(),
-    onTextLayout: (TextLayoutResult) -> Unit = {},
+    // The layout of the text shown, and the way to it from the note's offsets
+    onTextLayout: (EditorLayout) -> Unit = {},
     // The choices at the caret while a formula or a construct is typed: a menu there, and its keys
     suggestions: EditorSuggestions? = null,
     // The link field open on the selection, at its first line, and what Enter and Esc do in it
@@ -135,6 +151,8 @@ fun TextFieldWithLineCount(
     fileDrop: EditorFileDrop = remember { EditorFileDrop() },
     // Cmd+V or Ctrl+V: true when files or a picture copied went into the note, and the field pastes nothing
     onPasteFiles: () -> Boolean = { false },
+    // The value the session holds now, which a key can meet before the field is composed with it
+    newestValue: () -> TextFieldValue = { textFieldValue },
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -211,9 +229,57 @@ fun TextFieldWithLineCount(
         lineHeight.toDp()
     }
 
+    // The note's tables lined up on the screen: the width of the text in columns of its font, which
+    // is known once the field is laid out, and each table lined up once for its own lines
+    var textWidth by remember { mutableIntStateOf(0) }
+    val columnWidth = remember(editorStyle) {
+        textMeasurer.measure(AnnotatedString("0".repeat(10)), style = editorStyle).getHorizontalPosition(10, usePrimaryDirection = true) / 10f
+    }
+    // Each character beyond ASCII measured once in the editor's font: the columns it is drawn over,
+    // none for one drawn over a part of a column, as the wide ones and the emoji another font draws
+    val tableAligner = remember(editorStyle, columnWidth) {
+        val columns = HashMap<Int, Int?>()
+        NoteeTableAligner { code ->
+            columns.getOrPut(code) {
+                val character = if (code < 0x10000) code.toChar().toString()
+                else charArrayOf(Char(0xD800 + ((code - 0x10000) shr 10)), Char(0xDC00 + ((code - 0x10000) and 0x3FF))).concatToString()
+                val drawn = textMeasurer.measure(AnnotatedString(character), style = editorStyle).getHorizontalPosition(character.length, usePrimaryDirection = true) / columnWidth
+                val whole = drawn.roundToInt()
+                whole.takeIf { columnWidth > 0f && whole >= 1 && abs(drawn - whole) < 0.02f }
+            }
+        }
+    }
+    val maxColumns = if (columnWidth > 0f && textWidth > 0) ((textWidth - 1) / columnWidth).toInt() else 0
+    // Lined up with the monospaced font only, and none while the width is not known
+    val columns = if (alignTables && editorFont == EditorFont.Mono) maxColumns else 0
+    val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, 0)) }
+    tables.current = tables.current.forColumns(columns, textFieldValue.text)
+    val tablesShown = tables.current
+    val shown = tablesShown.shownOf(textFieldValue.text)
+    val shownText = shown?.text ?: textFieldValue.text
+    // Where an offset of the note is in the text shown, and back
+    fun toShown(offset: Int, layout: TextLayoutResult) = (shown?.toShown(offset) ?: offset).coerceIn(0, layout.layoutInput.text.length)
+    // The field's layout, once it is that of the text shown
+    fun currentLayout() = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == shownText }
+    // The layout of a text shown, the field's when it has laid it out, else laid out the same way:
+    // a key can come before the field lays out the newest text
+    fun layoutOfShown(newShown: NoteeShownText, annotated: AnnotatedString): TextLayoutResult =
+        textLayoutResultState.value?.takeIf { it.layoutInput.text.text == newShown.text }
+            ?: textMeasurer.measure(
+                if (newShown.padCount == 0) annotated else shownAnnotated(annotated, newShown),
+                style = editorStyle,
+                constraints = Constraints(maxWidth = textWidth.coerceAtLeast(1)),
+            )
+
+    // The note's own text laid out, for its words, kept while the text stays the same
+    val noteWords = remember(editorStyle) { arrayOfNulls<TextLayoutResult>(1) }
+    fun layoutOfNote(text: String): TextLayoutResult =
+        noteWords[0]?.takeIf { it.layoutInput.text.text == text }
+            ?: textMeasurer.measure(AnnotatedString(text), style = editorStyle).also { noteWords[0] = it }
+
     textLayoutResultState.value?.let { textLayoutResult ->
         val cursorPosition = textFieldValue.selection.start
-        setCurrentLine(textLayoutResult.getLineForOffset(cursorPosition))
+        setCurrentLine(textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult)))
     }
 
     // Auto-scroll handling
@@ -254,7 +320,7 @@ fun TextFieldWithLineCount(
         textLayoutResultState.value?.let { textLayoutResult ->
             if (startsScrolled && startedWith == (textFieldValue.text to textFieldValue.selection)) return@let
             val cursorPosition = textFieldValue.selection.start
-            val cursorLine = textLayoutResult.getLineForOffset(cursorPosition)
+            val cursorLine = textLayoutResult.getLineForOffset(toShown(cursorPosition, textLayoutResult))
 
             // Get the pixel position of the current line
             val lineTop = textLayoutResult.getLineTop(cursorLine)
@@ -294,9 +360,8 @@ fun TextFieldWithLineCount(
 
     // The choices as a menu, at the word being typed, while its line is in sight: scrolled away, the
     // menu goes with it until it comes back, and its keys go to the note meanwhile
-    val menuWord = suggestions?.takeIf { !it.asChips }?.let { shown ->
-        textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
-            ?.getCursorRect(shown.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length))
+    val menuWord = suggestions?.takeIf { !it.asChips }?.let { choices ->
+        currentLayout()?.let { layout -> layout.getCursorRect(toShown(choices.suggestions.trigger.from.coerceIn(0, textFieldValue.text.length), layout)) }
             ?.takeIf { it.bottom > scrollState.value && it.top < scrollState.value + scrollState.viewportSize }
     }
     val menu = suggestions?.takeIf { menuWord != null }
@@ -326,15 +391,15 @@ fun TextFieldWithLineCount(
             .filesDropTarget(
                 canDrop = acceptsFiles,
                 onMove = { pointer ->
-                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                    val layout = currentLayout()
                     val y = fileDrop.inField(pointer)?.y
-                    fileDrop.at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y)
+                    fileDrop.at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y, shown)
                 },
                 onExit = { fileDrop.at = null },
                 onDrop = { files, pointer ->
-                    val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
+                    val layout = currentLayout()
                     val y = fileDrop.inField(pointer)?.y
-                    val at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y)
+                    val at = if (layout == null || y == null) null else editorDropLineAt(layout, textFieldValue.text, y, shown)
                     onDropFiles(files, textFieldValue.text, at?.offset ?: textFieldValue.selection.max)
                 },
             )
@@ -373,6 +438,10 @@ fun TextFieldWithLineCount(
                         if (takesTheFocus) fieldFocusRequester.requestFocus()
                     }
                     val linePadding = if (showLineNumbers) lineNumberMetrics.width + MaxPadding else MediumPadding
+                    // The keys the editor takes while tables are padded, and what it changed that the
+                    // field does not hold yet
+                    val tableKeys = remember { EditorTableKeys() }
+                    SideEffect { tableKeys.composed() }
                     NoSuggestions {
                     BasicTextField(
                         modifier = Modifier
@@ -381,11 +450,11 @@ fun TextFieldWithLineCount(
                             .onFocusChanged { isFieldFocused = it.isFocused }
                             .drawBehind {
                                 // A fenced block's band, the whole width of the text and not only behind its letters
-                                val layout = textLayoutResultState.value
-                                if (layout != null && layout.layoutInput.text.text == textFieldValue.text) {
+                                val layout = currentLayout()
+                                if (layout != null) {
                                     for (band in textFieldValue.annotatedString.getStringAnnotations(EditorBandTag, 0, textFieldValue.text.length)) {
-                                        val top = layout.getLineTop(layout.getLineForOffset(band.start))
-                                        val bottom = layout.getLineBottom(layout.getLineForOffset(band.end))
+                                        val top = layout.getLineTop(layout.getLineForOffset(toShown(band.start, layout)))
+                                        val bottom = layout.getLineBottom(layout.getLineForOffset(toShown(band.end, layout)))
                                         drawRoundRect(
                                             color = bandColor,
                                             topLeft = Offset(linePadding.toPx(), top),
@@ -421,20 +490,39 @@ fun TextFieldWithLineCount(
                                 drawContent()
                                 fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }
+                            // The words and the lines, while tables are padded: the field's own
+                            // way gets them wrong on the text shown
+                            .onPreviewKeyEvent { event ->
+                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, onValueChange)
+                            }
+                            // A screen reader reads the text shown: the caret and the selection it is
+                            // told are the places in it, and a text it writes back goes into the note
+                            // without the pads. The field tells the note's places, which in the text
+                            // shown are other characters
+                            .then(
+                                if (shown == null) Modifier else Modifier.semantics {
+                                    textSelectionRange = TextRange(shown.toShown(textFieldValue.selection.start), shown.toShown(textFieldValue.selection.end))
+                                    setText { text ->
+                                        onValueChange(editorValueAfterShownEdit(textFieldValue, shown, text.text))
+                                        true
+                                    }
+                                }
+                            )
                             .fillMaxSize()
-                            .padding(start = linePadding),
+                            .padding(start = linePadding)
+                            .onSizeChanged { textWidth = it.width },
                         value = textFieldValue,
                         onValueChange = onValueChange,
                         textStyle = editorStyle,
                         onTextLayout = { result ->
-                            onTextLayout(result)
+                            onTextLayout(EditorLayout(result, shown?.takeIf { it.text == result.layoutInput.text.text }))
                             if (result.lineCount > 0) {
                                 setLineCount(result.lineCount)
                                 setNoteLineStarts(noteLineStartsOf(result))
                                 setLineHeight(result.multiParagraph.height / result.lineCount)
                                 textLayoutResultState.value = result
                                 val cursorPosition = textFieldValue.selection.start
-                                setCurrentLine(result.getLineForOffset(cursorPosition))
+                                setCurrentLine(result.getLineForOffset(toShown(cursorPosition, result)))
                                 val isNearBottom = currentLine >= result.lineCount - 3
                                 if (isNearBottom) {
                                     scope.launch {
@@ -449,7 +537,7 @@ fun TextFieldWithLineCount(
                                 // Handle done action
                             }
                         ),
-                        visualTransformation = VisualTransformation.None,
+                        visualTransformation = tablesShown,
                         keyboardOptions = KeyboardOptions(
                             // The note is markup: no capital forced after a line break, nothing corrected
                             capitalization = KeyboardCapitalization.None,
@@ -473,8 +561,8 @@ fun TextFieldWithLineCount(
                     // The link field opens under the start of the selection, and the note takes the
                     // focus back once it closes, the cursor where the field left it
                     if (linkField != null) {
-                        val layout = textLayoutResultState.value?.takeIf { it.layoutInput.text.text == textFieldValue.text }
-                        val at = layout?.getCursorRect(linkField.edit.start.coerceIn(0, textFieldValue.text.length))
+                        val layout = currentLayout()
+                        val at = layout?.getCursorRect(toShown(linkField.edit.start.coerceIn(0, textFieldValue.text.length), layout))
                         Box(
                             Modifier
                                 .offset { IntOffset((linePadding.toPx() + (at?.left ?: 0f)).roundToInt(), (at?.top ?: 0f).roundToInt()) }
@@ -576,7 +664,7 @@ private fun LineNumbers(starts: List<Int>, current: Int, height: Dp, spacing: Dp
 }
 
 // The screen line each line of the note starts on, in order: the first, and each one after a line
-// end. The text laid out is the note's own, the editor showing it as it is
+// end. The text laid out is the note's, its tables' pads in: a pad is never a line end
 internal fun noteLineStartsOf(layout: TextLayoutResult): List<Int> {
     val text = layout.layoutInput.text.text
     val starts = ArrayList<Int>()
@@ -611,14 +699,16 @@ class EditorFileDrop {
 data class EditorDropLine(val offset: Int, val y: Float)
 
 // The boundary of whole lines nearest y: above the line under the pointer in its upper half, under
-// it in its lower half. A line the editor wraps is one line here, so files never split it
-internal fun editorDropLineAt(layout: TextLayoutResult, text: String, y: Float): EditorDropLine {
+// it in its lower half. A line the editor wraps is one line here, so files never split it. The
+// layout is that of the text shown, its tables lined up by shown, and the offset the note's
+internal fun editorDropLineAt(layout: TextLayoutResult, text: String, y: Float, shown: NoteeShownText? = null): EditorDropLine {
     if (text.isEmpty()) return EditorDropLine(0, 0f)
-    val offset = layout.getLineStart(layout.getLineForVerticalPosition(y))
+    val editor = EditorLayout(layout, shown)
+    val offset = editor.lineStart(layout.getLineForVerticalPosition(y))
     val start = if (offset == 0) 0 else text.lastIndexOf('\n', offset - 1) + 1
     val end = text.indexOf('\n', offset).let { if (it < 0) text.length else it }
-    val top = layout.getLineTop(layout.getLineForOffset(start))
-    val bottom = layout.getLineBottom(layout.getLineForOffset(end))
+    val top = layout.getLineTop(editor.lineForOffset(start))
+    val bottom = layout.getLineBottom(editor.lineForOffset(end))
     return if (y < (top + bottom) / 2) EditorDropLine(start, top)
     else EditorDropLine(if (end < text.length) end + 1 else text.length, bottom)
 }

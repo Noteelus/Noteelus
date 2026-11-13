@@ -495,6 +495,8 @@
     <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
     <string name="settings_scroll_sync">Synchronised scrolling</string>
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
+    <string name="settings_align_tables">Line up the columns of tables</string>
+    <string name="settings_align_tables_detail">On the screen only, with JetBrains Mono: the note's text does not change</string>
     <string name="settings_export_action">Export…</string>
     <string name="settings_demo_notes">Demo notes</string>
     <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>
