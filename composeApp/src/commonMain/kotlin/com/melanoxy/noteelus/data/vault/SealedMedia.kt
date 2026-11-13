@@ -1,0 +1,59 @@
+package com.melanoxy.noteelus.data.vault
+
+import com.melanoxy.noteelus.data.services.FileOpener
+import com.melanoxy.noteelus.data.services.Video
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.data.services.VideoPoster
+import com.melanoxy.noteelus.ui.screens.composition.FileType
+
+// The files of a note of an encrypted container, as the pane finds them (§3). A picture is given
+// by its sealed path, which only Coil's sealed fetcher opens, in memory. A video and a file for
+// another app are given the same way, and opened into open/ only when they play or open. A sound
+// is opened into open/ as the pane is built, its player taking a path at once. Where opened copies
+// are not allowed (Android, until its player reads a sealed file chunk by chunk) a sound or a video
+// shows as a file not on this device
+class SealedNoteFiles(
+    private val vault: ContainerVault,
+    private val containerUuid: String,
+    private val opensMediaIntoFiles: Boolean,
+) {
+    suspend fun fileOf(storedName: String): PaneFile {
+        val shown = vault.shownPathOf(containerUuid, storedName) ?: return PaneFile.NotSealedYet
+        return when (FileType.fromExtension(storedName.substringAfterLast('.', ""))) {
+            FileType.AUDIO -> if (opensMediaIntoFiles) vault.openedCopyOf(shown)?.let { PaneFile.At(it) } ?: PaneFile.Missing else PaneFile.Missing
+            FileType.VIDEO -> if (opensMediaIntoFiles) PaneFile.At(shown) else PaneFile.Missing
+            else -> PaneFile.At(shown)
+        }
+    }
+}
+
+sealed interface PaneFile {
+    class At(val path: String) : PaneFile
+
+    // Shown as a file not on this device
+    data object Missing : PaneFile
+
+    // The files' job has not sealed it yet: its plain copy serves meanwhile
+    data object NotSealedYet : PaneFile
+}
+
+// « Ouvrir » in the system's app: a sealed file is opened into open/ first, for as long as its note
+// stays open (§1 says what that copy does not protect against)
+class SealedFileOpener(internal val opener: FileOpener, private val vault: () -> ContainerVault?) : FileOpener {
+    override suspend fun open(path: String) {
+        opener.open(vault()?.openedCopyOf(path) ?: throw IllegalStateException("the file does not open"))
+    }
+}
+
+// The desktop's video player, which needs a path: a sealed video is opened into open/ first
+class SealedVideoPlayer(internal val player: VideoPlayer, private val vault: () -> ContainerVault?) : VideoPlayer {
+    override fun playsItself(name: String) = player.playsItself(name)
+
+    override suspend fun posterOf(path: String, maxWidth: Int): VideoPoster? =
+        vault()?.openedCopyOf(path)?.let { player.posterOf(it, maxWidth) } ?: if (vault() == null) player.posterOf(path, maxWidth) else null
+
+    override suspend fun load(path: String): Video {
+        val opened = vault()?.let { it.openedCopyOf(path) ?: throw IllegalStateException("the video does not open") } ?: path
+        return player.load(opened)
+    }
+}

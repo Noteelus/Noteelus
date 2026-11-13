@@ -1,6 +1,10 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedNoteFiles
+import com.melanoxy.noteelus.utils.platformIsDesktop
+import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
 import com.melanoxy.noteelus.notee.withNoteeEdits
@@ -475,7 +479,29 @@ class CompositionViewModel(
 
     // The last answer of each api on this device, by note and name, kept across restarts for saved notes
     private val apiAnswers = MutableStateFlow<Map<String, NoteeApiAnswer>>(emptyMap())
-    private val apiAnswerCache = ApiAnswerCache(fileStorageManager)
+    // The encrypted containers' vault, none in the tests that do not need one
+    private val vault: ContainerVault? = getKoin().getOrNull()
+    private val apiAnswerCache = ApiAnswerCache(fileStorageManager) { noteId -> vault?.containerOfNote(noteId) == null }
+
+    // What the lock of a container takes from the pane: the answers of its notes, kept in memory only
+    private val stopListeningToLocks = vault?.onLock { locked ->
+        apiAnswers.update { answers -> answers.filterKeys { key -> key.substringBefore(':').toLongOrNull() !in locked.noteIds } }
+    }
+
+    // The files of the open note when it is of an encrypted container, read again when a container
+    // opens, locks or is encrypted
+    @Volatile
+    private var sealedFilesFor: Triple<Long?, Set<String>, SealedNoteFiles?>? = null
+
+    private suspend fun sealedFilesOf(noteId: Long?): SealedNoteFiles? {
+        val vault = vault ?: return null
+        val open = vault.state.value.open
+        sealedFilesFor?.takeIf { it.first == noteId && it.second == open }?.let { return it.third }
+        val container = noteId?.let { vault.containerOfNote(it) }
+        val files = container?.let { SealedNoteFiles(vault, it.uuid, opensMediaIntoFiles = platformIsDesktop()) }
+        sealedFilesFor = Triple(noteId, open, files)
+        return files
+    }
 
     // The name and the host of each key of this device, never a secret: a note is read with them, and
     // the secret of a key is read only when an api is asked. Read again when the keys change
@@ -846,6 +872,7 @@ class CompositionViewModel(
     ): List<CompositionItem> = try {
 
         val blocks = parseNote(text)
+        val sealedIn = sealedFilesOf(openNoteId)
         // The build of the open note watches the notes it links to
         val linked = linkedNotesOf(blocks, openNoteId, isWatched = starts != null)
         val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
@@ -968,7 +995,7 @@ class CompositionViewModel(
                 // A paragraph with lines of embeds gives the text around them and the attachments
                 if (block is NoteeBlock.Paragraph) {
                     val parts = try {
-                        attachmentItemsOf(key, raw, fileStorageManager, ::styled)
+                        attachmentItemsOf(key, raw, fileStorageManager, ::styled, sealedIn)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -2296,6 +2323,7 @@ class CompositionViewModel(
 
     override fun onCleared() {
         attachments.stop()
+        stopListeningToLocks?.invoke()
     }
 }
 

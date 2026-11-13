@@ -191,6 +191,8 @@ class CrashNetTest {
             modules(
                 module {
                     single<FileStorageManager> { fileStorageManager }
+                    // The vault of the encrypted containers seals through the database itself
+                    single { database }
                     single { database.folderDao() }
                     single { database.noteDao() }
                     single { database.explorerOrderDao() }
@@ -232,5 +234,20 @@ class CrashNetTest {
         assertContains(fileStorageManager.crashLog.last(), "second")
         applicationScope.cancel()
         database.close()
+    }
+
+    // While an encrypted container is open a message may hold its text: the log keeps the classes,
+    // the causes and the frames, never a message (docs/design/encrypted-containers.md, §3)
+    @Test
+    fun whileAContainerIsOpenTheLogKeepsTheClassesAndTheFramesButNoMessage() {
+        val storage = InMemoryFileStorageManager()
+        val net = CrashNet(storage, keepsNoMessage = { true }) { error("no session here") }
+        net.record(IllegalStateException("le texte secret\nsur deux lignes", RuntimeException("cause secrète")))
+
+        val log = storage.crashLog.single()
+        kotlin.test.assertFalse("secr" in log, log)
+        assertContains(log, "java.lang.IllegalStateException")
+        assertContains(log, "Caused by: java.lang.RuntimeException")
+        assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
     }
 }

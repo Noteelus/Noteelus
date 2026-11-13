@@ -1,5 +1,15 @@
 package com.melanoxy.noteelus
 
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.compose.setSingletonImageLoaderFactory
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalFocusManager
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.addSealedPictures
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.ui.theme.SystemAppearance
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.LocalNoteeAnimatesGifs
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +99,25 @@ fun App(
         val driveSync = currentKoinScope().get<DriveSync>()
         // Absent from a test's graph that does not need it: the app is then never locked
         val appLock = currentKoinScope().getOrNull<AppLock>()
+        val containerVault = currentKoinScope().getOrNull<ContainerVault>()
+        val focusManager = LocalFocusManager.current
+        val platformContext = LocalPlatformContext.current
+        if (containerVault != null) {
+            // A picture of an encrypted container opens in memory, never from a file in clear
+            setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { addSealedPictures(containerVault) }.build() }
+            DisposableEffect(containerVault) {
+                // The lock of a container: the pane and the editor let go of what they were typing,
+                // then, the key gone, the pictures Coil kept decoded go
+                val stopBefore = containerVault.onLock(beforeTheKeyGoes = true) {
+                    withContext(Dispatchers.Main) { focusManager.clearFocus(force = true) }
+                }
+                val stopAfter = containerVault.onLock { SingletonImageLoader.get(platformContext).memoryCache?.clear() }
+                onDispose {
+                    stopBefore()
+                    stopAfter()
+                }
+            }
+        }
 
 
         // The desktop opens in the layout it was left in (main() reads it before the window opens),
@@ -114,6 +143,11 @@ fun App(
 
         snackbarHostState = remember { SnackbarHostState() }
         noteeDialogBoxState = remember { mutableStateOf(null) }
+        // A dialog open when a container locks may be about one of its rows: it goes (§4)
+        if (containerVault != null) DisposableEffect(containerVault) {
+            val stop = containerVault.onLock { withContext(Dispatchers.Main) { noteeDialogBoxState.value = null } }
+            onDispose { stop() }
+        }
 
         // ---- GLOBAL EVENTS ----
 
@@ -139,6 +173,9 @@ fun App(
         // the background. Sync above goes on while locked; what the owner typed is saved at once
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { appLock?.wentAway() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { appLock?.cameBack() }
+        // The encrypted containers count their time away from the same moments
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { containerVault?.wentAway() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { containerVault?.cameBack() }
         val lockState by remember(appLock) { appLock?.state ?: MutableStateFlow(AppLockState()) }.collectAsState()
         // What the owner typed is saved as the lock comes on, and what the lock hides is closed: a
         // dialog or a message of the note must not be waiting behind it when the password is typed

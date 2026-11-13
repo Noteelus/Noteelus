@@ -267,6 +267,13 @@ class NoteRepositoryImp(
         sealed = vault ?: PlainNotesOnly,
     ).also { vault?.session = it }
 
+    // The opened copies of a sealed note's files go when another note opens
+    init {
+        if (vault != null) applicationScope.launch {
+            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { vault.emptyOpenFolders() }
+        }
+    }
+
     // A new theme colours the open note again
     init {
         applicationScope.launch {
