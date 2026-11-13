@@ -152,16 +152,16 @@ class LockedContainer(val uuid: String, val containerId: Long?, val folderIds: S
 // The cipher is given, so that the tests run one with a small count; null where the system has
 // none, which refuses every encryption and unlock
 class ContainerVault(
-    private val cipher: ContainerCipher?,
-    private val database: NoteeDatabase,
+    internal val cipher: ContainerCipher?,
+    internal val database: NoteeDatabase,
     private val scope: CoroutineScope,
-    private val files: SealedFiles? = null,
+    internal val files: SealedFiles? = null,
     private val settings: DeviceSettings = InMemoryDeviceSettings(),
     private val clipboard: SystemClipboard? = null,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : SealedNotes {
 
-    private val dao = database.sealedDao()
+    internal val dao = database.sealedDao()
     private val noteDao = database.noteDao()
 
     // The session the lock saves and leaves the open note through, set by the repository
@@ -187,13 +187,13 @@ class ContainerVault(
     val lockRefused: SharedFlow<ContainerEntity> = lockRefusedFlow.asSharedFlow()
 
     // One lock or unlock at a time
-    private val turns = Mutex()
+    internal val turns = Mutex()
     private val failures = mutableMapOf<String, Int>()
     private val retryAt = mutableMapOf<String, Long>()
     private val leftAtLock = mutableMapOf<String, LeftNote>()
     // When each container was opened: a clipboard filled before cannot hold anything of it
     private val openedAt = mutableMapOf<String, Long>()
-    private val filesJobs = mutableMapOf<String, Job>()
+    internal val filesJobs = mutableMapOf<String, Job>()
     // One files' job at a time: a job cancelled in the middle of a file still finishes that file
     // (a write is not cut), and the job that follows it (« Reprendre », a lock that could not be
     // made) would otherwise seal the same file beside it, both into the same part
@@ -327,7 +327,7 @@ class ContainerVault(
     }
 
     // The open key of a container, during its lock too: what the lock saves is still sealed
-    private suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
+    internal suspend fun keyOf(containerUuid: String): ContainerKey? = mutex.withLock { keys[containerUuid] }
 
     // The encrypted container of a place, null for a plain one
     suspend fun containerOf(place: NotePlace): ContainerEntity? = when (place) {
@@ -354,7 +354,7 @@ class ContainerVault(
 
     // A note's row sealed under the key, its clear columns emptied: the title, the text and the
     // dates go into its head and body
-    private fun sealedRow(key: ContainerKey, note: NoteEntity): NoteEntity {
+    internal fun sealedRow(key: ContainerKey, note: NoteEntity): NoteEntity {
         val head = NoteHead(note.title, note.creationInstant.toEpochMilliseconds(), note.updatedInstant.toEpochMilliseconds())
         return note.copy(
             title = "", content = "", creationInstant = EPOCH, updatedInstant = EPOCH,
@@ -363,7 +363,7 @@ class ContainerVault(
         )
     }
 
-    private fun sealedFolderRow(key: ContainerKey, folder: FolderEntity): FolderEntity {
+    internal fun sealedFolderRow(key: ContainerKey, folder: FolderEntity): FolderEntity {
         val head = FolderHead(folder.name, folder.creationInstant.toEpochMilliseconds(), folder.updatedInstant.toEpochMilliseconds())
         return folder.copy(name = "", creationInstant = EPOCH, updatedInstant = EPOCH, sealedHead = seal(key, PieceKind.FolderHead, folder.uuid, head.bytes()))
     }
@@ -967,7 +967,7 @@ class ContainerVault(
     }
 
     // The stored names its notes' texts hold, those of the Corbeille too; null when one does not open
-    private suspend fun attachmentNamesOfContainer(container: ContainerEntity, key: ContainerKey): Set<String>? {
+    internal suspend fun attachmentNamesOfContainer(container: ContainerEntity, key: ContainerKey): Set<String>? {
         val names = mutableSetOf<String>()
         for (note in dao.notesOfContainer(container.id)) {
             val opened = fullCopy(key, note) ?: return null
@@ -982,7 +982,7 @@ class ContainerVault(
     // and the plain copy is deleted once the sealed one is whole and no plain note names it. Done
     // again at each unlock until nothing is left, so that a crash or « Arrêter » loses nothing:
     // meanwhile the plain copy serves
-    private fun startFilesJob(container: ContainerEntity) {
+    internal fun startFilesJob(container: ContainerEntity) {
         val files = files ?: return
         val cipher = cipher ?: return
         filesJobs[container.uuid]?.cancel()
@@ -1167,6 +1167,8 @@ class ContainerVault(
         containers.forEach { container -> runCatching { deletePlainLeftovers(container) } }
         encrypted.forEach { uuid -> runCatching { files.deletePlainPartsOf(uuid) } }
         files.sealedContainers().filter { it !in encrypted }.forEach { runCatching { files.deleteFolder(files.sealedFolder(it)) } }
+        // What a crossing of the border (lot K4) killed in the middle left in clear
+        runCatching { deletePlainTwinsOfSealedFiles() }
     }
 
     // ---- THE DATABASE'S LEFTOVERS ----
@@ -1174,7 +1176,7 @@ class ContainerVault(
     // The pages the transaction freed are zeroed as it runs (secure_delete). The journal still holds
     // the old pages until a checkpoint, and VACUUM rewrites the file without the free ones, then
     // writes into the journal again. A checkpoint that a reader keeps busy is tried again
-    private suspend fun cleanTheDatabase(vacuum: Boolean) {
+    internal suspend fun cleanTheDatabase(vacuum: Boolean) {
         checkpoint()
         if (vacuum) database.useWriterConnection { it.usePrepared("VACUUM") { statement -> statement.step() } }
         checkpoint()
@@ -1191,7 +1193,7 @@ class ContainerVault(
     }
 
     // On the very connection the sealing transaction runs on
-    private suspend fun PooledConnection.requireSecureDelete() {
+    internal suspend fun PooledConnection.requireSecureDelete() {
         val on = usePrepared("PRAGMA secure_delete") { statement -> statement.step() && statement.getLong(0) == 1L }
         check(on) { "secure_delete is off" }
     }
@@ -1200,16 +1202,16 @@ class ContainerVault(
 
     private class CachedHead(val bytes: ByteArray, val title: String?, val created: Long, val edited: Long)
 
-    private fun seal(key: ContainerKey, kind: PieceKind, uuid: String, plain: ByteArray): ByteArray =
+    internal fun seal(key: ContainerKey, kind: PieceKind, uuid: String, plain: ByteArray): ByteArray =
         checkNotNull(cipher) { "no cipher on this system" }.seal(key, kind, uuid, plain)
 
-    private fun open(key: ContainerKey, kind: PieceKind, uuid: String, sealed: ByteArray): ByteArray? =
+    internal fun open(key: ContainerKey, kind: PieceKind, uuid: String, sealed: ByteArray): ByteArray? =
         (checkNotNull(cipher) { "no cipher on this system" }.open(key, kind, uuid, sealed) as? PieceOpening.Opened)?.bytes
 
-    private fun openNoteHead(key: ContainerKey, note: NoteEntity): NoteHead? =
+    internal fun openNoteHead(key: ContainerKey, note: NoteEntity): NoteHead? =
         note.sealedHead?.let { open(key, PieceKind.NoteHead, note.uuid, it) }?.let(::noteHeadOf)
 
-    private fun openFolderHead(key: ContainerKey, folder: FolderEntity): FolderHead? =
+    internal fun openFolderHead(key: ContainerKey, folder: FolderEntity): FolderHead? =
         folder.sealedHead?.let { open(key, PieceKind.FolderHead, folder.uuid, it) }?.let(::folderHeadOf)
 
     // Inside the mutex. A head opened once is kept while its bytes stay the same: the tree is read
@@ -1244,7 +1246,7 @@ class ContainerVault(
     }
 
     // A sealed note opened whole, null when its head or its text does not open
-    private fun fullCopy(key: ContainerKey, note: NoteEntity): NoteEntity? {
+    internal fun fullCopy(key: ContainerKey, note: NoteEntity): NoteEntity? {
         val head = openNoteHead(key, note) ?: return null
         val text = note.sealedBody?.let { open(key, PieceKind.NoteBody, note.uuid, it) }?.let(::textOf) ?: return null
         return note.copy(
@@ -1271,7 +1273,7 @@ class ContainerVault(
         )
     }
 
-    private fun placeOf(note: NoteEntity): NotePlace =
+    internal fun placeOf(note: NoteEntity): NotePlace =
         note.folderId?.let { NotePlace.Folder(it) } ?: NotePlace.Container(checkNotNull(note.containerId))
 
     // The whole of a container's rows, opened: for the tests' marker search and the self-test only

@@ -11,6 +11,8 @@ import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.getPlatform
 import com.melanoxy.noteelus.ui.components.fileTree.node.BranchNode
@@ -145,9 +147,37 @@ suspend fun moveExplorerRows(repository: NoteRepository, rows: List<ExplorerElem
         when (outcome) {
             PasteOutcome.Pasted -> moved = true
             PasteOutcome.AlreadyThere -> Unit
-            PasteOutcome.SourceGone, PasteOutcome.TargetGone, PasteOutcome.Encrypted -> return outcome
+            PasteOutcome.SourceGone, PasteOutcome.TargetGone, PasteOutcome.Encrypted, PasteOutcome.Locked, PasteOutcome.ConflictsFirst,
+                PasteOutcome.Damaged -> return outcome
         }
         if (beside != null) beside = ExplorerNeighbour(row.id, isAfter = true)
     }
     return if (moved) PasteOutcome.Pasted else PasteOutcome.AlreadyThere
+}
+
+// The rows as the data knows them, for the border of the encrypted containers (lot K4)
+fun ExplorerElement.pastedRow(): PastedRow = when (this) {
+    is ContainerElement -> PastedRow.Container(id)
+    is FolderElement -> PastedRow.Folder(id)
+    is NoteElement -> PastedRow.Note(id)
+}
+
+// Coller of the rows remembered, onto the highlighted row: a note into its place, a folder at its level
+fun explorerRowsPaste(rows: List<ExplorerElement>, target: ExplorerElement?, isCut: Boolean): RowsPaste =
+    RowsPaste(rows.map { it.pastedRow() }, isCut, target?.notePlace, target?.folderLevel)
+
+// A drag or Déplacer, as moveExplorerRows places them; null when the drop takes none of them
+fun explorerRowsPaste(rows: List<ExplorerElement>, drop: ExplorerDrop): RowsPaste? {
+    val besideDrop = drop as? ExplorerDrop.Beside
+    val into = (drop as? ExplorerDrop.Into)?.target
+    if (besideDrop == null && !canTakeAll(into, rows)) return null
+    if (besideDrop != null && !canGoBesideAll(rows)) return null
+    val neighbour = besideDrop?.neighbour
+    return RowsPaste(
+        rows = rows.map { it.pastedRow() },
+        isCut = true,
+        notePlace = (neighbour ?: into)?.notePlace,
+        folderLevel = neighbour?.container?.id ?: into?.folderLevel,
+        beside = besideDrop?.let { ExplorerNeighbour(it.neighbour.id, it.isAfter) },
+    )
 }

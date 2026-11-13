@@ -6,8 +6,15 @@ enum class PasteOutcome {
     AlreadyThere, // a cut item pasted where it already is: nothing changed
     SourceGone, // the item remembered was deleted since, or is in the Corbeille
     TargetGone, // the folder to paste into was deleted since
-    // Across the border of an encrypted container, or a copy of one: nothing changed. Lot K4 crosses it
+    // A copy of an encrypted container itself, which is not made (§5): nothing changed
     Encrypted,
+    // Across the border (lot K4): a container it needs was locked meanwhile, nothing changed
+    Locked,
+    // Across the border: a note going into an encrypted container has a Drive conflict to settle
+    // first (its rows hold both texts in clear), nothing changed
+    ConflictsFirst,
+    // Across the border: a note or a file of it does not open (damaged), nothing changed
+    Damaged,
 }
 
 // Where a row dragged between two rows of the explorer lands: just before or just after this row

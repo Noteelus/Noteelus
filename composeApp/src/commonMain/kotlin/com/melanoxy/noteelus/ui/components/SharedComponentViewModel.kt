@@ -60,6 +60,11 @@ import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.canTakeAll
 import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsCountOf
 import com.melanoxy.noteelus.ui.components.fileTree.moveExplorerRows
+import com.melanoxy.noteelus.ui.components.fileTree.explorerRowsPaste
+import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
+import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.ui.components.fileTree.selectedRowsOf
 import noteelus.composeapp.generated.resources.dialog_box_title_delete_rows
 import noteelus.composeapp.generated.resources.dialog_box_text_delete_rows_notes
@@ -190,6 +195,9 @@ import noteelus.composeapp.generated.resources.snackbar_paste_already_there
 import noteelus.composeapp.generated.resources.snackbar_paste_nothing_copied
 import noteelus.composeapp.generated.resources.snackbar_paste_source_gone
 import noteelus.composeapp.generated.resources.snackbar_paste_encrypted
+import noteelus.composeapp.generated.resources.snackbar_paste_conflicts_first
+import noteelus.composeapp.generated.resources.snackbar_paste_damaged
+import noteelus.composeapp.generated.resources.export_not_encrypted
 import noteelus.composeapp.generated.resources.snackbar_share_failed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -1015,6 +1023,13 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         }
         viewModelScope.launch {
             val copySuffix = getString(Res.string.explorer_copy_suffix)
+            // Across the border of an encrypted container (lot K4): the question or the password
+            // first, then every row in one transaction
+            val paste = explorerRowsPaste(clipboard.elements, target, clipboard.isCut)
+            val crossing = noteRepository.crossingOf(paste)
+            if (crossing != BorderCrossing.None) {
+                return@launch crossBorder(paste, crossing, copySuffix) { outcome -> afterPaste(clipboard, outcome) }
+            }
             val outcomes = clipboard.elements.map { copied ->
                 when (copied) {
                     is ContainerElement -> noteRepository.pasteContainer(copied.id, clipboard.isCut, copySuffix)
@@ -1027,17 +1042,62 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 PasteOutcome.SourceGone in outcomes -> PasteOutcome.SourceGone
                 PasteOutcome.Encrypted in outcomes -> PasteOutcome.Encrypted
                 outcomes.all { it == PasteOutcome.AlreadyThere } -> PasteOutcome.AlreadyThere
-                else -> PasteOutcome.Pasted
+                else -> outcomes.firstOrNull { it != PasteOutcome.Pasted && it != PasteOutcome.AlreadyThere } ?: PasteOutcome.Pasted
             }
-            val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome != PasteOutcome.TargetGone && outcome != PasteOutcome.Encrypted)
-            // Unless Copier or Couper changed it in the meantime
-            if (isUsedUp) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
-            when (outcome) {
-                PasteOutcome.Pasted -> Unit
-                PasteOutcome.AlreadyThere -> showSnackbar(Res.string.snackbar_paste_already_there)
-                PasteOutcome.SourceGone -> showSnackbar(Res.string.snackbar_paste_source_gone)
-                PasteOutcome.TargetGone -> showSnackbar(Res.string.snackbar_no_folder_selected)
-                PasteOutcome.Encrypted -> showSnackbar(Res.string.snackbar_paste_encrypted)
+            afterPaste(clipboard, outcome)
+        }
+    }
+
+    private fun afterPaste(clipboard: ExplorerClipboard, outcome: PasteOutcome) {
+        val isUsedUp = outcome == PasteOutcome.SourceGone || (clipboard.isCut && outcome in listOf(PasteOutcome.Pasted, PasteOutcome.AlreadyThere))
+        // Unless Copier or Couper changed it in the meantime
+        if (isUsedUp) explorerClipboardMutableStateFlow.compareAndSet(clipboard, null)
+        when (outcome) {
+            PasteOutcome.Pasted -> Unit
+            PasteOutcome.AlreadyThere -> showSnackbar(Res.string.snackbar_paste_already_there)
+            else -> sayWhyNothingMoved(outcome)
+        }
+    }
+
+    // A paste or a move that moved nothing, said in a sentence
+    private fun sayWhyNothingMoved(outcome: PasteOutcome) {
+        when (outcome) {
+            PasteOutcome.Pasted, PasteOutcome.AlreadyThere, PasteOutcome.Locked -> Unit
+            PasteOutcome.SourceGone -> showSnackbar(Res.string.snackbar_paste_source_gone)
+            PasteOutcome.TargetGone -> showSnackbar(Res.string.snackbar_no_folder_selected)
+            PasteOutcome.Encrypted -> showSnackbar(Res.string.snackbar_paste_encrypted)
+            PasteOutcome.ConflictsFirst -> showSnackbar(Res.string.snackbar_paste_conflicts_first)
+            PasteOutcome.Damaged -> showSnackbar(Res.string.snackbar_paste_damaged)
+        }
+    }
+
+    // Rows that cross the border of an encrypted container (docs/design/encrypted-containers.md, §5):
+    // a locked container asks for its password first and the paste goes on once it is open
+    // (Annuler moves nothing); notes leaving the encryption ask « Sortir de « Coffre » ? » or « Copier
+    // hors de « Coffre » ? »; then all the rows go in one transaction. done gets the outcome
+    private suspend fun crossBorder(paste: RowsPaste, crossing: BorderCrossing, copySuffix: String, done: suspend (PasteOutcome) -> Unit) {
+        val go: suspend () -> Unit = { done(noteRepository.pasteAcross(paste, copySuffix)) }
+        when (crossing) {
+            BorderCrossing.None -> go()
+            is BorderCrossing.Locked -> {
+                val dialogs = containerDialogs ?: return done(PasteOutcome.Locked)
+                dialogs.unlock(crossing.container) {
+                    viewModelScope.launch {
+                        // Asked again: what is locked, what leaves, may have changed meanwhile
+                        val again = noteRepository.crossingOf(paste)
+                        if (again is BorderCrossing.Locked && again.container.id == crossing.container.id) done(PasteOutcome.Locked)
+                        else crossBorder(paste, again, copySuffix, done)
+                    }
+                }
+            }
+            is BorderCrossing.Crosses -> {
+                val from = crossing.from
+                if (crossing.leaving == 0 || from == null) return go()
+                val confirmed: suspend () -> Unit = { viewModelScope.launch { go() } }
+                noteeManager.triggerNoteeDialogBox(
+                    noteeDialogBoxStateItem = if (paste.isCut) moveOutQuestion(from.name, crossing.leaving, crossing.notes, confirmed)
+                        else copyOutQuestion(from.name, confirmed)
+                )
             }
         }
     }
@@ -1047,9 +1107,17 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     // showed, in their order. The first is then highlighted where it landed, once the tree shows it
     private fun dropExplorerRows(rows: List<ExplorerElement>, drop: ExplorerDrop) {
         viewModelScope.launch {
-            val outcome = moveExplorerRows(noteRepository, rows, drop, getString(Res.string.explorer_copy_suffix))
-            afterExplorerMove(rows, drop, outcome)
+            moveRows(rows, drop) { outcome -> afterExplorerMove(rows, drop, outcome) }
         }
+    }
+
+    // As before K4 when no row crosses the border; else through it, its questions first
+    private suspend fun moveRows(rows: List<ExplorerElement>, drop: ExplorerDrop, done: suspend (PasteOutcome) -> Unit) {
+        val copySuffix = getString(Res.string.explorer_copy_suffix)
+        val paste = explorerRowsPaste(rows, drop)
+        val crossing = paste?.let { noteRepository.crossingOf(it) } ?: BorderCrossing.None
+        if (paste == null || crossing == BorderCrossing.None) return done(moveExplorerRows(noteRepository, rows, drop, copySuffix))
+        crossBorder(paste, crossing, copySuffix, done)
     }
 
     // Déplacer of a phone's selection bar: every row selected, into the row chosen, or none of them.
@@ -1059,10 +1127,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val rows = explorerTargets()
             if (!canTakeAll(target, rows)) return@launch showSnackbar(Res.string.snackbar_explorer_move_refused)
             val drop = ExplorerDrop.Into(target)
-            val outcome = moveExplorerRows(noteRepository, rows, drop, getString(Res.string.explorer_copy_suffix))
             explorerPickingMutableStateFlow.value = false
             explorerSelectionMutableStateFlow.value = emptySet()
-            afterExplorerMove(rows, drop, outcome)
+            moveRows(rows, drop) { outcome -> afterExplorerMove(rows, drop, outcome) }
         }
     }
 
@@ -1070,9 +1137,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         when (outcome) {
             PasteOutcome.Pasted -> Unit
             PasteOutcome.AlreadyThere -> return
-            PasteOutcome.SourceGone -> return showSnackbar(Res.string.snackbar_paste_source_gone)
-            PasteOutcome.TargetGone -> return showSnackbar(Res.string.snackbar_no_folder_selected)
-            PasteOutcome.Encrypted -> return showSnackbar(Res.string.snackbar_paste_encrypted)
+            else -> return sayWhyNothingMoved(outcome)
         }
         // A cut row moved by hand is no longer waiting for Coller
         explorerClipboardMutableStateFlow.value?.let { clipboard ->
