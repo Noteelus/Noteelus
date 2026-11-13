@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.ui.components.items.noteeDialogBox
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +32,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +50,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.LocalAppConfiguration
+import com.melanoxy.noteelus.ui.components.fileDrop.filesDropTarget
+import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.BigIconSize
 import com.melanoxy.noteelus.ui.theme.BigPadding
@@ -76,6 +88,13 @@ fun NoteeDialogBox(
     isConfirmDestructive: Boolean = false,
     // Its own text in place of confirmTextResourceId's, as « Vérification… » while a password is checked
     confirmText: String? = null,
+    // Files dragged from the Finder or the Explorer and dropped anywhere on the window while the
+    // dialog is open. null: the dialog takes none. While they are over it the dialog's outline
+    // shows the accent and dropTextResourceId stands in place of its text
+    onFilesDropped: ((List<PlatformFile>) -> Unit)? = null,
+    dropTextResourceId: StringResource? = null,
+    // Called once the files are handed over: the owner of the dialog closes it, as after a button
+    onFilesTaken: () -> Unit = {},
 ) {
 
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
@@ -98,10 +117,23 @@ fun NoteeDialogBox(
     var additionalContentHeight by remember { mutableStateOf(0.dp) }
     val isShortOfRoom = maxHeight < BigPadding * 2 + buttonsHeight + additionalContentHeight
 
+    // Only a dialog that takes files has anything to show of them: the others are as they were
+    var areFilesOver by remember { mutableStateOf(false) }
+    val outline = if (onFilesDropped == null) Color.Transparent
+        else animateColorAsState(if (areFilesOver) Notee.colors.accent else Color.Transparent, tween(durationMillis = 150)).value
+
     Dialog(
         onDismissRequest = { onDismissRequest() },
+        // A dialog that takes files is as wide as the window, to take them wherever they land
+        properties = if (onFilesDropped == null) DialogProperties() else DialogProperties(usePlatformDefaultWidth = false),
     ) {
 
+        FilesDropZone(
+            onFilesDropped = onFilesDropped,
+            onFilesOver = { areFilesOver = it },
+            onFilesTaken = onFilesTaken,
+            onDismissRequest = onDismissRequest,
+        ) {
         Card(
             modifier = Modifier
                 .wrapContentHeight()
@@ -113,7 +145,8 @@ fun NoteeDialogBox(
             ),
             colors = CardDefaults.cardColors(
                 containerColor = Notee.colors.dialogBg
-            )
+            ),
+            border = if (onFilesDropped == null) null else BorderStroke(DropOutlineWidth, outline),
         ) {
             Column(
                 modifier = Modifier
@@ -161,12 +194,15 @@ fun NoteeDialogBox(
                         )
                     }
 
-                    // Dialog Text
+                    // Dialog Text, or while files are over a dialog that takes them, the line that says so
                     dialogTextResourceId?.let { textResource ->
-                        Text(
+                        if (onFilesDropped == null) Text(
                             text = stringResource(textResource, dialogTextArgument ?: ""),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = MediumPadding)
+                        ) else DialogText(
+                            text = stringResource(textResource, dialogTextArgument ?: ""),
+                            dropText = if (areFilesOver && dropTextResourceId != null) stringResource(dropTextResourceId) else null,
                         )
                     }
 
@@ -244,5 +280,73 @@ fun NoteeDialogBox(
                 }
             }
         }
+        }
+    }
+}
+
+// The outline of a dialog that takes files, which only shows while they are over it
+private val DropOutlineWidth = 2.dp
+
+// The dialog's text. Over a dialog that takes files, the line that says so stands in its place, in
+// the accent and in as much room, so that the dialog does not change size under the files
+@Composable
+private fun DialogText(text: String, dropText: String?) {
+    val density = LocalDensity.current
+    var height by remember { mutableStateOf(0.dp) }
+    Box(
+        modifier = Modifier.padding(bottom = MediumPadding).heightIn(min = height),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (dropText == null) {
+            Text(
+                text = text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.onSizeChanged { height = with(density) { it.height.toDp() } },
+            )
+        } else {
+            Text(
+                text = dropText,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Medium,
+                color = Notee.colors.accent,
+            )
+        }
+    }
+}
+
+// What takes the files dropped on a dialog: the whole window, since the dialog covers the note it
+// was opened for. Without onFilesDropped, the content as it is
+@Composable
+private fun FilesDropZone(
+    onFilesDropped: ((List<PlatformFile>) -> Unit)?,
+    onFilesOver: (Boolean) -> Unit,
+    onFilesTaken: () -> Unit,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (onFilesDropped == null) {
+        content()
+        return
+    }
+    var card by remember { mutableStateOf(Rect.Zero) }
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .filesDropTarget(
+                canDrop = { true },
+                onMove = { onFilesOver(true) },
+                onExit = { onFilesOver(false) },
+                onDrop = { files, _ ->
+                    onFilesOver(false)
+                    onFilesDropped(files)
+                    onFilesTaken()
+                },
+            )
+            // The dialog's content is the whole window now, so that the system finds nothing outside
+            // it to dismiss on: a tap beside the card, on the dimmed window, does
+            .pointerInput(Unit) { detectTapGestures { at -> if (!card.contains(at)) dismiss() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.onGloballyPositioned { card = it.boundsInParent() }) { content() }
     }
 }
