@@ -56,6 +56,9 @@ import noteelus.composeapp.generated.resources.unlock_title
 import noteelus.composeapp.generated.resources.unlock_use_recovery
 import noteelus.composeapp.generated.resources.container_lock_refused
 import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.data.vault.VaultAnswer
+import kotlin.test.assertIs
+import noteelus.composeapp.generated.resources.container_try_again_in
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -314,6 +317,42 @@ class EncryptedContainerDialogsTest {
             app.waitUntil("the dialog is gone", WAIT) { !screen.shows(getString(Res.string.unlock_title, "Coffre")) }
             app.noteRepository.noteEditorSession.openNote(noteId)
             app.waitForEditorText("le texte $marker")
+        }
+    }
+
+    // A dialog opened while wrong passwords typed in an earlier one still make the container wait
+    // says the wait at once, and Déverrouiller waits with it: closing the dialog and opening it
+    // again tries no faster
+    @Test
+    fun aDialogOpenedDuringAWaitSaysItAndWaitsToo() = runBlocking<Unit> {
+        val (container, _) = containerWithANote()
+        scene().use { screen ->
+            screen.encryptThroughTheDialog(encrypted(container))
+            val sealed = current(container)
+            ask(sealed, EncryptionAction.Lock)
+            app.waitUntil("locked", WAIT) { !vault.isOpen(sealed.uuid) }
+            // Three wrong passwords: 1, 2 then 4 s
+            var answer: VaultAnswer = VaultAnswer.Done
+            repeat(3) {
+                app.waitUntil("the wait before is over", WAIT) { vault.waitsUntil(sealed.uuid) == null }
+                answer = vault.unlock(sealed.id, "mauvais-mot".toCharArray())
+            }
+            assertIs<VaultAnswer.Wrong>(answer)
+
+            ask(sealed, EncryptionAction.Unlock)
+            app.waitUntil("Déverrouiller", WAIT) { screen.shows(getString(Res.string.unlock_title, "Coffre")) }
+            val said = listOf("4", "3").map { getString(Res.string.container_try_again_in, it) }
+            assertTrue(said.any { screen.shows(it) }, "the wait is not said: ${screen.texts.map { it.first }}")
+            val unlock = getString(Res.string.unlock_button)
+            screen.typeInField(0, password)
+            app.settle()
+            assertFalse(screen.isEnabled(unlock), "Déverrouiller does not wait")
+            screen.pressKey(Key.Enter)
+            app.settle()
+            assertFalse(vault.isOpen(sealed.uuid), "Enter opened it during the wait")
+            app.waitUntil("the wait is over", WAIT) { screen.isEnabled(unlock) }
+            screen.pressKey(Key.Enter)
+            app.waitUntil("open", WAIT) { vault.isOpen(sealed.uuid) }
         }
     }
 
