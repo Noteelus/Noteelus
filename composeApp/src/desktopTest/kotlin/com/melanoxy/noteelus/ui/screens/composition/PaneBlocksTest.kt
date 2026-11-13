@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_insert_block
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_move_up
 import noteelus.composeapp.generated.resources.composition_move_block
@@ -27,7 +28,7 @@ class PaneBlocksTest {
 
     private val app = EditorTestApp()
 
-    private val scene = TestScene {
+    private val scene = TestScene(height = 800) {
         NoteeTheme {
             CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState)
         }
@@ -55,6 +56,7 @@ class PaneBlocksTest {
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val insert = runBlocking { getString(Res.string.composition_menu_insert) }
 
     @AfterTest
     fun close() {
@@ -101,7 +103,7 @@ class PaneBlocksTest {
         }
     }
 
-    private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+    private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
 
     private fun TestScene.menuLabels(): List<String> = popupTexts.map { it.first }
 
@@ -212,7 +214,7 @@ class PaneBlocksTest {
         val firstOutOfSight = "Ligne %02d".format(lastInSight + 1)
         pointAt("Ligne 00")
         val grip = scene.allBoundsOf(isDescribed(handle)).single()
-        val edge = androidx.compose.ui.geometry.Offset(grip.center.x, 592f)
+        val edge = androidx.compose.ui.geometry.Offset(grip.center.x, 792f)
         scene.drag(listOf(grip.center, edge, edge, edge), steps = 30)
         app.waitUntil("Ligne 00 lands under $firstOutOfSight, the note is ${app.editorText.take(80)}…") {
             val text = app.editorText
@@ -228,7 +230,7 @@ class PaneBlocksTest {
         scene.rightClickAt(inner.center.x, inner.center.y)
         app.waitUntil("the block's menu shows Monter and Descendre, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
-            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, editInEditor)
+            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, editInEditor, insert)
         }
         scene.clickOn(isText(up))
         app.waitForEditorText(note.replace("Dedans un\n\nDedans deux", "Dedans deux\n\nDedans un"))
@@ -242,7 +244,7 @@ class PaneBlocksTest {
         val older = note.replace("# Courses", "# Coursez")
         val parts = com.melanoxy.noteelus.notee.parseNoteeBlocks(older).filter { it !is com.melanoxy.noteelus.notee.NoteeBlock.Blank }
         var written = true
-        app.ui { written = session.writePaneMove(app.bufferId!!, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
+        app.ui { written = session.writePaneMove(app.bufferId, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
         assertFalse(written)
         app.settle()
         assertEquals(note, app.editorText)

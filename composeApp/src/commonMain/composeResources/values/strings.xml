@@ -249,6 +249,7 @@
     <string name="composition_frame_tile">Picture framed in its tile</string>
     <string name="composition_attachment_caption_title">Edit caption</string>
     <string name="composition_attachment_caption_hint">Caption</string>
+    <string name="composition_menu_insert">Insert</string>
     <string name="composition_insert_block">Insert a block</string>
     <string name="composition_move_block">Move the block</string>
     <string name="composition_move_line">Move the line</string>
@@ -256,6 +257,8 @@
     <string name="composition_insert_text">Text</string>
     <string name="composition_insert_title">Title</string>
     <string name="composition_insert_list">List</string>
+    <string name="composition_insert_bullet_list">Bullet list</string>
+    <string name="composition_insert_numbered_list">Numbered list</string>
     <string name="composition_insert_picture">Picture</string>
     <string name="composition_insert_divider">Divider</string>
     <string name="menu_text_cut">Cut</string>
@@ -319,6 +322,7 @@
     <string name="dialog_box_text_as_it_is" translatable="false">%1$s</string>
     <string name="explorer_menu_color">Colour</string>
     <string name="explorer_menu_new_note">New note</string>
+    <string name="explorer_menu_duplicate">Duplicate</string>
     <string name="container_color_grey">Grey</string>
     <string name="explorer_tool_copy">Copy</string>
     <string name="explorer_tool_cut">Cut</string>
@@ -662,6 +666,8 @@
     <string name="tab_menu_add_favourite">Add to favourites</string>
     <string name="tab_menu_remove_favourite">Remove from favourites</string>
     <string name="tab_menu_reveal">Show in the explorer</string>
+    <string name="tab_menu_duplicate">Duplicate</string>
     <string name="action_bar_drawer">Open the notes list</string>
     <string name="action_bar_switch_view">Switch between the editor and the note</string>
+    <string name="composition_back_to_previous_note">Back</string>
 </resources>

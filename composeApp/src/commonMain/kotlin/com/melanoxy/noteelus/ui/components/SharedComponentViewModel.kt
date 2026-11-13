@@ -690,6 +690,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 noteToRevealMutableStateFlow.value = element.keysFromTheRoot
                 _twoPaneLayoutEventMutableSharedFlow.emit(TwoPaneEvent.ToggleDrawerOpening)
             }
+            is ActionBarAction.DuplicateNote -> duplicateNote(actionBarAction.noteId)
         }
 
     }
@@ -1240,6 +1241,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             val element = explorerElementsOf(noteRepository.getNotesTreeFlow().first()).noteElement(noteId) ?: return@launch
             explorerElementSelectedMutableStateFlow.value = element
             then()
+        }
+    }
+
+    private fun duplicateNote(noteId: Long) {
+        viewModelScope.launch {
+            val copySuffix = getString(Res.string.explorer_copy_suffix)
+            val newNoteId = noteRepository.duplicateNote(noteId, copySuffix) ?: return@launch
+            noteEditorSession.openNote(newNoteId)
+            val tree = noteRepository.getNotesTreeFlow().first { tree ->
+                explorerElementsOf(tree).noteElement(newNoteId) != null
+            }
+            explorerElementSelectedMutableStateFlow.value = explorerElementsOf(tree).noteElement(newNoteId)
         }
     }
 

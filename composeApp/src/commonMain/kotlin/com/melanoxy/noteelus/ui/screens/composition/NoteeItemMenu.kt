@@ -25,6 +25,7 @@ import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Plus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
@@ -45,6 +46,7 @@ import noteelus.composeapp.generated.resources.toolbar_heading_3
 import kotlinx.coroutines.withTimeoutOrNull
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_move_up
 import org.jetbrains.compose.resources.stringResource
@@ -194,6 +196,15 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
         icon = ActionbarIconPack.Pencil,
         onClick = { onEditInEditor(item.key) },
     )
+    val blocks = LocalPaneBlocks.current
+    val insertSubMenu = if (blocks != null && !item.isAnEmptyLine) {
+        NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.composition_menu_insert),
+            icon = ActionbarIconPack.Plus,
+            entries = paneInsertMenuEntries { kind -> blocks.onInsert(item.key, kind) },
+        )
+    } else null
+
     // A graph's « Réglages du graphique », a field's « Réglages du champ », and what the other kinds do
     val own = ownMenuEntries(item) + paneGraphMenuEntries(item) + paneFieldMenuEntries(item)
     // Every block of the pane moves up or down in its list, as its handle drags it
@@ -215,7 +226,8 @@ internal fun paneItemMenuEntries(item: CompositionItem, onEditInEditor: (String)
     }.orEmpty()
     // What destroys, as a divider's or a file's Supprimer, comes last, in a group of its own
     val (destroys, keeps) = own.partition { it is NoteeMenuEntry.Action && it.isDestructive }
-    return groupedMenuEntries(keeps, moves, listOf(editInEditor), destroys)
+    val editorEntries = listOfNotNull(editInEditor, insertSubMenu)
+    return groupedMenuEntries(keeps, moves, editorEntries, destroys)
 }
 
 // Groups of entries, the empty ones left out, a divider between two

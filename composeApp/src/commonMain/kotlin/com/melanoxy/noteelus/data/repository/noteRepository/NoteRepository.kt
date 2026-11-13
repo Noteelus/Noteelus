@@ -60,6 +60,10 @@ interface NoteRepository {
         pasteNote(noteId, NotePlace.Folder(folderId), isCut, copySuffix)
     suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long? = null, beside: ExplorerNeighbour? = null): PasteOutcome
     suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour? = null): PasteOutcome
+    // Duplicates a note into its existing folder or container at the next position, named « <titre> <copySuffix> »
+    // (or « <copySuffix> » if the title is blank). It is not a favourite and has a new UUID.
+    // Returns the new note's id, or null if the source note or its parent is gone.
+    suspend fun duplicateNote(noteId: Long, copySuffix: String): Long?
     // ---- NOTE ----
     val noteEditorSession: NoteEditorSession
     fun provideEditorThemeForNote(): CodeTheme

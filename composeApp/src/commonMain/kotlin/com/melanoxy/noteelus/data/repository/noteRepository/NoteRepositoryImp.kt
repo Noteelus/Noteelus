@@ -174,6 +174,12 @@ class NoteRepositoryImp(
         }
     }
 
+    override suspend fun duplicateNote(noteId: Long, copySuffix: String): Long? {
+        return noteEditorSession.afterSavingTheOpenNote {
+            explorerOrderDao.duplicateNote(noteId, copySuffix, Clock.System.now())
+        }
+    }
+
 
     // ---- NOTE ----
 

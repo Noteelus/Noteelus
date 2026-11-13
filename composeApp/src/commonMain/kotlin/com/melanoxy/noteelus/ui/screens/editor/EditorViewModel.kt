@@ -1378,6 +1378,21 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
+    val canNavigateBack: StateFlow<Boolean> = noteEditorSession.navigationHistory.canNavigateBack
+    val canNavigateForward: StateFlow<Boolean> = noteEditorSession.navigationHistory.canNavigateForward
+
+    fun navigateBack() {
+        viewModelScope.launch {
+            noteEditorSession.navigateBack()
+        }
+    }
+
+    fun navigateForward() {
+        viewModelScope.launch {
+            noteEditorSession.navigateForward()
+        }
+    }
+
     fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
@@ -1388,6 +1403,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.ITALIC -> onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked)
             KeyShortcut.UNDERLINE -> onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked)
             KeyShortcut.LINK -> onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked)
+            KeyShortcut.NAVIGATE_BACK -> navigateBack()
+            KeyShortcut.NAVIGATE_FORWARD -> navigateForward()
         }
     }
 }

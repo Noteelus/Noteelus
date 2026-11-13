@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +45,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.local.domain.model.SortMode
+import com.melanoxy.noteelus.data.local.domain.model.toShortcut
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.ui.screens.settings.SettingsScreen
@@ -198,6 +201,8 @@ fun NoteeMainScreen(
     // The picker of Média and of the pane's pictures, whichever pane is shown
     EditorFilePicker(editorViewModel.editorUiState)
 
+    val canNavigateBack by editorViewModel.canNavigateBack.collectAsStateWithLifecycle()
+
     // On the Mac a click on a note of the explorer takes the user into it, as in an editor of
     // files. The explorer of a phone never does: the keyboard would open over a note only read
     val editorFocusRequester = remember { FocusRequester() }
@@ -220,7 +225,18 @@ fun NoteeMainScreen(
             // The toolbar's file dialog and its picker, which stay on the view the user is in
             editorViewModel.joinFilesBeside(write)
         }, onInsertBlock = { itemKey, kind ->
-            val hasText = kind == PaneInsertKind.Text || kind == PaneInsertKind.Title || kind == PaneInsertKind.List
+            val hasText = when (kind) {
+                PaneInsertKind.Text,
+                PaneInsertKind.Heading1,
+                PaneInsertKind.Heading2,
+                PaneInsertKind.Heading3,
+                PaneInsertKind.BulletList,
+                PaneInsertKind.NumberedList,
+                PaneInsertKind.Checklist,
+                PaneInsertKind.Quote,
+                PaneInsertKind.Code -> true
+                else -> false
+            }
             when {
                 // The toolbar's file dialog and its picker, which stay on the view the user is in
                 kind == PaneInsertKind.Picture -> compositionViewModel.placeAfter(itemKey)?.let { place ->
@@ -266,7 +282,31 @@ fun NoteeMainScreen(
 
     val dragKeys = remember { DragKeys() }
     CompositionLocalProvider(LocalDragKeys provides dragKeys) {
-    Box(modifier = Modifier.fillMaxSize().dragKeysHome(dragKeys)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .dragKeysHome(dragKeys)
+            .onPreviewKeyEvent { event ->
+                when (event.toShortcut()) {
+                    KeyShortcut.NAVIGATE_BACK -> {
+                        editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_BACK)
+                        true
+                    }
+                    KeyShortcut.NAVIGATE_FORWARD -> {
+                        editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_FORWARD)
+                        true
+                    }
+                    else -> false
+                }
+            }
+    ) {
+        // Back navigation handler: active when history stack is non-empty.
+        // Composed before TwoPaneLayout, so CloseDrawerOnBack takes priority when drawer is open.
+        NavigationBackHandler(
+            rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = canNavigateBack,
+            onBackCompleted = { editorViewModel.onKeyShortcutPressed(KeyShortcut.NAVIGATE_BACK) }
+        )
 
         if (!isFullScreen) TwoPaneLayout(modifier = Modifier.fillMaxSize(),
             twoPaneLayoutUiState = sharedComponentViewModel.twoPaneLayoutUiState,

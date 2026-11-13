@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
 import com.melanoxy.noteelus.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
@@ -551,10 +553,19 @@ class CompositionViewModel(
     // the same: the pane composes nothing again for them
     private val itemsKept = PaneItemsKept()
 
+    fun navigateBack() {
+        viewModelScope.launch {
+            noteEditorSession.navigateBack()
+        }
+    }
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         onPaneGone = { attachments.stop() },
         onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
+        canNavigateBackStateFlow = noteEditorSession.navigationHistory.canNavigateBack,
+        onNavigateBack = ::navigateBack,
+        navigateBackShortcut = KeyShortcut.NAVIGATE_BACK.keysName(),
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
@@ -728,7 +739,8 @@ class CompositionViewModel(
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
-            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind == PaneInsertKind.Title)
+            val isHeading = kind == PaneInsertKind.Heading1 || kind == PaneInsertKind.Heading2 || kind == PaneInsertKind.Heading3
+            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = isHeading)
         }
     }
 

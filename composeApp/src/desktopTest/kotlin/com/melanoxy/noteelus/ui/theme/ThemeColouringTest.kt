@@ -49,4 +49,18 @@ class ThemeColouringTest {
         app.appearanceState.publish(darkNoteeColors(DarkBackground.Graphite))
         app.waitUntil("the link takes the dark link colour") { linkColour() == darkNoteeColors(DarkBackground.Graphite).link }
     }
+
+    @Test
+    fun attachmentFallbackLinksTakeTheThemesLinkColour() = runBlocking {
+        val (_, notes) = app.folder("Dossier", "Note" to "![image web](https://example.com/p.jpg)")
+        app.noteRepository.noteEditorSession.openNote(notes.single().id)
+        fun linkColour() = app.compositionViewModel.compositionUiState.compositionItemListStateFlow.value
+            .filterIsInstance<CompositionItem.Text>().firstOrNull()
+            ?.text?.getLinkAnnotations(0, Int.MAX_VALUE)?.firstOrNull()
+            ?.let { (it.item as LinkAnnotation.Url).styles?.style?.color }
+
+        app.waitUntil("the fallback link is laid out in light") { linkColour() == lightNoteeColors().link }
+        app.appearanceState.publish(darkNoteeColors(DarkBackground.Graphite))
+        app.waitUntil("the fallback link takes the dark link colour") { linkColour() == darkNoteeColors(DarkBackground.Graphite).link }
+    }
 }

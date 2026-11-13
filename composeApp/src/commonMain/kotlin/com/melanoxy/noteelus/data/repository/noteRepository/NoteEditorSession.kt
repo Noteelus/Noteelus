@@ -94,6 +94,8 @@ class NoteEditorSession(
     )
     val editorStateFlow: StateFlow<NoteEditorState> = editorStateMutableStateFlow.asStateFlow()
 
+    val navigationHistory: NoteNavigationHistory = NoteNavigationHistory()
+
     // The text of the pane that has the focus, null while the editor or nothing has it. Set and read
     // on the main thread, where the focus and the toolbar's clicks are
     var paneFocus: NoteePaneFocus? = null
@@ -224,13 +226,53 @@ class NoteEditorSession(
     // back where the user left it in this run, or at the end of a note not opened yet: the Mac's
     // explorer takes the user into the note, where the cursor shows
     suspend fun openNote(noteId: Long, withItsCaret: Boolean = false) {
+        openNoteInternal(noteId, withItsCaret, recordHistory = true)
+    }
+
+    private suspend fun openNoteInternal(noteId: Long, withItsCaret: Boolean, recordHistory: Boolean) {
         inOrder {
             if (noteId != editorStateFlow.value.noteId) {
                 noteDao.getNoteById(noteId).first()?.let { note ->
                     val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
+                    if (recordHistory) {
+                        navigationHistory.onNoteOpened(note.id)
+                    }
                     save(swapTo(note.place, note, caret))
                 }
             }
+        }
+    }
+
+    // Goes back to the previous note in the session's navigation history. Unsaved edits in the
+    // current note are saved before switching. The previous cursor position in the target note is restored.
+    suspend fun navigateBack(): Boolean {
+        return inOrder {
+            while (navigationHistory.canNavigateBack.value) {
+                val targetNoteId = navigationHistory.navigateBack() ?: return@inOrder false
+                val note = noteDao.getNoteById(targetNoteId).first()
+                if (note != null) {
+                    val caret = caretOfNotes[note.id] ?: TextRange(note.content.length)
+                    save(swapTo(note.place, note, caret))
+                    return@inOrder true
+                }
+            }
+            false
+        }
+    }
+
+    // Goes forward in the session's navigation history, if back was used previously.
+    suspend fun navigateForward(): Boolean {
+        return inOrder {
+            while (navigationHistory.canNavigateForward.value) {
+                val targetNoteId = navigationHistory.navigateForward() ?: return@inOrder false
+                val note = noteDao.getNoteById(targetNoteId).first()
+                if (note != null) {
+                    val caret = caretOfNotes[note.id] ?: TextRange(note.content.length)
+                    save(swapTo(note.place, note, caret))
+                    return@inOrder true
+                }
+            }
+            false
         }
     }
 
@@ -241,6 +283,7 @@ class NoteEditorSession(
             val note = noteDao.getNoteById(noteId).first()
             val open = editorStateFlow.value
             if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
+                navigationHistory.onNoteOpened(note.id)
                 save(swapTo(note.place, note))
             }
         }
@@ -254,7 +297,9 @@ class NoteEditorSession(
     private suspend fun select(place: NotePlace) {
         inOrder {
             if (place != editorStateFlow.value.place) {
-                save(swapTo(place, notesOf(place).inExplorerOrder(sortMode()).firstOrNull()))
+                val next = notesOf(place).inExplorerOrder(sortMode()).firstOrNull()
+                next?.let { navigationHistory.onNoteOpened(it.id) }
+                save(swapTo(place, next))
             }
         }
     }
@@ -266,9 +311,12 @@ class NoteEditorSession(
         return inOrder {
             val open = editorStateFlow.value
             if (open.noteId == null) {
-                adoptDraft(open, place)
+                val id = adoptDraft(open, place)
+                navigationHistory.onNoteOpened(id)
+                id
             } else {
                 val note = insertNote(place, content = "")
+                navigationHistory.onNoteOpened(note.id)
                 save(swapTo(place, note))
                 note.id
             }
@@ -319,13 +367,16 @@ class NoteEditorSession(
     // Unsaved text of a deleted note goes with it: it is never saved, so no save can bring it back
     suspend fun deleteNote(noteId: Long) {
         inOrder {
+            navigationHistory.onNoteDeleted(noteId)
             val open = editorStateFlow.value
             if (noteId == open.noteId) {
                 val notes = notesOf(open.place)
                 val position = notes.indexOfFirst { it.id == noteId }
                 val remainingNotes = notes.filter { it.id != noteId }
                 noteDao.softDelete(noteId, now())
-                swapTo(open.place, remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())
+                val next = remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()
+                next?.let { navigationHistory.onNoteOpened(it.id) }
+                swapTo(open.place, next)
             } else {
                 noteDao.softDelete(noteId, now())
                 save(open)

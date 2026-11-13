@@ -166,8 +166,21 @@ interface ExplorerOrderDao {
     suspend fun copyNote(noteId: Long, target: NotePlace, copySuffix: String, now: Instant): PasteOutcome {
         val source = liveNote(noteId) ?: return PasteOutcome.SourceGone
         if (!isLive(target)) return PasteOutcome.TargetGone
-        insertNote(copyOf(source, target, "${source.title} $copySuffix", nextNotePosition(target), now))
+        val title = if (source.title.isBlank()) copySuffix else "${source.title} $copySuffix"
+        insertNote(copyOf(source, target, title, nextNotePosition(target), now))
         return PasteOutcome.Pasted
+    }
+
+    // Duplicates a note into its existing folder or container, last among them, named « <titre> <copySuffix> »
+    // (or « <copySuffix> » if the title is blank). It is not a favourite and has a new UUID.
+    // Returns the new note's id, or null if the source note or its parent is gone.
+    @Transaction
+    suspend fun duplicateNote(noteId: Long, copySuffix: String, now: Instant): Long? {
+        val source = liveNote(noteId) ?: return null
+        val target = source.place
+        if (!isLive(target)) return null
+        val title = if (source.title.isBlank()) copySuffix else "${source.title} $copySuffix"
+        return insertNote(copyOf(source, target, title, nextNotePosition(target), now))
     }
 
     // The same row, last at the place: its id, uuid and favourite flag stay

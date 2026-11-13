@@ -58,7 +58,41 @@ enum class KeyShortcut(
     UNDERLINE({ event, os -> event.isFormatKey(Key.U, os) }),
 
     // The link field, as in most editors: Cmd+K on the Mac, Ctrl+K elsewhere
-    LINK({ event, os -> event.isFormatKey(Key.K, os) });
+    LINK({ event, os -> event.isFormatKey(Key.K, os) }),
+
+    NAVIGATE_BACK({ event, os ->
+        event.type == KeyEventType.KeyDown &&
+                if (os == PlatformOs.MAC || os == PlatformOs.IOS) {
+                    event.key == Key.LeftBracket &&
+                            event.isMetaPressed &&
+                            !event.isCtrlPressed &&
+                            !event.isAltPressed &&
+                            !event.isShiftPressed
+                } else {
+                    event.key == Key.DirectionLeft &&
+                            event.isAltPressed &&
+                            !event.isCtrlPressed &&
+                            !event.isMetaPressed &&
+                            !event.isShiftPressed
+                }
+    }),
+
+    NAVIGATE_FORWARD({ event, os ->
+        event.type == KeyEventType.KeyDown &&
+                if (os == PlatformOs.MAC || os == PlatformOs.IOS) {
+                    event.key == Key.RightBracket &&
+                            event.isMetaPressed &&
+                            !event.isCtrlPressed &&
+                            !event.isAltPressed &&
+                            !event.isShiftPressed
+                } else {
+                    event.key == Key.DirectionRight &&
+                            event.isAltPressed &&
+                            !event.isCtrlPressed &&
+                            !event.isMetaPressed &&
+                            !event.isShiftPressed
+                }
+    });
 
     companion object {
         fun fromKeyEvent(event: KeyEvent, platformOs: PlatformOs): KeyShortcut? {
@@ -83,7 +117,7 @@ fun KeyEvent.toShortcut(os: PlatformOs = platformOs): KeyShortcut? {
 }
 
 // The keys as a tooltip names them: with the symbols of the Mac there, with Ctrl elsewhere
-fun KeyShortcut.keysName(os: PlatformOs): String {
+fun KeyShortcut.keysName(os: PlatformOs = platformOs): String {
     val isMac = os == PlatformOs.MAC
     return when (this) {
         KeyShortcut.FIND -> if (isMac) "⌘F" else "Ctrl+F"
@@ -94,6 +128,8 @@ fun KeyShortcut.keysName(os: PlatformOs): String {
         KeyShortcut.ITALIC -> if (isMac) "⌘I" else "Ctrl+I"
         KeyShortcut.UNDERLINE -> if (isMac) "⌘U" else "Ctrl+U"
         KeyShortcut.LINK -> if (isMac) "⌘K" else "Ctrl+K"
+        KeyShortcut.NAVIGATE_BACK -> if (isMac) "⌘[" else "Alt+←"
+        KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "⌘]" else "Alt+→"
     }
 }
 
