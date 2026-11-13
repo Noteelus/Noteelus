@@ -47,7 +47,16 @@ class FakeDrive(private val idPrefix: String = "file") {
         val createdTime: Instant,
         val appProperties: MutableMap<String, String>,
         var reportedSize: Long? = null, // a size Drive says that is not the bytes', as a broken answer
+        // Any metadata Drive was sent beyond what the fake keeps (a description, `properties`…), so
+        // that a scan of what Drive holds sees it too
+        var otherMetadata: String = "",
     )
+
+    private val keptMetadata = setOf("name", "parents", "mimeType", "appProperties", "trashed")
+
+    private fun File.remember(metadata: JsonObject) {
+        metadata.filterKeys { it !in keptMetadata }.takeIf { it.isNotEmpty() }?.let { otherMetadata += it.toString() }
+    }
 
     val files = linkedMapOf<String, File>()
     val validTokens = mutableSetOf("token-1")
@@ -253,12 +262,14 @@ class FakeDrive(private val idPrefix: String = "file") {
             createdTime = time,
             appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap() ?: mutableMapOf(),
         )
+        file.remember(metadata)
         files[file.id] = file
         return file
     }
 
     private fun update(file: File, request: HttpRequestData, upload: Boolean, addParent: String?, removeParent: String?) {
         val (metadata, content) = bodyOf(request, upload)
+        file.remember(metadata)
         metadata["name"]?.let { file.name = it.jsonPrimitive.content }
         metadata["trashed"]?.let { file.explicitlyTrashed = it.jsonPrimitive.boolean }
         metadata["appProperties"]?.jsonObject?.forEach { (key, value) ->

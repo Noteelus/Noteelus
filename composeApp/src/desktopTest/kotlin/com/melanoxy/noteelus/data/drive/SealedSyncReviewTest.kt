@@ -160,6 +160,22 @@ class SealedSyncReviewTest {
         assertEquals("scellé sur A $marker", a.texts(box.id).getValue(uuid).second)
     }
 
+    // The scan every K5 test makes of what Drive holds sees a text however it is put there: in a
+    // name, a content, a property, Base64 inside a content, or any metadata the fake does not keep
+    @Test
+    fun theScanOfDriveSeesATextInBase64AndInAnyMetadata() {
+        val time = kotlin.time.Clock.System.now()
+        fun file(id: String, content: String = "", other: String = "") =
+            FakeDrive.File(id, "n", false, mutableListOf("p"), content = content, modifiedTime = time, createdTime = time, appProperties = mutableMapOf(), otherMetadata = other)
+        val inBase64 = FakeDrive().apply {
+            val encoded = java.util.Base64.getEncoder().encodeToString("{\"title\":\"$marker\"}".encodeToByteArray())
+            files["a"] = file("a", content = "{\"v\":1,\"head\":\"$encoded\"}")
+        }
+        assertEquals(1, inBase64.holding(marker).size)
+        val inMetadata = FakeDrive().apply { files["b"] = file("b", other = "{description=$marker}") }
+        assertEquals(1, inMetadata.holding(marker).size)
+    }
+
     // A title changed in clear changes the plain file's name only: its content revision stays the
     // one A remembers. Step 3 must not take that for « as last synced »
     @Test
