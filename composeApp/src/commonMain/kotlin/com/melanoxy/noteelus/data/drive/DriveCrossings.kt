@@ -671,7 +671,11 @@ internal class DriveCrossings(
             when (file.kind) {
                 DRIVE_KIND_SEALED_FOLDER -> {
                     val local = dao.folderByUuid(uuid)
-                    if (local != null && !isUpElsewhere(local, deletion.containerUuid)) continue
+                    if (local != null && isItsOwnFile(SEALED_FOLDER, uuid, deletion.fileId)) {
+                        dao.deleteDeleteForGood(deletion.fileId)
+                        continue
+                    }
+                    if (local != null && !isUpElsewhere(local, deletion.containerUuid, deletion.fileId)) continue
                     // A folder holds no text: it goes once its new side is up
                     deleteForGood(deletion.fileId)
                 }
@@ -680,7 +684,9 @@ internal class DriveCrossings(
                     when {
                         // Deleted for good here: it goes too, unless changed there since (it comes back)
                         local == null -> if (asLeft) deleteForGood(deletion.fileId) else dao.deleteDeleteForGood(deletion.fileId)
-                        !isUpElsewhere(local, deletion.containerUuid) -> Unit
+                        // Back where it was, that very file its own again (not through the border)
+                        isItsOwnFile(SEALED_NOTE, uuid, deletion.fileId) -> dao.deleteDeleteForGood(deletion.fileId)
+                        !isUpElsewhere(local, deletion.containerUuid, deletion.fileId) -> Unit
                         asLeft -> if (!changedSinceTheListing(file)) deleteForGood(deletion.fileId)
                         takeIn(local, file, deletion.containerUuid) -> deleteForGood(deletion.fileId)
                     }
@@ -704,18 +710,25 @@ internal class DriveCrossings(
 
     // Its new side up on Drive: plain, its file sent; sealed elsewhere, its file there. The file
     // itself, in the listing or made in this sync: a row alone could name one gone since
-    private suspend fun isUpElsewhere(note: NoteEntity, left: String?): Boolean {
+    // Sealed again in the container it left, with that very file as its row's: the record is stale
+    private suspend fun isItsOwnFile(kind: String, uuid: String, fileId: String): Boolean =
+        dao.sealedSyncRow(kind, uuid)?.let { !it.isOldPlainFile && it.fileId == fileId } == true
+
+    // A note sealed again in the container it left (back by another way than the border: a crossing
+    // taken from Drive, the race, a folder's notes put at the root) with another file of its own:
+    // the one left is a stale duplicate, and goes as any old side
+    private suspend fun isUpElsewhere(note: NoteEntity, left: String?, leftFile: String): Boolean {
         val container = dao.encryptedContainerOfNote(note.id)
         if (container == null) return isOnDrive(border.noteSyncRow(note.uuid)?.fileId)
         val row = dao.sealedSyncRow(SEALED_NOTE, note.uuid) ?: return false
-        return container.uuid != left && row.containerUuid == container.uuid && !row.isOldPlainFile && isOnDrive(row.fileId)
+        return row.containerUuid == container.uuid && !row.isOldPlainFile && isOnDrive(row.fileId) && (container.uuid != left || row.fileId != leftFile)
     }
 
-    private suspend fun isUpElsewhere(folder: FolderEntity, left: String?): Boolean {
+    private suspend fun isUpElsewhere(folder: FolderEntity, left: String?, leftFile: String): Boolean {
         val container = dao.encryptedContainerOfFolder(folder.id)
         if (container == null) return isOnDrive(border.folderSyncRow(folder.uuid)?.fileId)
         val row = dao.sealedSyncRow(SEALED_FOLDER, folder.uuid) ?: return false
-        return container.uuid != left && row.containerUuid == container.uuid && !row.isOldPlainFile && isOnDrive(row.fileId)
+        return row.containerUuid == container.uuid && !row.isOldPlainFile && isOnDrive(row.fileId) && (container.uuid != left || row.fileId != leftFile)
     }
 
     // The old sealed file changed since this device moved the note: its text beside the note, the

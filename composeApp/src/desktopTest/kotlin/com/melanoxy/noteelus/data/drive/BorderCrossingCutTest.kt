@@ -84,6 +84,31 @@ class BorderCrossingCutTest {
         return wasCut
     }
 
+    // Drive as after the mover's pass never cut, right after its next whole pass
+    private suspend fun World.driveAsAfterAWholePass(way: Way) {
+        val to = target(way)
+        val sealed = to != travail
+        val toUuid = checkNotNull(a.database.sealedDao().container(to)).uuid
+        for (uuid in uuids + listOfNotNull(folderUuid)) {
+            val files = drive.files.values.filter { it.appProperties[DRIVE_UUID] == uuid }
+            assertEquals(1, files.size, "after A's next pass Drive holds ${files.map { "${it.name} ${it.appProperties}" }}")
+            if (sealed) assertEquals(toUuid, drive.files[files.single().parents.single()]?.appProperties?.get(DRIVE_UUID))
+        }
+        if (sealed) assertEquals(emptyList(), drive.holding(marker), "the marker is readable on Drive")
+        assertEquals(emptyList(), a.database.sealedDao().deleteForGoodRows(), "A's next pass did not finish")
+    }
+
+    // The other device as after a pass never cut, right after its next whole pass
+    private suspend fun World.otherAsAfterAWholePass(way: Way) {
+        val toUuid = checkNotNull(a.database.sealedDao().container(target(way))).uuid
+        val targetOnB = b.containers().single { it.uuid == toUuid }
+        for (uuid in uuids) {
+            val onB = assertNotNull(b.database.sealedDao().noteByUuid(uuid), "B lost the note")
+            assertFalse(onB.waitsForSeal)
+            assertEquals(targetOnB.id, onB.containerId ?: b.database.sealedDao().folder(checkNotNull(onB.folderId))?.containerId, "B's next pass did not take it")
+        }
+    }
+
     // Drive and both devices as after a pass never cut
     private suspend fun World.asAfterAWholePass(way: Way) {
         val to = target(way)
@@ -138,8 +163,11 @@ class BorderCrossingCutTest {
                         } else {
                             w.cutAt(cut, loseAnswers) { a.syncNow() }
                         }
+                        // It ends right at the next pass: A's for A's cut, B's for B's
                         w.a.synced()
+                        if (!cutTheOther) w.driveAsAfterAWholePass(way)
                         w.b.synced()
+                        w.otherAsAfterAWholePass(way)
                         w.a.synced()
                         w.asAfterAWholePass(way)
                         wasCut

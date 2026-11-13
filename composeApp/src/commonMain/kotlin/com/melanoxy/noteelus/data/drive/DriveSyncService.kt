@@ -70,7 +70,9 @@ class DriveSyncService(
 
     private val transfers = MutableStateFlow<Map<String, AttachmentTransfer>>(emptyMap())
     override val attachments: StateFlow<Map<String, AttachmentTransfer>> = transfers.asStateFlow()
-    private val files = storage?.let { DriveAttachments(drive, dao, it, transfers, vault, sealedDao) }
+    private val files = storage?.let {
+        DriveAttachments(drive, dao, it, transfers, vault, sealedDao) { sealed?.crossings?.let { c -> c.waitingNotes.isNotEmpty() || c.waitingFolders.isNotEmpty() } == true }
+    }
 
     init {
         // What waited for a container's key, settled as it opens, with no network: then a sync

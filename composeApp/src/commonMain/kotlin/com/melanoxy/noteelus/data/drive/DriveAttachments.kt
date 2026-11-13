@@ -63,6 +63,9 @@ internal class DriveAttachments(
     // The encrypted containers' files (lot K5)
     private val vault: ContainerVault? = null,
     private val sealedDao: SealedDao? = null,
+    // A crossing of the border made elsewhere waits here (a key, a place): a note this device still
+    // holds sealed may be plain on another device, which names the plain copy
+    private val crossingsWait: () -> Boolean = { false },
 ) {
 
     // Those of the note open on the screen, which go first. The pane asks for each missing file of
@@ -100,7 +103,9 @@ internal class DriveAttachments(
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
         }
-        // The plain twins of files sealed on Drive
+        // The plain twins of files sealed on Drive. Not while a crossing waits here: a note moved
+        // out on another device may name one, and that copy is the only one a third device can read
+        if (crossingsWait()) return
         for (plain in drive.listAttachments()) {
             val stored = plain.appProperties[DRIVE_STORED_NAME] ?: continue
             if (stored.substringBefore('.').lowercase() !in sealedOnDrive) continue
