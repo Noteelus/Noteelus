@@ -18,11 +18,13 @@ class SealedSyncReviewTest {
     private val marker = "QXZ-revue"
     // A device whose rows kept aside stay in clear, since nothing opens them
     private val keptAside = mutableSetOf<SyncDevice>()
+    // After a removal of the encryption the notes are in clear on Drive again, as asked
+    private var markerMayShow = false
 
     @AfterTest
     fun close() {
         try {
-            assertEquals(emptyList(), drive.holding(marker), "the marker is readable on Drive")
+            if (!markerMayShow) assertEquals(emptyList(), drive.holding(marker), "the marker is readable on Drive")
             for (device in devices - keptAside) assertEquals(emptyList(), runBlocking { device.rowsBreakingTheRule() })
         } finally {
             devices.forEach { it.close() }
@@ -174,6 +176,35 @@ class SealedSyncReviewTest {
         assertEquals(1, inBase64.holding(marker).size)
         val inMetadata = FakeDrive().apply { files["b"] = file("b", other = "{description=$marker}") }
         assertEquals(1, inMetadata.holding(marker).size)
+    }
+
+    // `hasChangesHere` guards the locked path of a removal made elsewhere, which deletes the
+    // container's rows here: an edit sealed here and never sent (B offline, then locked) must make
+    // that path wait for the unlock, where it becomes an edit or a conflict in clear
+    @Test
+    fun anEditSealedHereAndNeverSentSurvivesARemovalOfTheEncryptionMadeElsewhere() = runBlocking<Unit> {
+        val box = boxOnBoth()
+        val uuid = a.uuidOf("Directe $marker")
+        a.encrypt(box.id)
+        a.synced()
+        b.synced()
+        val onB = b.containerNamed("Coffre").id
+        b.unlock(onB)
+        b.type(b.noteIdOf(uuid), "jamais envoyé $marker")
+        b.lock(onB)
+        markerMayShow = true
+        assertEquals(com.melanoxy.noteelus.data.vault.VaultAnswer.Done, a.vaultHere().removeEncryption(box.id, CONTAINER_PASSWORD.toCharArray()))
+        repeat(2) { a.synced() }
+        b.synced()
+        if (b.containerNamed("Coffre").isEncrypted) {
+            b.unlock(onB)
+            b.synced()
+        }
+        val texts = buildSet {
+            add(b.note("Directe $marker").content)
+            b.conflicts().forEach { add(it.thisDevice.text); add(it.drive.text) }
+        }
+        assertTrue("jamais envoyé $marker" in texts, "B's sealed edit is lost: $texts")
     }
 
     // A title changed in clear changes the plain file's name only: its content revision stays the

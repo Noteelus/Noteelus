@@ -72,7 +72,7 @@ internal fun FakeDrive.holding(text: String): List<String> = files.values.filter
     text in file.name || text in file.content || file.appProperties.any { (key, value) -> text in key || text in value } ||
         text in file.otherMetadata || inBase64(file.content, text) ||
         file.bytes?.let { String(it, Charsets.ISO_8859_1).contains(text) || it.decodeToString().contains(text) || inBase64(it.decodeToString(), text) } == true
-}
+}.map { "${it.id} ${it.name} ${it.appProperties} parents ${it.parents} trashed ${isTrashed(it)}" }
 
 private val base64Run = Regex("[A-Za-z0-9+/_-]{12,}={0,2}")
 
@@ -80,7 +80,7 @@ private fun inBase64(content: String, text: String): Boolean = base64Run.findAll
     listOf(java.util.Base64.getDecoder(), java.util.Base64.getUrlDecoder()).any { decoder ->
         runCatching { decoder.decode(run.value.padEnd((run.value.length + 3) / 4 * 4, '=')).decodeToString() }.getOrNull()?.contains(text) == true
     }
-}.map { "${it.id} ${it.name} ${it.appProperties} parents ${it.parents} trashed ${isTrashed(it)}" }
+}
 
 internal fun FakeDrive.ofKind(kind: String) = files.values.filter { it.appProperties[DRIVE_KIND] == kind }
 
