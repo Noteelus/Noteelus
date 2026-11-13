@@ -235,6 +235,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import com.melanoxy.noteelus.notee.NoteeEditorResults
+import com.melanoxy.noteelus.notee.noteeEditorResultsOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
@@ -590,6 +594,46 @@ class CompositionViewModel(
     // the same: the pane composes nothing again for them
     private val itemsKept = PaneItemsKept()
 
+    // ---- WHAT THE FORMULAS GIVE, FOR THE EDITOR ----
+
+    // The results the pane's last build found, and whether the pane is built now
+    private val paneEditorResults = MutableStateFlow<NoteeEditorResults?>(null)
+    private val isPaneBuilt = MutableStateFlow(false)
+
+    // What the open note's formulas give, for the editor to show beside them: those of the pane's own
+    // build while it is built, never computed again; else (a phone's editor, the pane folded) the
+    // editor's own reading of the note, none for a note without a formula
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val editorResultsStateFlow: StateFlow<NoteeEditorResults?> = isPaneBuilt
+        .flatMapLatest { isBuilt ->
+            if (isBuilt) paneEditorResults
+            else noteEditorSession.editorStateFlow
+                .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
+                .combine(apiAnswers) { state, answers -> state to answers }
+                .mapLatest { (state, answers) -> withContext(Dispatchers.Default) { editorResultsAlone(state, answers) } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    private suspend fun editorResultsAlone(state: NoteEditorState, answers: Map<String, NoteeApiAnswer>): NoteeEditorResults {
+        val text = state.textFieldValue.text
+        if ('$' !in text && '=' !in text) return NoteeEditorResults(state.bufferId, text, emptyList())
+        val blocks = parseNote(text)
+        val note = state.noteId?.toString() ?: "draft ${state.bufferId}"
+        val linked = linkedNotesOf(blocks, state.noteId, isWatched = false)
+        val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
+        val shown = NoteeShownValues(values, noteeValueWords())
+        return NoteeEditorResults(state.bufferId, text, noteeEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, shown::of))
+    }
+
+    // The results of a build of the open note, from the values it computed and the $name and
+    // ${formula} its texts showed. None for a note without a formula, kept as they were
+    private fun publishEditorResults(bufferId: Long, text: String, blocks: List<NoteeBlock>, values: NoteeNoteValues, shown: NoteeShownValues, valueOf: (String) -> NoteeShownValue) {
+        val results = noteeEditorResultsOf(text, blocks, values, { shown.shownOf(it).text }, valueOf)
+        val last = paneEditorResults.value
+        if (results.isEmpty() && last != null && last.bufferId == bufferId && last.results.isEmpty()) return
+        paneEditorResults.value = NoteeEditorResults(bufferId, text, results)
+    }
+
     // The note the open one was reached from by a ::note chip, with the title it has now. None once
     // another note is opened any other way, or once that note is deleted
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -648,6 +692,9 @@ class CompositionViewModel(
                         .let { items -> itemsKept.keep(items, calls) }
                 }
             }
+            // While the pane is built, the editor's results are its build's
+            .onStart { isPaneBuilt.value = true }
+            .onCompletion { isPaneBuilt.value = false }
             //.distinctUntilChanged() // Only emit if the result actually changed
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList()),
         windowControlButtonsStateFlow = noteeManager.isCompositionScreenMaximizedStateFlow.map { isMaximized ->
@@ -897,8 +944,11 @@ class CompositionViewModel(
         val values = noteeValuesOf(blocks, answerOf = { name -> answers[apiKeyOf(note, name)]?.data }, linkedOf = linked::of)
         linked.keep()
         val shown = NoteeShownValues(values, words)
+        // Each $name and ${formula} computed once in a build, for the pane and for the editor's results
+        val inlineValues = HashMap<String, NoteeShownValue>()
+        fun valueOf(source: String): NoteeShownValue = inlineValues.getOrPut(source) { shown.of(source) }
         // A part of the note with its styles, its $name and ${formula} shown as their values
-        fun styled(part: String) = noteeStyledText(part, shown::of, colors)
+        fun styled(part: String) = noteeStyledText(part, ::valueOf, colors)
 
         // The key of an item is the n-th part of its kind in this note: typing inside a part, or
         // adding a part of another kind before it, keeps it. The parts inside a container count too
@@ -972,7 +1022,7 @@ class CompositionViewModel(
             }
         }
         // A text of a block typed in in the pane, with its styles and the values it shows
-        fun editable(source: String) = noteeEditableText(source, shown::of, colors)
+        fun editable(source: String) = noteeEditableText(source, ::valueOf, colors)
         fun editing(key: String, kind: NoteePaneText, lines: NoteePaneBlock, onKey: NoteeShownKeys? = null, owner: String = key) =
             if (isTooNew || kind.linesOf(lines.text) == null) null
             else paneTextEditing(bufferId, key, kind, lines, shown, ::editable, calls, owner, onKey)
@@ -1240,6 +1290,7 @@ class CompositionViewModel(
         itemsOf(blocks).let { items ->
             if (emptiedAt == null || isEmptiedShown) items else items + emptyLine(emptiedAt, group = "", rank = partsOfKind["empty"] ?: 0)
         }.let { items -> if (starts == null) items else withArrowsPastPictures(items, starts, calls) }
+            .also { if (starts != null) publishEditorResults(bufferId, text, blocks, values, shown, ::valueOf) }
 
     } catch (e: CancellationException) {
         throw e

@@ -97,6 +97,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.notee.NoteeShownText
+import com.melanoxy.noteelus.notee.NoteeEditorResults
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setText
@@ -154,6 +157,9 @@ fun TextFieldWithLineCount(
     onPasteFiles: () -> Boolean = { false },
     // The value the session holds now, which a key can meet before the field is composed with it
     newestValue: () -> TextFieldValue = { textFieldValue },
+    // What the formulas of the note give, as the pane computed them, and how the editor shows it
+    results: NoteeEditorResults? = null,
+    resultsWay: EditorResultsWay = EditorResultsWay.After,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -253,10 +259,29 @@ fun TextFieldWithLineCount(
     val maxColumns = if (columnWidth > 0f && textWidth > 0) ((textWidth - 1) / columnWidth).toInt() else 0
     // Lined up with the monospaced font only, and none while the width is not known
     val columns = if (alignTables && editorFont == EditorFont.Mono) maxColumns else 0
-    val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, 0)) }
-    tables.current = tables.current.forColumns(columns, textFieldValue.text)
+    // The column each table wider than the editor is scrolled to: the note's own
+    val tableScrolls = remember(bufferId) { EditorTableScrolls() }
+    tableScrolls.version // a table scrolled by a wheel or a finger shows anew
+    // The results faint, as hints are, an error in the error's colour, its code as the pane's chip
+    val resultColor = Notee.colors.textHint
+    val errorColor = Notee.colors.error
+    val resultStyle = remember(resultColor) { SpanStyle(color = resultColor, fontWeight = FontWeight.Normal) }
+    val errorStyle = remember(errorColor) { SpanStyle(color = errorColor.copy(alpha = 0.85f), fontWeight = FontWeight.Normal) }
+    val noteResults = results?.takeIf { it.bufferId == bufferId }
+    val shownResults = remember(noteResults, resultsWay, if (resultsWay == EditorResultsWay.InPlace) textFieldValue.selection else null) {
+        EditorShownResults(noteResults, resultsWay, textFieldValue.selection)
+    }
+    fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
+    val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
+    // The caret moved or the text changed: the caret's table, cut to the width, scrolls to show it
+    tableScrolls.follow(textFieldValue.text, textFieldValue.selection, tables.current.viewOf(textFieldValue.text, viewNow()).wideTables) { offset ->
+        tableAligner.columnOf(textFieldValue.text, columns, shownResults.resultsFor(textFieldValue.text), offset)
+    }
+    tables.current = tables.current.forView(viewNow(), textFieldValue.text)
     val tablesShown = tables.current
-    val shown = tablesShown.shownOf(textFieldValue.text)
+    val editorShown = tablesShown.viewOf(textFieldValue.text)
+    val shown = editorShown.shown
+    val wideTables = editorShown.wideTables
     val shownText = shown?.text ?: textFieldValue.text
     // Where an offset of the note is in the text shown, and back
     fun toShown(offset: Int, layout: TextLayoutResult) = (shown?.toShown(offset) ?: offset).coerceIn(0, layout.layoutInput.text.length)
@@ -267,7 +292,7 @@ fun TextFieldWithLineCount(
     fun layoutOfShown(newShown: NoteeShownText, annotated: AnnotatedString): TextLayoutResult =
         textLayoutResultState.value?.takeIf { it.layoutInput.text.text == newShown.text }
             ?: textMeasurer.measure(
-                if (newShown.padCount == 0) annotated else shownAnnotated(annotated, newShown),
+                if (newShown.isTheNote) annotated else shownAnnotated(annotated, newShown, resultStyle, errorStyle),
                 style = editorStyle,
                 constraints = Constraints(maxWidth = textWidth.coerceAtLeast(1)),
             )
@@ -427,6 +452,8 @@ fun TextFieldWithLineCount(
                 val surfaceColor = MaterialTheme.colorScheme.surface
                 val bandColor = Notee.colors.insetBg
                 val fileDropColor = Notee.colors.accent
+                val editorBackground = MaterialTheme.colorScheme.primaryContainer
+                val tableBarColor = Notee.colors.textHint.copy(alpha = 0.55f)
 
                 // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
@@ -489,12 +516,20 @@ fun TextFieldWithLineCount(
                             // while drawing only: the field is not composed again as they move
                             .drawWithContent {
                                 drawContent()
+                                // A table cut to the width: a fade at the edge more of it is beyond,
+                                // and the bar of what shows of it
+                                val layout = currentLayout()
+                                if (layout != null) for (table in wideTables) {
+                                    drawWideTableEdges(layout, shown, table, linePadding.toPx(), columnWidth, editorBackground, tableBarColor)
+                                }
                                 fileDrop.at?.let { at -> landingLine(fileDropColor, at.y, startX = linePadding.toPx()) }
                             }
                             // The words and the lines, while tables are padded: the field's own
                             // way gets them wrong on the text shown
                             .onPreviewKeyEvent { event ->
-                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, onValueChange)
+                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, onValueChange) { text, offset ->
+                                    tablesShown.viewOf(text).wideTables.any { offset >= it.start && offset <= it.end }
+                                }
                             }
                             // A screen reader reads the text shown: the caret and the selection it is
                             // told are the places in it, and a text it writes back goes into the note
@@ -511,7 +546,13 @@ fun TextFieldWithLineCount(
                             )
                             .fillMaxSize()
                             .padding(start = linePadding)
-                            .onSizeChanged { textWidth = it.width },
+                            .onSizeChanged { textWidth = it.width }
+                            // A table cut to the width scrolls sideways under the wheel or a finger
+                            .editorTableScroll(
+                                columnWidth = columnWidth,
+                                tableAt = { y -> wideTableAt(currentLayout(), shown, wideTables, y) },
+                                onScroll = { table, by -> tableScrolls.scrollBy(table, by) },
+                            ),
                         value = textFieldValue,
                         onValueChange = onValueChange,
                         textStyle = editorStyle,
