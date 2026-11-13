@@ -263,9 +263,12 @@ fun TextFieldWithLineCount(
     // The column each table wider than the editor is scrolled to: the note's own
     val tableScrolls = remember(bufferId) { EditorTableScrolls() }
     tableScrolls.version // a table scrolled by a wheel or a finger shows anew
+    // The theme's colours, read once
+    val noteeColors = Notee.colors
+    val scheme = MaterialTheme.colorScheme
     // The results faint, as hints are, an error in the error's colour, its code as the pane's chip
-    val resultColor = Notee.colors.textHint
-    val errorColor = Notee.colors.error
+    val resultColor = noteeColors.textHint
+    val errorColor = noteeColors.error
     val resultStyle = remember(resultColor) { SpanStyle(color = resultColor, fontWeight = FontWeight.Normal) }
     val errorStyle = remember(errorColor) { SpanStyle(color = errorColor.copy(alpha = 0.85f), fontWeight = FontWeight.Normal) }
     val noteResults = results?.takeIf { it.bufferId == bufferId }
@@ -284,6 +287,11 @@ fun TextFieldWithLineCount(
     val shown = editorShown.shown
     val wideTables = editorShown.wideTables
     val shownText = shown?.text ?: textFieldValue.text
+    // What the wheel and the finger over a table cut to the width read, as now
+    val tableScrollInput = remember { EditorTableScrollInput() }
+    tableScrollInput.columnWidth = columnWidth
+    tableScrollInput.tableAt = { y -> wideTableAt(textLayoutResultState.value?.takeIf { it.layoutInput.text.text == shownText }, shown, wideTables, y) }
+    tableScrollInput.onScroll = { table, by -> tableScrolls.scrollBy(table, by) }
     // Where an offset of the note is in the text shown, and back
     fun toShown(offset: Int, layout: TextLayoutResult) = (shown?.toShown(offset) ?: offset).coerceIn(0, layout.layoutInput.text.length)
     // The field's layout, once it is that of the text shown
@@ -443,18 +451,18 @@ fun TextFieldWithLineCount(
             if (showLineNumbers) LineNumbers(noteLineStarts, noteLineStartOf(noteLineStarts, currentLine), lineNumberMetrics.height, totalLineSpacing, editorStyle)
 
             val customTextSelectionColors = TextSelectionColors(
-                handleColor = MaterialTheme.colorScheme.primary,
-                backgroundColor = MaterialTheme.colorScheme.primary.copy(0.5f)
+                handleColor = scheme.primary,
+                backgroundColor = scheme.primary.copy(0.5f)
             )
 
             CompositionLocalProvider(LocalTextSelectionColors provides customTextSelectionColors) {
-                val accentColor = MaterialTheme.colorScheme.primary
-                val onBackgroundColor = MaterialTheme.colorScheme.onPrimaryContainer
-                val surfaceColor = MaterialTheme.colorScheme.surface
-                val bandColor = Notee.colors.insetBg
-                val fileDropColor = Notee.colors.accent
-                val editorBackground = MaterialTheme.colorScheme.primaryContainer
-                val tableBarColor = Notee.colors.textHint.copy(alpha = 0.55f)
+                val accentColor = scheme.primary
+                val onBackgroundColor = scheme.onPrimaryContainer
+                val surfaceColor = scheme.surface
+                val bandColor = noteeColors.insetBg
+                val fileDropColor = noteeColors.accent
+                val editorBackground = scheme.primaryContainer
+                val tableBarColor = noteeColors.textHint.copy(alpha = 0.55f)
 
                 // A new field for each note: nothing the field keeps of one note reaches the next
                 key(bufferId) {
@@ -553,11 +561,7 @@ fun TextFieldWithLineCount(
                             .padding(start = linePadding)
                             .onSizeChanged { textWidth = it.width }
                             // A table cut to the width scrolls sideways under the wheel or a finger
-                            .editorTableScroll(
-                                columnWidth = columnWidth,
-                                tableAt = { y -> wideTableAt(currentLayout(), shown, wideTables, y) },
-                                onScroll = { table, by -> tableScrolls.scrollBy(table, by) },
-                            ),
+                            .editorTableScroll(tableScrollInput),
                         value = textFieldValue,
                         onValueChange = onValueChange,
                         textStyle = editorStyle,

@@ -2,9 +2,6 @@ package com.melanoxy.noteelus.ui.components.items
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -32,16 +29,18 @@ import kotlin.math.abs
 // How many columns one step of a wheel scrolls
 private const val COLUMNS_PER_WHEEL_STEP = 3f
 
-// tableAt gives the table cut to the width under a point of the text, null when there is none
-@Composable
-internal fun Modifier.editorTableScroll(
-    columnWidth: Float,
-    tableAt: (y: Float) -> NoteeWideTable?,
-    onScroll: (table: NoteeWideTable, columns: Float) -> Unit,
-): Modifier {
-    val currentTableAt by rememberUpdatedState(tableAt)
-    val currentOnScroll by rememberUpdatedState(onScroll)
-    val currentColumnWidth by rememberUpdatedState(columnWidth)
+// What the scroll needs, as the editor was last composed: the width of a column, the table cut to
+// the width under a point of the text (null when there is none), and what scrolls it. Plain fields,
+// set at each composition: nothing is composed for them
+internal class EditorTableScrollInput {
+    var columnWidth = 0f
+    var tableAt: (y: Float) -> NoteeWideTable? = { null }
+    var onScroll: (table: NoteeWideTable, columns: Float) -> Unit = { _, _ -> }
+}
+
+internal fun Modifier.editorTableScroll(input: EditorTableScrollInput): Modifier {
+    val currentTableAt = { y: Float -> input.tableAt(y) }
+    val currentOnScroll = { table: NoteeWideTable, columns: Float -> input.onScroll(table, columns) }
     return this
         // The wheel and the trackpad: a move more sideways than up or down, or any with ⇧, is the
         // table's, and the editor does not scroll up or down with it
@@ -91,7 +90,7 @@ internal fun Modifier.editorTableScroll(
                     if (isDragging) {
                         // The table as it is now, scrolled by the steps before
                         latest = currentTableAt(down.position.y)?.takeIf { it.rank == latest.rank } ?: latest
-                        if (currentColumnWidth > 0f) currentOnScroll(latest, -step.x / currentColumnWidth)
+                        if (input.columnWidth > 0f) currentOnScroll(latest, -step.x / input.columnWidth)
                         change.consume()
                     }
                 }
