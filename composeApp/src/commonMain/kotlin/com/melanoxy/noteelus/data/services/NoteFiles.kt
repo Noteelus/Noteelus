@@ -1,0 +1,212 @@
+package com.melanoxy.noteelus.data.services
+
+import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.domain.entities.documentFile.DocumentFileEntity
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.isAStoredName
+import com.melanoxy.noteelus.data.vault.uuidPartOf
+import com.melanoxy.noteelus.data.vault.uuidsIn
+import com.melanoxy.noteelus.notee.format.StoredAttachment
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+// The files of the notes (docs/design/note-files.md): a file is kept once, and as long as a note
+// names it. A file added with the very bytes of one the app holds already, on the same side of the
+// border, is not copied again: the note's new line names that one. The launch deletes every plain
+// file no text in clear names, and tells Drive through a list of the names it deleted
+class NoteFiles(
+    private val storage: FileStorageManager,
+    database: NoteeDatabase,
+    private val documentFiles: DocumentFileRepository? = null,
+    private val vault: ContainerVault? = null,
+    private val session: () -> NoteEditorSession? = { null },
+) {
+
+    private val dao = database.sealedDao()
+
+    // The plain files stored or taken for a note in this run: the launch's clean-up never takes
+    // them, even before their line is in the note. Read and written under the lock, which also holds
+    // a file's save, so that the clean-up either deleted a file before it is taken, or leaves it
+    private val keptThisRun = mutableSetOf<String>()
+    private val lock = Mutex()
+
+    // Files added to one note at once (a drop of several, the picker's choice, a paste): the same
+    // bytes twice among them are one file too. openText is the note's text as the editor holds it,
+    // whose lines may not be saved yet; legend is what « Joindre des fichiers » asked for
+    fun batch(noteId: Long?, draftPlace: NotePlace?, openText: String?, legend: String = ""): Batch =
+        Batch(noteId, draftPlace, openText, legend)
+
+    inner class Batch internal constructor(
+        private val noteId: Long?,
+        private val draftPlace: NotePlace?,
+        private val openText: String?,
+        private val legend: String,
+    ) {
+        private val stored = mutableSetOf<String>()
+
+        // The line's file: sealed at once for a note of an encrypted container (a twin looked for in
+        // that container alone), plain otherwise (a twin looked for among the plain files a plain
+        // note names). Each line keeps its own name and legend: originalName is the new file's
+        suspend fun store(name: String, extension: String, bytes: ByteArray): StoredAttachment {
+            vault?.sealNewFileOrTwin(noteId, name, bytes, draftPlace)?.let { return StoredAttachment(it.storedName, name) }
+            plainTwinOf(name, bytes, openText, stored)?.let { twin -> return StoredAttachment(twin, name).also { stored += twin } }
+            val storedName = lock.withLock {
+                val filePath = storage.saveFile(fileName = name, data = bytes)
+                filePath.substringAfterLast('/').substringAfterLast('\\').also { keptThisRun += it }
+            }
+            stored += storedName
+            // Its original name, extension and legend, kept with the first copy only: a reused file
+            // keeps the row of the line that brought it
+            documentFiles?.createDocumentFileEntry(
+                DocumentFileEntity(
+                    filePath = "${storage.getStoragePath()}/$storedName",
+                    fileName = name,
+                    fileExtension = extension,
+                    fileSize = bytes.size.toLong(),
+                    fileDescription = legend,
+                )
+            )
+            return StoredAttachment(storedName = storedName, originalName = name)
+        }
+    }
+
+    // Files another writer of this run puts in the storage folder before the note that names them
+    // (the demo): the launch's clean-up leaves them
+    suspend fun keep(storedNames: Collection<String>) {
+        lock.withLock { keptThisRun += storedNames }
+    }
+
+    // ---- THE SAME BYTES ----
+
+    // A plain file of the same size and extension, named by a note of a plain container (the
+    // Corbeille's too), by the note being written or by a file of this batch, whose bytes are
+    // these. Never a file no plain note names: it may be a plain copy an encrypted container waits
+    // for (the border), or one the launch is about to delete
+    private suspend fun plainTwinOf(name: String, bytes: ByteArray, openText: String?, ofThisBatch: Set<String>): String? {
+        val size = bytes.size.toLong()
+        val extension = storedExtensionOf(name).lowercase()
+        for ((stored, storedSize) in storage.storedFileSizes()) {
+            if (storedSize != size || !isAStoredName(stored)) continue
+            if (stored.substringAfter('.', "").lowercase() != extension) continue
+            val named = stored in ofThisBatch || openText?.contains(stored, ignoreCase = true) == true ||
+                dao.aNoteOfAPlainContainerNames(stored)
+            if (!named || !sameBytes(pathOf(stored), bytes)) continue
+            // Taken under the lock, once more there: the clean-up cannot take it any more
+            if (lock.withLock { storage.fileExists(pathOf(stored)).also { if (it) keptThisRun += stored } }) return stored
+        }
+        return null
+    }
+
+    // The bytes of a stored file compared with these, a piece at a time: two files of one size
+    // mostly differ in their first piece, and a whole read is only for the very same file
+    private suspend fun sameBytes(path: String, bytes: ByteArray): Boolean {
+        var offset = 0
+        while (offset < bytes.size) {
+            val piece = try {
+                storage.readPiece(path, offset.toLong(), minOf(COMPARED_PIECE, bytes.size - offset))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return false
+            if (piece.isEmpty()) return false
+            for (index in piece.indices) if (piece[index] != bytes[offset + index]) return false
+            offset += piece.size
+        }
+        return storage.fileSize(path) == bytes.size.toLong()
+    }
+
+    private fun pathOf(storedName: String) = "${storage.getStoragePath()}/$storedName"
+
+    // ---- THE LAUNCH'S CLEAN-UP ----
+
+    // Every plain file of the storage folder that no text in clear names goes: the notes not sealed
+    // (the Corbeille's, and those Drive keeps aside, included), both sides of Drive's conflicts, the
+    // open note, its Annuler and Rétablir steps, and the files taken in this run. A file an encrypted
+    // container still waits for stays (plainCopyMayGo, the review of K4). In the vault's turn, then
+    // the session's order, as the border: nothing crosses and nothing is saved meanwhile. Its names
+    // go to the list Drive's pass deletes there, before they go here
+    suspend fun cleanUpAtLaunch(): Set<String> {
+        val vault = vault
+        return if (vault == null) inSessionOrder { sweep() } else vault.turns.withLock { inSessionOrder { sweep() } }
+    }
+
+    private suspend fun <T> inSessionOrder(block: suspend () -> T): T = session()?.holdForSealing(block) ?: block()
+
+    private suspend fun sweep(): Set<String> {
+        val names = storage.storedFileSizes().keys.filter(::isAStoredName)
+        if (names.isEmpty()) return emptySet()
+        val named = mutableSetOf<String>()
+        dao.clearNoteTexts().forEach { uuidsIn(it, named) }
+        dao.conflictTexts().forEach { uuidsIn(it, named) }
+        session()?.editorStateFlow?.value?.let { open ->
+            uuidsIn(open.textFieldValue.text, named)
+            open.undoHistory.undoSteps.forEach { uuidsIn(it.text, named) }
+            open.undoHistory.redoSteps.forEach { uuidsIn(it.text, named) }
+        }
+        val unnamed = names.filter { uuidPartOf(it) !in named }.filter { vault?.aContainerWaitsFor(it) != true }
+        if (unnamed.isEmpty()) return emptySet()
+        storage.markFilesGone(unnamed)
+        val gone = mutableSetOf<String>()
+        for (name in unnamed) {
+            val deleted = lock.withLock {
+                if (name in keptThisRun) false
+                else try {
+                    storage.deleteFile(pathOf(name))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            if (deleted) {
+                gone += name
+                runCatching { dao.deleteDocumentFileRows(name) }
+            }
+        }
+        return gone
+    }
+}
+
+// How much of a file is read at a time to compare it
+private const val COMPARED_PIECE = 1024 * 1024
+
+// ---- WHAT DRIVE IS TO DELETE ----
+
+// The plain files the launch deleted, by stored name, until Drive's pass of the files has deleted
+// them there too: a file in the storage folder, beside them, written whole
+internal const val FILES_GONE_NAME = "files-gone.txt"
+
+private val goneLock = Mutex()
+
+internal suspend fun FileStorageManager.goneFileNames(): Set<String> = goneLock.withLock { readGone() }
+
+internal suspend fun FileStorageManager.markFilesGone(names: Collection<String>) {
+    if (names.isEmpty()) return
+    goneLock.withLock { writeGone(readGone() + names) }
+}
+
+internal suspend fun FileStorageManager.forgetFilesGone(names: Collection<String>) {
+    if (names.isEmpty()) return
+    goneLock.withLock { writeGone(readGone() - names.toSet()) }
+}
+
+private suspend fun FileStorageManager.readGone(): Set<String> {
+    val bytes = try {
+        readFile("${getStoragePath()}/$FILES_GONE_NAME")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } ?: return emptySet()
+    return bytes.decodeToString().lineSequence().map { it.trim() }.filter { isAStoredName(it) }.toSet()
+}
+
+private suspend fun FileStorageManager.writeGone(names: Set<String>) {
+    if (names.isEmpty()) deleteFile("${getStoragePath()}/$FILES_GONE_NAME")
+    else saveFileNamed(FILES_GONE_NAME, names.joinToString("\n").encodeToByteArray())
+}

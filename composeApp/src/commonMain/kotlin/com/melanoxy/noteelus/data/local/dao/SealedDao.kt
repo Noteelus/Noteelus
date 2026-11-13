@@ -136,6 +136,26 @@ interface SealedDao {
     @Query("SELECT EXISTS(SELECT 1 FROM note WHERE sealedHead IS NULL AND instr(lower(content), lower(:storedName)) > 0)")
     suspend fun aPlainNoteNames(storedName: String): Boolean
 
+    // ---- THE FILES THE NOTES NAME (docs/design/note-files.md) ----
+
+    // Whether a note of a plain container names a stored file, the Corbeille's too: the one kind of
+    // note whose file a file added to a plain note may take. A row Drive keeps aside in an encrypted
+    // container (waitsForSeal) is in clear but on the other side of the border, and is left out
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+            "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+            "WHERE container.isEncrypted = 0 AND note.sealedHead IS NULL AND instr(lower(note.content), lower(:storedName)) > 0)"
+    )
+    suspend fun aNoteOfAPlainContainerNames(storedName: String): Boolean
+
+    // Every text in clear that may name a plain file: the notes not sealed, the Corbeille's and
+    // those Drive keeps aside included, and both sides of Drive's conflicts
+    @Query("SELECT content FROM note WHERE sealedHead IS NULL")
+    suspend fun clearNoteTexts(): List<String>
+
+    @Query("SELECT localText || char(10) || driveText FROM driveConflict")
+    suspend fun conflictTexts(): List<String>
+
     // ---- WHAT THE ENCRYPTION DROPS ----
 
     @Query("SELECT * FROM noteSync WHERE uuid IN (:uuids)")
