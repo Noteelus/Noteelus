@@ -242,6 +242,34 @@ class GifPlayerTest {
         return image.asSkiaBitmap().readPixels()!!.contentHashCode()
     }
 
+    // A file whose frames are all there by their headers, the first one holding no picture: it is
+    // found to be no gif to play when it is opened, not at its first frame on the screen
+    @Test
+    fun aGifWhoseFirstFrameDoesNotDecodeIsAPicture() {
+        val whole = File(folder, "entier.gif")
+        writeTestGif(whole, (0 until 3).map { noise(120, 90, it.toLong()) }, List(3) { 20 })
+        val bytes = whole.readBytes()
+        // The first frame's header: its graphic control (21 F9 04, 4 bytes, 00), its place (2C and
+        // 9 bytes), then the size of its codes and its blocks of data, each after its length
+        val control = (0 until bytes.size - 2).first { bytes[it] == 0x21.toByte() && bytes[it + 1] == 0xF9.toByte() && bytes[it + 2] == 0x04.toByte() }
+        var place = control + 8
+        // The loop count may come between them: an extension, 21 and its kind, then its blocks
+        while (bytes[place] == 0x21.toByte()) {
+            place += 2
+            while (bytes[place].toInt() != 0) place += (bytes[place].toInt() and 0xFF) + 1
+            place++
+        }
+        assertEquals(0x2C.toByte(), bytes[place])
+        assertEquals(0, bytes[place + 9].toInt() and 0x80, "a colour table of its own")
+        val data = place + 11
+        var end = data
+        while (bytes[end].toInt() != 0) end += (bytes[end].toInt() and 0xFF) + 1
+        // In their place, a block that says « start » then « end »: not one pixel
+        val empty = byteArrayOf(0x03, 0x00, 0x03, 0x02)
+        val broken = File(folder, "vide-en-tete.gif").apply { writeBytes(bytes.copyOfRange(0, data) + empty + bytes.copyOfRange(end, bytes.size)) }
+        assertNull(openNoteeGif(broken.path, 300, null), "a gif whose first frame holds nothing opened")
+    }
+
     // ---- TIMES ----
 
     // Browsers play a frame of 0 or 10 ms for 100 ms: a gif that says nothing must not spin

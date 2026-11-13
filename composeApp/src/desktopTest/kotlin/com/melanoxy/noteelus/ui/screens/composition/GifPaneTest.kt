@@ -54,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_audio_pause
@@ -428,6 +429,28 @@ class GifPaneTest {
         }
     }
 
+    // A picture drawn for an export, on the screen of a window in front, opens no gif however long
+    // the export takes: the picture exported is the first frame, never the one of the moment
+    @Test
+    fun aPictureDrawnForAnExportOpensNoGif(): Unit = runBlocking {
+        TestScene {
+            CompositionLocalProvider(LocalWindowInfo provides window, LocalPictureLoads provides MutableStateFlow(0)) {
+                NoteeTheme {
+                    Box(Modifier.width(320.dp)) { NoteePicture(path = "${folder.path}/anim.gif", look = NoteePictureLook(), fill = false) }
+                }
+            }
+        }.use { scene ->
+            app.waitUntil("the first frame is drawn", 5_000) { scene.renderFrame(); boxOf(frame(scene), GIF_COLOURS[0]) != null }
+            repeat(20) {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                delay(25)
+            }
+            assertEquals(emptyList(), events, "a gif in a picture drawn for an export")
+            assertNotNull(boxOf(frame(scene), GIF_COLOURS[0]))
+        }
+    }
+
     // Composed but out of the window, below a tall column, a gif reads nothing; scrolled in, it plays
     @Test
     fun aGifOffTheScreenReadsNothing() = runBlocking {
@@ -556,6 +579,31 @@ class GifPaneTest {
             isFocused = true
             app.waitUntil("it goes on") { scene.clockMillis += 50; scene.renderFrame(); shownFrames().size > shown.size }
             assertEquals((held + 1) % 3, shownFrames().last())
+        }
+    }
+
+    // The app gives Réglages' switch to its gifs: turned off while a note's gif plays, the gif is
+    // closed; on again, it plays
+    @Test
+    fun theAppsGifsFollowTheSwitchOfRéglages() = runBlocking {
+        val (_, notes) = app.folder("Projets", "Gif" to "![a](anim.gif)\n\nAprès")
+        app.noteRepository.noteEditorSession.openNote(notes.single().id)
+        app.settle()
+        TestScene { if (isPaneShown) App(AppConfiguration(800.dp, 600.dp)) }.use { scene ->
+            app.waitUntil("the gif plays", 10_000) { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            app.userPreferencesRepository.setAnimateGifs(false)
+            app.waitUntil("the gif is closed", 5_000) { scene.renderFrame(); open() == 0 }
+            val decoded = decodedFrames().size
+            repeat(10) {
+                scene.clockMillis += 100
+                scene.renderFrame()
+                delay(25)
+            }
+            assertEquals(decoded, decodedFrames().size, "frames decoded with the switch off")
+            events.clear()
+            app.userPreferencesRepository.setAnimateGifs(true)
+            app.waitUntil("it plays again", 5_000) { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            leave(scene)
         }
     }
 
