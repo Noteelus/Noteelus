@@ -741,7 +741,7 @@
     <string name="remove_encryption_damaged">A note of “%1$s” is damaged: the encryption was not removed.</string>
     <string name="move_out_title">Move out of “%1$s”?</string>
     <plurals name="move_out_text"><item quantity="one">%1$d note will no longer be encrypted.</item><item quantity="other">%1$d notes will no longer be encrypted.</item></plurals>
-    <string name="move_out_some">%1$d of the %2$d notes leave “%3$s” and will no longer be encrypted.</string>
+    <plurals name="move_out_some"><item quantity="one">%1$d of the %2$d notes leaves “%3$s” and will no longer be encrypted.</item><item quantity="other">%1$d of the %2$d notes leave “%3$s” and will no longer be encrypted.</item></plurals>
     <string name="move_out_button">Move out</string>
     <string name="copy_out_title">Copy out of “%1$s”?</string>
     <string name="copy_out_text">The copies will not be encrypted.</string>

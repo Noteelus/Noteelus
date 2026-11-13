@@ -494,15 +494,18 @@ class CompositionViewModel(
     // The files of the open note when it is of an encrypted container, read again when a container
     // opens, locks or is encrypted
     @Volatile
-    private var sealedFilesFor: Triple<Long?, Set<String>, SealedNoteFiles?>? = null
+    private var sealedFilesFor: Pair<Triple<Long?, Set<String>, String?>, SealedNoteFiles?>? = null
 
+    // Its container is read at each build: the open note can cross the border (lot K4), and its files
+    // are then where its new side keeps them
     private suspend fun sealedFilesOf(noteId: Long?): SealedNoteFiles? {
         val vault = vault ?: return null
         val open = vault.state.value.open
-        sealedFilesFor?.takeIf { it.first == noteId && it.second == open }?.let { return it.third }
         val container = noteId?.let { vault.containerOfNote(it) }
+        val key = Triple(noteId, open, container?.uuid)
+        sealedFilesFor?.takeIf { it.first == key }?.let { return it.second }
         val files = container?.let { SealedNoteFiles(vault, it.uuid, opensMediaIntoFiles = platformIsDesktop()) }
-        sealedFilesFor = Triple(noteId, open, files)
+        sealedFilesFor = key to files
         return files
     }
 

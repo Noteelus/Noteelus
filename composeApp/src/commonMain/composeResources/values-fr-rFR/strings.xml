@@ -736,7 +736,7 @@
     <string name="remove_encryption_damaged">Une note de « %1$s » est abîmée : le chiffrement n'a pas été retiré.</string>
     <string name="move_out_title">Sortir de « %1$s » ?</string>
     <plurals name="move_out_text"><item quantity="one">%1$d note ne sera plus chiffrée.</item><item quantity="other">%1$d notes ne seront plus chiffrées.</item></plurals>
-    <string name="move_out_some">%1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées.</string>
+    <plurals name="move_out_some"><item quantity="one">%1$d des %2$d notes sort de « %3$s » et ne sera plus chiffrée.</item><item quantity="other">%1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées.</item></plurals>
     <string name="move_out_button">Sortir</string>
     <string name="copy_out_title">Copier hors de « %1$s » ?</string>
     <string name="copy_out_text">Les copies ne seront pas chiffrées.</string>
