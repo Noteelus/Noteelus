@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import androidx.room3.useWriterConnection
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -159,6 +160,83 @@ class ContainerLockTest {
             assertFalse(java.io.File(app.folder, name).exists(), "the plain copy of $name is left")
             assertEquals("fichier $i", app.vault.openPicture(app.files.shownPath(uuid, name))?.decodeToString())
         }
+    }
+
+    // The away timer's lock is cancelled when the owner comes back as it fires (cameBack), and a
+    // screen that asked for a lock may go: the session zeroes the key in its own scope whatever
+    // happens to the caller, so the lock finishes too, or the opened files, Coil's pictures, the
+    // dialog and the selection would outlive the key
+    @Test
+    fun aLockWhoseCallerIsCancelledHalfWayStillFinishes() = runBlocking<Unit> {
+        val (containerId, uuid) = openContainer()
+        val noteId = app.repository.getNotesDirectlyInContainerFlow(containerId).first().single().id
+        val stored = checkNotNull(app.vault.sealNewFile(noteId, "son.mp3", ByteArray(10)))
+        val opened = java.io.File(checkNotNull(app.vault.openedCopyOf(checkNotNull(app.vault.shownPathOf(uuid, stored)))))
+        assertTrue(opened.exists())
+        val reached = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val goOn = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
+        app.vault.onLock(beforeTheKeyGoes = true) {
+            reached.complete(Unit)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { goOn.await() }
+        }
+        app.vault.onLock { heard += "after" }
+
+        val caller = app.scope.launch { app.vault.lock(containerId) }
+        reached.await()
+        caller.cancel()
+        goOn.complete(Unit)
+        caller.join()
+
+        waitUntil { !app.vault.isOpen(uuid) }
+        assertEquals(listOf("after"), heard.toList(), "what closes after the key was not told")
+        assertFalse(opened.exists(), "the opened copy outlived the key")
+        // And the container is not left half locked: it opens again, its note with it
+        app.unlock(containerId)
+        assertEquals("le texte du coffre", app.repository.getNoteById(noteId).first()?.content)
+    }
+
+    // What the vault keeps in memory, read behind its back: the key's bytes are zeroed, not only
+    // dropped, and the titles and names it had opened for the explorer go with it (§4)
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> kept(name: String): T =
+        ContainerVault::class.java.getDeclaredField(name).apply { isAccessible = true }.get(app.vault) as T
+
+    @Test
+    fun atTheLockTheKeyIsZeroedAndTheOpenedHeadsLeaveTheMemory() = runBlocking<Unit> {
+        val (containerId, uuid) = openContainer()
+        app.folder("Dossier", containerId)
+        assertEquals("Titre", app.liveTree().containers.single().notes.single().title)
+        val keys: Map<String, com.melanoxy.noteelus.data.cipher.ContainerKey> = kept("keys")
+        val heads: Map<String, Any> = kept("heads")
+        val key = checkNotNull(keys[uuid])
+        assertFalse(key.isWiped)
+        assertEquals(2, heads.size, "the note's head and the folder's are kept while it is open")
+
+        app.vault.lock(containerId)
+        assertTrue(key.isWiped, "the key was dropped with its bytes whole")
+        assertTrue(keys.isEmpty())
+        assertTrue(heads.isEmpty(), "a title or a name stayed in memory after the lock")
+
+        // The same when the encryption is removed
+        app.unlock(containerId)
+        app.liveTree()
+        val again = checkNotNull(keys[uuid])
+        assertEquals(VaultAnswer.Done, app.vault.removeEncryption(containerId, PASSWORD.toCharArray()))
+        assertTrue(again.isWiped)
+        assertTrue(heads.isEmpty())
+    }
+
+    // The pane copies the text as shown: no mark, a bullet for a dash, other line ends. The lock
+    // still knows it for a text of the container
+    @Test
+    fun theClipboardIsEmptiedOfWhatThePaneCopiedWithItsMarksGone() = runBlocking<Unit> {
+        val containerId = app.container()
+        app.note(NotePlace.Container(containerId), "Titre", "Le **mot de passe** du wifi\n\n- est `cactus-42`\n")
+        app.encrypt(containerId)
+        app.clipboard.copied = "mot de passe du wifi\n• est cactus-42"
+        app.vault.lock(containerId)
+        assertNull(app.clipboard.copied)
     }
 
     private suspend fun waitUntil(condition: () -> Boolean) {
