@@ -105,7 +105,10 @@ internal fun NoteeShownTextField(
     paneRow: Int = 0,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.blockNow(), editing) }
-    var isEditing by remember { mutableStateOf(startsFocused) }
+    // A text drawn with the focus asked for it, as the paragraph Enter opened in place of the item
+    // that goes in the same frame, is a field at once: it takes the focus in that frame, and no key
+    // typed after it finds no text to go to
+    var isEditing by remember { mutableStateOf(startsFocused || editing.focus != null) }
     // A long press on a text typed in selects its words, and moves no line
     SideEffect { paneRows?.setEditing(paneRow, isEditing) }
     val laysOutRows = paneRows?.takeIf { !it.isList }
@@ -301,9 +304,10 @@ internal fun NoteeShownTextField(
             event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
                 event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
             // Enter with a rule of its kind, or before the text the focus was sent to has it, is a
-            // key here, and the field types no line end; else it is a line end typed in the text
+            // key here, and the field types no line end; else it is a line end typed in the text.
+            // A selection does not change the rule, which is where the caret is in no kind
             (event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed &&
-                editor.value.selection.collapsed && editor.value.composition == null ->
+                editor.value.composition == null ->
                 event.type == KeyEventType.KeyDown && editor.enterKey()
             else -> false
         }
