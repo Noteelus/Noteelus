@@ -325,4 +325,16 @@ class ExplorerClipboardTest {
         assertEquals("![cat]($name)", copy.content)
         assertTrue(app.fileStorageManager.fileExists(path))
     }
+
+    @Test
+    fun duplicateNoteDuplicatesInPlaceAndOpensIt() = runBlocking {
+        val (folder, notes) = app.folder("Dossier", "Recette" to "œufs")
+        val note = notes.single()
+
+        click(ActionBarAction.DuplicateNote(note.id))
+
+        assertEquals(listOf("Recette", "Recette (copy)"), titlesOf(folder))
+        val copy = app.noteDao.getNotesAssociatedWithAFolderFlow(folder.id).first().last()
+        assertEquals(copy.id, app.noteRepository.noteEditorSession.editorStateFlow.value.noteId, "duplicated note is opened")
+    }
 }

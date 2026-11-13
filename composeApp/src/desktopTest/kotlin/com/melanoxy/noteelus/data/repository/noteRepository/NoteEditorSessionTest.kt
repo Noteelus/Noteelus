@@ -1402,4 +1402,97 @@ class NoteEditorSessionTest {
 
         assertTrue(session.canUndo)
     }
+
+    // ---- NAVIGATION HISTORY ----
+
+    @Test
+    fun openingNotesPopulatesNavigationHistoryAndNavigateBackRestoresPreviousNote() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+
+        session.openNote(first)
+        session.openNote(second)
+
+        assertTrue(session.navigationHistory.canNavigateBack.value)
+        assertFalse(session.navigationHistory.canNavigateForward.value)
+
+        val navigated = session.navigateBack()
+        assertTrue(navigated)
+        assertEquals(first, session.state.noteId)
+        assertEquals("first", session.text)
+        assertFalse(session.navigationHistory.canNavigateBack.value)
+        assertTrue(session.navigationHistory.canNavigateForward.value)
+
+        val forwardNavigated = session.navigateForward()
+        assertTrue(forwardNavigated)
+        assertEquals(second, session.state.noteId)
+        assertEquals("second", session.text)
+    }
+
+    @Test
+    fun navigatingBackSavesUnsavedEditsBeforeSwitching() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+
+        session.openNote(first)
+        session.openNote(second)
+        session.type("second edited before going back")
+
+        session.navigateBack()
+
+        assertEquals("second edited before going back", noteDao.note(second).content)
+        assertEquals(first, session.state.noteId)
+    }
+
+    @Test
+    fun navigatingBackPreservesCaretPosition() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first long text content")
+        val second = createNote(folderId, "second")
+
+        session.openNote(first)
+        session.edit(session.state.bufferId) { it.copy(selection = TextRange(5)) }
+        session.openNote(second)
+
+        session.navigateBack()
+
+        assertEquals(first, session.state.noteId)
+        assertEquals(TextRange(5), session.state.textFieldValue.selection)
+    }
+
+    @Test
+    fun navigateBackWhenNoHistoryReturnsFalseAndDoesNotChangeNote() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val note = createNote(folderId, "only note")
+
+        session.openNote(note)
+        val navigated = session.navigateBack()
+
+        assertFalse(navigated)
+        assertEquals(note, session.state.noteId)
+    }
+
+    @Test
+    fun reopenAtLaunchInitializesNavigationHistory() = runTest {
+        val session = newSession()
+        val folderId = createFolder()
+        val first = createNote(folderId, "first")
+        val second = createNote(folderId, "second")
+
+        session.reopenAtLaunch(first)
+        assertEquals(first, session.navigationHistory.currentNoteId)
+        assertFalse(session.navigationHistory.canNavigateBack.value)
+
+        session.openNote(second)
+        assertTrue(session.navigationHistory.canNavigateBack.value)
+
+        session.navigateBack()
+        assertEquals(first, session.state.noteId)
+    }
 }

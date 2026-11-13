@@ -798,5 +798,7 @@ private fun shortcutLabel(shortcut: KeyShortcut, isMac: Boolean): String {
         KeyShortcut.REDO -> if (isMac) "Shift+$mod+Z" else "$mod+Y"
         KeyShortcut.FIND -> "$mod+F"
         KeyShortcut.REPLACE -> if (isMac) "Option+$mod+F" else "$mod+H"
+        KeyShortcut.NAVIGATE_BACK -> if (isMac) "Cmd+[" else "Alt+Left"
+        KeyShortcut.NAVIGATE_FORWARD -> if (isMac) "Cmd+]" else "Alt+Right"
     }
 }

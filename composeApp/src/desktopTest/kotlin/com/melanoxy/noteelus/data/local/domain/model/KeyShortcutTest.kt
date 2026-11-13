@@ -148,4 +148,54 @@ class KeyShortcutTest {
         assertEquals("Ctrl+Z", KeyShortcut.UNDO.keysName(PlatformOs.WINDOWS))
         assertEquals("Ctrl+Y", KeyShortcut.REDO.keysName(PlatformOs.WINDOWS))
     }
+
+    // ---- NAVIGATE BACK & FORWARD ----
+
+    @Test
+    fun cmdBracketsNavigateOnMac() {
+        assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.LeftBracket, cmd = true).toShortcut(PlatformOs.MAC))
+        assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.RightBracket, cmd = true).toShortcut(PlatformOs.MAC))
+    }
+
+    @Test
+    fun altArrowsNavigateOnWindowsAndAndroid() {
+        listOf(PlatformOs.WINDOWS, PlatformOs.ANDROID).forEach { os ->
+            assertEquals(KeyShortcut.NAVIGATE_BACK, keyDown(Key.DirectionLeft, alt = true).toShortcut(os), "$os back")
+            assertEquals(KeyShortcut.NAVIGATE_FORWARD, keyDown(Key.DirectionRight, alt = true).toShortcut(os), "$os forward")
+        }
+    }
+
+    @Test
+    fun altArrowsDoNotNavigateOnMac() {
+        // On Mac, Alt+Left/Right jumps words in text fields
+        assertEquals(null, keyDown(Key.DirectionLeft, alt = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.DirectionRight, alt = true).toShortcut(PlatformOs.MAC))
+    }
+
+    @Test
+    fun cmdBracketsDoNotNavigateOnWindows() {
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.RightBracket, cmd = true).toShortcut(PlatformOs.WINDOWS))
+    }
+
+    @Test
+    fun navigationShortcutsRequireExactModifiers() {
+        // Extra modifiers (Shift, Ctrl) invalidate shortcut
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, shift = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.LeftBracket, cmd = true, ctrl = true).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, shift = true).toShortcut(PlatformOs.WINDOWS))
+        assertEquals(null, keyDown(Key.DirectionLeft, alt = true, ctrl = true).toShortcut(PlatformOs.WINDOWS))
+
+        // Bare keys without modifiers
+        assertEquals(null, keyDown(Key.LeftBracket).toShortcut(PlatformOs.MAC))
+        assertEquals(null, keyDown(Key.DirectionLeft).toShortcut(PlatformOs.WINDOWS))
+    }
+
+    @Test
+    fun navigationKeysNamesMatchPlatformConventions() {
+        assertEquals("⌘[", KeyShortcut.NAVIGATE_BACK.keysName(PlatformOs.MAC))
+        assertEquals("⌘]", KeyShortcut.NAVIGATE_FORWARD.keysName(PlatformOs.MAC))
+        assertEquals("Alt+←", KeyShortcut.NAVIGATE_BACK.keysName(PlatformOs.WINDOWS))
+        assertEquals("Alt+→", KeyShortcut.NAVIGATE_FORWARD.keysName(PlatformOs.WINDOWS))
+    }
 }

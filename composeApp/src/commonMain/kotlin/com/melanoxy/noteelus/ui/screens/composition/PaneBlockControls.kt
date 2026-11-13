@@ -992,12 +992,7 @@ private fun PaneBlockPlus(
     DisposableEffect(Unit) {
         onDispose { onHoverChange(false) }
     }
-    // In three groups: what is written (text, title, list), what holds data (table, graph, field),
-    // what lays out the page (picture, section, divider)
-    val entries = PaneInsertKind.entries.flatMap { kind ->
-        val entry = NoteeMenuEntry.Action(label = stringResource(kind.label), icon = kind.icon, onClick = { onInsert(kind) })
-        if (kind == PaneInsertKind.Table || kind == PaneInsertKind.Picture) listOf(NoteeMenuEntry.Divider, entry) else listOf(entry)
-    }
+    val entries = paneInsertMenuEntries(onInsert)
 
     Box(modifier = modifier) {
         Box(

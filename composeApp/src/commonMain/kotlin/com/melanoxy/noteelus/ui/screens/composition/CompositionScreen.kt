@@ -77,7 +77,10 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeCallo
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeQuote.NoteeQuote
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTable.NoteeTable
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeTitle.NoteeTitle
+import com.melanoxy.noteelus.ui.components.items.NoteeIconButton
 import com.melanoxy.noteelus.ui.components.items.trafficLightControls.TrafficLightControls
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import com.melanoxy.noteelus.ui.theme.DefaultElevation
@@ -86,7 +89,10 @@ import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
+import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_back_to_previous_note
 import com.melanoxy.noteelus.ui.components.scroller.PaneSources
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptLazyListState
@@ -179,25 +185,40 @@ fun CompositionScreen(
         )
     ) {
 
-        if (platformIsDesktop()) Column(
+        val canNavigateBack by compositionUiState.canNavigateBackStateFlow.collectAsStateWithLifecycle()
+
+        if (platformIsDesktop() || canNavigateBack) Column(
             modifier = Modifier.fillMaxWidth().height(SmallIconSize).shadow(
                 elevation = if (isFullScreen) 0.dp else DefaultElevation,
             ).background(if (isFullScreen) Notee.colors.cardBg else Notee.colors.headerBg),
             verticalArrangement = Arrangement.Bottom,
-
-            ) {
+        ) {
 
             Row(
-                modifier = Modifier.fillMaxSize().weight(1f),
+                modifier = Modifier.fillMaxSize().weight(1f).padding(start = SmallPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-
             ) {
 
-                TrafficLightControls(
-                    modifier = Modifier,
-                    windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
-                )
+                if (canNavigateBack) {
+                    NoteeIconButton(
+                        icon = ActionbarIconPack.ArrowLeft,
+                        onClick = compositionUiState.onNavigateBack,
+                        tooltip = Res.string.composition_back_to_previous_note,
+                        shortcut = compositionUiState.navigateBackShortcut,
+                        size = SmallIconSize,
+                        iconSize = 16.dp,
+                        tint = Notee.colors.icon.copy(alpha = 0.55f),
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                if (platformIsDesktop()) {
+                    TrafficLightControls(
+                        modifier = Modifier,
+                        windowControlButtonsStateFlow = compositionUiState.windowControlButtonsStateFlow
+                    )
+                }
 
             }
 

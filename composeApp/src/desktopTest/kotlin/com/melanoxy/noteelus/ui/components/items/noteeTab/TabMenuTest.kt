@@ -23,9 +23,11 @@ import com.melanoxy.noteelus.ui.theme.lightNoteeColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.explorer_copy_suffix
 import noteelus.composeapp.generated.resources.explorer_tool_delete
 import noteelus.composeapp.generated.resources.explorer_tool_rename
 import noteelus.composeapp.generated.resources.tab_menu_add_favourite
+import noteelus.composeapp.generated.resources.tab_menu_duplicate
 import noteelus.composeapp.generated.resources.tab_menu_remove_favourite
 import noteelus.composeapp.generated.resources.tab_menu_reveal
 import org.jetbrains.compose.resources.getString
@@ -48,6 +50,7 @@ class TabMenuTest {
     private val addFavourite = runBlocking { getString(Res.string.tab_menu_add_favourite) }
     private val removeFavourite = runBlocking { getString(Res.string.tab_menu_remove_favourite) }
     private val reveal = runBlocking { getString(Res.string.tab_menu_reveal) }
+    private val duplicate = runBlocking { getString(Res.string.tab_menu_duplicate) }
     private val delete = runBlocking { getString(Res.string.explorer_tool_delete) }
 
     // Three notes in a folder, the third one open
@@ -102,11 +105,28 @@ class TabMenuTest {
         threeNotes()
         scene().use { scene ->
             scene.openMenuOf("Un")
-            assertEquals(listOf(rename, addFavourite, reveal, delete), scene.popupTexts.map { it.first })
+            assertEquals(listOf(rename, addFavourite, reveal, duplicate, delete), scene.popupTexts.map { it.first })
             assertEquals(note("Trois").id, openNoteId, "the open note stays the open one")
             scene.pressKey(Key.Escape)
             app.waitUntil("the menu is closed") { scene.renderFrame(); scene.clockMillis += 1_000; scene.popupTexts.isEmpty() }
             assertEquals(note("Trois").id, openNoteId)
+        }
+    }
+
+    @Test
+    fun duplicateDuplicatesTheTabsNoteAndOpensTheCopy() = runBlocking {
+        threeNotes()
+        val copySuffix = getString(Res.string.explorer_copy_suffix)
+        val copyTitle = "Deux $copySuffix"
+        scene().use { scene ->
+            scene.openMenuOf("Deux")
+            scene.choose(duplicate)
+            app.waitUntil("$copyTitle exists in the database") {
+                app.noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().any { it.title == copyTitle }
+            }
+            val copy = app.noteDao.getNotesAssociatedWithAFolderFlow(folderId).first().first { it.title == copyTitle }
+            app.waitUntil("the copy is open") { openNoteId == copy.id }
+            assertEquals("texte deux", copy.content, "the content was copied")
         }
     }
 

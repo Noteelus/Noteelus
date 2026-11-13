@@ -18,6 +18,10 @@ data class CompositionUiState(
     val onPaneFiles: (paths: Set<String>) -> Unit = {},
     // The dialog of the keys of this device, while it is open
     val keysStateFlow: StateFlow<NoteeKeysUiState?> = MutableStateFlow(null),
+    // Quiet back return button after following a note link
+    val canNavigateBackStateFlow: StateFlow<Boolean> = MutableStateFlow(false),
+    val onNavigateBack: () -> Unit = {},
+    val navigateBackShortcut: String? = null,
     // « Modifier dans l'éditeur » on the item with this key: the editor's cursor goes to the start of
     // the item's text, the editor is shown and takes the focus
     val onEditInEditor: (itemKey: String) -> Unit = {},

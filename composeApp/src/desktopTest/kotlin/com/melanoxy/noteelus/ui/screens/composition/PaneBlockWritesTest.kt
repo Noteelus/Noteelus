@@ -12,6 +12,9 @@ import kotlin.test.assertEquals
 class PaneBlockWritesTest {
 
     private val words = mapOf(
+        PaneInsertKind.Heading1 to listOf("Titre"),
+        PaneInsertKind.Heading2 to listOf("Titre"),
+        PaneInsertKind.Heading3 to listOf("Titre"),
         PaneInsertKind.Title to listOf("Titre"),
         PaneInsertKind.Table to listOf("Colonne 1", "Colonne 2"),
         PaneInsertKind.Graph to listOf("Titre"),
@@ -34,8 +37,16 @@ class PaneBlockWritesTest {
     fun eachKindWritesWhatTheToolbarWrites() {
         val note = "Un\n\nDeux\n"
         assertEquals("Un\n\n[]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Text))
+        assertEquals("Un\n\n# [Titre]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Heading1))
+        assertEquals("Un\n\n## [Titre]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Heading2))
+        assertEquals("Un\n\n### [Titre]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Heading3))
         assertEquals("Un\n\n# [Titre]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Title))
+        assertEquals("Un\n\n- []\n\nDeux\n", inserted(note, 0, PaneInsertKind.BulletList))
+        assertEquals("Un\n\n1. []\n\nDeux\n", inserted(note, 0, PaneInsertKind.NumberedList))
+        assertEquals("Un\n\n- [ ] []\n\nDeux\n", inserted(note, 0, PaneInsertKind.Checklist))
         assertEquals("Un\n\n- [ ] []\n\nDeux\n", inserted(note, 0, PaneInsertKind.List))
+        assertEquals("Un\n\n>[]\n\nDeux\n", inserted(note, 0, PaneInsertKind.Quote))
+        assertEquals("Un\n\n```[]\n```\n\nDeux\n", inserted(note, 0, PaneInsertKind.Code))
         assertEquals("Un\n\n| [Colonne 1] | Colonne 2 |\n|---|---|\n|  |  |\n\nDeux\n", inserted(note, 0, PaneInsertKind.Table))
         assertEquals("Un\n\n```graph-line [Titre]\nx: [1, 2, 3]\ny: [8, 12, 16]\n```\n\nDeux\n", inserted(note, 0, PaneInsertKind.Graph))
         assertEquals("Un\n\n::var[Libellé]{champ=[]}\n\nDeux\n", inserted(note, 0, PaneInsertKind.Field))

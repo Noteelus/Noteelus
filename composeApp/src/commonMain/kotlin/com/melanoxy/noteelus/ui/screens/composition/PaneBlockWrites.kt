@@ -12,32 +12,46 @@ import com.melanoxy.noteelus.notee.noteeBlockMoveEdits
 import com.melanoxy.noteelus.notee.noteeFirstLineStart
 import com.melanoxy.noteelus.notee.noteePieceMoveEdits
 import com.melanoxy.noteelus.notee.withNoteeEdits
+import androidx.compose.runtime.Composable
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
 import com.melanoxy.noteelus.notee.format.insertTableOrRow
 import com.melanoxy.noteelus.notee.format.setHeading
 import com.melanoxy.noteelus.notee.format.toggleCheckbox
+import com.melanoxy.noteelus.notee.format.toggleCode
 import com.melanoxy.noteelus.notee.format.toggleDetailsSection
+import com.melanoxy.noteelus.notee.format.toggleQuote
+import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Blockquote
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.ChartDots
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Checkbox
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Pilcrow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Prompt
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SeparatorHorizontal
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.SourceCode
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TableRow
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.TextSize
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Variable
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_insert_bullet_list
 import noteelus.composeapp.generated.resources.composition_insert_divider
 import noteelus.composeapp.generated.resources.composition_insert_list
+import noteelus.composeapp.generated.resources.composition_insert_numbered_list
 import noteelus.composeapp.generated.resources.composition_insert_picture
 import noteelus.composeapp.generated.resources.composition_insert_text
 import noteelus.composeapp.generated.resources.composition_insert_title
+import noteelus.composeapp.generated.resources.toolbar_blockquote
+import noteelus.composeapp.generated.resources.toolbar_checkbox
+import noteelus.composeapp.generated.resources.toolbar_code
 import noteelus.composeapp.generated.resources.toolbar_collapsed_section
 import noteelus.composeapp.generated.resources.toolbar_field
 import noteelus.composeapp.generated.resources.toolbar_graph
+import noteelus.composeapp.generated.resources.toolbar_heading_1
+import noteelus.composeapp.generated.resources.toolbar_heading_2
+import noteelus.composeapp.generated.resources.toolbar_heading_3
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_word_column_1
 import noteelus.composeapp.generated.resources.toolbar_word_column_2
@@ -45,6 +59,7 @@ import noteelus.composeapp.generated.resources.toolbar_word_field_name
 import noteelus.composeapp.generated.resources.toolbar_word_label
 import noteelus.composeapp.generated.resources.toolbar_word_title
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 // What a handle of the pane takes, but for a whole block: one row of it, the line at index of a
 // paragraph, or the item at index of a list with the items under it. count is how many rows the
@@ -68,19 +83,34 @@ internal data class PaneItemSource(val start: Int, val end: Int, val group: Stri
 // A place the pane's + chose: after the part at after, in this text of this note
 data class PanePlace(val bufferId: Long, val text: String, val after: IntRange)
 
-// What the pane's + inserts, as the toolbar does: its label and icon, the words it writes for the
-// user to type over, and how the toolbar's own function writes it on an empty line. The picture
+// What the pane's + and context menu insert, as the toolbar does: its label and icon, the words it writes
+// for the user to type over, and how the toolbar's own function writes it on an empty line. The picture
 // goes through the toolbar's file dialog, and the divider has no button of its own
-enum class PaneInsertKind(val label: StringResource, val icon: ImageVector, val words: List<StringResource> = emptyList()) {
+enum class PaneInsertKind(
+    val label: StringResource,
+    val icon: ImageVector,
+    val words: List<StringResource> = emptyList(),
+) {
     Text(Res.string.composition_insert_text, ToolbarIconPack.Pilcrow),
-    Title(Res.string.composition_insert_title, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
-    List(Res.string.composition_insert_list, ToolbarIconPack.Checkbox),
+    Heading1(Res.string.toolbar_heading_1, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
+    Heading2(Res.string.toolbar_heading_2, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
+    Heading3(Res.string.toolbar_heading_3, ToolbarIconPack.TextSize, listOf(Res.string.toolbar_word_title)),
+    BulletList(Res.string.composition_insert_bullet_list, ToolbarIconPack.Pilcrow),
+    NumberedList(Res.string.composition_insert_numbered_list, ToolbarIconPack.Pilcrow),
+    Checklist(Res.string.toolbar_checkbox, ToolbarIconPack.Checkbox),
+    Quote(Res.string.toolbar_blockquote, ToolbarIconPack.Blockquote),
+    Code(Res.string.toolbar_code, ToolbarIconPack.Prompt),
     Table(Res.string.toolbar_table, ToolbarIconPack.TableRow, listOf(Res.string.toolbar_word_column_1, Res.string.toolbar_word_column_2)),
     Graph(Res.string.toolbar_graph, ToolbarIconPack.ChartDots, listOf(Res.string.toolbar_word_title)),
     Field(Res.string.toolbar_field, ToolbarIconPack.Variable, listOf(Res.string.toolbar_word_label, Res.string.toolbar_word_field_name)),
-    Picture(Res.string.composition_insert_picture, ToolbarIconPack.Polaroid),
     Section(Res.string.toolbar_collapsed_section, ToolbarIconPack.SourceCode, listOf(Res.string.toolbar_word_title)),
-    Divider(Res.string.composition_insert_divider, ToolbarIconPack.SeparatorHorizontal),
+    Picture(Res.string.composition_insert_picture, ToolbarIconPack.Polaroid),
+    Divider(Res.string.composition_insert_divider, ToolbarIconPack.SeparatorHorizontal);
+
+    companion object {
+        val Title: PaneInsertKind get() = Heading1
+        val List: PaneInsertKind get() = Checklist
+    }
 }
 
 // How the toolbar writes this kind on an empty line, with the words read in the app's language.
@@ -88,14 +118,41 @@ enum class PaneInsertKind(val label: StringResource, val icon: ImageVector, val 
 internal fun PaneInsertKind.toolbarWrite(words: kotlin.collections.List<String>): ((TextAndSelection) -> TextAndSelection)? = when (this) {
     PaneInsertKind.Text -> { line -> line }
     // The word to type over, then the toolbar's # on its line
-    PaneInsertKind.Title -> { line -> line.typed(words[0]).setHeading(1) }
-    PaneInsertKind.List -> { line -> line.toggleCheckbox() }
+    PaneInsertKind.Heading1 -> { line -> line.typed(words[0]).setHeading(1) }
+    PaneInsertKind.Heading2 -> { line -> line.typed(words[0]).setHeading(2) }
+    PaneInsertKind.Heading3 -> { line -> line.typed(words[0]).setHeading(3) }
+    PaneInsertKind.BulletList -> { line -> line.typed("- ").let { it.copy(selection = TextRange(it.selection.max)) } }
+    PaneInsertKind.NumberedList -> { line -> line.typed("1. ").let { it.copy(selection = TextRange(it.selection.max)) } }
+    PaneInsertKind.Checklist -> { line -> line.toggleCheckbox() }
+    PaneInsertKind.Quote -> { line -> line.toggleQuote() }
+    PaneInsertKind.Code -> { line -> line.toggleCode() }
     PaneInsertKind.Table -> { line -> line.insertTableOrRow(words[0], words[1]) }
     PaneInsertKind.Graph -> { line -> line.insertGraph(words[0]) }
     PaneInsertKind.Field -> { line -> line.insertField(words[0], words[1]) }
     PaneInsertKind.Section -> { line -> line.toggleDetailsSection(words[0]) }
     PaneInsertKind.Divider -> { line -> line.typed("---").let { it.copy(selection = TextRange(it.selection.max)) } }
     PaneInsertKind.Picture -> null
+}
+
+// The insert actions for all kinds, grouped with dividers between major categories matching the toolbar layout
+@Composable
+internal fun paneInsertMenuEntries(onInsert: (PaneInsertKind) -> Unit): kotlin.collections.List<NoteeMenuEntry> {
+    return PaneInsertKind.entries.flatMap { kind ->
+        val entry = NoteeMenuEntry.Action(
+            label = stringResource(kind.label),
+            icon = kind.icon,
+            onClick = { onInsert(kind) },
+        )
+        if (kind == PaneInsertKind.BulletList ||
+            kind == PaneInsertKind.Quote ||
+            kind == PaneInsertKind.Table ||
+            kind == PaneInsertKind.Section
+        ) {
+            listOf(NoteeMenuEntry.Divider, entry)
+        } else {
+            listOf(entry)
+        }
+    }
 }
 
 // The text with a word typed at the cursor, selected
