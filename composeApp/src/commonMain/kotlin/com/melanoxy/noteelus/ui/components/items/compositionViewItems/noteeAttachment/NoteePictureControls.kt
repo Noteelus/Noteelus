@@ -443,11 +443,14 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
         stringResource(Res.string.composition_picture_medium),
         stringResource(Res.string.composition_picture_large),
     )
+    // A mouse goes on from the pictures to the pill through its margin. On a phone the pill sits
+    // inside the pictures and the margin takes no touch: a finger beside the pill reaches the picture
+    val margin = Modifier.padding(PillMargin)
     Box(
         Modifier
             .matchParentSize()
             .besideThePictures(controls)
-            // The pointer goes on from the pictures to the pill through the gap above it
+            .then(if (controls.isTouch) margin else Modifier)
             .pointerInput(controls) {
                 awaitPointerEventScope {
                     while (true) {
@@ -460,8 +463,7 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
                     }
                 }
             }
-            // The pointer goes on from the pictures to the pill through this margin
-            .padding(PillMargin)
+            .then(if (controls.isTouch) Modifier else margin)
             .alpha(alpha)
     ) {
         // The card of the crop bar, floating, the size the picture has lit
