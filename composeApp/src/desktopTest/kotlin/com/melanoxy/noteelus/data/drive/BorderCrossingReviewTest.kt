@@ -237,6 +237,24 @@ class BorderCrossingReviewTest {
         nothingLeftToDelete()
     }
 
+    // A folder the same way: its old Drive folder kept its name in clear for ever, and B, whose own
+    // folder was still on Drive, held the folder's notes out of both passes for ever
+    @Test
+    fun aFolderMovedInOutAndInAgainBeforeAnySyncLeavesNothingInClearAndTheOtherDeviceFollows() = runBlocking<Unit> {
+        made(inFolder = true)
+        assertEquals(PasteOutcome.Pasted, a.moveFolder("Coffre"))
+        assertEquals(PasteOutcome.Pasted, a.moveFolder("Travail"))
+        assertEquals(PasteOutcome.Pasted, a.moveFolder("Coffre"))
+        repeat(2) { a.synced() }
+        assertEquals(listOf(DRIVE_KIND_SEALED_FOLDER), filesOf(folderUuid).map { it.appProperties[DRIVE_KIND] })
+        assertEquals(emptyList(), drive.holding(marker))
+        repeat(2) { b.synced() }
+        assertEquals("Coffre/Dossier", b.placeOf(uuid))
+        assertEquals("Coffre/Dossier", b.placeOf(other))
+        nothingLeftToDelete()
+        for (device in devices) assertEquals("texte de départ $marker", device.textOf(uuid))
+    }
+
     // The same dance on B while A moved the note in: B's note is plain again with no sync row. Before,
     // B sent it to Drive as a new plain note: the text of a note Drive held sealed, readable there
     @Test
@@ -283,6 +301,32 @@ class BorderCrossingReviewTest {
 
     @Test fun aMoveOutMetByASealedEditCutBeforeTheOtherTextGoesOverThePlainFileLosesNoText() = aMoveOutMetByASealedEditCutAtTheOverwrite(answerLost = false)
     @Test fun aMoveOutMetByASealedEditCutOnceTheOtherTextIsOverThePlainFileLosesNoText() = aMoveOutMetByASealedEditCutAtTheOverwrite(answerLost = true)
+
+    // B's sealed edit reaches Drive between the listing of A's pass and the moment A deletes the sealed
+    // file its note left: A reads the file's revision again just before the delete (one request,
+    // Drive v3 has no If-Match), leaves it, and takes B's text in at its next pass
+    @Test
+    fun aSealedEditSentBetweenTheListingAndTheDeleteOfTheOldFileIsNeverDeletedUnopened() = runBlocking<Unit> {
+        made(inCoffre = true)
+        b.open("Coffre")
+        b.type(b.noteIdOf(uuid), "scellé sur B pendant la passe de A $marker")
+        assertEquals(PasteOutcome.Pasted, a.move(uuid, "Travail"))
+        var inside = false
+        drive.beforeAnswer = { method, _ ->
+            // A's first write is its new plain file: its listing is behind it
+            if (!inside && method == "POST") {
+                inside = true
+                b.synced()
+            }
+        }
+        a.synced()
+        drive.beforeAnswer = null
+        assertTrue(inside)
+        assertEquals(1, filesOf(uuid).count { it.appProperties[DRIVE_KIND] == DRIVE_KIND_SEALED_NOTE }, "A deleted the file that holds B's edit unopened")
+        repeat(2) { for (device in devices) device.synced() }
+        val texts = everyText()
+        assertTrue("scellé sur B pendant la passe de A $marker" in texts && "texte de départ $marker" in texts, "a text is lost: $texts")
+    }
 
     // ---- AN OLD PLAIN FOLDER THAT WAITS ----
 

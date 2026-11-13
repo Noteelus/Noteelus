@@ -5,6 +5,7 @@ import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.ContainerSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.DriveConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
@@ -343,7 +344,9 @@ internal class DriveSyncEngine(
         val bases = dao.folderSyncRows().associateBy { it.uuid }
         for (uuid in locals.keys + bases.keys + tree.folders.keys - sealedHere.folders) {
             val local = locals[uuid]
-            val base = bases[uuid]
+            // A row that keeps only the folder's file (moved into an encrypted container and out
+            // again before any sync) is no base: this device's side wins, as after a sync cut
+            val base = bases[uuid]?.takeIf { it.name != FOLDER_SYNC_UNKNOWN_BASE }
             val remote = tree.folders[uuid]
             when {
                 // Deleted for good on one side: settled once the notes are, in finishFolders
