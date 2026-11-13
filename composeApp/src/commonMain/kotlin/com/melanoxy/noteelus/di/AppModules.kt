@@ -53,6 +53,9 @@ import com.melanoxy.noteelus.data.services.FileStorageManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.vault.addSealedPictures
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -127,6 +130,13 @@ val repositoryModule = module {
             settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
             clipboard = getOrNull<SystemClipboard>(),
         ).also { vault ->
+            // A picture of an encrypted container opens in memory, never from a file in clear, and
+            // what Coil keeps of it decoded goes at the lock
+            var imageLoader: ImageLoader? = null
+            SingletonImageLoader.setSafe { context ->
+                ImageLoader.Builder(context).components { addSealedPictures(vault) }.build().also { imageLoader = it }
+            }
+            vault.onLock { imageLoader?.memoryCache?.clear() }
             get<CoroutineScope>().launch {
                 // No opened copy outlives a run
                 runCatching { vault.cleanUpFiles() }
