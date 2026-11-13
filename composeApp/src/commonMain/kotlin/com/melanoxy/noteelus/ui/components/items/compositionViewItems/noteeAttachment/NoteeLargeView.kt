@@ -45,7 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.key
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -202,7 +204,7 @@ private class NoteeLargeZoom {
 private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, at: Int, isTouch: Boolean) {
     val look = LocalNoteeLargeLook.current
     val colors = Notee.colors
-    val scrim = if (look == NoteeLargeLook.Dark) LargeScrim else colors.windowBg.copy(alpha = 0.97f)
+    val scrim = if (look == NoteeLargeLook.Dark) LargeScrim else colors.windowBg
     val onScrim = if (look == NoteeLargeLook.Dark) Color.White else colors.text
     val focus = remember { FocusRequester() }
     val count = viewer.entries.size
@@ -255,12 +257,16 @@ private fun NoteeLargeContent(viewer: NoteeLargeViewer, entry: NoteeLargeEntry, 
             }
             // The stage takes the clicks beside the picture up to the window's edges: they close it
             Box(Modifier.weight(1f)) {
-                NoteeLargeStage(
-                    entry, zoom, onScrim, look,
-                    margins = if (isTouch) StageMargins(0.dp, 12.dp) else StageMargins(76.dp, 20.dp),
-                    onSwipe = { by -> viewer.go(by) },
-                    onClose = { viewer.close() },
-                )
+                // Each one in a stage of its own: nothing of the one before (its decoded picture, its
+                // proportions) shows for a frame in the next
+                key(entry.itemKey, entry.index) {
+                    NoteeLargeStage(
+                        entry, zoom, onScrim, look,
+                        margins = if (isTouch) StageMargins(0.dp, 12.dp) else StageMargins(76.dp, 20.dp),
+                        onSwipe = { by -> viewer.go(by) },
+                        onClose = { viewer.close() },
+                    )
+                }
             }
         }
         // The arrows, at the sides: none before the first nor after the last. A finger swipes
@@ -404,7 +410,7 @@ private fun NoteeLargeStage(
                     fill = true,
                     modifier = Modifier.fillMaxSize(),
                     onSize = { size ->
-                        if (pictureRatio == null) pictureRatio = size.width / size.height
+                        if (size.width > 0f && size.height > 0f) pictureRatio = size.width / size.height
                         val across = if (file.look.rotation % 180 == 0) size.width else size.height
                         if (across > zoom.sourceWidth) zoom.sourceWidth = across
                     },
@@ -464,7 +470,7 @@ private fun LargeVideoPicture(entry: NoteeLargeEntry, poster: VideoPoster?, own:
             picture != null -> Image(bitmap = picture, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
         if (own?.isPlaying != true) Box(
-            Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.45f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+            Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                 .clickable(role = Role.Button) { entry.uiState.onPlayOrPause(entry.file) },
             contentAlignment = Alignment.Center,
         ) {
@@ -539,5 +545,5 @@ private fun LargeControl(icon: ImageVector, label: String, look: NoteeLargeLook,
     }
 }
 
-// The scrim of the look built: near black, a hint of blue, in both themes
-private val LargeScrim = Color(0xF50B0C0F)
+// The scrim of the look built: near black, a hint of blue, in both themes, hiding the note under it
+private val LargeScrim = Color(0xFF0B0C0F)

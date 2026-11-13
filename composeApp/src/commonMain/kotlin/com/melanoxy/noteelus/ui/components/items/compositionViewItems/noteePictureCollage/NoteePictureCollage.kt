@@ -74,6 +74,8 @@ internal fun NoteePictureCollage(
                 look = single.look,
                 fill = false,
                 modifier = Modifier.fillMaxWidth(),
+                // Kept for the large view, which then opens at the picture's proportions at once
+                onSize = { size -> if (size.width > 0f && size.height > 0f) NoteePictureRatios[single.path] = size.width / size.height },
                 showsControls = showsControls?.let { shows -> { shows(0) } },
             )
         } else tile(single, 0, modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(shape)) {
@@ -82,6 +84,7 @@ internal fun NoteePictureCollage(
                 look = if (framed == 0 && framedLook != null) framedLook else single.look,
                 fill = true,
                 modifier = Modifier.fillMaxSize(),
+                onSize = { size -> if (size.width > 0f && size.height > 0f) NoteePictureRatios[single.path] = size.width / size.height },
                 animates = framed != 0,
                 showsControls = showsControls?.let { shows -> { shows(0) } },
             )
