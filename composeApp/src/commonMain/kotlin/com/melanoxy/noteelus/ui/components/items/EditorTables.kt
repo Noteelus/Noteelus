@@ -27,6 +27,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.melanoxy.noteelus.notee.NoteeEditorResults
 import com.melanoxy.noteelus.notee.NoteeEditorShown
+import com.melanoxy.noteelus.notee.NoteeFold
+import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.notee.noteeGuardedEdit
 import com.melanoxy.noteelus.notee.NoteeResultWay
 import com.melanoxy.noteelus.notee.NoteeShownResult
 import com.melanoxy.noteelus.notee.NoteeShownText
@@ -44,20 +48,33 @@ enum class EditorResultsWay { After, InPlace, None }
 
 // The formulas' results as the editor shows them, for the text it holds: after each formula, with an
 // arrow, or in its place but for the formula the caret is in, whose column keeps the result's room
-internal class EditorShownResults(private val results: NoteeEditorResults?, private val way: EditorResultsWay, private val caret: TextRange?) {
+// The identifiers folded join them: shown in place of the identifier whatever the caret does, before
+// the caret at their end
+internal class EditorShownResults(
+    private val results: NoteeEditorResults?,
+    private val way: EditorResultsWay,
+    private val caret: TextRange?,
+    private val folds: EditorFolds? = null,
+) {
     private var lastText: String? = null
     private var lastResults: List<NoteeShownResult> = emptyList()
 
     // The same list for the same text, which the aligner keeps its work for
     fun resultsFor(text: String): List<NoteeShownResult> {
         if (text === lastText) return lastResults
-        val found = if (results == null || way == EditorResultsWay.None) emptyList() else results.resultsFor(text).map { result ->
+        val folded = folds?.of(text).orEmpty().map { fold -> NoteeShownResult(fold.start, fold.end, fold.shown, isError = false, isBefore = true, way = NoteeResultWay.Fold) }
+        val computed = if (results == null || way == EditorResultsWay.None) emptyList() else results.resultsFor(text).map { result ->
             if (way == EditorResultsWay.InPlace) {
                 val isAtCaret = caret != null && caret.max >= result.start && caret.min <= result.end
                 NoteeShownResult(result.start, result.end, result.text, result.isError, isBefore = false, way = if (isAtCaret) NoteeResultWay.Room else NoteeResultWay.InPlace)
             } else {
                 NoteeShownResult(result.start, result.end, "$RESULT_ARROW${result.text}", result.isError, isBefore = !result.isOpenAtEnd, way = NoteeResultWay.After)
             }
+        }
+        val found = when {
+            folded.isEmpty() -> computed
+            computed.isEmpty() -> folded
+            else -> (computed + folded).sortedBy { it.start }
         }
         lastText = text
         lastResults = found
@@ -136,6 +153,31 @@ internal class EditorTableScrolls {
 
 // What stands between a formula and its result, after it
 internal const val RESULT_ARROW = " → "
+
+// How the editor folds an identifier: the name of the link or of the file, or the identifier shortened
+enum class EditorFoldWay { Names, Short }
+
+// The identifiers folded for each text, the last one kept: the field's display, its guard and the
+// search read the same folds
+internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, private val way: EditorFoldWay) {
+    private var lastText: String? = null
+    private var lastFolds: List<NoteeFold> = emptyList()
+
+    fun of(text: String): List<NoteeFold> {
+        if (text === lastText) return lastFolds
+        lastFolds = noteeFoldsOf(text, nameOf, words, isShort = way == EditorFoldWay.Short)
+        lastText = text
+        return lastFolds
+    }
+
+    // An edit of the field, no identifier cut by it, and its selection out of them
+    fun guarded(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+        if (new.composition != null) return new
+        val (text, start, end) = noteeGuardedEdit(old.text, old.selection.start to old.selection.end, new.text, new.selection.start to new.selection.end, ::of)
+        if (text == new.text && start == new.selection.start && end == new.selection.end) return new
+        return TextFieldValue(new.annotatedString.takeIf { text == new.text } ?: AnnotatedString(text), TextRange(start, end))
+    }
+}
 
 // The note as the editor shows it for a view. It keeps its last result, so that the field and what
 // is placed around it share one shown text

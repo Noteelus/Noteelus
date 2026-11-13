@@ -48,7 +48,8 @@ fun highlightSearchText(
     searchOptions: List<SearchOption>,
     searchText: String,
     theme: CodeTheme,
-    selectedMatchIndex: Int = 0
+    selectedMatchIndex: Int = 0,
+    isHidden: (start: Int, end: Int) -> Boolean = { _, _ -> false },
 ): SearchHighlightResult {
 
     if (searchText.isBlank()) return SearchHighlightResult(
@@ -88,6 +89,11 @@ fun highlightSearchText(
         // If START_WITH is enabled and we're not at the start of a word, skip this match
         if (startWith && matchStart > 0 && !text[matchStart - 1].isWhitespace()) {
             startIndex = matchEnd
+            continue
+        }
+        // A match in what the editor does not show, as a folded identifier, is none
+        if (isHidden(matchStart, matchEnd)) {
+            startIndex = matchStart + 1
             continue
         }
 

@@ -44,4 +44,8 @@ interface UserPreferencesRepository {
     // out of the database, so that its schema stays as it is
     val animateGifsFlow: StateFlow<Boolean>
     suspend fun setAnimateGifs(enabled: Boolean)
+    // « Afficher les identifiants », off by default: on, the editor shows the uuids of the links and
+    // the files as the note holds them. Kept in DeviceSettings too
+    val showIdentifiersFlow: StateFlow<Boolean>
+    suspend fun setShowIdentifiers(enabled: Boolean)
 }
