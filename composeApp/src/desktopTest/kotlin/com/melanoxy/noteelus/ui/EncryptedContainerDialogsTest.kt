@@ -59,6 +59,12 @@ import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import kotlin.test.assertIs
 import noteelus.composeapp.generated.resources.container_try_again_in
+import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBoxStateItem
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Trash
+import noteelus.composeapp.generated.resources.dialog_box_confirm_delete
+import noteelus.composeapp.generated.resources.dialog_box_title_delete_note
+import noteelus.composeapp.generated.resources.dialog_box_text_delete_note
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -317,6 +323,37 @@ class EncryptedContainerDialogsTest {
             app.waitUntil("the dialog is gone", WAIT) { !screen.shows(getString(Res.string.unlock_title, "Coffre")) }
             app.noteRepository.noteEditorSession.openNote(noteId)
             app.waitForEditorText("le texte $marker")
+        }
+    }
+
+    // A question that names one of its notes and is up when the lock comes (« Supprimer cette
+    // note ? » says the note's title) leaves the screen with the key
+    @Test
+    fun aQuestionThatNamesOneOfItsNotesLeavesTheScreenAtTheLock() = runBlocking<Unit> {
+        val (container, _) = containerWithANote()
+        scene().use { screen ->
+            screen.encryptThroughTheDialog(encrypted(container))
+            val sealed = current(container)
+            app.ui {
+                app.noteeManager.triggerNoteeDialogBox(
+                    NoteeDialogBoxStateItem(
+                        topCenterImageVector = ActionbarIconPack.Trash,
+                        dialogTitleResourceId = Res.string.dialog_box_title_delete_note,
+                        dialogTextResourceId = Res.string.dialog_box_text_delete_note,
+                        dialogTextArgument = noteTitle,
+                        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                        confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    )
+                )
+            }
+            val question = getString(Res.string.dialog_box_title_delete_note)
+            app.waitUntil("the question", WAIT) { screen.shows(question) }
+            assertTrue(screen.nodesHolding(noteTitle) > 0, "the question does not name the note")
+            ask(sealed, EncryptionAction.Lock)
+            app.waitUntil("locked", WAIT) { !vault.isOpen(sealed.uuid) }
+            app.waitUntil("the question is gone", WAIT) { !screen.shows(question) }
+            app.settle()
+            assertEquals(0, screen.nodesHolding(noteTitle), "the note's title stayed on the screen")
         }
     }
 
