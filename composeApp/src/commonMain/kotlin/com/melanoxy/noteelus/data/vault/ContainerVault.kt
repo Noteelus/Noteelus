@@ -44,6 +44,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -330,6 +331,14 @@ class ContainerVault(
     }
 
     suspend fun containerOfNote(noteId: Long): ContainerEntity? = dao.encryptedContainerOfNote(noteId)
+
+    // A note of a locked container by its uuid, for a link's chip that asks for its password: its
+    // id and its container, nothing of what it says. null when it is not one
+    suspend fun lockedNoteOf(uuid: String): Pair<Long, ContainerEntity>? {
+        val note = noteDao.getNotesByUuidsFlow(listOf(uuid)).first().firstOrNull() ?: return null
+        val container = dao.encryptedContainerOfNote(note.id)?.takeIf { !isOpen(it.uuid) } ?: return null
+        return note.id to container
+    }
 
     suspend fun containerOfFolder(folderId: Long): ContainerEntity? = dao.encryptedContainerOfFolder(folderId)
 

@@ -41,11 +41,12 @@ import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_link_absent
 import noteelus.composeapp.generated.resources.composition_link_open
 import noteelus.composeapp.generated.resources.composition_link_trashed
+import noteelus.composeapp.generated.resources.note_link_locked_state
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 // Where the note a ::note line links to is
-enum class NoteeNoteLinkState { Found, Trashed, Absent }
+enum class NoteeNoteLinkState { Found, Trashed, Absent, Locked }
 
 // A ::note line in the pane: the title of the other note now, or the label of the line when that
 // note is not on this device, and what a tap does: null when there is nothing to open
@@ -151,4 +152,5 @@ private fun stateTextOf(state: NoteeNoteLinkState): StringResource? = when (stat
     NoteeNoteLinkState.Found -> null
     NoteeNoteLinkState.Trashed -> Res.string.composition_link_trashed
     NoteeNoteLinkState.Absent -> Res.string.composition_link_absent
+    NoteeNoteLinkState.Locked -> Res.string.note_link_locked_state
 }
