@@ -191,6 +191,32 @@ class PictureControlsTest {
 
     // ---- THE PILL ----
 
+    // A small picture keeps its pill beside it, level with its bottom: the picture stays seen, and
+    // the gap under it takes a click, which opens a line there and sizes nothing
+    @Test
+    fun thePillOfASmallPictureIsBesideItAndTheGapUnderItIsFree() = runBlocking {
+        val note = "Avant\n\n![a](q.png){w=33%}\n\nAprès"
+        openNote(note)
+        app.waitUntil("the pane shows « Après »") { scene.renderFrame(); scene.texts.any { it.first == "Après" } }
+        app.settle()
+        val avant = scene.texts.first { it.first == "Avant" }.second
+        val apres = scene.texts.first { it.first == "Après" }.second
+        hover(Offset(avant.left + 30f, (avant.bottom + apres.top) / 2))
+        val picture = checkNotNull(scene.boundsOf(described(OPTIONS))).let { options ->
+            // The picture is the attachment's box: from the left of the pane's text to its « ··· »
+            androidx.compose.ui.geometry.Rect(avant.left, avant.bottom, options.right, apres.top)
+        }
+        val pill = checkNotNull(scene.boundsOf(text(SMALL)))
+        val medium = checkNotNull(scene.boundsOf(text(MEDIUM)))
+        assertTrue(pill.left >= picture.right - 1f, "the pill is right of the picture: $pill, the picture ends at ${picture.right}")
+        assertTrue(medium.bottom <= apres.top, "the pill is above « Après »: $medium, « Après » at ${apres.top}")
+        // A click in the gap under the picture, right under where the pill would have been
+        scene.clickAt(avant.left + 60f, apres.top - 3f)
+        app.waitUntil("a line opened under the picture, the focus shows '${scene.focusedFieldText}'") { scene.renderFrame(); scene.focusedFieldText == "" }
+        scene.typeText("Milieu")
+        app.waitForEditorText("Avant\n\n![a](q.png){w=33%}\n\nMilieu\n\nAprès")
+    }
+
     @Test
     fun eachSizeOfThePillIsWrittenInOneStep() = runBlocking {
         openNote("![a](q.png)")

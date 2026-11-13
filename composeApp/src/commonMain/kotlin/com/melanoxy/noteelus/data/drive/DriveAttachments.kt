@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.WrongSizeException
 import com.melanoxy.noteelus.notee.readNoteeEmbeds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -22,11 +23,12 @@ private const val FILES_AT_ONCE = 3
 // written by a note that names it
 private val STORED_NAME = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(\\.[A-Za-z0-9]{1,16})?")
 
-// Where a file a note uses and this device lacks stands with Drive. A file that is in neither
-// state is not on Drive either: the pane says it is not on this device
+// Where a file a note uses and this device lacks stands with Drive. A file in no state is not
+// looked for on Drive, as without an account: the pane says it is not on this device
 enum class AttachmentTransfer {
     Coming, // on Drive, on its way here
     Failed, // on Drive, its download failed: the next pass or Réessayer tries again
+    NotOnDrive, // not on Drive yet, as a large video still going up from another device
 }
 
 // The stored names of the files a note's embeds use, ![légende](nom.ext): only names as the app
@@ -55,9 +57,9 @@ internal class DriveAttachments(
     private val transfers: MutableStateFlow<Map<String, AttachmentTransfer>>,
 ) {
 
-    // Those of the note open on the screen, which go first
-    @kotlin.concurrent.Volatile
-    var first: Set<String> = emptySet()
+    // Those of the note open on the screen, which go first. The pane asks for each missing file of
+    // the note on its own: the names add up, and each pass keeps those still missing
+    private val first = MutableStateFlow<Set<String>>(emptySet())
 
     suspend fun syncOnce() {
         val rootId = dao.rootFolderId() ?: return
@@ -75,25 +77,25 @@ internal class DriveAttachments(
             return
         }
         val here = used.filterTo(mutableSetOf()) { isHere(it) }
-        // Two devices that sent one file at the same moment: the oldest, as for a note
-        val onDrive = drive.listAttachments()
-            .filter { it.appProperties[DRIVE_STORED_NAME] != null }
-            .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
-            .mapValues { (_, same) -> same.minBy { it.createdTime } }
-        val downloads = (wanted - here).filter { it in onDrive }
+        val onDrive = oldestCopies(drive.listAttachments())
+        val missing = wanted - here
+        first.update { asked -> asked intersect missing }
+        val downloads = missing.filter { it in onDrive }
         val uploads = (used intersect here) - onDrive.keys
-        transfers.value = downloads.associateWith { AttachmentTransfer.Coming }
+        transfers.value = (missing - onDrive.keys).associateWith { AttachmentTransfer.NotOnDrive } +
+            downloads.associateWith { AttachmentTransfer.Coming }
         val atOnce = Semaphore(FILES_AT_ONCE)
         // Those of the open note before any other
-        val (firstOnes, others) = downloads.partition { it in first }
+        val firstNames = first.value
+        val (firstOnes, others) = downloads.partition { it in firstNames }
         coroutineScope {
             for (name in firstOnes) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
         }
         val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
         coroutineScope {
             for (name in others) launch { atOnce.withPermit { download(name, onDrive.getValue(name)) } }
-            // One upload at a time: each is read whole into memory, as when a file is added, and
-            // three large videos at once could run a phone out of it
+            // One upload at a time: each holds a piece of its file in memory, and a phone's
+            // upload is what its network can carry anyway
             val oneUpload = Semaphore(1)
             if (folderId != null) for (name in uploads) launch { oneUpload.withPermit { atOnce.withPermit { upload(name, folderId) } } }
         }
@@ -101,8 +103,11 @@ internal class DriveAttachments(
 
     // The files of a note just opened go before the others at the next pass
     fun wantFirst(names: Set<String>) {
-        first = names
+        first.update { it + names }
     }
+
+    // Those the pane asked for and still missing at the last pass: the files of a note on the screen
+    val asked: Set<String> get() = first.value
 
     private fun pathOf(name: String) = "${storage.getStoragePath()}/$name"
 
@@ -118,10 +123,15 @@ internal class DriveAttachments(
         (drive.findAttachmentsFolder(rootId) ?: drive.createFolder(DRIVE_ATTACHMENTS_NAME, rootId, mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENTS))).id
 
     // A download that fails says so in the pane and is tried again at the next pass. One cut by the
-    // network stops the pass: the files left wait for the next one
+    // network stops the pass: the files left wait for the next one. One that came at another size
+    // than Drive's is thrown away and tried once more at once
     private suspend fun download(name: String, file: DriveFile) {
         try {
-            drive.downloadTo(file.id) { storage.saveFileNamed(name, it) }
+            try {
+                drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
+            } catch (_: WrongSizeException) {
+                drive.downloadTo(file.id) { storage.saveFileNamed(name, it, file.size) }
+            }
             transfers.update { it - name }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -134,12 +144,13 @@ internal class DriveAttachments(
     // A file that cannot be read here, or that Drive refused, waits for the next pass
     private suspend fun upload(name: String, folderId: String) {
         try {
-            val bytes = storage.readFile(pathOf(name)) ?: return
+            val path = pathOf(name)
+            val size = storage.fileSize(path) ?: return
             drive.uploadFile(
                 name, folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
-                bytes, mimeTypeOf(name),
-            )
+                size, mimeTypeOf(name),
+            ) { offset, length -> storage.readPiece(path, offset, length) ?: error("the file went while it went up") }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failed: Exception) {
@@ -147,6 +158,15 @@ internal class DriveAttachments(
         }
     }
 }
+
+// Two devices that sent one file at the same moment leave two copies of it, with the same bytes:
+// every device takes the oldest, and the same one when two were made in the same millisecond. The
+// other copy is left where it is, as sync never deletes on Drive: a device that took it before
+// the first copy showed in Drive's listing may still be reading it
+internal fun oldestCopies(files: List<DriveFile>): Map<String, DriveFile> = files
+    .filter { it.appProperties[DRIVE_STORED_NAME] != null }
+    .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
+    .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
 
 // What Drive is told a file is, so that its site shows it; any other is plain bytes
 private fun mimeTypeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {

@@ -97,7 +97,7 @@ val repositoryModule = module {
     single { AppearanceState() }
     single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get()) }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get()) }
     // DriveAuth and DriveClient come from the platform's module
     single { DriveConflictQueue() }
     single<DriveSync> {

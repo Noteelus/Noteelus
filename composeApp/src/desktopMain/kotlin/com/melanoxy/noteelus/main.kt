@@ -37,6 +37,15 @@ import com.melanoxy.noteelus.ui.window.MacTitleBarHeight
 import com.melanoxy.noteelus.ui.window.drawUnderTheMacTitleBar
 import com.melanoxy.noteelus.ui.window.isMac
 import com.melanoxy.noteelus.ui.window.toggleAlwaysOnTop
+import com.melanoxy.noteelus.ui.window.KeepTheWindow
+import com.melanoxy.noteelus.ui.window.MIN_WINDOW_HEIGHT
+import com.melanoxy.noteelus.ui.window.MIN_WINDOW_WIDTH
+import com.melanoxy.noteelus.ui.window.placeOnScreens
+import com.melanoxy.noteelus.data.services.restoreLayoutFrom
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.window.WindowPosition
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue
 import com.melanoxy.noteelus.ui.components.items.drive.DriveWarning
 import com.melanoxy.noteelus.ui.components.items.drive.ProvideDriveConflictQueue
@@ -62,6 +71,7 @@ import com.melanoxy.noteelus.selftest.runSelfTest
 import com.melanoxy.noteelus.demo.DEMO_ARGUMENT
 import com.melanoxy.noteelus.demo.holdTheDataFolder
 import com.melanoxy.noteelus.demo.runDemo
+import com.melanoxy.noteelus.perf.PerfRun
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -78,8 +88,11 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == DEMO_ARGUMENT) {
         exitProcess(runDemo(args.getOrNull(1)?.let(::File)))
     }
+    // Noteelus --perf-run [report]: the real window on demo notes of a folder of its own, played
+    // through a scripted session and measured (perf/PerfRun.kt). Before anything opens the notes
+    val perfRun = PerfRun.startIfAsked(args)
     // Held while the window runs, so that a --demo run can tell the app is open
-    holdTheDataFolder()
+    if (perfRun == null) holdTheDataFolder()
 
     // Clear database first, before anything else
     //clearDatabaseForDevelopment()
@@ -94,8 +107,21 @@ fun main(args: Array<String>) {
     val isFirstLaunch = !databaseFile().exists()
     initKoin()
     val koin = KoinPlatform.getKoin()
+    perfRun?.afterKoin(koin)
     // A new installation starts with the demo notes, « Bienvenue » open
     CoroutineScope(Dispatchers.IO).launch { DemoContent.createOnFirstLaunch(isFirstLaunch, koin.get(), koin.get()) }
+
+    // The layout the window was left in, read before it opens: it opens in it, at that mode's size
+    // and place, with no frame of another layout first. A new installation opens on the rendered
+    // pane alone. A disk too slow, or a database that cannot be read, leaves it to App: the window
+    // then opens at the default size, and the layout is never a reason not to open
+    val noteeManager = koin.get<NoteeManager>()
+    try {
+        runBlocking { withTimeoutOrNull(LAYOUT_READ_TIMEOUT_MILLIS) { noteeManager.restoreLayoutFrom(koin.get()) } }
+    } catch (exception: Exception) {
+        exception.printStackTrace()
+    }
+    val firstPlace = noteeManager.windowBoundsStateFlow.value[noteeManager.layoutModeStateFlow.value]?.let { placeOnScreens(it) }
 
     application {
 
@@ -118,7 +144,10 @@ fun main(args: Array<String>) {
         }
 
         // Hoisted so the Mac's band can tell when the window is in full screen
-        val windowState = rememberWindowState()
+        val windowState = rememberWindowState(
+            position = firstPlace?.position ?: WindowPosition.PlatformDefault,
+            size = firstPlace?.size ?: DpSize(800.dp, 600.dp),
+        )
 
         // On Windows and Linux a window with no icon shows Java's in the taskbar. The Mac shows
         // the app's own icon in the Dock and needs none
@@ -139,6 +168,7 @@ fun main(args: Array<String>) {
             // The window cannot be dragged smaller than what the compact layout needs: under it the
             // bars and the explorer were crushed into a strip (the owner, 12 November)
             remember { window.minimumSize = java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT) }
+            KeepTheWindow(windowState, noteeManager)
             val scope = rememberCoroutineScope()
             // Compose's own right-click menus take the app's look and language
             val app = @Composable {
@@ -225,6 +255,4 @@ fun clearDatabaseForDevelopment() {
     }
 }
 
-// The smallest window, in points: the compact layout with its tab bar, a few lines and the toolbar
-private const val MIN_WINDOW_WIDTH = 440
-private const val MIN_WINDOW_HEIGHT = 480
+private const val LAYOUT_READ_TIMEOUT_MILLIS = 2_000L

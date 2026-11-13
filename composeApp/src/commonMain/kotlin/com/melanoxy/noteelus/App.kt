@@ -44,6 +44,8 @@ import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPrefe
 import com.melanoxy.noteelus.data.services.NoteeEvent
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.ObserveAsEvents
+import com.melanoxy.noteelus.data.services.keepTheLayout
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbar
 import com.melanoxy.noteelus.ui.components.items.NoteeSnackbarVisuals
 import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
@@ -89,10 +91,14 @@ fun App(
         val appLock = currentKoinScope().getOrNull<AppLock>()
 
 
-        // The layout the app opens in follows the setting, once: a change in Réglages is for the
-        // next launch, as the two arrows switch the open window and Réglages do not hide themselves
+        // The desktop opens in the layout it was left in (main() reads it before the window opens),
+        // and keeps each change of it at once. A phone shows one view at a time: nothing is read
+        // nor written for it. It keeps the compact flag every phone always had, from the setting
+        // « Ouverture d'une note » that it never showed and that said Minimal: the editor's search
+        // icon starts from it there
         LaunchedEffect(userPreferencesRepository) {
-            noteeManager.setIsOnMinimalistVersion(userPreferencesRepository.userPreferencesFlow.first().isEditorStartInMinimalistMode)
+            if (platformIsDesktop()) keepTheLayout(userPreferencesRepository, noteeManager)
+            else noteeManager.setIsOnMinimalistVersion(true)
         }
 
         LaunchedEffect(Unit) {

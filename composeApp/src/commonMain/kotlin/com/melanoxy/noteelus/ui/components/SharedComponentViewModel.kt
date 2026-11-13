@@ -24,6 +24,8 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteSharer
 import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
+import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.services.fileNameFor
 import com.melanoxy.noteelus.data.services.noteTextOf
 import com.melanoxy.noteelus.data.services.exportFileBaseName
@@ -217,8 +219,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }
 
     fun openSettings() {
-        // Réglages live in the explorer's panel, which the compact layout hides: leave it first
-        noteeManager.setIsOnMinimalistVersion(false)
+        // Réglages live in the explorer's panel, which Minimal and the pane alone hide: Avancé first
+        noteeManager.setLayoutMode(LayoutMode.Advanced)
         // On a phone Réglages cover the drawer: closing them must land on the note, not on the drawer
         closeDrawer()
         isSettingsOpenMutableStateFlow.value = true
@@ -275,10 +277,12 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
 
 
     val twoPaneLayoutUiState = TwoPaneLayoutUiState(
-        splitPosition = 0.8f,
+        splitPosition = DEFAULT_SPLIT_POSITION,
         isOnMinimalistVersionStateFlow = noteeManager.isOnMinimalistVersionStateFlow,
         isSecondScreenToFoldStateFlow = noteeManager.isSecondScreenToFoldStateFlow,
         onUnFoldSecondScreen = { noteeManager.toggleIsSecondScreenToFold() },
+        splitPositionStateFlow = noteeManager.splitPositionStateFlow,
+        onSplitPositionChange = noteeManager::setSplitPosition,
         onSwipeDetected = ::togglePane,
         paneIndexStateFlow = indexTwoPaneViewStateFlow,
         drawerValueStateFlow = drawerStateStateFlow,
@@ -429,6 +433,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             explorerPickingStateFlow = explorerPickingStateFlow,
             isSettingsOpenStateFlow = isSettingsOpenStateFlow,
             onCloseSettings = ::closeSettings,
+            isExplorerOpenStateFlow = noteeManager.isExplorerOpenStateFlow,
+            onExplorerOpenChange = noteeManager::setExplorerOpen,
             noteToRevealStateFlow = noteToRevealMutableStateFlow,
             onNoteRevealed = { noteToRevealMutableStateFlow.value = null },
             onToggleFavouritesOnly = {

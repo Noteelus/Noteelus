@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
@@ -163,17 +165,29 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
         }
     }
 
-    Box(
+    val scroll = rememberScrollState()
+    // A wrong password shows its line: the screen goes down to the end, so that the unlock button
+    // is not left at the keyboard's edge, with the way to a forgotten password under it
+    LaunchedEffect(wasWrong) {
+        if (wasWrong) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+
+    BoxWithConstraints(
         modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
+        // With the keyboard up the room is short: the padlock's picture gives way
+        val isCompact = maxHeight < 420.dp
         Column(
             Modifier.widthIn(max = 340.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
+            if (!isCompact) Box(
                 Modifier.size(72.dp)
                     .background(Notee.colors.cardBg, CircleShape)
                     .border(0.5.dp, Notee.colors.border, CircleShape),
@@ -186,7 +200,7 @@ fun LockScreen(appLock: AppLock, modifier: Modifier = Modifier) {
                     modifier = Modifier.size(32.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            if (!isCompact) Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(Res.string.lock_title),
                 style = NoteeStyle().copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Notee.colors.text),

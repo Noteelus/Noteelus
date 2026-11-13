@@ -10,6 +10,8 @@ data class NoteeApiUiState(
     // What its last answer gives: nothing yet, a value, or why it gives none
     val status: NoteeApiStatus,
     val onRefresh: () -> Unit,
+    // When its last good answer arrived, in epoch milliseconds, null before any
+    val receivedAt: Long? = null,
     // Opens the keys of this device, null on a device that keeps none
     val onKeys: (() -> Unit)? = null,
 )

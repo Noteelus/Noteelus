@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
+import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -151,11 +153,13 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         openMenu = null
         cropDraft = file.look.crop ?: NoteePictureCrop(0f, 0f, 1f, 1f)
         cropping = index
+        blocks?.cropped = itemKey
     }
 
     fun endCrop() {
         cropping = null
         cropDraft = null
+        if (blocks?.cropped == itemKey) blocks?.cropped = null
     }
 
     // The move of a picture: alone, up or down as its block; in a mosaic, from the place reorderFrom
@@ -222,7 +226,13 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
     controls.menus = LocalPaneMenuScope.current?.menus
     controls.accent = Notee.colors.accent
     controls.rim = Notee.colors.cardBg
-    LaunchedEffect(controls.isMoving) { if (controls.isMoving) runCatching { controls.moveFocus.requestFocus() } }
+    // A picture moved leaves the keys where they were, Esc reaching it all the same, and takes them
+    // only when nothing has them
+    val dragKeys = LocalDragKeys.current
+    RegisterDragEsc(dragKeys, isGoing = { controls.isMoving }, cancel = { controls.cancelMove() })
+    LaunchedEffect(controls.isMoving) {
+        if (controls.isMoving && (dragKeys == null || !dragKeys.hasKeys)) runCatching { controls.moveFocus.requestFocus() }
+    }
     // The note holds the order a drop wrote, or it changed otherwise: the mosaic shows it
     LaunchedEffect(uiState.files) {
         controls.settled = null
@@ -245,6 +255,7 @@ internal fun rememberNoteePictureControls(uiState: NoteeAttachmentUiState, itemK
         controls.galleryTarget = target
         if (target != null) blocks?.galleries?.set(requireNotNull(itemKey), target)
         onDispose {
+            if (itemKey != null && blocks?.cropped == itemKey) blocks.cropped = null
             if (target != null && blocks?.galleries?.get(itemKey) === target) blocks.galleries.remove(itemKey)
             if (controls.galleryTarget === target) controls.galleryTarget = null
         }
@@ -364,14 +375,20 @@ internal fun BoxScope.NoteePictureMenuButton(controls: NoteePictureControls?, fi
     if (!shows && alpha == 0f) return
     val entries = noteePictureMenuEntries(controls, file)
     val isMenuOpen = controls.openMenu == index
-    Box(Modifier.align(Alignment.TopEnd).padding(MediumPadding).alpha(alpha)) {
-        NoteeRoundControl(
-            size = if (controls.isTouch) 32.dp else 24.dp,
-            isLit = isMenuOpen,
-            label = stringResource(Res.string.composition_picture_options),
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+    // A finger's button is drawn as it was, in a target of 44 dp, which reaches the same corner
+    val round = if (controls.isTouch) 32.dp else 24.dp
+    val target = if (controls.isTouch) NoteeTouchTarget else round
+    Box(
+        Modifier.align(Alignment.TopEnd).padding(MediumPadding - (target - round) / 2).alpha(alpha).size(target)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
                 controls.openMenu = index
             },
+        contentAlignment = Alignment.Center,
+    ) {
+        NoteeRoundControl(
+            size = round,
+            isLit = isMenuOpen,
+            label = stringResource(Res.string.composition_picture_options),
         ) { tint ->
             Icon(ActionbarIconPack.Dots, contentDescription = null, tint = tint, modifier = Modifier.size(if (controls.isTouch) 20.dp else 16.dp))
         }
@@ -401,8 +418,8 @@ internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, m
     )
 }
 
-// The pill of the three sizes, under the pictures' box, across its middle but never out of the
-// pane. It floats over what follows, its block raised over the next one while it shows
+// The pill of the three sizes, beside the pictures' box where the pane has room for it, else inside
+// its bottom edge: never under it, so that the gap under a picture stays free for a click there
 @Composable
 internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     if (controls == null) return
@@ -429,7 +446,7 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     Box(
         Modifier
             .matchParentSize()
-            .underThePictures(controls)
+            .besideThePictures(controls)
             // The pointer goes on from the pictures to the pill through the gap above it
             .pointerInput(controls) {
                 awaitPointerEventScope {
@@ -443,7 +460,8 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
                     }
                 }
             }
-            .padding(top = DefaultPadding * 1.5f)
+            // The pointer goes on from the pictures to the pill through this margin
+            .padding(PillMargin)
             .alpha(alpha)
     ) {
         // The card of the crop bar, floating, the size the picture has lit
@@ -464,23 +482,40 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     }
 }
 
-// Lays the pill out under the pictures' box, its middle under theirs, kept inside the frame's width.
-// Under the last picture of a note, where the pane cannot scroll further, it goes inside the
-// picture's bottom edge instead of being cut by the pane
-private fun Modifier.underThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
+// Lays the pill out beside the pictures' box, its bottom level with theirs: on their right, or on
+// their left for pictures held to the right, where the frame has room for it. Where it has none, as
+// beside a large picture or on a phone, it goes inside the pictures' bottom edge, across their middle
+private fun Modifier.besideThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
     val frameWidth = constraints.maxWidth
     val box = controls.picturesBox
-    val centre = box?.center?.x ?: (frameWidth / 2f)
-    val x = (centre - placeable.width / 2f).roundToInt().coerceAtMost(frameWidth - placeable.width).coerceAtLeast(0)
+    val margin = PillMargin.roundToPx()
     val bottom = box?.bottom ?: constraints.maxHeight.toFloat()
-    val list = controls.blocks?.listCoordinates?.takeIf { it.isAttached }
-    val frame = controls.frame?.takeIf { it.isAttached }
-    val isCut = list != null && frame != null && list.localPositionOf(frame, Offset(0f, bottom)).y + placeable.height > list.size.height
-    // On a phone it always sits inside the picture: under it, it would hide the block below
-    val y = if (isCut || controls.isTouch) bottom - placeable.height - MediumPadding.toPx() else bottom
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x, y.roundToInt()) }
+    val right = box?.right ?: frameWidth.toFloat()
+    val left = box?.left ?: 0f
+    val besideY = bottom - placeable.height + margin
+    val (x, y) = when {
+        !controls.isTouch && frameWidth - right >= placeable.width -> right to besideY
+        !controls.isTouch && left >= placeable.width -> left - placeable.width to besideY
+        else -> {
+            // Clear of the desktop's grip at the bottom right corner; a phone keeps it centred
+            val centre = box?.center?.x ?: (frameWidth / 2f)
+            val clearOfTheGrip = if (controls.isTouch) Float.MAX_VALUE else right - GripReserve.toPx() - placeable.width + margin
+            val inside = (centre - placeable.width / 2f).coerceAtMost(clearOfTheGrip).coerceAtMost((frameWidth - placeable.width).toFloat()).coerceAtLeast(0f)
+            inside to bottom - placeable.height + margin - MediumPadding.toPx()
+        }
+    }
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
 }
+
+// Around the pill, between it and the pictures
+private val PillMargin = DefaultPadding
+
+// The width the grip takes at the pictures' corner, which the pill inside them leaves free
+private val GripReserve = 32.dp
+
+// The least a finger's target is, in each direction
+internal val NoteeTouchTarget = 44.dp
 
 // The round grip that a drag sizes the picture by, keeping its proportions: the frame follows the
 // pointer, and on release w is written as a whole percent of the pane's width
@@ -490,7 +525,7 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
     val minWidthPx = with(LocalDensity.current) { minWidth.toPx() }
     val currentMinWidth by rememberUpdatedState(minWidthPx)
     val label = stringResource(Res.string.composition_picture_resize)
-    val hitSize = if (controls.isTouch) 36.dp else 28.dp
+    val hitSize = if (controls.isTouch) NoteeTouchTarget else 28.dp
 
     // The pointer's x in the frame, which does not move while the picture is sized
     fun xInFrame(position: Offset): Float? {
@@ -501,7 +536,8 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
 
     Box(
         modifier = modifier
-            .padding(MediumPadding / 2)
+            // A finger's target is bigger than the one it replaced, by its margin
+            .padding(if (controls.isTouch) 0.dp else MediumPadding / 2)
             .size(hitSize)
             .onGloballyPositioned { coordinates = it }
             .pointerHoverIcon(PointerIcon.Hand)

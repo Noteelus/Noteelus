@@ -163,9 +163,11 @@
     <string name="composition_attachment_missing">file not on this device</string>
     <string name="composition_attachment_coming">Coming from Google Drive…</string>
     <string name="composition_attachment_failed">Could not come from Google Drive</string>
+    <string name="composition_attachment_not_on_drive">Not on Google Drive yet: it will come once it is there</string>
     <string name="composition_attachment_retry">Retry</string>
     <string name="composition_audio_play">Play</string>
     <string name="composition_audio_pause">Pause</string>
+    <string name="composition_audio_loading">Loading the sound</string>
     <string name="composition_audio_plays_outside">Plays in the system's player</string>
     <string name="composition_video_full_window">Full window, in the system's player</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
@@ -282,6 +284,9 @@
     <string name="composition_api_no_answer">no answer</string>
     <string name="composition_api_http_error">the api answered with the error %1$s</string>
     <string name="composition_api_answered">answer received</string>
+    <string name="time_just_now">just now</string>
+    <string name="time_minutes_ago">%1$d min ago</string>
+    <string name="time_hours_ago">%1$d h ago</string>
     <string name="composition_api_refresh">ask again</string>
     <string name="composition_api_enter_key">enter the key</string>
     <string name="composition_keys_title">Keys of this device</string>
@@ -365,9 +370,6 @@
     <string name="settings_close">Close</string>
     <string name="settings_section_general">General</string>
     <string name="settings_reopen_last_note">Reopen the last note at launch</string>
-    <string name="settings_note_opening">Opening a note</string>
-    <string name="settings_note_opening_minimal">Minimal</string>
-    <string name="settings_note_opening_advanced">Advanced</string>
     <string name="settings_section_editor">Editor</string>
     <string name="settings_line_numbers">Line numbers</string>
     <string name="settings_text_size">Text size</string>
@@ -495,6 +497,8 @@
     <string name="settings_typewriter_mode_detail">The line you write stays in the middle of the editor</string>
     <string name="settings_scroll_sync">Synchronised scrolling</string>
     <string name="settings_scroll_sync_detail">Side by side, the editor and the rendered note scroll together</string>
+    <string name="settings_align_tables">Line up the columns of tables</string>
+    <string name="settings_align_tables_detail">On the screen only, with JetBrains Mono: the note's text does not change</string>
     <string name="settings_export_action">Export…</string>
     <string name="settings_demo_notes">Demo notes</string>
     <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>
@@ -507,6 +511,7 @@
     <string name="phone_install_step_scan">Scan this code with the phone's camera and open the link.</string>
     <string name="phone_install_step_allow">When the browser asks, allow it to install apps from this source, then open the downloaded file.</string>
     <string name="phone_install_step_open">Open Noteelus.</string>
+    <string name="phone_install_step_drive">Sign in to Google Drive on the phone to find your notes.</string>
     <string name="phone_install_no_apk">This copy of Noteelus does not carry the Android app.</string>
     <string name="phone_install_no_network">No network found. Connect this computer to the same Wi-Fi network as the phone, then open this guide again.</string>
     <string name="phone_install_expired">The link has closed after ten minutes. Close this guide and open it again for a new code.</string>

@@ -53,7 +53,10 @@ fun NoteeApi(
             Text(
                 text = when (val status = uiState.status) {
                     NoteeApiStatus.Waiting -> "…"
-                    NoteeApiStatus.Answered -> stringResource(Res.string.composition_api_answered)
+                    // When it arrived, quietly after it: « réponse reçue · il y a 3 min »
+                    NoteeApiStatus.Answered -> uiState.receivedAt?.let { at ->
+                        "${stringResource(Res.string.composition_api_answered)} · ${noteeAgoText(rememberNoteeAgo(at))}"
+                    } ?: stringResource(Res.string.composition_api_answered)
                     is NoteeApiStatus.Failed -> stringResource(status.text, *status.args.toTypedArray())
                 },
                 style = NoteeStyle().copy(

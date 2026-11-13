@@ -48,6 +48,8 @@ class TestScene(
     private val width: Int = 800,
     private val height: Int = 600,
     private val density: Float = 1f,
+    // The scene's first frame drawn by the test too, as the frame an editor appears in
+    isDrawnByTheTestOnlyAtFirst: Boolean = false,
     content: @Composable () -> Unit,
 ) : AutoCloseable {
 
@@ -65,7 +67,7 @@ class TestScene(
     // While true only the test draws frames, with renderFrame: a test that counts the work of each
     // frame gets the same count however fast the machine is
     @Volatile
-    var isDrawnByTheTestOnly = false
+    var isDrawnByTheTestOnly = isDrawnByTheTestOnlyAtFirst
 
     // A window hands an Esc that nothing on the screen took to the back handlers, as Back on a
     // phone. The scene has no window, so it does the same here
@@ -182,6 +184,14 @@ class TestScene(
     fun png(): ByteArray {
         var bytes = ByteArray(0)
         SwingUtilities.invokeAndWait { bytes = scene.render().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes }
+        return bytes
+    }
+
+    // The frame as a PNG at the clock's time, for the pictures of an animation: png() draws at time
+    // zero, which takes a running animation back before its start and ends it at once
+    fun pngAtTheClock(): ByteArray {
+        var bytes = ByteArray(0)
+        SwingUtilities.invokeAndWait { bytes = scene.render(clockMillis * 1_000_000).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes }
         return bytes
     }
 
@@ -582,15 +592,16 @@ class TestScene(
         return here.orEmpty() + node.children.flatMap { togglesIn(it) }
     }
 
-    // The command key is Cmd on the Mac and Ctrl elsewhere. The control key is Ctrl everywhere
-    fun pressKey(key: Key, withCommandKey: Boolean = false, withControlKey: Boolean = false, withShift: Boolean = false) {
+    // The command key is Cmd on the Mac and Ctrl elsewhere. The control key is Ctrl everywhere, and
+    // Alt is ⌥ on the Mac
+    fun pressKey(key: Key, withCommandKey: Boolean = false, withControlKey: Boolean = false, withShift: Boolean = false, withAlt: Boolean = false) {
         val isMac = System.getProperty("os.name").contains("Mac")
         val isMetaPressed = withCommandKey && isMac
         val isCtrlPressed = (withCommandKey && !isMac) || withControlKey
         SwingUtilities.invokeAndWait {
             listOf(KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
                 val event = KeyEvent(
-                    key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed, isShiftPressed = withShift
+                    key, type, isMetaPressed = isMetaPressed, isCtrlPressed = isCtrlPressed, isShiftPressed = withShift, isAltPressed = withAlt
                 )
                 val isTaken = scene.sendKeyEvent(event)
                 if (!isTaken && key == Key.Escape && type == KeyEventType.KeyDown) backInput.backCompleted()

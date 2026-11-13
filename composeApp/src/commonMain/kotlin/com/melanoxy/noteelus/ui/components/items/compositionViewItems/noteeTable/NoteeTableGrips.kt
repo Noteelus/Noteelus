@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -57,13 +58,18 @@ internal fun TableGrips(
     onActiveChange: (grip: Pair<Boolean, Int>, isActive: Boolean) -> Unit,
     rowEntries: @Composable (Int) -> List<NoteeMenuEntry>,
     columnEntries: @Composable (Int) -> List<NoteeMenuEntry>,
+    isTouch: Boolean = false,
 ) {
+    // A finger's grip is as long as a touch target along its border; across, it stays in the cells'
+    // padding, where it covers no text
+    val long = if (isTouch) TouchGripLong else GripLong
     // Cut at the grid's edges, so that a column scrolled away shows no grip
     Box(modifier.clipToBounds()) {
         for (row in 0 until rowCount) {
             val id = true to row
             TableGrip(
                 isRow = true,
+                long = long,
                 isShown = rowShown(row) || active == id,
                 onActiveChange = { onActiveChange(id, it) },
                 entries = { rowEntries(row) },
@@ -71,7 +77,7 @@ internal fun TableGrips(
                     // Body row r is the line r + 1 of the grid: the header is the first
                     val top = lines.rows.getOrNull(row + 1) ?: 0
                     val bottom = lines.rows.getOrNull(row + 2) ?: top
-                    IntOffset(0, (top + bottom - GripLong.roundToPx()) / 2)
+                    IntOffset(0, (top + bottom - long.roundToPx()) / 2)
                 },
             )
         }
@@ -79,13 +85,14 @@ internal fun TableGrips(
             val id = false to column
             TableGrip(
                 isRow = false,
+                long = long,
                 isShown = columnShown(column) || active == id,
                 onActiveChange = { onActiveChange(id, it) },
                 entries = { columnEntries(column) },
                 modifier = Modifier.offset {
                     val left = lines.columns.getOrNull(column) ?: 0
                     val right = lines.columns.getOrNull(column + 1) ?: left
-                    IntOffset((left + right - GripLong.roundToPx()) / 2 - scroll.value, 0)
+                    IntOffset((left + right - long.roundToPx()) / 2 - scroll.value, 0)
                 },
             )
         }
@@ -99,9 +106,13 @@ internal fun tableGripIsShown(index: Int, focused: Int?, pointed: Int?, isTouch:
 
 private val GripLong = 20.dp
 
+// The least a finger's target is, along the border the grip lies on
+internal val TouchGripLong = 44.dp
+
 @Composable
 private fun TableGrip(
     isRow: Boolean,
+    long: Dp,
     isShown: Boolean,
     onActiveChange: (Boolean) -> Unit,
     entries: @Composable () -> List<NoteeMenuEntry>,
@@ -124,8 +135,8 @@ private fun TableGrip(
         modifier = modifier
             .alpha(alpha)
             .size(
-                width = if (isRow) 6.dp else GripLong,
-                height = if (isRow) GripLong else 4.dp,
+                width = if (isRow) 6.dp else long,
+                height = if (isRow) long else 4.dp,
             )
             .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)

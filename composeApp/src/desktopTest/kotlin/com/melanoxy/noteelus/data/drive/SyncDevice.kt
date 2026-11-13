@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 // One device: its own database and repository, the real sync, and Drive through its own engine.
@@ -29,6 +30,9 @@ class SyncDevice(
     syncHeld: () -> Boolean = { false },
     val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     filesAfterNotes: Boolean = false,
+    pieceBytes: Int = UPLOAD_PIECE_BYTES,
+    lookAgainFirst: Duration = 15.seconds,
+    every: Duration = 5.minutes,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = NoteRepositoryImp(
@@ -39,8 +43,8 @@ class SyncDevice(
     val dao = database.driveDao()
     val pauses = mutableListOf<Long>()
     val sync = DriveSyncService(
-        auth, DriveClient(driveHttpClient(drive.engine()), auth) { pauses += it }, dao, session, scope, afterAnEdit = afterAnEdit, isHeld = syncHeld,
-        storage = storage, filesAfterNotes = filesAfterNotes,
+        auth, DriveClient(driveHttpClient(drive.engine()), auth, pause = { pauses += it }, pieceBytes = pieceBytes), dao, session, scope, afterAnEdit = afterAnEdit, every = every, isHeld = syncHeld,
+        storage = storage, filesAfterNotes = filesAfterNotes, lookAgainFirst = lookAgainFirst,
     )
 
     // A sync of the notes, then a pass of their files

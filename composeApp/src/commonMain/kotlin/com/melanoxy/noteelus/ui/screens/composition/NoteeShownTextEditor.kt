@@ -75,6 +75,10 @@ data class NoteeShownToolbar(
     // Writes the block a toolbar function writes on an empty line, after the block expected. Null
     // for a new paragraph that is not in the note yet
     val insertAfter: (expected: NoteePaneBlock?, function: (TextAndSelection) -> TextAndSelection) -> Unit,
+    // Writes a block after the line-th line of the paragraph expected, with asBlock at the end of
+    // that line; false when the note no longer holds it so, or the line is its last. Null for a text
+    // that is no paragraph
+    val insertAfterLine: ((expected: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
 )
@@ -89,7 +93,7 @@ enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab }
 
 // Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE.
 // Each request is its own object, so that the field takes it once
-class NoteeFocusRequest(val caret: Int) {
+class NoteeFocusRequest(val caret: Int, val selectsAll: Boolean = false) {
     // What was typed in the text the focus left before this one took it, typed here once taken
     internal val held = StringBuilder()
     internal var isTaken = false
@@ -161,10 +165,10 @@ internal class NoteeShownTextEditor(
     private var editingAtLastWrite: NoteeShownEditing? = null
 
     // A click put the caret there, out of any value it falls in
-    fun startAt(offset: Int) {
+    fun startAt(offset: Int, selectsAll: Boolean = false) {
         catchUp()
         val caret = offset.coerceIn(0, committed.text.length)
-        committed = committed.copy(selection = TextRange(snapped(caret, caret)))
+        committed = committed.copy(selection = if (selectsAll) TextRange(0, committed.text.length) else TextRange(snapped(caret, caret)))
         value = committed
         burst = null
     }
@@ -226,6 +230,16 @@ internal class NoteeShownTextEditor(
         override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) {
             catchUp()
             editing.toolbar?.insertAfter?.invoke(expected, function)
+        }
+        override fun insertAtCaretLine(asBlock: (TextAndSelection, Int) -> TextAndSelection, onAnEmptyLine: (TextAndSelection) -> TextAndSelection) {
+            catchUp()
+            val block = expected
+            // A paragraph shows its lines as the note holds them: the caret's line is the note's
+            val shown = committed.text
+            val caret = committed.selection.max.coerceIn(0, shown.length)
+            val line = (0 until caret).count { shown[it] == '\n' }
+            val atLine = editing.toolbar?.insertAfterLine
+            if (block == null || atLine == null || !atLine(block, line, asBlock)) insertAfter(onAnEmptyLine)
         }
         override fun link() = openLinkField()
     }

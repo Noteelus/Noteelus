@@ -33,6 +33,9 @@ import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeThemeType
 import com.melanoxy.noteelus.ui.components.codeDetector.utils.highlightNotee
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +55,8 @@ class NoteRepositoryImp(
     applicationScope: CoroutineScope,
     autosaveDebounceMillis: Long = AUTOSAVE_DEBOUNCE_MILLIS, // longer only in tests
     private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
+    // Where a note's own files are kept, as its api answers, which go when it goes for good
+    private val fileStorageManager: FileStorageManager? = null,
 ) : NoteRepository {
 
 
@@ -286,15 +291,36 @@ class NoteRepositoryImp(
     }
 
     override suspend fun deleteNoteForever(noteId: Long) {
+        val gone = listOfNotNull(trashDao.trashedNoteId(noteId))
         trashDao.deleteForever(noteId)
+        deleteOwnFiles(gone)
     }
 
     override suspend fun emptyTrash() {
+        val gone = trashDao.trashedNoteIds()
         trashDao.empty()
+        deleteOwnFiles(gone)
     }
 
     override suspend fun emptyTrashDeletedBefore(cutoff: Instant) {
+        val gone = trashDao.trashedNoteIdsBefore(cutoff.toEpochMilliseconds())
         trashDao.emptyDeletedBefore(cutoff.toEpochMilliseconds())
+        deleteOwnFiles(gone)
+    }
+
+    // The small files kept beside notes gone for good. A file left behind takes no note with it:
+    // a failure is swallowed so that the Corbeille still empties
+    private suspend fun deleteOwnFiles(noteIds: List<Long>) {
+        val storage = fileStorageManager ?: return
+        for (noteId in noteIds) {
+            try {
+                storage.deleteFile("${storage.getStoragePath()}/${apiAnswersFileName(noteId)}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Nothing to do: the next answer of a note with this id would replace it
+            }
+        }
     }
 
 

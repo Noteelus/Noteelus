@@ -1,7 +1,13 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
 import com.melanoxy.noteelus.ui.screens.composition.LocalPictureLoads
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +43,7 @@ import com.melanoxy.noteelus.ui.theme.SmallPadding
 import com.melanoxy.noteelus.ui.theme.SmallTextSize
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_attachment_missing
+import noteelus.composeapp.generated.resources.composition_audio_loading
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_audio_plays_outside
@@ -178,6 +185,7 @@ private fun NoteeMissingAttachment(file: NoteeAttachedFile, uiState: NoteeAttach
         else -> NoteeAttachmentOnItsWay(
             label = file.alt.ifEmpty { file.name },
             failed = transfer == AttachmentTransfer.Failed,
+            notOnDriveYet = transfer == AttachmentTransfer.NotOnDrive,
             onRetry = { uiState.onRetry?.invoke(file) },
         )
     }
@@ -211,6 +219,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
     // An export draws the sound at rest, not as it was last played
     val own = playback?.takeIf { it.path == file.path && LocalPictureLoads.current == null }
     val isPlaying = own?.isPlaying == true
+    val isLoading = own?.isLoading == true
 
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -223,8 +232,15 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
             IconButton(onClick = { uiState.onPlayOrPause(file) }) {
                 Icon(
                     imageVector = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-                    tint = Notee.colors.icon
+                    contentDescription = stringResource(
+                        when {
+                            isLoading -> Res.string.composition_audio_loading
+                            isPlaying -> Res.string.composition_audio_pause
+                            else -> Res.string.composition_audio_play
+                        }
+                    ),
+                    tint = Notee.colors.icon,
+                    modifier = if (isLoading) Modifier.noteeQuietWait() else Modifier,
                 )
             }
         }
@@ -234,7 +250,7 @@ private fun NoteeAudioPlayer(file: NoteeAttachedFile, uiState: NoteeAttachmentUi
             color = Notee.colors.text,
             style = NoteeStyle().copy(fontWeight = FontWeight.Normal)
         )
-        if (own != null) {
+        if (own != null && !isLoading) {
             Text(
                 modifier = Modifier.padding(horizontal = MediumPadding),
                 text = if (own.hasEnded) noteeTimeOf(own.durationMillis) else "${noteeTimeOf(own.positionMillis)} / ${noteeTimeOf(own.durationMillis)}",
@@ -252,4 +268,17 @@ internal fun noteeTimeOf(millis: Long): String {
     val minutes = seconds / 60 % 60
     val rest = (seconds % 60).toString().padStart(2, '0')
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$rest" else "$minutes:$rest"
+}
+
+// A wait that says nothing aloud: what waits breathes between faint and half seen. Read in its
+// layer, so that the breath draws again and composes nothing
+@Composable
+private fun Modifier.noteeQuietWait(): Modifier {
+    val breath = rememberInfiniteTransition()
+    val alpha = breath.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.6f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 700), RepeatMode.Reverse),
+    )
+    return graphicsLayer { this.alpha = alpha.value }
 }

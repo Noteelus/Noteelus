@@ -45,6 +45,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         var modifiedTime: Instant,
         val createdTime: Instant,
         val appProperties: MutableMap<String, String>,
+        var reportedSize: Long? = null, // a size Drive says that is not the bytes', as a broken answer
     )
 
     val files = linkedMapOf<String, File>()
@@ -92,9 +93,15 @@ class FakeDrive(private val idPrefix: String = "file") {
     // A file download fails while this says so, as a connection cut in the middle of a large file
     var failDownloads = false
 
-    // The resumable uploads started and not finished: their metadata, by the session's id
+    // The resumable uploads started and not finished: their metadata and the bytes Drive holds of
+    // them, by the session's id
     private val uploadSessions = mutableMapOf<String, JsonObject>()
+    private val uploadedSoFar = mutableMapOf<String, java.io.ByteArrayOutputStream>()
     private var location: String? = null
+    private var range: String? = null // the Range of a 308, Resume Incomplete
+
+    // The size of the body of each piece of an upload, in order
+    val pieceSizes = mutableListOf<Int>()
 
     // What the owner does by hand on Drive's site
     fun renameByHand(file: File, name: String) {
@@ -111,15 +118,14 @@ class FakeDrive(private val idPrefix: String = "file") {
         if (offline) throw IOException("offline")
         beforeAnswer?.invoke(request.method.value, request.url.encodedPath)
         // The files go three at a time: Drive answers one request at a time here
-        val (answer, location, bytes) = synchronized(this@FakeDrive) { reply(request) }
-        val headers = location?.let { headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.Location to listOf(it)) }
-            ?: headersOf(HttpHeaders.ContentType, "application/json")
+        val (answer, extra, bytes) = synchronized(this@FakeDrive) { reply(request) }
+        val headers = headersOf(HttpHeaders.ContentType to listOf("application/json"), *extra.map { (name, value) -> name to listOf(value) }.toTypedArray())
         val status = HttpStatusCode.fromValue(answer.first)
         return if (bytes != null) respond(bytes, status, headers) else respond(answer.second, status, headers)
     }
 
-    // Inside the lock: the answer, the Location of a resumable upload and the bytes of a file
-    private fun reply(request: HttpRequestData): Triple<Pair<Int, String>, String?, ByteArray?> {
+    // Inside the lock: the answer, the Location or the Range of a resumable upload and the bytes of a file
+    private fun reply(request: HttpRequestData): Triple<Pair<Int, String>, Map<String, String>, ByteArray?> {
         val cut = requestsBeforeCut
         val cutHere = cut != null && cut <= 0
         if (cut != null) requestsBeforeCut = cut - 1
@@ -130,6 +136,7 @@ class FakeDrive(private val idPrefix: String = "file") {
 
         val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
         location = null
+        range = null
         mediaBytes = null
         val answer = when {
             scripted.isNotEmpty() -> scripted.removeFirst()
@@ -141,7 +148,11 @@ class FakeDrive(private val idPrefix: String = "file") {
             offline = true
             throw IOException("cut after the change")
         }
-        return Triple(answer, location, mediaBytes)
+        val extra = buildMap {
+            location?.let { put(HttpHeaders.Location, it) }
+            range?.let { put("Range", it) }
+        }
+        return Triple(answer, extra, mediaBytes)
     }
 
     // The bytes of the answer, for a file sent as bytes
@@ -169,11 +180,7 @@ class FakeDrive(private val idPrefix: String = "file") {
                 location = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=$session"
                 200 to "{}"
             } else 200 to json(create(request, upload)).toString()
-            HttpMethod.Put -> {
-                val metadata = uploadSessions.remove(parameters["upload_id"]) ?: return 404 to "{}"
-                val content = request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent
-                200 to json(create(metadata, null).also { it.bytes = content.bytes() }).toString()
-            }
+            HttpMethod.Put -> piece(request, parameters["upload_id"].orEmpty())
             HttpMethod.Patch -> {
                 update(file!!, request, upload, parameters["addParents"], parameters["removeParents"])
                 200 to json(file).toString()
@@ -184,6 +191,30 @@ class FakeDrive(private val idPrefix: String = "file") {
             }
             else -> 400 to ""
         }
+    }
+
+    // A piece of a resumable upload, « bytes a-b/total », or the question of where it stands,
+    // « bytes */total », as Drive answers them: 308 with the Range held until the last piece, which
+    // makes the file. A piece that does not start where Drive stopped is refused
+    private fun piece(request: HttpRequestData, session: String): Pair<Int, String> {
+        val metadata = uploadSessions[session] ?: return 404 to "{}"
+        val held = uploadedSoFar.getOrPut(session) { java.io.ByteArrayOutputStream() }
+        val body = (request.body as io.ktor.http.content.OutgoingContent.ByteArrayContent).bytes()
+        val contentRange = request.headers[HttpHeaders.ContentRange]
+        val total = contentRange?.substringAfter('/')?.toLong() ?: body.size.toLong()
+        if (contentRange == null || !contentRange.startsWith("bytes */")) {
+            pieceSizes += body.size
+            val start = contentRange?.removePrefix("bytes ")?.substringBefore('-')?.toLong() ?: 0L
+            if (start != held.size().toLong()) return 400 to "{}"
+            held.write(body)
+        }
+        if (held.size().toLong() == total) {
+            uploadSessions.remove(session)
+            uploadedSoFar.remove(session)
+            return 200 to json(create(metadata, null).also { it.bytes = held.toByteArray() }).toString()
+        }
+        if (held.size() > 0) range = "bytes=0-${held.size() - 1}"
+        return 308 to ""
     }
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {
@@ -255,6 +286,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
         if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
         put("appProperties", buildJsonObject { file.appProperties.forEach { (key, value) -> put(key, value) } })

@@ -24,6 +24,8 @@ import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveClient
 import com.melanoxy.noteelus.data.drive.AndroidDriveAuth
 import com.melanoxy.noteelus.data.drive.driveHttpClient
+import com.melanoxy.noteelus.ui.components.fileDrop.AndroidClipboardAttachments
+import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
@@ -39,6 +41,8 @@ actual fun platformModule(
     single<NoteeKeyStore> { AndroidNoteeKeyStore(androidContext()) }
     single<BackupFolder> { AndroidBackupFolder(androidContext()) }
     single<FileOpener> { IntentFileOpener() }
+    // Ctrl+V of a hardware keyboard pastes a picture the clipboard holds, as on the desktop
+    single<ClipboardAttachments> { AndroidClipboardAttachments(androidContext()) }
     single<SoundPlayer> { MediaSoundPlayer() }
     single<VideoPlayer> { MediaVideoPlayer() }
     single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
