@@ -592,11 +592,11 @@ class InlineMarksTest {
     }
 
     @Test
-    fun selectionPartlyCoveringMarkedTextAddsMarkToSelectedPart() {
-        // Selection partly covering **hello world**
+    fun selectionInsideMarkedTextTakesTheMarkOutOfIt() {
+        // A selection inside **hello world**: the bold leaves world, never a bold inside the bold
         val input = "**hello «world»**"
         val result = parse(input).toggleBold()
-        assertEquals("**hello **«world»****", format(result))
+        assertEquals("**hello** «world»", format(result))
     }
 
     @Test
