@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -657,7 +658,11 @@ private fun LineNumbers(starts: List<Int>, current: Int, height: Dp, spacing: Dp
             Text(
                 text = " ${line + 1}",
                 color = if (screenLine == current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.surfaceTint,
-                style = style
+                style = style,
+                // Measured on a width of its own, never the editor's: a number is one short line at
+                // any width, and a change of the editor's width (the explorer's panel opening) laid
+                // out every number of the note again at each frame (docs/perf)
+                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
             )
         }
     }

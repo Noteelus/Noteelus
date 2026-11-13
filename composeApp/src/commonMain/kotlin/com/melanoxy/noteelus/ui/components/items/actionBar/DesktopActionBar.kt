@@ -34,7 +34,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateMeasurement
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,19 +94,22 @@ fun DesktopActionBar(
     val noteToReveal by actionBarUiState.noteToRevealStateFlow.collectAsState()
     LaunchedEffect(noteToReveal) { if (noteToReveal != null) actionBarUiState.onExplorerOpenChange(true) }
 
-    val actionBarMenuIconSizeScale by animateDpAsState(
+    // The panel's animations are read where the bar is measured and drawn, never while it is
+    // composed: each frame of the opening then lays the bar out again without composing it, nor the
+    // explorer in it, again (3.7 ms a frame of the main thread before, docs/perf)
+    val actionBarMenuIconSizeScale = animateDpAsState(
         targetValue = if (isToggled) IconSize else IconSize * 1.2f,
         animationSpec = spring(),
         label = ""
     )
 
-    val actionBarExpansionSize by animateDpAsState(
+    val actionBarExpansionSize = animateDpAsState(
         targetValue = if (isToggled) 300.dp else 0.dp, animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow
         ), label = ""
     )
 
-    val spaceContentAlpha by animateFloatAsState(
+    val spaceContentAlpha = animateFloatAsState(
         targetValue = if (isToggled) 1f else 0f, animationSpec = tween(
             durationMillis = 300, // Adjust duration as needed
             delayMillis = 100     // Add a 100ms delay
@@ -147,7 +162,7 @@ fun DesktopActionBar(
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
                         iconColor = Notee.colors.icon,
                         animationType = AnimationType.CLICK,
-                        modifier = Modifier.size(actionBarMenuIconSizeScale),
+                        modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
                         onClick = {
                             val opens = !isToggled
                             actionBarUiState.onExplorerOpenChange(opens)
@@ -217,7 +232,9 @@ fun DesktopActionBar(
                 Column(
                     modifier = Modifier.fillMaxHeight()
                         .padding(horizontal = if (isToggled) DefaultPadding else 0.dp)
-                        .alpha(spaceContentAlpha).width(actionBarExpansionSize)
+                        // The width outside the fade's layer: the bar's column asks for its
+                        // intrinsic width, which the width node answers alone
+                        .widthReadWhenMeasured { actionBarExpansionSize.value }.alphaReadWhenDrawn { spaceContentAlpha.value }
                 ) {
 
                     if (isToggled) {
@@ -294,3 +311,59 @@ private val ActionBarButtonSize = 30.dp
 private val ActionBarIconSize = 19.dp
 private val ActionBarCardCorner = 9.dp
 private val ActionBarCardPadding = 4.dp
+
+// Modifier.alpha, its value read when the layer is drawn: a layer that clips while it fades
+private fun Modifier.alphaReadWhenDrawn(alpha: () -> Float): Modifier = graphicsLayer {
+    val value = alpha()
+    this.alpha = value
+    clip = value != 1f
+}
+
+// Modifier.size and Modifier.width, their value read when the bar is measured
+private fun Modifier.sizeReadWhenMeasured(size: () -> Dp): Modifier = this then ReadWhenMeasuredElement(size, size)
+
+private fun Modifier.widthReadWhenMeasured(width: () -> Dp): Modifier = this then ReadWhenMeasuredElement(width, null)
+
+private class ReadWhenMeasuredElement(val width: () -> Dp, val height: (() -> Dp)?) : ModifierNodeElement<ReadWhenMeasuredNode>() {
+    override fun create() = ReadWhenMeasuredNode(width, height)
+    override fun update(node: ReadWhenMeasuredNode) {
+        node.width = width
+        node.height = height
+        node.invalidateMeasurement()
+    }
+    override fun equals(other: Any?) = other is ReadWhenMeasuredElement && other.width === width && other.height === height
+    override fun hashCode() = 31 * width.hashCode() + height.hashCode()
+}
+
+// As Compose's own size node: a fixed width (and height), within the constraints the bar is given,
+// and the same for the intrinsic sizes the bar's column asks for
+private class ReadWhenMeasuredNode(var width: () -> Dp, var height: (() -> Dp)?) : Modifier.Node(), LayoutModifierNode {
+
+    // Within the constraints given, as Modifier.size does it: a spring read at a frame whose clock
+    // went back (a test's picture) can be far out of them, past what Constraints can hold
+    private fun Density.target(constraints: Constraints): Constraints {
+        val width = width().roundToPx().coerceIn(constraints.minWidth, constraints.maxWidth.coerceAtMost(LARGEST))
+        val height = height?.invoke()?.roundToPx()?.coerceIn(constraints.minHeight, constraints.maxHeight.coerceAtMost(LARGEST))
+        return Constraints(
+            minWidth = width, maxWidth = width,
+            minHeight = height ?: constraints.minHeight, maxHeight = height ?: constraints.maxHeight,
+        )
+    }
+
+    private companion object {
+        // The largest side a window ever has, well inside what Constraints holds
+        const val LARGEST = 32_767
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(target(constraints))
+        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width().roundToPx().coerceAtLeast(0)
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = width().roundToPx().coerceAtLeast(0)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.minIntrinsicHeight(this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0))
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        height?.invoke()?.roundToPx()?.coerceAtLeast(0) ?: measurable.maxIntrinsicHeight(this@ReadWhenMeasuredNode.width().roundToPx().coerceAtLeast(0))
+}
