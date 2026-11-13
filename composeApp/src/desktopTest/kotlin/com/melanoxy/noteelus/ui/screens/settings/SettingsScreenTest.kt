@@ -25,6 +25,11 @@ import noteelus.composeapp.generated.resources.settings_contact_support
 import noteelus.composeapp.generated.resources.settings_export_all
 import noteelus.composeapp.generated.resources.settings_line_numbers
 import noteelus.composeapp.generated.resources.settings_reopen_last_note
+import noteelus.composeapp.generated.resources.settings_shortcut_back
+import noteelus.composeapp.generated.resources.settings_shortcut_forward
+import noteelus.composeapp.generated.resources.settings_shortcut_replace
+import com.melanoxy.noteelus.PlatformOs
+import com.melanoxy.noteelus.getPlatform
 import noteelus.composeapp.generated.resources.settings_title
 import noteelus.composeapp.generated.resources.settings_trash_delete_forever
 import noteelus.composeapp.generated.resources.settings_trash_empty
@@ -121,6 +126,39 @@ class SettingsScreenTest {
             for (gone in listOf("Opening a note", "Minimal", "Advanced")) {
                 assertFalse(gone in shown, "Réglages still show « $gone »")
             }
+        }
+    }
+
+    // Raccourcis names the keys of the note before and of the note after, beside the others
+    @Test
+    fun theShortcutsNameTheKeysOfThePreviousAndTheNextNote() = runBlocking {
+        TestScene(height = 2_400) {
+            NoteeTheme {
+                SettingsScreen(
+                    onClose = {},
+                    userPreferencesRepository = preferences,
+                    noteRepository = app.noteRepository,
+                    sharedComponentViewModel = app.sharedComponentViewModel,
+                    fileStorageManager = app.fileStorageManager
+                )
+            }
+        }.use { scene ->
+            val back = getString(Res.string.settings_shortcut_back)
+            val forward = getString(Res.string.settings_shortcut_forward)
+            val replace = getString(Res.string.settings_shortcut_replace)
+            app.waitUntil("the shortcuts are shown, the screen shows ${scene.texts.map { it.first }.takeLast(12)}") { scene.texts.any { it.first == forward } }
+            val texts = scene.texts
+            // The keys are the other text of the label's row
+            fun keysOf(label: String): String {
+                val row = texts.first { it.first == label }.second
+                return texts.first { it.first != label && kotlin.math.abs(it.second.center.y - row.center.y) < 6f }.first
+            }
+            val isMac = getPlatform().platformOs == PlatformOs.MAC
+            assertEquals(if (isMac) "Cmd+[" else "Alt+←", keysOf(back))
+            assertEquals(if (isMac) "Cmd+]" else "Alt+→", keysOf(forward))
+            // After the others, in their card
+            val rows = listOf(replace, back, forward).map { label -> texts.first { it.first == label }.second.top }
+            assertEquals(rows.sorted(), rows)
         }
     }
 

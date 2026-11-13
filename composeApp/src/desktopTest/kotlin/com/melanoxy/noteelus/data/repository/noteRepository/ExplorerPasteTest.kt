@@ -16,6 +16,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -234,5 +236,153 @@ class ExplorerPasteTest {
         assertEquals(PasteOutcome.SourceGone, repository.pasteFolder(source, isCut = true, copySuffix = "(copy)"))
 
         assertEquals(1, rowCount("folder"))
+    }
+
+    // ---- COPY OF A NOTE WITH EMPTY / BLANK TITLE ----
+
+    @Test
+    fun aCopyOfANoteWithAnEmptyTitleHasNoLeadingSpace() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "")
+
+        repository.pasteNote(source.id, folderId, isCut = false, copySuffix = "(copie)")
+
+        assertEquals(listOf("", "(copie)"), notesOf(folderId).map { it.title })
+    }
+
+    @Test
+    fun aCopyOfANoteWithABlankTitleHasNoLeadingSpace() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "   ")
+
+        repository.pasteNote(source.id, folderId, isCut = false, copySuffix = "(copie)")
+
+        assertEquals(listOf("   ", "(copie)"), notesOf(folderId).map { it.title })
+    }
+
+    // ---- DUPLICATION OF A NOTE ----
+
+    @Test
+    fun aDuplicatedNoteIsANewRowLastInItsFolderAndSourceStaysAsItWas() = runTest {
+        val folderId = folder("Work")
+        val source = note(folderId, "Meeting", content = "Discuss M1", isFavorite = true)
+        val other = note(folderId, "Other")
+        setPosition("note", other.id, 5)
+
+        val copyId = repository.duplicateNote(source.id, "(copie)")
+        assertNotNull(copyId)
+
+        val duplicate = noteDao.getNoteById(copyId).first()!!
+        assertEquals(folderId, duplicate.folderId)
+        assertNull(duplicate.containerId)
+        assertEquals("Meeting (copie)", duplicate.title)
+        assertEquals("Discuss M1", duplicate.content)
+        assertNotEquals(source.id, duplicate.id)
+        assertNotEquals(source.uuid, duplicate.uuid)
+        assertEquals(false, duplicate.isFavorite) // a duplicate is not a favourite
+        assertEquals(6, duplicate.position)
+        assertNull(duplicate.deletedAt)
+
+        // Source unchanged
+        val sourceAfter = noteDao.getNoteById(source.id).first()!!
+        assertEquals(source, sourceAfter)
+    }
+
+    @Test
+    fun duplicatingANoteWithAnEmptyOrBlankTitleHasNoLeadingSpace() = runTest {
+        val folderId = folder("Folder")
+        val emptyNote = note(folderId, "")
+        val blankNote = note(folderId, "   ")
+
+        val copyEmptyId = repository.duplicateNote(emptyNote.id, "(copie)")
+        val copyBlankId = repository.duplicateNote(blankNote.id, "(copie)")
+
+        assertNotNull(copyEmptyId)
+        assertNotNull(copyBlankId)
+        val copyEmpty = noteDao.getNoteById(copyEmptyId).first()!!
+        val copyBlank = noteDao.getNoteById(copyBlankId).first()!!
+
+        assertEquals("(copie)", copyEmpty.title)
+        assertEquals("(copie)", copyBlank.title)
+    }
+
+    @Test
+    fun aNoteDirectlyInAContainerIsDuplicatedThere() = runTest {
+        val containerId = repository.createContainer("Container")
+        val sourceId = noteDao.insertLast(
+            NoteEntity(folderId = null, containerId = containerId, title = "Standalone", content = "Direct text")
+        )
+
+        val copyId = repository.duplicateNote(sourceId, "(copy)")
+        assertNotNull(copyId)
+
+        val duplicate = noteDao.getNoteById(copyId).first()!!
+        assertNull(duplicate.folderId)
+        assertEquals(containerId, duplicate.containerId)
+        assertEquals("Standalone (copy)", duplicate.title)
+        assertEquals("Direct text", duplicate.content)
+    }
+
+    @Test
+    fun duplicatingTheOpenNoteIncludesItsUnsavedKeys() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "Open", content = "typed")
+        session.openNote(source.id)
+        val bufferId = session.editorStateFlow.value.bufferId
+        session.edit(bufferId) { it.copy(text = it.text + " just now") }
+
+        val copyId = repository.duplicateNote(source.id, "(copy)")
+        assertNotNull(copyId)
+
+        val duplicate = noteDao.getNoteById(copyId).first()!!
+        assertEquals("typed just now", duplicate.content)
+    }
+
+    @Test
+    fun duplicatingANonExistentOrTrashedNoteReturnsNull() = runTest {
+        val folderId = folder("Folder")
+        val trashed = note(folderId, "Trashed")
+        repository.deleteNote(trashed.id)
+
+        assertNull(repository.duplicateNote(trashed.id, "(copy)"))
+        assertNull(repository.duplicateNote(999_999L, "(copy)"))
+    }
+
+    @Test
+    fun duplicatingANoteWhoseParentFolderWasDeletedReturnsNull() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "Orphan")
+        repository.deleteFolder(folderId)
+
+        assertNull(repository.duplicateNote(source.id, "(copy)"))
+    }
+
+    // A note whose folder is in the Corbeille while it is not, as Drive may leave them for a
+    // moment: no copy is made in a folder nobody sees
+    @Test
+    fun aNoteWhoseFolderAloneIsDeletedIsNotDuplicated() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "Orphan")
+        database.useWriterConnection { connection ->
+            connection.usePrepared("UPDATE folder SET deletedAt = 1 WHERE id = $folderId") { it.step() }
+        }
+
+        assertNull(repository.duplicateNote(source.id, "(copy)"))
+        assertEquals(1L, rowCount("note"))
+    }
+
+    @Test
+    fun duplicatingMultipleTimesAssignsAscendingPositions() = runTest {
+        val folderId = folder("Folder")
+        val source = note(folderId, "Base")
+
+        val firstCopy = repository.duplicateNote(source.id, "(copie)")
+        val secondCopy = repository.duplicateNote(source.id, "(copie)")
+        assertNotNull(firstCopy)
+        assertNotNull(secondCopy)
+
+        val first = noteDao.getNoteById(firstCopy).first()!!
+        val second = noteDao.getNoteById(secondCopy).first()!!
+        assertTrue(second.position > first.position)
     }
 }

@@ -34,6 +34,9 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import com.melanoxy.noteelus.ui.window.MacTitleBar
 import com.melanoxy.noteelus.ui.window.requestSettingsUnlessLocked
+import com.melanoxy.noteelus.ui.window.takeHistoryKeyUnlessLocked
+import com.melanoxy.noteelus.ui.window.takeHistoryMouseButtonUnlessLocked
+import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.utils.NativeText
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformFile
 import com.melanoxy.noteelus.ui.components.items.actionBar.ActionBarAction
@@ -167,6 +170,34 @@ class LockHolesTest {
         requestSettingsUnlessLocked(lock, manager)
         app.waitUntil("Réglages are asked again once unlocked", WAIT) { asked == 2 }
         job.cancel()
+    }
+
+    // Précédent and Suivant are the window's keys and its mouse's buttons, outside App's gate: under
+    // the lock they are left alone and the note behind it stays the same
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    @Test
+    fun theKeysAndTheMouseButtonsOfPrecedentChangeNoNoteWhileLocked() = runBlocking {
+        val (_, notes) = app.folder("Projets", "Un" to "un", "Deux" to "deux")
+        val session = app.noteRepository.noteEditorSession
+        notes.forEach { session.openNote(it.id) }
+        app.settle()
+        val lock = lockOn()
+        assertTrue(lock.setPassword("bon", lockNow = true))
+        val back = androidx.compose.ui.input.key.KeyEvent(Key.LeftBracket, androidx.compose.ui.input.key.KeyEventType.KeyDown, isMetaPressed = true)
+        val forward = androidx.compose.ui.input.key.KeyEvent(Key.RightBracket, androidx.compose.ui.input.key.KeyEventType.KeyDown, isMetaPressed = true)
+
+        assertFalse(takeHistoryKeyUnlessLocked(back, lock, session, scope, PlatformOs.MAC), "the key was taken under the lock")
+        assertFalse(takeHistoryMouseButtonUnlessLocked(4, lock, session, scope), "the mouse's button was taken under the lock")
+        delay(300)
+        assertEquals(notes[1].id, session.openNoteId, "the note changed behind the lock")
+        assertEquals(notes[1].id, session.historyStateFlow.value.current?.noteId)
+
+        assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+        assertTrue(takeHistoryKeyUnlessLocked(back, lock, session, scope, PlatformOs.MAC))
+        app.waitUntil("Précédent works again once unlocked", WAIT) { session.openNoteId == notes[0].id }
+        // What was forward under the lock still is
+        assertTrue(takeHistoryKeyUnlessLocked(forward, lock, session, scope, PlatformOs.MAC))
+        app.waitUntil("Suivant works again once unlocked", WAIT) { session.openNoteId == notes[1].id }
     }
 
     // ---- 2. THE SECURE WINDOW (Android's FLAG_SECURE) ----

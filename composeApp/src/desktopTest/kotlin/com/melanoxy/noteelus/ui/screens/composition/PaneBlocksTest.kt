@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_insert_block
 import noteelus.composeapp.generated.resources.composition_menu_edit_in_editor
+import noteelus.composeapp.generated.resources.composition_menu_insert
 import noteelus.composeapp.generated.resources.composition_menu_move_down
 import noteelus.composeapp.generated.resources.composition_menu_move_up
 import noteelus.composeapp.generated.resources.composition_move_block
@@ -21,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // A block of the pane moves by its handle or its menu, and a + under it inserts what the toolbar does
 class PaneBlocksTest {
@@ -55,6 +57,7 @@ class PaneBlocksTest {
     private val up = runBlocking { getString(Res.string.composition_menu_move_up) }
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
     private val editInEditor = runBlocking { getString(Res.string.composition_menu_edit_in_editor) }
+    private val insert = runBlocking { getString(Res.string.composition_menu_insert) }
 
     @AfterTest
     fun close() {
@@ -101,7 +104,7 @@ class PaneBlocksTest {
         }
     }
 
-    private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId!!) }
+    private fun undo() = app.ui { app.noteRepository.noteEditorSession.undo(app.bufferId) }
 
     private fun TestScene.menuLabels(): List<String> = popupTexts.map { it.first }
 
@@ -151,11 +154,16 @@ class PaneBlocksTest {
         openNote()
         pointUnder("Un paragraphe")
         scene.clickOn(isDescribed(plus))
-        val kinds = PaneInsertKind.entries.map { getString(it.label) }
+        // The titles and the lists under one entry each, the other kinds as they are: the whole
+        // list shows in the app's first window, 600 dp high, without scrolling
+        val kinds = listOf(getString(PaneInsertKind.Text.label), getString(PaneInsertFamily.Title.label), getString(PaneInsertFamily.List.label)) +
+            PaneInsertKind.entries.filter { it.family == null && it != PaneInsertKind.Text }.map { getString(it.label) }
         app.waitUntil("the + menu shows ${kinds}, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
             scene.popupCount == 1 && scene.menuLabels() == kinds
         }
+        assertEquals(13, kinds.size)
+        assertTrue(scene.popupTexts.all { it.second.top >= 24f && it.second.bottom <= 600f - 24f }, "the list is cut by the window: ${scene.popupTexts}")
         scene.clickOn(isText(getString(PaneInsertKind.Divider.label)))
         app.waitForEditorText(note.replace("Un paragraphe\n\n", "Un paragraphe\n\n---\n\n"))
         undo()
@@ -228,7 +236,7 @@ class PaneBlocksTest {
         scene.rightClickAt(inner.center.x, inner.center.y)
         app.waitUntil("the block's menu shows Monter and Descendre, it shows ${scene.menuLabels()}") {
             scene.clockMillis += 100
-            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, editInEditor)
+            scene.popupCount == 1 && scene.menuLabels() == listOf(up, down, insert, editInEditor)
         }
         scene.clickOn(isText(up))
         app.waitForEditorText(note.replace("Dedans un\n\nDedans deux", "Dedans deux\n\nDedans un"))
@@ -242,7 +250,7 @@ class PaneBlocksTest {
         val older = note.replace("# Courses", "# Coursez")
         val parts = com.melanoxy.noteelus.notee.parseNoteeBlocks(older).filter { it !is com.melanoxy.noteelus.notee.NoteeBlock.Blank }
         var written = true
-        app.ui { written = session.writePaneMove(app.bufferId!!, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
+        app.ui { written = session.writePaneMove(app.bufferId, older, parts[2].start until parts[2].end, parts[1].start until parts[1].end, after = false) }
         assertFalse(written)
         app.settle()
         assertEquals(note, app.editorText)

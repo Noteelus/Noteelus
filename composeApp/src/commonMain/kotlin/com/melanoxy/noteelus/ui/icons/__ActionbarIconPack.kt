@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypeJpg
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FileTypePdf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Files
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.FilesPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderDown
@@ -39,7 +40,7 @@ public val ActionbarIconPack.Actionbar: ____KtList<ImageVector>
       return __Actionbar!!
     }
     __Actionbar= listOf(Transfer, ClipboardPaste, Dots, ArrowMoveDown, FolderPlus,
-        FileDescription, FileTypeJpg, Files, Menu2, Focus2, ArrowMoveUp, Selector,
+        FileDescription, FileTypeJpg, Files, FilesPlus, Menu2, Focus2, ArrowMoveUp, Selector,
         FileDownload, FolderDown, Settings, FileTypePdf, Trash,
         SelectorInverted, Pencil, FileSymlink, Share, FolderOpen, Cut, Bookmark, FolderSearch,
         Folder)

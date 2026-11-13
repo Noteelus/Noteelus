@@ -1320,10 +1320,23 @@ class EditorViewModel : ViewModel(), KoinComponent {
         triggerJoinFileDialogBox()
     }
 
+    // « Fichier joint » of the pane's Insérer: the toolbar's picker for any file, with no legend to
+    // ask, and the files go at that place
+    fun joinAnyFilesAsABlock(place: PanePlace) {
+        picturesBeside = null
+        pictureBlockPlace = place
+        filesLegendMutableStateFlow.value = ""
+        emitEditorEvent(EditorEvent.OpenPickerFiles)
+    }
+
+    // « Lier une note » of the pane's Insérer: the toolbar's picker, and the line goes at that place
+    fun linkNoteAsABlock(place: PanePlace) = openNoteLinkPicker(place)
+
     // « Lier une note »: the notes of this device but the open one, under their folders as in the
     // explorer, those of the Corbeille left out. The note picked is written as one ::note line at
-    // the cursor, one step that Annuler takes back, into the note the click was on
-    private fun openNoteLinkPicker() {
+    // the cursor, or at the place the pane chose, one step that Annuler takes back, into the note
+    // the click was on
+    private fun openNoteLinkPicker(place: PanePlace? = null) {
         val open = editorStateFlow.value
         if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
@@ -1338,19 +1351,22 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     dialogTitleResourceId = Res.string.note_link_picker_title,
                     dismissTextResourceId = Res.string.dialog_box_dismiss_button,
                     confirmTextResourceId = Res.string.note_link_picker_confirm,
-                    onConfirmation = { picker.chosen()?.let { linkNote(open.bufferId, it) } },
+                    onConfirmation = { picker.chosen()?.let { linkNote(open.bufferId, it, place) } },
                     additionalContent = { NoteLinkPicker(picker) },
                 )
             )
         }
     }
 
-    // Writes the ::note line of this note. Its name is one the note does not define yet
-    fun linkNote(bufferId: Long, choice: NoteLinkChoice) {
-        format(bufferId) { selected ->
+    // Writes the ::note line of this note. Its name is one the note does not define yet. At the
+    // place the pane chose, with a blank line on each side; if the note moved on since, at the
+    // cursor, as from the toolbar
+    fun linkNote(bufferId: Long, choice: NoteLinkChoice, place: PanePlace? = null) {
+        val write = { selected: TextAndSelection ->
             val values = noteeValuesOf(parseNoteeBlocks(selected.text))
             selected.insertNoteLink(choice.title, choice.uuid, values::defines)
         }
+        if (place == null || place.bufferId != bufferId || !noteEditorSession.writePaneInsert(place, write)) format(bufferId, write)
     }
 
     private fun triggerJoinFileDialogBox() {
@@ -1378,6 +1394,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     }
 
+    // The notes Précédent and Suivant go through, for a phone's Back
+    val noteHistoryStateFlow = noteEditorSession.historyStateFlow
+
     fun onKeyShortcutPressed(keyShortcut: KeyShortcut) {
         when (keyShortcut) {
             KeyShortcut.FIND -> toggleSearchBarForEditor()
@@ -1388,6 +1407,9 @@ class EditorViewModel : ViewModel(), KoinComponent {
             KeyShortcut.ITALIC -> onToolbarItemAction(ToolbarItemAction.OnItalicButtonClicked)
             KeyShortcut.UNDERLINE -> onToolbarItemAction(ToolbarItemAction.OnUnderlineButtonClicked)
             KeyShortcut.LINK -> onToolbarItemAction(ToolbarItemAction.OnLinkButtonClicked)
+            // The window of a desktop takes them first; an iPad's keyboard reaches them here
+            KeyShortcut.NAVIGATE_BACK -> viewModelScope.launch { noteEditorSession.navigateBack() }
+            KeyShortcut.NAVIGATE_FORWARD -> viewModelScope.launch { noteEditorSession.navigateForward() }
         }
     }
 }

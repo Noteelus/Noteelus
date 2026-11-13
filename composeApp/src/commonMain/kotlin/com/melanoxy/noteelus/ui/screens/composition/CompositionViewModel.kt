@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
+import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.data.local.domain.model.keysName
 import com.melanoxy.noteelus.ui.screens.editor.FileDropPlace
 import com.melanoxy.noteelus.notee.withNoteeEdits
 import kotlinx.coroutines.flow.asStateFlow
@@ -223,6 +225,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -551,10 +555,24 @@ class CompositionViewModel(
     // the same: the pane composes nothing again for them
     private val itemsKept = PaneItemsKept()
 
+    // The note the open one was reached from by a ::note chip, with the title it has now. None once
+    // another note is opened any other way, or once that note is deleted
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val linkOrigin: StateFlow<PaneLinkOrigin?> = noteEditorSession.historyStateFlow
+        .map { it.linkOrigin }
+        .distinctUntilChanged()
+        .flatMapLatest { noteId ->
+            val keys = if (platformIsDesktop()) KeyShortcut.NAVIGATE_BACK.keysName() else null
+            if (noteId == null) flowOf(null) else noteRepository.getNoteById(noteId).map { note -> note?.let { PaneLinkOrigin(it.title, keys) } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val compositionUiState = CompositionUiState(
         onPaneGone = { attachments.stop() },
         onPaneFiles = { paths -> attachments.stopUnlessIn(paths) },
+        linkOriginStateFlow = linkOrigin,
+        onBackToLinkOrigin = { viewModelScope.launch { noteEditorSession.navigateBack() } },
         compositionItemListStateFlow = noteEditorSession.editorStateFlow
             //.debounce(150) // Add debounce to be less aggressive
             .distinctUntilChangedBy { it.bufferId to it.textFieldValue.text }
@@ -728,7 +746,8 @@ class CompositionViewModel(
             val written = noteEditorSession.editorStateFlow.value.takeIf { it.bufferId == place.bufferId }?.textFieldValue ?: return@launch
             var at = written.selection.min
             while (at > 0 && written.text[at - 1] != '\n' && written.text[at - 1] != '\r') at--
-            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind == PaneInsertKind.Title)
+            // A title's word is there to be typed over
+            insertedToFocus = InsertedToFocus(written.text, at, selectsWord = kind.words.isNotEmpty())
         }
     }
 
@@ -1221,9 +1240,10 @@ class CompositionViewModel(
         }
     }
 
-    // A tap on the chip of a ::note line opens that note, in the editor and the pane, as a tab does
+    // A tap on the chip of a ::note line opens that note, in the editor and the pane, as a tab does.
+    // The pane then shows the way back to the note the chip is in
     private fun openLinkedNote(noteId: Long) {
-        viewModelScope.launch { noteEditorSession.openNote(noteId) }
+        viewModelScope.launch { noteEditorSession.openNote(noteId, byLink = true) }
     }
 
     // A ::note line: the chip of the other note, or the card that says why the line names none

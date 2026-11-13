@@ -330,7 +330,7 @@ class ExplorerMultiSelectionTest {
             scene.clickRow("A")
             scene.commandClick("B")
             waitForSelection("A", "B")
-            assertEquals(listOf("Rename", "Copy", "Cut", "Paste", "Delete"), scene.menuOn("X"))
+            assertEquals(listOf("Rename", "Duplicate", "Copy", "Cut", "Paste", "Delete"), scene.menuOn("X"))
             waitForSelection()
             app.waitUntil("X is highlighted") { highlighted() == "X" }
         }
