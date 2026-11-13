@@ -63,7 +63,8 @@ fun NoteeDialogBox(
     dialogTextArgument: String?,
     dismissTextResourceId: StringResource?,
     onDismissRequest: () -> Unit,
-    confirmTextResourceId: StringResource,
+    // null: no such button, as while a dialog shows a progress or only why it cannot be done
+    confirmTextResourceId: StringResource?,
     onConfirmation: () -> Unit,
     additionalButtonTextResourceId: StringResource?,
     onAdditionalButtonClicked: () -> Unit,
@@ -71,6 +72,10 @@ fun NoteeDialogBox(
     isConfirmEnabled: Boolean = true,
     additionalContent: (@Composable () -> Unit)?,
     dialogTitleArgument: String? = null,
+    // The confirm button in the error's red, for what cannot be undone by a click
+    isConfirmDestructive: Boolean = false,
+    // Its own text in place of confirmTextResourceId's, as « Vérification… » while a password is checked
+    confirmText: String? = null,
 ) {
 
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
@@ -146,7 +151,10 @@ fun NoteeDialogBox(
                             text = dialogTitleArgument?.let { stringResource(titleResource, it) } ?: stringResource(titleResource),
                             style = NoteeStyle().copy(
                                 fontSize = BigTextSize,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                // The body text's line height would lay a title on two lines, as a
+                                // phone's width does with a container's name, over itself
+                                lineHeight = BigTextSize * 1.2,
                             ),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(bottom = MediumPadding)
@@ -184,10 +192,15 @@ fun NoteeDialogBox(
                     verticalArrangement = Arrangement.spacedBy(MediumPadding)
                 ) {
                     // Confirm Button
-                    Button(
+                    if (confirmTextResourceId != null) Button(
                         onClick = { onConfirmation() },
                         enabled = isConfirmEnabled,
-                        colors = ButtonDefaults.buttonColors(
+                        colors = if (isConfirmDestructive) ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                            disabledContainerColor = Notee.colors.insetBg,
+                            disabledContentColor = Notee.colors.textHint,
+                        ) else ButtonDefaults.buttonColors(
                             // The grey of a selector's track: on a white dialog the rest colour of a control does not show
                             disabledContainerColor = Notee.colors.insetBg,
                             disabledContentColor = Notee.colors.textHint,
@@ -195,7 +208,7 @@ fun NoteeDialogBox(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(CornerShapeInSize)
                     ) {
-                        Text(text = stringResource(confirmTextResourceId))
+                        Text(text = confirmText ?: stringResource(confirmTextResourceId))
                     }
 
                     // Additional Button (if provided)

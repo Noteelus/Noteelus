@@ -1324,6 +1324,7 @@ class ConformanceTest {
                 NoteeNoteLinkState.Found -> ""
                 NoteeNoteLinkState.Trashed -> " · $TRASHED"
                 NoteeNoteLinkState.Absent -> " · $ABSENT"
+                NoteeNoteLinkState.Locked -> " · locked"
             }
             "Link[↗ $title$where" + warnings.map { " ⚠" + getString(it.text, *it.args.toTypedArray()) }.joinToString("") + "]"
         }

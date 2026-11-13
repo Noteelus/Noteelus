@@ -9,6 +9,8 @@ import androidx.lifecycle.lifecycleScope
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.keepWindowSecure
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -54,8 +56,12 @@ class MainActivity : FragmentActivity() {
         // While an encrypted container is open too, whether a password exists or not
         KoinPlatform.getKoin().getOrNull<AppLock>()?.let { lock ->
             val vault = KoinPlatform.getKoin().getOrNull<ContainerVault>()
+            // And while a recovery key is on the screen: its container is still plain at that step
+            val dialogs = KoinPlatform.getKoin().getOrNull<ContainerDialogs>()
+            val isOpen = vault?.state?.map { it.open.isNotEmpty() } ?: flowOf(false)
+            val showsAKey = dialogs?.showsARecoveryKey ?: flowOf(false)
             lifecycleScope.launch {
-                lock.keepWindowSecure(alsoWhile = vault?.state?.map { it.open.isNotEmpty() } ?: flowOf(false)) { secure ->
+                lock.keepWindowSecure(alsoWhile = isOpen.combine(showsAKey) { open, key -> open || key }) { secure ->
                     if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }

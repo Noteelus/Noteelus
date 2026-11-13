@@ -1,0 +1,390 @@
+package com.melanoxy.noteelus.ui.components.items.vault
+
+import com.melanoxy.noteelus.data.drive.DriveSync
+import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.services.AutoBackup
+import com.melanoxy.noteelus.data.services.FileSaver
+import com.melanoxy.noteelus.data.services.NoteeManager
+import com.melanoxy.noteelus.data.services.localOffsetAt
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.vault.Preparation
+import com.melanoxy.noteelus.data.vault.PreparedEncryption
+import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.vault.VaultAnswer
+import com.melanoxy.noteelus.utils.NativeText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.change_password_done
+import noteelus.composeapp.generated.resources.container_gone
+import noteelus.composeapp.generated.resources.container_lock_refused
+import noteelus.composeapp.generated.resources.decrypt_done
+import noteelus.composeapp.generated.resources.encrypt_conflicts_first
+import noteelus.composeapp.generated.resources.encrypt_done
+import noteelus.composeapp.generated.resources.encrypt_needs_drive
+import noteelus.composeapp.generated.resources.encrypt_paused
+import noteelus.composeapp.generated.resources.recovery_copied
+import noteelus.composeapp.generated.resources.recovery_file_line_1
+import noteelus.composeapp.generated.resources.recovery_file_line_2
+import noteelus.composeapp.generated.resources.recovery_file_name
+import noteelus.composeapp.generated.resources.recovery_saved
+import noteelus.composeapp.generated.resources.unlock_damaged
+import noteelus.composeapp.generated.resources.unlock_newer
+import noteelus.composeapp.generated.resources.unlock_unavailable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+// The dialog of an encrypted container that is up (docs/design/encrypted-containers.md, §7)
+sealed interface ContainerDialog {
+    val container: ContainerEntity
+
+    // « Chiffrer « Coffre » »: its three steps in one dialog
+    data class Encrypt(override val container: ContainerEntity, val step: EncryptStep) : ContainerDialog
+
+    // « Déverrouiller « Coffre » ». then: what asked for it, done once it is open (a link's chip
+    // opens its note)
+    data class Unlock(override val container: ContainerEntity, val then: (suspend () -> Unit)? = null) : ContainerDialog
+
+    // « Clé de secours de « Coffre » », from Déverrouiller or from « Mot de passe oublié ? »: the key,
+    // then a new password. toChange: the container stays as it is, only its password changes
+    data class Recovery(
+        override val container: ContainerEntity,
+        val toChange: Boolean = false,
+        val then: (suspend () -> Unit)? = null,
+    ) : ContainerDialog
+
+    data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
+
+    // « Retirer le chiffrement de « Coffre » ? », then its progress while isRemoving
+    data class RemoveEncryption(override val container: ContainerEntity, val isRemoving: Boolean = false) : ContainerDialog
+}
+
+sealed interface EncryptStep {
+    // Before the password: Drive's conflicts, and a sync when Drive is signed in
+    data class Checking(val isSyncing: Boolean) : EncryptStep
+
+    // Step 1
+    data object Password : EncryptStep
+
+    // Asked for nothing more: why it cannot be done, with Annuler alone
+    data class Refused(val message: StringResource) : EncryptStep
+
+    // Step 2: the recovery key as it is shown, nothing sealed yet
+    class Key(val shown: String) : EncryptStep {
+        override fun toString() = "Key"
+    }
+
+    // Step 3: the notes being sealed, then the files, counted from the vault
+    data object Sealing : EncryptStep
+    data object Files : EncryptStep
+}
+
+// What the dialogs of the encrypted containers show and do, one per app: the explorer's menus, the
+// Corbeille's lines and a link's chip open the same ones, and what an encryption or its removal does
+// runs in the app's scope, past its dialog (K2's review: the recovery key is given once, there)
+class ContainerDialogs(
+    val vault: ContainerVault,
+    private val scope: CoroutineScope,
+    private val noteeManager: NoteeManager? = null,
+    private val driveSync: () -> DriveSync? = { null },
+    private val autoBackup: () -> AutoBackup? = { null },
+    val clipboard: SystemClipboard? = null,
+    val printer: RecoveryKeyPrinter? = null,
+    private val fileSaver: () -> FileSaver? = { null },
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    // How long the recovery key stays in the clipboard after Copier
+    private val clipboardMillis: Long = 2 * 60_000L,
+) {
+    private val dialogFlow = MutableStateFlow<ContainerDialog?>(null)
+    val dialog: StateFlow<ContainerDialog?> = dialogFlow.asStateFlow()
+
+    // Whether the recovery key is on the screen: the window is then kept out of Recents and of
+    // screenshots, as while a container is open (the container is still plain at that step)
+    val showsARecoveryKey: Flow<Boolean> = dialogFlow.map { it is ContainerDialog.Encrypt && it.step is EncryptStep.Key }.distinctUntilChanged()
+
+    // The key made at step 1, until Continuer hands it to the vault or Annuler wipes it
+    private val prepared = MutableStateFlow<PreparedEncryption?>(null)
+    private var deletesTheBackups = false
+
+    init {
+        // A lock that could not save the open note, whoever asked for it: said, the container open
+        scope.launch {
+            vault.lockRefused.collect { container -> say(Res.string.container_lock_refused, container.name) }
+        }
+    }
+
+    fun nowMillis(): Long = now()
+
+    // ---- OPENING THEM ----
+
+    fun unlock(container: ContainerEntity, then: (suspend () -> Unit)? = null) {
+        if (vault.isOpen(container.uuid)) {
+            then?.let { scope.launch { it() } }
+            return
+        }
+        show(ContainerDialog.Unlock(container, then))
+    }
+
+    fun changePassword(container: ContainerEntity) = show(ContainerDialog.ChangePassword(container))
+
+    fun removeEncryption(container: ContainerEntity) = show(ContainerDialog.RemoveEncryption(container))
+
+    fun useRecoveryKey(container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null) =
+        show(ContainerDialog.Recovery(container, toChange, then))
+
+    // Before step 1: refused at once on a system without the cipher, with a Drive conflict of it, or
+    // when Drive is signed in and a sync does not succeed (§5: Drive must hold nothing newer in clear)
+    fun encrypt(container: ContainerEntity) {
+        if (!vault.isAvailable) return show(ContainerDialog.Encrypt(container, EncryptStep.Refused(Res.string.unlock_unavailable)))
+        val drive = driveSync()?.takeIf { it.state.value !is DriveSyncState.Off }
+        show(ContainerDialog.Encrypt(container, EncryptStep.Checking(isSyncing = drive != null)))
+        scope.launch {
+            val step = when {
+                vault.hasDriveConflicts(container.id) -> EncryptStep.Refused(Res.string.encrypt_conflicts_first)
+                drive == null -> EncryptStep.Password
+                else -> {
+                    drive.syncNow()
+                    when {
+                        drive.state.value !is DriveSyncState.Synced -> EncryptStep.Refused(Res.string.encrypt_needs_drive)
+                        vault.hasDriveConflicts(container.id) -> EncryptStep.Refused(Res.string.encrypt_conflicts_first)
+                        else -> EncryptStep.Password
+                    }
+                }
+            }
+            dialogFlow.update { shown ->
+                if (shown is ContainerDialog.Encrypt && shown.container.id == container.id && shown.step is EncryptStep.Checking) shown.copy(step = step) else shown
+            }
+        }
+    }
+
+    // « Reprendre le chiffrement (12 fichiers) »: the files' job again, its progress shown
+    fun resumeEncryption(container: ContainerEntity) {
+        show(ContainerDialog.Encrypt(container, EncryptStep.Files))
+        scope.launch {
+            vault.resumeFiles(container.id)
+            waitForTheFiles(container)
+        }
+    }
+
+    // « Verrouiller ». A lock that cannot save its note is said by the vault's lockRefused
+    fun lock(container: ContainerEntity) {
+        scope.launch { vault.lock(container.id) }
+    }
+
+    internal fun show(dialog: ContainerDialog) {
+        prepared.getAndUpdate { null }?.discard()
+        dialogFlow.value = dialog
+    }
+
+    // Annuler, Esc, a click beside it. Nothing stops the sealing of the notes once it started; the
+    // files go on behind a dialog closed, and their end is still said
+    fun dismiss() {
+        val shown = dialogFlow.value
+        if (shown is ContainerDialog.Encrypt && shown.step == EncryptStep.Sealing) return
+        if (shown is ContainerDialog.RemoveEncryption && shown.isRemoving) return
+        prepared.getAndUpdate { null }?.discard()
+        dialogFlow.value = null
+    }
+
+    // The dialogs leave the screen with what shows them (the app lock): a key made and not given yet
+    // is wiped, and nothing stays to come back over the lock
+    fun leave() {
+        prepared.getAndUpdate { null }?.discard()
+        val shown = dialogFlow.value
+        val isWorking = (shown is ContainerDialog.Encrypt && (shown.step == EncryptStep.Sealing || shown.step == EncryptStep.Files)) ||
+            (shown is ContainerDialog.RemoveEncryption && shown.isRemoving)
+        if (!isWorking) dialogFlow.value = null
+    }
+
+    fun close() {
+        dialogFlow.value = null
+    }
+
+    // ---- WHAT THEY ASK THE VAULT ----
+
+    // In the app's scope, so that a call the vault started finishes whatever happens to the dialog:
+    // a key opened is never left unwiped by a dialog closed during its derivation
+    suspend fun <T> inTheAppsScope(block: suspend () -> T): T = scope.async { block() }.await()
+
+    // Step 1's Continuer: the key is made, nothing is sealed. Its recovery key goes to step 2. The
+    // password is the caller's to wipe
+    suspend fun prepare(container: ContainerEntity, password: CharArray, deleteBackups: Boolean) {
+        // The dialog that asks, itself: closed and opened again while the key is made, the new one
+        // (same container, same step) has not asked for this key, made with a password it never saw
+        val asking = dialogFlow.value
+        when (val preparation = inTheAppsScope { vault.prepareEncryption(container.id, password) }) {
+            is Preparation.Prepared -> {
+                val made = preparation.encryption
+                val chars = made.recoveryKey.formatted()
+                val shown = chars.concatToString()
+                chars.fill(' ')
+                val isStillAsked = dialogFlow.value.let { it === asking && it is ContainerDialog.Encrypt && it.container.id == container.id && it.step == EncryptStep.Password }
+                if (!isStillAsked) return made.discard()
+                prepared.getAndUpdate { made }?.discard()
+                deletesTheBackups = deleteBackups
+                setStep(container, EncryptStep.Key(shown))
+            }
+            is Preparation.Refused -> refuse(container, preparation.answer)
+        }
+    }
+
+    // Step 2's Continuer, once the box is ticked: the container is sealed with the key shown
+    fun confirmEncryption(container: ContainerEntity) {
+        val made = prepared.getAndUpdate { null } ?: return
+        setStep(container, EncryptStep.Sealing)
+        val deleteBackups = deletesTheBackups
+        scope.launch {
+            when (val encryption = vault.encrypt(made)) {
+                is Encryption.Encrypted -> {
+                    // Shown already at step 2: the caller's to wipe once given (K2)
+                    encryption.recoveryKey.wipe()
+                    if (deleteBackups) runCatching { autoBackup()?.deleteEveryBackup() }
+                    setStep(container, EncryptStep.Files)
+                    waitForTheFiles(container)
+                }
+                is Encryption.Refused -> refuse(container, encryption.answer)
+            }
+        }
+    }
+
+    // Step 3 until the files are sealed, or « Arrêter »: then the dialog closes and says which
+    private suspend fun waitForTheFiles(container: ContainerEntity) {
+        vault.filesDone(container.uuid)
+        // Stopped by Arrêter, or by a lock (the app lock, the time away), which stops the job too
+        val isPaused = container.uuid in vault.state.value.filesPaused || !vault.isOpen(container.uuid)
+        dialogFlow.update { shown -> if (shown is ContainerDialog.Encrypt && shown.container.id == container.id) null else shown }
+        if (isPaused) say(Res.string.encrypt_paused) else say(Res.string.encrypt_done, container.name)
+    }
+
+    fun stopTheFiles(container: ContainerEntity) = vault.stopFiles(container.uuid)
+
+    private suspend fun refuse(container: ContainerEntity, answer: VaultAnswer) {
+        val message = when (answer) {
+            VaultAnswer.ConflictsFirst -> Res.string.encrypt_conflicts_first
+            VaultAnswer.Unavailable -> Res.string.unlock_unavailable
+            else -> {
+                dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+                return say(Res.string.container_gone)
+            }
+        }
+        setStep(container, EncryptStep.Refused(message))
+    }
+
+    private fun setStep(container: ContainerEntity, step: EncryptStep) {
+        dialogFlow.update { shown ->
+            if (shown is ContainerDialog.Encrypt && shown.container.id == container.id) shown.copy(step = step) else shown
+        }
+    }
+
+    // « Retirer le chiffrement »: the progress shows while it runs; a wrong password brings the
+    // question back with what to say
+    suspend fun removeEncryption(container: ContainerEntity, password: CharArray): VaultAnswer {
+        dialogFlow.value = ContainerDialog.RemoveEncryption(container, isRemoving = true)
+        val answer = inTheAppsScope { vault.removeEncryption(container.id, password) }
+        if (answer == VaultAnswer.Done) {
+            dialogFlow.update { shown -> if (shown?.container?.id == container.id) null else shown }
+            say(Res.string.decrypt_done, container.name)
+        } else {
+            dialogFlow.update { shown -> if (shown is ContainerDialog.RemoveEncryption && shown.container.id == container.id) shown.copy(isRemoving = false) else shown }
+        }
+        return answer
+    }
+
+    // What an answer says, the waits apart: those count down in the dialog
+    fun messageOf(answer: VaultAnswer): StringResource? = when (answer) {
+        VaultAnswer.KeyFileDamaged -> Res.string.unlock_damaged
+        VaultAnswer.NewerFormat -> Res.string.unlock_newer
+        VaultAnswer.Unavailable -> Res.string.unlock_unavailable
+        else -> null
+    }
+
+    // The dialog's job done: closed, and what asked for it goes on
+    fun finish(dialog: ContainerDialog, then: (suspend () -> Unit)?, message: StringResource? = null) {
+        dialogFlow.update { shown -> if (shown == dialog) null else shown }
+        scope.launch {
+            message?.let { say(it) }
+            then?.invoke()
+        }
+    }
+
+    fun passwordChanged(dialog: ContainerDialog) = finish(dialog, null, Res.string.change_password_done)
+
+    // ---- THE RECOVERY KEY OF STEP 2 ----
+
+    // Copier: emptied after two minutes if it still holds the key, never what was copied since (a
+    // text, a picture). A phone in the background does not let the app read it: the look is made
+    // again every half minute until it can, an hour at most
+    fun copyRecoveryKey(shown: String) {
+        val clipboard = clipboard ?: return
+        runCatching { clipboard.copy(shown) }
+        scope.launch {
+            say(Res.string.recovery_copied)
+            delay(clipboardMillis)
+            repeat(CLIPBOARD_TRIES) {
+                val now = runCatching { clipboard.text() }.getOrNull()
+                when {
+                    now == shown -> {
+                        runCatching { clipboard.clear() }
+                        return@launch
+                    }
+                    now != null || !clipboard.isReadOnlyInFront -> return@launch
+                    else -> delay(30_000)
+                }
+            }
+        }
+    }
+
+    // Enregistrer…: a .txt through the save dialog, with the key, the container's name, the date and
+    // two lines that say what it is. Never the password
+    suspend fun saveRecoveryKey(container: ContainerEntity, shown: String) {
+        val saver = fileSaver() ?: return
+        val text = recoveryKeyLines(container, shown).joinToString("\n", postfix = "\n")
+        if (saver.saveFile(text.encodeToByteArray(), getString(Res.string.recovery_file_name, container.name), "txt")) say(Res.string.recovery_saved)
+    }
+
+    // Imprimer…: the system's print dialog, one page, no file
+    suspend fun printRecoveryKey(container: ContainerEntity, shown: String) {
+        val printer = printer ?: return
+        printer.print(getString(Res.string.recovery_file_name, container.name), recoveryKeyLines(container, shown))
+    }
+
+    suspend fun recoveryKeyLines(container: ContainerEntity, shown: String): List<String> {
+        val at = Instant.fromEpochMilliseconds(now())
+        val date = (at + localOffsetAt(at)).toString().substring(0, 10)
+        return listOf(
+            getString(Res.string.recovery_file_line_1, container.name, date),
+            getString(Res.string.recovery_file_line_2),
+            "",
+            shown,
+        )
+    }
+
+    private suspend fun say(message: StringResource, vararg args: Any) {
+        val manager = noteeManager ?: return
+        manager.triggerNoteeSnackBar(NativeText.StringText(getString(message, *args)))
+    }
+}
+
+// Half a minute apart: an hour
+private const val CLIPBOARD_TRIES = 120
+
+// The system's print dialog with one page of these lines, the last one in a fixed-width font: the
+// Mac and Windows through Java's PrinterJob, Android through its PrintManager. false when it could
+// not be shown
+interface RecoveryKeyPrinter {
+    suspend fun print(jobName: String, lines: List<String>): Boolean
+}

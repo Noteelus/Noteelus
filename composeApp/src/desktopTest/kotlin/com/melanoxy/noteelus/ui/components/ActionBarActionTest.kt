@@ -66,6 +66,10 @@ class ActionBarActionTest {
                     ActionBarAction.ToggleFavouriteNote::class.java -> ActionBarAction.ToggleFavouriteNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.RevealNote::class.java -> ActionBarAction.RevealNote((element as? NoteElement)?.id ?: 4242)
                     ActionBarAction.DuplicateNote::class.java -> ActionBarAction.DuplicateNote((element as? NoteElement)?.id ?: 4242)
+                    // An encrypted container's menu: each of its actions on the element's container
+                    ActionBarAction.ContainerEncryption::class.java -> (element as? ContainerElement)?.let {
+                        ActionBarAction.ContainerEncryption(it.containerEntity, com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction.Lock)
+                    }
                     // A row dropped on the root's empty space: a note is refused there, a folder goes
                     ActionBarAction.DropExplorerItems::class.java -> element?.let { ActionBarAction.DropExplorerItems(listOf(it), ExplorerDrop.Into(null)) }
                     // The selection: the element alone, then the phone's mode and what its bar does

@@ -88,3 +88,38 @@ val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Fingerprint: ImageVector
     ).also { fingerprint = it }
 
 private var fingerprint: ImageVector? = null
+
+// The app's padlock (Lock) with its shackle open, as Tabler's « lock-open » opens it: the same body
+// and keyhole, so that the two read as one padlock in two states. An encrypted container that is
+// open shows it in the place of its box (the owner, 12 November), and « Déverrouiller… » too
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.LockOpen: ImageVector
+    get() = lockOpen ?: tablerOutline(
+        "LockOpen",
+        "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2z",
+        "M8 11v-5a4 4 0 0 1 8 0",
+        "M12 15v2",
+    ).also { lockOpen = it }
+
+private var lockOpen: ImageVector? = null
+
+// Tabler's « key », for « Changer le mot de passe… »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.Key: ImageVector
+    get() = key ?: tablerOutline(
+        "Key",
+        "M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0z",
+        "M15 9h.01",
+    ).also { key = it }
+
+private var key: ImageVector? = null
+
+// Tabler's « lock-off », for « Retirer le chiffrement… »
+val com.melanoxy.noteelus.ui.icons.ActionbarIconPack.LockOff: ImageVector
+    get() = lockOff ?: tablerOutline(
+        "LockOff",
+        "M15 11h2a2 2 0 0 1 2 2v2m0 4a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2h4",
+        "M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+        "M8 11v-3m.719 -3.289a4 4 0 0 1 7.281 2.289v4",
+        "M3 3l18 18",
+    ).also { lockOff = it }
+
+private var lockOff: ImageVector? = null

@@ -58,6 +58,7 @@ enum class NoteeFormulaProblem(val code: String) {
     OtherNoteApi("#NOM?"), // an api of a linked note, never read
     LinkNotFollowed("#NOM?"), // [the name of the linked note], whose value reads a third note
     NoteAbsent("#NOM?"), // [the name of a ::note line] whose note is not on this device
+    NoteLocked("#NOM?"), // [the name of a ::note line] whose note is in a locked encrypted container
 }
 
 // The names a formula reads: the values of a note, and in a cell the columns of its row first

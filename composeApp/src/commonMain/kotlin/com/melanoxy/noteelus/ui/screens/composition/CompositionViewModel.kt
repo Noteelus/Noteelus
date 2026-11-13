@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import noteelus.composeapp.generated.resources.note_value_locked
 import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import kotlinx.coroutines.flow.update
@@ -553,7 +555,10 @@ class CompositionViewModel(
     private val linkedRowsFlow = watchedUuids
         .flatMapLatest { uuids ->
             if (uuids.isEmpty()) flowOf(LinkedRows(uuids, emptyMap()))
-            else noteRepository.getNotesByUuidsFlow(uuids).map { notes -> LinkedRows(uuids, notes.associate { it.uuid to linkedRowOf(it) }) }
+            // Those of a locked container are not among the rows: they show « verrouillée »
+            else noteRepository.getNotesByUuidsFlow(uuids).combine(noteRepository.getLockedUuidsFlow(uuids)) { notes, locked ->
+                LinkedRows(uuids, notes.associate { it.uuid to linkedRowOf(it) }, locked)
+            }
         }
         .distinctUntilChanged()
 
@@ -1248,19 +1253,19 @@ class CompositionViewModel(
             known.uuids.containsAll(uuids) -> known.rows
             else -> noteRepository.getNotesByUuidsFlow(uuids).first().associate { it.uuid to linkedRowOf(it) }
         }
-        return LinkedNotes(rows, openNoteId)
+        return LinkedNotes(rows, openNoteId, if (known.uuids.containsAll(uuids)) known.locked else emptySet())
     }
 
     // The linked notes of one build. A linked note is parsed and computed once per change of it, and
     // the note itself is no linked note
-    private inner class LinkedNotes(private val rows: Map<String, LinkedRow>, private val openNoteId: Long?) {
+    private inner class LinkedNotes(private val rows: Map<String, LinkedRow>, private val openNoteId: Long?, private val locked: Set<String>) {
         private val cachedBlocks = linkedBlocks
         private val cachedValues = linkedValues
         private val blocksNow = HashMap<LinkedKey, List<NoteeBlock>>()
         private val valuesNow = HashMap<Pair<LinkedKey, String>, NoteeNoteValues>()
 
         fun of(link: NoteeNoteLink): NoteeLinked {
-            val row = rows[link.uuid] ?: return NoteeLinked.Absent
+            val row = rows[link.uuid] ?: return if (link.uuid in locked) NoteeLinked.Locked else NoteeLinked.Absent
             if (row.id == openNoteId) return NoteeLinked.Itself
             val key = LinkedKey(row.uuid, row.updatedMillis, row.content)
             val blocks = blocksNow.getOrPut(key) { cachedBlocks[key] ?: parseNote(row.content) }
@@ -1281,14 +1286,33 @@ class CompositionViewModel(
         viewModelScope.launch { noteEditorSession.openNote(noteId, byLink = true) }
     }
 
+    // The chip of a note of a locked container: its container's password, then the note
+    private fun openLockedNote(uuid: String) {
+        val dialogs = getKoin().getOrNull<ContainerDialogs>() ?: return
+        viewModelScope.launch {
+            val (noteId, container) = dialogs.vault.lockedNoteOf(uuid) ?: return@launch
+            dialogs.unlock(container) { noteEditorSession.openNote(noteId, byLink = true) }
+        }
+    }
+
     // A ::note line: the chip of the other note, or the card that says why the line names none
     private fun noteLinkItemOf(key: String, directive: NoteeBlock.Directive, raw: String, shown: NoteeShownValues, calls: PaneCalls): CompositionItem =
         when (val reading = shown.values.linkOf(directive)) {
             is NoteeLinkCard -> CompositionItem.Error(key = key, raw = raw, reason = linkCardTextOf(reading.problem), reasonArgs = reading.args)
             is NoteeNoteLink -> {
-                val found = shown.values.linkedOf(directive) as? NoteeLinked.Found
+                val linked = shown.values.linkedOf(directive)
+                val found = linked as? NoteeLinked.Found
                 // Away from this device, the chip says what the line says
                 val label = reading.label.ifEmpty { reading.name }
+                // Locked: its label, « verrouillée », and a tap asks for the password then opens it
+                if (linked == NoteeLinked.Locked) return CompositionItem.NoteLink(
+                    key = key, uiState = NoteeNoteLinkUiState(
+                        title = label,
+                        state = NoteeNoteLinkState.Locked,
+                        warnings = emptyList(),
+                        onOpen = calls.of0(key, "unlock") { openLockedNote(reading.uuid) },
+                    )
+                )
                 CompositionItem.NoteLink(
                     key = key, uiState = NoteeNoteLinkUiState(
                         title = found?.title?.ifEmpty { label } ?: label,
@@ -2422,6 +2446,7 @@ private fun chipTextOf(problem: NoteeFormulaProblem): StringResource? = when (pr
     NoteeFormulaProblem.OtherNoteApi -> Res.string.composition_chip_other_note_api
     NoteeFormulaProblem.LinkNotFollowed -> Res.string.composition_chip_link_not_followed
     NoteeFormulaProblem.NoteAbsent -> Res.string.composition_chip_note_absent
+    NoteeFormulaProblem.NoteLocked -> Res.string.note_value_locked
 }
 
 // The reason a card gives for a ::note line that names no note
@@ -2439,7 +2464,7 @@ private fun linkedRowOf(note: NoteEntity) =
     LinkedRow(note.id, note.uuid, note.title, note.content, note.updatedInstant.toEpochMilliseconds(), note.deletedAt != null)
 
 // The rows of these uuids, as one read of them gave: a uuid with no row is a note not on this device
-private data class LinkedRows(val uuids: List<String>, val rows: Map<String, LinkedRow>)
+private data class LinkedRows(val uuids: List<String>, val rows: Map<String, LinkedRow>, val locked: Set<String> = emptySet())
 
 // A linked note as it is at one change of it
 private data class LinkedKey(val uuid: String, val updatedMillis: Long, val content: String)

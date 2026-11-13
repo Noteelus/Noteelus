@@ -41,6 +41,8 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FolderOpen
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
 
 // showDates: sorted by Date, the rows take the list's width so the dates make a column.
 // clipboard: what Couper remembered shows faded. selection: the rows selected together, whose icons
@@ -87,8 +89,18 @@ private fun explorerBonsaiStyle(
 
 private fun ExplorerElement.isFavoriteNote(): Boolean = (this as? NoteElement)?.isFavorite == true
 
-private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when {
-    node.content is ContainerElement -> ActionbarIconPack.Box
+// An encrypted container shows a padlock in the place of its box, closed while it is locked, open
+// once its password is typed (the owner, 12 November)
+private fun explorerIconOf(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when (val content = node.content) {
+    is ContainerElement -> when {
+        content.isLocked -> ActionbarIconPack.Lock
+        content.isEncrypted -> ActionbarIconPack.LockOpen
+        else -> ActionbarIconPack.Box
+    }
+    else -> explorerIconOfRow(node, expanded)
+}
+
+private fun explorerIconOfRow(node: Node<ExplorerElement>, expanded: Boolean): ImageVector = when {
     node.content is FolderElement -> if (expanded && node is BranchNode) ActionbarIconPack.FolderOpen else ActionbarIconPack.Folder
     node.content.isFavoriteNote() -> ActionbarIconPack.BookmarkFilled
     else -> ActionbarIconPack.FileDescription

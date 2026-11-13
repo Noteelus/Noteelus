@@ -180,6 +180,9 @@ fun SettingsSegmented(
     onSelect: (Int) -> Unit,
     dots: List<Color>? = null,
     fillsWidth: Boolean = true,
+    // Sharing the whole width, each option's share of it: a longer word gets more, as « À la
+    // fermeture » beside « 1 min ». Equal shares when null
+    weights: List<Float>? = null,
 ) {
     Row(
         (if (fillsWidth) Modifier.fillMaxWidth() else Modifier)
@@ -191,7 +194,7 @@ fun SettingsSegmented(
         options.forEachIndexed { index, option ->
             val isLit = index == selectedIndex
             Row(
-                (if (fillsWidth) Modifier.weight(1f) else Modifier)
+                (if (fillsWidth) Modifier.weight(weights?.getOrNull(index) ?: 1f) else Modifier)
                     .then(if (isLit) Modifier.shadow(0.5.dp, RoundedCornerShape(6.dp)) else Modifier)
                     .clip(RoundedCornerShape(6.dp))
                     .background(if (isLit) Notee.colors.selectedBg else Color.Transparent)

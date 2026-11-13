@@ -26,10 +26,13 @@ data class ContainerElement(
     override val name: String,
     override val children: List<ExplorerElement>, // its folders, then its own notes
     val containerEntity: ContainerEntity,
+    // An encrypted container whose password has not been typed: its padlock and its name alone
+    val isLocked: Boolean = false,
 ) : ExplorerElement() {
     override val key get() = containerKey(id)
     override val created get() = containerEntity.creationInstant
     override val container: ContainerEntity? get() = null
+    val isEncrypted: Boolean get() = containerEntity.isEncrypted
 }
 
 data class FolderElement(
@@ -55,6 +58,8 @@ data class NoteElement(
     override val key get() = "n$id"
     override val created get() = noteEntity.creationInstant
 }
+
+fun ExplorerElement.isLockedContainer(): Boolean = (this as? ContainerElement)?.isLocked == true
 
 // Folders keep their bare id, as the stored open set has them; a container's id gets a « c »
 fun containerKey(id: Long) = "c$id"
@@ -99,6 +104,7 @@ fun explorerElementsOf(tree: NotesTree): List<ExplorerElement> {
             children = branch.folders.map { it.element(container) } +
                 branch.notes.map { NoteElement(it.id, it.title, null, it, container = container) },
             containerEntity = container,
+            isLocked = branch.isLocked,
         )
     } + tree.folders.map { it.element(null) }
 }

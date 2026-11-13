@@ -236,6 +236,15 @@ class RecordingNoteSharer : NoteSharer {
     }
 }
 
+// Stands for the system's print dialog: keeps each page it is given
+class RecordingPrinter : com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter {
+    val pages = CopyOnWriteArrayList<List<String>>()
+    override suspend fun print(jobName: String, lines: List<String>): Boolean {
+        pages += lines
+        return true
+    }
+}
+
 // Drive as a build that is not set up has it: never a sync
 object OffDriveSync : DriveSync {
     override val state: StateFlow<DriveSyncState> = MutableStateFlow(DriveSyncState.Off)
@@ -301,6 +310,16 @@ class EditorTestApp(
     val userPreferencesRepository: UserPreferencesRepository = userPreferences(UserPreferencesRepositoryImp(database.userPreferencesDao()))
     val backupFolder = InMemoryBackupFolder()
     val autoBackup = AutoBackup(userPreferencesRepository, noteRepository, backupFolder) { "Untitled" }
+    // The clipboard and the printer the recovery key's dialog reaches: never the real ones
+    internal val clipboard = com.melanoxy.noteelus.data.vault.FakeClipboard()
+    val printer = RecordingPrinter()
+    val containerDialogs = vault?.let {
+        com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs(
+            it, applicationScope, noteeManager,
+            driveSync = { driveSync }, autoBackup = { autoBackup },
+            clipboard = clipboard, printer = printer, fileSaver = { fileSaver },
+        )
+    }
 
     init {
         // The tests draw the whole window, with its explorer and pane: Avancé. A new installation
@@ -330,6 +349,7 @@ class EditorTestApp(
                 single { autoBackup }
                 single<DriveSync> { driveSync }
                 vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }
+                containerDialogs?.let { dialogs -> single { dialogs } }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }
                 viewModel { compositionViewModel }
