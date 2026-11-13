@@ -129,6 +129,7 @@ import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import com.melanoxy.noteelus.ui.screens.editor.EditorFilePicker
 import com.melanoxy.noteelus.ui.screens.editor.EditorScreen
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
+import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.ui.theme.CornerShapeMinSize
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.DefaultTextSize
@@ -347,6 +348,8 @@ fun NoteeMainScreen(
 
         // The phones keep Réglages over the whole screen; the Mac shows them in its left panel
         if (isSettingsOpen && !platformIsDesktop()) {
+            // They cover the bottom bar: the strip under the navigation bar goes on with their background
+            BehindTheNavigationBar(Notee.colors.windowBg, layer = 1)
             SettingsScreen(
                 onClose = { sharedComponentViewModel.closeSettings() },
                 sharedComponentViewModel = sharedComponentViewModel

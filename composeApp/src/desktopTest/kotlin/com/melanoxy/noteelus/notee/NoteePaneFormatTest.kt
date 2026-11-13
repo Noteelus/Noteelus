@@ -83,13 +83,35 @@ class NoteePaneFormatTest {
         assertEquals(editorOrNothing(note, TextRange(6, 11), "a b c d", italic), paragraph(note, TextRange(4, 7), italic))
         // Nested: italic inside bold, then bold on the italic word inside the bold
         assertEquals("**a *b* c**", paragraph("**a b c**", TextRange(2, 3), italic))
-        // Bold on that word, already bold by the bold around it: the editor's button writes a bold
-        // inside the bold, **a ***b*** c**, which shows the same. The pane writes no mark that
-        // changes nothing it shows
+        // Bold on that word, already bold by the bold around it: the bold leaves the word, closed
+        // before its italic and opened again after it, in the editor as in the pane
         val nested = "**a *b* c**"
         val bold = TextAndSelection::toggleBold
-        assertEquals("**a ***b*** c**", editorOrNothing(nested, TextRange(5, 6), "a b c", bold))
-        assertEquals(null, paragraph(nested, TextRange(2, 3), bold))
+        assertEquals("**a** *b* **c**", editorOrNothing(nested, TextRange(5, 6), "a b c", bold))
+        assertEquals("**a** *b* **c**", paragraph(nested, TextRange(2, 3), bold))
+        // A colour asked inside that colour: the colour leaves the word
+        val red = { text: TextAndSelection -> text.toggleTextColor(TextColor.Red) }
+        assertEquals(":red[a] b :red[c]", paragraph(":red[a b c]", TextRange(2, 3), red))
+    }
+
+    // Each mark asked on a word inside a span of it: the mark leaves the word, the same in the pane as
+    // in the editor
+    @Test
+    fun eachMarkInsideItsSpanLeavesTheWordAsInTheEditor() {
+        val marks = listOf<Triple<String, String, (TextAndSelection) -> TextAndSelection>>(
+            Triple("**", "**", TextAndSelection::toggleBold),
+            Triple("*", "*", TextAndSelection::toggleItalic),
+            Triple("~~", "~~", TextAndSelection::toggleStrikethrough),
+            Triple(":u[", "]", TextAndSelection::toggleUnderline),
+            Triple(":hl[", "]", TextAndSelection::toggleHighlight),
+            Triple(":red[", "]") { it.toggleTextColor(TextColor.Red) },
+        )
+        for ((open, close, function) in marks) {
+            val note = "${open}Été café 😀 noël$close"
+            val split = "${open}Été$close café ${open}😀 noël$close"
+            assertEquals(split, paragraph(note, TextRange(4, 8), function), "the pane on $note")
+            assertEquals(split, editorOrNothing(note, TextRange(open.length + 4, open.length + 8), "Été café 😀 noël", function), "the editor on $note")
+        }
     }
 
     @Test
