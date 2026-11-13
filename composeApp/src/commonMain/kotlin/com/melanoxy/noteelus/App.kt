@@ -279,7 +279,15 @@ fun App(
                             noteeDialogBoxState.value = null
 
                         },
-                        additionalContent = it.additionalContent
+                        additionalContent = it.additionalContent,
+                        // Files dropped on the window: the dialog closes as after a button
+                        onFilesDropped = it.onFilesDropped?.let { dropped ->
+                            { files ->
+                                dropped(files)
+                                noteeDialogBoxState.value = null
+                            }
+                        },
+                        dropTextResourceId = it.dropTextResourceId,
                     )
                 }
 
