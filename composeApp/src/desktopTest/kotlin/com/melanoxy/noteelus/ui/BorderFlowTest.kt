@@ -37,6 +37,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.export_not_encrypted
+import noteelus.composeapp.generated.resources.snackbar_note_downloaded
+import noteelus.composeapp.generated.resources.snackbar_paste_conflicts_first
+import noteelus.composeapp.generated.resources.snackbar_paste_damaged
+import noteelus.composeapp.generated.resources.snackbar_paste_no_room
+import noteelus.composeapp.generated.resources.snackbar_paste_encrypted
 import org.jetbrains.compose.resources.getString
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
@@ -244,6 +251,94 @@ class BorderFlowTest {
         app.waitUntil("it is saved") { app.fileSaver.files.size == 2 }
         app.settle()
         assertTrue(app.noteeManager.snackbars.map { it.toTextString() }.none { line in it })
+    }
+
+    // ---- THE PANE THROUGH A MOVE ----
+
+    // The open note, a picture in it, dropped into an encrypted container and back: the pane takes
+    // the picture where the note's new side keeps it, sealed and opened in memory, then from its plain
+    // file again; what is typed while it is inside is sealed
+    @Test
+    fun theOpenNoteWithAPictureCrossesAndThePaneFindsThePictureOnItsNewSide() = runBlocking<Unit> {
+        val travail = container("Travail", ContainerColor.Blue)
+        val coffre = container("Coffre", ContainerColor.Violet, encrypted = true)
+        vault.filesDone(coffre.uuid)
+        val files = checkNotNull(vault.files)
+        // The plain files where the vault looks for them, as in the app
+        app.fileStorageManager.folder = checkNotNull(files.plainFile("x").parent).toString()
+        val bytes = ByteArray(40_000) { (it % 251).toByte() }
+        val plainPath = app.fileStorageManager.saveFile("photo.png", bytes)
+        val stored = File(plainPath).name
+        val text = "avant\n\n![photo]($stored)\n"
+        val id = repository.createNote(NotePlace.Container(travail.id), "Photo", text, Uuid.random().toString())
+        val session = repository.noteEditorSession
+        session.openNote(id)
+        fun shown() = app.renderedItems.filterIsInstance<com.melanoxy.noteelus.ui.screens.composition.CompositionItem.Attachment>()
+            .flatMap { it.uiState.files }.singleOrNull()?.path
+        app.waitUntil("the pane shows the plain picture, it shows ${shown()}") { shown() == plainPath }
+
+        val plainNote = checkNotNull(repository.getNoteById(id).first())
+        click(ActionBarAction.DropExplorerItems(listOf(element(plainNote)), ExplorerDrop.Into(element(coffre))))
+        app.waitUntil("it went in") { placeOf(plainNote) == coffre.id }
+        val sealedPath = files.shownPath(coffre.uuid, stored)
+        app.waitUntil("the pane shows the sealed picture, it shows ${shown()}") { shown() == sealedPath }
+        assertTrue(vault.isSealedPath(sealedPath))
+        assertTrue(bytes.contentEquals(vault.openPicture(sealedPath)))
+        assertTrue(!File(plainPath).exists(), "its plain copy is gone")
+        assertEquals(id, session.editorStateFlow.value.noteId, "it stays open")
+
+        session.edit(session.editorStateFlow.value.bufferId) { it.copy(text = it.text + "dedans\n") }
+        session.flush()
+        val row = checkNotNull(app.database.sealedDao().note(id))
+        assertEquals("", row.content)
+        assertEquals(text + "dedans\n", repository.getNoteById(id).first()?.content)
+        app.waitUntil("the pane still shows the sealed picture, it shows ${shown()}") { shown() == sealedPath }
+
+        val sealedNote = checkNotNull(repository.getNoteById(id).first())
+        click(ActionBarAction.DropExplorerItems(listOf(element(sealedNote)), ExplorerDrop.Into(element(travail))))
+        val asked = question()
+        assertEquals("Sortir de « Coffre » ?", titleOf(asked))
+        withContext(Dispatchers.Main) { asked.onConfirmation() }
+        app.waitUntil("it came out") { placeOf(sealedNote) == travail.id }
+        app.waitUntil("the pane shows the plain picture again, it shows ${shown()}") { shown() == plainPath }
+        assertTrue(bytes.contentEquals(File(plainPath).readBytes()))
+        assertEquals(text + "dedans\n", checkNotNull(app.database.sealedDao().note(id)).content)
+    }
+
+    // ---- THE LINES ----
+
+    // The lines the border and the exports say, drawn as the snackbar shows them: asserts nothing
+    @Test
+    fun theLinesOfTheBorderAreDrawn() = runBlocking<Unit> {
+        val notEncrypted = getString(Res.string.export_not_encrypted)
+        val saved = getString(Res.string.snackbar_note_downloaded)
+        val lines = listOf(
+            notEncrypted to false,
+            "$saved. $notEncrypted" to true,
+            getString(Res.string.snackbar_paste_conflicts_first) to false,
+            getString(Res.string.snackbar_paste_damaged) to false,
+            getString(Res.string.snackbar_paste_no_room) to false,
+            getString(Res.string.snackbar_paste_encrypted) to false,
+        )
+        for ((theme, mode) in themes) for ((suffix, size) in listOf("" to (800 to 460), "-phone" to (380 to 560))) {
+            val scene = TestScene((size.first * scale).toInt(), (size.second * scale).toInt(), scale) {
+                Themed(mode, size.first, size.second) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = com.melanoxy.noteelus.ui.theme.MaxPadding, vertical = 12.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.End,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                        lines.forEach { (line, isSuccess) ->
+                            com.melanoxy.noteelus.ui.components.items.CustomSnackbar(message = line, isSuccess = isSuccess)
+                        }
+                    }
+                }
+            }
+            scene.use {
+                scene.settle()
+                write(scene, "5-lines$suffix-$theme")
+            }
+        }
     }
 
     // ---- THE PICTURES ----

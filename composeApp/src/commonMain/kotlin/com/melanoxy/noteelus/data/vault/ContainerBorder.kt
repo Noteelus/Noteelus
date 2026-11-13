@@ -213,6 +213,8 @@ class ContainerBorder(private val vault: ContainerVault) {
                 if (row is PastedRow.Note && outcome == PasteOutcome.Pasted) paste.notePlace?.let { session.noteMoved(row.id, it) }
             }
         }
+        // 7. The pane reads the open note again: its files are on its new side, the old copies gone
+        if (outcome == PasteOutcome.Pasted && crossing.isNotEmpty()) vault.crossed()
         return outcome
     }
 

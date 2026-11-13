@@ -621,6 +621,9 @@ class CompositionViewModel(
             .combine(linkedRowsFlow) { state, rows -> paneLinkedRows = rows; state }
             // A file that came from Drive leaves the transfers: its note is read again to show it
             .combine(driveTransfers.map { it.keys }.distinctUntilChanged()) { state, _ -> state }
+            // Rows crossed the border of an encrypted container (lot K4), the open note or its folder
+            // maybe: its files are where its new side keeps them, the old copies deleted
+            .combine(vault?.state?.map { it.crossings }?.distinctUntilChanged() ?: flowOf(0)) { state, _ -> state }
             // Off the main thread, so that the editor never waits for it. A newer text cancels the
             // parse of an older one: a parse that ends late can never replace a newer one
             .mapLatest { (editorState, sections, answers) ->
