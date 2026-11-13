@@ -70,6 +70,13 @@ class BorderKillTest {
             }
             VaultFixture(folder = copy).use { next ->
                 next.vault.cleanUpFiles()
+                // Sealed, it leaves nothing in clear from the launch on, before any unlock: a locked
+                // container may stay locked for good, and its unlock's files' job would hide a leftover
+                val row = next.database.noteDao().getNotesByUuidsFlow(listOf(scene.uuid)).first().single()
+                if (row.sealedHead != null) {
+                    next.checkpoint()
+                    assertEquals(emptyList(), next.filesHolding(marker), "$name, before any unlock, killed after ${steps[k - 1]} ($k)")
+                }
                 check(next, scene, k, steps)
                 assertEquals(emptyList(), next.rowsBreakingTheRule(), "$name, killed after ${steps[k - 1]} ($k)")
             }
