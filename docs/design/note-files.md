@@ -84,3 +84,6 @@ It never did anything. Under the new rule it could only offer files that notes s
 - `data/drive/NoteFilesDriveTest` (4, the fake Drive): gone here at the launch, then from Drive, then from the other device at its launch; a device that names it and holds it sends it again and nothing is lost; the one way to lose it; a sealed file gone at the unlock goes from Drive and stays gone.
 - `di/NoteFilesLaunchTest`: the app's own launch from `initKoin`, closed and opened in a home of the test's: the file of a line taken out is gone, one orphaned between the two runs too, a named one and a file that is not a note's stay.
 - `data/services/NoteFilesMeasureTest`: the table above.
+- **The detection taken out** (no plain search, no sealed search): 14 tests red (10 of `SameFileAddedTest`, the container's one of `NoteFilesBorderTest`, the property test, two measures). **The clean-up's guards taken out**: Annuler's steps not counted turns `aLineTakenOutThenAnnulerFindsItsPicture` red; a container's wait ignored turns `aPlainCopyAContainerWaitsForIsNeitherTakenNorDeleted` red.
+- The property test's 6 seeds made 105 adds (45 of them found the file again) and 21 crossings.
+- **No existing test changed**: none added the same bytes twice expecting two copies.
