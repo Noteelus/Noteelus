@@ -250,4 +250,18 @@ class CrashNetTest {
         assertContains(log, "Caused by: java.lang.RuntimeException")
         assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
     }
+
+    // A message of several lines may hold a note's text, and a line of it may start as a frame
+    // does: only « at <name>(<file>) » is a frame
+    @Test
+    fun aLineOfAMessageThatStartsLikeAFrameIsNotKept() {
+        val storage = InMemoryFileStorageManager()
+        val net = CrashNet(storage, keepsNoMessage = { true }) { error("no session here") }
+        net.record(IllegalStateException("une ligne\n\tat midi le secret se dit\nat minuit aussi\n... 3 more secrets"))
+
+        val log = storage.crashLog.single()
+        kotlin.test.assertFalse("midi" in log || "minuit" in log || "secrets" in log, log)
+        assertContains(log, "java.lang.IllegalStateException")
+        assertContains(log, "at com.melanoxy.noteelus.data.services.CrashNetTest")
+    }
 }
