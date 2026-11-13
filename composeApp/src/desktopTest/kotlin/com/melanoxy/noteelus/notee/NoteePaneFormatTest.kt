@@ -94,6 +94,26 @@ class NoteePaneFormatTest {
         assertEquals(":red[a] b :red[c]", paragraph(":red[a b c]", TextRange(2, 3), red))
     }
 
+    // Each mark asked on a word inside a span of it: the mark leaves the word, the same in the pane as
+    // in the editor
+    @Test
+    fun eachMarkInsideItsSpanLeavesTheWordAsInTheEditor() {
+        val marks = listOf<Triple<String, String, (TextAndSelection) -> TextAndSelection>>(
+            Triple("**", "**", TextAndSelection::toggleBold),
+            Triple("*", "*", TextAndSelection::toggleItalic),
+            Triple("~~", "~~", TextAndSelection::toggleStrikethrough),
+            Triple(":u[", "]", TextAndSelection::toggleUnderline),
+            Triple(":hl[", "]", TextAndSelection::toggleHighlight),
+            Triple(":red[", "]") { it.toggleTextColor(TextColor.Red) },
+        )
+        for ((open, close, function) in marks) {
+            val note = "${open}Été café 😀 noël$close"
+            val split = "${open}Été$close café ${open}😀 noël$close"
+            assertEquals(split, paragraph(note, TextRange(4, 8), function), "the pane on $note")
+            assertEquals(split, editorOrNothing(note, TextRange(open.length + 4, open.length + 8), "Été café 😀 noël", function), "the editor on $note")
+        }
+    }
+
     @Test
     fun theMarksOfABlockStayAndTheFunctionSeesOnlyItsText() {
         assertEquals("# **Courses**", formatted("# Courses", "# Courses", NoteePaneText.Title, TextRange(0, 7), TextAndSelection::toggleBold))

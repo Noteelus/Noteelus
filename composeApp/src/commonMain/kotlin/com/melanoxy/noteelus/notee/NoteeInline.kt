@@ -47,17 +47,23 @@ sealed class NoteeSpan {
 
 // The styles each character of a text shows, whatever marks give them: the colour of a colour, the
 // address of a link, the class of any other style. The pane and the toolbar's marks write nothing
-// that leaves them as they were
-internal fun noteeShownStylesOf(inline: NoteeInline): List<Set<Any>> = inline.text.indices.map { index ->
-    inline.spans.filter { index >= it.start && index < it.end }.map { span ->
-        when (span) {
+// that leaves them as they were. Each span is gone through once: a whole note selected is read in a
+// time that grows with its length
+internal fun noteeShownStylesOf(inline: NoteeInline): List<Set<Any>> {
+    val styles = arrayOfNulls<MutableSet<Any>>(inline.text.length)
+    inline.spans.forEach { span ->
+        val style: Any = when (span) {
             is NoteeSpan.Colored -> span.color
             is NoteeSpan.Link -> "link " + span.url
             is NoteeSpan.UnknownDirective -> "directive " + span.name
             is NoteeSpan.Value -> "value " + span.isChip
             else -> span::class
         }
-    }.toSet()
+        for (index in maxOf(span.start, 0) until minOf(span.end, styles.size)) {
+            (styles[index] ?: mutableSetOf<Any>().also { styles[index] = it }) += style
+        }
+    }
+    return styles.map { it ?: emptySet() }
 }
 
 // What a $name or a ${formula} of the text shows: its value, or a chip

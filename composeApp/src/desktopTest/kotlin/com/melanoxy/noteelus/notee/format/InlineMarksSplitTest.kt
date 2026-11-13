@@ -167,6 +167,19 @@ class InlineMarksSplitTest {
         assertEquals(red, red.toggleTextColor(TextColor.Red))
     }
 
+    // Over several lines, the mark goes line by line: a selected line that holds a span of the mark,
+    // runs over its edge or lies inside it would get the mark inside the same mark, and then nothing
+    // is written on any line (main wrote **a **b** c**)
+    @Test
+    fun severalLinesWithASpanOfTheMarkAreNotWritten() {
+        for (marked in listOf("«a **b** c\nd»", "«- un\n- deux **mots**»", "«x\r\n**a b» c**")) {
+            val input = parse(marked)
+            assertEquals(input, input.toggleBold(), "on $marked")
+        }
+        // Other marks are no matter
+        assertEquals("«**a *b* c**\n**d**»", format(parse("«a *b* c\nd»").toggleBold()))
+    }
+
     @Test
     fun marksThatChangeNothingShownAreNotWritten() {
         // A word of the attributes of a directive, which are not shown
