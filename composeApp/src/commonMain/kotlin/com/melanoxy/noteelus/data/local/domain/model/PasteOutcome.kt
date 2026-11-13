@@ -15,6 +15,8 @@ enum class PasteOutcome {
     ConflictsFirst,
     // Across the border: a note or a file of it does not open (damaged), nothing changed
     Damaged,
+    // Across the border: a file could not be written where it goes (a full disk), nothing changed
+    NoRoom,
 }
 
 // Where a row dragged between two rows of the explorer lands: just before or just after this row

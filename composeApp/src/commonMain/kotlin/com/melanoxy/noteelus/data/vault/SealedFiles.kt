@@ -81,6 +81,25 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
             .forEach { fileSystem.delete(it, mustExist = false) }
     }
 
+    // ---- THE FILES THAT STILL WAIT ----
+
+    // A container whose files' job has not sealed every file its notes name: their plain copies
+    // still serve it, and are the only ones it has. Said on the disk, beside its sealed files, so
+    // that a launch knows it while the container is locked: nothing but its key could tell which
+    // files its notes name (docs/design/encrypted-containers.md, « What the review of K4 changed »)
+    private fun filesLeftMark(containerUuid: String): Path = sealedFolder(containerUuid) / FILES_LEFT_MARK
+
+    fun markFilesLeft(containerUuid: String) {
+        val mark = filesLeftMark(containerUuid)
+        if (fileSystem.exists(mark)) return
+        fileSystem.createDirectories(sealedFolder(containerUuid))
+        fileSystem.write(mark) { }
+    }
+
+    fun noFilesLeft(containerUuid: String) = fileSystem.delete(filesLeftMark(containerUuid), mustExist = false)
+
+    fun filesAreLeft(containerUuid: String): Boolean = fileSystem.exists(filesLeftMark(containerUuid))
+
     // The uuids of the files sealed whole in a container's folder (its parts left out)
     fun sealedUuidsOf(containerUuid: String): List<String> {
         val folder = sealedFolder(containerUuid)
@@ -88,11 +107,16 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
         return fileSystem.list(folder).map { it.name }.filter { it.endsWith(".nfile") }.map { it.removeSuffix(".nfile") }
     }
 
-    // The stored names of the plain files of the data folder whose uuid part is one of these
+    // The stored names of the plain files of the data folder whose uuid part is one of these: only
+    // names as the app writes them (storageFileName: the uuid in lower case, one plain extension or
+    // none). Any other file that starts like one is not a note's, and is never touched
     fun plainNamesOf(uuids: Set<String>): List<String> {
         if (uuids.isEmpty() || !fileSystem.exists(root)) return emptyList()
         return fileSystem.list(root).filter { fileSystem.metadataOrNull(it)?.isRegularFile == true }.map { it.name }
-            .filter { !it.endsWith(".part") && uuidPartOf(it) in uuids }
+            .filter { name ->
+                val part = name.substringBefore('.')
+                part in uuids && uuidPartOf(name) == part && (name == part || STORED_EXTENSION.matches(name.substring(part.length + 1)))
+            }
     }
 
     fun readBytes(path: Path): ByteArray = fileSystem.read(path) { readByteArray() }
@@ -148,6 +172,10 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
         }
     }
 }
+
+private const val FILES_LEFT_MARK = "files.left"
+
+private val STORED_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 
 // The uuid a stored name begins with, as storageFileName writes it, lower case: the associated
 // data of the file's seal. null for any other name

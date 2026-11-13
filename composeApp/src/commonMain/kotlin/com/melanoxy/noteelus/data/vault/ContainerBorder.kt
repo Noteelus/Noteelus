@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
+import okio.IOException
 import okio.Path
 
 // The border of the encrypted containers (docs/design/encrypted-containers.md, §5, lot K4): Couper,
@@ -180,7 +181,13 @@ class ContainerBorder(private val vault: ContainerVault) {
         val made = mutableListOf<Path>()
         val outcome: PasteOutcome = try {
             // 3. The files where they go, the old copies kept
-            if (!makeTheFiles(carried, keys, made)) throw Refused(PasteOutcome.Damaged)
+            // A file that cannot be written (a full disk) is a refusal like another: said, never thrown
+            val allMade = try {
+                makeTheFiles(carried, keys, made)
+            } catch (e: IOException) {
+                throw Refused(PasteOutcome.NoRoom)
+            }
+            if (!allMade) throw Refused(PasteOutcome.Damaged)
             // 4. Every row in one transaction
             database.withWriteTransaction<PasteOutcome> {
                 with(vault) { this@withWriteTransaction.requireSecureDelete() }
@@ -244,7 +251,11 @@ class ContainerBorder(private val vault: ContainerVault) {
                 val from = checkNotNull(file.from)
                 val opened = withContext(Dispatchers.Default) {
                     val sink = files.openedSink(plain)
-                    val opening = runCatching { files.read(source) { cipher.openFile(keys.getValue(from), uuid, it, sink) } }.getOrElse { sink.discard(); null }
+                    val opening = runCatching { files.read(source) { cipher.openFile(keys.getValue(from), uuid, it, sink) } }.getOrElse {
+                        sink.discard()
+                        if (it is IOException) throw it
+                        null
+                    }
                     if (opening is FileOpening.Opened) {
                         sink.putInPlace()
                         true
@@ -499,11 +510,12 @@ class ContainerBorder(private val vault: ContainerVault) {
     private suspend fun afterTheCommit(crossing: Collection<Crossing>, carried: List<Carried>, keys: Map<String, ContainerKey>) {
         val files = vault.files
         if (files != null) {
-            // A plain copy, once sealed where it went and named by no plain note any more
+            // A plain copy, once sealed where it went, named by no plain note any more, and waited
+            // for by no other encrypted container (plainCopyMayGo)
             for (file in carried.filter { it.isMove && it.to != null }.distinctBy { it.name to it.to }) {
                 val sealed = files.sealedFile(checkNotNull(file.to), file.name) ?: continue
                 val plain = files.plainFile(file.name)
-                if (files.exists(sealed) && files.exists(plain) && !dao.aPlainNoteNames(file.name)) runCatching { files.delete(plain) }
+                if (files.exists(sealed) && files.exists(plain) && vault.plainCopyMayGo(file.name)) runCatching { files.delete(plain) }
             }
             step("plain copies")
             // The sealed copy of the container left, once none of its notes names it and the new copy
@@ -532,7 +544,9 @@ class ContainerBorder(private val vault: ContainerVault) {
 }
 
 // At launch, in the vault's turn: a plain file whose sealed copy is whole in an encrypted container's
-// folder (writeWhole puts it there only once whole) and that no plain note names is deleted. It is
+// folder (writeWhole puts it there only once whole), that no plain note names and that no other
+// encrypted container still waits for (plainCopyMayGo: one whose files' job has not finished may
+// name it in a sealed note, and have no other copy) is deleted. It is
 // what a crossing, an encryption or a removal killed in the middle leaves in clear: the start of a
 // move out (the file opened, the note still sealed), the end of a move in (the note sealed, its
 // plain copy not deleted yet). In the turn, so that it can never meet a removal putting such a file
@@ -541,6 +555,6 @@ internal suspend fun ContainerVault.deletePlainTwinsOfSealedFiles() = turns.with
     val files = files ?: return@withLock
     val sealed = dao.encryptedContainers().flatMap { files.sealedUuidsOf(it.uuid) }.toSet()
     for (name in files.plainNamesOf(sealed)) {
-        if (!dao.aPlainNoteNames(name)) runCatching { files.delete(files.plainFile(name)) }
+        if (plainCopyMayGo(name)) runCatching { files.delete(files.plainFile(name)) }
     }
 }

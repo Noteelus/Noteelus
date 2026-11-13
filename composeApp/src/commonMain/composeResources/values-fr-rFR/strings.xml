@@ -755,6 +755,7 @@
     <string name="settings_containers_note">Ils se verrouillent aussi avec l'app.</string>
     <string name="snackbar_paste_conflicts_first">Réglez d'abord les conflits Google Drive de ces notes : rien n'a bougé</string>
     <string name="snackbar_paste_damaged">Une note ou un fichier abîmé ne s'ouvre pas : rien n'a bougé</string>
+    <string name="snackbar_paste_no_room">Un fichier n'a pas pu être écrit, le disque est peut-être plein : rien n'a bougé</string>
     <string name="sealed_export_folder">%1$s (chiffré)</string>
     <string name="sealed_export_readme_name">LISEZ-MOI.txt</string>
     <string name="sealed_export_readme">Ce dossier est le conteneur chiffré « %1$s » de Noteelus, tel qu'il est gardé : ses notes, ses dossiers et ses fichiers y restent chiffrés. Seul Noteelus les rouvre, avec son mot de passe ou sa clé de secours.</string>
