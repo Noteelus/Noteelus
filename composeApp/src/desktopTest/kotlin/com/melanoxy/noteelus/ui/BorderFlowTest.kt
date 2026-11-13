@@ -320,7 +320,7 @@ class BorderFlowTest {
             getString(Res.string.snackbar_paste_no_room) to false,
             getString(Res.string.snackbar_paste_encrypted) to false,
         )
-        for ((theme, mode) in themes) for ((suffix, size) in listOf("" to (800 to 460), "-phone" to (380 to 560))) {
+        for ((theme, mode) in themes) for ((suffix, size) in listOf("" to (800 to 540), "-phone" to (380 to 700))) {
             val scene = TestScene((size.first * scale).toInt(), (size.second * scale).toInt(), scale) {
                 Themed(mode, size.first, size.second) {
                     Column(
