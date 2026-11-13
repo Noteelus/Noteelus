@@ -187,7 +187,12 @@ internal fun PaneInsertLabelsReader(blocks: PaneBlocks) {
         kinds = PaneInsertKind.entries.map { stringResource(it.label) },
         families = PaneInsertFamily.entries.map { stringResource(it.label) },
     )
-    // And those of the menu of a text being typed in
+}
+
+// The words of the menu of a text being typed in, read by the text that gets the caret, once, and
+// not by the pane each time it is drawn
+@Composable
+internal fun PaneTextLabelsReader(blocks: PaneBlocks) {
     blocks.textLabels = PaneTextLabels(
         marks = PaneMark.entries.map { stringResource(it.label) },
         link = stringResource(Res.string.toolbar_link),

@@ -221,6 +221,8 @@ internal fun NoteeShownTextField(
 
     // The colour a Text gives it, so that the field draws it the same
     val fieldStyle = style.copy(color = style.color.takeOrElse { LocalContentColor.current })
+    // The words of its menu, read once it is typed in, in the app's language
+    around.blocks?.let { PaneTextLabelsReader(it) }
     val focusRequester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
