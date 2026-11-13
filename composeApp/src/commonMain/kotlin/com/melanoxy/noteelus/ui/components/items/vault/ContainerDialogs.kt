@@ -240,6 +240,8 @@ class ContainerDialogs(
         scope.launch {
             when (val encryption = vault.encrypt(made)) {
                 is Encryption.Encrypted -> {
+                    // Shown already at step 2: the caller's to wipe once given (K2)
+                    encryption.recoveryKey.wipe()
                     if (deleteBackups) runCatching { autoBackup()?.deleteEveryBackup() }
                     setStep(container, EncryptStep.Files)
                     waitForTheFiles(container)
@@ -252,7 +254,8 @@ class ContainerDialogs(
     // Step 3 until the files are sealed, or « Arrêter »: then the dialog closes and says which
     private suspend fun waitForTheFiles(container: ContainerEntity) {
         vault.filesDone(container.uuid)
-        val isPaused = container.uuid in vault.state.value.filesPaused
+        // Stopped by Arrêter, or by a lock (the app lock, the time away), which stops the job too
+        val isPaused = container.uuid in vault.state.value.filesPaused || !vault.isOpen(container.uuid)
         dialogFlow.update { shown -> if (shown is ContainerDialog.Encrypt && shown.container.id == container.id) null else shown }
         if (isPaused) say(Res.string.encrypt_paused) else say(Res.string.encrypt_done, container.name)
     }
@@ -312,16 +315,26 @@ class ContainerDialogs(
 
     // ---- THE RECOVERY KEY OF STEP 2 ----
 
-    // Copier: emptied after two minutes if it still holds the key, or if the system no longer lets
-    // the app read it (a phone in the background), whatever was copied since
+    // Copier: emptied after two minutes if it still holds the key, never what was copied since (a
+    // text, a picture). A phone in the background does not let the app read it: the look is made
+    // again every half minute until it can, an hour at most
     fun copyRecoveryKey(shown: String) {
         val clipboard = clipboard ?: return
         runCatching { clipboard.copy(shown) }
         scope.launch {
             say(Res.string.recovery_copied)
             delay(clipboardMillis)
-            val now = runCatching { clipboard.text() }.getOrNull()
-            if (now == null || now == shown) runCatching { clipboard.clear() }
+            repeat(CLIPBOARD_TRIES) {
+                val now = runCatching { clipboard.text() }.getOrNull()
+                when {
+                    now == shown -> {
+                        runCatching { clipboard.clear() }
+                        return@launch
+                    }
+                    now != null || !clipboard.isReadOnlyInFront -> return@launch
+                    else -> delay(30_000)
+                }
+            }
         }
     }
 
@@ -355,6 +368,9 @@ class ContainerDialogs(
         manager.triggerNoteeSnackBar(NativeText.StringText(getString(message, *args)))
     }
 }
+
+// Half a minute apart: an hour
+private const val CLIPBOARD_TRIES = 120
 
 // The system's print dialog with one page of these lines, the last one in a fixed-width font: the
 // Mac and Windows through Java's PrinterJob, Android through its PrintManager. false when it could

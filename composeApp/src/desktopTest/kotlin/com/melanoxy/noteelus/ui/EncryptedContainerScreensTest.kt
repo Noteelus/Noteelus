@@ -45,6 +45,14 @@ import noteelus.composeapp.generated.resources.trash_locked_line
 import noteelus.composeapp.generated.resources.unlock_button
 import noteelus.composeapp.generated.resources.unlock_title
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.getPluralString
+import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
+import noteelus.composeapp.generated.resources.copy_out_text
+import noteelus.composeapp.generated.resources.move_out_some
+import noteelus.composeapp.generated.resources.move_out_text
+import noteelus.composeapp.generated.resources.note_link_picker_title
+import noteelus.composeapp.generated.resources.toolbar_note_link
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -226,6 +234,90 @@ class EncryptedContainerScreensTest {
         assertIs<com.melanoxy.noteelus.data.vault.VaultAnswer.Done>(vault.unlock(containerId, password.toCharArray()))
         app.containerDialogs?.finish(dialog, dialog.then)
         app.waitUntil("the note opens", WAIT) { app.openNoteId == lockedNote }
+    }
+
+    // Précédent and Suivant never come back to a note of a locked container
+    @Test
+    fun theHistoryForgetsTheNotesOfALockedContainer() = runBlocking<Unit> {
+        val containerId = app.noteRepository.createContainer("Coffre")
+        val secret = app.noteRepository.createNote(NotePlace.Container(containerId), "Codes secrets", "le texte du coffre", Uuid.random().toString())
+        vault.encrypt(containerId, password.toCharArray())
+        val plain = app.noteRepository.createContainer("Travail")
+        val first = app.noteRepository.createNote(NotePlace.Container(plain), "Premier", "un", Uuid.random().toString())
+        val last = app.noteRepository.createNote(NotePlace.Container(plain), "Dernier", "deux", Uuid.random().toString())
+        val session = app.noteRepository.noteEditorSession
+        session.openNote(first)
+        session.openNote(secret)
+        app.waitForEditorText("le texte du coffre")
+        session.openNote(last)
+        app.waitForEditorText("deux")
+        assertTrue(vault.lock(containerId))
+        session.navigateBack()
+        app.waitForEditorText("un")
+        assertEquals(first, app.openNoteId, "Précédent passes the locked note over")
+        session.navigateForward()
+        app.waitForEditorText("deux")
+        assertFalse(session.navigateForward())
+        assertEquals(last, app.openNoteId)
+    }
+
+    // « Insérer » > Lier une note, through the toolbar: the notes of a locked container are not
+    // offered, its row is, and asks for its password; once open the picker shows its notes
+    @Test
+    fun lierUneNoteOffersALockedContainerAsARowThatAsksForItsPassword() = runBlocking<Unit> {
+        val (locked, noteId) = lockedContainer()
+        val plain = app.noteRepository.createContainer("Travail")
+        val from = app.noteRepository.createNote(NotePlace.Container(plain), "Voyage", "texte", Uuid.random().toString())
+        app.noteRepository.noteEditorSession.openNote(from)
+        app.waitForEditorText("texte")
+        val linkItem = app.editorViewModel.editorUiState.toolbarItemList.value.first { it.labelResourceId == Res.string.toolbar_note_link }
+        app.ui { checkNotNull(linkItem.action).invoke() }
+        app.waitUntil("the picker", WAIT) { app.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.note_link_picker_title }
+        val picker = app.noteeManager.dialogs.last()
+        TestScene { NoteeTheme { picker.additionalContent!!() } }.use { screen ->
+            val row = getString(Res.string.trash_locked_line, "Coffre")
+            app.waitUntil("the locked row", WAIT) { screen.boundsOf(text(row)) != null }
+            assertNull(screen.boundsOf(text("Codes")), "a note of the locked container is offered")
+            screen.clickOn(text(row))
+            app.waitUntil("Déverrouiller is asked", WAIT) { (app.containerDialogs?.dialog?.value as? ContainerDialog.Unlock)?.container?.id == locked.id }
+        }
+        val dialog = app.containerDialogs?.dialog?.value as ContainerDialog.Unlock
+        app.noteeManager.dialogs.clear()
+        assertIs<com.melanoxy.noteelus.data.vault.VaultAnswer.Done>(vault.unlock(locked.id, password.toCharArray()))
+        app.containerDialogs?.finish(dialog, dialog.then)
+        app.waitUntil("the picker again", WAIT) { app.noteeManager.dialogs.lastOrNull()?.dialogTitleResourceId == Res.string.note_link_picker_title }
+        TestScene { NoteeTheme { app.noteeManager.dialogs.last().additionalContent!!() } }.use { screen ->
+            app.waitUntil("its note is offered", WAIT) { screen.boundsOf(text("Codes")) != null }
+        }
+        assertTrue(noteId > 0)
+    }
+
+    // The explorer's own search field: a locked container is found by its name only
+    @Test
+    fun theExplorersSearchFindsALockedContainerByItsNameOnly() = runBlocking<Unit> {
+        lockedContainer()
+        explorerScene { }.use { screen ->
+            app.waitUntil("the row", WAIT) { screen.boundsOf(text("Coffre")) != null }
+            val field = screen.textFields.first().second
+            screen.clickAt(field.x, field.y)
+            screen.typeText("Codes")
+            app.waitUntil("the search ran", WAIT) { screen.boundsOf(text("Coffre")) == null }
+            assertEquals(0, screen.allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains("1234") } }.size)
+            repeat(5) { screen.pressKey(Key.Backspace) }
+            screen.typeText("Cof")
+            app.waitUntil("found by its name", WAIT) { screen.boundsOf(text("Coffre")) != null }
+        }
+    }
+
+    // The questions at the border, as K4 will ask them: all the notes leave, or some of them
+    @Test
+    fun theQuestionsAtTheBorderCountTheNotesThatLeave() = runBlocking<Unit> {
+        val all = moveOutQuestion("Coffre", leaving = 3, moved = 3) {}
+        assertEquals(getPluralString(Res.plurals.move_out_text, 3, 3), all.dialogTextArgument)
+        assertEquals("Coffre", all.dialogTitleArgument)
+        val some = moveOutQuestion("Coffre", leaving = 2, moved = 5) {}
+        assertEquals(getString(Res.string.move_out_some, 2, 5, "Coffre"), some.dialogTextArgument)
+        assertEquals(Res.string.copy_out_text, copyOutQuestion("Coffre") {}.dialogTextResourceId)
     }
 
     // App: the dialog shows over the screens, Esc closes it, and the app lock takes it away
