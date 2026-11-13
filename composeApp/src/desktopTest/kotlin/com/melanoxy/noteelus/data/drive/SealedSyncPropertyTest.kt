@@ -48,7 +48,7 @@ class SealedSyncPropertyTest {
                     when (random.nextInt(8)) {
                         0, 1 -> device.syncNow()
                         2, 3 -> if (side.isOpen) {
-                            val notes = device.texts(side.box).keys.sorted()
+                            val notes = device.liveUuids(side.box)
                             device.type(device.noteIdOf(notes[random.nextInt(notes.size)]), "pas $step $marker ${random.nextInt(3)}")
                         }
                         4 -> if (side.isOpen) device.newSealedNote(side.box, "Neuve $step $marker", "neuve $step")
@@ -73,7 +73,7 @@ class SealedSyncPropertyTest {
                 assertEquals(drive.sealedNotes(), b.sealedNotes(sides[1].box), "B and Drive")
                 assertEquals(a.texts(box), b.texts(sides[1].box))
                 assertEquals(emptyList(), drive.sealedDuplicates())
-                assertFalse(drive.holds(marker))
+                assertEquals(emptyList(), drive.holding(marker))
                 assertEquals(emptyList(), a.rowsBreakingTheRule())
                 assertEquals(emptyList(), b.rowsBreakingTheRule())
             }

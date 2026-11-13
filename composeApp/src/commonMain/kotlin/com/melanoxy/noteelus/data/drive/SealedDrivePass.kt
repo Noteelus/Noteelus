@@ -560,8 +560,10 @@ internal class SealedDrivePass(
                     local != null && remote != null -> {
                         val bytes = sealedFolderOf(drive.download(remote.id)) ?: continue
                         val drives = SealedSyncEntity(uuid, SEALED_FOLDER, container.uuid, fileId = remote.id, revision = remote.revision, bytesSha256 = folderSha(bytes), deleted = remote.isMarkedDeleted)
-                        // A cut after Drive took it finds the same bytes; otherwise this device's goes
-                        mergeFolder(container, local, drives, remote, bytes)
+                        // A cut after Drive took it finds the same: only the row to save. Otherwise
+                        // this device's goes
+                        if (drives.bytesSha256 == folderSha(checkNotNull(local.sealedHead)) && drives.deleted == (local.deletedAt != null)) saveRow(drives)
+                        else mergeFolder(container, local, drives, remote, bytes)
                     }
                     local == null && remote != null && row?.isOldPlainFile == true -> {
                         // Deleted for good here before it went up sealed
@@ -803,6 +805,12 @@ internal class SealedDrivePass(
         val sha = local.sha()
         val deleted = local.deletedAt != null
         val bytesChanged = sha != driveSha
+        val row = base.copy(containerUuid = container.uuid, parentUuid = parent, bytesSha256 = sha, deleted = deleted, isOldPlainFile = false)
+        // Both sides the same already (a cut after Drive took it): only the row
+        if (!bytesChanged && deleted == remote.trashed && parent == remote.noteFolder) {
+            saveRow(row.copy(fileId = remote.id, revision = remote.revision))
+            return
+        }
         if (bytesChanged && changedSinceTheListing(remote)) return
         val file = drive.update(
             remote.id,

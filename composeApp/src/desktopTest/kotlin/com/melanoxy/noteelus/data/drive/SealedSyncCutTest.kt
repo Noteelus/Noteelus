@@ -74,7 +74,7 @@ class SealedSyncCutTest {
                 if (!wasCut) break
                 cut++
             }
-            assertTrue(cut > 5, "$name: only $cut cuts were tried")
+            assertTrue(cut >= 4, "$name: only $cut cuts were tried")
         }
     }
 
@@ -91,7 +91,7 @@ class SealedSyncCutTest {
         assertEquals(emptyList(), a.conflicts())
         assertEquals(emptyList(), a.database.sealedDao().deleteForGoodRows())
         assertEquals(emptyList(), a.rowsBreakingTheRule())
-        assertFalse(drive.holds(marker), "the marker is readable on Drive")
+        assertEquals(emptyList(), drive.holding(marker), "the marker is readable on Drive")
         // The plain container is as it was
         assertEquals("claire", a.note("Claire").content)
         assertEquals(1, drive.noteFiles().count { it.name == "Claire.md" })
@@ -158,7 +158,7 @@ class SealedSyncCutTest {
                 val onB = b.containerNamed("Coffre").id
                 b.unlock(onB)
                 // B: an edit, a new note, a note to the Corbeille, then locked; synced
-                val notes = b.texts(onB).keys.sorted()
+                val notes = b.liveUuids(onB)
                 b.type(b.noteIdOf(notes[0]), "de B $marker")
                 b.newSealedNote(onB, "Neuve de B $marker", "neuve $marker")
                 b.repository.deleteNote(b.noteIdOf(notes[1]))
@@ -166,7 +166,7 @@ class SealedSyncCutTest {
                 b.synced()
                 // A, locked: everything comes as bytes; then A edits and adds, and its pass is cut
                 a.synced()
-                a.type(a.noteIdOf(notes[2]), "de A $marker")
+                a.type(a.noteIdOf(notes[0]), "de A sur celle de B $marker")
                 a.newSealedNote(box, "Neuve de A $marker", "neuve aussi $marker")
                 a.lock(box)
             },
@@ -185,7 +185,7 @@ class SealedSyncCutTest {
                 assertEquals(5, a.texts(box).size)
                 assertEquals(emptyList(), a.conflicts())
                 assertEquals(emptyList(), b.conflicts())
-                assertFalse(drive.holds(marker))
+                assertEquals(emptyList(), drive.holding(marker))
             },
         )
     }

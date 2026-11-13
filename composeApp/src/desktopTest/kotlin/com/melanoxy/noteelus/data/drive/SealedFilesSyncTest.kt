@@ -54,7 +54,7 @@ class SealedFilesSyncTest {
         assertFalse(sealed.name.contains("jpg") || sealed.appProperties.values.any { "jpg" in it })
         assertNull(drive.files[plainCopy])
         assertTrue(plainCopy in drive.deletedIds())
-        assertFalse(drive.holds(marker))
+        assertEquals(emptyList(), drive.holding(marker))
 
         // B, locked: the sealed file comes down as bytes; open, it shows
         b.syncedWithFiles()
