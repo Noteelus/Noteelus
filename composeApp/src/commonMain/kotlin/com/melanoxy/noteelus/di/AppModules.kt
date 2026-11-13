@@ -56,6 +56,7 @@ import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.vault.addSealedPictures
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -140,8 +141,9 @@ val repositoryModule = module {
             get<CoroutineScope>().launch {
                 // No opened copy outlives a run
                 runCatching { vault.cleanUpFiles() }
-                koinScope.getOrNull<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collect { isLocked ->
-                    if (isLocked) vault.lockAll()
+                // Tried again while the app stays locked: see lockAllUntilLocked
+                koinScope.getOrNull<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
+                    if (isLocked) vault.lockAllUntilLocked()
                 }
             }
         }

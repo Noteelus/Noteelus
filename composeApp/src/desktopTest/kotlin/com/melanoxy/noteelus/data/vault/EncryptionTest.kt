@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
 import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
 import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
 import androidx.room3.withReadTransaction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -251,6 +252,22 @@ class EncryptionTest {
         assertEquals("texte avant après", app.row(noteId)?.content)
         assertNull(app.row(noteId)?.sealedHead)
         assertEquals("Une", app.row(noteId)?.title)
+    }
+
+    // secure_delete is on by itself in this SQLite, and set again on every connection: what the
+    // encryption relies on is its own check, on the very connection that seals. A connection that
+    // does not zero what it frees seals nothing
+    @Test
+    fun theEncryptionRefusesAConnectionThatDoesNotZeroWhatItFrees() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte")
+        app.database.useWriterConnection { connection -> connection.usePrepared("PRAGMA secure_delete = OFF") { it.step() } }
+
+        val failure = runCatching { app.vault.encrypt(containerId, PASSWORD.toCharArray()) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException && "secure_delete" in failure.message.orEmpty(), "encrypted all the same: $failure")
+        assertFalse(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted)
+        assertEquals("texte", app.row(noteId)?.content)
+        assertNull(app.database.sealedDao().keyFile(checkNotNull(app.database.sealedDao().container(containerId)).uuid))
     }
 
     // VACUUM really runs: it writes the whole file again, and is the one statement of an encryption

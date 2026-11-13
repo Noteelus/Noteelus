@@ -137,6 +137,29 @@ class ContainerLockTest {
         assertEquals("le texte du coffre tapé", app.repository.getNoteById(noteId).first()?.content)
     }
 
+    // Behind the app lock nothing asks for a lock again: one that could not save its note is tried
+    // again by itself until it is made, so that the key does not stay for as long as the app is locked
+    @Test
+    fun behindTheAppLockALockThatCouldNotSaveIsTriedAgainUntilItIsMade() = runBlocking<Unit> {
+        val (containerId, uuid) = openContainer()
+        val noteId = app.repository.getNotesDirectlyInContainerFlow(containerId).first().single().id
+        app.session.openNote(noteId)
+        app.session.edit(app.session.editorStateFlow.value.bufferId, EditKind.EditorKeys) { it.copy(text = it.text + " tapé") }
+        app.database.useWriterConnection { connection ->
+            connection.usePrepared("CREATE TRIGGER fullDisk BEFORE UPDATE ON note WHEN NEW.id = $noteId BEGIN SELECT RAISE(ABORT, 'disk full'); END") { it.step() }
+        }
+
+        val locking = app.scope.launch { app.vault.lockAllUntilLocked(retryMillis = 50) }
+        delay(400)
+        assertTrue(app.vault.isOpen(uuid), "the text could not be sealed: the key stays")
+        assertEquals("le texte du coffre tapé", app.editorText())
+        app.database.useWriterConnection { connection -> connection.usePrepared("DROP TRIGGER fullDisk") { it.step() } }
+        locking.join()
+        assertFalse(app.vault.isOpen(uuid))
+        app.unlock(containerId)
+        assertEquals("le texte du coffre tapé", app.repository.getNoteById(noteId).first()?.content)
+    }
+
     // A crash in the middle of the files' job, both ways: a plain copy left beside its sealed one,
     // a file whose sealed copy was never written. The next unlock finishes the job
     @Test

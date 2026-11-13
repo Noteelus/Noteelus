@@ -64,6 +64,9 @@ private const val LOCK_MINUTES_SETTING = "containers.lockAfterMinutes"
 private const val FIRST_WAIT_MILLIS = 1_000L
 private const val LONGEST_WAIT_MILLIS = 30_000L
 
+// Behind the app lock, how long before a lock that could not save its note is tried again
+private const val LOCK_RETRY_MILLIS = 30_000L
+
 private val EPOCH = Instant.fromEpochMilliseconds(0)
 
 // Which containers are open, and the files their encryption still has to seal
@@ -530,6 +533,14 @@ class ContainerVault(
         var allLocked = true
         stateFlow.value.open.forEach { if (!lock(it)) allLocked = false }
         return allLocked
+    }
+
+    // With the app lock: asked again until every container is locked. A save that fails (a full
+    // disk) leaves its container open, and behind the app lock nothing else would ask again before
+    // the owner is back: the key would stay for as long as the app is locked. Cancelled when the
+    // app lock opens (between two tries: a lock itself is never cut short)
+    suspend fun lockAllUntilLocked(retryMillis: Long = LOCK_RETRY_MILLIS) {
+        while (!lockAll()) delay(retryMillis)
     }
 
     // Never cut short by its caller: the session finishes its part in its own scope whatever

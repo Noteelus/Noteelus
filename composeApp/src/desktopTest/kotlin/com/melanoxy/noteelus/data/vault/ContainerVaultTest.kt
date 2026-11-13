@@ -368,6 +368,22 @@ class ContainerVaultTest {
         assertEquals("le texte de la seconde", app.editorText())
     }
 
+    // « Tout exporter » and the daily backup, until lot K4 puts it in sealed: an encrypted container
+    // is left out, open or locked, and the rest is written as before
+    @Test
+    fun toutExporterLeavesAnEncryptedContainerOutOpenOrLocked() = runBlocking<Unit> {
+        val (containerId, _, _) = encryptedContainerWithANote()
+        val plain = app.container("Travail")
+        app.note(NotePlace.Container(plain), "Claire", "un texte clair")
+
+        for (isLocked in listOf(false, true)) {
+            if (isLocked) app.vault.lock(containerId)
+            val entries = app.repository.exportAllEntries("Sans titre")
+            assertEquals(listOf("un texte clair"), entries.map { it.bytes.decodeToString() }, "locked: $isLocked")
+            assertTrue(entries.single().path.startsWith("Travail/"), entries.single().path)
+        }
+    }
+
     // A key typed while the lock was saving the note is in the state the lock swaps out: it is
     // sealed too, and before the key goes. The lock asks whose place the open note is in between its
     // first save and the swap, which is where this test types
