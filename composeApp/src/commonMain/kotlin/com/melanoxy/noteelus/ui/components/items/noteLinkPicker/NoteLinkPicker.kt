@@ -2,6 +2,10 @@ package com.melanoxy.noteelus.ui.components.items.noteLinkPicker
 
 import androidx.compose.animation.animateColorAsState
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import noteelus.composeapp.generated.resources.trash_locked_line
 import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +70,13 @@ fun noteLinkChoicesOf(tree: NotesTree, openNoteId: Long?): List<NoteLinkChoice> 
 
 // What the picker shows and keeps while it is open: the search typed, and the note picked. With
 // none picked, the first note shown is the one the confirm button links
-class NoteLinkPickerState(val choices: List<NoteLinkChoice>) {
+// lockedContainers: the encrypted containers that are locked, each a row of its own that asks for
+// its password (onUnlock): nothing of their notes is in the choices
+class NoteLinkPickerState(
+    val choices: List<NoteLinkChoice>,
+    val lockedContainers: List<ContainerEntity> = emptyList(),
+    val onUnlock: (ContainerEntity) -> Unit = {},
+) {
     val query = MutableStateFlow("")
     val picked = MutableStateFlow<Long?>(null)
 
@@ -93,7 +103,9 @@ fun NoteLinkPicker(state: NoteLinkPickerState) {
     Column(modifier = Modifier.fillMaxWidth()) {
         NoteeOutlinedTextField(textFieldValueMutableStateFlow = state.query, labelResourceId = Res.string.note_link_picker_search)
 
-        if (shown.isEmpty()) Text(
+        // Only its name can match the search, as in the explorer
+        val locked = state.lockedContainers.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+        if (shown.isEmpty() && locked.isEmpty()) Text(
             modifier = Modifier.padding(top = MediumPadding),
             text = stringResource(Res.string.note_link_picker_none),
             style = NoteeStyle().copy(color = Notee.colors.textFaded, fontSize = SmallTextSize, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal)
@@ -113,6 +125,41 @@ fun NoteLinkPicker(state: NoteLinkPickerState) {
             }
             NoteLinkRow(choice = choice, isChosen = choice.noteId == chosenId, onPick = { state.picked.value = choice.noteId })
         }
+        if (locked.isNotEmpty()) Column(Modifier.padding(top = MediumPadding)) {
+            locked.forEach { container -> LockedContainerRow(container) { state.onUnlock(container) } }
+        }
+    }
+}
+
+// A locked container: its padlock in its colour and « Coffre · verrouillé »; a click asks for its
+// password, then the picker shows its notes
+@Composable
+private fun LockedContainerRow(container: ContainerEntity, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val background by animateColorAsState(if (isHovered) Notee.colors.text.copy(alpha = 0.06f).compositeOver(Notee.colors.dialogBg) else Color.Transparent)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(background)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = MediumPadding, vertical = DefaultPadding + 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(SmallIconSize * 0.8f),
+            imageVector = ActionbarIconPack.Lock,
+            contentDescription = null,
+            tint = containerSwatchOf(container.color),
+        )
+        Text(
+            modifier = Modifier.padding(start = MediumPadding),
+            text = stringResource(Res.string.trash_locked_line, container.name),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(color = Notee.colors.textDefault, fontWeight = FontWeight.Normal)
+        )
     }
 }
 
