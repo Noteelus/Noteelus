@@ -178,14 +178,15 @@ class PaneInsertTest {
         app.waitForEditorText(note)
     }
 
-    // A cell's menu is the table's own, its rows and its columns, as before: Insérer is not in it,
-    // and the + under the table writes there
+    // A cell's menu is the table's own, its rows and its columns, as before, with the table's
+    // Insérer last: written under the table (PaneGapInsertTest writes it)
     @Test
     fun aCellOfATableKeepsTheTablesOwnMenu() = runBlocking {
         open()
         openMenuOn("1")
-        assertFalse(insert in menuLabels(), "the menu shows ${menuLabels()}")
-        assertFalse(up in menuLabels(), "the table's menu has the block's entries now: Insérer belongs with them")
+        app.waitUntil("the cell's menu offers $insert, it shows ${menuLabels()}") { scene.clockMillis += 100; insert in menuLabels() }
+        assertEquals(insert, menuLabels().last(), "the menu shows ${menuLabels()}")
+        assertFalse(up in menuLabels(), "the table's menu has the block's entries now: ${menuLabels()}")
     }
 
     @Test
@@ -263,10 +264,10 @@ class PaneInsertTest {
         var ofAPaneThatOnlyReads = emptyList<NoteeMenuEntry>()
         TestScene {
             CompositionLocalProvider(LocalPaneBlocks provides blocks) {
-                ofTheEmptyLine = paneItemMenuEntries(emptyLine) {}
-                ofTheParagraph = paneItemMenuEntries(paragraph) {}
+                ofTheEmptyLine = paneItemMenuEntries(emptyLine, onEditInEditor = {})
+                ofTheParagraph = paneItemMenuEntries(paragraph, onEditInEditor = {})
             }
-            ofAPaneThatOnlyReads = paneItemMenuEntries(paragraph) {}
+            ofAPaneThatOnlyReads = paneItemMenuEntries(paragraph, onEditInEditor = {})
         }.use { it.renderFrame() }
         fun offers(entries: List<NoteeMenuEntry>) = entries.any { it is NoteeMenuEntry.SubMenu && it.label == insert }
         assertTrue(offers(ofTheParagraph))
