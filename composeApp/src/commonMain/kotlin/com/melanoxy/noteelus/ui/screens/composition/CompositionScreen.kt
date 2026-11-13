@@ -1,7 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
@@ -300,7 +301,7 @@ fun CompositionScreen(
         ) {
 
             // The list, and the menu of its gaps in its coordinates
-            Box(Modifier.fillMaxSize()) {
+            Layout(modifier = Modifier.fillMaxSize(), measurePolicy = OneOverTheOther, content = {
             LazyColumn(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
@@ -377,7 +378,7 @@ fun CompositionScreen(
             }
             // Nothing is written into a note of a newer Notee
             if (canMoveBlocks) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
-            }
+            })
 
         }
 
@@ -387,6 +388,13 @@ fun CompositionScreen(
 
 }
 
+
+// Its children one over the other, each as large as it, at its top left: the pane's list and the
+// menu of its gaps. A Box would compose its own way of measuring each time the pane is drawn again
+private val OneOverTheOther = MeasurePolicy { measurables, constraints ->
+    val placeables = measurables.map { it.measure(constraints) }
+    layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
+}
 
 // Whether a point of the pane's list, at y, is under its last block, or the list is empty
 private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Float): Boolean {
