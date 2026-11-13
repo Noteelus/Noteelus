@@ -221,6 +221,26 @@ class EditorWideTablesTest {
         assertTrue("retard depuis lundi, à revoir {bg" in screen.shownText(), screen.shownText())
     }
 
+    // A selection from a cell of a cut row to the text under the table, copied: the note's text, what
+    // is cut off included
+    @Test
+    fun aSelectionAcrossACutTableCopiesTheNotesText() = runBlocking {
+        val screen = openTheNote(OWNERS_NOTE, width = 640)
+        app.waitUntil("the table is cut") { screen.renderFrame(); screen.tableLines().first().startsWith("| Lot") }
+        val from = OWNERS_NOTE.indexOf("Léa")
+        val to = OWNERS_NOTE.indexOf("jours**")
+        screen.caretAt(TextRange(from, to))
+        screen.pressKey(Key.C, withCommandKey = true)
+        app.waitUntil("the clipboard has the selection") { clipboard.text != null }
+        assertEquals(OWNERS_NOTE.substring(from, to), clipboard.text)
+        assertTrue("En retard {bg=red}" in clipboard.text!! && "=sum(lots.reste)" in clipboard.text!!)
+        // Couper takes it out of the note, and Annuler brings it back
+        screen.pressKey(Key.X, withCommandKey = true)
+        app.waitForEditorText(OWNERS_NOTE.removeRange(from, to))
+        screen.pressKey(Key.Z, withCommandKey = true)
+        app.waitForEditorText(OWNERS_NOTE)
+    }
+
     // Home and End, ⌘← and ⌘→ on a Mac, go to the ends of the row and not of what shows of it; a
     // search finds a word cut off and shows it
     @Test

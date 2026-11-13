@@ -168,11 +168,17 @@ class EditorFoldsTest {
         app.settle()
         app.waitForDatabaseText(app.openNoteId!!, note)
 
-        // Rechercher finds nothing in a folded uuid; with the identifiers shown, it does
+        // Rechercher finds nothing in a folded uuid, and « Tout remplacer » changes nothing in it;
+        // with the identifiers shown, Rechercher finds it
         val before = app.selection
         app.search("4a64")
         app.settle()
         assertEquals(before, app.selection)
+        app.replaceBy("xxxx")
+        app.clickReplaceAll()
+        app.settle()
+        assertEquals(note, app.editorText)
+        app.replaceBy("")
         app.search("")
         app.userPreferencesRepository.setShowIdentifiers(true)
         app.waitUntil("the identifiers show") { screen.renderFrame(); screen.shownText()?.contains(video) == true }
