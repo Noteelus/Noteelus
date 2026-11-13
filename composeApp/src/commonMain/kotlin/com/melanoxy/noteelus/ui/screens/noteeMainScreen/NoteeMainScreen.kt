@@ -66,6 +66,9 @@ import com.melanoxy.noteelus.ui.components.fileTree.NoteElement
 import com.melanoxy.noteelus.ui.components.fileTree.containerKey
 import com.melanoxy.noteelus.ui.components.fileTree.explorerElementsOf
 import com.melanoxy.noteelus.ui.components.fileTree.explorerMenuEntries
+import com.melanoxy.noteelus.ui.components.fileTree.ExplorerEncryption
+import com.melanoxy.noteelus.ui.components.fileTree.isLockedContainer
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.matchesExplorerQuery
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenu
@@ -482,6 +485,9 @@ fun ExplorerContent(
                     if (event.waitsForThePlace) withTimeoutOrNull(2_000) { snapshotFlow { currentElements }.first { it.holdsPath(event.keys) } }
                     focus(event.keys)
                 }
+                is ExplorerEvent.ExpandOnceOpen -> withTimeoutOrNull(2_000) {
+                    snapshotFlow { explorerTree.nodes.firstOrNull { it.content.key == event.key && it is BranchNode } }.first { it != null }
+                }?.let { explorerTree.expandNode(it) }
             }
         }
 
@@ -757,6 +763,12 @@ fun BonsaiContent(
                 if (isDown) onAction(ActionBarAction.DeleteExplorerSelectedItem)
                 true
             }
+            // Enter on a locked container asks for its password, as a click does
+            (event.key == Key.Enter || event.key == Key.NumPadEnter) && isPlain &&
+                tree.selectedNodes.singleOrNull()?.content?.isLockedContainer() == true -> {
+                if (isDown) tree.selectedNodes.singleOrNull()?.let { node -> onAction(ActionBarAction.SelectExplorerItem(node.content)) }
+                true
+            }
             else -> false
         }
     }
@@ -805,15 +817,18 @@ fun BonsaiContent(
                     entries = if (shown.isSeveral) {
                         explorerSelectionMenuEntries(selectedRowsOf(shownElements(), selection), onAction)
                     } else {
+                        // Read as the menu opens: the encryption's entries, where the app has a vault
+                        val vault = currentKoinScope().getOrNull<ContainerVault>()
                         explorerMenuEntries(
                             node.content, clipboard != null, onAction,
                             // A finger has no Cmd key: Sélectionner takes this row and starts the mode
-                            onSelect = if (shown.byFinger && !isPicking) {
+                            onSelect = if (shown.byFinger && !isPicking && !node.content.isLockedContainer()) {
                                 {
                                     onAction(ActionBarAction.SetExplorerPicking(true))
                                     setSelection(setOf(node.content.key))
                                 }
                             } else null,
+                            encryption = vault?.let { ExplorerEncryption(it.isAvailable, it.state.value.filesPaused) },
                         )
                     },
                     at = shown.offset,

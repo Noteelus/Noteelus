@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.actionBar
 
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
@@ -33,6 +34,9 @@ sealed class ActionBarAction {
     data class RevealNote(val noteId: Long) : ActionBarAction()
     data class DuplicateNote(val noteId: Long) : ActionBarAction()
     data class SetContainerColor(val containerId: Long, val color: ContainerColor) : ActionBarAction()
+    // An encrypted container's menu (docs/design/encrypted-containers.md, §7): each opens its dialog,
+    // Verrouiller locks at once
+    data class ContainerEncryption(val container: ContainerEntity, val action: EncryptionAction) : ActionBarAction()
     object CopyExplorerSelectedItem : ActionBarAction()
     object CutExplorerSelectedItem : ActionBarAction()
     object PasteExplorerSelectedItem : ActionBarAction()
@@ -54,3 +58,5 @@ sealed class ActionBarAction {
     data class SelectExplorerItem(val explorerElement: ExplorerElement, val withItsCaret: Boolean = false) : ActionBarAction()
     data class ExplorerHighlightChanged(val explorerElement: ExplorerElement?) : ActionBarAction()
 }
+
+enum class EncryptionAction { Encrypt, Lock, Unlock, ChangePassword, RemoveEncryption, ResumeEncryption }

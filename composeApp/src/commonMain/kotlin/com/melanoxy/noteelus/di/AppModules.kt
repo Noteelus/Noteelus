@@ -54,6 +54,8 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.vault.addSealedPictures
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.flow.collectLatest
@@ -147,6 +149,18 @@ val repositoryModule = module {
                 }
             }
         }
+    }
+    // The dialogs of the encrypted containers: what an encryption does runs in the app's scope
+    single {
+        val koinScope = this
+        ContainerDialogs(
+            vault = get(), scope = get(), noteeManager = get(),
+            driveSync = { koinScope.getOrNull<DriveSync>() },
+            autoBackup = { koinScope.getOrNull<AutoBackup>() },
+            clipboard = getOrNull<SystemClipboard>(),
+            printer = getOrNull<RecoveryKeyPrinter>(),
+            fileSaver = { koinScope.getOrNull<FileSaver>() },
+        )
     }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get()) }
     // DriveAuth and DriveClient come from the platform's module

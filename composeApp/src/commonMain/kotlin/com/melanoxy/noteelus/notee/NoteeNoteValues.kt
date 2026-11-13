@@ -31,6 +31,9 @@ sealed interface NoteeLinked {
     // Deleted for good, or not synced to this device yet
     data object Absent : NoteeLinked
 
+    // In an encrypted container that is locked: nothing of it is read
+    data object Locked : NoteeLinked
+
     // The note the line is in
     data object Itself : NoteeLinked
 
@@ -284,6 +287,7 @@ class NoteeNoteValues internal constructor(
         is NoteeLinked.Found -> key?.let { linked.values.valueOf(it) } ?: NoteeData.Error(NoteeFormulaProblem.UnknownName, listOf("$name.$key"))
         is NoteeLinked.NotFollowed -> NoteeData.Error(NoteeFormulaProblem.LinkNotFollowed, listOf(linked.readerName))
         NoteeLinked.Absent, NoteeLinked.Itself -> NoteeData.Error(NoteeFormulaProblem.NoteAbsent, listOf(name))
+        NoteeLinked.Locked -> NoteeData.Error(NoteeFormulaProblem.NoteLocked, listOf(name))
     }
 
     // What this ::note line reads as: its link or the card that says why it has none

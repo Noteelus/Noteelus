@@ -4,6 +4,8 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.ui.theme.SystemAppearance
@@ -99,6 +101,7 @@ fun App(
         val lockScope = currentKoinScope()
         val appLock = lockScope.getOrNull<AppLock>()
         val containerVault = lockScope.getOrNull<ContainerVault>()
+        val containerDialogs = lockScope.getOrNull<ContainerDialogs>()
         val focusManager = LocalFocusManager.current
 
 
@@ -290,6 +293,8 @@ fun App(
 
             if (appLock != null && lockState.isAskingForPassword && !lockState.isLocked) SetPasswordDialog(appLock)
             if (appLock != null && !lockState.isLocked) lockState.settingsDialog?.let { LockSettingsDialogHost(appLock, it) }
+            // The encrypted containers' dialogs: over the screens, never over the lock
+            containerDialogs?.let { ContainerDialogHost(it, appLock?.state) }
 
         }
         } // AppLanguageEnvironment

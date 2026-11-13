@@ -20,6 +20,8 @@ data class ContainerBranch(
     val container: ContainerEntity,
     val folders: List<FolderBranch>,
     val notes: List<NoteEntity>, // those directly in it
+    // An encrypted container whose key is not in memory: its name alone shows, nothing under it
+    val isLocked: Boolean = false,
 )
 
 data class FolderBranch(val folder: FolderEntity, val notes: List<NoteEntity>)
@@ -31,6 +33,8 @@ fun notesTreeOf(
     folders: List<FolderEntity>,
     notes: List<NoteEntity>,
     sortMode: SortMode,
+    // The uuids of the encrypted containers that are open; the others are locked
+    openContainers: Set<String> = emptySet(),
 ): NotesTree {
     val liveNotes = notes.filter { it.deletedAt == null }
     val notesOfFolder = liveNotes.filter { it.folderId != null }.groupBy { it.folderId }
@@ -45,6 +49,7 @@ fun notesTreeOf(
                 container = container,
                 folders = branchesOf(container.id),
                 notes = notesOfContainer[container.id].orEmpty().inExplorerOrder(sortMode),
+                isLocked = container.isEncrypted && container.uuid !in openContainers,
             )
         },
         folders = branchesOf(null),
