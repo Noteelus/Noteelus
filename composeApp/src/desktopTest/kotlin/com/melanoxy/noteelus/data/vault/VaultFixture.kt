@@ -41,13 +41,19 @@ internal class FakeClipboard : SystemClipboard {
 // A data folder on the disk, its database as the app opens it (a file, its journal beside it), the
 // vault with a cipher of a small count, and the repository and session over them. Never a real
 // service, never the keychain
-internal class VaultFixture(val folder: File = createTempDirectory("vault").toFile()) : AutoCloseable {
+// fileSystem: a test's own, to watch or to hold what the files' job writes. iterations: a larger
+// count for a test that needs a key to take a while to make
+internal class VaultFixture(
+    val folder: File = createTempDirectory("vault").toFile(),
+    fileSystem: okio.FileSystem = okio.FileSystem.SYSTEM,
+    iterations: Int = VAULT_TEST_ITERATIONS,
+) : AutoCloseable {
 
     val databaseFile = File(folder, "database/notee.db").apply { parentFile.mkdirs() }
     val database: NoteeDatabase = Room.databaseBuilder<NoteeDatabase>(name = databaseFile.path).buildNoteeDatabase()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val cipher = ContainerCipher(checkNotNull(platformCipherSuite()), VAULT_TEST_ITERATIONS)
-    val files = SealedFiles(folder.path)
+    val cipher = ContainerCipher(checkNotNull(platformCipherSuite()), iterations)
+    val files = SealedFiles(folder.path, fileSystem)
     val clipboard = FakeClipboard()
     var nowMillis: Long? = null
     val settings = InMemoryDeviceSettings()

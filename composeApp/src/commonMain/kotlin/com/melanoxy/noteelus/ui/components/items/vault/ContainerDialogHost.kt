@@ -279,6 +279,14 @@ private fun secondsLeft(dialogs: ContainerDialogs, retryAtMillis: Long?): Int =
 private fun wrongPasswordText(seconds: Int): String =
     if (seconds > 0) stringResource(Res.string.lock_wait, seconds.toString()) else stringResource(Res.string.lock_wrong_password)
 
+// Under a password's field: the wrong password just typed, or the wait an earlier dialog left
+@Composable
+private fun waitText(isWrong: Boolean, seconds: Int): String? = when {
+    isWrong -> wrongPasswordText(seconds)
+    seconds > 0 -> stringResource(Res.string.container_try_again_in, seconds.toString())
+    else -> null
+}
+
 // The fields' texts in char arrays for the vault, in the app's scope, and wiped there once it
 // answered: a dialog closed during a derivation must neither leave an opened key unwiped nor wipe
 // a password the vault is still reading (a password changed to blanks)
@@ -517,7 +525,8 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateListOf("") }
     var isChecking by remember { mutableStateOf(false) }
-    var retryAt by remember { mutableStateOf<Long?>(null) }
+    // A wait still running from an earlier dialog shows from the start
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
     var isWrong by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf<StringResource?>(null) }
     val seconds = secondsUntil(dialogs, retryAt)
@@ -559,7 +568,7 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(if (isWrong) wrongPasswordText(seconds) else null)
+                ErrorLine(waitText(isWrong, seconds))
                 SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, then = dialog.then) }
             }
         },
@@ -577,7 +586,8 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
     var readKey by remember { mutableStateOf<RecoveryKey?>(null) }
     val values = remember { mutableStateListOf("", "") }
     var isWorking by remember { mutableStateOf(false) }
-    var retryAt by remember { mutableStateOf<Long?>(null) }
+    // A wait still running from an earlier dialog shows from the start
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
     var blocking by remember { mutableStateOf<StringResource?>(null) }
     val seconds = secondsUntil(dialogs, retryAt)
     // A key read and not used is wiped when the dialog goes
@@ -746,7 +756,8 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateListOf("", "", "") }
     var isWorking by remember { mutableStateOf(false) }
-    var retryAt by remember { mutableStateOf<Long?>(null) }
+    // A wait still running from an earlier dialog shows from the start
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
     var isWrong by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf<StringResource?>(null) }
     val seconds = secondsUntil(dialogs, retryAt)
@@ -791,7 +802,7 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
                     listOf(Res.string.change_password_current, Res.string.change_password_new, Res.string.lock_confirm_password),
                     values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, isEnabled = !isWorking,
                 )
-                ErrorLine(if (isWrong) wrongPasswordText(seconds) else newPasswordProblem(values[1], values[2]))
+                ErrorLine(waitText(isWrong, seconds) ?: newPasswordProblem(values[1], values[2]))
                 NoteLine(stringResource(Res.string.encrypt_rule))
                 SideLink(Res.string.change_password_forgot) { dialogs.useRecoveryKey(dialog.container, toChange = true) }
             }
@@ -805,7 +816,8 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
 private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.RemoveEncryption) {
     val scope = rememberCoroutineScope()
     val values = remember { mutableStateListOf("") }
-    var retryAt by remember { mutableStateOf<Long?>(null) }
+    // A wait still running from an earlier dialog shows from the start
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
     var isWrong by remember { mutableStateOf(false) }
     var blocking by remember { mutableStateOf<String?>(null) }
     val seconds = secondsUntil(dialogs, retryAt)
@@ -865,7 +877,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(if (isWrong) wrongPasswordText(seconds) else null)
+                ErrorLine(waitText(isWrong, seconds))
             }
         },
     )
