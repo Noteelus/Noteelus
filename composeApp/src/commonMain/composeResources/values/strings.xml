@@ -546,6 +546,9 @@
     <string name="drive_warning_conflict">A note changed on two devices. Click to choose which to keep.</string>
     <string name="drive_warning_reconnect">Google no longer accepts the Drive sign-in. Click to sign in again in Settings.</string>
     <string name="drive_warning_failed">The last Drive sync failed. Click to see why in Settings.</string>
+    <string name="drive_warning_encrypted_twice">A container was encrypted on two devices: the one on this device no longer syncs. Click to see it in Settings.</string>
+    <string name="drive_encrypted_twice_title">“%1$s” was encrypted on two devices</string>
+    <string name="drive_encrypted_twice_description">Google Drive keeps the other device's. The one on this device stays here, under its password, and is no longer sent: what you write in it here reaches no other device.</string>
     <string name="drive_sign_out">Sign out</string>
     <string name="drive_sign_out_confirm_title">Sign out of Google Drive?</string>
     <string name="drive_sign_out_confirm_message">Your notes stay on this device. They also stay on Drive, and are no longer synced.</string>
