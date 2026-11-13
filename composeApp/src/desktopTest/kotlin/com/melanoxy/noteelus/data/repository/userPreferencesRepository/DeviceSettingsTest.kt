@@ -73,6 +73,19 @@ class DeviceSettingsTest {
         assertNull(read.boolean("absent"))
     }
 
+    // The file is never written in place, where a crash half way would leave half of it: a file
+    // that cannot be opened to write is replaced all the same, by the copy written beside it
+    @Test
+    fun theFileIsReplacedNotWrittenInPlace() {
+        // Windows lets nothing take the place of a file marked read-only
+        if (System.getProperty("os.name").lowercase().contains("win")) return
+        file.writeText("animateGifs=true\n")
+        assertEquals(true, file.setReadOnly())
+        FileDeviceSettings(file).setBoolean("animateGifs", false)
+        assertEquals(false, FileDeviceSettings(file).boolean("animateGifs"))
+        assertEquals(listOf("settings.properties"), folder.list().orEmpty().toList())
+    }
+
     @Test
     fun aTestsRepositoryKeepsItInMemory() = runTest {
         val repository = UserPreferencesRepositoryImp(database.userPreferencesDao())

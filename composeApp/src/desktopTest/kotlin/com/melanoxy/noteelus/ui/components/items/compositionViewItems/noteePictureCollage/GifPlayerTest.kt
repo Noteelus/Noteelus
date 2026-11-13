@@ -1,6 +1,18 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage
 
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import noteelus.composeapp.generated.resources.Res
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Codec
+import org.jetbrains.skia.Data
+import org.jetbrains.skia.ImageInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -152,6 +164,82 @@ class GifPlayerTest {
         writeTestGif(whole, (0 until 3).map { noise(120, 90, it.toLong()) }, List(3) { 20 })
         val cut = File(folder, "coupe.gif").apply { writeBytes(whole.readBytes().copyOf(2_000)) }
         assertNull(openNoteeGif(cut.path, 300, null))
+    }
+
+    // More than 4 million pixels: each frame kept would take 16 MB and more. It is a picture
+    @Test
+    fun aGifOfMoreThanFourMillionPixelsIsAPicture() {
+        val large = File(folder, "grand.gif")
+        writeTestGif(large, listOf(0xD03030, 0x30A050).map { plain(2_100, 2_000, it) }, listOf(100, 100))
+        assertNull(openNoteeGif(large.path, 300, null))
+        // Just under it, it plays
+        val under = File(folder, "sous.gif")
+        writeTestGif(under, listOf(0xD03030, 0x30A050).map { plain(2_000, 2_000, it) }, listOf(100, 100))
+        assertNotNull(openNoteeGif(under.path, 300, null)).close()
+    }
+
+    // A gif is known by the end of its name, whatever its case, as a phone's camera roll writes it
+    @Test
+    fun aGifIsKnownByItsNameWhateverItsCase() {
+        assertTrue(isNoteeGifName("/notes/chat.gif"))
+        assertTrue(isNoteeGifName("/notes/CHAT.GIF"))
+        assertTrue(isNoteeGifName("/notes/Chat.Gif"))
+        assertTrue(!isNoteeGifName("/notes/chat.gif.png"))
+        assertTrue(!isNoteeGifName("/notes/gif"))
+    }
+
+    // ---- FRAMES THAT HOLD ONLY WHAT CHANGED ----
+
+    // The demo's tram: each frame after the first is a box of what changed, the rest see-through,
+    // drawn on the frame before. What the player draws at each frame is what Skia decodes of that
+    // frame from scratch, twice round the loop
+    @Test
+    fun framesThatHoldOnlyWhatChangedAreDrawnOnTheFramesBefore() = runBlocking {
+        val file = File(folder, "tram.gif")
+        file.writeBytes(Res.readBytes("files/demo/tram.gif"))
+        val expected = Data.makeFromBytes(file.readBytes()).use { data ->
+            Codec.makeFromData(data).use { codec ->
+                assertEquals(26, codec.frameCount)
+                assertTrue(codec.framesInfo.drop(1).all { it.requiredFrame >= 0 }, "the tram's frames are whole ones")
+                (0 until codec.frameCount).map { index ->
+                    Bitmap().use { bitmap ->
+                        bitmap.allocPixels(ImageInfo.makeN32Premul(codec.width, codec.height))
+                        codec.readPixels(bitmap, index)
+                        bitmap.readPixels()!!.contentHashCode()
+                    }
+                }
+            }
+        }
+        assertTrue(expected.toSet().size >= 24, "the reference frames are all alike")
+        val player = assertNotNull(openNoteeGif(file.path, 320, null))
+        val drawn = mutableListOf<Int>()
+        try {
+            playing(player) {
+                var seen = 0
+                waitFor("two loops", 20_000) {
+                    val count = shown().size
+                    if (count > seen) {
+                        // Between two frames: the tram's last frame rests 1.4 s, the others 70 ms
+                        seen = count
+                        drawn += drawnBy(player, 320, 200)
+                    }
+                    count >= 30
+                }
+            }
+        } finally {
+            player.close()
+        }
+        // A frame may have gone by between two looks: every picture drawn is one of the file's,
+        // and most of them were seen
+        assertTrue(drawn.all { it in expected }, "a frame drawn is none of the file's")
+        assertTrue(drawn.toSet().size >= 12, "frames seen: ${drawn.toSet().size}")
+    }
+
+    private fun drawnBy(player: NoteeGifPlayer, width: Int, height: Int): Int {
+        val image = ImageBitmap(width, height)
+        val size = Size(width.toFloat(), height.toFloat())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size) { with(player) { drawFrame(size) } }
+        return image.asSkiaBitmap().readPixels()!!.contentHashCode()
     }
 
     // ---- TIMES ----
