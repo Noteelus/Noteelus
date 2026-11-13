@@ -2,51 +2,35 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
-import com.melanoxy.noteelus.data.vault.Encryption
-import com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// The seam between the border (lot K4) and Drive's sealed pass (lot K5), as far as this and no
-// further: after a note moved into an encrypted container, between two of them and out again, a
-// Drive pass against the fake Drive does not fail, loses no note here, and sends no clear text of a
-// sealed note. What Drive does with the old plain file and the new sealed one is a lot of its own:
-// this test only prints what happens today (the lines « K4-SEAM »), it does not judge it
+// The seam between the border (lot K4) and Drive's sealed pass (lot K5), the three crossings K4's
+// review measured (docs/design/encrypted-containers.md, « What the review of K4 changed »), now as
+// they must end: after A's next pass Drive holds the note once, on the side where it is now, the
+// old side's file deleted for good (never trashed); B, its containers locked, takes the crossing
+// with the note's uuid and nothing opened; once B opens them, the same text
 class BorderDriveSeamTest {
 
     private val drive = FakeDrive()
     private val a = SyncDevice(drive)
+    private val b = SyncDevice(drive)
     private val marker = "QXZ-couture-K4"
-    private val password = "mot de passe"
 
     @AfterTest
     fun close() {
         try {
-            assertEquals(emptyList(), runBlocking { rowsBreakingTheRuleIn(a.database) })
+            for (device in listOf(a, b)) assertEquals(emptyList(), runBlocking { device.rowsBreakingTheRule() })
         } finally {
             a.close()
+            b.close()
         }
-    }
-
-    private suspend fun seen(step: String, uuid: String) {
-        val files = drive.files.values.map { file ->
-            "${file.id} ${file.name} [${file.appProperties[DRIVE_KIND]}] in ${file.parents.map { drive.files[it]?.name }}" +
-                (if (drive.isTrashed(file)) " TRASHED" else "") + (if (uuid in file.name || file.appProperties.values.any { it == uuid }) " <- the note" else "") +
-                if ("avant" in file.content) " holds its text in clear" else ""
-        }
-        val sealed = a.database.sealedDao().sealedSyncRowsOfKind("note").filter { it.uuid == uuid }
-            .map { "container=${it.containerUuid.take(8)} file=${it.fileId} oldPlain=${it.isOldPlainFile}" }
-        println(
-            "K4-SEAM $step\n  drive (${files.size}): ${files.joinToString("\n    ", prefix = "\n    ")}\n" +
-                "  noteSync of it: ${a.database.driveDao().noteSyncRows().filter { it.uuid == uuid }.map { it.fileId }}\n" +
-                "  sealedSync of it: $sealed\n  driveDeleteForGood: ${a.database.sealedDao().deleteForGoodRows().map { it.fileId }}\n" +
-                "  containers: ${a.containers().map { "${it.name}=${it.uuid.take(8)}" }}"
-        )
     }
 
     private suspend fun type(noteId: Long, text: String) {
@@ -55,9 +39,14 @@ class BorderDriveSeamTest {
         a.session.flush()
     }
 
+    // The files Drive holds of one uuid: its plain notes and its sealed ones, each with its folder's name
+    private fun filesOf(uuid: String): List<String> = drive.files.values
+        .filter { it.appProperties[DRIVE_UUID] == uuid }
+        .map { "${it.appProperties[DRIVE_KIND]} in ${it.parents.map { parent -> drive.files[parent]?.name }}" }
+        .sorted()
+
     @Test
-    fun aNoteMovedInBetweenAndOutSyncsWithoutAFailureALossOrItsTextInClear() = runBlocking<Unit> {
-        val vault = checkNotNull(a.vault)
+    fun aNoteMovedInBetweenAndOutIsOnceOnDriveOnItsSideAndTheOtherDeviceFollowsLocked() = runBlocking<Unit> {
         val travail = a.container("Travail")
         val coffre = a.container("Coffre")
         val second = a.container("Second")
@@ -65,52 +54,82 @@ class BorderDriveSeamTest {
         a.noteIn(coffre, "Dedans", "dedans")
         a.noteIn(second, "Autre", "autre")
         a.synced()
-        assertIs<Encryption.Encrypted>(vault.encrypt(coffre, password.toCharArray()))
-        assertIs<Encryption.Encrypted>(vault.encrypt(second, password.toCharArray()))
+        b.synced()
+        a.encrypt(coffre)
+        a.encrypt(second)
         a.synced()
-        a.synced()
+        b.synced()
+        val coffreOnB = b.containerNamed("Coffre")
+        val secondOnB = b.containerNamed("Second")
+        val travailOnB = b.containerNamed("Travail")
+        assertTrue(coffreOnB.isEncrypted && secondOnB.isEncrypted)
         val uuid = checkNotNull(a.database.sealedDao().note(noteId)).uuid
-        seen("before: the note plain in Travail, synced", uuid)
+        val plainFile = drive.noteFiles().single { it.appProperties[DRIVE_UUID] == uuid }.id
+        val coffreFolder = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single { it.name == "Coffre" }.id
+        val secondFolder = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single { it.name == "Second" }.id
 
-        // In
+        // In: the plain file goes for good once the sealed one is up; B takes the twin, locked
         assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)"))
         type(noteId, "avant $marker")
         a.synced()
-        a.synced()
-        seen("after the move in (Travail -> Coffre) and two passes", uuid)
-        assertEquals("avant $marker", a.repository.getNoteById(noteId).first()?.content)
-        assertTrue(!drive.holds(marker), "what is typed once sealed never reaches Drive in clear")
+        assertEquals(listOf("$DRIVE_KIND_SEALED_NOTE in [Coffre]"), filesOf(uuid))
+        assertNull(drive.files[plainFile])
+        assertTrue(plainFile in drive.deletedIds() && plainFile !in drive.patchedIds(), "the plain file was trashed, not deleted for good")
+        assertEquals(emptyList(), a.database.sealedDao().deleteForGoodRows())
+        assertEquals(emptyList(), drive.holding(marker))
+        assertEquals(emptyList(), drive.holding("avant"))
+        b.synced()
+        val onB = checkNotNull(b.database.sealedDao().noteByUuid(uuid))
+        assertEquals(coffreOnB.id, onB.containerId)
+        assertFalse(onB.waitsForSeal)
+        assertEquals(drive.sealedNotes()[uuid], sealedNoteFile(checkNotNull(onB.sealedHead), checkNotNull(onB.sealedBody)))
+        assertEquals(emptyList(), b.dao.noteSyncRows().filter { it.uuid == uuid })
+        assertEquals(drive.ofKind(DRIVE_KIND_SEALED_NOTE).single { it.appProperties[DRIVE_UUID] == uuid }.id, b.database.sealedDao().sealedSyncRow("note", uuid)?.fileId)
 
-        // Between two encrypted containers
+        // Between: the first container's sealed file goes once the second's is up; B follows, locked
+        val inCoffre = drive.ofKind(DRIVE_KIND_SEALED_NOTE).single { it.appProperties[DRIVE_UUID] == uuid }.id
         assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(second), isCut = true, copySuffix = "(copie)"))
         type(noteId, "avant $marker entre")
         a.synced()
-        a.synced()
-        seen("after the move between (Coffre -> Second) and two passes", uuid)
-        assertEquals("avant $marker entre", a.repository.getNoteById(noteId).first()?.content)
-        assertTrue(!drive.holds(marker), "sealed under the second key, still never in clear on Drive")
+        assertEquals(listOf("$DRIVE_KIND_SEALED_NOTE in [Second]"), filesOf(uuid))
+        assertTrue(inCoffre in drive.deletedIds())
+        assertEquals(emptyList(), a.database.sealedDao().deleteForGoodRows())
+        assertEquals(emptyList(), drive.holding(marker))
+        b.synced()
+        val betweenOnB = checkNotNull(b.database.sealedDao().noteByUuid(uuid))
+        assertEquals(secondOnB.id, betweenOnB.containerId)
+        assertEquals(drive.sealedNotes()[uuid], sealedNoteFile(checkNotNull(betweenOnB.sealedHead), checkNotNull(betweenOnB.sealedBody)))
+        assertEquals(secondOnB.uuid, b.database.sealedDao().sealedSyncRow("note", uuid)?.containerUuid)
 
-        // Out
+        // Out: the plain file goes up, the sealed one goes for good; B gets it in clear, no key asked
+        val inSecond = drive.ofKind(DRIVE_KIND_SEALED_NOTE).single { it.appProperties[DRIVE_UUID] == uuid }.id
         assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(noteId, NotePlace.Container(travail), isCut = true, copySuffix = "(copie)"))
         a.synced()
-        a.synced()
-        seen("after the move out (Second -> Travail) and two passes", uuid)
-        assertEquals("avant $marker entre", checkNotNull(a.database.sealedDao().note(noteId)).content)
+        assertEquals(listOf("$DRIVE_KIND_NOTE in [Travail]"), filesOf(uuid))
+        assertTrue(inSecond in drive.deletedIds())
+        assertEquals("avant $marker entre", drive.noteFiles().single { it.appProperties[DRIVE_UUID] == uuid }.content)
+        assertEquals(emptyList(), a.database.sealedDao().deleteForGoodRows())
+        b.synced()
+        val outOnB = checkNotNull(b.noteOrNull(uuid))
+        assertEquals(travailOnB.id, outOnB.containerId)
+        assertEquals("Claire" to "avant $marker entre", outOnB.title to outOnB.content)
+        assertNull(outOnB.deletedAt)
+        assertNull(b.database.sealedDao().sealedSyncRow("note", uuid))
+        assertEquals(uuid, b.dao.noteSyncRows().single { it.uuid == uuid }.uuid)
+        assertTrue(drive.ofKind(DRIVE_KIND_SEALED_NOTE).none { it.appProperties[DRIVE_UUID] == uuid })
 
-        repeat(3) { a.synced() }
-        seen("three more passes after the move out; Drive holds its last text in clear: ${drive.holds(marker)}", uuid)
-        assertEquals("avant $marker entre", checkNotNull(a.database.sealedDao().note(noteId)).content)
-
-        // Locked, the passes still end well, and every note is here once
-        vault.lock(coffre)
-        vault.lock(second)
+        // Every note once on both, the containers' own notes untouched; a pass more moves nothing
+        val before = drive.requests.size
         a.synced()
-        assertEquals(VaultAnswerDone, vault.unlock(coffre, password.toCharArray()))
-        assertEquals(VaultAnswerDone, vault.unlock(second, password.toCharArray()))
-        assertEquals(listOf(uuid), a.database.noteDao().getNotesByUuidsFlow(listOf(uuid)).first().map { it.uuid })
+        b.synced()
+        assertTrue(drive.requests.drop(before).none { !it.startsWith("GET") }, "${drive.requests.drop(before)}")
+        b.unlock(coffreOnB.id)
+        b.unlock(secondOnB.id)
+        assertEquals(listOf("Dedans" to "dedans"), b.texts(coffreOnB.id).values.toList())
+        assertEquals(listOf("Autre" to "autre"), b.texts(secondOnB.id).values.toList())
         assertEquals(3, a.liveNotes().size)
-        assertEquals("dedans", a.repository.getNoteById(a.notes().single { it.containerId == coffre }.id).first()?.content)
+        assertEquals(3, b.liveNotes().size)
+        assertEquals(listOf(uuid), b.database.noteDao().getNotesByUuidsFlow(listOf(uuid)).first().map { it.uuid })
+        assertTrue(coffreFolder != secondFolder)
     }
-
-    private val VaultAnswerDone = com.melanoxy.noteelus.data.vault.VaultAnswer.Done
 }

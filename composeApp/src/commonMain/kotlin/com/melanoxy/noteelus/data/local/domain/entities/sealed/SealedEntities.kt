@@ -112,9 +112,12 @@ data class DriveDeleteForGoodEntity(
     val plainVersion: String? = null,
 )
 
-// What a file to delete for good is: an old plain note or folder of an encryption, a sealed item
-// of a removed encryption, a container's whole folder
+// What a file to delete for good is: an old plain note or folder of an encryption or of a move into
+// an encrypted container, a sealed item of a removed encryption, a container's whole folder, the
+// sealed file a note or folder left behind when it moved out of its encrypted container (containerUuid
+// the one it left; it goes once the new side is up on Drive)
 const val DELETE_PLAIN_NOTE = "note"
 const val DELETE_PLAIN_FOLDER = "folder"
 const val DELETE_SEALED = "sealed"
 const val DELETE_CONTAINER = "container"
+const val DELETE_CROSSED = "crossed"
