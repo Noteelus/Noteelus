@@ -83,9 +83,13 @@ class NoteePaneFormatTest {
         assertEquals(editorOrNothing(note, TextRange(6, 11), "a b c d", italic), paragraph(note, TextRange(4, 7), italic))
         // Nested: italic inside bold, then bold on the italic word inside the bold
         assertEquals("**a *b* c**", paragraph("**a b c**", TextRange(2, 3), italic))
+        // Bold on that word, already bold by the bold around it: the editor's button writes a bold
+        // inside the bold, **a ***b*** c**, which shows the same. The pane writes no mark that
+        // changes nothing it shows
         val nested = "**a *b* c**"
         val bold = TextAndSelection::toggleBold
-        assertEquals(editorOrNothing(nested, TextRange(5, 6), "a b c", bold), paragraph(nested, TextRange(2, 3), bold))
+        assertEquals("**a ***b*** c**", editorOrNothing(nested, TextRange(5, 6), "a b c", bold))
+        assertEquals(null, paragraph(nested, TextRange(2, 3), bold))
     }
 
     @Test
