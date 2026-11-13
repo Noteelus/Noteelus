@@ -102,6 +102,7 @@ class DriveSyncService(
             }
         }
     }
+
     private val filesOneAtATime = Mutex()
     @kotlin.concurrent.Volatile
     private var filesAgain = false

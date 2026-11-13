@@ -262,11 +262,14 @@ class SealedSyncTest {
         val plainIds = (a.dao.noteSyncRows().filter { it.title.contains(marker) }.map { it.fileId } +
             a.dao.folderSyncRows().filter { it.name.contains(marker) }.map { it.fileId }).toSet()
         assertEquals(4, plainIds.size)
+        val parentsOf = plainIds.associateWith { checkNotNull(drive.files[it]).parents.toList() }
         val requestsBefore = drive.requests.size
         a.encrypt(box.id)
         a.synced()
+        // Gone, not in Drive's trash: deleted for good, by itself or with the plain folder that held it
         assertTrue(plainIds.none { it in drive.files }, "an old plain file is still on Drive")
-        assertTrue(drive.deletedIds().containsAll(plainIds))
+        val deleted = drive.deletedIds()
+        assertTrue(plainIds.all { it in deleted || parentsOf.getValue(it).any { parent -> parent in deleted } })
         val patched = drive.requests.drop(requestsBefore).filter { it.startsWith("PATCH ") }.map { it.substringAfterLast('/') }
         assertTrue(plainIds.none { it in patched }, "an old plain file was changed, as a trashing would be")
         // Nothing of the encryption is left to delete
@@ -293,6 +296,44 @@ class SealedSyncTest {
         b.unlock(onB)
         assertEquals("édité sur B $marker", b.texts(onB).getValue(uuid).second)
         assertEquals(a.sealedNotes(box.id), b.sealedNotes(onB))
+    }
+
+    // B makes a note in clear in the container's folder before it learns of the encryption, and A
+    // is locked: the turn comes, the note and its folder wait in clear on Drive for A's key (never
+    // deleted unread), B keeps it live; once A is open it is sealed and the plain files go
+    @Test
+    fun aNoteMadeInClearMeanwhileWaitsWithItsFolderForTheKey() = runBlocking<Unit> {
+        val box = aBoxOnBoth()
+        a.encrypt(box.id)
+        val bFolder = b.folders().single { it.name == "Dossier $marker" }.id
+        b.note(bFolder, "Neuve sur B $marker", "faite en clair $marker")
+        b.synced()
+        a.lock(box.id)
+        a.synced()
+        assertEquals(1, drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).size)
+        assertTrue(drive.holds("faite en clair"), "deleted before its text was taken in")
+        // B learns the encryption meanwhile: its note is kept aside, live, not sent to the Corbeille
+        b.synced()
+        val onB = b.boxId()
+        val uuid = b.dao.allNotes().single { it.title == "Neuve sur B $marker" }.uuid
+        val kept = checkNotNull(b.database.sealedDao().noteByUuid(uuid))
+        assertTrue(kept.waitsForSeal)
+        assertNull(kept.deletedAt)
+        // A open: taken in, sealed, the plain files gone
+        a.unlock(box.id)
+        a.synced()
+        assertFalse(drive.holds("faite en clair"))
+        assertEquals("faite en clair $marker", a.texts(box.id).getValue(uuid).second)
+        // B open: the same text, both sides the same bytes in the end
+        b.unlock(onB)
+        repeat(2) {
+            b.synced()
+            a.synced()
+        }
+        assertEquals("faite en clair $marker", b.texts(onB).getValue(uuid).second)
+        assertEquals(emptyList(), b.conflicts())
+        assertEquals(a.sealedNotes(box.id), b.sealedNotes(onB))
+        assertEquals(emptyList(), drive.sealedDuplicates())
     }
 
     @Test
