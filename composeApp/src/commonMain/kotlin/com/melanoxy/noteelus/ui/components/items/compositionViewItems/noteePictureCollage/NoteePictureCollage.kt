@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachedFile
-import com.melanoxy.noteelus.ui.components.utils.clickable
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -51,7 +50,6 @@ internal class NoteeMosaicArrangement(val order: List<Int>, val files: List<Note
 internal fun NoteePictureCollage(
     modifier: Modifier = Modifier,
     pictures: List<NoteeAttachedFile>,
-    onPhotoClicked: (String) -> Unit,
     // The box of each picture, at its rank, the picture drawn inside: the pane puts its controls there
     tile: @Composable (file: NoteeAttachedFile, index: Int, modifier: Modifier, picture: @Composable BoxScope.() -> Unit) -> Unit =
         { _, _, tileModifier, picture -> Box(tileModifier) { picture() } },
@@ -75,7 +73,7 @@ internal fun NoteePictureCollage(
                 path = single.path,
                 look = single.look,
                 fill = false,
-                modifier = Modifier.fillMaxWidth().clickable { onPhotoClicked(single.path) },
+                modifier = Modifier.fillMaxWidth(),
                 showsControls = showsControls?.let { shows -> { shows(0) } },
             )
         } else tile(single, 0, modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(shape)) {
@@ -83,7 +81,7 @@ internal fun NoteePictureCollage(
                 path = single.path,
                 look = if (framed == 0 && framedLook != null) framedLook else single.look,
                 fill = true,
-                modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(single.path) },
+                modifier = Modifier.fillMaxSize(),
                 animates = framed != 0,
                 showsControls = showsControls?.let { shows -> { shows(0) } },
             )
@@ -104,7 +102,7 @@ internal fun NoteePictureCollage(
                         path = data.path,
                         look = if (framed == index && framedLook != null) framedLook else data.look,
                         fill = true,
-                        modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(data.path) },
+                        modifier = Modifier.fillMaxSize(),
                         onSize = { ratios.report(data.path, it) },
                         // The picture being framed holds still, as in the crop mode
                         animates = framed != index,

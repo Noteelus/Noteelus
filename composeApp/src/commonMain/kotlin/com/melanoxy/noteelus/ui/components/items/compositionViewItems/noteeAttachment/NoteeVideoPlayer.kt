@@ -127,6 +127,8 @@ internal fun noteeVideoCardMinWidth(): Dp = if (LocalPictureLoads.current != nul
 internal fun NoteeVideoPlayer(
     file: NoteeAttachedFile,
     uiState: NoteeAttachmentUiState,
+    // What a click on its picture does, beside the round mark and the controls: open it large
+    onOpenLarge: (() -> Unit)? = null,
     // Drawn over its picture: the pane's controls of the video
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -139,6 +141,8 @@ internal fun NoteeVideoPlayer(
     val colors = Notee.colors
     val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
     val pointer = remember { VideoPointer() }
+    // Shown in the large view, it plays there only: its card shows its first picture meanwhile
+    val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let { it.kind == NoteeLargeKind.Video && it.file.path == file.path } == true
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val posterWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else UNBOUNDED_POSTER_WIDTH
@@ -161,10 +165,11 @@ internal fun NoteeVideoPlayer(
                 .then(if (forExport) Modifier else Modifier.noteeVideoPointer(pointer))
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar),
+                modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar)
+                    .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } }),
                 contentAlignment = Alignment.Center
             ) {
-                val video = own?.video
+                val video = own?.video?.takeIf { !isShownLarge }
                 val picture = shown?.picture
                 when {
                     video != null -> video.Picture(Modifier.fillMaxSize())

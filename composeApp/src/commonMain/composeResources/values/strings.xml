@@ -171,6 +171,11 @@
     <string name="composition_audio_loading">Loading the sound</string>
     <string name="composition_audio_plays_outside">Plays in the system's player</string>
     <string name="composition_video_full_window">Full window, in the system's player</string>
+    <string name="composition_large_view">Large view</string>
+    <string name="composition_large_open">Open large</string>
+    <string name="composition_large_close">Close</string>
+    <string name="composition_large_previous">Previous</string>
+    <string name="composition_large_next">Next</string>
     <string name="composition_hint_inline_directive">%1$s is written inside a line: :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s unknown (newer version?)</string>
     <string name="composition_error_container_never_closed">%1$s never closed</string>

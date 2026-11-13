@@ -1,0 +1,167 @@
+package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a click on
+// one shows it over the whole window, whole, at its own proportions, and ← and → go through the
+// others of the note in their order. Its state lives in the pane, under the lock: the app lock takes
+// it out with the screens, and the pane closes it at the lock of a container and when another note
+// opens. It writes nothing into the note
+
+enum class NoteeLargeKind { Picture, Gif, Video }
+
+// One picture, gif or video of the note, where the pane shows it: its block's key and its rank in it
+class NoteeLargeEntry(
+    val itemKey: String,
+    val index: Int,
+    val file: NoteeAttachedFile,
+    val kind: NoteeLargeKind,
+    // A video's player: its playback, its play and pause, its first picture
+    val uiState: NoteeAttachmentUiState,
+)
+
+@Stable
+class NoteeLargeViewer {
+    // The note's pictures, gifs and videos in its order, read again each time the pane is built
+    var entries by mutableStateOf<List<NoteeLargeEntry>>(emptyList())
+        private set
+
+    // The one shown, by its block and rank: the same file can be twice in a note
+    private var shownAt by mutableStateOf<Pair<String, Int>?>(null)
+
+    val isOpen: Boolean get() = shownAt != null
+
+    // Its rank in entries, null while closed
+    val shown: Int?
+        get() {
+            val at = shownAt ?: return null
+            return entries.indexOfFirst { it.itemKey == at.first && it.index == at.second }.takeIf { it >= 0 }
+        }
+
+    val shownEntry: NoteeLargeEntry? get() = shown?.let { entries[it] }
+
+    fun open(itemKey: String, index: Int) {
+        shownAt = itemKey to index
+    }
+
+    fun close() {
+        shownAt = null
+    }
+
+    // The next one (1) or the one before (-1); nothing past the first or the last
+    fun go(by: Int) {
+        val at = shown ?: return
+        val next = entries.getOrNull(at + by) ?: return
+        shownAt = next.itemKey to next.index
+    }
+
+    // The note built again: the one shown stays, or the view closes when the note no longer holds it
+    fun update(media: List<NoteeLargeEntry>) {
+        entries = media
+        if (shownAt != null && shown == null) close()
+    }
+}
+
+// The pane's large view, null outside the pane (an export, a note shown elsewhere) and inside the
+// large view itself
+val LocalNoteeLargeViewer = staticCompositionLocalOf<NoteeLargeViewer?> { null }
+
+// The pictures, gifs and videos of a note's items in their order, those of its sections and frames too
+fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>): List<NoteeLargeEntry> =
+    attachments.flatMap { (key, uiState) ->
+        when (uiState.kind) {
+            NoteeAttachmentKind.Gallery -> uiState.files.mapIndexed { index, file ->
+                NoteeLargeEntry(key, index, file, if (isNoteeGifName(file.path)) NoteeLargeKind.Gif else NoteeLargeKind.Picture, uiState)
+            }
+            NoteeAttachmentKind.Video -> uiState.files.mapIndexed { index, file -> NoteeLargeEntry(key, index, file, NoteeLargeKind.Video, uiState) }
+            else -> emptyList()
+        }
+    }
+
+// A click and a double click of a picture, told apart. A click is a press of the main button or a
+// finger that lifts where it went down, before a long press, that nothing inside took (the « ··· »,
+// a gif's button, a video's mark take theirs). Where a double click means something now
+// (isDoubleClickOn), a click waits the platform's double-click time before it counts, so that the
+// second click of a double click never opens anything; elsewhere it counts at once. Read in the last
+// pass, after what is inside, and taking nothing, so that a drag, a right click or a long press goes
+// on as without it
+internal fun Modifier.noteeClicks(
+    key: Any?,
+    onClick: ((Offset) -> Unit)?,
+    onDoubleClick: ((Offset) -> Unit)? = null,
+    isDoubleClickOn: (Offset) -> Boolean = { onDoubleClick != null },
+): Modifier = if (onClick == null && onDoubleClick == null) this else pointerInput(key) {
+    coroutineScope {
+        var waiting: Job? = null
+        var lastUp = 0L
+        var lastAt = Offset.Unspecified
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                if (event.type != PointerEventType.Press) continue
+                val down = event.changes.firstOrNull { it.pressed } ?: continue
+                // Another press while a click waits: the second of a double click, or another gesture
+                waiting?.cancel()
+                waiting = null
+                if (down.type != PointerType.Touch && !event.buttons.isPrimaryPressed) {
+                    lastAt = Offset.Unspecified
+                    continue
+                }
+                val up = awaitTap(down)
+                if (up == null) {
+                    lastAt = Offset.Unspecified
+                    continue
+                }
+                val at = up.position
+                val isDouble = lastAt != Offset.Unspecified && (at - lastAt).getDistance() < viewConfiguration.touchSlop &&
+                    up.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis
+                if (isDouble && onDoubleClick != null && isDoubleClickOn(at)) {
+                    lastAt = Offset.Unspecified
+                    onDoubleClick(at)
+                    continue
+                }
+                lastUp = up.uptimeMillis
+                lastAt = at
+                val click = onClick ?: continue
+                if (onDoubleClick != null && isDoubleClickOn(at)) {
+                    val wait = viewConfiguration.doubleTapTimeoutMillis
+                    waiting = launch {
+                        delay(wait)
+                        click(at)
+                    }
+                } else click(at)
+            }
+        }
+    }
+}
+
+// The release of a press that is a click: the same pointer up, not moved past the slop, before a
+// long press, alone, and taken by nothing on the way. null for anything else
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitTap(down: PointerInputChange): PointerInputChange? {
+    var isTap = !down.isConsumed
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Final)
+        val change = event.changes.firstOrNull { it.id == down.id } ?: return null
+        if (event.changes.count { it.pressed } > 1) isTap = false
+        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) isTap = false
+        if (change.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) isTap = false
+        if (!change.pressed) return change.takeIf { isTap && !it.isConsumed }
+    }
+}

@@ -5,7 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -209,6 +212,9 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         reorderTarget = null
     }
 
+    // Framing a tile, cropping, or moving a picture: a click opens nothing then
+    val isBusy: Boolean get() = framing != null || cropping != null || isMoving
+
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
 }
@@ -348,23 +354,33 @@ internal fun NoteePictureTile(
     file: NoteeAttachedFile,
     index: Int,
     modifier: Modifier,
+    // What a click on it does: open it in the large view. A video's card takes it on its picture only
+    onOpen: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
     if (controls == null) {
-        Box(modifier) { content() }
+        Box(modifier.noteeClicks(key = onOpen != null, onClick = onOpen?.let { open -> { _ -> open() } })) { content() }
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    // In a mosaic a double click frames the picture in its tile
+    // In a mosaic a double click frames the picture in its tile; a click then waits the double
+    // click's time before it opens the large view
     val isMosaic = controls.uiState?.kind == NoteeAttachmentKind.Gallery && (controls.uiState?.files?.size ?: 0) > 1
     val focus = rememberFramingFocus(controls, index)
     val label = framingLabel()
     val framing = when {
         !isMosaic -> Modifier
         controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
-        else -> Modifier.noteeDoubleClickFrames(controls, index).noteeFramingDims(controls, index)
+        else -> Modifier.noteeFramingDims(controls, index)
     }
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing)) {
+    val clicks = Modifier.noteeClicks(
+        key = Triple(controls, index, onOpen != null && !isVideo),
+        onClick = onOpen?.takeIf { !isVideo }?.let { open -> { _ -> if (!controls.isBusy) open() } },
+        onDoubleClick = if (isMosaic) { _ -> controls.startFrame(index) } else null,
+        isDoubleClickOn = { isMosaic && !controls.isBusy },
+    )
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks)) {
         Box { content() }
     }
 }
@@ -548,6 +564,13 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
             .onGloballyPositioned { coordinates = it }
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = label }
+            // A click on the grip that does not drag is the grip's: it opens nothing under it
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    waitForUpOrCancellation()?.consume()
+                }
+            }
             .pointerInput(controls) {
                 var startX = 0f
                 var startShare = 1f

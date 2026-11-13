@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
@@ -68,12 +69,16 @@ fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Com
 // it shows at, not at the size of its file. onSize hears the decoded size, which has its file's
 // proportions. A gif plays in the pane where animates says, and nowhere else: an export, the crop
 // mode and a tile being framed show its first frame. showsControls says whether the controls of
-// this picture show now, where it has some: a gif's play and pause shows with them
+// this picture show now, where it has some: a gif's play and pause shows with them. The large view
+// asks for the file at its own size (original, up to Coil's 4096 pixels a side), for its 100 %, and
+// for no placeholder over its dark scrim
 @Composable
 fun NoteePicture(
     path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier, onSize: ((Size) -> Unit)? = null,
     animates: Boolean = true,
     showsControls: (@Composable () -> Boolean)? = null,
+    original: Boolean = false,
+    placeholderColor: Color? = null,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val shownWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 0
@@ -81,11 +86,11 @@ fun NoteePicture(
         val decoded = noteePictureDecodeSize(shownWidth, shownHeight, look.crop, look.rotation)
         val context = LocalPlatformContext.current
         val forPdf = LocalDrawsPdf.current
-        val request = remember(path, decoded, fill) {
+        val request = remember(path, decoded, fill, original) {
             ImageRequest.Builder(context)
                 .data(path)
-                .size(coil3.size.Size(decoded.first?.let(::Dimension) ?: Dimension.Undefined, decoded.second?.let(::Dimension) ?: Dimension.Undefined))
-                .scale(if (fill) Scale.FILL else Scale.FIT)
+                .size(if (original) coil3.size.Size.ORIGINAL else coil3.size.Size(decoded.first?.let(::Dimension) ?: Dimension.Undefined, decoded.second?.let(::Dimension) ?: Dimension.Undefined))
+                .scale(if (fill && !original) Scale.FILL else Scale.FIT)
                 .precision(Precision.INEXACT)
                 .apply { if (forPdf) drawableInPdf() }
                 .build()
@@ -101,7 +106,7 @@ fun NoteePicture(
         val source = success?.result?.image?.let { Size(it.width.toFloat(), it.height.toFloat()) }
         if (onSize != null && source != null) SideEffect { onSize(source) }
         val ratio = source?.let { shownRatioOf(it, look) } ?: PLACEHOLDER_RATIO
-        val placeholder = Notee.colors.insetBg
+        val placeholder = placeholderColor ?: Notee.colors.insetBg
         // Asked of a gif only, so that any other picture composes what it always did
         val gif = if (isNoteeGifName(path) && animates && LocalPictureLoads.current == null) rememberNoteeGif(path, decoded) else null
 

@@ -69,6 +69,9 @@ data class CompositionUiState(
     val onDropFilesOnPictures: (files: List<PlatformFile>, pictures: NoteeGalleryPlace, at: Int) -> Unit = { _, _, _ -> },
     // Cmd+V or Ctrl+V with files or a picture copied: true when it took them, and no field pastes
     val onPasteFiles: () -> Boolean = { false },
+    // Hears the lock of any encrypted container, before its key goes: gives what stops hearing it.
+    // The large view closes then, so that nothing of a locked container stays on the screen
+    val onContainerLock: (listener: suspend () -> Unit) -> (() -> Unit) = { { } },
 )
 
 // An empty paragraph shown right after or right before the item anchorKey, not in the note yet
