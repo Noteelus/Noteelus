@@ -91,6 +91,8 @@ class ContainerCipher internal constructor(
     // file from elsewhere replaces the one kept here only once it has opened here
     fun keyFileFacts(keyFile: String): KeyFileFacts = keyFiles.facts(keyFile)
 
+    fun wrapTheSameKey(one: String, other: String): Boolean? = keyFiles.wrapTheSameKey(one, other)
+
     private fun fileBinding(key: ContainerKey, fileUuid: String) =
         pieceAssociatedData(key.containerUuid, FILE_LABEL, canonicalUuid(fileUuid))
 

@@ -185,6 +185,10 @@ internal class DriveSyncEngine(
     // under a folder that crossed into an encrypted container, would come back)
     private val touched = mutableSetOf<String>()
 
+    // The files this pass made: not in its listing, on Drive all the same (the sealed pass deletes an
+    // old side's file only once the new side's is there)
+    private val made = mutableSetOf<String>()
+
     suspend fun syncOnce() {
         session.flush()
         val rootId = root()
@@ -200,6 +204,7 @@ internal class DriveSyncEngine(
             (dao.sealedNoteUuids() + dao.oldPlainUuids("note")).toSet() + sealed?.crossings?.crossingNotes.orEmpty(),
         )
         touched.clear()
+        made.clear()
         val tree = DriveTree(
             rootId,
             files,
@@ -215,7 +220,7 @@ internal class DriveSyncEngine(
         val deletedOnDrive = syncNotes(tree, tree.folders.mapValues { it.value.id } + createdFolders + containerFileIds)
         val goneFolders = finishFolders(tree, createdFolders.keys, deletedOnDrive)
         finishContainers(tree, createdContainers.keys, deletedOnDrive, goneFolders)
-        sealed?.pass(rootId, files.filter { it.id !in touched }, unsealing)
+        sealed?.pass(rootId, files.filter { it.id !in touched }, unsealing, made)
         dao.restoreFoldersOfLiveNotes(now())
     }
 
@@ -366,6 +371,7 @@ internal class DriveSyncEngine(
         val parent = levels.fileIdOf(containerUuid) ?: return null
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_FOLDER, DRIVE_UUID to local.uuid) + (if (deleted) mapOf(FOLDER_DELETED to "1") else emptyMap())
         val file = drive.createFolder(local.name, parent, properties)
+        made += file.id
         dao.upsertFolderSyncRow(FolderSyncEntity(local.uuid, file.id, local.name, deleted, containerUuid))
         return file.id
     }
@@ -573,6 +579,7 @@ internal class DriveSyncEngine(
         val parent = folderFileIds[state.folderUuid] ?: return // its folder is not on Drive yet
         val properties = mapOf(DRIVE_KIND to DRIVE_KIND_NOTE, DRIVE_UUID to local.uuid, NOTE_EDITED_AT to local.updatedInstant.toString())
         val file = drive.createFile(noteFileName(state.title), parent, properties, state.content)
+        made += file.id
         val created = state.copy(deleted = false)
         saveRow(local.uuid, file, created)
         if (state.deleted) push(local.uuid, state, file, created, local.updatedInstant)

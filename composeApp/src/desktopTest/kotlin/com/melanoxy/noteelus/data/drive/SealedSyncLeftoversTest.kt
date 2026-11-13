@@ -26,6 +26,56 @@ class SealedSyncLeftoversTest {
         b.close()
     }
 
+    // Two devices encrypt the same container, each with its own key, before either syncs the other's
+    // encryption (a network cut between the sync K3 asks for and the encryption is enough). Before,
+    // B sent its own key file over A's (or kept A's, pending, to take it at an unlock that would hide
+    // every note sealed under its own key), its notes became conflicts that never open, and nobody
+    // was told. Now the key file Drive got first wins: Drive is whole under it, a third device opens
+    // it; B sends nothing over it, takes nothing of it, and keeps its own container whole, under its
+    // own key, out of Drive, until the owner chooses what becomes of it (the design file)
+    @Test
+    fun twoDevicesEncryptingOneContainerLeaveDriveWholeUnderTheFirstKeyAndTheSecondKeepsItsOwn() = runBlocking<Unit> {
+        val box = a.container("Coffre")
+        a.noteIn(box, "Une $marker", "texte une $marker")
+        a.note(a.folder("Dossier $marker", box), "Deux $marker", "texte deux $marker")
+        a.synced()
+        b.synced()
+        val onB = b.containerNamed("Coffre")
+        val uuid = a.note("Une $marker").uuid
+        a.encrypt(box)
+        b.encrypt(onB.id)
+        b.type(b.noteIdOf(uuid), "édité sur B $marker")
+        a.synced()
+        val firstKey = drive.ofKind(DRIVE_KIND_CONTAINER_KEY).single()
+        val aKeyFile = checkNotNull(a.database.sealedDao().key(a.containerNamed("Coffre").uuid)).keyFile
+        repeat(2) { b.synced() }
+        a.synced()
+
+        // Drive: whole under A's key, nothing of B's over it, nothing in clear
+        assertEquals(listOf(firstKey.id), drive.ofKind(DRIVE_KIND_CONTAINER_KEY).map { it.id })
+        assertEquals(aKeyFile, drive.files.getValue(firstKey.id).content)
+        val folder = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single()
+        assertEquals(emptyList(), drive.plainUnder(folder.id).map { it.name })
+        assertEquals(emptyList(), drive.holding(marker))
+        assertEquals(emptyList(), drive.sealedDuplicates())
+        assertEquals(mapOf(uuid to ("Une $marker" to "texte une $marker")), a.texts(box).filterKeys { it == uuid })
+        assertEquals(emptyList(), a.conflicts())
+        // B: its own key, its own edit, opened with its own password; Drive's key file never taken
+        assertEquals(null, b.database.sealedDao().key(onB.uuid)?.driveKeyFile)
+        b.unlock(onB.id)
+        assertEquals("édité sur B $marker", b.texts(onB.id).getValue(uuid).second)
+        b.synced()
+        assertEquals(listOf(firstKey.id), drive.ofKind(DRIVE_KIND_CONTAINER_KEY).map { it.id })
+        assertEquals(emptyList(), drive.holding(marker))
+        // A third device takes A's container, whole
+        SyncDevice(drive).use { c ->
+            c.synced()
+            val onC = c.containerNamed("Coffre")
+            c.unlock(onC.id)
+            assertEquals(a.texts(box), c.texts(onC.id))
+        }
+    }
+
     // A file added on B to a sealed note, the note sent and the file's upload cut; A removes the
     // encryption before B's next sync. B, locked, used to forget the container's sealed files with
     // its rows: that file, on no other device and not on Drive, was gone. It waits for the unlock now
