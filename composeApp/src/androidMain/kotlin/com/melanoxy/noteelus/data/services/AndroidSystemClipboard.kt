@@ -19,6 +19,8 @@ class AndroidSystemClipboard(context: Context) : SystemClipboard {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.clearPrimaryClip() else manager.setPrimaryClip(ClipData.newPlainText("", ""))
     }
 
+    override val isReadOnlyInFront: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+
     // Marked sensitive: Android 13 and later then show « Copié » without the text in their preview
     override fun copy(text: String) {
         val clip = ClipData.newPlainText("", text)

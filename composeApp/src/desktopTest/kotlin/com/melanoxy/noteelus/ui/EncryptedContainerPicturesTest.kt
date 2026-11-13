@@ -37,6 +37,13 @@ import com.melanoxy.noteelus.ui.components.items.noteeDialogBox.NoteeDialogBox
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialog
 import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogHost
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptStep
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPicker
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkPickerState
+import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.NoteLink
+import noteelus.composeapp.generated.resources.note_link_picker_confirm
+import noteelus.composeapp.generated.resources.note_link_picker_title
 import com.melanoxy.noteelus.ui.components.items.vault.EncryptProgressBox
 import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
 import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
@@ -376,6 +383,46 @@ class EncryptedContainerPicturesTest {
         }
     }
 
+    // « Lier une note »: the notes of the open containers, then a locked container's row
+    @Test
+    fun lierUneNoteWithALockedContainer() = runBlocking<Unit> {
+        val app = appIn(ThemeMode.Light)
+        val containers = try {
+            app.threeContainers()
+        } finally {
+            app.close()
+        }
+        val choices = listOf(
+            NoteLinkChoice(1, "a", "Feuille de route", "Travail / Projets"),
+            NoteLinkChoice(2, "b", "Réunion de lundi", "Travail"),
+            NoteLinkChoice(3, "c", "Ordonnance", "Personnel / Santé"),
+        )
+        for ((theme, mode) in themes) for ((suffix, size) in listOf("" to (800 to 600), "-phone" to (380 to 780))) {
+            val state = NoteLinkPickerState(choices, lockedContainers = listOf(containers.coffre))
+            val scene = TestScene((size.first * scale).toInt(), (size.second * scale).toInt(), scale) {
+                Themed(mode, size.first, size.second) {
+                    NoteeDialogBox(
+                        topCenterImageVector = ToolbarIconPack.NoteLink,
+                        dialogTitleResourceId = Res.string.note_link_picker_title,
+                        dialogTextResourceId = null,
+                        dialogTextArgument = null,
+                        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                        onDismissRequest = {},
+                        confirmTextResourceId = Res.string.note_link_picker_confirm,
+                        onConfirmation = {},
+                        additionalButtonTextResourceId = null,
+                        onAdditionalButtonClicked = {},
+                        additionalContent = { NoteLinkPicker(state) },
+                    )
+                }
+            }
+            scene.use {
+                scene.settle()
+                write(scene, "link-picker$suffix-$theme")
+            }
+        }
+    }
+
     // ---- RÉGLAGES AND THE CORBEILLE ----
 
     @Test
@@ -408,7 +455,7 @@ class EncryptedContainerPicturesTest {
 
     @Test
     fun aLinkToALockedNote() = runBlocking<Unit> {
-        for ((theme, mode) in themes) {
+        for ((theme, mode) in themes) for ((suffix, width) in listOf("" to 560, "-phone" to 380)) {
             val app = appIn(mode)
             try {
                 val repository = app.noteRepository
@@ -424,14 +471,14 @@ class EncryptedContainerPicturesTest {
                     "# Voyage\n\nLes codes du coffre :\n\n::note[Codes du coffre]{codes=$uuid}\n", Uuid.random().toString(),
                 )
                 repository.noteEditorSession.openNote(from)
-                val scene = TestScene((560 * scale).toInt(), (360 * scale).toInt(), scale) {
-                    Themed(mode, 560, 360) { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+                val scene = TestScene((width * scale).toInt(), (360 * scale).toInt(), scale) {
+                    Themed(mode, width, 360) { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
                 }
                 scene.use {
                     app.settle()
                     app.settle()
                     scene.settle()
-                    write(scene, "link-locked-$theme")
+                    write(scene, "link-locked$suffix-$theme")
                 }
             } finally {
                 app.close()
