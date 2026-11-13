@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.services.AndroidRecoveryKeyPrinter
+import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.services.AndroidBackupFolder
 import com.melanoxy.noteelus.data.services.BackupFolder
 import com.melanoxy.noteelus.data.local.database.provideDatabaseBuilder
@@ -50,6 +52,8 @@ actual fun platformModule(
         SealedFileOpener(IntentFileOpener()) { koinScope.getOrNull<ContainerVault>() }
     }
     single<SystemClipboard> { AndroidSystemClipboard(androidContext()) }
+    // The recovery key printed through Android's print screen
+    single<RecoveryKeyPrinter> { AndroidRecoveryKeyPrinter(androidContext()) }
     // Ctrl+V of a hardware keyboard pastes a picture the clipboard holds, as on the desktop
     single<ClipboardAttachments> { AndroidClipboardAttachments(androidContext()) }
     single<SoundPlayer> { MediaSoundPlayer() }

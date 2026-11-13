@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.di
 
+import com.melanoxy.noteelus.data.services.AwtRecoveryKeyPrinter
+import com.melanoxy.noteelus.ui.components.items.vault.RecoveryKeyPrinter
 import com.melanoxy.noteelus.data.install.DesktopPhoneInstaller
 import com.melanoxy.noteelus.data.install.PhoneInstaller
 import com.melanoxy.noteelus.data.services.DesktopBackupFolder
@@ -65,6 +67,8 @@ actual fun platformModule() = module {
         SealedFileOpener(DesktopFileOpener()) { koinScope.getOrNull<ContainerVault>() }
     }
     single<SystemClipboard> { AwtSystemClipboard() }
+    // The recovery key printed through the system's print dialog
+    single<RecoveryKeyPrinter> { AwtRecoveryKeyPrinter() }
     single<PhoneInstaller> { DesktopPhoneInstaller() }
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> {

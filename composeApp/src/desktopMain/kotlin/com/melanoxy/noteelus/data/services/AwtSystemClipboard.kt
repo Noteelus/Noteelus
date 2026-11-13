@@ -15,4 +15,8 @@ class AwtSystemClipboard : SystemClipboard {
     override fun clear() {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(""), null)
     }
+
+    override fun copy(text: String) {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+    }
 }
