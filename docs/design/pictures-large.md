@@ -18,7 +18,7 @@
 | a finger's long press | the picture's menu (or a move if the finger moves) | unchanged |
 | a press on the grip, the pill, the « ··· », a gif's button | theirs | theirs: a click on them opens nothing |
 
-**Telling a click from a double click.** One reader on each picture, after what is inside it has taken its clicks (the « ··· », a gif's button, the grip, a video's mark), decides. A click is a press of the main button, or a finger, that lifts where it went down before a long press. Where a double click means something (a tile of a mosaic in a note that can change), the click waits the platform's double-click time, as Compose gives it: **300 ms** on the Mac and on Windows, Android's setting there (300 ms by default); a second press in that time cancels it, and the second release frames the tile. Everywhere else a click opens at once. Opening at once and letting the second click take over was ruled out: the large view covers the tile, so the second click could never reach the framing.
+**Telling a click from a double click.** One reader on each picture, after what is inside it has taken its clicks (the « ··· », a gif's button, the grip, a video's mark), decides. A click is a press of the main button, or a finger, that lifts where it went down before a long press. Where a double click means something (a tile of a mosaic in a note that can change), the click waits the double-click time Compose gives (`doubleTapTimeoutMillis`, the same the framing reads): **300 ms** on the Mac and on Windows (Compose's desktop default, read in its code, with 500 ms for a long press), and on Android the system's double-tap time (`ViewConfiguration.getDoubleTapTimeout()`, 300 ms in Android's sources); a second press in that time cancels it, and the second release frames the tile. Everywhere else a click opens at once. Opening at once and letting the second click take over was ruled out: the large view covers the tile, so the second click could never reach the framing.
 
 **A video.** A click anywhere on its poster opens it large; the round mark in its middle and the bar's ▶ play it in place, as before. In the large view a click on the video plays or pauses it; the large view pauses the video it leaves (for the next one, or closed). It does not start a video by itself.
 
@@ -85,7 +85,7 @@ Where a picture is cut today: a picture alone with no `{…}` is a 16:9 tile fil
 5. on the row over the grip, for a picture as tall as the window and narrower than the pill;
 6. else inside, kept in the window.
 
-Never over a tile's « ··· », a gif's button or a video's mark, never over the grip, never past the pane's sides nor the window's top and bottom. It settles the backlog's finding of 13 November: a small gif on a phone has its pill under it, no longer over it.
+Never over a tile's « ··· », a gif's button or a video's mark, never over the grip, never past the pane's sides nor the window's top and bottom. It settles the backlog's finding of 13 November: a small gif on a phone has its pill under it, no longer over it. **A change to see on a phone**: a gallery too low for the pill (two pictures side by side on a phone are about 90 dp high) now has its pill under it, where it covered the pictures before; the test of 12 November (a double tap just beside the pill frames the tile) now runs on a gallery of three, tall enough to hold its pill.
 
 | | light | dark |
 |---|---|---|

@@ -13,6 +13,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -94,6 +96,11 @@ fun noteeLargeEntriesOf(attachments: List<Pair<String, NoteeAttachmentUiState>>)
             else -> emptyList()
         }
     }
+
+// What opens a picture large for a screen reader or a switch, as a click does: the picture lost its
+// own click when the large view came, and gets this one instead
+internal fun Modifier.noteeOpensLargeForAccessibility(onOpen: (() -> Unit)?): Modifier =
+    if (onOpen == null) this else semantics { onClick { onOpen(); true } }
 
 // A click and a double click of a picture, told apart. A click is a press of the main button or a
 // finger that lifts where it went down, before a long press, that nothing inside took (the « ··· »,

@@ -15,6 +15,12 @@ import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.unit.IntSize
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeGifProbe
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeGifProbe
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.writeColourGif
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -263,6 +269,70 @@ class PictureLargeViewTest {
         app.waitUntil("a click on the video in the large view plays it") { app.videoPlayer.loaded.any { it.isPlaying } }
         screen.pressKey(Key.DirectionRight)
         app.waitUntil("the video it leaves is paused") { app.videoPlayer.loaded.none { it.isPlaying } }
+    }
+
+    // The pane built again while the large view shows a video playing (a key typed in the editor
+    // beside it, a sync): the view stays on it and the video plays on
+    @Test
+    fun theNoteBuiltAgainKeepsTheViewOpenAndItsVideoPlaying() = runBlocking {
+        val note = "![film](v.mp4)\n\nTexte"
+        val screen = scene()
+        openNote(note)
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        screen.clickAt(400f, 250f)
+        app.waitUntil("it plays in the large view") { app.videoPlayer.loaded.any { it.isPlaying } }
+        app.type("$note encore")
+        app.waitForEditorText("$note encore")
+        app.settle()
+        screen.pastTheDoubleClick()
+        assertTrue(screen.isLarge(), "the view closed when the note was built again")
+        assertTrue(app.videoPlayer.loaded.any { it.isPlaying }, "the video stopped when the note was built again")
+        screen.pressKey(Key.Escape)
+        screen.waitClosed()
+        app.waitUntil("closed, the video it showed is paused") { app.videoPlayer.loaded.none { it.isPlaying } }
+    }
+
+    // ---- A GIF ----
+
+    // It plays in the large view, its frames following each other there, while the pane's gif under
+    // it is closed as off the screen; back in the pane it plays again
+    @Test
+    fun aGifPlaysInTheLargeViewAndThePanesOneHoldsStillUnderIt() = runBlocking {
+        val gif = File(folder, "anim.gif")
+        writeColourGif(gif)
+        app.fileStorageManager.files["${folder.path}/anim.gif"] = gif.readBytes()
+        val opened = java.util.concurrent.atomic.AtomicInteger()
+        val closed = java.util.concurrent.atomic.AtomicInteger()
+        val shown = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        noteeGifProbe = object : NoteeGifProbe {
+            override fun opened(path: String) { opened.incrementAndGet() }
+            override fun closed(path: String) { closed.incrementAndGet() }
+            override fun shown(path: String, frame: Int) { shown += frame }
+        }
+        try {
+            val focused = object : WindowInfo {
+                override val isWindowFocused get() = true
+                override val containerSize get() = IntSize(800, 600)
+            }
+            val screen = TestScene {
+                CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides focused) {
+                    NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+                }
+            }.also { scene = it }
+            openNote("![g](anim.gif)")
+            app.waitUntil("the pane's gif plays") { screen.clockMillis += 50; screen.renderFrame(); opened.get() == 1 }
+            screen.clickAt(onThePicture.x, onThePicture.y)
+            screen.waitLarge()
+            app.waitUntil("the pane's gif is closed and the large view's opened") { screen.clockMillis += 50; screen.renderFrame(); closed.get() == 1 && opened.get() == 2 }
+            shown.clear()
+            app.waitUntil("its frames follow each other in the large view: $shown") { screen.clockMillis += 50; screen.renderFrame(); shown.toSet().size >= 2 }
+            screen.pressKey(Key.Escape)
+            screen.waitClosed()
+            app.waitUntil("back in the pane it plays again, the large view's closed") { screen.clockMillis += 50; screen.renderFrame(); opened.get() == 3 && closed.get() == 2 }
+        } finally {
+            noteeGifProbe = null
+        }
     }
 
     // ---- READ-ONLY ----

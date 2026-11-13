@@ -376,7 +376,7 @@ internal fun NoteePictureTile(
 ) {
     val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
     if (controls == null) {
-        Box(modifier.noteeClicks(key = onOpen != null, onClick = onOpen?.let { open -> { _ -> open() } })) { content() }
+        Box(modifier.noteeClicks(key = onOpen != null, onClick = onOpen?.let { open -> { _ -> open() } }).noteeOpensLargeForAccessibility(onOpen)) { content() }
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
@@ -396,7 +396,7 @@ internal fun NoteePictureTile(
         onDoubleClick = if (isMosaic) { _ -> controls.startFrame(index) } else null,
         isDoubleClickOn = { isMosaic && !controls.isBusy },
     )
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks)) {
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo })) {
         Box { content() }
     }
 }
