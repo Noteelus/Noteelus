@@ -253,23 +253,21 @@ class EncryptionTest {
         assertEquals("Une", app.row(noteId)?.title)
     }
 
-    // VACUUM really runs: the pages a note deleted for good had freed, which the sealed rows do not
-    // need, are gone from the file after the encryption
+    // VACUUM really runs: it writes the whole file again, and is the one statement of an encryption
+    // that moves the file's schema version (SQLite adds one to it at each VACUUM). The file's free
+    // pages cannot tell: this SQLite gives them back at each commit
     @Test
-    fun theEncryptionLeavesNoFreePageInTheDatabasesFile() = runBlocking<Unit> {
+    fun theEncryptionWritesTheDatabasesFileAgainWithVacuum() = runBlocking<Unit> {
         val containerId = app.container()
-        val big = app.note(NotePlace.Container(containerId), "Grosse", "x".repeat(1_000_000))
         app.note(NotePlace.Container(containerId), "Petite", "texte")
-        app.repository.deleteNote(big)
-        app.repository.emptyTrash()
-        assertTrue(freePages() > 0, "the test would see a free page")
+        val before = schemaVersion()
 
         app.encrypt(containerId)
-        assertEquals(0, freePages())
+        assertEquals(before + 1, schemaVersion(), "VACUUM did not run")
     }
 
-    private suspend fun freePages(): Long = app.database.useReaderConnection { connection ->
-        connection.usePrepared("PRAGMA freelist_count") { statement -> if (statement.step()) statement.getLong(0) else -1 }
+    private suspend fun schemaVersion(): Long = app.database.useReaderConnection { connection ->
+        connection.usePrepared("PRAGMA schema_version") { statement -> if (statement.step()) statement.getLong(0) else -1 }
     }
 
     // A draft has no row yet: the empty folder of an encrypted container, where the first save
@@ -353,6 +351,37 @@ class EncryptionTest {
         assertFalse(File(app.folder, stored).exists(), "the file stayed in clear")
         assertTrue(app.files.exists(checkNotNull(app.files.sealedFile(uuid, stored))))
         assertIs<Encryption.Encrypted>(answer.await())
+    }
+
+    // The same while the encryption still waits for the session's order: cancelled there, it wiped
+    // the key the session was about to seal the rows with. Asked for, it is done whole
+    @Test
+    fun anEncryptionWhoseCallerIsCancelledWhileItWaitsForTheSessionIsStillDoneWhole() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte")
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = app.scope.launch {
+            app.session.afterSavingTheOpenNote {
+                holding.complete(Unit)
+                release.await()
+            }
+        }
+        holding.await()
+        val answer = CompletableDeferred<Encryption>()
+        val caller = app.scope.launch { answer.complete(app.vault.encrypt(containerId, PASSWORD.toCharArray())) }
+        kotlinx.coroutines.delay(500)
+        caller.cancel()
+        release.complete(Unit)
+        holder.join()
+        caller.join()
+
+        assertTrue(checkNotNull(app.database.sealedDao().container(containerId)).isEncrypted, "the encryption was abandoned")
+        assertIs<Encryption.Encrypted>(kotlinx.coroutines.withTimeoutOrNull(5_000) { answer.await() })
+        assertEquals("texte", app.repository.getNoteById(noteId).first()?.content)
+        app.vault.lock(containerId)
+        app.unlock(containerId)
+        assertEquals("Titre", app.repository.getNoteById(noteId).first()?.title)
     }
 
     // A removal refused, here by a file that does not open, takes back the plain copies it made:

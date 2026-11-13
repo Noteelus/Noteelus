@@ -173,6 +173,9 @@ class ContainerLockTest {
         val stored = checkNotNull(app.vault.sealNewFile(noteId, "son.mp3", ByteArray(10)))
         val opened = java.io.File(checkNotNull(app.vault.openedCopyOf(checkNotNull(app.vault.shownPathOf(uuid, stored)))))
         assertTrue(opened.exists())
+        // The note open with a key typed, as when the timer fires: the session then has a save to wait for
+        app.session.openNote(noteId)
+        app.session.edit(app.session.editorStateFlow.value.bufferId, EditKind.EditorKeys) { it.copy(text = it.text + " tapé") }
         val reached = kotlinx.coroutines.CompletableDeferred<Unit>()
         val goOn = kotlinx.coroutines.CompletableDeferred<Unit>()
         val heard = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -191,9 +194,11 @@ class ContainerLockTest {
         waitUntil { !app.vault.isOpen(uuid) }
         assertEquals(listOf("after"), heard.toList(), "what closes after the key was not told")
         assertFalse(opened.exists(), "the opened copy outlived the key")
-        // And the container is not left half locked: it opens again, its note with it
+        assertNull(app.session.editorStateFlow.value.noteId)
+        // And the container is not left half locked: it opens again, its note with it and the key typed
         app.unlock(containerId)
-        assertEquals("le texte du coffre", app.repository.getNoteById(noteId).first()?.content)
+        assertEquals("le texte du coffre tapé", app.repository.getNoteById(noteId).first()?.content)
+        assertEquals("le texte du coffre tapé", app.editorText(), "the note the lock left is not opened again")
     }
 
     // What the vault keeps in memory, read behind its back: the key's bytes are zeroed, not only

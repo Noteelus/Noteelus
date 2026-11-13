@@ -56,11 +56,17 @@ class EncryptedContainerSyncTest {
         a.session.flush()
         a.repository.createNote(NotePlace.Folder(folder), "Nouvelle $marker", "texte $marker", kotlin.uuid.Uuid.random().toString())
         a.edit(plainNote, "claire et changée")
+        val driveFiles = drive.files.size
         a.synced()
 
         // Nothing typed after the encryption reached Drive; the plain container went on syncing
         assertTrue(!driveHolds(marker))
         assertTrue(driveHolds("claire et changée"))
+        // Nor anything else of it: no emptied row sent as an empty note, no conflict between a
+        // sealed row and Drive's old text, which would keep that text in clear, no sync row
+        assertEquals(driveFiles, drive.files.size, "a file of the encrypted container was sent")
+        assertEquals(emptyList(), a.conflicts())
+        assertEquals(listOf("Claire"), a.database.driveDao().noteSyncRows().map { it.title })
 
         // Another device, plain, edits the old copy and adds a note in it: nothing comes back in
         b.synced()
@@ -69,6 +75,8 @@ class EncryptedContainerSyncTest {
         b.synced()
         a.synced()
         a.synced()
+        assertEquals(emptyList(), a.conflicts())
+        assertEquals(listOf("Claire"), a.database.driveDao().noteSyncRows().map { it.title })
         assertEquals("avant $marker", a.repository.getNoteById(sealedNote).first()?.content)
         assertEquals(setOf("Secrète", "Nouvelle $marker"), a.repository.getNotesAssociatedWithAFolderFlow(folder).first().map { it.title }.toSet())
         assertEquals(1, a.containers().count { it.name == "Coffre" })

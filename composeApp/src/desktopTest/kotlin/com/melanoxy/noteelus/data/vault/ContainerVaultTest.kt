@@ -5,6 +5,7 @@ import androidx.room3.useWriterConnection
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
 import com.melanoxy.noteelus.data.cipher.RecoveryKeyReading
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.favouritesOnly
@@ -53,7 +54,19 @@ class ContainerVaultTest {
     fun theDatabaseRefusesEveryRowOfAnEncryptedContainerWrittenInClear() = runBlocking<Unit> {
         val (containerId, folderId, noteId) = encryptedContainerWithANote()
         val plainFolder = app.folder("Clair", null)
+        val plainNote = app.note(NotePlace.Folder(plainFolder), "Claire", "en clair")
         val refused = listOf(
+            // One write for each thing the rule names, so that none can be dropped from it unseen
+            "UPDATE note SET content = 'en clair' WHERE id = $noteId",
+            "UPDATE note SET creationInstant = 5 WHERE id = $noteId",
+            "UPDATE note SET sealedBody = NULL WHERE id = $noteId",
+            "UPDATE note SET sealedHead = NULL, sealedBody = NULL WHERE id = $noteId",
+            "UPDATE note SET folderId = $folderId WHERE id = $plainNote",
+            "INSERT INTO note (folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, waitsForSeal, sealedHead, sealedBody) VALUES ($plainFolder, '', '', 0, 0, 'u3', 0, 0, 0, x'01', x'01')",
+            "UPDATE folder SET creationInstant = 5 WHERE id = $folderId",
+            "UPDATE folder SET updatedInstant = 5 WHERE id = $folderId",
+            "UPDATE folder SET sealedHead = NULL WHERE id = $folderId",
+            "UPDATE folder SET containerId = $containerId WHERE id = $plainFolder",
             "INSERT INTO note (folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, waitsForSeal) VALUES ($folderId, 'en clair', '', 0, 0, 'u1', 0, 0, 0)",
             "INSERT INTO note (containerId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, waitsForSeal) VALUES ($containerId, '', 'en clair', 0, 0, 'u2', 0, 0, 0)",
             "UPDATE note SET title = 'en clair' WHERE id = $noteId",
@@ -328,6 +341,54 @@ class ContainerVaultTest {
             branch.folders.single { it.folder.id == otherFolder }.notes.map { it.title }.toSet(),
         )
         assertEquals("texte clair", app.row(plainNote)?.content)
+    }
+
+    // A folder of an open container opens on its first note, and Supprimer on the next one: each
+    // with its whole text, never the list's copy with its head alone, whose empty text the first
+    // key typed would seal over the real one
+    @Test
+    fun aFolderOfAnOpenContainerOpensOnItsNotesWithTheirWholeTexts() = runBlocking<Unit> {
+        val (_, folderId, noteId) = encryptedContainerWithANote()
+        val text = checkNotNull(app.repository.getNoteById(noteId).first()).content
+        assertTrue(text.isNotEmpty())
+        val second = app.note(NotePlace.Folder(folderId), "Seconde", "le texte de la seconde")
+        val listed = app.repository.getNotesAssociatedWithAFolderFlow(folderId).first()
+        assertEquals(listOf("", ""), listed.map { it.content })
+        assertTrue(listed.none { it.holdsItsText }, "a list's copy could become the editor's text")
+
+        app.session.selectFolder(folderId)
+        assertEquals(noteId, app.session.editorStateFlow.value.noteId)
+        assertEquals(text, app.editorText())
+        app.session.edit(app.session.editorStateFlow.value.bufferId, EditKind.EditorKeys) { it.copy(text = it.text + " x") }
+        app.session.flush()
+        assertEquals("$text x", app.repository.getNoteById(noteId).first()?.content)
+
+        app.repository.deleteNote(noteId)
+        assertEquals(second, app.session.editorStateFlow.value.noteId)
+        assertEquals("le texte de la seconde", app.editorText())
+    }
+
+    // A key typed while the lock was saving the note is in the state the lock swaps out: it is
+    // sealed too, and before the key goes. The lock asks whose place the open note is in between its
+    // first save and the swap, which is where this test types
+    @Test
+    fun aKeyTypedWhileTheLockSavesIsSealedBeforeTheKeyGoes() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Titre", "texte")
+        app.encrypt(containerId)
+        app.session.openNote(noteId)
+        var sealedAtTheWipe: String? = null
+
+        app.session.leaveContainer(
+            isInIt = {
+                app.session.edit(app.session.editorStateFlow.value.bufferId, EditKind.EditorKeys) { it.copy(text = it.text + " tardive") }
+                true
+            },
+            isItsNote = { it == noteId },
+            wipe = { sealedAtTheWipe = app.repository.getNoteById(noteId).first()?.content },
+        )
+        assertEquals("texte tardive", sealedAtTheWipe)
+        assertNull(app.session.editorStateFlow.value.noteId)
     }
 
     // A locked container's row shows in the explorer, with its menu: « Nouveau dossier » and
