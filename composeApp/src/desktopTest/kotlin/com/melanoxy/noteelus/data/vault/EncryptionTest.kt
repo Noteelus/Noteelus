@@ -412,11 +412,15 @@ class EncryptionTest {
         app.encrypt(containerId)
         app.vault.filesDone(checkNotNull(app.database.sealedDao().container(containerId)).uuid)
         val left = File(app.folder, "$stored.part").apply { writeText("ent $marker") }
+        // And the api answers of a note, which an encryption killed right after its transaction left
+        val noteId = checkNotNull(app.database.sealedDao().notesOfContainer(containerId).single()).id
+        val answers = File(app.folder, apiAnswersFileName(noteId)).apply { writeText("{\"x\":{\"at\":1,\"json\":\"$marker\"}}") }
         val download = File(app.folder, "${com.melanoxy.noteelus.data.services.storageFileName("b.txt")}.part").apply { writeText("un autre fichier") }
         app.vault.lock(containerId)
 
         app.vault.cleanUpFiles()
         assertFalse(left.exists())
+        assertFalse(answers.exists(), "the api answers of a sealed note stayed in clear")
         assertEquals(emptyList(), app.filesHolding(marker))
         assertTrue(download.exists())
     }

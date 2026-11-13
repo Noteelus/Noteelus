@@ -1022,10 +1022,14 @@ class ContainerVault(
     // a reader that kept the checkpoint busy) left the old pages, in clear, in the database's file
     // until some later checkpoint. They go here, before anything else is written
     suspend fun cleanUpFiles() {
-        val encrypted = dao.encryptedContainers().map { it.uuid }.toSet()
+        val containers = dao.encryptedContainers()
+        val encrypted = containers.map { it.uuid }.toSet()
         if (encrypted.isNotEmpty()) runCatching { cleanTheDatabase(vacuum = false) }
         val files = files ?: return
         runCatching { files.emptyOpenFolders() }
+        // The api answers of its notes, which the same cut encryption had not deleted yet: nothing
+        // reads or writes them once the note is sealed, so nothing else would
+        containers.forEach { container -> runCatching { deletePlainLeftovers(container) } }
         encrypted.forEach { uuid -> runCatching { files.deletePlainPartsOf(uuid) } }
         files.sealedContainers().filter { it !in encrypted }.forEach { runCatching { files.deleteFolder(files.sealedFolder(it)) } }
     }
