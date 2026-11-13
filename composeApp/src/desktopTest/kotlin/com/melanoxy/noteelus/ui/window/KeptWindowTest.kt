@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.ui.screens.editor.TestScene
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
@@ -184,6 +186,71 @@ class KeptWindowTest {
             delay(300)
             assertEquals(WindowBounds(0, 25, 1512, 957), window.bounds())
             assertEquals(mapOf(LayoutMode.Rendered to here, LayoutMode.Advanced to advanced), noteeManager.windowBoundsStateFlow.value)
+        }
+    }
+
+    // The user dragging the window down to the smallest size keeps it: the minimum is a size like
+    // another one for what is kept
+    @Test
+    fun aWindowTheUserMadeAsSmallAsAllowedIsKept() = runBlocking {
+        val here = WindowBounds(100, 80, 800, 600)
+        val (noteeManager, window) = opened(here)
+        TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
+            waitUntil("the window is followed") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == here }
+            val smallest = WindowBounds(100, 80, MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+            window.put(smallest)
+            waitUntil("the smallest window is kept") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == smallest }
+        }
+    }
+
+    // ---- THE MINIMUM SIZE ----
+
+    // A window that records each size it is given
+    private class RecordingFrame : Frame() {
+        // Null while the Frame's own constructor sets its first size
+        private var recorded: MutableList<Pair<Int, Int>>? = null
+        val sizes: MutableList<Pair<Int, Int>> get() = recorded ?: mutableListOf<Pair<Int, Int>>().also { recorded = it }
+
+        @Suppress("DEPRECATION")
+        override fun reshape(x: Int, y: Int, width: Int, height: Int) {
+            recorded?.add(width to height)
+            super.reshape(x, y, width, height)
+        }
+    }
+
+    // The window is made small and takes its state's size later; setting the minimum on it at once
+    // made it 440 by 480 first, and on the Mac the late notice of that step could undo the
+    // state's size. It goes to the state's size in one step, and never to the minimum
+    @Test
+    fun theMinimumIsSetOnAWindowThatAlreadyHasTheSizeItWillKeep() {
+        if (GraphicsEnvironment.isHeadless()) return
+        val frame = RecordingFrame()
+        try {
+            frame.setSize(80, 32)
+            frame.sizes.clear()
+            setMinimumSizeKeepingTheSize(frame, WindowState(size = DpSize(720.dp, 660.dp)))
+            assertEquals(listOf(720 to 660), frame.sizes)
+            assertEquals(720 to 660, frame.width to frame.height)
+            assertEquals(java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT), frame.minimumSize)
+        } finally {
+            frame.dispose()
+        }
+    }
+
+    // Kept smaller than the smallest window, or not a size yet: the minimum still holds
+    @Test
+    fun aStateSmallerThanTheMinimumOrWithNoSizeGivesTheMinimum() {
+        if (GraphicsEnvironment.isHeadless()) return
+        for (state in listOf(WindowState(size = DpSize(300.dp, 200.dp)), WindowState(size = DpSize.Unspecified))) {
+            val frame = RecordingFrame()
+            try {
+                frame.setSize(80, 32)
+                setMinimumSizeKeepingTheSize(frame, state)
+                assertEquals(MIN_WINDOW_WIDTH to MIN_WINDOW_HEIGHT, frame.width to frame.height, "${state.size}")
+                assertEquals(java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT), frame.minimumSize)
+            } finally {
+                frame.dispose()
+            }
         }
     }
 }

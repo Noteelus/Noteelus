@@ -23,6 +23,25 @@ import kotlin.math.roundToInt
 const val MIN_WINDOW_WIDTH = 440
 const val MIN_WINDOW_HEIGHT = 480
 
+// Sets the window's smallest size without the window ever being that small. A window is made
+// small (80 by 32 on the Mac) and takes the state's size only when Compose applies it, after the
+// content is composed: setMinimumSize enlarges a window that is smaller than the minimum at once,
+// so the window went 80x32, 440x480, then 720x660, and on the Mac the late native notice of the
+// 440x480 step could land after the 720x660 one. The window then stayed at the minimum, the state
+// followed it, and the minimum was written over the kept size (13 November, 3 launches of 120 on
+// a loaded Mac). So the window first takes the size the state holds, then the minimum is set
+fun setMinimumSizeKeepingTheSize(window: java.awt.Window, state: WindowState) {
+    val size = state.size
+    val isSmallerThanTheMinimum = window.width < MIN_WINDOW_WIDTH || window.height < MIN_WINDOW_HEIGHT
+    if (state.placement == WindowPlacement.Floating && size.isSpecified && isSmallerThanTheMinimum) {
+        window.setSize(
+            maxOf(size.width.value.roundToInt(), MIN_WINDOW_WIDTH),
+            maxOf(size.height.value.roundToInt(), MIN_WINDOW_HEIGHT),
+        )
+    }
+    window.minimumSize = java.awt.Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+}
+
 // Where a kept window goes back to: its place when there is a screen there now, else where the
 // system puts a new window. Never larger than the screen it opens on
 data class WindowPlace(val position: WindowPosition, val size: DpSize)
