@@ -83,9 +83,10 @@ class NoteFiles(
     // ---- THE SAME BYTES ----
 
     // A plain file of the same size and extension, named by a note of a plain container (the
-    // Corbeille's too), by the note being written or by a file of this batch, whose bytes are
-    // these. Never a file no plain note names: it may be a plain copy an encrypted container waits
-    // for (the border), or one the launch is about to delete
+    // Corbeille's too), by the note being written or by a file of this batch, or stored for a plain
+    // note in this run (its line may not be in any text yet) and waited for by no encrypted
+    // container, whose bytes are these. Never another plain file: it may be a plain copy an
+    // encrypted container waits for (the border), or one the launch is about to delete
     private suspend fun plainTwinOf(name: String, bytes: ByteArray, openText: String?, ofThisBatch: Set<String>): String? {
         val size = bytes.size.toLong()
         val extension = storedExtensionOf(name).lowercase()
@@ -93,7 +94,8 @@ class NoteFiles(
             if (storedSize != size || !isAStoredName(stored)) continue
             if (stored.substringAfter('.', "").lowercase() != extension) continue
             val named = stored in ofThisBatch || openText?.contains(stored, ignoreCase = true) == true ||
-                dao.aNoteOfAPlainContainerNames(stored)
+                dao.aNoteOfAPlainContainerNames(stored) ||
+                (lock.withLock { stored in keptThisRun } && vault?.aContainerWaitsFor(stored) != true)
             if (!named || !sameBytes(pathOf(stored), bytes)) continue
             // Taken under the lock, once more there: the clean-up cannot take it any more
             if (lock.withLock { storage.fileExists(pathOf(stored)).also { if (it) keptThisRun += stored } }) return stored
