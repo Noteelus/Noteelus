@@ -2,6 +2,8 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.text.AnnotatedString
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.vault.PaneFile
+import com.melanoxy.noteelus.data.vault.SealedNoteFiles
 import com.melanoxy.noteelus.notee.NoteeEmbed
 import com.melanoxy.noteelus.notee.NoteePictureLook
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
@@ -17,8 +19,10 @@ import kotlinx.coroutines.CancellationException
 // the lines around them stay text, and the pictures that follow each other form one gallery. null
 // when no line of the paragraph is made of embeds, so that the paragraph is read as usual. styled
 // gives a line of text its styles and values
+// sealedIn finds the files of a note of an encrypted container
 internal suspend fun attachmentItemsOf(
     key: String, raw: String, storage: FileStorageManager, styled: (String) -> AnnotatedString = ::noteeStyledText,
+    sealedIn: SealedNoteFiles? = null,
 ): List<CompositionItem>? {
     val items = mutableListOf<CompositionItem>()
     val gallery = mutableListOf<NoteeAttachedFile>()
@@ -57,7 +61,7 @@ internal suspend fun attachmentItemsOf(
                     endGallery()
                     items += CompositionItem.Text(nextKey(), styled("[${embed.alt.ifEmpty { embed.dest }.escapedForALabel()}](${embed.dest})"))
                 } else {
-                    val file = attachedFile(embed, storage)?.copy(place = place)
+                    val file = attachedFile(embed, storage, sealedIn)?.copy(place = place)
                     val kind = kindOf(embed.dest, isOnTheDevice = file != null)
                     if (kind == NoteeAttachmentKind.Gallery) gallery += requireNotNull(file) else {
                         endGallery()
@@ -76,9 +80,14 @@ internal suspend fun attachmentItemsOf(
 }
 
 // The file of an embed when it is on this device, null when it is not
-private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager): NoteeAttachedFile? {
+private suspend fun attachedFile(embed: NoteeEmbed, storage: FileStorageManager, sealedIn: SealedNoteFiles?): NoteeAttachedFile? {
     // A storage name is a plain file name: anything that could lead out of the folder is not looked up
     if ('/' in embed.dest || '\\' in embed.dest || embed.dest == "." || embed.dest == "..") return null
+    when (val sealed = sealedIn?.fileOf(embed.dest)) {
+        is PaneFile.At -> return attachedFile(embed, sealed.path)
+        PaneFile.Missing -> return null
+        PaneFile.NotSealedYet, null -> Unit
+    }
     val path = "${storage.getStoragePath()}/${embed.dest}"
     val exists = try {
         storage.fileExists(path)

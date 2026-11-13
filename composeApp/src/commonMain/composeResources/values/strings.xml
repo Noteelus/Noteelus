@@ -112,6 +112,7 @@
     <string name="snackbar_paste_nothing_copied">Copy or cut a note or a folder first</string>
     <string name="snackbar_paste_already_there">It is already there: nothing moved</string>
     <string name="snackbar_paste_source_gone">What was copied is no longer there</string>
+    <string name="snackbar_paste_encrypted">Notes cannot go in or out of an encrypted container yet</string>
     <string name="snackbar_toolbar_newer_version">This note uses a newer version of Noteelus: the toolbar leaves it as it is</string>
     <string name="snackbar_note_downloaded">Note saved</string>
     <string name="snackbar_folder_downloaded">Folder saved</string>

@@ -9,4 +9,8 @@ class IosDeviceSettings : DeviceSettings {
     override fun boolean(key: String): Boolean? = if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
 
     override fun setBoolean(key: String, value: Boolean) = defaults.setBool(value, forKey = key)
+
+    override fun int(key: String): Int? = if (defaults.objectForKey(key) != null) defaults.integerForKey(key).toInt() else null
+
+    override fun setInt(key: String, value: Int) = defaults.setInteger(value.toLong(), forKey = key)
 }

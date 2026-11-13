@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.cipher.platformCipherSuite
 import com.melanoxy.noteelus.data.local.dao.SyncedNoteRow
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
 import com.melanoxy.noteelus.data.local.database.inMemoryNoteeDatabase
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -33,11 +36,15 @@ class SyncDevice(
     pieceBytes: Int = UPLOAD_PIECE_BYTES,
     lookAgainFirst: Duration = 15.seconds,
     every: Duration = 5.minutes,
+    // A vault of encrypted containers, with a cipher of a small count
+    encrypts: Boolean = false,
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val vault: ContainerVault? =
+        if (encrypts) ContainerVault(ContainerCipher(checkNotNull(platformCipherSuite()), 1_000), database, scope) else null
     val repository = NoteRepositoryImp(
         database.folderDao(), database.noteDao(), database.explorerOrderDao(), database.trashDao(), database.containerDao(), scope,
-        autosaveDebounceMillis = 60_000,
+        autosaveDebounceMillis = 60_000, vault = vault,
     )
     val session get() = repository.noteEditorSession
     val dao = database.driveDao()

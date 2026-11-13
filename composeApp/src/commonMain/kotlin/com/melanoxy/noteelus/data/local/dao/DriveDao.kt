@@ -61,6 +61,26 @@ interface DriveDao {
     @Query("SELECT * FROM container")
     suspend fun allContainers(): List<ContainerEntity>
 
+    // ---- ENCRYPTED CONTAINERS, WHICH THE PLAIN PASS LEAVES OUT ----
+
+    @Query("SELECT uuid FROM container WHERE isEncrypted = 1")
+    suspend fun encryptedContainerUuids(): List<String>
+
+    @Query("SELECT uuid FROM folder WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1)")
+    suspend fun sealedFolderUuids(): List<String>
+
+    @Query(
+        "SELECT uuid FROM note WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1) " +
+            "OR folderId IN (SELECT id FROM folder WHERE containerId IN (SELECT id FROM container WHERE isEncrypted = 1))"
+    )
+    suspend fun sealedNoteUuids(): List<String>
+
+    // What an encryption here remembered of Drive's plain files of before it (note, folder,
+    // container): they are lot K5's to delete for good, and stay out of the plain pass even once
+    // their rows here are gone for good, so that Drive's old copy never comes back down in clear
+    @Query("SELECT uuid FROM sealedSync WHERE isOldPlainFile = 1 AND kind = :kind")
+    suspend fun oldPlainUuids(kind: String): List<String>
+
     // Something a sync would send changed: a note, a folder or a container written, added or
     // removed. Favourites and the order stay on this device and change nothing here
     @Query(
@@ -102,7 +122,7 @@ interface DriveDao {
     @Query(
         "UPDATE note SET title = :title, content = :content, folderId = :folderId, containerId = :containerId, " +
             "deletedAt = :deletedAt, updatedInstant = :updatedAt WHERE id = :id AND title = :readTitle AND content = :readContent " +
-            "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt"
+            "AND folderId IS :readFolderId AND containerId IS :readContainerId AND deletedAt IS :readDeletedAt AND sealedHead IS NULL"
     )
     suspend fun updateNoteIfUnchanged(
         id: Long,
@@ -120,12 +140,12 @@ interface DriveDao {
     ): Int
 
     // A note of the Corbeille only, as sync read it
-    @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle")
+    @Query("DELETE FROM note WHERE id = :id AND deletedAt IS NOT NULL AND content = :readContent AND title = :readTitle AND sealedHead IS NULL")
     suspend fun deleteTrashedNoteIfUnchanged(id: Long, readTitle: String, readContent: String): Int
 
     @Query(
         "UPDATE folder SET name = :name, deletedAt = :deletedAt, containerId = :containerId, updatedInstant = :updatedAt " +
-            "WHERE id = :id AND name = :readName AND deletedAt IS :readDeletedAt AND containerId IS :readContainerId"
+            "WHERE id = :id AND name = :readName AND deletedAt IS :readDeletedAt AND containerId IS :readContainerId AND sealedHead IS NULL"
     )
     suspend fun updateFolderIfUnchanged(
         id: Long,
@@ -165,7 +185,7 @@ interface DriveDao {
     suspend fun deleteContainerIfEmpty(id: Long): Int
 
     @Query(
-        "UPDATE folder SET deletedAt = NULL, updatedInstant = :updatedAt WHERE deletedAt IS NOT NULL " +
+        "UPDATE folder SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :updatedAt ELSE 0 END WHERE deletedAt IS NOT NULL " +
             "AND EXISTS (SELECT 1 FROM note WHERE note.folderId = folder.id AND note.deletedAt IS NULL)"
     )
     suspend fun restoreFoldersOfLiveNotesOnly(updatedAt: Long)

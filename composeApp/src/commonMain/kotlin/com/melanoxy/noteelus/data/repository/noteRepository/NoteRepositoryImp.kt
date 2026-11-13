@@ -42,6 +42,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.VaultState
 import kotlin.time.Clock
 
 internal const val AUTOSAVE_DEBOUNCE_MILLIS = 500L
@@ -57,7 +61,13 @@ class NoteRepositoryImp(
     private val appearanceState: AppearanceState = AppearanceState(), // the theme the editor colours with
     // Where a note's own files are kept, as its api answers, which go when it goes for good
     private val fileStorageManager: FileStorageManager? = null,
+    // The encrypted containers' keys and seals (docs/design/encrypted-containers.md). None: every
+    // container is plain, as in the tests that do not need one
+    private val vault: ContainerVault? = null,
 ) : NoteRepository {
+
+    // Every view of the rows is read again when a container opens or locks
+    private val vaultState: Flow<VaultState> = vault?.state ?: flowOf(VaultState())
 
 
     // ---- CONTAINER ----
@@ -83,32 +93,57 @@ class NoteRepositoryImp(
     override fun getContainerById(containerId: Long): Flow<ContainerEntity?> = containerDao.getContainerById(containerId)
 
     override fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>> =
-        noteDao.getNotesDirectlyInContainerFlow(containerId)
+        combine(noteDao.getNotesDirectlyInContainerFlow(containerId), vaultState) { notes, _ -> headsOf(notes) }
+
+    // A sealed note with its head opened, its text not; those of a locked container left out
+    private suspend fun headsOf(notes: List<NoteEntity>): List<NoteEntity> = vault?.headsOf(notes) ?: notes
+
+    // The same, the texts opened too
+    private suspend fun fullOf(notes: List<NoteEntity>): List<NoteEntity> = vault?.fullOf(notes) ?: notes
 
     override fun getContainerNoteCountFlow(containerId: Long): Flow<Int> = containerDao.liveNoteCountFlow(containerId)
 
 
     // ---- TREE ----
 
-    // Four queries for the whole tree, each sent again by Room when its table changes
+    // Four queries for the whole tree, each sent again by Room when its table changes. An open
+    // encrypted container shows its rows with their heads opened, a locked one nothing under it:
+    // the search and the favourites filter, which read this tree, find nothing in it but its name
     override fun getNotesTreeFlow(): Flow<NotesTree> = combine(
         containerDao.getAllContainersFlow(),
         folderDao.getAllFoldersFlow(),
         containerDao.liveNotesFlow(),
         explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
-    ) { containers, folders, notes, sortMode -> notesTreeOf(containers, folders, notes, sortMode) }
+        vaultState,
+    ) { containers, folders, notes, sortMode, _ ->
+        val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
+        notesTreeOf(containers, openFolders, openNotes, sortMode)
+    }
 
 
     // ---- FOLDER ----
 
     // ---- CRUD ----
 
+    // Sealed from its first write in an encrypted container, in the session's order, where the
+    // lock's wipe runs too: a seal can never meet a key being zeroed. -1, with nothing written, for
+    // a locked container
     override suspend fun createFolder(folder: FolderEntity): Long {
+        val vault = vault
+        val containerId = folder.containerId
+        if (vault != null && containerId != null && vault.containerOf(NotePlace.Container(containerId)) != null) {
+            return noteEditorSession.afterSavingTheOpenNote { checkNotNull(vault.insertFolder(folder)) }
+        }
         return folderDao.insertLast(folder)
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {
-        folderDao.rename(folderId, name, Clock.System.now().toEpochMilliseconds())
+        val vault = vault
+        if (vault != null && vault.containerOfFolder(folderId) != null) {
+            noteEditorSession.afterSavingTheOpenNote { vault.renameFolder(folderId, name) }
+        } else {
+            folderDao.rename(folderId, name, Clock.System.now().toEpochMilliseconds())
+        }
     }
 
     override suspend fun deleteFolder(folderId: Long) {
@@ -116,59 +151,103 @@ class NoteRepositoryImp(
     }
 
     override fun getAllFoldersFlow(): Flow<List<FolderEntity>> {
-        return folderDao.getAllFoldersFlow()
+        return combine(folderDao.getAllFoldersFlow(), vaultState) { folders, _ -> vault?.foldersOf(folders) ?: folders }
     }
 
     override fun getFolderById(folderId: Long): Flow<FolderEntity?> {
-        return folderDao.getFolderById(folderId)
+        return combine(folderDao.getFolderById(folderId), vaultState) { folder, _ -> folder?.let { vault?.foldersOf(listOf(it))?.firstOrNull() ?: it.takeIf { vault == null } } }
     }
 
 
     // ---- ORDER ----
 
     override suspend fun moveContainer(containerId: Long, direction: MoveDirection): Boolean {
+        freezeTheOrderOfEncryptedContainers()
         return explorerOrderDao.moveContainer(containerId, direction)
     }
 
     override suspend fun moveFolder(folderId: Long, direction: MoveDirection): Boolean {
+        freezeTheOrderOfEncryptedContainers()
         return explorerOrderDao.moveFolder(folderId, direction)
     }
 
     override suspend fun moveNote(noteId: Long, direction: MoveDirection): Boolean {
+        freezeTheOrderOfEncryptedContainers()
         return explorerOrderDao.moveNote(noteId, direction)
     }
+
+    // Under Nom or Date a move freezes the order shown into the positions (decision 5A), but the
+    // DAO sorts the sealed rows by their empty names and dates. So while an encrypted container is
+    // there, the order shown, its heads opened, is frozen here first and the sort turns to manual;
+    // the move then runs in it. A locked container's rows keep their positions
+    private suspend fun freezeTheOrderOfEncryptedContainers() {
+        if (vault == null) return
+        val sortMode = explorerOrderDao.sortMode() ?: SortMode.Manual
+        if (sortMode == SortMode.Manual) return
+        val tree = getNotesTreeFlow().first()
+        if (tree.containers.none { it.container.isEncrypted }) return
+        tree.containers.forEachIndexed { position, branch ->
+            explorerOrderDao.writeContainerPosition(branch.container.id, position)
+            branch.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
+            branch.folders.forEachIndexed { folderPosition, folder ->
+                explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
+                folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
+            }
+        }
+        tree.folders.forEachIndexed { folderPosition, folder ->
+            explorerOrderDao.writeFolderPosition(folder.folder.id, folderPosition)
+            folder.notes.forEachIndexed { notePosition, note -> explorerOrderDao.writeNotePosition(note.id, notePosition) }
+        }
+        explorerOrderDao.writeSortMode(SortMode.Manual)
+    }
+
+    // Whether a note or a folder may go from one place to another: both plain, or both in one open
+    // encrypted container. Across the border nothing moves yet (lot K4)
+    private suspend fun sameSideOf(from: String?, to: String?): Boolean = from == to && (from == null || vault?.isOpen(from) == true)
 
 
     // ---- COLLER ----
 
     override suspend fun pasteNote(noteId: Long, target: NotePlace, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
+        if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
-            if (isCut) {
-                explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
+            val from = vault?.containerOfNote(noteId)?.uuid
+            val to = vault?.containerOf(target)?.uuid
+            when {
+                !sameSideOf(from, to) -> PasteOutcome.Encrypted
+                isCut -> explorerOrderDao.moveNoteTo(noteId, target, Clock.System.now(), beside).also {
                     if (it == PasteOutcome.Pasted) noteEditorSession.noteMoved(noteId, target)
                 }
-            } else {
-                explorerOrderDao.copyNote(noteId, target, copySuffix, Clock.System.now())
+                from != null -> checkNotNull(vault).copyNote(noteId, target, copySuffix, Clock.System.now())
+                else -> explorerOrderDao.copyNote(noteId, target, copySuffix, Clock.System.now())
             }
         }
     }
 
     // A folder moved keeps the open note open: the note still names the same folder
     override suspend fun pasteFolder(folderId: Long, isCut: Boolean, copySuffix: String, containerId: Long?, beside: ExplorerNeighbour?): PasteOutcome {
+        if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
-            if (isCut) {
-                explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside)
-            } else {
-                explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now())
+            val from = vault?.containerOfFolder(folderId)?.uuid
+            val to = containerId?.let { vault?.containerOf(NotePlace.Container(it))?.uuid }
+            when {
+                !sameSideOf(from, to) -> PasteOutcome.Encrypted
+                isCut -> explorerOrderDao.moveFolderTo(folderId, containerId, Clock.System.now(), beside)
+                from != null -> checkNotNull(vault).copyFolder(folderId, checkNotNull(containerId), copySuffix, Clock.System.now())
+                else -> explorerOrderDao.copyFolder(folderId, containerId, copySuffix, Clock.System.now())
             }
         }
     }
 
+    // An encrypted container is not copied: a copy would need a key, a password and a recovery key
+    // of its own (§5)
     override suspend fun pasteContainer(containerId: Long, isCut: Boolean, copySuffix: String, beside: ExplorerNeighbour?): PasteOutcome {
+        if (beside != null) freezeTheOrderOfEncryptedContainers()
         return noteEditorSession.afterSavingTheOpenNote {
             when {
                 isCut && beside != null -> explorerOrderDao.moveContainerBeside(containerId, beside)
                 isCut -> if (explorerOrderDao.liveContainer(containerId) == null) PasteOutcome.SourceGone else PasteOutcome.AlreadyThere
+                vault?.containerOf(NotePlace.Container(containerId)) != null -> PasteOutcome.Encrypted
                 else -> explorerOrderDao.copyContainer(containerId, copySuffix, Clock.System.now())
             }
         }
@@ -176,7 +255,9 @@ class NoteRepositoryImp(
 
     override suspend fun duplicateNote(noteId: Long, copySuffix: String): Long? {
         return noteEditorSession.afterSavingTheOpenNote {
-            explorerOrderDao.duplicateNote(noteId, copySuffix, Clock.System.now())
+            // null for a note of a container locked meanwhile, as for one that is gone
+            if (vault?.containerOfNote(noteId) != null) try { vault.duplicateNote(noteId, copySuffix, Clock.System.now()) } catch (e: ContainerLockedException) { null }
+            else explorerOrderDao.duplicateNote(noteId, copySuffix, Clock.System.now())
         }
     }
 
@@ -196,7 +277,15 @@ class NoteRepositoryImp(
             val colors = appearanceState.colorsStateFlow.value
             highlightNotee(noteContent, colors, codeThemeOf(colors))
         },
-    )
+        sealed = vault ?: PlainNotesOnly,
+    ).also { vault?.session = it }
+
+    // The opened copies of a sealed note's files go when another note opens
+    init {
+        if (vault != null) applicationScope.launch {
+            noteEditorSession.editorStateFlow.map { it.noteId }.distinctUntilChanged().drop(1).collect { vault.emptyOpenFoldersBut(it) }
+        }
+    }
 
     // A new theme colours the open note again
     init {
@@ -247,15 +336,26 @@ class NoteRepositoryImp(
         return noteEditorSession.importNotes(place, notes)
     }
 
-    // Straight to the table: it opens nothing, so the open note and its save are not concerned
+    // Straight to the table: it opens nothing, so the open note and its save are not concerned.
+    // Sealed in an encrypted container
     override suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean): Long {
-        return noteDao.insertLast(
-            NoteEntity(folderId = place.folderId, containerId = place.containerId, title = title, content = content, uuid = uuid, isFavorite = isFavorite)
-        )
+        val note = NoteEntity(folderId = place.folderId, containerId = place.containerId, title = title, content = content, uuid = uuid, isFavorite = isFavorite)
+        return when (val insertion = vault?.insert(note) ?: Insertion.Plain) {
+            Insertion.Plain -> noteDao.insertLast(note)
+            is Insertion.Sealed -> insertion.id
+            Insertion.Locked -> throw ContainerLockedException()
+        }
     }
 
+    // A sealed note's head is sealed again in the session's order, so that a save of it writes no
+    // older head over the new title
     override suspend fun renameNote(noteId: Long, title: String) {
-        noteDao.rename(noteId, title, Clock.System.now().toEpochMilliseconds())
+        val vault = vault
+        if (vault != null && vault.containerOfNote(noteId) != null) {
+            noteEditorSession.afterSavingTheOpenNote { vault.renameNote(noteId, title) }
+        } else {
+            noteDao.rename(noteId, title, Clock.System.now().toEpochMilliseconds())
+        }
     }
 
     override suspend fun deleteNote(noteId: Long) {
@@ -263,14 +363,34 @@ class NoteRepositoryImp(
     }
 
     override fun getNotesAssociatedWithAFolderFlow(folderId: Long): Flow<List<NoteEntity>> {
-        return noteDao.getNotesAssociatedWithAFolderFlow(folderId)
+        return combine(noteDao.getNotesAssociatedWithAFolderFlow(folderId), vaultState) { notes, _ -> headsOf(notes) }
     }
 
+    // Opened whole: null for a note of a locked container, or one that does not open
     override fun getNoteById(noteId: Long): Flow<NoteEntity?> {
-        return noteDao.getNoteById(noteId)
+        return combine(noteDao.getNoteById(noteId), vaultState) { note, _ -> note?.let { fullOf(listOf(it)).firstOrNull() } }
     }
 
-    override fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>> = noteDao.getNotesByUuidsFlow(uuids)
+    // A ::note link reads nothing of a note of a locked container: it is not among them
+    override fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>> =
+        combine(noteDao.getNotesByUuidsFlow(uuids), vaultState) { notes, _ -> fullOf(notes) }
+
+    // Of these uuids, those of notes of locked containers: for the chip « ↗ <label> · verrouillée »
+    override fun getLockedUuidsFlow(uuids: List<String>): Flow<Set<String>> =
+        combine(noteDao.getNotesByUuidsFlow(uuids), vaultState) { notes, _ ->
+            val shown = fullOf(notes).map { it.uuid }.toSet()
+            val vault = vault ?: return@combine emptySet()
+            notes.filter { it.uuid !in shown && it.sealedHead != null && vault.containerOfNote(it.id)?.uuid?.let(vault::isOpen) == false }
+                .map { it.uuid }.toSet()
+        }
+
+    // The texts of these notes, for a download of a folder or a container: a sealed note's opened
+    override suspend fun withTheirTexts(notes: List<NoteEntity>): List<NoteEntity> {
+        val vault = vault ?: return notes
+        if (notes.all { it.sealedHead == null && it.sealedBody == null }) return notes
+        val rows = notes.mapNotNull { noteDao.getNoteById(it.id).first() }
+        return vault.fullOf(rows)
+    }
 
 
     // ---- FAVORITE ----
@@ -279,8 +399,9 @@ class NoteRepositoryImp(
         noteDao.setFavorite(noteId, isFavorite)
     }
 
+    // Those of a locked container are not among them: a favourite would tell something of it
     override fun getFavoriteNotesFlow(): Flow<List<NoteEntity>> {
-        return noteDao.getFavoriteNotesFlow()
+        return combine(noteDao.getFavoriteNotesFlow(), vaultState) { notes, _ -> headsOf(notes) }
     }
 
 
@@ -288,8 +409,29 @@ class NoteRepositoryImp(
 
     // Not through the session: the open note is never in the Corbeille, and nothing here opens one.
     // A note that is restored shows in the explorer at once, its lists read the tables live
+    // A sealed note of an open container shows its title and its folder's name opened. Those of a
+    // locked one are left out: the Corbeille shows one line per locked container instead
     override fun getTrashFlow(): Flow<List<TrashedNote>> {
-        return trashDao.getTrashedNotesFlow()
+        val vault = vault ?: return trashDao.getTrashedNotesFlow()
+        return combine(trashDao.getTrashedNotesFlow(), vaultState) { trashed, _ ->
+            if (trashed.none { it.title.isEmpty() }) return@combine trashed
+            val rows = trashed.mapNotNull { trashDao.trashedNote(it.noteId) }
+            val opened = vault.headsOf(rows).associateBy { it.id }
+            val sealedIds = rows.filter { it.sealedHead != null }.map { it.id }.toSet()
+            trashed.mapNotNull { line ->
+                if (line.noteId !in sealedIds) return@mapNotNull line
+                val note = opened[line.noteId] ?: return@mapNotNull null
+                val folderName = note.folderId?.let { folderId -> vault.foldersOf(listOfNotNull(trashDao.folderRow(folderId))).firstOrNull()?.name }
+                line.copy(title = note.title, folderName = folderName ?: line.folderName)
+            }
+        }
+    }
+
+    // One line per encrypted container that is locked, deleted or not, whatever it holds: a line
+    // that only showed with trashed notes would tell they are there (§4)
+    override fun getLockedContainersFlow(): Flow<List<ContainerEntity>> {
+        val vault = vault ?: return flowOf(emptyList())
+        return combine(vault.encryptedContainersFlow(), vaultState) { containers, state -> containers.filter { it.uuid !in state.open } }
     }
 
     override suspend fun restoreNote(noteId: Long): Boolean {
@@ -302,9 +444,11 @@ class NoteRepositoryImp(
         deleteOwnFiles(gone)
     }
 
+    // « Vider la corbeille » leaves the notes of locked containers, whose line says only that
     override suspend fun emptyTrash() {
-        val gone = trashDao.trashedNoteIds()
-        trashDao.empty()
+        val kept = vault?.let { v -> v.encryptedContainers().filter { !v.isOpen(it.uuid) }.map { it.id } }.orEmpty()
+        val gone = trashDao.trashedNoteIdsLeaving(kept)
+        trashDao.emptyLeaving(kept)
         deleteOwnFiles(gone)
     }
 
@@ -332,9 +476,12 @@ class NoteRepositoryImp(
 
     // ---- EXPORT ----
 
-    // The notes are read once the open one is saved, so its last keys are in the zip
+    // The notes are read once the open one is saved, so its last keys are in the zip. An encrypted
+    // container is left out, open or not: its text must never reach the backup folder in clear, and
+    // lot K4 puts it in sealed
     override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
         noteEditorSession.flush()
-        return zipEntriesOfTree(getNotesTreeFlow().first(), untitled)
+        val tree = getNotesTreeFlow().first()
+        return zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
     }
 }

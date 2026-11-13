@@ -35,8 +35,9 @@ interface NoteDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :id AND deletedAt IS NULL")
     fun getNoteById(id : Long) : Flow<NoteEntity?>
 
-    // The row stays so that sync can pass the deletion on to the other devices
-    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = :deletedInstant WHERE id = :noteId AND deletedAt IS NULL")
+    // The row stays so that sync can pass the deletion on to the other devices. A sealed row's
+    // dates are in its head and stay 0 here
+    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = :deletedInstant, updatedInstant = CASE WHEN sealedHead IS NULL THEN :deletedInstant ELSE 0 END WHERE id = :noteId AND deletedAt IS NULL")
     suspend fun softDelete(noteId: Long, deletedInstant: Long)
 
     // In their manual order. The id parts rows that share a position, as rows written by hand can
@@ -47,8 +48,9 @@ interface NoteDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE folderId IS NULL AND containerId = :containerId AND deletedAt IS NULL ORDER BY position, id")
     fun getNotesDirectlyInContainerFlow(containerId: Long): Flow<List<NoteEntity>>
 
-    // A late autosave must not touch a deleted note, sync would read it as an edit
-    @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
+    // A late autosave must not touch a deleted note, sync would read it as an edit. Never a sealed
+    // note: its text goes through the vault
+    @Query("UPDATE $NOTE_TABLE_NAME SET content = :content, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun updateContentNote(noteId: Long, content: String, updatedInstant: Long)
 
     // The flag alone. Favourites stay on this device, so updatedInstant, which sync reads as an
@@ -75,7 +77,7 @@ interface NoteDao {
     fun getNotesByUuidsFlow(uuids: List<String>): Flow<List<NoteEntity>>
 
     // The title alone: a row read earlier and written back whole would undo a save or a delete made since
-    @Query("UPDATE $NOTE_TABLE_NAME SET title = :title, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL")
+    @Query("UPDATE $NOTE_TABLE_NAME SET title = :title, updatedInstant = :updatedInstant WHERE id = :noteId AND deletedAt IS NULL AND sealedHead IS NULL")
     suspend fun rename(noteId: Long, title: String, updatedInstant: Long)
 
 

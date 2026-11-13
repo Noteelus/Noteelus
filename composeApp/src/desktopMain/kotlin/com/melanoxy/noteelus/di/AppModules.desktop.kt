@@ -16,6 +16,11 @@ import com.melanoxy.noteelus.data.services.noteeApiClient
 import com.melanoxy.noteelus.data.services.NoteeKeyStore
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.DesktopFileOpener
+import com.melanoxy.noteelus.data.services.AwtSystemClipboard
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.vault.SealedVideoPlayer
+import com.melanoxy.noteelus.data.vault.SystemClipboard
 import com.melanoxy.noteelus.data.services.FileOpener
 import com.melanoxy.noteelus.data.services.JavaSoundPlayer
 import com.melanoxy.noteelus.data.services.SoundPlayer
@@ -54,10 +59,18 @@ actual fun platformModule() = module {
     single<NoteeApiFetcher> { KtorApiFetcher(noteeApiClient(Java)) }
     single<NoteeKeyStore> { appKeyStore() }
     single<BackupFolder> { DesktopBackupFolder() }
-    single<FileOpener> { DesktopFileOpener() }
+    // A sealed file is opened into the open/ folder first, for its app or its player
+    single<FileOpener> {
+        val koinScope = this
+        SealedFileOpener(DesktopFileOpener()) { koinScope.getOrNull<ContainerVault>() }
+    }
+    single<SystemClipboard> { AwtSystemClipboard() }
     single<PhoneInstaller> { DesktopPhoneInstaller() }
     single<SoundPlayer> { JavaSoundPlayer() }
-    single<VideoPlayer> { JavaFxVideoPlayer() }
+    single<VideoPlayer> {
+        val koinScope = this
+        SealedVideoPlayer(JavaFxVideoPlayer()) { koinScope.getOrNull<ContainerVault>() }
+    }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
     // In the database's folder, out of the attachments' one, which the self-test and a test that
     // moves the data folder move too

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.data.services
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.mp.KoinPlatform
@@ -24,11 +25,16 @@ class SaveOnExit(
         val noteeManager = koin?.getOrNull<NoteeManager>()
         if (preferences != null && noteeManager != null) saveLayoutNow(preferences, noteeManager)
     },
+    // The files of encrypted containers opened for a player or another app: none outlives the run
+    private val emptyOpenedCopies: () -> Unit = {
+        KoinPlatform.getKoinOrNull()?.getOrNull<ContainerVault>()?.emptyOpenFolders()
+    },
 ) {
 
     private val saved = lazy {
         noteEditorSession()?.let { saveOpenNote(it) }
         saveLayout()
+        runCatching { emptyOpenedCopies() }
     }
 
     val shutdownHook = Thread { save() }

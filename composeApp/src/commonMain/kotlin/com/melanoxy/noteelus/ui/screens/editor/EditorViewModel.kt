@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.noteLinkChoicesOf
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
+import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.repository.noteRepository.EditKind
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
@@ -668,6 +669,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
             platformFiles?.let { files ->
 
                 val bufferId = editorStateFlow.value.bufferId
+                val noteId = editorStateFlow.value.noteId
+                val place = editorStateFlow.value.place
 
                 viewModelScope.launch {
 
@@ -677,7 +680,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     files.forEach {
 
                         try {
-                            attachments.add(storeAttachment(it.name, it.extension, it.readBytes()))
+                            attachments.add(storeAttachment(noteId, place, it.name, it.extension, it.readBytes()))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
@@ -716,8 +719,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
     }
 
     // Copies a file into the app's attachments and registers it, as Média does: what the note's
-    // line is written with
-    private suspend fun storeAttachment(name: String, extension: String, bytes: ByteArray): StoredAttachment {
+    // line is written with. For a note of an encrypted container it is sealed at once, never plain
+    // first, and its name, extension and legend are not registered in clear
+    // A draft has no row yet: its place tells whether its first save will seal it
+    private suspend fun storeAttachment(noteId: Long?, place: NotePlace?, name: String, extension: String, bytes: ByteArray): StoredAttachment {
+        val vault = getKoin().getOrNull<ContainerVault>()
+        val sealedName = vault?.sealNewFile(noteId, name, bytes, draftPlace = place)
+        if (sealedName != null) return StoredAttachment(storedName = sealedName, originalName = name)
+
         // 1. Save file in private app space
         val filePath = fileStorageManager.saveFile(fileName = name, data = bytes)
 
@@ -780,6 +789,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // one step, which Annuler takes back at once
     private fun joinTogether(files: List<FileToJoin>, place: FileDropPlace?, pane: NoteePaneFocus?) {
         val bufferId = editorStateFlow.value.bufferId
+        val noteId = editorStateFlow.value.noteId
+        val draftPlace = editorStateFlow.value.place
         viewModelScope.launch {
             val read = files.map { file ->
                 try {
@@ -796,7 +807,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
             // The lock may have come while the files were read: nothing is kept behind it
             if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
-            val attachments = read.filterNotNull().map { (file, bytes) -> storeAttachment(file.name, file.extension, bytes) }
+            // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
+            // its file is then refused, as a drop that failed, and nothing is written
+            val attachments = try {
+                read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, draftPlace, file.name, file.extension, bytes) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+                return@launch
+            }
             if (isLocked()) return@launch
             val at = place?.takeIf { it.bufferId == bufferId }
             val intoPictures = at?.intoPictures

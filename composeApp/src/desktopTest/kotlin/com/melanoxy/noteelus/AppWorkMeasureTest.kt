@@ -57,7 +57,8 @@ private const val WAIT = 15_000L
 class AppWorkMeasureTest {
 
     private val folder = Files.createTempDirectory("measure").toFile()
-    private val app = EditorTestApp().apply { fileStorageManager.folder = folder.path }
+    // With the vault of encrypted containers, as the app has it: what is counted is plain notes
+    private val app = EditorTestApp(withVault = true).apply { fileStorageManager.folder = folder.path }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val password = "pain-et-lait"
 

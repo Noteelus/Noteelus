@@ -260,12 +260,21 @@ class EditorTestApp(
     userPreferences: (UserPreferencesRepository) -> UserPreferencesRepository = { it },
     // Drive as the screens see it: off, unless a test gives its own
     private val driveSync: DriveSync = OffDriveSync,
+    // The vault of encrypted containers as the app has it, with a cipher of a small count
+    withVault: Boolean = false,
 ) : AutoCloseable {
 
     val database = inMemoryNoteeDatabase()
     val noteDao = database.noteDao()
     val folderDao = database.folderDao()
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val sealedFolder = if (withVault) java.nio.file.Files.createTempDirectory("sealed").toFile() else null
+    val vault: com.melanoxy.noteelus.data.vault.ContainerVault? = sealedFolder?.let {
+        com.melanoxy.noteelus.data.vault.ContainerVault(
+            com.melanoxy.noteelus.data.cipher.ContainerCipher(checkNotNull(com.melanoxy.noteelus.data.cipher.platformCipherSuite()), 1_000),
+            database, applicationScope, com.melanoxy.noteelus.data.vault.SealedFiles(it.path),
+        )
+    }
     val appearanceState = AppearanceState()
     val noteRepository: NoteRepository = NoteRepositoryImp(
         repositoryFolderDao(folderDao),
@@ -276,6 +285,7 @@ class EditorTestApp(
         applicationScope,
         autosaveDebounceMillis,
         appearanceState,
+        vault = vault,
     )
     private val editorState get() = noteRepository.noteEditorSession.editorStateFlow.value
     val noteeManager = RecordingNoteeManager()
@@ -319,6 +329,7 @@ class EditorTestApp(
                 single<UserPreferencesRepository> { userPreferencesRepository }
                 single { autoBackup }
                 single<DriveSync> { driveSync }
+                vault?.let { theVault -> single<com.melanoxy.noteelus.data.vault.ContainerVault> { theVault } }
                 viewModel { editorViewModel }
                 viewModel { sharedComponentViewModel }
                 viewModel { compositionViewModel }
@@ -368,6 +379,7 @@ class EditorTestApp(
         applicationScope.cancel()
         stopKoin()
         database.close()
+        sealedFolder?.deleteRecursively()
     }
 
     // ---- WHAT THE TESTS SEE ----

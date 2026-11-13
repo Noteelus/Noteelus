@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
+import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
@@ -44,6 +46,20 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.cipher.CipherAvailability
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.data.vault.SealedFiles
+import com.melanoxy.noteelus.data.vault.SystemClipboard
+import com.melanoxy.noteelus.data.vault.addSealedPictures
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // Platform-specific module declaration
 expect fun platformModule(): Module
@@ -57,11 +73,13 @@ val appModules = module {
 
 // Also called by the tests, so they open the database exactly like the app does
 fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
-    return setDriver(BundledSQLiteDriver())
+    return setDriver(SecureDeleteDriver(BundledSQLiteDriver()))
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Every file of an older version held test data only (the owner, 11 November 2026): it
-        // starts empty rather than being migrated. One from a newer app is refused, never wiped
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6)
+        // Every file of an older version held test data only (the owner, 11 and 12 November 2026):
+        // it starts empty rather than being migrated, its settings and its Drive state with it. One
+        // from a newer app is refused, never wiped
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7)
+        .addCallback(SealedRowsGuard)
         .build()
 }
 
@@ -77,6 +95,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().trashDao() }
     single { get<NoteeDatabase>().driveDao() }
     single { get<NoteeDatabase>().containerDao() }
+    single { get<NoteeDatabase>().sealedDao() }
 }
 
 val viewModelModule = module {
@@ -91,13 +110,45 @@ val provideUseCaseModule = module {
 }
 
 val repositoryModule = module {
-    single { CrashNet(get()) { get<NoteRepository>().noteEditorSession } }
+    single {
+        val koinScope = this
+        CrashNet(get(), keepsNoMessage = { koinScope.getOrNull<ContainerVault>()?.isAnyOpen == true }) { get<NoteRepository>().noteEditorSession }
+    }
     // As long as the app lives: clearing a ViewModel would cancel a save still waiting to run
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default + get<CrashNet>().coroutineExceptionHandler) }
     single { AppearanceState() }
     single { NoteSnapshotter() }
     single { AutoBackup(get(), get(), get()) { getString(Res.string.file_name_untitled) } }
-    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get()) }
+    // The keys of the encrypted containers, in memory only: every container starts locked, and all
+    // lock with the app lock. The cipher is the system's, none on iOS
+    single {
+        val koinScope = this
+        ContainerVault(
+            cipher = (ContainerCipher.onThisSystem() as? CipherAvailability.Available)?.cipher,
+            database = get(),
+            scope = get(),
+            files = SealedFiles(get<FileStorageManager>().getStoragePath()),
+            settings = getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings(),
+            clipboard = getOrNull<SystemClipboard>(),
+        ).also { vault ->
+            // A picture of an encrypted container opens in memory, never from a file in clear, and
+            // what Coil keeps of it decoded goes at the lock
+            var imageLoader: ImageLoader? = null
+            SingletonImageLoader.setSafe { context ->
+                ImageLoader.Builder(context).components { addSealedPictures(vault) }.build().also { imageLoader = it }
+            }
+            vault.onLock { imageLoader?.memoryCache?.clear() }
+            get<CoroutineScope>().launch {
+                // No opened copy outlives a run
+                runCatching { vault.cleanUpFiles() }
+                // Tried again while the app stays locked: see lockAllUntilLocked
+                koinScope.getOrNull<AppLock>()?.state?.map { it.isLocked }?.distinctUntilChanged()?.collectLatest { isLocked ->
+                    if (isLocked) vault.lockAllUntilLocked()
+                }
+            }
+        }
+    }
+    single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get()) }
     // DriveAuth and DriveClient come from the platform's module
     single { DriveConflictQueue() }
     single<DriveSync> {

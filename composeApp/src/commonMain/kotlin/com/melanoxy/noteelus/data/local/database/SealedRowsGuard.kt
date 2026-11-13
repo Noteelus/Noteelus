@@ -1,0 +1,54 @@
+package com.melanoxy.noteelus.data.local.database
+
+import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.execSQL
+
+// The rule of encrypted containers that the database itself keeps (docs/design/encrypted-
+// containers.md, §3): a row of an encrypted container never has a title, a name, a text or a date
+// in clear, and no plain row ever lands in one. A path of the app that forgets the cipher then fails
+// on its write instead of leaving text readable on the disk. A sealed row also stays in an encrypted
+// container: one moved to a plain place could no longer be opened there. Kept aside by Drive
+// (waitsForSeal) is the one plain row allowed in one, until the first unlock (lot K5)
+private const val ENCRYPTED_CONTAINER_OF_NOTE =
+    "EXISTS (SELECT 1 FROM container WHERE isEncrypted = 1 AND id = COALESCE((SELECT containerId FROM folder WHERE id = NEW.folderId), NEW.containerId))"
+
+private const val NOTE_RULE =
+    "(NEW.sealedHead IS NULL) != (NEW.sealedBody IS NULL) " +
+        "OR (NEW.sealedHead IS NOT NULL AND (NEW.title != '' OR NEW.content != '' OR NEW.creationInstant != 0 OR NEW.updatedInstant != 0 " +
+        "OR NOT $ENCRYPTED_CONTAINER_OF_NOTE)) " +
+        "OR (NEW.sealedHead IS NULL AND NEW.waitsForSeal = 0 AND $ENCRYPTED_CONTAINER_OF_NOTE)"
+
+private const val ENCRYPTED_CONTAINER_OF_FOLDER = "EXISTS (SELECT 1 FROM container WHERE isEncrypted = 1 AND id = NEW.containerId)"
+
+private const val FOLDER_RULE =
+    "(NEW.sealedHead IS NOT NULL AND (NEW.name != '' OR NEW.creationInstant != 0 OR NEW.updatedInstant != 0 OR NOT $ENCRYPTED_CONTAINER_OF_FOLDER)) " +
+        "OR (NEW.sealedHead IS NULL AND $ENCRYPTED_CONTAINER_OF_FOLDER)"
+
+// The message holds no text of the row
+private const val REFUSAL = "SELECT RAISE(ABORT, 'noteelus: a row of an encrypted container written in clear')"
+
+internal val SEALED_ROW_TRIGGERS = listOf(
+    "CREATE TRIGGER IF NOT EXISTS sealedNoteInsert BEFORE INSERT ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedNoteUpdate BEFORE UPDATE ON note WHEN $NOTE_RULE BEGIN $REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedFolderInsert BEFORE INSERT ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
+    "CREATE TRIGGER IF NOT EXISTS sealedFolderUpdate BEFORE UPDATE ON folder WHEN $FOLDER_RULE BEGIN $REFUSAL; END",
+)
+
+// Made each time the database opens: Room's schema does not hold triggers, and a file made empty
+// by a destructive migration has none
+internal object SealedRowsGuard : RoomDatabase.Callback() {
+    override suspend fun onOpen(connection: SQLiteConnection) {
+        SEALED_ROW_TRIGGERS.forEach { connection.execSQL(it) }
+    }
+}
+
+// Every connection zeroes the pages it frees (PRAGMA secure_delete), so that a text sealed over or
+// deleted leaves no copy in the file's free pages. Per connection: SQLite forgets it with each one
+internal class SecureDeleteDriver(private val driver: SQLiteDriver) : SQLiteDriver {
+    override val hasConnectionPool: Boolean get() = driver.hasConnectionPool
+
+    override fun open(fileName: String): SQLiteConnection =
+        driver.open(fileName).also { it.execSQL("PRAGMA secure_delete = ON") }
+}

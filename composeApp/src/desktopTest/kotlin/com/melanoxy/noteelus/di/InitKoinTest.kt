@@ -127,9 +127,10 @@ class InitKoinTest {
     fun theAttachmentsOpenAndPlayThroughTheDesktop() {
         initKoin()
 
-        assertTrue(KoinPlatform.getKoin().getOrNull<FileOpener>() is DesktopFileOpener)
+        // A sealed file is opened into the open/ folder first, then the desktop's own opens or plays it
+        assertTrue((KoinPlatform.getKoin().getOrNull<FileOpener>() as? com.melanoxy.noteelus.data.vault.SealedFileOpener)?.opener is DesktopFileOpener)
         assertTrue(KoinPlatform.getKoin().getOrNull<SoundPlayer>() is JavaSoundPlayer)
-        assertTrue(KoinPlatform.getKoin().getOrNull<VideoPlayer>() is JavaFxVideoPlayer)
+        assertTrue((KoinPlatform.getKoin().getOrNull<VideoPlayer>() as? com.melanoxy.noteelus.data.vault.SealedVideoPlayer)?.player is JavaFxVideoPlayer)
     }
 
     // The sync the app starts at launch is built. In the tests Drive does not exist, whatever the
