@@ -48,8 +48,17 @@ class SealedSyncLeftoversTest {
         a.synced()
         val firstKey = drive.ofKind(DRIVE_KIND_CONTAINER_KEY).single()
         val aKeyFile = checkNotNull(a.database.sealedDao().key(a.containerNamed("Coffre").uuid)).keyFile
+        // What A sent, as A sent it: B, the second, writes over none of it and deletes none of it
+        val sentByA = drive.files.values.associate { it.id to (it.revision to it.version) }
+        val before = drive.requests.size
         repeat(2) { b.synced() }
+        assertEquals(emptyList(), drive.requests.drop(before).filter { !it.startsWith("GET") }, "the second device wrote to Drive")
+        assertEquals(sentByA, drive.files.values.associate { it.id to (it.revision to it.version) })
+        // and it is told there, and only there, by the container's name
+        assertEquals(listOf("Coffre"), b.sync.keptOutOfDrive.value)
+        assertEquals(emptyList(), a.sync.keptOutOfDrive.value)
         a.synced()
+        assertEquals(emptyList(), a.sync.keptOutOfDrive.value)
 
         // Drive: whole under A's key, nothing of B's over it, nothing in clear
         assertEquals(listOf(firstKey.id), drive.ofKind(DRIVE_KIND_CONTAINER_KEY).map { it.id })
@@ -73,6 +82,56 @@ class SealedSyncLeftoversTest {
             val onC = c.containerNamed("Coffre")
             c.unlock(onC.id)
             assertEquals(a.texts(box), c.texts(onC.id))
+        }
+    }
+
+    // Both encryptions sent at once: B's whole sync runs while A's first upload (its key file) waits
+    // on Drive, so neither saw the other's key file and both sent everything. B's key file is the
+    // one Drive got first: A takes back all it sent, its key file and every item, and nothing of
+    // B's; it keeps its own container whole, with the edit made here, and is told. The stop itself
+    @Test
+    fun twoEncryptionsSentAtOnceLeaveTheFirstKeysFilesAndTheSecondTakesItsOwnBack() = runBlocking<Unit> {
+        val box = a.container("Coffre")
+        a.noteIn(box, "Une $marker", "texte une $marker")
+        a.synced()
+        b.synced()
+        val onB = b.containerNamed("Coffre")
+        val uuid = a.note("Une $marker").uuid
+        a.encrypt(box)
+        b.encrypt(onB.id)
+        a.type(a.noteIdOf(uuid), "édité sur A $marker")
+        var inside = false
+        drive.beforeAnswer = { method, _ ->
+            if (!inside && method == "POST") {
+                inside = true
+                b.synced()
+            }
+        }
+        a.synced()
+        drive.beforeAnswer = null
+        assertEquals(2, drive.ofKind(DRIVE_KIND_CONTAINER_KEY).size, "both key files went up")
+        val bKeyFile = checkNotNull(b.database.sealedDao().key(onB.uuid)).keyFile
+        val sentByB = drive.files.values.filter { file -> b.database.sealedDao().sealedSyncRows(onB.uuid).any { it.fileId == file.id } }.associate { it.id to it.revision }
+        assertTrue(sentByB.size >= 3, "$sentByB")
+        repeat(2) { a.synced() }
+        b.synced()
+        // Drive: whole under B's key, each item once, B's files as B sent them
+        assertEquals(listOf(bKeyFile), drive.ofKind(DRIVE_KIND_CONTAINER_KEY).map { it.content })
+        assertEquals(emptyList(), drive.sealedDuplicates())
+        assertEquals(sentByB, drive.files.values.filter { it.id in sentByB }.associate { it.id to it.revision })
+        assertEquals(emptyList(), drive.holding(marker))
+        // A: told, its container whole under its own key, its edit there, nothing of B's taken
+        assertEquals(listOf("Coffre"), a.sync.keptOutOfDrive.value)
+        assertEquals(emptyList(), b.sync.keptOutOfDrive.value)
+        assertEquals("édité sur A $marker", a.texts(box).getValue(uuid).second)
+        assertEquals(null, a.database.sealedDao().key(a.containerNamed("Coffre").uuid)?.driveKeyFile)
+        b.unlock(onB.id)
+        assertEquals("texte une $marker", b.texts(onB.id).getValue(uuid).second)
+        SyncDevice(drive).use { c ->
+            c.synced()
+            val onC = c.containerNamed("Coffre")
+            c.unlock(onC.id)
+            assertEquals(b.texts(onB.id), c.texts(onC.id))
         }
     }
 

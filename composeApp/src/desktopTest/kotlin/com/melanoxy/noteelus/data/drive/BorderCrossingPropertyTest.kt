@@ -171,14 +171,12 @@ class BorderCrossingPropertyTest {
         }
     }
 
-    // Seeds 1 to 47 all end well. Of 1 to 100, three do not yet (docs/design/encrypted-containers.md,
-    // « Decided while building the crossing on Drive », left): 48 (one device keeps a plain note's
-    // edit the other never takes), 74 and 83 (an old sealed file of a crossing stays on Drive, its
-    // deletion waiting), each after notes and a folder moved back and forth on both devices with
-    // syncs cut and answers lost
+    // Seeds 1 to 200. Of 1 to 100, three did not end well as the lot was built (48, 74 and 83): the
+    // review explained and fixed them (docs/design/encrypted-containers.md, « What the review of the
+    // crossing on Drive changed »; BorderCrossingReviewTest holds each cause as a small test)
     @Test
     fun randomCrossingsOnTwoDevicesEndWithEveryNoteOnceAndEqual() {
-        for (seed in 1..47) run(seed)
+        for (seed in 1..200) run(seed)
         assertEquals(emptyList(), failures)
     }
 }

@@ -21,6 +21,12 @@ data class NoteSyncEntity(
     val version: String = "", // its file's Drive `version` then, empty when not known: any change there, its title too
 )
 
+// The revision of a note's row that keeps only its file on Drive, not what it held: a note moved
+// into an encrypted container and out again before Drive saw it go in. Its row went with the move in
+// (it held its text in clear); its file is its own all the same. The plain pass reads such a row as
+// none (both sides compared), and a move in again finds the file it has to take in and delete
+const val NOTE_SYNC_UNKNOWN_BASE = "?"
+
 // A folder as it was at its last sync, the same way
 @Entity(tableName = "folderSync")
 data class FolderSyncEntity(
