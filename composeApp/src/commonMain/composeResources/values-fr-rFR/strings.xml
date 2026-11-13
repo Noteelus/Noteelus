@@ -105,7 +105,7 @@
     <string name="snackbar_paste_nothing_copied">Copiez ou coupez d'abord une note ou un dossier</string>
     <string name="snackbar_paste_already_there">Il y est déjà : rien n'a bougé</string>
     <string name="snackbar_paste_source_gone">Ce qui a été copié n'est plus là</string>
-    <string name="snackbar_paste_encrypted">Les notes n'entrent pas encore dans un conteneur chiffré et n'en sortent pas</string>
+    <string name="snackbar_paste_encrypted">Un conteneur chiffré ne se copie pas : créez-en un et collez-y ses notes</string>
     <string name="snackbar_toolbar_newer_version">Cette note utilise une version plus récente de Noteelus : la barre d'outils la laisse telle quelle</string>
     <string name="snackbar_note_downloaded">Note enregistrée</string>
     <string name="snackbar_folder_downloaded">Dossier enregistré</string>
@@ -736,7 +736,7 @@
     <string name="remove_encryption_damaged">Une note de « %1$s » est abîmée : le chiffrement n'a pas été retiré.</string>
     <string name="move_out_title">Sortir de « %1$s » ?</string>
     <plurals name="move_out_text"><item quantity="one">%1$d note ne sera plus chiffrée.</item><item quantity="other">%1$d notes ne seront plus chiffrées.</item></plurals>
-    <string name="move_out_some">%1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées.</string>
+    <plurals name="move_out_some"><item quantity="one">%1$d des %2$d notes sort de « %3$s » et ne sera plus chiffrée.</item><item quantity="other">%1$d des %2$d notes sortent de « %3$s » et ne seront plus chiffrées.</item></plurals>
     <string name="move_out_button">Sortir</string>
     <string name="copy_out_title">Copier hors de « %1$s » ?</string>
     <string name="copy_out_text">Les copies ne seront pas chiffrées.</string>
@@ -753,4 +753,10 @@
     <string name="settings_containers_after">Se verrouillent après</string>
     <string name="settings_containers_at_close">À la fermeture</string>
     <string name="settings_containers_note">Ils se verrouillent aussi avec l'app.</string>
+    <string name="snackbar_paste_conflicts_first">Réglez d'abord les conflits Google Drive de ces notes : rien n'a bougé</string>
+    <string name="snackbar_paste_damaged">Une note ou un fichier abîmé ne s'ouvre pas : rien n'a bougé</string>
+    <string name="snackbar_paste_no_room">Un fichier n'a pas pu être écrit, le disque est peut-être plein : rien n'a bougé</string>
+    <string name="sealed_export_folder">%1$s (chiffré)</string>
+    <string name="sealed_export_readme_name">LISEZ-MOI.txt</string>
+    <string name="sealed_export_readme">Ce dossier est le conteneur chiffré « %1$s » de Noteelus, tel qu'il est gardé : ses notes, ses dossiers et ses fichiers y restent chiffrés. Seul Noteelus les rouvre, avec son mot de passe ou sa clé de secours.</string>
 </resources>
