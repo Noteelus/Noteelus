@@ -68,6 +68,8 @@
     <string name="dialog_box_hint_rename_explorer_element">Nouveau nom</string>
     <string name="dialog_box_title_add_files">Joindre des fichiers</string>
     <string name="dialog_box_text_file_supported">Formats acceptés : images, sons, vidéos, tout autre fichier</string>
+    <string name="dialog_box_text_file_supported_or_dropped">Formats acceptés : images, sons, vidéos, tout autre fichier\nVous pouvez aussi déposer des fichiers ici</string>
+    <string name="dialog_box_text_file_drop">Déposez les fichiers ici</string>
     <string name="dialog_box_confirm_add_new_files">Ajouter de nouveaux fichiers</string>
     <string name="dialog_box_confirm_add_old_files">Utiliser d'anciens fichiers</string>
     <string name="dialog_box_hint_legend">Ajouter une description</string>

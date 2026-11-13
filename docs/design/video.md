@@ -10,6 +10,24 @@
 - **In an export** (JPG, PDF) a video is its first picture with a play mark and its caption.
 - **A file missing from this device** shows « fichier absent de cet appareil », as a picture does.
 
+## The round play mark over the picture
+
+The owner, 13 November, on a video of a note (`![oui](….mp4){w=33%}`) that showed a large round mark with a play triangle over its picture all the time: « le triangle devrait se montrer qu'en hover ». So the mark, which plays the video as the bar's button under it does, is drawn only where there is a pointer to show it:
+
+- **With a mouse** it is drawn while the pointer is over the video's card (the picture, or the bar under it), with the short fade of the picture's other controls (the « ··· », the grip, the pill of the sizes), and goes when the pointer leaves. A click on it plays as before. It follows the pointer in a read-only note too, where the picture has no controls.
+- **The bar under the picture keeps its own ▶ all the time**, so a video is always plainly playable. A video that plays has no mark; paused with the pointer over it, the mark is back.
+- **With a finger** (Android, a touch on a computer's screen) there is no hover, so the mark stays on the picture as it was, to tell where to tap. On a computer a touch on the card shows it until the mouse comes over the card and leaves it.
+- **An export draws it**, as built: there is no pointer to wait for.
+- **Not drawn, it is still there**: in the pane's tree, clickable, reachable with the keyboard, and drawn while it has the focus. A GIF has no such mark: its play and pause is the round button at the top left of its picture (`pane-pictures.md`), which the owner chose and which this does not touch.
+
+Pictures by `VideoPicturesTest` (written to `composeApp/build/video-pictures`):
+
+| | light | dark |
+|---|---|---|
+| the pointer elsewhere: the picture, the bar's ▶ | ![](video/hover-off-light.png) | ![](video/hover-off-dark.png) |
+| the pointer over the video: the mark, the « ··· », the grip, the sizes | ![](video/hover-on-light.png) | ![](video/hover-on-dark.png) |
+| a phone, a finger: the mark stays | ![](video/phone-touch-light.png) | ![](video/phone-touch-dark.png) |
+
 ## The hard part: playing inside the note on the Mac and on Windows
 
 Android and iOS have a video player in the system; the app only has to show it. **The desktop app runs on Java, which cannot decode a video.** There are three ways, in order of how good the result is:
