@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Draws the attachments of the demonstration notes (Réglages > Notes de démonstration, Noteelus --demo)
-# into composeApp/src/commonMain/composeResources/files/demo/: two pictures, a sound, a video and a
-# PDF, all small, since they ship in every installer. Python's standard library only, and ffmpeg for
-# the video. Run it again only to change one of them: the files are in git.
+# into composeApp/src/commonMain/composeResources/files/demo/: three pictures, an animated gif, a
+# sound, a video and a PDF, all small, since they ship in every installer. Python's standard library
+# only, and ffmpeg for the video. Run it again only to change one of them: the files are in git.
 import math
 import os
 import struct
@@ -218,7 +218,7 @@ def rounded(x, y, left, top, right, bottom, radius):
     return (x - cx) ** 2 + (y - cy) ** 2 <= radius ** 2
 
 
-def tram(x, y):
+def tram_street(x, y, wire=22.0):
     # The sky, then three houses behind the tram, the middle one in tiles
     c = mix(SKY_A, SKY_B, y / 120)
     house = int(x // 160)
@@ -238,9 +238,14 @@ def tram(x, y):
             c = COBBLE
     if 252 <= y < 256 or 262 <= y < 265:
         c = RAIL
-    # The overhead wire and the trolley pole
-    if abs(y - 22) < 0.9:
+    # The overhead wire
+    if abs(y - wire) < 0.9:
         c = DARK
+    return c
+
+
+def tram_car(x, y, c):
+    # Over the colour c of what is behind it: the trolley pole
     if 300 < x < 360 and abs(y - (88 - (x - 300) * 1.1)) < 1.6:
         c = DARK
     # The tram's shadow on the street, then its body
@@ -270,6 +275,161 @@ def tram(x, y):
         if d < 14:
             c = DARK if d > 5 else RAIL
     return c
+
+
+def tram(x, y):
+    return tram_car(x, y, tram_street(x, y))
+
+
+# ---- The tram 28 going by, an animated gif: the same street, the tram smaller and on its way ----
+
+# About 40 KB: each frame holds the tram where it is and the street where it was. A smaller picture
+# or fewer frames would be lighter, and blurred or jerky
+GIF_W, GIF_H = 320, 200
+GIF_FRAMES, GIF_FRAME_MS, GIF_REST_MS = 26, 70, 1400
+# The tram at 55 % of its size, its wheels on the same rails, the wire where its pole ends
+CAR_SCALE, CAR_FLOOR, GIF_WIRE = 0.55, 252.0, 125.5
+CAR_FROM, CAR_TO = -232.0, 432.0
+# Each pixel is the mean of 2 x 2 points, as the pictures' are
+GIF_SAMPLES = 2
+
+
+def lzw(indices, bits):
+    # A gif's packing of its pixels: codes of growing width, the table started again when full
+    clear, end = 1 << bits, (1 << bits) + 1
+    out = bytearray()
+    acc = nbits = 0
+
+    def put(code, width):
+        nonlocal acc, nbits
+        acc |= code << nbits
+        nbits += width
+        while nbits >= 8:
+            out.append(acc & 0xFF)
+            acc >>= 8
+            nbits -= 8
+
+    table = {}
+    width, following = bits + 1, end + 1
+    put(clear, width)
+    prefix = indices[0]
+    for value in indices[1:]:
+        key = (prefix << 8) | value
+        code = table.get(key)
+        if code is not None:
+            prefix = code
+            continue
+        put(prefix, width)
+        if following < 4096:
+            table[key] = following
+            if following == (1 << width) and width < 12:
+                width += 1
+            following += 1
+        else:
+            put(clear, width)
+            table = {}
+            width, following = bits + 1, end + 1
+        prefix = value
+    put(prefix, width)
+    put(end, width)
+    if nbits:
+        out.append(acc & 0xFF)
+    return bytes(out)
+
+
+def write_tram_gif(path):
+    samples = GIF_SAMPLES
+    step = 1.0 / samples
+    scale = GIF_W / TRW
+    # The street once, every point of it, then the tram over it where it is at each frame
+    street = [[tram_street((px + (sx + 0.5) * step) / scale, (py + (sy + 0.5) * step) / scale, GIF_WIRE)
+               for px in range(GIF_W) for sx in range(samples)]
+              for py in range(GIF_H) for sy in range(samples)]
+
+    def mean(points):
+        n = len(points)
+        return tuple(int(sum(p[i] for p in points) / n + 0.5) for i in range(3))
+
+    def street_pixel(px, py):
+        return mean([street[py * samples + sy][px * samples + sx] for sy in range(samples) for sx in range(samples)])
+
+    background = [[street_pixel(px, py) for px in range(GIF_W)] for py in range(GIF_H)]
+    top = int((CAR_FLOOR + (22 - 4 - CAR_FLOOR) * CAR_SCALE) * scale)
+    bottom = min(GIF_H, int((CAR_FLOOR + (252 - CAR_FLOOR) * CAR_SCALE) * scale) + 2)
+
+    def frame(index):
+        # The last frame is the street alone, where the gif rests before the tram comes again
+        picture = [row[:] for row in background]
+        if index == GIF_FRAMES - 1:
+            return picture
+        dx = CAR_FROM + (CAR_TO - CAR_FROM) * index / (GIF_FRAMES - 2)
+        left = max(0, int((dx + 88 * CAR_SCALE) * scale) - 1)
+        right = min(GIF_W, int((dx + 412 * CAR_SCALE) * scale) + 2)
+        for py in range(top, bottom):
+            for px in range(left, right):
+                points = []
+                for sy in range(samples):
+                    for sx in range(samples):
+                        x = (px + (sx + 0.5) * step) / scale
+                        y = (py + (sy + 0.5) * step) / scale
+                        behind = street[py * samples + sy][px * samples + sx]
+                        points.append(tram_car((x - dx) / CAR_SCALE, CAR_FLOOR + (y - CAR_FLOOR) / CAR_SCALE, behind))
+                picture[py][px] = mean(points)
+        return picture
+
+    frames = [frame(i) for i in range(GIF_FRAMES)]
+    # The 255 colours seen most, the others to the nearest of them; the last index is « unchanged »
+    counts = {}
+    for picture in frames:
+        for row in picture:
+            for c in row:
+                counts[c] = counts.get(c, 0) + 1
+    palette = sorted(counts, key=lambda c: -counts[c])[:255]
+    index_of = {c: i for i, c in enumerate(palette)}
+
+    def nearest(c):
+        found = index_of.get(c)
+        if found is None:
+            found = min(range(len(palette)), key=lambda i: sum((palette[i][k] - c[k]) ** 2 for k in range(3)))
+            index_of[c] = found
+        return found
+
+    indexed = [[[nearest(c) for c in row] for row in picture] for picture in frames]
+    unchanged = 255
+
+    def blocks(data):
+        out = bytearray()
+        for i in range(0, len(data), 255):
+            piece = data[i:i + 255]
+            out += bytes((len(piece),)) + piece
+        return bytes(out) + b"\x00"
+
+    table = bytearray()
+    for i in range(256):
+        table += bytes(palette[i]) if i < len(palette) else b"\x00\x00\x00"
+    gif = b"GIF89a" + struct.pack("<HHBBB", GIF_W, GIF_H, 0xF7, 0, 0) + bytes(table)
+    gif += b"\x21\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00"
+    previous = None
+    for i, picture in enumerate(indexed):
+        delay = (GIF_REST_MS if i == GIF_FRAMES - 1 else GIF_FRAME_MS) // 10
+        if previous is None:
+            x0, y0, x1, y1 = 0, 0, GIF_W, GIF_H
+            pixels = [v for row in picture for v in row]
+            flags = 0x04
+        else:
+            # Only the box of what changed since the frame before, and in it only what changed
+            changed = [(x, y) for y in range(GIF_H) for x in range(GIF_W) if picture[y][x] != previous[y][x]] or [(0, 0)]
+            x0, x1 = min(p[0] for p in changed), max(p[0] for p in changed) + 1
+            y0, y1 = min(p[1] for p in changed), max(p[1] for p in changed) + 1
+            pixels = [picture[y][x] if picture[y][x] != previous[y][x] else unchanged for y in range(y0, y1) for x in range(x0, x1)]
+            flags = 0x05
+        gif += b"\x21\xF9\x04" + struct.pack("<BHB", flags, delay, unchanged) + b"\x00"
+        gif += b"\x2C" + struct.pack("<HHHHB", x0, y0, x1 - x0, y1 - y0, 0)
+        gif += b"\x08" + blocks(lzw(pixels, 8))
+        previous = picture
+    gif += b"\x3B"
+    with open(path, "wb") as f:
+        f.write(gif)
 
 
 # ---- The kitchen timer: three soft chimes ----
@@ -354,6 +514,7 @@ if __name__ == "__main__":
         "lisbonne.png": lambda p: write_png(p, 2 * W, 2 * H, lambda x, y: lisbon(x / 2, y / 2)),
         "tarte.png": lambda p: write_png(p, 2 * TW, 2 * TH, lambda x, y: tart(x / 2, y / 2)),
         "tram.png": lambda p: write_png(p, 2 * TRW, 2 * TRH, lambda x, y: tram(x / 2, y / 2)),
+        "tram.gif": write_tram_gif,
         "minuteur.wav": write_chime,
         "chargement.mp4": write_video,
         "reservation-hotel.pdf": write_pdf,
