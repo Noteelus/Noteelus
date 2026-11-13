@@ -476,6 +476,42 @@ class GifPaneTest {
         }
     }
 
+    // A gif paused, then scrolled away, is closed as any other: back on the screen it plays, its
+    // pause forgotten, or nothing could play it again before its button shows
+    @Test
+    fun aGifPausedThenScrolledAwayPlaysWhenItComesBack() = runBlocking {
+        val pause = getString(Res.string.composition_audio_pause)
+        val play = getString(Res.string.composition_audio_play)
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        TestScene {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                NoteeTheme {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        Spacer(Modifier.height(2_000.dp))
+                        Box(Modifier.width(320.dp)) {
+                            if (isPaneShown) NoteePicture(path = "${folder.path}/anim.gif", look = NoteePictureLook(), fill = false)
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            app.ui { scroll.dispatchRawDelta(10_000f) }
+            app.waitUntil("the gif plays") { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            // The picture is at the bottom of the scene, 180 high
+            scene.hoverAt(100f, 520f)
+            app.waitUntil("its button shows") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null }
+            scene.clickOn(described(pause))
+            app.waitUntil("it is paused") { scene.renderFrame(); scene.boundsOf(described(play)) != null }
+            scene.hoverAt(600f, 100f)
+            app.ui { scroll.dispatchRawDelta(-10_000f) }
+            app.waitUntil("it is closed off the screen") { scene.renderFrame(); open() == 0 }
+            events.clear()
+            app.ui { scroll.dispatchRawDelta(10_000f) }
+            app.waitUntil("it plays again", 5_000) { scene.clockMillis += 50; scene.renderFrame(); "shown 1" in events }
+            leave(scene)
+        }
+    }
+
     @Test
     fun withTheSettingOffAGifIsItsFirstFrameAndReadsNothing() = runBlocking {
         app.userPreferencesRepository.setAnimateGifs(false)
