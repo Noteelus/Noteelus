@@ -49,6 +49,7 @@ Either way a video never shows as a bare file chip again.
 - JavaFX ignores the quarter turn a phone records with a portrait video: the app reads it in the file's track header and turns the view, so the video stands up.
 - webm, mkv and avi, which JavaFX does not read, open in the system's player, and so does any video JavaFX fails to open within 10 seconds. Android plays all six with MediaPlayer, iOS opens them in Quick Look.
 - The full-window button opens the video in the system's player, on every device, after stopping the one of the pane.
+- **A click on its poster opens it in the app's large view** (14 November, `pictures-large.md`), where it plays with a bar of its own; the round mark in its middle and the bar's ▶ still play it in place.
 
 ## Lots
 
