@@ -560,8 +560,9 @@ class ContainerVault(
             throw e
         } catch (e: Exception) {
             // The open note's text could not be sealed: the key stays, the container stays open,
-            // nothing typed is lost
+            // nothing typed is lost, and its files' job goes on
             mutex.withLock { closing -= uuid }
+            container?.let { startFilesJob(it) }
             return@withLock false
         }
         left?.let { leftAtLock[uuid] = it }

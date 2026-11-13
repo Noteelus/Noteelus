@@ -7,6 +7,9 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.flow.first
+import com.melanoxy.noteelus.data.repository.noteRepository.ContainerLockedException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest
@@ -181,6 +184,31 @@ class EncryptionTest {
         assertFalse(File(opened).exists(), "the opened copy goes at the lock")
         assertNull(app.vault.openPicture(shown), "nothing opens while locked")
         assertNull(app.vault.openedCopyOf(shown))
+    }
+
+    // While the encryption is being removed no file is sealed into the container: one would be
+    // missed by the removal, whose key goes with it. The removal waits here for the session's
+    // order, which a write holds
+    @Test
+    fun noFileIsSealedIntoAContainerWhoseEncryptionIsBeingRemoved() = runBlocking<Unit> {
+        val containerId = app.container()
+        val noteId = app.note(NotePlace.Container(containerId), "Une", "texte")
+        app.encrypt(containerId)
+        val held = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val holding = app.scope.launch { app.session.afterSavingTheOpenNote { held.await() } }
+        val removal = app.scope.async { app.vault.removeEncryption(containerId, PASSWORD.toCharArray()) }
+        var refused = false
+        repeat(100) {
+            if (!refused) {
+                refused = runCatching { app.vault.sealNewFile(noteId, "a.txt", ByteArray(3)) }.exceptionOrNull() is ContainerLockedException
+                if (!refused) kotlinx.coroutines.delay(20)
+            }
+        }
+        assertTrue(refused, "a file was sealed during the removal")
+        held.complete(Unit)
+        holding.join()
+        assertEquals(VaultAnswer.Done, removal.await())
+        assertEquals("texte", app.row(noteId)?.content)
     }
 
     @Test

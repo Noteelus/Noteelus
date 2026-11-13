@@ -804,7 +804,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
             // The lock may have come while the files were read: nothing is kept behind it
             if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
-            val attachments = read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, file.name, file.extension, bytes) }
+            // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
+            // its file is then refused, as a drop that failed, and nothing is written
+            val attachments = try {
+                read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, file.name, file.extension, bytes) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
+                return@launch
+            }
             if (isLocked()) return@launch
             val at = place?.takeIf { it.bufferId == bufferId }
             val intoPictures = at?.intoPictures
