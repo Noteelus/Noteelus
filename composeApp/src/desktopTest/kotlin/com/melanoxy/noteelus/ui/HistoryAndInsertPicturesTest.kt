@@ -149,9 +149,8 @@ class HistoryAndInsertPicturesTest {
                     }
                 }
                 scene.settle()
-                // A phone has no band over its pane: the desktop's, which a test always draws, is
-                // cut off unless the arrow is in it
-                write(scene, "$name-$theme", cutTopDp = if (isTouch && place == PaneBackPlace.UnderTheBand) 27 else 0)
+                // A phone has no band over its pane: the desktop's, which a test always draws, is cut off
+                write(scene, "$name-$theme", cutTopDp = if (isTouch) 27 else 0)
             } finally {
                 scene.close()
                 app.close()
@@ -172,7 +171,6 @@ class HistoryAndInsertPicturesTest {
         paneAfterALink("back-2-band-alone", PaneBackPlace.InTheBand, 560, 300, isTouch = false, isAlone = true)
         paneAfterALink("back-2-band-alone-hover", PaneBackPlace.InTheBand, 560, 300, isTouch = false, isAlone = true, hovers = true)
         paneAfterALink("back-2-band-split", PaneBackPlace.InTheBand, 560, 300, isTouch = false, isAlone = false)
-        paneAfterALink("back-2-band-phone", PaneBackPlace.InTheBand, 375, 420, isTouch = true, isAlone = false)
     }
 
     // « Insérer » from a block's menu, its list open, and from the + under a block

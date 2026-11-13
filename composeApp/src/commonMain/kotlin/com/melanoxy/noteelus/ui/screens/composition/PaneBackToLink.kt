@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -35,7 +37,10 @@ import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.components.items.iconButtonBackground
 import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.melanoxy.noteelus.ui.theme.BigPadding
+import com.melanoxy.noteelus.ui.theme.MediumPadding
+import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallIconSize
@@ -48,16 +53,28 @@ import org.jetbrains.compose.resources.stringResource
 class PaneLinkOrigin(val title: String, val keys: String? = null)
 
 // Where the pane's way back to that note shows: a line of its own under the pane's band, with the
-// note's title, or the arrow alone in the band. The owner chooses from the pictures of
-// docs/design/history-and-insert; the other one then goes
+// note's title, or the arrow alone in the band of a desktop's pane. The owner chooses from the
+// pictures of docs/design/history-and-insert; the other one then goes. A phone's pane has no band:
+// it always has the line
 enum class PaneBackPlace { UnderTheBand, InTheBand }
 
 internal val LocalPaneBackPlace = staticCompositionLocalOf { PaneBackPlace.UnderTheBand }
 
+// The way back the pane shows now at this place, null on a note no link led to. Each place reads
+// it on its own, so that a key typed in the note, which draws the pane again, reads nothing again
+@Composable
+private fun linkOriginAt(state: CompositionUiState, place: PaneBackPlace): PaneLinkOrigin? {
+    val origin by state.linkOriginStateFlow.collectAsStateWithLifecycle()
+    val chosen = if (platformIsDesktop()) LocalPaneBackPlace.current else PaneBackPlace.UnderTheBand
+    return origin?.takeIf { chosen == place }
+}
+
 // « ← Bienvenue » over the note, where its text starts: quiet, in the muted colour of a caption,
 // lit as an icon button of the bars is under the pointer and while pressed. A finger gets 40 dp
 @Composable
-internal fun PaneBackLine(origin: PaneLinkOrigin, isTouch: Boolean, onBack: () -> Unit) {
+internal fun PaneBackLine(state: CompositionUiState, isTouch: Boolean) {
+    val origin = linkOriginAt(state, PaneBackPlace.UnderTheBand) ?: return
+    val onBack = state.onBackToLinkOrigin
     val back = stringResource(Res.string.composition_back_to_previous_note)
     val interactionSource = remember { MutableInteractionSource() }
     // The band's 6 dp inside the lit shape: the arrow starts where the note's text does
@@ -97,14 +114,17 @@ internal fun PaneBackLine(origin: PaneLinkOrigin, isTouch: Boolean, onBack: () -
     }
 }
 
-// The arrow alone, at the left of the pane's band
+// The arrow alone, at the left of the pane's band, whose buttons stay at its right
 @Composable
-internal fun PaneBackInTheBand(origin: PaneLinkOrigin, onBack: () -> Unit) {
+internal fun RowScope.PaneBackInTheBand(state: CompositionUiState) {
+    val origin = linkOriginAt(state, PaneBackPlace.InTheBand) ?: return
+    Spacer(Modifier.width(MediumPadding))
     NoteeIconButton(
         icon = ActionbarIconPack.ArrowLeft,
-        onClick = onBack,
+        onClick = state.onBackToLinkOrigin,
         tooltip = Res.string.composition_back_to_previous_note,
         shortcut = origin.keys,
         size = SmallIconSize,
     )
+    Spacer(Modifier.weight(1f))
 }

@@ -140,7 +140,7 @@ class PaneInsertTest {
 
         scene.clickOn(isText(label(PaneInsertFamily.List)))
         val lists = PaneInsertKind.entries.filter { it.family == PaneInsertFamily.List }.map(::label)
-        app.waitUntil("the lists show, the menus show ${menuLabels()}") { scene.clockMillis += 100; menuLabels().takeLast(3) == lists || menuLabels().containsAll(lists) }
+        app.waitUntil("the lists show, the menus show ${menuLabels()}") { scene.clockMillis += 100; menuLabels().containsAll(lists) }
         assertEquals(3, lists.size)
     }
 
