@@ -1,13 +1,9 @@
 package com.melanoxy.noteelus
 
-import coil3.ImageLoader
-import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
-import coil3.compose.setSingletonImageLoaderFactory
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.RememberObserver
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import com.melanoxy.noteelus.data.vault.ContainerVault
-import com.melanoxy.noteelus.data.vault.addSealedPictures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.ui.theme.SystemAppearance
@@ -98,26 +94,10 @@ fun App(
         val userPreferencesRepository = currentKoinScope().get<UserPreferencesRepository>()
         val driveSync = currentKoinScope().get<DriveSync>()
         // Absent from a test's graph that does not need it: the app is then never locked
-        val appLock = currentKoinScope().getOrNull<AppLock>()
-        val containerVault = currentKoinScope().getOrNull<ContainerVault>()
+        val lockScope = currentKoinScope()
+        val appLock = lockScope.getOrNull<AppLock>()
+        val containerVault = lockScope.getOrNull<ContainerVault>()
         val focusManager = LocalFocusManager.current
-        val platformContext = LocalPlatformContext.current
-        if (containerVault != null) {
-            // A picture of an encrypted container opens in memory, never from a file in clear
-            setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { addSealedPictures(containerVault) }.build() }
-            DisposableEffect(containerVault) {
-                // The lock of a container: the pane and the editor let go of what they were typing,
-                // then, the key gone, the pictures Coil kept decoded go
-                val stopBefore = containerVault.onLock(beforeTheKeyGoes = true) {
-                    withContext(Dispatchers.Main) { focusManager.clearFocus(force = true) }
-                }
-                val stopAfter = containerVault.onLock { SingletonImageLoader.get(platformContext).memoryCache?.clear() }
-                onDispose {
-                    stopBefore()
-                    stopAfter()
-                }
-            }
-        }
 
 
         // The desktop opens in the layout it was left in (main() reads it before the window opens),
@@ -143,11 +123,11 @@ fun App(
 
         snackbarHostState = remember { SnackbarHostState() }
         noteeDialogBoxState = remember { mutableStateOf(null) }
-        // A dialog open when a container locks may be about one of its rows: it goes (§4)
-        if (containerVault != null) DisposableEffect(containerVault) {
-            val stop = containerVault.onLock { withContext(Dispatchers.Main) { noteeDialogBoxState.value = null } }
-            onDispose { stop() }
-        }
+        // The lock of a container (§4): the pane and the editor let go of what they were typing
+        // first, and once the key is gone the dialog open, which may be about one of its rows, goes.
+        // Remembered rather than an effect, so that App composes nothing more for it
+        val dialogState = noteeDialogBoxState
+        remember(containerVault) { containerVault?.let { ListeningToLocks(it, focusManager, dialogState) } }
 
         // ---- GLOBAL EVENTS ----
 
@@ -397,4 +377,27 @@ private fun observeEvent(
 
 val LocalAppConfiguration = compositionLocalOf<AppConfiguration> {
     error("No Configuration provided")
+}
+
+// What the screens do at the lock of a container, for as long as App is composed
+private class ListeningToLocks(
+    private val vault: ContainerVault,
+    private val focusManager: FocusManager,
+    private val dialog: MutableState<NoteeDialogBoxStateItem?>,
+) : RememberObserver {
+    private var stops: List<() -> Unit> = emptyList()
+
+    override fun onRemembered() {
+        stops = listOf(
+            vault.onLock(beforeTheKeyGoes = true) { withContext(Dispatchers.Main) { focusManager.clearFocus(force = true) } },
+            vault.onLock { withContext(Dispatchers.Main) { dialog.value = null } },
+        )
+    }
+
+    override fun onForgotten() {
+        stops.forEach { it() }
+        stops = emptyList()
+    }
+
+    override fun onAbandoned() = onForgotten()
 }
