@@ -269,10 +269,12 @@ fun CompositionScreen(
         // note has none, and that menu writes the note's first
         val lastBlockKey = compositionItems.lastOrNull { !it.isAnEmptyLine }?.key
         paneBlocks.lastBlockKey = lastBlockKey
-        val canInsert by rememberUpdatedState(canMoveBlocks)
-        // A click below the last block, or Texte from the menu there: an empty paragraph to type in
-        val openTheEndParagraph = {
-            if (endParagraph == null) endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null }
+        // Read by the gestures below the last block, which keep running across builds
+        paneBlocks.canInsert = canMoveBlocks
+        // A click below the last block, or Texte from the menu there: an empty paragraph to type in.
+        // The same function while the pane's state is, so that the menu there is not composed again
+        val openTheEndParagraph = remember(compositionUiState) {
+            { if (endParagraph == null) endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null } }
         }
 
         val carets = remember { PaneCarets() }
@@ -323,7 +325,7 @@ fun CompositionScreen(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val down = event.changes.firstOrNull() ?: continue
-                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed && canInsert && isBelowTheLastBlock(scrollState, down.position.y, topPadding)) {
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed && paneBlocks.canInsert && isBelowTheLastBlock(scrollState, down.position.y, topPadding)) {
                                     itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
                                 }
                             }
@@ -336,7 +338,7 @@ fun CompositionScreen(
                         val down = awaitFirstDown()
                         fun isBelowTheLastBlock() = isBelowTheLastBlock(scrollState, down.position.y, topPadding)
                         if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
-                        val up = if (!(paneBlocks.isTouch && canInsert && isBelowTheLastBlock())) waitForUpOrCancellation() else {
+                        val up = if (!(paneBlocks.isTouch && paneBlocks.canInsert && isBelowTheLastBlock())) waitForUpOrCancellation() else {
                             val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
                             if (lifted == null) {
                                 itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)

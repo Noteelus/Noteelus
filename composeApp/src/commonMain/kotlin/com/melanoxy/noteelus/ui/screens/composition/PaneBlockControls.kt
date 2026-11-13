@@ -159,6 +159,10 @@ internal class PaneBlocks(val isTouch: Boolean) {
     // line it writes at is drawn
     var lastBlockKey: String? = null
 
+    // Whether the pane writes into its note: not into a note of a newer Notee. Read by the gestures
+    // under the last block
+    var canInsert = true
+
     // Whether the keys go to the pane now, where Esc cancels a drag
     var hasFocus = false
 
