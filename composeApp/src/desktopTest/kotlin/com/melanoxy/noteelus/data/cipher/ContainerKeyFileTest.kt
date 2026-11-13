@@ -237,6 +237,23 @@ class ContainerKeyFileTest {
         assertFailsWith<IllegalArgumentException> { ContainerCipher(platform, iterations = MAX_ITERATIONS + 1) }
     }
 
+    // Only the cipher's own package and the tests build a cipher, a key file reader or a set of
+    // primitives: everything else asks ContainerCipher.onThisSystem(), whose count is the design's
+    // and whose random source is the system's. Kotlin's « internal » is the whole app, so this test
+    // is what keeps the lots after K1 from a cipher with a count or a random source of their own
+    @Test
+    fun onlyTheCipherBuildsACipher() {
+        val builds = Regex("""\b(ContainerCipher|KeyFiles|CipherSuite|ContainerKey|RecoveryKey)\s*\(""")
+        val offenders = java.io.File("src").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && "Main" in it.path && "/data/cipher/" !in it.path.replace('\\', '/') }
+            .filter { file -> file.readLines().any { line -> !line.trimStart().startsWith("//") && builds.containsMatchIn(line) } }
+            .map { it.path }
+            .toList()
+        assertEquals(emptyList(), offenders)
+        // The scan sees what it looks for: the cipher's own files do build them
+        assertTrue(builds.containsMatchIn(java.io.File("src/commonMain/kotlin/com/melanoxy/noteelus/data/cipher/ContainerCipher.kt").readText()))
+    }
+
     // A count no app of this version wrote: refused before a single round, a password typed or not.
     // One iteration, none, a negative one: damage. Ten million and one, ten billion: a later app's
     @Test
