@@ -92,8 +92,9 @@ data class NoteeShownToolbar(
 class NoteeShownLinkField(val edit: LinkEdit, val selection: TextRange)
 
 // The keys a kind of text may give a rule of its own: Enter, Backspace at the very start, Tab and
-// Shift+Tab
-enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab }
+// Shift+Tab. EnterRefused is an Enter its text took as a line end and could not write there: the
+// kind gives a line past the text, so that Enter is never lost
+enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab, EnterRefused }
 
 // Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE.
 // Each request is its own object, so that the field takes it once
@@ -436,6 +437,32 @@ internal class NoteeShownTextEditor(
         if (start < text.length) typeAtSelection(text.substring(start))
     }
 
+    // The request of the text a tap gave the caret to, which has not taken the focus yet: what is
+    // typed here meanwhile is held for it, as for a text a key sent the focus to
+    var tappedElsewhere: () -> NoteeFocusRequest? = { null }
+
+    private fun heldElsewhere(): NoteeFocusRequest? =
+        (editing.focusSentElsewhere() ?: tappedElsewhere())?.takeIf { !it.isTaken }
+
+    // Enter pressed in this text, as a key: held for the text the focus was sent to and has not
+    // reached yet, or given to the rule its kind has for it. True when it is taken so, and the field
+    // then types no line end: one it typed would stay in what it holds until it is drawn again, and
+    // come back with the next key. False leaves it to the field, which types a line end
+    fun enterKey(): Boolean {
+        catchUp()
+        val elsewhere = heldElsewhere()
+        if (elsewhere != null) {
+            elsewhere.held.append('\n')
+            holdsFor = elsewhere
+            burst = null
+            return true
+        }
+        val onKey = editing.onKey ?: return false
+        if (!onKey(NoteeShownKey.Enter, expected, committed.selection.min, committed.text, ::onKeyWrote)) return false
+        burst = null
+        return true
+    }
+
     // Types text over the selection, as a key would
     fun typeAtSelection(text: String) {
         val selection = committed.selection
@@ -466,9 +493,9 @@ internal class NoteeShownTextEditor(
         // A key's rule sent the focus to another text, which the pane has not drawn yet: what is
         // typed until then goes there, and nothing here. A line end alone is not held: the field
         // may hand the Enter its rule took once more, and that one must not reach the new text
-        val elsewhere = editing.focusSentElsewhere()
+        val elsewhere = heldElsewhere()
         val isText = typed.any { it != '\n' && it != '\r' }
-        if (elsewhere != null && !elsewhere.isTaken && editStart == editEnd && isText) {
+        if (elsewhere != null && editStart == editEnd && isText) {
             elsewhere.held.append(typed)
             holdsFor = elsewhere
             burst = null
@@ -513,10 +540,12 @@ internal class NoteeShownTextEditor(
                 committed = TextFieldValue(result.shown, TextRange(caret.coerceIn(0, result.shown.length)))
                 value = committed
             }
-            // Nothing is written: the text stays as it was, and the next key starts a new burst
+            // Nothing is written: the text stays as it was, and the next key starts a new burst. An
+            // Enter its text cannot take is given to its kind, which opens a line past it
             NoteeShownWritten.Refused -> {
                 burst = null
                 value = committed
+                if (isEnter) editing.onKey?.invoke(NoteeShownKey.EnterRefused, expected, editStart, old, ::onKeyWrote)
             }
             NoteeShownWritten.Stale -> takeTheNote()
         }

@@ -1830,6 +1830,7 @@ class CompositionViewModel(
             },
             onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
             onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
+            onKey = calls.of5(key, "keys", lineAfterKeys(bufferId)),
             focus = focusOf(key),
             toolbar = NoteeShownToolbar(
                 bufferId = bufferId,
@@ -2167,7 +2168,8 @@ class CompositionViewModel(
 
     // Enter on an empty last line of a quote, or of a callout's lines, takes the line out and ends the
     // quote with a new paragraph. Any other Enter writes a new > line, as typed text does
-    private fun quoteKeys(bufferId: Long, kind: NoteePaneText): NoteeShownKeys = keys@{ key, block, caret, shown, _ ->
+    private fun quoteKeys(bufferId: Long, kind: NoteePaneText): NoteeShownKeys = keys@{ key, block, caret, shown, wrote ->
+        if (key == NoteeShownKey.EnterRefused) return@keys lineAfterKeys(bufferId)(key, block, caret, shown, wrote)
         val isOnAnEmptyLastLine = caret == shown.length && (shown.isEmpty() || shown.last() == '\n' || shown.last() == '\r')
         if (key != NoteeShownKey.Enter || block == null || !isOnAnEmptyLastLine) return@keys false
         val paragraph = newParagraphKey(bufferId)
@@ -2219,6 +2221,22 @@ class CompositionViewModel(
                     NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
                 }
             }
+            // Enter has a rule of its own in an item: it never reaches its text
+            NoteeShownKey.EnterRefused -> return@keys false
+        }
+        true
+    }
+
+    // Enter in a paragraph, or in a quote, where its text can take no line end, which the note would
+    // read as something else: a new paragraph under the block takes the focus, as after a title, so
+    // that Enter always gives a line to type in
+    private fun lineAfterKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+        if (key != NoteeShownKey.EnterRefused || block == null || block.text.isEmpty()) return@keys false
+        val paragraph = newParagraphKey(bufferId)
+        writeAtBlock(bufferId, block) { note, current ->
+            val (edit, at) = noteeParagraphAfter(note, block.start + current.trimEnd('\n', '\r').length)
+            openParagraph(bufferId, paragraph, at)
+            edit
         }
         true
     }
