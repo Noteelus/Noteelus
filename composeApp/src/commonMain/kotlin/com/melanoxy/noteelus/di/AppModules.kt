@@ -80,7 +80,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // Every file of an older version held test data only (the owner, 11 and 12 November 2026):
         // it starts empty rather than being migrated, its settings and its Drive state with it. One
         // from a newer app is refused, never wiped
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8)
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9)
         .addCallback(SealedRowsGuard)
         .build()
 }

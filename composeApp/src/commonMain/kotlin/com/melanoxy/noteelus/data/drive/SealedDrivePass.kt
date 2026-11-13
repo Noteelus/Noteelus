@@ -230,15 +230,17 @@ internal class SealedDrivePass(
             val twin = noteBytes[local.uuid]
             var keepsPlainBase = false
             when {
+                // Its plain file still on Drive: the encrypting device has not taken it in yet (it was
+                // made or edited in clear meanwhile) or not deleted it yet. Kept aside as it is, a twin
+                // or not: the twin was sealed from that device's text, which may not hold this one,
+                // and this device's own step 3 would then delete the one copy (the review of K5)
+                isUnchanged && base!!.fileId in listed -> dao.setNoteWaiting(local.id)
                 isUnchanged && twin != null -> {
                     dao.putSealedTwin(local.id, twin.bytes.head, twin.bytes.body, local.deletedAt?.toEpochMilliseconds())
                     dao.upsertSealedSync(
                         SealedSyncEntity(local.uuid, SEALED_NOTE, now.uuid, parent, twin.file.id, twin.file.revision, twin.bytes.sha(), deleted = base!!.deleted)
                     )
                 }
-                // Its plain file still on Drive: the encrypting device has not taken it in yet (it was
-                // made or edited in clear meanwhile). Kept aside as it is
-                isUnchanged && base!!.fileId in listed -> dao.setNoteWaiting(local.id)
                 // Deleted on Drive, unchanged here: to the Corbeille, as the plain pass does
                 isUnchanged -> {
                     dao.setNoteWaiting(local.id)
@@ -261,7 +263,9 @@ internal class SealedDrivePass(
                 }
             }
             if (!keepsPlainBase) dao.deleteNoteSyncRows(listOf(local.uuid))
-            base?.fileId?.takeIf { it.isNotEmpty() }?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, now.uuid, local.uuid, DELETE_PLAIN_NOTE, base.revision)) }
+            base?.fileId?.takeIf { it.isNotEmpty() }?.let {
+                dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, now.uuid, local.uuid, DELETE_PLAIN_NOTE, base.revision, plainVersion = base.version.ifEmpty { null }))
+            }
         }
         dao.deleteFolderSyncRows(folders.map { it.uuid })
         dao.deleteConflicts(notes.map { it.uuid })
@@ -907,7 +911,9 @@ internal class SealedDrivePass(
             dao.sealedSyncRow(row.kind, row.uuid)?.takeIf { it.isOldPlainFile }?.let { old ->
                 old.fileId?.let { fileId ->
                     dao.upsertDeleteForGood(
-                        DriveDeleteForGoodEntity(fileId, old.containerUuid, old.uuid, if (old.kind == SEALED_NOTE) DELETE_PLAIN_NOTE else DELETE_PLAIN_FOLDER, old.revision, old.bytesSha256)
+                        DriveDeleteForGoodEntity(
+                            fileId, old.containerUuid, old.uuid, if (old.kind == SEALED_NOTE) DELETE_PLAIN_NOTE else DELETE_PLAIN_FOLDER, old.revision, old.bytesSha256, old.plainVersion,
+                        )
                     )
                 }
             }
@@ -918,7 +924,7 @@ internal class SealedDrivePass(
     // The old plain file of an item gone here before it went up sealed: it goes for good too
     private suspend fun retire(row: SealedSyncEntity, kind: String) {
         database.withWriteTransaction {
-            row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, row.containerUuid, row.uuid, kind, row.revision, row.bytesSha256)) }
+            row.fileId?.let { dao.upsertDeleteForGood(DriveDeleteForGoodEntity(it, row.containerUuid, row.uuid, kind, row.revision, row.bytesSha256, row.plainVersion)) }
             dao.deleteSealedSyncRow(row.kind, row.uuid)
         }
     }
@@ -966,7 +972,7 @@ internal class SealedDrivePass(
         val done = mutableListOf<DriveFile>()
         for (note in plainNotes) {
             val deletion = byFile[note.id]
-            val asLastSynced = deletion != null && (deletion.revision == null || deletion.revision == note.revision) && mayGo(deletion.uuid)
+            val asLastSynced = deletion != null && isAsLastSynced(deletion, note) && mayGo(deletion.uuid)
             if (asLastSynced || (open != null && takeInNote(container, folder, note, deletion, tree, open))) done += note
             else waiting += note.parents
         }
@@ -992,7 +998,7 @@ internal class SealedDrivePass(
             val file = tree.byId[deletion.fileId]
             when {
                 file == null -> dao.deleteDeleteForGood(deletion.fileId)
-                deletion.kind == DELETE_PLAIN_NOTE && deletion.revision != null && deletion.revision != file.revision -> {}
+                deletion.kind == DELETE_PLAIN_NOTE && !isAsLastSynced(deletion, file) -> {}
                 deletion.kind == DELETE_PLAIN_NOTE && !mayGo(deletion.uuid) -> {}
                 // A folder that still holds a note to take in, or what is in one, waits with it
                 holdsWaiting(file.id) || file.parents.any { holdsWaiting(it) } -> {}
@@ -1000,6 +1006,12 @@ internal class SealedDrivePass(
             }
         }
     }
+
+    // A plain note's file exactly as this device last synced it: its content revision and its Drive
+    // `version`, which a new title, place or trash changes too (a title is the file's name and leaves
+    // the revision as it was). Not known: it is taken in, never deleted unopened
+    private fun isAsLastSynced(deletion: DriveDeleteForGoodEntity, file: DriveFile): Boolean =
+        deletion.revision != null && deletion.revision == file.revision && deletion.plainVersion != null && deletion.plainVersion == file.version
 
     private suspend fun deleteForGood(deletion: DriveDeleteForGoodEntity) {
         drive.delete(deletion.fileId)
@@ -1090,7 +1102,7 @@ internal class SealedDrivePass(
         dao.deleteSealedSyncRow(SEALED_CONTAINER, container.uuid)
         for (deletion in dao.deleteForGoodRows().filter { it.containerUuid == container.uuid && it.kind == DELETE_SEALED }) {
             val file = tree.byId[deletion.fileId]
-            if (file == null || deletion.revision == null || file.revision == deletion.revision) drive.delete(deletion.fileId)
+            if (file == null || deletion.revision == null || (file.revision == deletion.revision && !changedSinceTheListing(file))) drive.delete(deletion.fileId)
             dao.deleteDeleteForGood(deletion.fileId)
         }
     }

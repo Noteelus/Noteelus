@@ -88,6 +88,9 @@ data class DriveFile(
     val createdTime: Instant,
     val appProperties: Map<String, String>,
     val size: Long? = null, // in bytes, for a file sent as bytes; null for a folder or a note
+    // Drive's `version`: changes with any change, its name, place, trash and properties too. A plain
+    // note's title is its name, which leaves the revision as it was (the review of K5)
+    val version: String = "",
 )
 
 // What a call to Drive can end with, never with a url, a token or a text in it
@@ -507,6 +510,7 @@ private data class FileJson(
         createdTime = createdTime?.let(Instant::parse) ?: Instant.fromEpochMilliseconds(0),
         appProperties = appProperties,
         size = size?.toLongOrNull(),
+        version = version.orEmpty(),
     )
 }
 
