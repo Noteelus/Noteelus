@@ -10,6 +10,7 @@ import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.ExplorerOrderDao
 import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
+import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.dao.TrashDao
 import com.melanoxy.noteelus.data.local.dao.UserPreferencesDao
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
@@ -22,6 +23,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.ContainerKeyEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.DriveDeleteForGoodEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
+import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedSyncEntity
 
 @Database(
     entities = [
@@ -35,9 +40,14 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
         DriveStateEntity::class,
         ContainerEntity::class,
         ContainerSyncEntity::class,
+        ContainerKeyEntity::class,
+        SealedSyncEntity::class,
+        SealedConflictEntity::class,
+        DriveDeleteForGoodEntity::class,
     ],
-    // 7: the containers and the scroll sync. Everything kept until then was test data: older files start empty
-    version = 7,
+    // 8: the encrypted containers. Everything kept until then was test data (the owner, 11 and 12
+    // November 2026): older files start empty and the notes come back from Drive
+    version = 8,
     //exportSchema = false
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -51,6 +61,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun trashDao() : TrashDao
     abstract fun driveDao() : DriveDao
     abstract fun containerDao() : ContainerDao
+    abstract fun sealedDao() : SealedDao
 
 
 }

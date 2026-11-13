@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.ui.theme.AppearanceState
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.melanoxy.noteelus.data.local.database.NoteeDatabase
+import com.melanoxy.noteelus.data.local.database.SealedRowsGuard
+import com.melanoxy.noteelus.data.local.database.SecureDeleteDriver
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.GetUserPreferencesUseCase
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UpsertUserPreferencesUseCase
 import com.melanoxy.noteelus.data.repository.documentFileRepository.DocumentFileRepository
@@ -57,11 +59,13 @@ val appModules = module {
 
 // Also called by the tests, so they open the database exactly like the app does
 fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
-    return setDriver(BundledSQLiteDriver())
+    return setDriver(SecureDeleteDriver(BundledSQLiteDriver()))
         .setQueryCoroutineContext(Dispatchers.IO)
-        // Every file of an older version held test data only (the owner, 11 November 2026): it
-        // starts empty rather than being migrated. One from a newer app is refused, never wiped
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6)
+        // Every file of an older version held test data only (the owner, 11 and 12 November 2026):
+        // it starts empty rather than being migrated, its settings and its Drive state with it. One
+        // from a newer app is refused, never wiped
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7)
+        .addCallback(SealedRowsGuard)
         .build()
 }
 
@@ -77,6 +81,7 @@ val databaseModule = module {
     single { get<NoteeDatabase>().trashDao() }
     single { get<NoteeDatabase>().driveDao() }
     single { get<NoteeDatabase>().containerDao() }
+    single { get<NoteeDatabase>().sealedDao() }
 }
 
 val viewModelModule = module {

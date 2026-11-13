@@ -1,0 +1,122 @@
+package com.melanoxy.noteelus.data.vault
+
+import com.melanoxy.noteelus.data.cipher.ByteSink
+import com.melanoxy.noteelus.data.cipher.ByteSource
+import com.melanoxy.noteelus.data.cipher.OpenedFileSink
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.buffer
+import okio.use
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+// Where the files of encrypted containers are kept in the app's data folder (docs/design/
+// encrypted-containers.md, §3):
+//
+//   sealed/<container uuid>/<uuid>.nfile    a file sealed, named by the uuid part of its stored name
+//   open/<container uuid>/<stored name>     a file opened for a player or another app, for a while
+//
+// A note's text keeps naming its file <uuid>.<ext>; the pane is given the path the file would have
+// under sealed/ with that name, which no file has, and the readers open it from the .nfile beside
+class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileSystem.SYSTEM) {
+
+    private val root = dataFolder.toPath()
+    private val sealedRoot = root / "sealed"
+    private val openRoot = root / "open"
+
+    fun plainFile(storedName: String): Path = root / storedName
+
+    fun sealedFolder(containerUuid: String): Path = sealedRoot / containerUuid
+
+    // null for a name that is not one the app gives a file: such a file is not one of a note's
+    fun sealedFile(containerUuid: String, storedName: String): Path? =
+        uuidPartOf(storedName)?.let { sealedFolder(containerUuid) / "$it.nfile" }
+
+    // The path the pane is given for a sealed file: the folder of its container, its stored name
+    fun shownPath(containerUuid: String, storedName: String): String = (sealedFolder(containerUuid) / storedName).toString()
+
+    // The container and the stored name of a path shownPath gave, null for any other path
+    fun sealedFileShownAt(path: String): Pair<String, String>? {
+        val shown = path.toPath()
+        val folder = shown.parent ?: return null
+        if (folder.parent != sealedRoot || shown.name.endsWith(".nfile")) return null
+        if (uuidPartOf(shown.name) == null) return null
+        return folder.name to shown.name
+    }
+
+    fun openFolder(containerUuid: String): Path = openRoot / containerUuid
+
+    fun exists(path: Path): Boolean = fileSystem.exists(path)
+
+    fun delete(path: Path) = fileSystem.delete(path, mustExist = false)
+
+    fun deleteFolder(path: Path) = fileSystem.deleteRecursively(path, mustExist = false)
+
+    // Every container whose sealed files are here
+    fun sealedContainers(): List<String> =
+        if (fileSystem.exists(sealedRoot)) fileSystem.list(sealedRoot).map { it.name } else emptyList()
+
+    // The opened copies of every container, at launch and at the app's end
+    fun emptyOpenFolders() = fileSystem.deleteRecursively(openRoot, mustExist = false)
+
+    // Written aside then put in place whole: a file cut by a crash or a full disk never shows as one
+    fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T {
+        path.parent?.let { fileSystem.createDirectories(it) }
+        val part = "$path.part".toPath()
+        try {
+            val result = fileSystem.sink(part).buffer().use { sink -> write(ByteSink { buffer, offset, length -> sink.write(buffer, offset, length) }) }
+            fileSystem.atomicMove(part, path)
+            return result
+        } catch (failure: Throwable) {
+            fileSystem.delete(part, mustExist = false)
+            throw failure
+        }
+    }
+
+    fun <T> read(path: Path, read: (ByteSource) -> T): T =
+        fileSystem.source(path).buffer().use { source -> read(ByteSource { buffer, offset, length -> source.read(buffer, offset, length) }) }
+
+    // A sink for an opened file that throws itself away: the cipher discards it on any refusal, so
+    // that no start of a cut file is left in clear
+    fun openedSink(path: Path): OpenedPartSink {
+        path.parent?.let { fileSystem.createDirectories(it) }
+        return OpenedPartSink(path)
+    }
+
+    inner class OpenedPartSink(private val path: Path) : OpenedFileSink {
+        private val part = "$path.part".toPath()
+        private val sink = fileSystem.sink(part).buffer()
+        private var closed = false
+
+        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+            sink.write(buffer, offset, length)
+        }
+
+        override fun discard() {
+            close()
+            fileSystem.delete(part, mustExist = false)
+        }
+
+        // Once the cipher said the file is whole
+        fun putInPlace() {
+            close()
+            fileSystem.atomicMove(part, path)
+        }
+
+        private fun close() {
+            if (closed) return
+            closed = true
+            runCatching { sink.close() }
+        }
+    }
+}
+
+// The uuid a stored name begins with, as storageFileName writes it, lower case: the associated
+// data of the file's seal. null for any other name
+@OptIn(ExperimentalUuidApi::class)
+internal fun uuidPartOf(storedName: String): String? {
+    val part = storedName.substringBefore('.')
+    val uuid = runCatching { Uuid.parse(part) }.getOrNull() ?: return null
+    return uuid.toString().takeIf { it == part.lowercase() }
+}

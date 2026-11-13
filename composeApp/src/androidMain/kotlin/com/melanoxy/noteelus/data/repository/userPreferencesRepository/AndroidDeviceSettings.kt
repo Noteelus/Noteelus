@@ -11,4 +11,10 @@ class AndroidDeviceSettings(context: Context) : DeviceSettings {
     override fun setBoolean(key: String, value: Boolean) {
         preferences.edit().putBoolean(key, value).apply()
     }
+
+    override fun int(key: String): Int? = if (preferences.contains(key)) preferences.getInt(key, 0) else null
+
+    override fun setInt(key: String, value: Int) {
+        preferences.edit().putInt(key, value).apply()
+    }
 }

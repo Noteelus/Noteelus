@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.local.dao.FolderDao
 import com.melanoxy.noteelus.data.local.dao.NoteDao
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
+import com.melanoxy.noteelus.data.local.domain.entities.note.holdsItsText
 import com.melanoxy.noteelus.notee.format.TextAndSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -71,6 +72,9 @@ interface NoteePaneFocus {
     fun link() {}
 }
 
+// The note the lock of a container left, and the editor's buffer right after it
+data class LeftNote(val noteId: Long, val bufferId: Long)
+
 // The open note. All its text goes through here and it alone writes that text to the database
 class NoteEditorSession(
     private val noteDao: NoteDao,
@@ -80,6 +84,8 @@ class NoteEditorSession(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic, // tells keys close together
     // The explorer's order on this device, which picks the note a folder opens on
     private val sortMode: suspend () -> SortMode = { SortMode.Manual },
+    // The notes of encrypted containers: opened and sealed by the vault, the plain ones untouched
+    private val sealed: SealedNotes = PlainNotesOnly,
     private val highlight: (String) -> AnnotatedString, // called on the main thread and off it
 ) {
 
@@ -230,16 +236,21 @@ class NoteEditorSession(
     // explorer takes the user into the note, where the cursor shows
     // byLink says the note is opened by a tap on its chip in the open note: the pane then shows the
     // arrow that leads back to it
+    // A note of a locked container, or one that does not open, changes nothing
     suspend fun openNote(noteId: Long, withItsCaret: Boolean = false, byLink: Boolean = false) {
         inOrder {
             if (noteId != editorStateFlow.value.noteId) {
-                noteDao.getNoteById(noteId).first()?.let { note ->
+                opened(noteDao.getNoteById(noteId).first())?.let { note ->
                     val caret = if (withItsCaret) caretOfNotes[note.id] ?: TextRange(note.content.length) else TextRange.Zero
                     save(swapTo(note.place, note, caret, if (byLink) Arrival.ByLink else Arrival.Opened))
                 }
             }
         }
     }
+
+    // The note as the editor may hold it: null while its container is locked, or when it does not open
+    private suspend fun opened(note: NoteEntity?): NoteEntity? =
+        note?.let { (sealed.opening(it) as? NoteOpening.Opened)?.note }
 
     // ---- PRÉCÉDENT, SUIVANT ----
 
@@ -256,8 +267,9 @@ class NoteEditorSession(
             var note: NoteEntity? = null
             while (note == null) {
                 val target = (if (arrival == Arrival.Back) history.previous else history.next) ?: return@inOrder false
-                note = noteDao.getNoteById(target).first()
-                // Deleted by Drive on another device, which the history was not told of
+                // Deleted by Drive on another device, which the history was not told of. A note of a
+                // container locked meanwhile, or one that no longer opens, is passed over the same way
+                note = opened(noteDao.getNoteById(target).first())
                 if (note == null) history.forget(target)
             }
             save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange(note.content.length), arrival))
@@ -274,10 +286,10 @@ class NoteEditorSession(
     // on: a note or a folder the user opened, or text he typed, while the database answered stays
     suspend fun reopenAtLaunch(noteId: Long) {
         inOrder {
-            val note = noteDao.getNoteById(noteId).first()
             val open = editorStateFlow.value
-            if (note != null && open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
-                save(swapTo(note.place, note))
+            if (open.bufferId == LAUNCH_BUFFER_ID && open.textFieldValue.text.isEmpty()) {
+                // One of an encrypted container is locked at launch: the editor stays empty, nothing asks
+                opened(noteDao.getNoteById(noteId).first())?.let { note -> save(swapTo(note.place, note)) }
             }
         }
     }
@@ -287,12 +299,23 @@ class NoteEditorSession(
     // A container opens as a folder does, on the first of its own notes
     suspend fun selectContainer(containerId: Long) = select(NotePlace.Container(containerId))
 
+    // A locked container is never the open place
     private suspend fun select(place: NotePlace) {
         inOrder {
-            if (place != editorStateFlow.value.place) {
-                save(swapTo(place, notesOf(place).inExplorerOrder(sortMode()).firstOrNull()))
+            if (place != editorStateFlow.value.place && !sealed.isLocked(place)) {
+                save(swapTo(place, firstThatOpens(notesOf(place).inExplorerOrder(sortMode()))))
             }
         }
+    }
+
+    // The first of these notes, a list's head-only copies, opened whole: one that does not open is
+    // passed over, as never shown in the editor
+    private suspend fun firstThatOpens(notes: List<NoteEntity>): NoteEntity? {
+        for (note in notes) {
+            if (note.holdsItsText) return note
+            opened(noteDao.getNoteById(note.id).first())?.let { return it }
+        }
+        return null
     }
 
     suspend fun createNewNote(folderId: Long): Long = createNewNote(NotePlace.Folder(folderId))
@@ -301,7 +324,10 @@ class NoteEditorSession(
     suspend fun createNewNote(place: NotePlace): Long {
         return inOrder {
             val open = editorStateFlow.value
-            if (open.noteId == null) {
+            if (sealed.isLocked(place)) {
+                // Nothing goes into a locked container: the note open stays
+                open.noteId ?: -1L
+            } else if (open.noteId == null) {
                 adoptDraft(open, place)
             } else {
                 val note = insertNote(place, content = "")
@@ -324,7 +350,7 @@ class NoteEditorSession(
             val isThere = when (place) {
                 is NotePlace.Folder -> folderDao.getFolderById(place.folderId).first() != null
                 is NotePlace.Container -> folderDao.isContainerLive(place.containerId)
-            }
+            } && !sealed.isLocked(place)
             if (isThere) {
                 val imported = notes.map { (title, text) -> insertNote(place, text, title) }
                 imported.lastOrNull()?.let { save(swapTo(place, it)) }
@@ -361,7 +387,7 @@ class NoteEditorSession(
                 val position = notes.indexOfFirst { it.id == noteId }
                 val remainingNotes = notes.filter { it.id != noteId }
                 noteDao.softDelete(noteId, now())
-                swapTo(open.place, remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())
+                swapTo(open.place, firstThatOpens(listOfNotNull(remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull())))
             } else {
                 noteDao.softDelete(noteId, now())
                 save(open)
@@ -450,10 +476,64 @@ class NoteEditorSession(
         val notes = notesOf(open.place)
         val position = notes.indexOfFirst { it.id == noteId }
         val remainingNotes = notes.filter { it.id != noteId }
-        val next = remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()
+        val next = firstThatOpens(listOfNotNull(remainingNotes.getOrNull(position) ?: remainingNotes.lastOrNull()))
         val hasLeft = swapToIf(open.place, next) { it.noteId == noteId && it.textFieldValue.text == expected } != null
         if (hasLeft) history.forget(noteId)
         return hasLeft
+    }
+
+    // ---- ENCRYPTED CONTAINERS ----
+
+    // The lock of one encrypted container (docs/design/encrypted-containers.md, §4, steps 2 and 3),
+    // in the session's order, its key still there: the open note or the draft of a place of it is
+    // saved, sealed, and the editor leaves it for nothing, every key typed until the swap with it.
+    // Its notes leave the history, as deleted ones do. Then wipe runs, still in this order, so that
+    // no save can come between the last seal and the key's going: it must not call the session.
+    // The note left, to open again at the next unlock, null when none was open there
+    suspend fun leaveContainer(isInIt: suspend (NotePlace) -> Boolean, isItsNote: suspend (Long) -> Boolean, wipe: suspend () -> Unit): LeftNote? {
+        return inOrder {
+            val open = editorStateFlow.value
+            val left = if (open.place?.let { isInIt(it) } == true) {
+                // The state replaced, saved under its own id with the key still there. Its undo
+                // history goes with it: it holds the text in clear, and the note opened again
+                // starts with none, as any note opened
+                val replaced = swapTo(place = null, note = null)
+                noteIdAdopted = null
+                save(replaced)
+                // A draft saved there just became a note of it
+                val noteId = replaced.noteId ?: noteIdAdopted
+                noteId?.let { LeftNote(it, editorStateFlow.value.bufferId) }
+            } else {
+                save(open)
+                null
+            }
+            history.noteIds.forEach { if (isItsNote(it)) history.forget(it) }
+            wipe()
+            left
+        }
+    }
+
+    // The note the lock left, opened again only while the editor is as the lock left it: an empty
+    // draft, nothing opened or typed since
+    suspend fun reopenAfterUnlock(left: LeftNote) {
+        inOrder {
+            val open = editorStateFlow.value
+            if (open.bufferId == left.bufferId && open.noteId == null && open.textFieldValue.text.isEmpty()) {
+                opened(noteDao.getNoteById(left.noteId).first())?.let { note ->
+                    save(swapTo(note.place, note, caretOfNotes[note.id] ?: TextRange.Zero))
+                }
+            }
+        }
+    }
+
+    // The encryption of a container and its removal write every row of it at once: the open note
+    // saved first, and no save, opening or deletion while they run. The open note's text, the same
+    // before and after, stays in the editor; its next save goes the new way
+    suspend fun <T> holdForSealing(block: suspend () -> T): T {
+        return inOrder {
+            save(editorStateFlow.value)
+            block()
+        }
     }
 
     // ---- SAVE ----
@@ -490,6 +570,9 @@ class NoteEditorSession(
         arrival: Arrival = Arrival.Opened,
         check: (NoteEditorState) -> Boolean,
     ): NoteEditorState? {
+        // A sealed row as stored, or a copy with its head alone, holds no text to show: saved over,
+        // it would replace the note's real text
+        check(note?.holdsItsText != false) { "a note of an encrypted container that was not opened" }
         val text = note?.content ?: ""
         val textFieldValue = TextFieldValue(highlight(text), caret)
         while (true) {
@@ -522,20 +605,27 @@ class NoteEditorSession(
         if (text == state.savedText) return
 
         if (state.noteId != null) {
-            noteDao.updateContentNote(state.noteId, text, now())
+            // A sealed note's text and head go through the vault, never into the clear columns
+            if (sealed.writeText(state.noteId, text, now()) == Writing.Plain) noteDao.updateContentNote(state.noteId, text, now())
             editorStateMutableStateFlow.update { current ->
                 if (current.bufferId == state.bufferId) current.copy(savedText = text) else current
             }
         } else if (text.isNotBlank()) {
-            adoptDraft(state, state.place ?: NotePlace.Folder(firstFolderId()))
+            // A draft never lands in a locked container: it goes to the first plain folder instead
+            val place = state.place?.takeUnless { sealed.isLocked(it) } ?: NotePlace.Folder(firstFolderId())
+            adoptDraft(state, place)
         }
     }
+
+    // The note the last draft adopted became, for the lock that saves a draft of its container
+    private var noteIdAdopted: Long? = null
 
     // The buffer takes the new id unless it has moved on to another note in the meantime. Keys
     // typed during the insert stay in it, and the next save writes them
     private suspend fun adoptDraft(draft: NoteEditorState, place: NotePlace): Long {
         val text = draft.textFieldValue.text
         val note = insertNote(place, text)
+        noteIdAdopted = note.id
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId == draft.bufferId) {
                 current.copy(folderId = place.folderId, containerId = place.containerId, noteId = note.id, savedText = text)
@@ -548,8 +638,10 @@ class NoteEditorSession(
         return note.id
     }
 
+    // Never a folder of an encrypted container, open or locked: a draft there would be sealed
+    // behind a password the owner may not have typed for it. Such a folder has a sealed head
     private suspend fun firstFolderId(): Long {
-        return folderDao.getAllFoldersFlow().first().firstOrNull()?.id
+        return folderDao.getAllFoldersFlow().first().firstOrNull { it.sealedHead == null && !sealed.isLocked(NotePlace.Folder(it.id)) }?.id
             ?: folderDao.insertLast(FolderEntity(name = DRAFT_FOLDER_NAME))
     }
 
@@ -561,13 +653,20 @@ class NoteEditorSession(
             title = title ?: "Note ${notesOf(place).size + 1}",
             content = content,
         )
-        return note.copy(id = noteDao.insertLast(note))
+        // Sealed by the vault in an encrypted container; the editor keeps this clear copy
+        val id = when (val insertion = sealed.insert(note)) {
+            Insertion.Plain -> noteDao.insertLast(note)
+            is Insertion.Sealed -> insertion.id
+            Insertion.Locked -> throw ContainerLockedException()
+        }
+        return note.copy(id = id)
     }
 
+    // Head-only copies for a sealed note: enough to count and to order, never a text to open
     private suspend fun notesOf(place: NotePlace?): List<NoteEntity> = when (place) {
         null -> emptyList()
-        is NotePlace.Folder -> noteDao.getNotesAssociatedWithAFolderFlow(place.folderId).first()
-        is NotePlace.Container -> noteDao.getNotesDirectlyInContainerFlow(place.containerId).first()
+        is NotePlace.Folder -> sealed.headsOf(noteDao.getNotesAssociatedWithAFolderFlow(place.folderId).first())
+        is NotePlace.Container -> sealed.headsOf(noteDao.getNotesDirectlyInContainerFlow(place.containerId).first())
     }
 
     private fun now(): Long = Clock.System.now().toEpochMilliseconds()

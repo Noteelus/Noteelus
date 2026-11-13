@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.local.domain.entities.container
 
+import androidx.room3.ColumnInfo
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Entity
 import androidx.room3.Index
@@ -29,4 +30,8 @@ data class ContainerEntity(
     val deletedAt: Instant? = null,
     val creationInstant: Instant = Clock.System.now(), // what the Date sort reads
     val position: Int = 0, // the manual order among the containers, on this device only
+    // Its folders and notes are sealed (docs/design/encrypted-containers.md, §3). Its own row stays
+    // in clear: only its name and its padlock show while it is locked
+    @ColumnInfo(defaultValue = "0")
+    val isEncrypted: Boolean = false,
 )

@@ -7,10 +7,6 @@ import androidx.sqlite.execSQL
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptDesktopLayout
-import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.keptLayoutMode
-import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
-import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.di.buildNoteeDatabase
 import com.melanoxy.noteelus.utils.NOTEE_DATABASE_NAME
 import kotlinx.coroutines.flow.first
@@ -73,14 +69,14 @@ class NoteeDatabaseUpgradeTest {
         }
     }
 
-    // Every version before the containers held test data only: each starts empty, and keeps what
-    // is written into it from then on
+    // Every version before the encrypted containers held test data only: each starts empty, and
+    // keeps what is written into it from then on
     @Test
-    fun everyOlderDatabaseStartsEmptyAtVersion7AndKeepsWorking() = runTest {
-        for (version in 1..6) {
+    fun everyOlderDatabaseStartsEmptyAtVersion8AndKeepsWorking() = runTest {
+        for (version in 1..7) {
             directory.listFiles()?.forEach { it.delete() }
             writeDatabaseFromSchema(version)
-            if (version == 6) {
+            if (version >= 6) {
                 withoutRoom { connection ->
                     connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position) VALUES (1, 'Old', 0, 'f', 0, 0)")
                     connection.execSQL(
@@ -101,7 +97,7 @@ class NoteeDatabaseUpgradeTest {
             assertEquals(listOf(containerId), reopened.folderDao().getAllFoldersFlow().first().map { it.containerId })
             assertEquals(1, reopened.noteDao().getNotesAssociatedWithAFolderFlow(folderId).first().size)
             reopened.close()
-            assertEquals(7, withoutRoom { it.readLong("PRAGMA user_version") })
+            assertEquals(8, withoutRoom { it.readLong("PRAGMA user_version") })
         }
     }
 
@@ -117,61 +113,59 @@ class NoteeDatabaseUpgradeTest {
     }
 
     @Test
-    fun aFreshInstallIsVersion7AsExported() = runTest {
+    fun aFreshInstallIsVersion8AsExported() = runTest {
         writeDatabaseWithOneFolder()
 
-        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/7.json").readText()
+        val exported = File("schemas/${NoteeDatabase::class.qualifiedName}/8.json").readText()
         val identityHash = Json.parseToJsonElement(exported).jsonObject.getValue("database").jsonObject
             .getValue("identityHash").jsonPrimitive.content
         withoutRoom { connection ->
-            assertEquals(7, connection.readLong("PRAGMA user_version"))
+            assertEquals(8, connection.readLong("PRAGMA user_version"))
             assertEquals(listOf(listOf(identityHash)), connection.readRows("SELECT identity_hash FROM room_master_table"))
+            // The guard of encrypted containers comes with the file, not with Room's schema
+            assertEquals(
+                listOf("sealedFolderInsert", "sealedFolderUpdate", "sealedNoteInsert", "sealedNoteUpdate"),
+                connection.readRows("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").map { it.single() },
+            )
         }
     }
 
-    // The file the version before the kept layout left behind (commit 7a1a227a): schema 7, which
-    // this version did not change, with the setting « Ouverture d'une note » as the 0 or 1 of a
-    // Boolean in its column and nothing in uniqueId. It opens as it is: nothing is wiped, 1 is
-    // Minimal and 0 Avancé, the other settings are read, and the layout is written in those two
-    // columns under the same version and the same identity hash
+    // The file the version before the encrypted containers left behind, schema 7, as the owner's
+    // devices hold it: notes, his settings, Drive's state and its sync rows. All of it was test data
+    // (the owner, 12 November 2026): it opens empty at version 8, the settings start as on a new
+    // install, and Drive, which no longer knows its folder, matches every note again by its uuid as
+    // on a first sync, so that the notes come back from Drive
     @Test
-    fun theDatabaseOfTheVersionBeforeTheKeptLayoutKeepsItsNotesAndItsChoice() = runTest {
-        for ((stored, mode) in listOf(1 to LayoutMode.Minimal, 0 to LayoutMode.Advanced)) {
-            directory.listFiles()?.forEach { it.delete() }
-            writeDatabaseFromSchema(7)
-            withoutRoom { connection ->
-                connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position) VALUES (1, 'Kept', 0, 'f', 0, 0)")
-                connection.execSQL(
-                    "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
-                        "VALUES (1, 1, 'Kept', 'its text', 0, 0, 'n', 0, 0)"
-                )
-                connection.execSQL(
-                    "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
-                        "grantRecordingPermissionTimeAsked, appVersionCode, textScale) VALUES (1, 0, $stored, 1, 0, 0, 1.25)"
-                )
-            }
-            val hash = withoutRoom { it.readRows("SELECT identity_hash FROM room_master_table") }
+    fun aVersion7DatabaseOpensEmptyItsSettingsAndDriveStateWithIt() = runTest {
+        writeDatabaseFromSchema(7)
+        withoutRoom { connection ->
+            connection.execSQL("INSERT INTO container (id, name, color, updatedInstant, uuid, creationInstant, position) VALUES (1, 'Box', 'Grey', 0, 'c', 0, 0)")
+            connection.execSQL("INSERT INTO folder (id, name, updatedInstant, uuid, creationInstant, position, containerId) VALUES (1, 'Kept', 0, 'f', 0, 0, 1)")
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
+                    "VALUES (1, 1, 'Kept', 'its text', 0, 0, 'n', 0, 0)"
+            )
+            connection.execSQL(
+                "INSERT INTO userPreferences (id, noteeIsAlwaysOnTop, isEditorStartInMinimalistMode, isEditorShowLineNumber, " +
+                    "grantRecordingPermissionTimeAsked, appVersionCode, textScale) VALUES (1, 0, 1, 1, 0, 0, 1.25)"
+            )
+            connection.execSQL("INSERT INTO driveState (id, rootFolderId) VALUES (1, 'root')")
+            connection.execSQL("INSERT INTO noteSync (uuid, fileId, revision, title, content, folderUuid, deleted) VALUES ('n', 'file', 'r', 'Kept', 'its text', 'f', 0)")
+        }
 
-            val database = openDatabase()
-            val preferences = database.userPreferencesDao().readUserPreferences()!!
-            assertEquals(mode, preferences.keptLayoutMode, "the setting stored as $stored")
-            assertEquals(DesktopLayout(), preferences.keptDesktopLayout)
-            assertEquals(1.25f, preferences.textScale)
-            assertEquals(listOf("Kept"), database.folderDao().getAllFoldersFlow().first().map { it.name })
-            assertEquals("its text", database.noteDao().getNoteById(1).first()?.content)
-            val layout = DesktopLayout(isExplorerOpen = true)
-            database.userPreferencesDao().update { it.copy(layoutMode = LayoutMode.Rendered.stored, desktopLayout = layout.encode()) }
-            database.close()
+        val database = openDatabase()
+        assertEquals(emptyList(), database.containerDao().getAllContainersFlow().first())
+        assertEquals(emptyList(), database.folderDao().getAllFoldersFlow().first())
+        assertEquals(null, database.noteDao().getNoteById(1).first())
+        assertEquals(null, database.userPreferencesDao().readUserPreferences())
+        assertEquals(null, database.driveDao().rootFolderId())
+        assertEquals(emptyList(), database.driveDao().noteSyncRows())
+        database.close()
 
-            withoutRoom { connection ->
-                assertEquals(7, connection.readLong("PRAGMA user_version"))
-                assertEquals(hash, connection.readRows("SELECT identity_hash FROM room_master_table"))
-                assertEquals(
-                    listOf(listOf("1", "2", layout.encode(), "1.25")),
-                    connection.readRows("SELECT id, isEditorStartInMinimalistMode, uniqueId, textScale FROM userPreferences"),
-                )
-                assertEquals(listOf(listOf("Kept", "its text")), connection.readRows("SELECT title, content FROM note"))
-            }
+        withoutRoom { connection ->
+            assertEquals(8, connection.readLong("PRAGMA user_version"))
+            assertEquals(emptyList(), connection.readRows("SELECT title, content FROM note"))
+            assertEquals(0, connection.readLong("SELECT COUNT(*) FROM containerKey"))
         }
     }
 
@@ -194,9 +188,9 @@ class NoteeDatabaseUpgradeTest {
     @Test
     fun aDatabaseOfANewerAppFailsInsteadOfBeingWiped() = runTest {
         writeDatabaseWithOneFolder()
-        withoutRoom { it.execSQL("PRAGMA user_version = 8") }
+        withoutRoom { it.execSQL("PRAGMA user_version = 9") }
 
-        assertOpeningFailsAndKeepsTheFolder("A migration from 8 to 7 was required")
+        assertOpeningFailsAndKeepsTheFolder("A migration from 9 to 8 was required")
     }
 
     @Test

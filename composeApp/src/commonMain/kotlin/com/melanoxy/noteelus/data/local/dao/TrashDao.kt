@@ -12,6 +12,10 @@ import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import kotlinx.coroutines.flow.Flow
 
+// The container a note is in, -1 for one of a folder of the root: never NULL, which NOT IN reads as unknown
+private const val CONTAINER_OF_A_NOTE =
+    "COALESCE((SELECT containerId FROM $FOLDER_TABLE_NAME WHERE $FOLDER_TABLE_NAME.id = $NOTE_TABLE_NAME.folderId), $NOTE_TABLE_NAME.containerId, -1)"
+
 // The Corbeille: the notes deleted, whose rows the soft delete keeps. Restoring one is a change
 // that sync must pass on, as the deletion was, so updatedInstant moves. Deleting for good is what
 // the owner asks for there: the rows go
@@ -34,16 +38,21 @@ interface TrashDao {
     @Query("SELECT * FROM $NOTE_TABLE_NAME WHERE id = :noteId AND deletedAt IS NOT NULL")
     suspend fun trashedNote(noteId: Long): NoteEntity?
 
+    // Deleted or not, as its note is
+    @Query("SELECT * FROM $FOLDER_TABLE_NAME WHERE id = :folderId")
+    suspend fun folderRow(folderId: Long): com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity?
+
     @Query("SELECT containerId FROM $FOLDER_TABLE_NAME WHERE id = :folderId")
     suspend fun containerIdOfFolder(folderId: Long): Long?
 
-    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :folderId AND deletedAt IS NOT NULL")
+    // A sealed row's dates are in its head and stay 0 here
+    @Query("UPDATE $FOLDER_TABLE_NAME SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :restoredInstant ELSE 0 END WHERE id = :folderId AND deletedAt IS NOT NULL")
     suspend fun restoreFolder(folderId: Long, restoredInstant: Long)
 
     @Query("UPDATE $CONTAINER_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :containerId AND deletedAt IS NOT NULL")
     suspend fun restoreContainer(containerId: Long, restoredInstant: Long)
 
-    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = NULL, updatedInstant = :restoredInstant WHERE id = :noteId AND deletedAt IS NOT NULL")
+    @Query("UPDATE $NOTE_TABLE_NAME SET deletedAt = NULL, updatedInstant = CASE WHEN sealedHead IS NULL THEN :restoredInstant ELSE 0 END WHERE id = :noteId AND deletedAt IS NOT NULL")
     suspend fun restoreNote(noteId: Long, restoredInstant: Long)
 
     // A note of a folder or a container deleted brings them back, holding that note alone: their
@@ -96,6 +105,21 @@ interface TrashDao {
     @Transaction
     suspend fun empty() {
         deleteTrashedNotes()
+        deleteEmptyDeletedFolders()
+        deleteEmptyDeletedContainers()
+    }
+
+    // The same, the notes of these containers left where they are: those of a locked encrypted
+    // container, whose line only says it is locked (docs/design/encrypted-containers.md, §4)
+    @Query("DELETE FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)")
+    suspend fun deleteTrashedNotesLeaving(keptContainerIds: List<Long>)
+
+    @Query("SELECT id FROM $NOTE_TABLE_NAME WHERE deletedAt IS NOT NULL AND $CONTAINER_OF_A_NOTE NOT IN (:keptContainerIds)")
+    suspend fun trashedNoteIdsLeaving(keptContainerIds: List<Long>): List<Long>
+
+    @Transaction
+    suspend fun emptyLeaving(keptContainerIds: List<Long>) {
+        deleteTrashedNotesLeaving(keptContainerIds)
         deleteEmptyDeletedFolders()
         deleteEmptyDeletedContainers()
     }
