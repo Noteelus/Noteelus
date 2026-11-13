@@ -53,6 +53,7 @@ class PaneTextMenuTest {
     private class TestClipboard : Clipboard {
         private val awtClipboard = java.awt.datatransfer.Clipboard("PaneTextMenuTest").apply { setContents(StringSelection("collé"), null) }
         override val nativeClipboard get() = awtClipboard
+        val text get() = awtClipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as String
         override suspend fun getClipEntry(): ClipEntry? = awtClipboard.getContents(null)?.let { ClipEntry(it) }
         override suspend fun setClipEntry(clipEntry: ClipEntry?) {
             (clipEntry?.nativeClipEntry as? Transferable)?.let { awtClipboard.setContents(it, null) }
@@ -192,6 +193,37 @@ class PaneTextMenuTest {
         app.waitForEditorText("abcdcollé")
         undo()
         app.waitForEditorText("abcd")
+        undo()
+        app.waitForEditorText(note)
+    }
+
+    // Couper from the menu is a step of its own too: Annuler gives the words back where they were,
+    // the letters typed before it stay, and Rétablir cuts the same words again
+    @Test
+    fun cutFromTheMenuIsAStepOfItsOwn() = runBlocking {
+        val note = "Un paragraphe simpl"
+        val whole = "Un paragraphe simple"
+        open(note, shows = note)
+        typeIn(note)
+        scene.typeText("e")
+        app.waitForEditorText(whole)
+        scene.selectInFocusedField(3, 13)
+        scene.renderFrame()
+        rightClickOn(whole) { cut in menuLabels() }
+        scene.clickOn(isText(cut))
+        waitForTheMenuToClose()
+        app.waitForEditorText("Un  simple")
+        assertEquals("paragraphe", clipboard.text)
+        undo()
+        app.waitForEditorText(whole)
+        app.waitUntil("the text shows the words again") { scene.renderFrame(); scene.focusedFieldText == whole }
+        // The caret before the words given back. They are not selected again: the pane keeps no
+        // selection for Annuler to give back (docs/BACKLOG.md, row R, what is left)
+        assertEquals(TextRange(3), scene.focusedFieldSelection)
+        app.ui { session.redo(app.bufferId) }
+        app.waitForEditorText("Un  simple")
+        undo()
+        app.waitForEditorText(whole)
         undo()
         app.waitForEditorText(note)
     }
