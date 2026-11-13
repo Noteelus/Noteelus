@@ -28,6 +28,7 @@ import com.melanoxy.noteelus.data.services.canKeepKeys
 import com.melanoxy.noteelus.data.services.desktopNoteeKeyStore
 import com.melanoxy.noteelus.data.services.letGoOfVideos
 import com.melanoxy.noteelus.notee.NoteeKey
+import com.melanoxy.noteelus.notee.NoteeTableAligner
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.PlatformFilePicker
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.mac.foundation.Foundation
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
@@ -673,5 +674,14 @@ private suspend fun SelfTestApp.preferences(): String {
     preferences.setTypewriterMode(!before)
     check(preferences.userPreferencesFlow.first().typewriterMode == !before) { "the typewriter mode was not written" }
     preferences.setTypewriterMode(before)
-    return "the typewriter mode, written and read back"
+    val aligned = preferences.userPreferencesFlow.first().alignEditorTables
+    preferences.setAlignEditorTables(!aligned)
+    check(preferences.userPreferencesFlow.first().alignEditorTables == !aligned) { "the tables' setting was not written" }
+    preferences.setAlignEditorTables(aligned)
+    // The editor's tables lined up by the shrunk build's code, the note's text kept
+    val table = "| a | b |\n|---|---:|\n| long | 1 |"
+    val shown = checkNotNull(NoteeTableAligner().shownOf(table, 80)) { "the editor does not line up the table" }
+    check(shown.text == "| a    |  b |\n|------|---:|\n| long |  1 |") { "the editor shows the table as « ${shown.text} »" }
+    check((0..table.length).all { shown.toNote(shown.toShown(it)) == it }) { "the way between the note and the table shown is lost" }
+    return "the typewriter mode and the tables' setting, written and read back; a table lined up"
 }

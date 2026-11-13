@@ -144,6 +144,10 @@ fun EditorScreen(
             acceptsFiles = editorUiState.acceptsFiles,
             onDropFiles = { files, text, offset -> editorUiState.onDropFiles(files, FileDropPlace(editorState.bufferId, text, offset)) },
             onPasteFiles = editorUiState.onPasteFiles,
+            // The session's value of this note now, ahead of the field by the keys of this frame
+            newestValue = {
+                editorUiState.editorStateFlow.value.takeIf { it.bufferId == editorState.bufferId }?.textFieldValue ?: editorState.textFieldValue
+            },
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

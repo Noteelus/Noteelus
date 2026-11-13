@@ -37,7 +37,11 @@ data class UserPreferencesEntity (
     @ColumnInfo(name = "isEditorStartInMinimalistMode")
     val layoutMode: Int = LayoutMode.Default.stored,
     val isEditorShowLineNumber: Boolean = true,
-    val grantRecordingPermissionTimeAsked: Int = 0,
+    // The raw editor shows its tables as they are typed, their columns not lined up: off by default.
+    // Kept in the column of a setting the app never used, 0 in every row, so that the schema stays
+    // that of version 7 and no device starts empty for it
+    @ColumnInfo(name = "grantRecordingPermissionTimeAsked")
+    val editorTablesAsTyped: Boolean = false,
     val platform: Platform? = null,
     val appVersionName:String? = null,
     val appVersionCode: Int = 0,
@@ -82,7 +86,11 @@ data class UserPreferencesEntity (
     val explorerFavouritesOnly: Boolean = false,
     @ColumnInfo(defaultValue = "")
     val explorerOpenFolderIds: String = "", // the ids of the open folders, then « c » and the id of each open container, comma separated
-)
+) {
+    // The raw editor lines up its tables' columns, on the screen only. A getter with no field of its
+    // own: Room makes no column of it (the schema test holds it at version 7)
+    val alignEditorTables: Boolean get() = !editorTablesAsTyped
+}
 
 // Outside the entity: Room would take a property inside it for a column
 val UserPreferencesEntity.keptLayoutMode: LayoutMode get() = LayoutMode.ofStored(layoutMode)
