@@ -110,7 +110,7 @@ internal suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String
                 "(note.title != '' OR note.content != '' OR note.creationInstant != 0 OR note.updatedInstant != 0 " +
                 "OR (note.sealedHead IS NULL AND note.waitsForSeal = 0) OR note.sealedBody IS NULL)",
             "SELECT 'folder ' || folder.id FROM folder JOIN container ON container.id = folder.containerId WHERE container.isEncrypted = 1 AND " +
-                "(folder.name != '' OR folder.creationInstant != 0 OR folder.updatedInstant != 0 OR folder.sealedHead IS NULL)",
+                "folder.waitsForSeal = 0 AND (folder.name != '' OR folder.creationInstant != 0 OR folder.updatedInstant != 0 OR folder.sealedHead IS NULL)",
             "SELECT 'sealed note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
                 "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
                 "WHERE note.sealedHead IS NOT NULL AND (container.isEncrypted IS NULL OR container.isEncrypted = 0)",

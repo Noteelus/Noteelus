@@ -218,7 +218,7 @@ class FakeDrive(private val idPrefix: String = "file") {
     }
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {
-        val kinds = Regex("value='(\\w+)'").findAll(query).map { it.groupValues[1] }.toSet()
+        val kinds = Regex("value='([\\w-]+)'").findAll(query).map { it.groupValues[1] }.toSet()
         val parent = Regex("'([^']+)' in parents").find(query)?.groupValues?.get(1)
         val matching = files.values
             .filter { it.appProperties[DRIVE_KIND] in kinds }

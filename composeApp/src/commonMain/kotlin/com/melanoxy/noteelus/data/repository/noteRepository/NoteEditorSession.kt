@@ -445,6 +445,19 @@ class NoteEditorSession(
     // back, and is saved. false, with nothing changed, when noteId is not open or its text is no
     // longer expected: what was typed since wins
     suspend fun replaceOpenText(noteId: Long, expected: String, text: String): Boolean {
+        val replaced = replaceOpenTextOnly(noteId, expected, text, isSaved = false)
+        replaced?.let { save(it) }
+        return replaced != null
+    }
+
+    // Inside holdForDrive only. The same for a sealed note whose bytes Drive brought: the caller
+    // writes those very bytes in the same hold, so the text is not saved here. Sealed again, with a
+    // new nonce and a new edit date, it would read as an edit and go back to Drive, again and again
+    // between two devices that both have it open (lot K5)
+    suspend fun replaceOpenTextAsSaved(noteId: Long, expected: String, text: String): Boolean =
+        replaceOpenTextOnly(noteId, expected, text, isSaved = true) != null
+
+    private fun replaceOpenTextOnly(noteId: Long, expected: String, text: String, isSaved: Boolean): NoteEditorState? {
         val now = timeSource.markNow()
         var replaced: NoteEditorState? = null
         editorStateMutableStateFlow.update { current ->
@@ -458,13 +471,13 @@ class NoteEditorSession(
                 current.copy(
                     textFieldValue = changed.copy(annotatedString = highlight(text)),
                     undoHistory = current.undoHistory.after(current.textFieldValue, changed, EditKind.Step, now),
+                    savedText = if (isSaved) text else current.savedText,
                 ).also { replaced = it }
             } else {
                 current
             }
         }
-        replaced?.let { save(it) }
-        return replaced != null
+        return replaced
     }
 
     // Inside holdForDrive only. The editor leaves the open note for the next one of its folder, as

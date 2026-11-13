@@ -56,6 +56,17 @@ const val DRIVE_KIND_ATTACHMENT = "attachment"
 const val DRIVE_UUID = "uuid"
 const val DRIVE_STORED_NAME = "stored" // an attachment's name in the notes, which Drive's own name may stop being
 
+// An encrypted container on Drive (docs/design/encrypted-containers.md, §6): a folder of « Noteelus »
+// whose name and colour are readable, everything in it a flat file named by its uuid. Kinds and uuids
+// only in appProperties: no ciphertext fits there, and no editing date is in clear
+const val DRIVE_KIND_SEALED_CONTAINER = "sealed-container"
+const val DRIVE_KIND_CONTAINER_KEY = "container-key" // <container uuid>.nkey, the key file
+const val DRIVE_KIND_SEALED_FOLDER = "sealed-folder" // <folder uuid>.nfolder
+const val DRIVE_KIND_SEALED_NOTE = "sealed-note" // <note uuid>.nnote, in Drive's trash = in the Corbeille
+const val DRIVE_KIND_SEALED_FILE = "sealed-file" // <file uuid>.nfile, stored = the uuid part of its stored name
+const val DRIVE_SEALED_NOTE_FOLDER = "folder" // a sealed note's folder uuid, empty directly in its container
+const val SEALED_MIME_TYPE = "application/octet-stream"
+
 // A picture, a sound or a video can take minutes to go across, where a note takes a moment
 private const val FILE_TIMEOUT_MILLIS = 30 * 60_000L
 private const val UPLOAD_HOST = "https://www.googleapis.com/"
@@ -126,13 +137,21 @@ class DriveClient(
         return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_ROOT' } and trashed = false").firstOrNull()
     }
 
-    // Every container, folder and note sync made, in the Corbeille or not, all pages. modifiedAfter only
+    // Every container, folder and note sync made, in the Corbeille or not, all pages, those of the
+    // encrypted containers too (their key files, folders and notes, not their files): a device sees
+    // a container turn sealed in the very listing it reads its plain notes from. modifiedAfter only
     // lists what changed since: a deletion does not show there
     suspend fun listItems(modifiedAfter: Instant? = null): List<DriveFile> {
-        val kinds = "(appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_CONTAINER' } or " +
-            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_FOLDER' } or " +
-            "appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_NOTE' })"
+        val kinds = listOf(
+            DRIVE_KIND_CONTAINER, DRIVE_KIND_FOLDER, DRIVE_KIND_NOTE,
+            DRIVE_KIND_SEALED_CONTAINER, DRIVE_KIND_CONTAINER_KEY, DRIVE_KIND_SEALED_FOLDER, DRIVE_KIND_SEALED_NOTE,
+        ).joinToString(" or ", "(", ")") { "appProperties has { key='$DRIVE_KIND' and value='$it' }" }
         return list(if (modifiedAfter == null) kinds else "$kinds and modifiedTime > '$modifiedAfter'")
+    }
+
+    // The files of the encrypted containers, out of the trash, oldest first
+    suspend fun listSealedFiles(): List<DriveFile> {
+        return list("appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEALED_FILE' } and trashed = false")
     }
 
     private suspend fun list(query: String): List<DriveFile> {
@@ -182,9 +201,16 @@ class DriveClient(
         )
     }
 
-    suspend fun createFile(name: String, parentId: String, appProperties: Map<String, String>, content: String): DriveFile {
+    // A small text file: a note, or a sealed item as Base64 in JSON (mimeType then octet-stream)
+    suspend fun createFile(
+        name: String,
+        parentId: String,
+        appProperties: Map<String, String>,
+        content: String,
+        mimeType: String = NOTE_MIME_TYPE,
+    ): DriveFile {
         val metadata = metadata(name, appProperties) {
-            put("mimeType", NOTE_MIME_TYPE)
+            put("mimeType", mimeType)
             put("parents", buildJsonArray { add(JsonPrimitive(parentId)) })
         }
         return parse(
@@ -193,7 +219,7 @@ class DriveClient(
                 url.takeFrom(UPLOAD_URL)
                 parameter("uploadType", "multipart")
                 parameter("fields", FIELDS)
-                setBody(multipart(metadata, content))
+                setBody(multipart(metadata, content, mimeType))
             }
         )
     }
@@ -329,6 +355,7 @@ class DriveClient(
         moveFrom: String? = null,
         moveTo: String? = null,
         content: String? = null,
+        mimeType: String = NOTE_MIME_TYPE, // of the content
     ): DriveFile {
         val metadata = buildJsonObject {
             name?.let { put("name", it) }
@@ -347,7 +374,7 @@ class DriveClient(
                     parameter("addParents", moveTo)
                     moveFrom?.let { parameter("removeParents", it) }
                 }
-                setBody(if (content == null) TextContent(metadata.toString(), ContentType.Application.Json) else multipart(metadata, content))
+                setBody(if (content == null) TextContent(metadata.toString(), ContentType.Application.Json) else multipart(metadata, content, mimeType))
             }
         )
     }
@@ -434,10 +461,11 @@ class DriveClient(
     }
 
     // Drive's multipart upload: the metadata, then the text
-    private fun multipart(metadata: JsonObject, content: String): TextContent {
+    private fun multipart(metadata: JsonObject, content: String, mimeType: String): TextContent {
         val boundary = "noteelus-${Uuid.random()}"
+        val type = if (mimeType == NOTE_MIME_TYPE) "$NOTE_MIME_TYPE; charset=UTF-8" else mimeType
         val body = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n" +
-            "--$boundary\r\nContent-Type: $NOTE_MIME_TYPE; charset=UTF-8\r\n\r\n$content\r\n--$boundary--"
+            "--$boundary\r\nContent-Type: $type\r\n\r\n$content\r\n--$boundary--"
         return TextContent(body, ContentType.parse("multipart/related; boundary=$boundary"))
     }
 
