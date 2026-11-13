@@ -229,6 +229,7 @@ class PaneTextMenuWritesTest {
                 assertOneStep(note, after, what)
             }
         }
+        println("PaneTextMenuWritesTest carets ${nl.length}: $written written, ${refused.size} refused")
         assertNoProblem()
         // Refused only against a mark no way of writing keeps, or code where its marks would show
         assertTrue(written > 400, "only $written writes")
@@ -286,6 +287,7 @@ class PaneTextMenuWritesTest {
                 }
             }
         }
+        println("PaneTextMenuWritesTest marks ${nl.length}: $written written of $tried")
         assertNoProblem()
         assertTrue(written * 2 > tried, "only $written of $tried marks were written")
     }

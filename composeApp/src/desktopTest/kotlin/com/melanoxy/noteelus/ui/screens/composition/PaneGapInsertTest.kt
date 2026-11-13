@@ -184,6 +184,28 @@ class PaneGapInsertTest {
         assertEquals(0, scene.popupCount, "a menu opened: ${menuLabels()}")
     }
 
+    // Whatever asks, nothing is inserted into a note of a newer Notee, under a block or as its first:
+    // the same calls write into a note of this Notee
+    @Test
+    fun nothingIsInsertedIntoANoteOfANewerNoteeWhateverAsks() = runBlocking {
+        for ((index, version) in listOf("::notee{v=99}\n\n", "").withIndex()) {
+            val text = version + "Un paragraphe\n\nFin"
+            val (folder, notes) = app.folder("Version $index", "Note" to text)
+            app.ui { app.clickNote(folder, notes[0]) }
+            app.waitForEditorText(text)
+            app.waitUntil("the pane shows 'Fin'") { scene.renderFrame(); scene.texts.any { it.first == "Fin" } && app.renderedItems.isNotEmpty() }
+            val last = app.renderedItems.last().key
+            app.ui { app.compositionViewModel.insertInPane(last, PaneInsertKind.Divider) }
+            if (version.isEmpty()) {
+                app.waitForEditorText("$text\n\n---")
+            } else {
+                app.settle()
+                assertEquals(null, app.compositionViewModel.placeAfter(last))
+                assertEquals(text, app.editorText, "a divider was written into a note of a newer Notee")
+            }
+        }
+    }
+
     // ---- A NOTE WITH NO BLOCK ----
 
     private val notesWithNoBlock = listOf("", "\n\n", "\r\n\r\n", "  \n")
