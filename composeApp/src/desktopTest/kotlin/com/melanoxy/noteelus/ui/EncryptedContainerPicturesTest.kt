@@ -237,6 +237,8 @@ class EncryptedContainerPicturesTest {
                 }
                 scene.use {
                     suspend fun shoot(name: String) {
+                        // The pointer away: the last click would leave a button drawn hovered
+                        scene.hoverAt(1f, 1f)
                         app.settle()
                         scene.settle()
                         write(scene, "$name$suffix-$theme")

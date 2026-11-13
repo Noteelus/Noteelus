@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -200,6 +201,10 @@ class ContainerVault(
     // When each container was opened: a clipboard filled before cannot hold anything of it
     private val openedAt = mutableMapOf<String, Long>()
     private val filesJobs = mutableMapOf<String, Job>()
+    // One files' job at a time: a job cancelled in the middle of a file still finishes that file
+    // (a write is not cut), and the job that follows it (« Reprendre », a lock that could not be
+    // made) would otherwise seal the same file beside it, both into the same part
+    private val filesTurn = Mutex()
     // Containers whose encryption is being removed: no file is sealed into them meanwhile
     private val removing = mutableSetOf<String>()
 
@@ -1200,32 +1205,46 @@ class ContainerVault(
         stateFlow.update { it.copy(filesPaused = it.filesPaused - container.uuid) }
         filesJobs[container.uuid] = scope.launch(Dispatchers.Default) {
             try {
-                val key = keyOf(container.uuid) ?: return@launch
-                val names = attachmentNamesOfContainer(container, key)?.toList() ?: return@launch
-                val left = names.filter { name ->
-                    val sealedFile = files.sealedFile(container.uuid, name) ?: return@filter false
-                    files.exists(files.plainFile(name)) && (!files.exists(sealedFile) || !dao.aPlainNoteNames(name))
-                }
-                var count = left.size
-                stateFlow.update { it.copy(filesLeft = it.filesLeft + (container.uuid to count)) }
-                for (name in left) {
-                    coroutineContext.ensureActive()
-                    val sealedFile = checkNotNull(files.sealedFile(container.uuid, name))
-                    val plain = files.plainFile(name)
-                    if (!files.exists(sealedFile)) {
-                        files.writeWhole(sealedFile) { sink -> files.read(plain) { source -> cipher.sealFile(key, checkNotNull(uuidPartOf(name)), source, sink) } }
-                    }
-                    if (!dao.aPlainNoteNames(name)) files.delete(plain)
-                    count--
-                    stateFlow.update { it.copy(filesLeft = it.filesLeft + (container.uuid to count)) }
-                }
-                stateFlow.update { it.copy(filesLeft = it.filesLeft - container.uuid) }
+                filesTurn.withLock { sealTheFilesLeft(container, files, cipher) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A wiped key (the lock came) or a full disk: the rest is done at the next unlock
+                // A wiped key (the lock came) or a full disk: the rest is done at the next unlock,
+                // or at « Reprendre le chiffrement » while the container stays open
+                stateFlow.update { state ->
+                    val left = state.filesLeft[container.uuid]?.takeIf { it > 0 }
+                    state.copy(
+                        filesLeft = state.filesLeft - container.uuid,
+                        filesPaused = if (left != null && container.uuid in state.open) state.filesPaused + (container.uuid to left) else state.filesPaused,
+                    )
+                }
             }
         }
+    }
+
+    private suspend fun sealTheFilesLeft(container: ContainerEntity, files: SealedFiles, cipher: ContainerCipher) {
+        val key = keyOf(container.uuid) ?: return
+        val names = attachmentNamesOfContainer(container, key)?.toList() ?: return
+        val left = names.filter { name ->
+            val sealedFile = files.sealedFile(container.uuid, name) ?: return@filter false
+            files.exists(files.plainFile(name)) && (!files.exists(sealedFile) || !dao.aPlainNoteNames(name))
+        }
+        var count = left.size
+        stateFlow.update { it.copy(filesLeft = it.filesLeft + (container.uuid to count)) }
+        for (name in left) {
+            currentCoroutineContext().ensureActive()
+            val sealedFile = checkNotNull(files.sealedFile(container.uuid, name))
+            val plain = files.plainFile(name)
+            if (!files.exists(sealedFile)) {
+                files.writeWhole(sealedFile) { sink -> files.read(plain) { source -> cipher.sealFile(key, checkNotNull(uuidPartOf(name)), source, sink) } }
+            }
+            if (!dao.aPlainNoteNames(name)) files.delete(plain)
+            count--
+            // Stopped meanwhile: « Arrêter » has taken the count, which is not written again
+            currentCoroutineContext().ensureActive()
+            stateFlow.update { it.copy(filesLeft = it.filesLeft + (container.uuid to count)) }
+        }
+        stateFlow.update { it.copy(filesLeft = it.filesLeft - container.uuid) }
     }
 
     // « Arrêter »: the rest is done at the next unlock, or at « Reprendre le chiffrement », which
@@ -1248,9 +1267,18 @@ class ContainerVault(
     }
 
     // Waits for the files' job of a container, for the tests and the self-test
+    // A job started again meanwhile (a lock that could not be made starts it again) is waited for too
     suspend fun filesDone(containerUuid: String) {
-        filesJobs[containerUuid]?.join()
+        while (true) {
+            val job = filesJobs[containerUuid] ?: return
+            job.join()
+            if (filesJobs[containerUuid] === job) return
+        }
     }
+
+    // Until when a wrong password or a wrong recovery key makes this container wait, for a dialog
+    // opened during the wait; null when nothing waits
+    fun waitsUntil(containerUuid: String): Long? = retryAt[containerUuid]?.takeIf { now() < it }
 
     // A file added to a note of an encrypted container (Média, the paperclip, a drop, a paste):
     // sealed at once, never plain first. Its stored name, for the note's text; null for a note of

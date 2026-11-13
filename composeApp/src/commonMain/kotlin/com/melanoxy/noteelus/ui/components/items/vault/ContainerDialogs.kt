@@ -17,7 +17,10 @@ import com.melanoxy.noteelus.utils.NativeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -108,6 +111,10 @@ class ContainerDialogs(
 ) {
     private val dialogFlow = MutableStateFlow<ContainerDialog?>(null)
     val dialog: StateFlow<ContainerDialog?> = dialogFlow.asStateFlow()
+
+    // Whether the recovery key is on the screen: the window is then kept out of Recents and of
+    // screenshots, as while a container is open (the container is still plain at that step)
+    val showsARecoveryKey: Flow<Boolean> = dialogFlow.map { it is ContainerDialog.Encrypt && it.step is EncryptStep.Key }.distinctUntilChanged()
 
     // The key made at step 1, until Continuer hands it to the vault or Annuler wipes it
     private val prepared = MutableStateFlow<PreparedEncryption?>(null)
@@ -216,13 +223,16 @@ class ContainerDialogs(
     // Step 1's Continuer: the key is made, nothing is sealed. Its recovery key goes to step 2. The
     // password is the caller's to wipe
     suspend fun prepare(container: ContainerEntity, password: CharArray, deleteBackups: Boolean) {
+        // The dialog that asks, itself: closed and opened again while the key is made, the new one
+        // (same container, same step) has not asked for this key, made with a password it never saw
+        val asking = dialogFlow.value
         when (val preparation = inTheAppsScope { vault.prepareEncryption(container.id, password) }) {
             is Preparation.Prepared -> {
                 val made = preparation.encryption
                 val chars = made.recoveryKey.formatted()
                 val shown = chars.concatToString()
                 chars.fill(' ')
-                val isStillAsked = dialogFlow.value.let { it is ContainerDialog.Encrypt && it.container.id == container.id && it.step == EncryptStep.Password }
+                val isStillAsked = dialogFlow.value.let { it === asking && it is ContainerDialog.Encrypt && it.container.id == container.id && it.step == EncryptStep.Password }
                 if (!isStillAsked) return made.discard()
                 prepared.getAndUpdate { made }?.discard()
                 deletesTheBackups = deleteBackups
