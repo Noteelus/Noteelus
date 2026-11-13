@@ -110,6 +110,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("Drive sign-in parts") { driveSignInParts() },
     Check("key store kept out") { app(); keyStoreKeptOut() },
     Check("lock kept out, and its hash") { app(); lockKeptOut() },
+    Check("container cipher") { containerCipher() },
     Check("system unlock bridge") { systemUnlockBridge() },
     Check("phone app carried") { phoneAppCarried() },
     // Last: its containers and notes would change what the explorer and the zip checks see
