@@ -224,6 +224,8 @@ import noteelus.composeapp.generated.resources.settings_typewriter_mode
 import noteelus.composeapp.generated.resources.settings_scroll_sync
 import noteelus.composeapp.generated.resources.settings_align_tables
 import noteelus.composeapp.generated.resources.settings_align_tables_detail
+import noteelus.composeapp.generated.resources.settings_show_identifiers
+import noteelus.composeapp.generated.resources.settings_show_identifiers_detail
 import noteelus.composeapp.generated.resources.settings_scroll_sync_detail
 import noteelus.composeapp.generated.resources.settings_typewriter_mode_detail
 import org.jetbrains.compose.resources.stringResource
@@ -252,6 +254,7 @@ fun SettingsScreen(
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
+    val showIdentifiers by userPreferencesRepository.showIdentifiersFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
     // One line per locked encrypted container, deleted or not, whatever it holds (§4)
     val lockedContainers by remember(noteRepository) { noteRepository.getLockedContainersFlow() }.collectAsState(emptyList())
@@ -466,6 +469,14 @@ fun SettingsScreen(
                             description = stringResource(Res.string.settings_align_tables_detail),
                             checked = preferences.alignEditorTables,
                             onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAlignEditorTables(checked) } },
+                        )
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_show_identifiers),
+                            description = stringResource(Res.string.settings_show_identifiers_detail),
+                            checked = showIdentifiers,
+                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setShowIdentifiers(checked) } },
                         )
                     },
                     // A phone shows one pane at a time: nothing to scroll together

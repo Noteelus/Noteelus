@@ -297,6 +297,7 @@ fun NoteeMainScreen(
                         scrollSync = scrollSync,
                         onTabMenuAction = { noteId, action -> actionBarUiState.onActionClick(action.forNote(noteId)) },
                         editorResults = compositionViewModel.editorResultsStateFlow,
+                        fileNames = editorViewModel.fileNamesStateFlow,
                     )
                 }
 

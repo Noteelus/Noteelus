@@ -501,6 +501,12 @@
     <string name="settings_scroll_sync_detail">Côte à côte, l'éditeur et la note rendue défilent ensemble</string>
     <string name="settings_align_tables">Aligner les colonnes des tableaux</string>
     <string name="settings_align_tables_detail">À l'écran seulement, avec JetBrains Mono : le texte de la note ne change pas</string>
+    <string name="settings_show_identifiers">Afficher les identifiants</string>
+    <string name="settings_show_identifiers_detail">Dans l'éditeur, les liens vers les notes et les fichiers tels que la note les garde, avec leurs identifiants</string>
+    <string name="editor_fold_image">image</string>
+    <string name="editor_fold_video">vidéo</string>
+    <string name="editor_fold_sound">son</string>
+    <string name="editor_fold_file">fichier</string>
     <string name="settings_export_action">Exporter…</string>
     <string name="settings_demo_notes">Notes de démonstration</string>
     <string name="settings_demo_notes_detail">Un voyage, une recette, un budget, un projet : tout ce que l'app sait faire</string>

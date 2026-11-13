@@ -98,6 +98,13 @@ import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPref
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.NoteeEditorResults
+import com.melanoxy.noteelus.notee.NoteeFoldWords
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.editor_fold_file
+import noteelus.composeapp.generated.resources.editor_fold_image
+import noteelus.composeapp.generated.resources.editor_fold_sound
+import noteelus.composeapp.generated.resources.editor_fold_video
+import org.jetbrains.compose.resources.getString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.compositeOver
@@ -161,6 +168,11 @@ fun TextFieldWithLineCount(
     // What the formulas of the note give, as the pane computed them, and how the editor shows it
     results: NoteeEditorResults? = null,
     resultsWay: EditorResultsWay = EditorResultsWay.After,
+    // The names the files were added with, by their stored names, for the identifiers folded
+    fileNames: Map<String, String> = emptyMap(),
+    // Réglages' « Afficher les identifiants »: the uuids shown as the note holds them
+    showIdentifiers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.showIdentifiersFlow?.collectAsState()?.value ?: false,
+    foldWay: EditorFoldWay = EditorFoldWay.Names,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -272,8 +284,22 @@ fun TextFieldWithLineCount(
     val resultStyle = remember(resultColor) { SpanStyle(color = resultColor, fontWeight = FontWeight.Normal) }
     val errorStyle = remember(errorColor) { SpanStyle(color = errorColor.copy(alpha = 0.85f), fontWeight = FontWeight.Normal) }
     val noteResults = results?.takeIf { it.bufferId == bufferId }
-    val shownResults = remember(noteResults, resultsWay, if (resultsWay == EditorResultsWay.InPlace) textFieldValue.selection else null) {
-        EditorShownResults(noteResults, resultsWay, textFieldValue.selection)
+    // The identifiers folded, unless Réglages show them: a file unknown here named by its kind
+    var foldWords by remember { mutableStateOf(NoteeFoldWords("image", "vidéo", "son", "fichier")) }
+    LaunchedEffect(Unit) {
+        foldWords = NoteeFoldWords(
+            getString(Res.string.editor_fold_image), getString(Res.string.editor_fold_video),
+            getString(Res.string.editor_fold_sound), getString(Res.string.editor_fold_file),
+        )
+    }
+    val folds = remember(fileNames, foldWords, foldWay, showIdentifiers) {
+        if (showIdentifiers) null else EditorFolds({ stored -> fileNames[stored] }, foldWords, foldWay)
+    }
+    // Every change the field, its keys or a screen reader make, no identifier cut by it
+    val guardedChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(textFieldValue, new) ?: new) }
+    val guardedKeyChange: (TextFieldValue) -> Unit = { new -> onValueChange(folds?.guarded(newestValue(), new) ?: new) }
+    val shownResults = remember(noteResults, resultsWay, if (resultsWay == EditorResultsWay.InPlace) textFieldValue.selection else null, folds) {
+        EditorShownResults(noteResults, resultsWay, textFieldValue.selection, folds)
     }
     fun viewNow() = EditorView(columns, shownResults, tableScrolls.snapshot(), resultStyle, errorStyle)
     val tables = remember(tableAligner) { EditorTablesRef(EditorTablesTransformation(tableAligner, viewNow())) }
@@ -540,7 +566,7 @@ fun TextFieldWithLineCount(
                             // The words and the lines, while tables are padded: the field's own
                             // way gets them wrong on the text shown
                             .onPreviewKeyEvent { event ->
-                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, onValueChange) { text, offset ->
+                                shown != null && tableKeys.onKey(event, newestValue(), { tablesShown.shownOf(it) }, ::layoutOfShown, ::layoutOfNote, guardedKeyChange) { text, offset ->
                                     tablesShown.viewOf(text).wideTables.any { offset >= it.start && offset <= it.end }
                                 }
                             }
@@ -552,7 +578,7 @@ fun TextFieldWithLineCount(
                                 if (shown == null) Modifier else Modifier.semantics {
                                     textSelectionRange = TextRange(shown.toShown(textFieldValue.selection.start), shown.toShown(textFieldValue.selection.end))
                                     setText { text ->
-                                        onValueChange(editorValueAfterShownEdit(textFieldValue, shown, text.text))
+                                        guardedChange(editorValueAfterShownEdit(textFieldValue, shown, text.text))
                                         true
                                     }
                                 }
@@ -563,7 +589,7 @@ fun TextFieldWithLineCount(
                             // A table cut to the width scrolls sideways under the wheel or a finger
                             .editorTableScroll(tableScrollInput),
                         value = textFieldValue,
-                        onValueChange = onValueChange,
+                        onValueChange = guardedChange,
                         textStyle = editorStyle,
                         onTextLayout = { result ->
                             onTextLayout(EditorLayout(result, shown?.takeIf { it.text == result.layoutInput.text.text }))
