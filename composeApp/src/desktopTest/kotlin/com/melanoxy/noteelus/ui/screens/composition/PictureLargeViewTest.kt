@@ -37,6 +37,10 @@ import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_ratio_mosaic
+import noteelus.composeapp.generated.resources.composition_picture_ratio_original
+import androidx.compose.ui.geometry.Rect
+import kotlin.math.abs
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import java.awt.image.BufferedImage
@@ -72,6 +76,14 @@ class PictureLargeViewTest {
             app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
         }
         app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        // A portrait and a panorama, for the original proportions: green and violet
+        listOf(Triple("p.png", 200 to 400, java.awt.Color(40, 170, 60)), Triple("s.png", 600 to 100, java.awt.Color(150, 60, 200))).forEach { (name, size, colour) ->
+            val image = BufferedImage(size.first, size.second, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply { color = colour; fillRect(0, 0, size.first, size.second); dispose() }
+            val file = File(folder, name)
+            ImageIO.write(image, "png", file)
+            app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
+        }
     }
 
     private val handler = object : UriHandler {
@@ -319,6 +331,59 @@ class PictureLargeViewTest {
         assertEquals(0, screen.allBoundsOf(described(LARGE)).size)
     }
 
+    // ---- THE ORIGINAL PROPORTIONS ----
+
+    // The box of the pixels near that colour in the frame
+    private fun TestScene.boxOf(colour: Int): Rect? {
+        val frame = ImageIO.read(java.io.ByteArrayInputStream(png()))
+        var box: Rect? = null
+        for (y in 0 until frame.height) for (x in 0 until frame.width) {
+            val rgb = frame.getRGB(x, y)
+            val isNear = (0..16 step 8).all { abs((rgb shr it and 0xFF) - (colour shr it and 0xFF)) < 16 }
+            if (isNear) box = box?.let { Rect(minOf(it.left, x.toFloat()), minOf(it.top, y.toFloat()), maxOf(it.right, x + 1f), maxOf(it.bottom, y + 1f)) } ?: Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f)
+        }
+        return box
+    }
+
+    // A portrait and a panorama: the mosaic cuts the panorama to 2:1; « Proportions d'origine » writes
+    // ratio=original on the first picture, read back as one row where each keeps its own proportions;
+    // « Recadrer en mosaïque » takes it out
+    @Test
+    fun theOriginalProportionsAreWrittenOnTheFirstPictureAndShowEachPictureWhole() = runBlocking {
+        val note = "![a](p.png) ![b](s.png)"
+        val screen = scene()
+        openNote(note)
+        val violet = 0x963CC8
+        val green = 0x28AA3C
+        val cut = assertNotNull(screen.boxOf(violet))
+        assertTrue(cut.width / cut.height < 2.2f, "the mosaic cuts the panorama to 2:1 at most: $cut")
+        screen.hoverAt(cut.center.x, cut.center.y)
+        screen.renderFrame()
+        screen.clockMillis += 1_000
+        app.waitUntil("the « ··· » shows") { screen.renderFrame(); screen.boundsOf(described(OPTIONS)) != null }
+        screen.clickOn(described(OPTIONS))
+        app.waitUntil("the menu opens") { screen.renderFrame(); screen.boundsOf(text(ORIGINAL)) != null }
+        screen.clickOn(text(ORIGINAL))
+        val written = "![a](p.png){ratio=original} ![b](s.png)"
+        app.waitForEditorText(written)
+        app.settle()
+        repeat(4) { screen.renderFrame(); Thread.sleep(100) }
+        val gallery = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState
+        assertTrue(gallery.files.first().look.isOriginalRatio, "read back on the first picture")
+        val panorama = assertNotNull(screen.boxOf(violet))
+        val portrait = assertNotNull(screen.boxOf(green))
+        assertEquals(6f, panorama.width / panorama.height, 0.15f, "the panorama whole: $panorama")
+        assertEquals(0.5f, portrait.width / portrait.height, 0.03f, "the portrait whole: $portrait")
+        assertEquals(portrait.height, panorama.height, 1f, "one row, one height")
+        screen.hoverAt(panorama.center.x, panorama.center.y)
+        screen.clockMillis += 1_000
+        app.waitUntil("the « ··· » shows") { screen.renderFrame(); screen.boundsOf(described(OPTIONS)) != null }
+        screen.clickOn(described(OPTIONS))
+        app.waitUntil("the menu opens") { screen.renderFrame(); screen.boundsOf(text(MOSAIC)) != null }
+        screen.clickOn(text(MOSAIC))
+        app.waitForEditorText(note)
+    }
+
     // ---- THE APP LOCK ----
 
     @Test
@@ -365,6 +430,8 @@ class PictureLargeViewTest {
     private val PLAY = words(Res.string.composition_audio_play)
     private val ROTATE = words(Res.string.composition_menu_rotate)
     private val OPTIONS = words(Res.string.composition_picture_options)
+    private val ORIGINAL = words(Res.string.composition_picture_ratio_original)
+    private val MOSAIC = words(Res.string.composition_picture_ratio_mosaic)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
 }

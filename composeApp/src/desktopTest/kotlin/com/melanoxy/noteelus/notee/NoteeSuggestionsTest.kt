@@ -174,9 +174,9 @@ class NoteeSuggestionsTest {
 
     @Test
     fun theBracesOfAConstructOfferTheKeysItKnows() {
-        assertEquals(listOf("w", "align", "crop", "rot"), line("![Reçu](a7e2.jpg){‸"))
+        assertEquals(listOf("w", "align", "crop", "rot", "ratio"), line("![Reçu](a7e2.jpg){‸"))
         // Those already written are not offered again, nor anything while a value is typed
-        assertEquals(listOf("align", "crop", "rot"), line("![Reçu](a7e2.jpg){w=60% ‸"))
+        assertEquals(listOf("align", "crop", "rot", "ratio"), line("![Reçu](a7e2.jpg){w=60% ‸"))
         assertNull(line("![Reçu](a7e2.jpg){w=6‸"))
         // A video reads only w and align, a sound or a file no key at all
         assertEquals(listOf("w", "align"), line("![Film](v.MOV){‸"))

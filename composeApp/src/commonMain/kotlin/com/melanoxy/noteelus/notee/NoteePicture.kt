@@ -12,9 +12,12 @@ data class NoteePictureLook(
     // A key not known, a value that does not read, a key written twice, or a #word or .word: kept in
     // the note, ignored, and said by the warning dot
     val hasIgnoredKeys: Boolean = false,
+    // ratio=original: the file's own proportions, nothing cut. A gallery reads it on its first picture
+    // and lays its pictures in rows of one height, each as wide as its proportions want
+    val isOriginalRatio: Boolean = false,
 ) {
     // Whether a key changes how the picture shows: without one it shows as before Notee read them
-    val isPlain get() = width == null && align == null && crop == null && rotation == 0
+    val isPlain get() = width == null && align == null && crop == null && rotation == 0 && !isOriginalRatio
 }
 
 enum class NoteePictureAlign { Left, Center, Right }
@@ -27,6 +30,9 @@ const val NOTEE_PICTURE_WIDTH = "w"
 const val NOTEE_PICTURE_ALIGN = "align"
 const val NOTEE_PICTURE_CROP = "crop"
 const val NOTEE_PICTURE_ROTATION = "rot"
+const val NOTEE_PICTURE_RATIO = "ratio"
+// The one value ratio reads in this version: the file's own proportions
+const val NOTEE_PICTURE_RATIO_ORIGINAL = "original"
 
 // A percent, as 60 or 62.5: no sign, a point before the decimals
 private val PERCENT = Regex("""\d{1,3}(\.\d+)?""")
@@ -47,6 +53,7 @@ fun noteePictureLookOf(group: String?): NoteePictureLook {
             NOTEE_PICTURE_ALIGN -> NoteePictureAlign.entries.firstOrNull { it.name.equals(text, ignoreCase = true) }?.let { look.copy(align = it) }
             NOTEE_PICTURE_CROP -> cropOf(text)?.let { look.copy(crop = it) }
             NOTEE_PICTURE_ROTATION -> text.takeIf { it in setOf("0", "90", "180", "270") }?.let { look.copy(rotation = it.toInt()) }
+            NOTEE_PICTURE_RATIO -> text.takeIf { it.equals(NOTEE_PICTURE_RATIO_ORIGINAL, ignoreCase = true) }?.let { look.copy(isOriginalRatio = true) }
             else -> null
         }
         look = next ?: look.copy(hasIgnoredKeys = true)
@@ -54,12 +61,12 @@ fun noteePictureLookOf(group: String?): NoteePictureLook {
     return look
 }
 
-// The look the {…} of an embed gives a video: its width and side only (4.14). A crop or a turn,
-// even one that reads, is kept and ignored, with the warning dot
+// The look the {…} of an embed gives a video: its width and side only (4.14). A crop, a turn or a
+// ratio, even one that reads, is kept and ignored, with the warning dot: a video always shows whole
 fun noteeVideoLookOf(group: String?): NoteePictureLook {
     val look = noteePictureLookOf(group)
     val cropsOrTurns = group != null && readNoteeAttributeGroup(group)?.attributes.orEmpty()
-        .any { it.name.lowercase() == NOTEE_PICTURE_CROP || it.name.lowercase() == NOTEE_PICTURE_ROTATION }
+        .any { it.name.lowercase() in setOf(NOTEE_PICTURE_CROP, NOTEE_PICTURE_ROTATION, NOTEE_PICTURE_RATIO) }
     return NoteePictureLook(width = look.width, align = look.align, hasIgnoredKeys = look.hasIgnoredKeys || cropsOrTurns)
 }
 
@@ -137,8 +144,8 @@ fun noteePictureReset(text: String, embedStart: Int): NoteeEdit? {
 }
 
 // A gallery put in a new order: the edits that move the picture at from to the rank to, its embed
-// whole with its {…}, its crop and turn with it. w and align are the gallery's, read on its first
-// picture (4.14): they stay on whichever picture comes first. spans are where each picture's embed
+// whole with its {…}, its crop and turn with it. w, align and ratio are the gallery's, read on its
+// first picture (4.14): they stay on whichever picture comes first. spans are where each picture's embed
 // starts and ends in text, in the gallery's order. null when nothing moves or a span does not read
 fun noteeGalleryOrderEdits(text: String, spans: List<Pair<Int, Int>>, from: Int, to: Int): List<NoteeEdit>? {
     if (from == to || from !in spans.indices || to !in spans.indices) return null
@@ -148,7 +155,7 @@ fun noteeGalleryOrderEdits(text: String, spans: List<Pair<Int, Int>>, from: Int,
     val moved = order.map { embeds[it] }.toMutableList()
     if (order[0] != 0) {
         val oldFirst = order.indexOf(0)
-        for (key in listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN)) {
+        for (key in listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN, NOTEE_PICTURE_RATIO)) {
             val group = readNoteeEmbeds(embeds[0])?.single()?.attributes?.let(::readNoteeAttributeGroup) ?: break
             val value = group.attributes.firstOrNull { it.name.equals(key, ignoreCase = true) }?.value?.typed ?: continue
             val removal = noteePictureKeyRemoval(moved[oldFirst], 0, key) ?: continue

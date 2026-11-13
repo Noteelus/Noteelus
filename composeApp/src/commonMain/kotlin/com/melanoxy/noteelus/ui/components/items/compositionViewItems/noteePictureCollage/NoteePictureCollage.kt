@@ -118,11 +118,14 @@ internal fun NoteePictureCollage(
         // Read while measured: a picture decoded, or a drag that changes the order, lays the mosaic
         // out again without composing it again
         val shares = pictures.map { ratios.of(it) }
-        val atRest = noteeMosaicOf(shares, width, gap, narrow)
+        // ratio=original, read on the first picture: rows of one height, nothing cut
+        val isOriginal = pictures.first().look.isOriginalRatio
+        fun laidOut(of: List<Float>) = if (isOriginal) noteeNaturalRowsOf(of, width, gap, narrow) else noteeMosaicOf(of, width, gap, narrow)
+        val atRest = laidOut(shares)
         onSlots?.invoke(atRest.tiles)
         val order = arrangement?.order?.takeIf { it.size == pictures.size && it.sorted() == pictures.indices.toList() }
         val shown = if (order == null) atRest else {
-            val moved = noteeMosaicOf(order.map { shares[it] }, width, gap, narrow)
+            val moved = laidOut(order.map { shares[it] })
             val tiles = arrayOfNulls<Rect>(pictures.size)
             order.forEachIndexed { slot, file -> tiles[file] = moved.tiles[slot] }
             NoteeMosaic(tiles.map { requireNotNull(it) }, moved.height)
