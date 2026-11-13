@@ -121,7 +121,7 @@ State on 13 November at 03:00 (weekly usage 33 % all models before the night's w
 
 Merged on 13 November at 07:10 after a Fable review that rebuilt much of it (its « gate passed » was false: Esc changed the note, the keys did nothing in mode Rendu, one explorer test was red): the Antigravity run's « Dupliquer », history (row N) and « Insérer » (row R, first part). « Dupliquer » puts the copy last in the folder, as Coller does: the owner may want it right after the original.
 
-Nothing is being built or checked at 08:15 on 13 November.
+Building at 09:15 on 13 November: K2 (branch `worktree-agent-ab5bd4f7f3f299a64`, Opus). The full suite on what is merged: 3,074 of 3,076, the two others pass alone (see « Small findings »); the self-test passes, 32 lines. The worktree `integration` is gone: everything is on `main` again.
 
 Next to launch: K2 (the vault: storage and the lock; the schema changes, so local notes start empty: tell the owner first), then K3 to K6; row 8 (installers with everything in) as soon as the two reviews above are merged.
 
@@ -387,6 +387,7 @@ Found while writing the demo notes (11 November):
 - On a phone the size pill covers the lower middle of a two-tile mosaic and the first tap of a double tap is what shows it: the second tap probably lands on Petit, Moyen or Grand and resizes instead of framing. Worked out from the layout, not run.
 - A letter then plain ← in the same frame loses the letter, and repeated plain arrows in one frame collapse to one: Compose's own text field, seen while reviewing the editor's tables.
 - `LayoutModesTest.thePaneAloneComposesNothingOfTheEditorAndStillSavesWhatIsTypedInIt` failed once in the full suite of 13 November (it counted one composition of the editor) and passes alone three times of three: its composition tracer is global, so a scene another test class left alive in the same JVM is probably what it counted. Make it count its own scene only.
+- `LayoutKeptAcrossLaunchesTest.thePaneAloneIsKeptThroughAKill` failed once in the full suite of 13 November (the window kept was the minimum size, 440 by 480, not 720 by 660) and passes alone three times of three: under load its child app is probably killed before the window has taken its size. Wait for the size before the kill.
 - `tools/self-test.sh` and `tools/perf-run.sh` call Gradle without `--max-workers`.
 
 ## How the work is organised
