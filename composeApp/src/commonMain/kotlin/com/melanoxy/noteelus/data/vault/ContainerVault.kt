@@ -81,6 +81,9 @@ data class VaultState(
     val open: Set<String> = emptySet(),
     val filesLeft: Map<String, Int> = emptyMap(),
     val filesPaused: Map<String, Int> = emptyMap(),
+    // How many pastes or drops have crossed the border of an encrypted container (lot K4): the pane
+    // reads the open note again at each, its files being where its new side keeps them
+    val crossings: Int = 0,
 )
 
 // What a password, a recovery key or an encryption gave
@@ -339,6 +342,9 @@ class ContainerVault(
             runCatching { files.markFilesLeft(container.uuid) }
         }
     }
+
+    // Rows have crossed the border: what shows a note's files reads them again
+    internal fun crossed() = stateFlow.update { it.copy(crossings = it.crossings + 1) }
 
     // Whether the plain copy of a file may go: no plain note names it, and no encrypted container
     // still waits for it. A container whose files' job has not sealed everything (its mark is on the

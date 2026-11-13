@@ -22,10 +22,21 @@ class BorderSequencesTest {
 
     @Test
     fun randomMovesCopiesLocksAndUnlocksEndWithEveryNoteOnceItsTextAndItsFilesByteForByte() = runBlocking<Unit> {
-        for (seed in 1..3) VaultFixture().use { app -> sequence(app, Random(seed), seed) }
+        for (seed in 1..8) VaultFixture().use { app -> sequence(app, Random(seed), seed, steps = 45) }
     }
 
-    private suspend fun sequence(app: VaultFixture, random: Random, seed: Int) {
+    // The same sequences, the app killed at a random step of a random crossing: the data folder as
+    // it was then, opened as the next launch, holds every note once, its text and its files
+    @Test
+    fun aKillAtARandomStepOfARandomSequenceLeavesEveryNoteOnceItsTextAndItsFilesByteForByte() = runBlocking<Unit> {
+        for (seed in 11..22) VaultFixture().use { app -> sequence(app, Random(seed), seed, steps = 40, killFrom = 5 + seed % 20) }
+    }
+
+    private class Killed : Error()
+
+    // killFrom: from that step on, the first move that crosses the border is killed at a random one
+    // of its steps (a crossing with fewer steps goes through, and the next one is tried)
+    private suspend fun sequence(app: VaultFixture, random: Random, seed: Int, steps: Int = 30, killFrom: Int? = null) {
         val plain = app.container("Travail")
         val first = app.container("Coffre")
         val second = app.container("Second")
@@ -61,7 +72,59 @@ class BorderSequencesTest {
         val log = mutableListOf<String>()
         // The actions that crossed the border: the test proves nothing without enough of them
         var crossings = 0
-        repeat(30) { step ->
+        // Every note once, its title, its text and its files byte for byte, in this data folder
+        suspend fun everyNoteOnce(app: VaultFixture, at: String) {
+            for (containerId in encrypted) {
+                if (!app.vault.isOpen(checkNotNull(app.database.sealedDao().container(containerId)).uuid)) app.unlock(containerId)
+            }
+            val rows = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.deletedAt == null }
+            assertEquals(expected.keys, rows.map { it.uuid }.toSet(), "seed $seed, $at: every note once\n${log.joinToString("\n")}")
+            assertEquals(rows.size, rows.map { it.uuid }.toSet().size)
+            for (row in rows) {
+                val want = expected.getValue(row.uuid)
+                val opened = checkNotNull(app.repository.getNoteById(row.id).first()) { "seed $seed, $at: ${row.uuid} opens" }
+                assertEquals(want.title, opened.title, "seed $seed, $at")
+                assertEquals(want.text, opened.content, "seed $seed, $at")
+                val container = app.vault.containerOfNote(row.id)?.uuid
+                for (name in com.melanoxy.noteelus.data.drive.attachmentNamesOf(want.text)) {
+                    val read = if (container == null) File(app.folder, name).takeIf { it.exists() }?.readBytes()
+                        else app.vault.openPicture(app.files.shownPath(container, name))
+                    assertContentEquals(files.getValue(name), read, "seed $seed, $at: $name of ${want.title}\n${log.joinToString("\n")}")
+                }
+            }
+            assertEquals(emptyList(), app.rowsBreakingTheRule(), "seed $seed, $at")
+        }
+        // The kill: the data folder copied at that step of the crossing, then an error no catch of
+        // the border takes. true once the copy, opened as the next launch, has been checked
+        var isKilled = false
+        suspend fun killedDuring(cross: suspend () -> PasteOutcome): Boolean {
+            val border = checkNotNull(app.repository.border)
+            val killAt = 1 + random.nextInt(7)
+            val copy = kotlin.io.path.createTempDirectory("killed").toFile()
+            var at = 0
+            var where = ""
+            border.step = {
+                if (++at == killAt) {
+                    where = it
+                    app.folder.copyRecursively(copy, overwrite = true)
+                    throw Killed()
+                }
+            }
+            try {
+                cross()
+                border.step = {}
+                copy.deleteRecursively()
+                return false
+            } catch (killed: Killed) {
+                VaultFixture(folder = copy).use { next ->
+                    next.vault.cleanUpFiles()
+                    everyNoteOnce(next, "killed at step $killAt ($where) of ${log.lastOrNull()}")
+                }
+                return true
+            }
+        }
+        repeat(steps) { step ->
+            if (isKilled) return@repeat
             val liveNotes = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.deletedAt == null }
             val folders = containers.flatMap { c -> app.database.sealedDao().foldersOfContainer(c).map { it.id to c } }
             when (random.nextInt(6)) {
@@ -75,6 +138,15 @@ class BorderSequencesTest {
                     open(targetContainer)
                     val before = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.map { it.uuid }.toSet()
                     val source = checkNotNull(app.repository.getNoteById(note.id).first())
+                    if (killFrom != null && step >= killFrom && isCut && sourceContainer != targetContainer && (sourceContainer in encrypted || targetContainer in encrypted)) {
+                        log += "$step move note ${note.id} to $place, killed"
+                        if (killedDuring { app.repository.pasteNote(note.id, place, true, "(copie)") }) {
+                            isKilled = true
+                            return@repeat
+                        }
+                        crossings++
+                        return@repeat
+                    }
                     val outcome = app.repository.pasteNote(note.id, place, isCut, "(copie)")
                     log += "$step ${if (isCut) "move" else "copy"} note ${note.id} to $place: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
@@ -125,6 +197,15 @@ class BorderSequencesTest {
                     val paste = com.melanoxy.noteelus.data.local.domain.model.RowsPaste(
                         rows.map { com.melanoxy.noteelus.data.local.domain.model.PastedRow.Note(it.id) }, true, NotePlace.Container(target), null,
                     )
+                    if (killFrom != null && step >= killFrom && sides.any { it != target && (it in encrypted || target in encrypted) }) {
+                        log += "$step move ${rows.map { it.id }} to $target, killed"
+                        if (killedDuring { app.repository.pasteAcross(paste, "(copie)") }) {
+                            isKilled = true
+                            return@repeat
+                        }
+                        crossings++
+                        return@repeat
+                    }
                     val outcome = app.repository.pasteAcross(paste, "(copie)")
                     log += "$step move ${rows.map { it.id }} to $target: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
@@ -134,22 +215,11 @@ class BorderSequencesTest {
             assertEquals(emptyList(), app.rowsBreakingTheRule(), "seed $seed: ${log.lastOrNull()}")
         }
 
-        assertTrue(crossings >= 8, "seed $seed: only $crossings crossings\n${log.joinToString("\n")}")
-        encrypted.forEach { open(it) }
-        val rows = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.filter { it.deletedAt == null }
-        assertEquals(expected.keys, rows.map { it.uuid }.toSet(), "seed $seed: every note once\n${log.joinToString("\n")}")
-        assertEquals(rows.size, rows.map { it.uuid }.toSet().size)
-        for (row in rows) {
-            val want = expected.getValue(row.uuid)
-            val opened = checkNotNull(app.repository.getNoteById(row.id).first()) { "seed $seed: ${row.uuid} opens" }
-            assertEquals(want.title, opened.title, "seed $seed")
-            assertEquals(want.text, opened.content, "seed $seed")
-            val container = app.vault.containerOfNote(row.id)?.uuid
-            for (name in com.melanoxy.noteelus.data.drive.attachmentNamesOf(want.text)) {
-                val read = if (container == null) File(app.folder, name).takeIf { it.exists() }?.readBytes()
-                    else app.vault.openPicture(app.files.shownPath(container, name))
-                assertContentEquals(files.getValue(name), read, "seed $seed: $name of ${want.title}\n${log.joinToString("\n")}")
-            }
+        if (killFrom != null) {
+            assertTrue(isKilled, "seed $seed: no crossing was killed\n${log.joinToString("\n")}")
+            return
         }
+        assertTrue(crossings >= 8, "seed $seed: only $crossings crossings\n${log.joinToString("\n")}")
+        everyNoteOnce(app, "at the end")
     }
 }
