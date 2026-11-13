@@ -17,13 +17,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.ui.components.fileKit.core.PlatformDirectory
 import com.melanoxy.noteelus.ui.components.utils.ProvideSoftKeyboard
+import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.ui.theme.NavigationBarBackdrop
 
 // A FragmentActivity, which BiometricPrompt needs to show the lock's system prompt
 class MainActivity : FragmentActivity() {
@@ -56,10 +61,17 @@ class MainActivity : FragmentActivity() {
 
             val configuration = LocalConfiguration.current
 
+            // The strip under the navigation bar takes the colour the screen shows at its bottom edge
+            // (the bottom bar's), asked for by the screens, read by the activity's drawing and by
+            // SystemAppearance for the bar's icons
+            val navigationBars = WindowInsets.navigationBars
+            val navigationBarBackdrop = remember(navigationBars) { NavigationBarBackdrop(navigationBars) }
+
             // A phone has a soft keyboard: the editor keeps its focus only while it is open.
             // Judged by where it is going: a note opened while it slides down after Back would
             // take the focus and bring it back up. The system names the keyboard in use: it has
             // already changed when a switch to another one closes the first
+            CompositionLocalProvider(LocalNavigationBarBackdrop provides navigationBarBackdrop) {
             ProvideSoftKeyboard(
                 ime = WindowInsets.imeAnimationTarget,
                 keyboardInUse = { Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) }
@@ -73,6 +85,7 @@ class MainActivity : FragmentActivity() {
                     // the user was in, the editor or the rendered pane
                     onBackAtTheRoot = { moveTaskToBack(true) },
                 )
+            }
             }
 
         }

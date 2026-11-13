@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.DrawerState
 import androidx.compose.material.DrawerValue
+import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ModalDrawer
 import androidx.compose.material.rememberDrawerState
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
+import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -149,6 +151,8 @@ actual fun TwoPaneLayout(
                     .height(50.dp)
             ) {
 
+                BarBackdrop(drawerState)
+
                 actionBar.invoke(actionBarUiState)
 
             }
@@ -158,6 +162,15 @@ actual fun TwoPaneLayout(
 
     })
 
+}
+
+// The strip under the system's navigation bar goes on with the bottom bar, which then runs to the
+// bottom of the screen and carries the handle. The drawer, over the bar, leaves it the window's colour
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+private fun BarBackdrop(drawerState: DrawerState) {
+    val drawerIsOver = drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
+    BehindTheNavigationBar(if (drawerIsOver) Notee.colors.windowBg else MaterialTheme.colorScheme.background)
 }
 
 @Composable
