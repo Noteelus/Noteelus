@@ -27,6 +27,8 @@ import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.AndroidSystemUnlock
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.AndroidDeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
 
 actual fun platformModule(
 ) = module {
@@ -39,6 +41,7 @@ actual fun platformModule(
     single<FileOpener> { IntentFileOpener() }
     single<SoundPlayer> { MediaSoundPlayer() }
     single<VideoPlayer> { MediaVideoPlayer() }
+    single<DeviceSettings> { AndroidDeviceSettings(androidContext()) }
     single<DriveAuth> { AndroidDriveAuth(androidContext(), driveHttpClient(OkHttp)) }
     single { DriveClient(driveHttpClient(OkHttp), get()) }
     // The lock's item in preferences and under an AndroidKeyStore key of its own, apart from the api keys

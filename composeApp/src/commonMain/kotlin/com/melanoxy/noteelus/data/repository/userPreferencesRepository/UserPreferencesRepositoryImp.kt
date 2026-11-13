@@ -10,15 +10,34 @@ import com.melanoxy.noteelus.data.local.domain.model.EDITOR_LINE_SPACING_RANGE
 import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+// The settings in DeviceSettings' store
+private const val ANIMATE_GIFS_KEY = "animateGifs"
 
 class UserPreferencesRepositoryImp(
     private val userPreferencesDao: UserPreferencesDao,
+    // In memory unless the app's graph gives the platform's store: a test never writes the owner's
+    private val deviceSettings: DeviceSettings = InMemoryDeviceSettings(),
 ) : UserPreferencesRepository {
 
     override val userPreferencesFlow: Flow<UserPreferencesEntity> =
         userPreferencesDao.getUserPreferences().map { it ?: UserPreferencesEntity() }
+
+    private val animateGifs = MutableStateFlow(deviceSettings.boolean(ANIMATE_GIFS_KEY) ?: true)
+    override val animateGifsFlow: StateFlow<Boolean> = animateGifs.asStateFlow()
+
+    // Shown at once, written off the main thread
+    override suspend fun setAnimateGifs(enabled: Boolean) {
+        animateGifs.value = enabled
+        withContext(Dispatchers.Default) { deviceSettings.setBoolean(ANIMATE_GIFS_KEY, enabled) }
+    }
 
     override suspend fun setSortMode(sortMode: SortMode) {
         userPreferencesDao.update { it.copy(sortMode = sortMode) }

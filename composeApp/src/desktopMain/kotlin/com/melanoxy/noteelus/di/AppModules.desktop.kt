@@ -42,6 +42,10 @@ import com.melanoxy.noteelus.data.lock.MacSystemUnlock
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.Platform
 import com.melanoxy.noteelus.ui.components.fileKit.core.platform.util.PlatformUtil
 import com.melanoxy.noteelus.data.lock.UnavailableSystemUnlock
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
+import com.melanoxy.noteelus.data.services.appDataDirectory
+import java.io.File
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -55,6 +59,8 @@ actual fun platformModule() = module {
     single<SoundPlayer> { JavaSoundPlayer() }
     single<VideoPlayer> { JavaFxVideoPlayer() }
     single<ClipboardAttachments> { AwtClipboardAttachments() }
+    // Beside the database, so that the self-test and a test that moves the data folder move it too
+    single<DeviceSettings> { FileDeviceSettings(File(appDataDirectory(), "settings.properties")) }
     // The secret is the build's (composeApp/build.gradle.kts): empty, Drive is not set up.
     // The self-test and the tests build this same graph on notes of their own: with the owner's
     // sign-in from the keychain they would send those notes to his Drive. They say noteelus.drive=off
