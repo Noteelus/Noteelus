@@ -12,6 +12,8 @@ import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
 import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.drive.sealedNoteFile
 import com.melanoxy.noteelus.data.drive.sha256Hex
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FOLDER_SYNC_UNKNOWN_BASE
+import com.melanoxy.noteelus.data.local.domain.entities.drive.FolderSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NOTE_SYNC_UNKNOWN_BASE
 import com.melanoxy.noteelus.data.local.domain.entities.drive.NoteSyncEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.DELETE_CROSSED
@@ -472,6 +474,9 @@ class ContainerBorder(private val vault: ContainerVault) {
             row.isOldPlainFile -> {
                 if (to != null) dao.upsertSealedSync(row.copy(containerUuid = to.uuid)) else {
                     if (kind == SEALED_NOTE) row.fileId?.let { border.upsertNoteSyncRow(NoteSyncEntity(uuid, it, NOTE_SYNC_UNKNOWN_BASE, "", "", "", deleted = false)) }
+                    // A folder's too: left unknown, its old Drive folder kept its name in clear for
+                    // ever after a second move in, and no other device ever took the folder
+                    if (kind == SEALED_FOLDER) row.fileId?.let { border.upsertFolderSyncRow(FolderSyncEntity(uuid, it, FOLDER_SYNC_UNKNOWN_BASE, deleted = false)) }
                     dao.deleteSealedSyncRow(kind, uuid)
                 }
             }

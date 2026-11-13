@@ -104,6 +104,9 @@ interface BorderDao {
     @Query("DELETE FROM folderSync WHERE uuid = :uuid")
     suspend fun deleteFolderSyncRow(uuid: String)
 
+    @Upsert
+    suspend fun upsertFolderSyncRow(row: FolderSyncEntity)
+
     @Query("SELECT * FROM sealedSync WHERE uuid = :uuid")
     suspend fun sealedSyncRow(uuid: String): SealedSyncEntity?
 

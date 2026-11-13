@@ -27,6 +27,11 @@ data class NoteSyncEntity(
 // none (both sides compared), and a move in again finds the file it has to take in and delete
 const val NOTE_SYNC_UNKNOWN_BASE = "?"
 
+// The same for a folder moved in and out again before Drive saw it go in: the name of a row that
+// keeps only its Drive folder. No folder is named so (the explorer refuses an empty name, and this is
+// not one a keyboard types)
+const val FOLDER_SYNC_UNKNOWN_BASE = "\u0000"
+
 // A folder as it was at its last sync, the same way
 @Entity(tableName = "folderSync")
 data class FolderSyncEntity(
