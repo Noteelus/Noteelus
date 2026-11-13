@@ -125,13 +125,24 @@ class NoteRepositoryImp(
 
     // ---- CRUD ----
 
-    // Sealed from its first write in an encrypted container
+    // Sealed from its first write in an encrypted container, in the session's order, where the
+    // lock's wipe runs too: a seal can never meet a key being zeroed
     override suspend fun createFolder(folder: FolderEntity): Long {
-        return vault?.insertFolder(folder) ?: folderDao.insertLast(folder)
+        val vault = vault
+        val containerId = folder.containerId
+        if (vault != null && containerId != null && vault.containerOf(NotePlace.Container(containerId)) != null) {
+            return noteEditorSession.afterSavingTheOpenNote { checkNotNull(vault.insertFolder(folder)) }
+        }
+        return folderDao.insertLast(folder)
     }
 
     override suspend fun renameFolder(folderId: Long, name: String) {
-        if (vault?.renameFolder(folderId, name) != true) folderDao.rename(folderId, name, Clock.System.now().toEpochMilliseconds())
+        val vault = vault
+        if (vault != null && vault.containerOfFolder(folderId) != null) {
+            noteEditorSession.afterSavingTheOpenNote { vault.renameFolder(folderId, name) }
+        } else {
+            folderDao.rename(folderId, name, Clock.System.now().toEpochMilliseconds())
+        }
     }
 
     override suspend fun deleteFolder(folderId: Long) {
