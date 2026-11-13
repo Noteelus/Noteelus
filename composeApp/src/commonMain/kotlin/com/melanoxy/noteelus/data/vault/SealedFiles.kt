@@ -53,9 +53,18 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun deleteFolder(path: Path) = fileSystem.deleteRecursively(path, mustExist = false)
 
+    // Only when nothing is left in it
+    fun deleteFolderIfEmpty(path: Path) {
+        if (fileSystem.exists(path) && fileSystem.list(path).isEmpty()) fileSystem.delete(path, mustExist = false)
+    }
+
     // Every container whose sealed files are here
     fun sealedContainers(): List<String> =
         if (fileSystem.exists(sealedRoot)) fileSystem.list(sealedRoot).map { it.name } else emptyList()
+
+    // The containers some of whose files are opened now
+    fun openContainers(): List<String> =
+        if (fileSystem.exists(openRoot)) fileSystem.list(openRoot).map { it.name } else emptyList()
 
     // The opened copies of every container, at launch and at the app's end
     fun emptyOpenFolders() = fileSystem.deleteRecursively(openRoot, mustExist = false)

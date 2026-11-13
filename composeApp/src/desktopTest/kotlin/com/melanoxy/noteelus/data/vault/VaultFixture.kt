@@ -78,24 +78,7 @@ internal class VaultFixture(val folder: File = createTempDirectory("vault").toFi
 
     suspend fun editorText() = session.editorStateFlow.value.textFieldValue.text
 
-    // Every row of an encrypted container that breaks the rule of §3: a title, a name, a text or a
-    // date in clear, or a plain row there that Drive did not set aside
-    suspend fun rowsBreakingTheRule(): List<String> = database.useReaderConnection { connection ->
-        val sql = listOf(
-            "SELECT 'note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
-                "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) WHERE container.isEncrypted = 1 AND " +
-                "(note.title != '' OR note.content != '' OR note.creationInstant != 0 OR note.updatedInstant != 0 " +
-                "OR (note.sealedHead IS NULL AND note.waitsForSeal = 0) OR note.sealedBody IS NULL)",
-            "SELECT 'folder ' || folder.id FROM folder JOIN container ON container.id = folder.containerId WHERE container.isEncrypted = 1 AND " +
-                "(folder.name != '' OR folder.creationInstant != 0 OR folder.updatedInstant != 0 OR folder.sealedHead IS NULL)",
-            "SELECT 'sealed note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
-                "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
-                "WHERE note.sealedHead IS NOT NULL AND (container.isEncrypted IS NULL OR container.isEncrypted = 0)",
-        )
-        sql.flatMap { query ->
-            connection.usePrepared(query) { statement -> buildList { while (statement.step()) add(statement.getText(0)) } }
-        }
-    }
+    suspend fun rowsBreakingTheRule(): List<String> = rowsBreakingTheRuleIn(database)
 
     // The database's own files written out, so that what they hold is on the disk to be read
     suspend fun checkpoint() {
@@ -114,6 +97,25 @@ internal class VaultFixture(val folder: File = createTempDirectory("vault").toFi
 
     suspend fun liveTree() = repository.getNotesTreeFlow().first()
 }
+
+// Every row of an encrypted container that breaks the rule of §3: a title, a name, a text or a
+// date in clear, or a plain row there that Drive did not set aside
+internal suspend fun rowsBreakingTheRuleIn(database: NoteeDatabase): List<String> = database.useReaderConnection { connection ->
+        val sql = listOf(
+            "SELECT 'note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+                "JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) WHERE container.isEncrypted = 1 AND " +
+                "(note.title != '' OR note.content != '' OR note.creationInstant != 0 OR note.updatedInstant != 0 " +
+                "OR (note.sealedHead IS NULL AND note.waitsForSeal = 0) OR note.sealedBody IS NULL)",
+            "SELECT 'folder ' || folder.id FROM folder JOIN container ON container.id = folder.containerId WHERE container.isEncrypted = 1 AND " +
+                "(folder.name != '' OR folder.creationInstant != 0 OR folder.updatedInstant != 0 OR folder.sealedHead IS NULL)",
+            "SELECT 'sealed note ' || note.id FROM note LEFT JOIN folder ON folder.id = note.folderId " +
+                "LEFT JOIN container ON container.id = COALESCE(folder.containerId, note.containerId) " +
+                "WHERE note.sealedHead IS NOT NULL AND (container.isEncrypted IS NULL OR container.isEncrypted = 0)",
+        )
+        sql.flatMap { query ->
+            connection.usePrepared(query) { statement -> buildList { while (statement.step()) add(statement.getText(0)) } }
+        }
+    }
 
 internal fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
     outer@ for (i in 0..haystack.size - needle.size) {

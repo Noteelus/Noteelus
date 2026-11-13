@@ -489,22 +489,33 @@ class NoteEditorSession(
     // saved, sealed, and the editor leaves it for nothing, every key typed until the swap with it.
     // Its notes leave the history, as deleted ones do. Then wipe runs, still in this order, so that
     // no save can come between the last seal and the key's going: it must not call the session.
-    // The note left, to open again at the next unlock, null when none was open there
+    // The note left, to open again at the next unlock, null when none was open there.
+    // A save that fails (a full disk) throws before anything is left: the note stays open with its
+    // text, wipe does not run, and the lock is not made
     suspend fun leaveContainer(isInIt: suspend (NotePlace) -> Boolean, isItsNote: suspend (Long) -> Boolean, wipe: suspend () -> Unit): LeftNote? {
         return inOrder {
+            // Saved in place first: a draft of the container becomes a note of it, sealed there
+            save(editorStateFlow.value)
             val open = editorStateFlow.value
             val left = if (open.place?.let { isInIt(it) } == true) {
-                // The state replaced, saved under its own id with the key still there. Its undo
-                // history goes with it: it holds the text in clear, and the note opened again
-                // starts with none, as any note opened
+                // The state replaced, saved again under its own id for the keys typed since. Its
+                // undo history goes with it: it holds the text in clear, and the note opened
+                // again starts with none, as any note opened
                 val replaced = swapTo(place = null, note = null)
                 noteIdAdopted = null
-                save(replaced)
+                try {
+                    save(replaced)
+                } catch (failure: Throwable) {
+                    // Back in the editor, nothing typed since the swap being there to lose
+                    editorStateMutableStateFlow.update { current ->
+                        if (current.noteId == null && current.textFieldValue.text.isEmpty()) replaced.copy(bufferId = current.bufferId + 1) else current
+                    }
+                    throw failure
+                }
                 // A draft saved there just became a note of it
                 val noteId = replaced.noteId ?: noteIdAdopted
                 noteId?.let { LeftNote(it, editorStateFlow.value.bufferId) }
             } else {
-                save(open)
                 null
             }
             history.noteIds.forEach { if (isItsNote(it)) history.forget(it) }
