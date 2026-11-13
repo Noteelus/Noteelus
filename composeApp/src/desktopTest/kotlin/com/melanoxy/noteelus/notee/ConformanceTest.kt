@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -95,6 +96,9 @@ private const val NOTHING_TO_CLOSE = "::: sans ouverture"
 
 // How many times a timing test measures a ratio at most while it runs over
 private const val MAX_MEASURES = 5
+
+// How many pairs of runs, one of each size, a ratio is the median of
+private const val PAIRS_MEASURED = 31
 
 // The conformance tests of Notee 1: docs/notee1/conformance-v1.txt, one test per line, as section
 // 13 of docs/notee1/notee-syntax-v1.md lists them. A copy of the file is in the resources of the
@@ -732,7 +736,7 @@ class ConformanceTest {
         times(173, "4 times as many lines take less than 4.5 times as long") {
             val patterns = listOf("```kotlin\nx\n", "```\nx\n```\n", "````\nx\n```\n", "````\n```kotlin\nx\n```\n````\n") +
                 listOf(":::a\nx\n", ":::a\nx\n:::\n", "::::a\nx\n:::\n", ":::\n", ":::a\n", "::::a\n:::b\nx\n:::\n::::\n")
-            assertScales(173, patterns, count = 2_000, times = 4, under = 4.5) { parseNoteeBlocks(it) }
+            assertScales(173, patterns, count = 1_000, times = 4, under = 4.5) { parseNoteeBlocks(it) }
         }
         times(174, "a line twice as long takes less than 2.5 times as long") {
             val patterns = listOf("[a](", ":a[", "**", "{“", "[", "*a ", "`a", "\${a", "\$a.")
@@ -1101,6 +1105,23 @@ class ConformanceTest {
         }
     }
 
+    // The measure of tests 173 and 174 is only worth its steadiness if it still sees a parser that
+    // is not linear: for four times the lines a quadratic work takes about 16 times as long, which
+    // the bound of 4.5 turns down by far
+    @Test
+    fun theTimingTestsStillSeeAQuadraticParser() {
+        var sink = 0
+        val quadratic = { text: String ->
+            val lines = text.count { it == '\n' }
+            var sum = 0
+            for (i in 0 until lines) for (j in 0 until lines) sum += i xor j
+            sink += sum
+        }
+        val ratio = ratioOf("a\n".repeat(500), "a\n".repeat(2_000), quadratic)
+        println("The quadratic work takes $ratio times as long for 4 times the lines (sink $sink)")
+        assertTrue(ratio > 10, "a quadratic work measured $ratio times as long for 4 times the lines")
+    }
+
     // ---- RUNNING A TEST ----
 
     // The items the pane shows for this note. An empty note first: the first items the pane shows
@@ -1140,20 +1161,40 @@ class ConformanceTest {
         return (1..7).minOf { timeOf(work) }
     }
 
-    // How many times as long the work takes on longText as on shortText: the best time of a few
-    // runs of each, taken in turns, once the JIT has made the code fast for both
+    // How many times as long the work takes on longText as on shortText, once the JIT has made the
+    // code fast for both. The two are timed back to back, in turns first, and the answer is the
+    // median of the ratios of the pairs: both texts of a pair meet the same speed of the same core.
+    // The best time of each text on its own does not hold under load: the short text (0.2 ms) now
+    // and then gets a run at the core's top speed that the long one (1 ms) never gets, and a linear
+    // parser then measured 4.4 to 5.4 times as long, with the same few percent between the median
+    // and the best run of each text. Time is the thread's own CPU time, so that another program's
+    // turn on the processor does not count; a quadratic parser still measures about 16
     private fun ratioOf(shortText: String, longText: String, work: (String) -> Unit): Double {
-        repeat(3) {
+        repeat(5) {
             work(shortText)
             work(longText)
         }
-        var short = Duration.INFINITE
-        var long = Duration.INFINITE
-        repeat(11) {
-            short = minOf(short, timeOf { work(shortText) })
-            long = minOf(long, timeOf { work(longText) })
+        val ratios = List(PAIRS_MEASURED) { turn ->
+            System.gc()
+            if (turn % 2 == 0) {
+                val short = cpuNanosOf { work(shortText) }
+                cpuNanosOf { work(longText) }.toDouble() / short
+            } else {
+                val long = cpuNanosOf { work(longText) }
+                long.toDouble() / cpuNanosOf { work(shortText) }
+            }
         }
-        return long / short
+        return ratios.sorted()[ratios.size / 2]
+    }
+
+    // The thread's own CPU time, or the clock's when the system does not tell it. Never zero
+    private fun cpuNanosOf(work: () -> Unit): Long {
+        val thread = ManagementFactory.getThreadMXBean()
+        val isCpuTime = thread.isCurrentThreadCpuTimeSupported
+        val before = if (isCpuTime) thread.currentThreadCpuTime else System.nanoTime()
+        work()
+        val after = if (isCpuTime) thread.currentThreadCpuTime else System.nanoTime()
+        return maxOf(1L, after - before)
     }
 
     // The memory is cleaned up first, so that no run pays for the one before it
@@ -1174,16 +1215,18 @@ class ConformanceTest {
 
     // Each pattern repeated count times, then times as many times: the second takes less than under
     // times as long as the first. Both stay small enough for the memory caches of the processor:
-    // past them, a longer text is slower to reach and the ratio no longer says how the parser does
+    // past them, a longer text is slower to reach and the ratio no longer says how the parser does.
+    // Under load that is already so at 2,000 never-closed ':::a' lines (4.4 to 4.6, against 4.0 at
+    // 1,000, the same parser): test 173 reads 1,000 lines, then 4,000
     private fun assertScales(case: Int, patterns: List<String>, count: Int, times: Int, under: Double, work: (String) -> Unit) {
         val ratios = patterns.associateWith { pattern ->
             val shortText = pattern.repeat(count)
             val longText = pattern.repeat(count * times)
             // Measured again while it runs over, MAX_MEASURES times in all at most, after a pause
-            // each time. Another program on the computer can slow the runs of the long text down
-            // for a second or two, and a pattern whose short text takes 0.1 ms has no room for that:
-            // the parser, linear, measures 3.6 to 4.6 times as long on its own. A parser that is not
-            // linear runs over by far every time: without the cap of 8 containers, 19 to 26 times
+            // each time. Another program on the computer can slow the core down for a second or
+            // two (the best time of each text then gave a linear parser 4.4 to 5.4 times as long,
+            // the pairs of ratioOf 3.9 to 4.3). A parser that is not linear runs over by far every
+            // time: without the cap of 8 containers, 11 to 14 times at 1,000 lines (19 to 26 at 2,000)
             var ratio = ratioOf(shortText, longText, work)
             var measures = 1
             while (ratio >= under && measures < MAX_MEASURES) {

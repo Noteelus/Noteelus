@@ -280,7 +280,6 @@ Hydraulic Conveyor builds Windows apps from a Mac the same way this script does:
 
 ## Known problems
 
-- **One timing test fails when the machine is busy:** conformance case 173 measures that the parser's time grows in step with the note's length (4.65 against a limit of 4.5 on 11 November, with six agents building beside the suite). It passes alone, every time. After a full run that fails only there, run `ConformanceTest` alone before believing it.
 - **On Android and iOS the PDF is still pictures of pages**, with no selectable text: the route tried on Android cannot work as written (Compose refuses to draw the note again on the PDF's page after its frame). It needs the note recorded while it is drawn, tried on the Pixel.
 - **On the desktop the audio player plays wav, aif, aiff and au only.** Any other sound (m4a, mp3) opens in the system's player, and a tooltip says so.
 - **Windows's key store has never run on Windows:** the keys of the api boxes and the Drive sign-in are kept there with Windows's own data protection (`WindowsNoteeKeyStore`, built on 11 November, and the self-test's « Windows data protection » check), tried on the Mac against a fake only. `docs/WINDOWS-AGENT.md` asks for it.
@@ -382,13 +381,10 @@ Found while writing the demo notes (11 November):
 - A key is bound to a host, not to a host and a port.
 - Refreshing an api on a schedule (`{every=1h}`) is in the spec for later and not built.
 
-- `ConformanceTest` case 173 (four times the lines of a never-closed `:::a` in under 4.5 times the time) measures 4.5 to 4.8 when other builds run on the Mac and fails one run in two then; the parser did not change. Loosen the bound or measure it more steadily.
 - On the desktop, when a picture's size pill has no room beside the pictures and goes inside them, its 4 dp mouse margin still covers the pictures.
 - On a phone the size pill covers the lower middle of a two-tile mosaic and the first tap of a double tap is what shows it: the second tap probably lands on Petit, Moyen or Grand and resizes instead of framing. Worked out from the layout, not run.
 - A letter then plain ← in the same frame loses the letter, and repeated plain arrows in one frame collapse to one: Compose's own text field, seen while reviewing the editor's tables.
-- `LayoutModesTest.thePaneAloneComposesNothingOfTheEditorAndStillSavesWhatIsTypedInIt` failed once in the full suite of 13 November (it counted one composition of the editor) and passes alone three times of three: its composition tracer is global, so a scene another test class left alive in the same JVM is probably what it counted. Make it count its own scene only.
-- `LayoutKeptAcrossLaunchesTest.thePaneAloneIsKeptThroughAKill` failed once in the full suite of 13 November (the window kept was the minimum size, 440 by 480, not 720 by 660) and passes alone three times of three: under load its child app is probably killed before the window has taken its size. Wait for the size before the kill.
-- `tools/self-test.sh` and `tools/perf-run.sh` call Gradle without `--max-workers`.
+- **A window can open at the minimum size and lose the kept one (product, found 13 November through `LayoutKeptAcrossLaunchesTest.thePaneAloneIsKeptThroughAKill`, which failed once in the full suite: the window read was 440 by 480, not 720 by 660). Not fixed, and the test is left strict, so it still fails now and then.** The kill is not the cause: the layout row written after it held `window2=160,130,720,660` every time. The loss comes at the next launch, through the real `main()`: the AWT window is already 440 by 480 (`MIN_WINDOW_WIDTH` by `MIN_WINDOW_HEIGHT`) at the position kept, while the restored `WindowState` still says 720 by 660; about 20 ms later `KeepTheWindow` copies the window's size into the state, the window stays small, and the minimum is written over the kept size when the app ends. Seen in 2 runs of the test of 30 and 3 of 40 (three launches each) with the Mac loaded (load average about 50); every reopening launch of that test class is exposed, not only the kill one. Never tried on the packaged app (the test starts `ReopeningApp` with `-Dapple.awt.UIElement`). Suspects: the order between `window.minimumSize` (main.kt) and the `WindowState`'s size when the window first shows, and `KeepTheWindow` taking the window's size with no guard. To look at with the owner's app under load before deciding.
 
 ## How the work is organised
 
