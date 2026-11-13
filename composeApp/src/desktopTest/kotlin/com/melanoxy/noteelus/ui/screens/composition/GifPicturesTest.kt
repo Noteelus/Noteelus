@@ -219,6 +219,13 @@ class GifPicturesTest {
                 // The frame the alternative shows, to compare them
                 scene.showFrame(0)
                 scene.save("chosen-$theme")
+                // The pointer on the button itself: lit in the accent, as the « ··· » under the pointer
+                val pause = getString(Res.string.composition_audio_pause)
+                val button = scene.allBoundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(pause) == true }.first()
+                scene.hoverAt(button.center.x, button.center.y)
+                repeat(6) { scene.clockMillis += 100; scene.renderFrame(); kotlinx.coroutines.delay(30) }
+                scene.showFrame(0)
+                scene.save("chosen-hover-$theme")
             }
             closeUp(themeMode) {
                 Box {

@@ -72,21 +72,30 @@ A click in the gap above or under a picture, a gallery or a video (the gap betwe
 
 Asked by the owner on 13 November: « Noteelus doit aussi être compatible gif ». A `.gif` is a picture like the others (Média, a drop, a paste of its file, « Ajouter une image à côté »; size, side, Rogner, a tile of a mosaic, a drag) and **plays in the rendered pane**:
 
-- On the Mac and Windows, Skia's own codec decodes one frame ahead, on the composition of those before, off the main thread; each frame shows for its delay (10 ms or less counts as 100 ms, as browsers do), and it loops as many times as its file says, then stays on its last frame. At most three frames are in memory, whatever the file's length. A gif of more than 4 million pixels shows its first frame only.
-- On Android 9 and later, the platform's `AnimatedImageDrawable` is expected to play it on the render thread, decoded down to the size it shows at, and, paused and played again, to start over from its first frame; a menu that takes the window's focus pauses it. Not yet seen on the emulator nor on a phone. Android 8 shows the first frame. iOS shows the first frame.
-- It plays only while it is on the screen and the window has the focus; it is not even opened before. It stops when its note is left or the app locks (the screens are then not composed). A frame draws again; nothing composes again.
-- A quiet play and pause, a round control of the « ··· »'s family at the top left of the picture, shows under the pointer, or for three seconds after a tap of a finger. A gif played to its end plays again from its start.
-- Réglages › Apparence › « Animer les GIF », on by default: off, a gif is its first frame. Kept on the device out of the database (`database/settings.properties` beside it on a computer, SharedPreferences on a phone).
+- On the Mac and Windows, Skia's own codec decodes one frame ahead, on the composition of those before, off the main thread; each frame shows for its delay (10 ms or less counts as 100 ms, as browsers do), and it loops as many times as its file says, then stays on its last frame. Two frames and the bitmap they are decoded in are in memory, whatever the file's length, with the file itself. A gif of more than 4 million pixels shows its first frame only. A frame shown at less than half its size is drawn from a smaller copy. A file cut short plays the frames before the cut; a file that is no gif, or has one frame, is a picture.
+- On Android 9 and later, the platform's `AnimatedImageDrawable` plays it on the render thread, decoded down to the size it shows at. Seen on the emulator (Android 15, 13 November): it plays, pauses and plays again, stops off the screen and under a menu, and is still with the switch off (`gif/android/`). Paused and played again, it starts over from its first frame: the platform has no pause. Android 8 (API 26 and 27) has no such decoder and shows the first frame, with no button; not run, there is no emulator of it here. iOS shows the first frame.
+- It is opened only once it is on the screen with the window in front. Off the screen it is closed, its file and its frames let go: back on it, it plays from its start. A window that loses the focus (a menu on a phone, another app) holds the frame it shows and goes on from it. It is closed when its note is left, the app locks (the screens are then not composed) or the switch is turned off. A frame draws again; nothing composes again.
+- A quiet play and pause, a round control of the « ··· »'s family at the top left of the picture, the same size and as far from its corner. It shows and goes **with its picture's « ··· »**: under the pointer, the pointer on the pill included; on a phone after a tap, for as long as its block is selected, in the same target of 44 dp. It is lit in the accent under the pointer and while held. Where a picture has no controls it shows under the pointer, or three seconds after a tap. A gif played to its end plays again from its start.
+- Réglages › Apparence › « Animer les GIF », on by default: off, a gif is its first frame, with no button. Kept on the device out of the database (`database/settings.properties` beside it on a computer, written whole through a copy; SharedPreferences on a phone).
 - The image and PDF exports, Rogner and a tile being framed draw the first frame. Drive carries the file as any attachment.
 - A gif copied as an image (a browser's « Copier l'image ») rather than as a file is pasted as a still PNG: the system hands the app a picture, not the file.
+- A gif of 26 MB (40 frames of 800 × 600) opens in a few milliseconds from a warm disk and holds its file and three bitmaps, about 39 MB; nothing of it stays in the Java heap (`gif/measures-20mb.txt`, written by `GifPlayerTest`).
+- On a phone the pill of the sizes sits inside the bottom of the pictures, as for every picture: on a small gif it hides most of it while its block is selected.
+
+Pictures by `GifPicturesTest` (written to `composeApp/build/gif-pictures`):
 
 | | light | dark |
 |---|---|---|
 | a wide pane, under the pointer | ![](gif/pane-light.png) | ![](gif/pane-dark.png) |
 | a phone, after a tap | ![](gif/phone-light.png) | ![](gif/phone-dark.png) |
 | close up, the look built | ![](gif/chosen-light.png) | ![](gif/chosen-dark.png) |
+| close up, the pointer on the button | ![](gif/chosen-hover-light.png) | ![](gif/chosen-hover-dark.png) |
 | close up, an alternative not built: a disc in the middle, as a video's play mark | ![](gif/alternative-light.png) | ![](gif/alternative-dark.png) |
 | Réglages | ![](gif/settings-light.png) | ![](gif/settings-dark.png) |
+
+On the emulator: ![](gif/android/plays.png) ![](gif/android/tapped.png) ![](gif/android/paused-then-playing.png)
+
+The demo's « Lisbonne : le programme » shows one, the tram 28 going by (`tools/demo/make-media.py tram.gif`).
 
 ## In the note's text
 
