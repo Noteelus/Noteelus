@@ -93,6 +93,8 @@ fun NoteeDialogBox(
     // shows the accent and dropTextResourceId stands in place of its text
     onFilesDropped: ((List<PlatformFile>) -> Unit)? = null,
     dropTextResourceId: StringResource? = null,
+    // Called once the files are handed over: the owner of the dialog closes it, as after a button
+    onFilesTaken: () -> Unit = {},
 ) {
 
     // On Android the keyboard does not make the dialog's window smaller, it covers its bottom. So
@@ -129,6 +131,7 @@ fun NoteeDialogBox(
         FilesDropZone(
             onFilesDropped = onFilesDropped,
             onFilesOver = { areFilesOver = it },
+            onFilesTaken = onFilesTaken,
             onDismissRequest = onDismissRequest,
         ) {
         Card(
@@ -317,6 +320,7 @@ private fun DialogText(text: String, dropText: String?) {
 private fun FilesDropZone(
     onFilesDropped: ((List<PlatformFile>) -> Unit)?,
     onFilesOver: (Boolean) -> Unit,
+    onFilesTaken: () -> Unit,
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -335,6 +339,7 @@ private fun FilesDropZone(
                 onDrop = { files, _ ->
                     onFilesOver(false)
                     onFilesDropped(files)
+                    onFilesTaken()
                 },
             )
             // The dialog's content is the whole window now, so that the system finds nothing outside
