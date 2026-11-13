@@ -62,6 +62,8 @@ internal fun NoteePictureCollage(
     // What a tile draws instead of its picture, as the picture being framed in it
     framed: Int? = null,
     framedLook: NoteePictureLook? = null,
+    // Whether the controls of the picture at that rank show now, where the pictures have some
+    showsControls: (@Composable (index: Int) -> Boolean)? = null,
 ) {
     if (pictures.isEmpty()) return
 
@@ -74,6 +76,7 @@ internal fun NoteePictureCollage(
                 look = single.look,
                 fill = false,
                 modifier = Modifier.fillMaxWidth().clickable { onPhotoClicked(single.path) },
+                showsControls = showsControls?.let { shows -> { shows(0) } },
             )
         } else tile(single, 0, modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(shape)) {
             NoteePicture(
@@ -81,6 +84,8 @@ internal fun NoteePictureCollage(
                 look = if (framed == 0 && framedLook != null) framedLook else single.look,
                 fill = true,
                 modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(single.path) },
+                animates = framed != 0,
+                showsControls = showsControls?.let { shows -> { shows(0) } },
             )
         }
         return
@@ -101,6 +106,9 @@ internal fun NoteePictureCollage(
                         fill = true,
                         modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(data.path) },
                         onSize = { ratios.report(data.path, it) },
+                        // The picture being framed holds still, as in the crop mode
+                        animates = framed != index,
+                        showsControls = showsControls?.let { shows -> { shows(index) } },
                     )
                 }
             }

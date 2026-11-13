@@ -479,6 +479,8 @@
     <string name="settings_accent_green">Vert</string>
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Or</string>
+    <string name="settings_animate_gifs">Animer les GIF</string>
+    <string name="settings_animate_gifs_detail">Désactivé, un GIF montre sa première image</string>
     <string name="settings_typewriter_mode">Mode machine à écrire</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Sauvegarde automatique</string>
