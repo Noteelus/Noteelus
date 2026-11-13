@@ -7,6 +7,8 @@ import com.melanoxy.noteelus.data.vault.ContainerVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.ui.theme.SystemAppearance
+import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.ui.theme.behindTheNavigationBar
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.LocalNoteeAnimatesGifs
 import androidx.compose.runtime.LaunchedEffect
 import com.melanoxy.noteelus.ui.theme.Notee
@@ -234,7 +236,10 @@ fun App(
                 ) { contentPadding ->
 
                 AppNavigation(
-                    modifier = Modifier.padding(contentPadding)
+                    // The strip under the navigation bar, which the padding below leaves free, is
+                    // drawn here: the bottom bar's colour while the bar is on screen (a phone's activity)
+                    modifier = Modifier.behindTheNavigationBar(LocalNavigationBarBackdrop.current)
+                        .padding(contentPadding)
                         .safeDrawingPadding(), //status/nav bar/software keyboard avoidance
                     navigator = navigator,
                     navController = navController,
