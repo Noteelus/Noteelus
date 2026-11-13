@@ -185,6 +185,14 @@ class TestScene(
         return bytes
     }
 
+    // The frame as a PNG at the clock's time, for the pictures of an animation: png() draws at time
+    // zero, which takes a running animation back before its start and ends it at once
+    fun pngAtTheClock(): ByteArray {
+        var bytes = ByteArray(0)
+        SwingUtilities.invokeAndWait { bytes = scene.render(clockMillis * 1_000_000).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes }
+        return bytes
+    }
+
     // The popups open on the scene, as menus: each has semantics of its own, beside the scene's
     val popupCount: Int
         get() {

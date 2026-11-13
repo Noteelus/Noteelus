@@ -10,10 +10,15 @@ owner's Mac, 120 Hz, the window the size of the screen), after the three fixes o
 3. The editor's line numbers are measured on a width of their own, not the editor's
    (TextFieldWithLineCount): a change of the editor's width no longer lays out every number again.
 
-The look does not change: the 108 pictures of ThemeSnapshotTest, AppWorkLookTest and PanelLookTest
-(the explorer's opening and closing, and the split's return from the compact layout, frame by frame
-on the test's clock, in both themes) are byte-identical before and after (cmp). Two of them, the
-explorer's opening 96 ms after the click, are in this folder (`explorer-opening-96ms-*.png`).
+The look does not change: the 48 pictures of ThemeSnapshotTest and AppWorkLookTest are byte-identical
+before and after (cmp). So are the animations, checked again by the review of 13 November: the
+first PanelLookTest drew each of its pictures at time zero, which ended the animation at once and
+showed the panel already open; it now draws them at the clock's time. Every 16 ms frame of the
+explorer's opening and closing and of the split's return from the compact layout, in both themes
+(260 pictures), and the line numbers of notes of 9, 10, 99, 100 and 1,000 lines, on and off, at
+three text sizes, in both fonts and both themes (144 pictures), are byte-identical before and after.
+Two of the frames, the explorer's opening 96 ms after the click, are in this folder
+(`explorer-opening-96ms-*.png`).
 
 ## What changed, in plain words
 
@@ -36,6 +41,28 @@ explorer's opening 96 ms after the click, are in this folder (`explorer-opening-
   12.2 before); the same typing steps measured twice with and without the line numbers' fix, on the
   same build, are the same (p99 15 to 23 ms either way): it is the machine's spread, the Mac having
   run the measure for half an hour by then.
+
+## What is left of the explorer's lag, and the two ways to remove it
+
+With a note of 236 lines open, a frame of the panel's opening still costs about 5.8 ms of work:
+the panel pushes the editor, whose width changes at every frame, and the editor wraps and draws
+the whole note again each time (`TextDelegate.layoutText`, `TextFieldDelegate.draw` in the readings
+above). It fits in a refresh of the 120 Hz screen on this Mac with this note; a note several times
+longer, or a slower machine, would miss refreshes again. Neither way below is built: the owner
+chooses from pictures.
+
+1. **The text laid out once and clipped while the panel moves, wrapped again at the end.** The
+   editor keeps the wrapping it had when the click came; the panel still pushes it, and its right
+   edge is cut by the pane while it moves. At the middle of the opening the lines are still as long
+   as before, their ends hidden under the pane; when the panel stops, the text wraps once to its
+   new width, in one step. At the closing it is the reverse: the text keeps its narrow wrapping, a
+   blank band grows at its right, and it widens at the end.
+2. **The panel slides over the editor instead of pushing it.** The editor and the pane do not move
+   or change width at all while the panel is open: the panel covers the left of the editor, with
+   its shadow. At the middle of the opening the note is exactly as before the click, its left part
+   under the panel. Nothing is wrapped again, ever; but the start of each line is hidden while the
+   explorer is open, which changes what the open panel is for (a place to pick a note, not to work
+   beside).
 
 ## The median of the three runs
 

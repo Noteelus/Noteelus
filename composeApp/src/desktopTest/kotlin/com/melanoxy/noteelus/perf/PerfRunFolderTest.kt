@@ -38,6 +38,9 @@ class PerfRunFolderTest {
     @BeforeTest
     fun redirectHome() {
         System.setProperty("user.home", home.path)
+        // The tests' own JVM is started with Drive off and the keys in memory (build.gradle.kts):
+        // taken away here, so that the run is seen to set them itself, as in the app
+        switches.forEach(System::clearProperty)
     }
 
     @AfterTest
