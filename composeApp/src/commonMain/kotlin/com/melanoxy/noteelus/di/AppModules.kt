@@ -30,6 +30,8 @@ import com.melanoxy.noteelus.data.services.FilePicker
 import com.melanoxy.noteelus.data.services.FileSaver
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.NoteeManagerImpl
+import com.melanoxy.noteelus.data.services.NoteFiles
+import kotlinx.coroutines.CancellationException
 import com.melanoxy.noteelus.data.services.chainUncaughtExceptionHandler
 import com.melanoxy.noteelus.ui.components.SharedComponentViewModel
 import com.melanoxy.noteelus.ui.navigation.Navigator
@@ -163,6 +165,11 @@ val repositoryModule = module {
         )
     }
     single<NoteRepository> { NoteRepositoryImp(get(), get(), get(), get(), get(), get(), appearanceState = get(), fileStorageManager = get(), vault = get()) }
+    // The files of the notes: kept once, and as long as a note names them (docs/design/note-files.md)
+    single {
+        val koinScope = this
+        NoteFiles(get(), get(), documentFiles = get(), vault = get(), session = { koinScope.getOrNull<NoteRepository>()?.noteEditorSession })
+    }
     // DriveAuth and DriveClient come from the platform's module
     single { DriveConflictQueue() }
     single<DriveSync> {
@@ -201,4 +208,16 @@ fun initKoin(
         modules(appModule())
     }
     chainUncaughtExceptionHandler(koinApplication.koin.get())
+    // The files no note names any more go at each launch, in the app's scope: never in the way of
+    // the first screen (docs/design/note-files.md)
+    val koin = koinApplication.koin
+    koin.get<CoroutineScope>().launch {
+        try {
+            koin.get<NoteFiles>().cleanUpAtLaunch()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Tried again at the next launch
+        }
+    }
 }

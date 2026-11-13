@@ -20,6 +20,7 @@ import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.repository.noteRepository.UndoHistory
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
 import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.notee.NoteeEditorHint
 import com.melanoxy.noteelus.notee.NoteeEditorHintKind
@@ -672,6 +673,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 val bufferId = editorStateFlow.value.bufferId
                 val noteId = editorStateFlow.value.noteId
                 val place = editorStateFlow.value.place
+                val batch = noteFiles()?.batch(noteId, place, editorStateFlow.value.textFieldValue.text, filesLegendMutableStateFlow.value)
 
                 viewModelScope.launch {
 
@@ -681,7 +683,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     files.forEach {
 
                         try {
-                            attachments.add(storeAttachment(noteId, place, it.name, it.extension, it.readBytes()))
+                            attachments.add(storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes()))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) { // a file too big for memory is one more failed read
@@ -723,7 +725,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
     // line is written with. For a note of an encrypted container it is sealed at once, never plain
     // first, and its name, extension and legend are not registered in clear
     // A draft has no row yet: its place tells whether its first save will seal it
-    private suspend fun storeAttachment(noteId: Long?, place: NotePlace?, name: String, extension: String, bytes: ByteArray): StoredAttachment {
+    // Through the batch of NoteFiles when the app has it: a file whose very bytes the app holds
+    // already, on the same side of the border, is not copied again (docs/design/note-files.md)
+    private suspend fun storeAttachment(batch: NoteFiles.Batch?, noteId: Long?, place: NotePlace?, name: String, extension: String, bytes: ByteArray): StoredAttachment {
+        if (batch != null) return batch.store(name, extension, bytes)
         val vault = getKoin().getOrNull<ContainerVault>()
         val sealedName = vault?.sealNewFile(noteId, name, bytes, draftPlace = place)
         if (sealedName != null) return StoredAttachment(storedName = sealedName, originalName = name)
@@ -746,6 +751,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val storedName = filePath.substringAfterLast('/').substringAfterLast('\\')
         return StoredAttachment(storedName = storedName, originalName = name)
     }
+
+    private fun noteFiles(): NoteFiles? = getKoin().getOrNull<NoteFiles>()
 
     private fun isLocked() = getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true
 
@@ -792,6 +799,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val bufferId = editorStateFlow.value.bufferId
         val noteId = editorStateFlow.value.noteId
         val draftPlace = editorStateFlow.value.place
+        val batch = noteFiles()?.batch(noteId, draftPlace, editorStateFlow.value.textFieldValue.text, filesLegendMutableStateFlow.value)
         viewModelScope.launch {
             val read = files.map { file ->
                 try {
@@ -811,7 +819,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
             // A note of an encrypted container may lock, or have its encryption removed, meanwhile:
             // its file is then refused, as a drop that failed, and nothing is written
             val attachments = try {
-                read.filterNotNull().map { (file, bytes) -> storeAttachment(noteId, draftPlace, file.name, file.extension, bytes) }
+                read.filterNotNull().map { (file, bytes) -> storeAttachment(batch, noteId, draftPlace, file.name, file.extension, bytes) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

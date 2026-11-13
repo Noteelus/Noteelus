@@ -57,6 +57,9 @@ class InMemoryFileStorageManager : FileStorageManager {
         return files.containsKey(filePath)
     }
 
+    override suspend fun storedFileSizes(): Map<String, Long> =
+        files.entries.filter { it.key.startsWith("${getStoragePath()}/") }.associate { it.key.substringAfterLast('/') to it.value.size.toLong() }
+
     // Kept as entries for the tests that count them, and as a file where the real ones write it
     override fun appendToCrashLog(entry: String) {
         crashLogFailure?.let { throw it }

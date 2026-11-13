@@ -4,6 +4,8 @@ import com.melanoxy.noteelus.data.local.dao.DriveDao
 import com.melanoxy.noteelus.data.local.dao.SealedDao
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SEALED_CONTAINER
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.forgetFilesGone
+import com.melanoxy.noteelus.data.services.goneFileNames
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.SealedFiles
 import com.melanoxy.noteelus.data.services.WrongSizeException
@@ -96,7 +98,15 @@ internal class DriveAttachments(
                 .groupBy { it.appProperties.getValue(DRIVE_STORED_NAME) }
                 .mapValues { (_, same) -> same.minWith(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) }
             val here = files.sealedFileUuids(row.uuid)
-            for (uuid in there.keys - here) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
+            // Those the container's clean-up deleted here at its unlock, no note of it naming them
+            // (docs/design/note-files.md): every copy goes from Drive, and none comes down again
+            val gone = files.goneUuidsOf(row.uuid)
+            if (gone.isNotEmpty()) {
+                val goneHere = gone - here
+                onDrive.filter { folderId in it.parents && it.appProperties[DRIVE_STORED_NAME] in goneHere }.forEach { drive.delete(it.id) }
+                files.forgetGone(row.uuid, gone)
+            }
+            for (uuid in there.keys - here - gone) downloadSealed(files, row.uuid, uuid, there.getValue(uuid))
             val uploaded = (here - there.keys).filter { uploadSealed(files, row.uuid, it, folderId) }
             if (!row.isOldPlainFile) sealedOnDrive += there.keys + uploaded
         }
@@ -158,6 +168,7 @@ internal class DriveAttachments(
             used += names
             if (note.deletedAt == null) wanted += names
         }
+        deleteWhatWentHere(used)
         // Nothing to ask Drive: no note has a file
         if (used.isEmpty()) {
             transfers.value = emptyMap()
@@ -186,6 +197,30 @@ internal class DriveAttachments(
             val oneUpload = Semaphore(1)
             if (folderId != null) for (name in uploads) launch { oneUpload.withPermit { atOnce.withPermit { upload(name, folderId) } } }
         }
+    }
+
+    // The plain files the launch deleted here because no note named them (docs/design/note-files.md)
+    // go for good from Drive too, every copy of each, as the plain twins of sealed files do. Only
+    // those this device deleted itself, never « what no note here names »: a device that misses a
+    // note would delete a file others need. One a note names again since (another device's, come
+    // with this sync) or that is here again stays; a device that names it and holds it sends it up
+    // again, as any file a note uses and Drive lacks
+    private suspend fun deleteWhatWentHere(used: Set<String>) {
+        val gone = storage.goneFileNames()
+        if (gone.isEmpty()) return
+        val usedLower = used.mapTo(mutableSetOf()) { it.lowercase() }
+        // A conflict this sync has just shown keeps the files of both its sides
+        for (conflict in dao.conflicts()) {
+            (attachmentNamesOf(conflict.localText) + attachmentNamesOf(conflict.driveText)).forEach { usedLower += it.lowercase() }
+        }
+        val toDelete = gone.filter { it.lowercase() !in usedLower && !isHere(it) }.mapTo(mutableSetOf()) { it.lowercase() }
+        if (toDelete.isNotEmpty()) {
+            for (copy in drive.listAttachments()) {
+                val stored = copy.appProperties[DRIVE_STORED_NAME] ?: continue
+                if (stored.lowercase() in toDelete) drive.delete(copy.id)
+            }
+        }
+        storage.forgetFilesGone(gone)
     }
 
     // The files of a note just opened go before the others at the next pass

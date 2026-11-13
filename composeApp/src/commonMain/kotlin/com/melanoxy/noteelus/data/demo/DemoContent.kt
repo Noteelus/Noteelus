@@ -6,7 +6,9 @@ import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteRepository
 import com.melanoxy.noteelus.data.services.FileStorageManager
+import com.melanoxy.noteelus.data.services.NoteFiles
 import kotlinx.coroutines.flow.first
+import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import noteelus.composeapp.generated.resources.Res
@@ -41,6 +43,9 @@ object DemoContent {
         val texts = DEMO_NOTES.associate { it.uuid to read("$DEMO_FOLDER/${it.file}").decodeToString() }
         val files = DEMO_FILES.map { it to read("$DEMO_FOLDER/${it.resource}") }
 
+        // Written before the notes that name them: the launch's clean-up of the files no note names
+        // must leave them (docs/design/note-files.md)
+        KoinPlatform.getKoinOrNull()?.getOrNull<NoteFiles>()?.keep(files.map { it.first.storageName })
         files.forEach { (file, bytes) -> storage.saveFileNamed(file.storageName, bytes) }
         var welcomeNoteId = 0L
         suspend fun write(note: DemoNote, place: NotePlace) {
