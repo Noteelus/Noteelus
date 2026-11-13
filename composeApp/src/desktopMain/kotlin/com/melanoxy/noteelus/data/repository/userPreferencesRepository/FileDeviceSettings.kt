@@ -1,0 +1,35 @@
+package com.melanoxy.noteelus.data.repository.userPreferencesRepository
+
+import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.Properties
+
+// The settings of a computer kept out of the database, in a small properties file beside it. A file
+// that cannot be read is as if empty; each write replaces it whole, so that a crash in the middle
+// leaves the one before
+class FileDeviceSettings(private val file: File) : DeviceSettings {
+    private val lock = Any()
+    private val properties by lazy {
+        Properties().apply { runCatching { if (file.isFile) file.inputStream().use(::load) } }
+    }
+
+    override fun boolean(key: String): Boolean? = synchronized(lock) { properties.getProperty(key)?.toBooleanStrictOrNull() }
+
+    override fun setBoolean(key: String, value: Boolean) = synchronized(lock) {
+        properties.setProperty(key, value.toString())
+        runCatching {
+            file.parentFile?.mkdirs()
+            val written = File(file.parentFile, "${file.name}.tmp")
+            written.outputStream().use { properties.store(it, null) }
+            try {
+                Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                // A disk that cannot swap two files in one step: the setting is kept all the same
+                Files.move(written.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        Unit
+    }
+}

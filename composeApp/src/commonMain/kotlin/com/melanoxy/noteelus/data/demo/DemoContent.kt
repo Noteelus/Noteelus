@@ -181,6 +181,7 @@ internal val DEMO_FILES = listOf(
     DemoFile("lisbonne.png", "49920eb6-6357-4d78-baa9-cfd32945879a.png"),
     DemoFile("tarte.png", "93593688-7f1b-45eb-b03d-639ba4ec1cee.png"),
     DemoFile("tram.png", "60cfbe19-fdd4-4c48-b5c9-fec14eec0a93.png"),
+    DemoFile("tram.gif", "f288ffa1-e4a0-45a6-aa4d-5c4a7697478f.gif"),
     DemoFile("minuteur.wav", "b8f9dcfb-1f1a-46f7-b39c-866c07b572a4.wav"),
     DemoFile("chargement.mp4", "81e15542-1f2b-4744-bfc3-6e8f11fed631.mp4"),
     DemoFile("reservation-hotel.pdf", "c14a2b08-3f47-4683-96b3-c897c396430f.pdf"),

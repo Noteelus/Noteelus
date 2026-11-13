@@ -152,6 +152,8 @@ import noteelus.composeapp.generated.resources.settings_accent_gold
 import noteelus.composeapp.generated.resources.settings_accent_green
 import noteelus.composeapp.generated.resources.settings_accent_violet
 import noteelus.composeapp.generated.resources.settings_always_on_top
+import noteelus.composeapp.generated.resources.settings_animate_gifs
+import noteelus.composeapp.generated.resources.settings_animate_gifs_detail
 import noteelus.composeapp.generated.resources.settings_auto_backup
 import noteelus.composeapp.generated.resources.settings_auto_backup_choose
 import noteelus.composeapp.generated.resources.settings_auto_backup_detail
@@ -238,6 +240,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     var isPhoneGuideOpen by remember { mutableStateOf(false) }
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
+    val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
 
     val clipboardManager = LocalClipboardManager.current
@@ -413,6 +416,14 @@ fun SettingsScreen(
                                 onSelect = { index -> coroutineScope.launch { userPreferencesRepository.setAccentColor(AccentColor.entries[index]) } },
                             )
                         })
+                    },
+                    {
+                        SettingsSwitchRow(
+                            label = stringResource(Res.string.settings_animate_gifs),
+                            description = stringResource(Res.string.settings_animate_gifs_detail),
+                            checked = animateGifs,
+                            onCheckedChange = { checked -> coroutineScope.launch { userPreferencesRepository.setAnimateGifs(checked) } },
+                        )
                     },
                 )
 

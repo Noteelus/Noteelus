@@ -31,6 +31,9 @@ import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import com.melanoxy.noteelus.data.drive.DriveAccount
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.FileDeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
 import com.melanoxy.noteelus.data.drive.DriveAuth
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
@@ -84,6 +87,23 @@ class InitKoinTest {
         initKoin()
 
         assertTrue(KoinPlatform.getKoin().get<FileSaver>() is FileKitSaver)
+    }
+
+    // « Animer les GIF » is kept out of the database, in a file beside it in the data folder: the
+    // app's graph writes it there, where the tests' repositories keep it in memory
+    @Test
+    fun theSettingsOutOfTheDatabaseAreWrittenBesideIt() {
+        initKoin()
+
+        val koin = KoinPlatform.getKoin()
+        assertTrue(koin.get<DeviceSettings>() is FileDeviceSettings)
+        val file = File(FileStorageManagerImpl().getStoragePath(), "database/settings.properties")
+        assertTrue(file.path.startsWith(home.path), "the settings at $file")
+        assertTrue(!file.exists(), "written before any setting changed")
+        runBlocking { koin.get<UserPreferencesRepository>().setAnimateGifs(false) }
+        assertContains(file.readText(), "animateGifs=false")
+        // Nothing left beside it by the write
+        assertEquals(listOf("settings.properties"), file.parentFile.list().orEmpty().filter { it.startsWith("settings") })
     }
 
     // The same for Importer and the system open dialog

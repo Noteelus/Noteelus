@@ -1,0 +1,7 @@
+a gif of 26,4 MB, 40 frames of 800 x 600 at 40 ms
+opened, its first frame decoded: 7 ms
+first frame on the screen: 14 ms after the open began
+frames shown every 40 ms (median), 47 ms at most; decoded 42, shown 41
+frames held at once, beside the bitmap they are decoded in: 2 (three bitmaps: 5,8 MB)
+Java heap while it plays: +0,0 MB
+resident memory while it plays: +38,6 MB (its file, held by Skia, and the three bitmaps)
