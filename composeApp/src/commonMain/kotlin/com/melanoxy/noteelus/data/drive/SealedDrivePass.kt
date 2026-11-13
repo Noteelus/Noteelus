@@ -295,6 +295,15 @@ internal class SealedDrivePass(
             return
         }
         if (mineLeft.isNotEmpty() || hasChangesHere(container, rows)) return
+        // A file sealed here and never up (its upload cut), neither sealed in that folder nor plain in
+        // « Pièces jointes »: the only copy anywhere. It waits for the unlock, which opens it into a
+        // plain file the files' pass sends (the review of K5)
+        val filesHere = vault.sealedFiles?.sealedFileUuids(container.uuid).orEmpty()
+        if (filesHere.isNotEmpty()) {
+            val sealedThere = drive.listSealedFiles().filter { folder.id in it.parents }.mapNotNull { it.appProperties[DRIVE_STORED_NAME] }.toSet()
+            val left = filesHere - sealedThere
+            if (left.isNotEmpty() && (left - drive.listAttachments().mapNotNull { it.appProperties[DRIVE_STORED_NAME]?.substringBefore('.')?.lowercase() }.toSet()).isNotEmpty()) return
+        }
         database.withWriteTransaction {
             val now = dao.container(container.id)?.takeIf { it.isEncrypted } ?: return@withWriteTransaction
             dao.deleteContainerRows(now.id)
