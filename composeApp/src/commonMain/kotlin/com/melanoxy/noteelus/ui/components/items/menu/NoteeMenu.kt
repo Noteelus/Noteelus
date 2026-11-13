@@ -77,6 +77,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.PlatformCategory
 import com.melanoxy.noteelus.PlatformOs
 import com.melanoxy.noteelus.getPlatform
+import com.melanoxy.noteelus.ui.components.items.NoteeTooltip
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import kotlinx.coroutines.delay
@@ -117,6 +118,12 @@ sealed interface NoteeMenuEntry {
         val onSelect: (Int) -> Unit,
     ) : NoteeMenuEntry
 
+    // A row of icon buttons, as the toolbar's marks at the top of a selection's menu: each one names
+    // itself and its keys in a tooltip. Choosing one closes the menu, as an entry does
+    data class Buttons(val buttons: List<Button>) : NoteeMenuEntry {
+        data class Button(val label: String, val icon: ImageVector, val shortcut: String? = null, val onClick: () -> Unit)
+    }
+
     data object Divider : NoteeMenuEntry
 }
 
@@ -125,6 +132,8 @@ private val NoteeMenuEntry.icon: ImageVector?
         is NoteeMenuEntry.Action -> icon
         is NoteeMenuEntry.SubMenu -> icon
         is NoteeMenuEntry.Swatches -> icon
+        // Its icons are its own: the words of the other entries keep their place
+        is NoteeMenuEntry.Buttons -> null
         NoteeMenuEntry.Divider -> null
     }
 
@@ -387,6 +396,12 @@ private fun NoteeMenuPopup(
                     entry.onSelect(index)
                 }
 
+                is NoteeMenuEntry.Buttons -> NoteeMenuButtons(entry, onHover) { button ->
+                    openSubMenu = null
+                    onChosen()
+                    button.onClick()
+                }
+
                 NoteeMenuEntry.Divider -> NoteeMenuDivider()
             }
         }
@@ -492,6 +507,64 @@ private fun NoteeMenuSwatchDots(entry: NoteeMenuEntry.Swatches, onSelect: (Int) 
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) { dots() }
+}
+
+// A Buttons entry: its buttons side by side on the line of an entry, the first icon where the icons
+// of the entries under it are. Each is lit as an entry is, its icon in the accent, and names itself
+// in a tooltip once the pointer rests on it. With a finger each is a target of 44 dp, and they wrap
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NoteeMenuButtons(entry: NoteeMenuEntry.Buttons, onHover: (Boolean) -> Unit, onClick: (NoteeMenuEntry.Buttons.Button) -> Unit) {
+    val sizes = LocalNoteeMenuSizes.current
+    val isTouch = sizes.entryHeight >= NoteeMenuLook.TouchTarget
+    val side = if (isTouch) NoteeMenuLook.TouchTarget else sizes.entryHeight - NoteeMenuLook.Inset
+    // The icon in the middle of its button stands where an entry's icon does
+    val start = NoteeMenuLook.Inset + NoteeMenuLook.EntryPadding - (side - sizes.iconSize) / 2
+    val buttons: @Composable () -> Unit = {
+        entry.buttons.forEach { button -> NoteeMenuButton(button, side, onHover) { onClick(button) } }
+    }
+    val modifier = Modifier.fillMaxWidth().padding(start = start, end = start)
+    if (isTouch) FlowRow(modifier) { buttons() } else Row(
+        modifier = modifier.height(sizes.entryHeight),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { buttons() }
+}
+
+@Composable
+private fun NoteeMenuButton(button: NoteeMenuEntry.Buttons.Button, side: Dp, onHover: (Boolean) -> Unit, onClick: () -> Unit) {
+    val sizes = LocalNoteeMenuSizes.current
+    val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    LaunchedEffect(isHovered) { onHover(isHovered) }
+    val isLit = isHovered || isFocused || isPressed
+    val band = when {
+        isPressed -> colors.menuLit.copy(alpha = colors.menuLit.alpha * 1.7f)
+        isLit -> colors.menuLit
+        else -> Color.Transparent
+    }
+    NoteeTooltip(labelResourceId = null, label = button.label, shortcut = button.shortcut) {
+        Box(
+            modifier = Modifier
+                .size(side)
+                .clip(RoundedCornerShape(NoteeMenuLook.LitRadius))
+                .hoverable(interactionSource)
+                .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+                .background(band)
+                .semantics { contentDescription = button.label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = button.icon,
+                contentDescription = null,
+                tint = if (isLit) colors.accent else colors.textMuted,
+                modifier = Modifier.size(sizes.iconSize),
+            )
+        }
+    }
 }
 
 // The icon at the left of an entry, or the room for one when another entry of the menu has one

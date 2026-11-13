@@ -152,9 +152,9 @@ class PaneMenusTest {
     private val down = runBlocking { getString(Res.string.composition_menu_move_down) }
 
     // A cell has its own « Couleur » and the menus of its row and its column, which the item's own
-    // menu gives way to
+    // menu gives way to, then the table's « Insérer », written under the table
     private val rowLabels = runBlocking {
-        listOf(Res.string.composition_table_colour, Res.string.composition_table_row, Res.string.composition_table_column)
+        listOf(Res.string.composition_table_colour, Res.string.composition_table_row, Res.string.composition_table_column, Res.string.composition_menu_insert)
             .map { getString(it) }.toTypedArray()
     }
 

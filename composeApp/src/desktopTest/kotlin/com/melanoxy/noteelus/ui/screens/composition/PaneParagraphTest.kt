@@ -340,18 +340,17 @@ class PaneParagraphTest {
 
     // ---- MENUS ----
 
+    // A right click in a paragraph typed in opens the item's menu, with what its caret offers first
+    // (the backlog's row R, PaneTextMenuTest), and the paragraph keeps the caret and the keys
     @Test
-    fun aRightClickInAParagraphTypedInOpensTheFieldsMenuAlone() = runBlocking {
+    fun aRightClickInAParagraphTypedInOpensTheItemsMenuAndKeepsTheCaret() = runBlocking {
         val editInEditor = getString(Res.string.composition_menu_edit_in_editor)
         openNote("abc def")
         app.waitUntil("the paragraph is drawn") { scene.texts.any { it.first == "abc def" } }
         val bounds = scene.texts.first { it.first == "abc def" }.second
         clickAtTheEndOf("abc def")
         scene.rightClickAt(bounds.left + 10, bounds.center.y)
-        app.settle()
-        scene.renderFrame()
-        // The item's menu stays closed: Couper, Copier and Coller are the field's
-        assertEquals(emptyList(), scene.texts.filter { it.first == editInEditor })
+        app.waitUntil("the item's menu is open") { scene.renderFrame(); scene.popupTexts.any { it.first == editInEditor } }
         assertEquals("abc def", field)
     }
 

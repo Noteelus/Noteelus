@@ -261,6 +261,9 @@
     <string name="composition_insert_numbered_list">Numbered list</string>
     <string name="composition_insert_picture">Picture</string>
     <string name="composition_insert_divider">Divider</string>
+    <string name="composition_text_formula">Formula</string>
+    <string name="composition_text_value">Value of a field</string>
+    <string name="formula_field_hint">Formula, as price * 2</string>
     <string name="menu_text_cut">Cut</string>
     <string name="menu_text_copy">Copy</string>
     <string name="menu_text_paste">Paste</string>

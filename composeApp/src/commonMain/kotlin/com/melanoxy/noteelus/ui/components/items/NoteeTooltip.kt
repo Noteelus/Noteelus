@@ -66,9 +66,11 @@ fun NoteeTooltip(
     // a caller can still say it wants none
     @Suppress("UNUSED_PARAMETER") isWithCaret: Boolean = false,
     shortcut: String? = null, // the keys that do the same, said after the label
+    // The words already read, in place of labelResourceId, as a menu's button has them
+    label: String? = null,
     contentAffectedByTooltip: @Composable () -> Unit,
 ) {
-    if (labelResourceId == null) {
+    if (labelResourceId == null && label == null) {
         contentAffectedByTooltip()
         return
     }
@@ -118,7 +120,7 @@ fun NoteeTooltip(
                     enter = fadeIn(tween(NoteeTooltipLook.FadeMillis)),
                     exit = fadeOut(tween(0)),
                 ) {
-                    TooltipCard(stringResource(labelResourceId), shortcut)
+                    TooltipCard(label ?: stringResource(labelResourceId!!), shortcut)
                 }
             }
         }
