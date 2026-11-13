@@ -262,6 +262,39 @@ class BorderTest {
         assertEquals(emptyList(), app.filesHolding(marker))
     }
 
+    // ---- SUPPRIMER WHILE LOCKED ----
+
+    // Supprimer of a locked container (§5): no password, no count; what it holds goes to the
+    // Corbeille sealed as it was, its line stays there, « Vider la corbeille » leaves it, and its
+    // password brings its notes back, the container with them, still encrypted
+    @Test
+    fun supprimerOfALockedContainerSendsWhatItHoldsToTheCorbeilleSealedAndItsPasswordBringsItBack() = runBlocking<Unit> {
+        val containerId = openContainer()
+        val folderId = app.folder("Dossier", containerId)
+        val noteId = app.note(NotePlace.Folder(folderId), "Titre $marker", "texte $marker")
+        app.vault.lock(containerId)
+
+        app.repository.deleteContainer(containerId)
+        assertNotNull(checkNotNull(app.database.sealedDao().container(containerId)).deletedAt)
+        assertNotNull(checkNotNull(app.row(noteId)).deletedAt)
+        assertNotNull(checkNotNull(app.row(noteId)).sealedHead)
+        assertEquals(listOf(containerId), app.repository.getLockedContainersFlow().first().map { it.id })
+        assertEquals(emptyList(), app.repository.getTrashFlow().first())
+        app.repository.emptyTrash()
+        assertNotNull(app.row(noteId), "« Vider la corbeille » leaves a locked container's notes")
+        app.checkpoint()
+        assertEquals(emptyList(), app.filesHolding(marker))
+
+        app.unlock(containerId)
+        assertEquals(listOf("Titre $marker"), app.repository.getTrashFlow().first().map { it.title })
+        assertTrue(app.repository.restoreNote(noteId))
+        assertNull(checkNotNull(app.row(noteId)).deletedAt)
+        assertEquals("texte $marker", app.repository.getNoteById(noteId).first()?.content)
+        val container = checkNotNull(app.database.sealedDao().container(containerId))
+        assertNull(container.deletedAt, "a restored note brings back its container")
+        assertTrue(container.isEncrypted)
+    }
+
     // ---- WHAT IS REFUSED ----
 
     // A locked target asks for its password first (the explorer does): the border itself moves

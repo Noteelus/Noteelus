@@ -46,6 +46,13 @@ import kotlinx.coroutines.flow.flowOf
 import com.melanoxy.noteelus.data.local.domain.model.inExplorerOrder
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.ContainerBorder
+import com.melanoxy.noteelus.data.vault.sealedExportEntries
+import com.melanoxy.noteelus.data.services.fileNameFor
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.sealed_export_folder
+import noteelus.composeapp.generated.resources.sealed_export_readme
+import noteelus.composeapp.generated.resources.sealed_export_readme_name
+import org.jetbrains.compose.resources.getString
 import com.melanoxy.noteelus.data.vault.VaultState
 import com.melanoxy.noteelus.data.local.domain.model.BorderCrossing
 import com.melanoxy.noteelus.data.local.domain.model.PastedRow
@@ -505,11 +512,29 @@ class NoteRepositoryImp(
     // ---- EXPORT ----
 
     // The notes are read once the open one is saved, so its last keys are in the zip. An encrypted
-    // container is left out, open or not: its text must never reach the backup folder in clear, and
-    // lot K4 puts it in sealed
+    // container goes in as it is stored, sealed, open or locked (lot K4): its text never reaches the
+    // backup folder in clear. Its folder is « <nom> (chiffré) », never the name of a plain one's
     override suspend fun exportAllEntries(untitled: String): List<ZipEntry> {
         noteEditorSession.flush()
         val tree = getNotesTreeFlow().first()
-        return zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
+        val plain = zipEntriesOfTree(tree.copy(containers = tree.containers.filter { !it.container.isEncrypted }), untitled)
+        val vault = vault ?: return plain
+        val taken = plain.map { it.path.substringBefore('/').lowercase() }.toMutableSet()
+        val encrypted = vault.encryptedContainers()
+        val folderNames = encrypted.associate { it.name to getString(Res.string.sealed_export_folder, it.name) }
+        val readmes = encrypted.associate { it.name to getString(Res.string.sealed_export_readme, it.name) }
+        val sealed = vault.sealedExportEntries(
+            folderName = { name ->
+                val base = fileNameFor(folderNames[name] ?: name, untitled, "zip")
+                var unique = base
+                var number = 2
+                while (!taken.add(unique.lowercase())) unique = "$base (${number++})"
+                unique
+            },
+            readmeName = getString(Res.string.sealed_export_readme_name),
+            readme = { name -> readmes[name].orEmpty() },
+            at = Clock.System.now(),
+        )
+        return plain + sealed
     }
 }

@@ -765,6 +765,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 baseName = fileNameFor(title, getString(Res.string.file_name_untitled), "md"),
                 extension = "md",
                 savedMessage = Res.string.snackbar_note_downloaded,
+                notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
             )
         }
     }
@@ -794,6 +795,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 baseName = fileNameFor(title, getString(Res.string.file_name_untitled), extension),
                 extension = extension,
                 savedMessage = Res.string.snackbar_note_downloaded,
+                notEncrypted = open.place?.let { noteRepository.isEncryptedPlace(it) } == true,
             )
         }
     }
@@ -828,6 +830,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     baseName = folderName,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
+                    notEncrypted = noteRepository.isEncryptedPlace(NotePlace.Folder(folderId)),
                 )
             }
         }
@@ -850,6 +853,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                     baseName = name,
                     extension = "zip",
                     savedMessage = Res.string.snackbar_folder_downloaded,
+                    notEncrypted = noteRepository.isEncryptedPlace(NotePlace.Container(containerId)),
                 )
             }
         }
@@ -870,13 +874,19 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
     }
 
     // Through the system's save dialog. A dialog closed without saving says nothing. The bytes are
-    // made in here, so that a zip that cannot be made says so as a failed save does
+    // made in here, so that a zip that cannot be made says so as a failed save does.
+    // notEncrypted: what is saved comes from an encrypted container (§5, the owner's answer 4): the
+    // save step says « Ce fichier ne sera pas chiffré. » as the dialog opens, and again with the
+    // message once it is saved, for a phone whose save screen covers the app. The bytes go straight
+    // to the file chosen, never through a temporary file
     private suspend fun saveFile(
         bytes: () -> ByteArray,
         baseName: String,
         extension: String,
         savedMessage: StringResource,
+        notEncrypted: Boolean = false,
     ) {
+        if (notEncrypted) noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.export_not_encrypted))
         val message = try {
             if (fileSaver.saveFile(bytes(), baseName, extension)) savedMessage else null
         } catch (e: CancellationException) {
@@ -885,7 +895,8 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             Res.string.snackbar_download_failed
         }
         message?.let {
-            val text = NativeText.ResourceText(it)
+            val text = if (it == savedMessage && notEncrypted) NativeText.StringText("${getString(it)}. ${getString(Res.string.export_not_encrypted)}")
+                else NativeText.ResourceText(it)
             if (it == savedMessage) noteeManager.triggerNoteeSuccessSnackBar(text) else noteeManager.triggerNoteeSnackBar(text)
         }
     }
