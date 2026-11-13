@@ -190,6 +190,79 @@ class SealedSyncCutTest {
         )
     }
 
+    // B seals an edit into the folder after A removed the encryption here and before A's sync: A
+    // never deletes it, whatever the cut, and B finds its own edit there and keeps it
+    @Test
+    fun theRemovalCutAtEveryStepKeepsAnEditTheOtherDeviceSealedMeanwhile() {
+        val edit = "édité sur B pendant le retrait $marker"
+        everyCut(
+            "the removal, B sealing an edit meanwhile",
+            world = {
+                made()
+                a.encrypt(box)
+                a.synced()
+                b.synced()
+                assertEquals(VaultAnswer.Done, a.vaultHere().removeEncryption(box, CONTAINER_PASSWORD.toCharArray()))
+                val onB = b.containerNamed("Coffre").id
+                b.unlock(onB)
+                b.type(b.noteIdOf(b.liveUuids(onB)[0]), edit)
+                b.synced()
+                b.lock(onB)
+            },
+            step = { a.syncNow() },
+            then = {
+                a.synced()
+                b.synced()
+                val onB = b.containerNamed("Coffre")
+                if (onB.isEncrypted) {
+                    b.unlock(onB.id)
+                    b.synced()
+                }
+                b.synced()
+                assertFalse(b.containerNamed("Coffre").isEncrypted)
+                val kept = b.notes().any { it.content == edit } || b.conflicts().any { it.thisDevice.text == edit || it.drive.text == edit }
+                assertTrue(kept, "B's edit is lost")
+                assertEquals(emptyList(), b.rowsBreakingTheRule())
+            },
+        )
+    }
+
+    // B, open, syncs while A's removal is cut half-way: it never takes A's plain notes going up for
+    // edits made in clear, and A ends with every note live and on Drive once
+    @Test
+    fun theRemovalCutAtEveryStepWithTheOtherDeviceOpenAndSyncingMeanwhile() {
+        var expected = emptySet<Pair<String, String>>()
+        everyCut(
+            "the removal, B open and syncing",
+            world = {
+                made()
+                a.encrypt(box)
+                a.synced()
+                b.synced()
+                b.unlock(b.containerNamed("Coffre").id)
+                expected = a.texts(box).values.toSet()
+                assertEquals(VaultAnswer.Done, a.vaultHere().removeEncryption(box, CONTAINER_PASSWORD.toCharArray()))
+            },
+            step = { a.syncNow() },
+            then = {
+                b.synced()
+                a.synced()
+                b.synced()
+                a.synced()
+                assertEquals(listOf("Jetée $marker"), a.notes().filter { it.deletedAt != null && marker in it.title }.map { it.title })
+                val folder = drive.files.values.single { it.appProperties[DRIVE_UUID] == uuid }
+                assertEquals(DRIVE_KIND_CONTAINER, folder.appProperties[DRIVE_KIND])
+                val plainNotes = drive.plainUnder(folder.id).filter { it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
+                assertEquals(plainNotes.size, plainNotes.map { it.appProperties[DRIVE_UUID] }.toSet().size, "a note is twice on Drive")
+                assertEquals(expected, plainNotes.map { it.name.removeSuffix(".md") to it.content }.toSet())
+                assertEquals(emptyList(), a.conflicts())
+                assertEquals(emptyList(), b.conflicts())
+                assertFalse(b.containerNamed("Coffre").isEncrypted)
+                assertEquals(expected, b.notes().filter { marker in it.title }.map { it.title to it.content }.toSet())
+            },
+        )
+    }
+
     @Test
     fun theRemovalOnDriveCutAtEveryStepFinishesAtTheNext() {
         var expected = emptySet<Pair<String, String>>()
