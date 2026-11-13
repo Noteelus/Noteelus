@@ -45,11 +45,17 @@ internal suspend fun SyncDevice.sealedNotes(containerId: Long): Map<String, Stri
 internal suspend fun SyncDevice.noteIdOf(uuid: String): Long = checkNotNull(database.sealedDao().noteByUuid(uuid)).id
 
 // A sealed note's text written as the owner types it: opened in the editor, the text replaced, saved
+// Never into anything else: a note of the Corbeille does not open, and the keys would make a draft
 internal suspend fun SyncDevice.type(noteId: Long, text: String) {
     session.openNote(noteId)
+    assertEquals(noteId, session.editorStateFlow.value.noteId, "the note did not open")
     session.edit(session.editorStateFlow.value.bufferId) { it.copy(text = text) }
     session.flush()
 }
+
+// The uuids of the live notes of a container, kept aside ones apart
+internal suspend fun SyncDevice.liveUuids(containerId: Long): List<String> =
+    database.sealedDao().notesOfContainer(containerId).filter { it.deletedAt == null && !it.waitsForSeal }.map { it.uuid }.sorted()
 
 internal suspend fun SyncDevice.newSealedNote(containerId: Long, title: String, text: String): Long =
     repository.createNote(NotePlace.Container(containerId), title, text, kotlin.uuid.Uuid.random().toString())
@@ -57,10 +63,13 @@ internal suspend fun SyncDevice.newSealedNote(containerId: Long, title: String, 
 internal suspend fun SyncDevice.rowsBreakingTheRule() = rowsBreakingTheRuleIn(database)
 
 // What the fake Drive holds, read as a stranger with the account would
-internal fun FakeDrive.holds(text: String) = files.values.any { file ->
+internal fun FakeDrive.holds(text: String) = holding(text).isNotEmpty()
+
+// The files that hold it, named for a failing test
+internal fun FakeDrive.holding(text: String): List<String> = files.values.filter { file ->
     text in file.name || text in file.content || file.appProperties.any { (key, value) -> text in key || text in value } ||
         file.bytes?.let { String(it, Charsets.ISO_8859_1).contains(text) || it.decodeToString().contains(text) } == true
-}
+}.map { "${it.id} ${it.name} ${it.appProperties} parents ${it.parents} trashed ${isTrashed(it)}" }
 
 internal fun FakeDrive.ofKind(kind: String) = files.values.filter { it.appProperties[DRIVE_KIND] == kind }
 

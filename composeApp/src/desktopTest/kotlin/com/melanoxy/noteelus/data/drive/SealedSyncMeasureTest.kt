@@ -42,6 +42,7 @@ class SealedSyncMeasureTest {
                 assertEquals(2, drive.requests.size - before)
 
                 val onB = b.containerNamed("Coffre").id
+                a.unlock(box)
                 b.unlock(onB)
                 assertEquals(a.texts(box), b.texts(onB))
                 assertEquals(200, drive.sealedNotes().size)

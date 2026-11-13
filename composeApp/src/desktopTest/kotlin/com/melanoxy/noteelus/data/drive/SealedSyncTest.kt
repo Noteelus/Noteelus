@@ -32,7 +32,7 @@ class SealedSyncTest {
     @AfterTest
     fun close() {
         try {
-            if (!markerMayShow) assertFalse(drive.holds(marker), "the marker is readable on Drive")
+            if (!markerMayShow) assertEquals(emptyList(), drive.holding(marker), "the marker is readable on Drive")
             for (device in devices) assertEquals(emptyList(), runBlocking { device.rowsBreakingTheRule() })
         } finally {
             devices.forEach { it.close() }
