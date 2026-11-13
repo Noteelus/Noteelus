@@ -159,9 +159,14 @@ fun DesktopActionBar(
                     modifier = Modifier.width(IntrinsicSize.Min),
                 ) {
 
+                    // The icon follows the panel, not its own clicks: the three bars while it is closed,
+                    // the cross while it is open. Counting clicks, it started on the bars with a panel
+                    // the launch had opened as it was left, and showed the reverse from then on (the
+                    // owner, 13 November); Réglages and « Afficher dans l'explorateur » open it too
                     AnimatedIcon(animatedIconAnimation = AnimatedIconAnimation.MENU,
                         iconColor = Notee.colors.icon,
                         animationType = AnimationType.CLICK,
+                        active = isToggled,
                         modifier = Modifier.sizeReadWhenMeasured { actionBarMenuIconSizeScale.value },
                         onClick = {
                             val opens = !isToggled

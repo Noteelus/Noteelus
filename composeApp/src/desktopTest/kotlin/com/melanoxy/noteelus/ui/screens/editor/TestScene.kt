@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.scene.ComposeScene
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -47,13 +48,18 @@ private const val SCENE_HEIGHT = 600f
 class TestScene(
     private val width: Int = 800,
     private val height: Int = 600,
-    private val density: Float = 1f,
+    val density: Float = 1f,
     // The scene's first frame drawn by the test too, as the frame an editor appears in
     isDrawnByTheTestOnlyAtFirst: Boolean = false,
     content: @Composable () -> Unit,
 ) : AutoCloseable {
 
     private lateinit var scene: ImageComposeScene
+
+    // The compose scene inside the image's, which the window's own input reaches: the drag of
+    // files from the Finder goes to its root (DraggedFiles.kt)
+    val composeScene: ComposeScene
+        get() = ImageComposeScene::class.java.getDeclaredField("scene").apply { isAccessible = true }.get(scene) as ComposeScene
 
     // While true the state moves on but nothing recomposes: what a key meets between two frames
     @Volatile
