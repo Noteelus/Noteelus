@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePict
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeRoundControl
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeTouchTarget
 import com.melanoxy.noteelus.ui.icons.NoteeIconPack
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Pause
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
@@ -81,15 +83,18 @@ internal interface NoteeGifPlayer {
     // To the start again, for a gif played to its end
     fun rewind()
 
+    // Lets go of its file and its frames. Called once, after play has returned
     fun close()
 }
 
 // Opens a gif to play it, off the main thread: null when it has a single frame, cannot be read, or
-// the platform plays none. maxWidth and maxHeight are the size it shows at, in pixels, which a
-// platform may decode it down to; either is null when the other one is enough
+// the platform plays none. It never throws, whatever the file holds. maxWidth and maxHeight are the
+// size it shows at, in pixels, which a platform may decode it down to; either is null when the
+// other one is enough
 internal expect fun openNoteeGif(path: String, maxWidth: Int?, maxHeight: Int?): NoteeGifPlayer?
 
-// Told of what the gifs do, for the tests. Always null in the app
+// Told of what the gifs do, for the tests. Always null in the app. opened and decoded are told on
+// the thread that reads the file, shown and closed on the main thread
 internal interface NoteeGifProbe {
     fun opened(path: String) {}
     fun decoded(path: String, frame: Int) {}
@@ -124,9 +129,11 @@ internal class NoteeGifState(val path: String) {
 }
 
 // The gif of a picture, or null when Réglages says not to animate gifs: it is then a picture as any
-// other, its first frame. It is opened only once it is on the screen with the window in front, plays
-// while it stays so, and is closed when it leaves the composition, as when its note is left or the
-// app locks. decodeSize is the size it shows at, as NoteePicture decodes a picture
+// other, its first frame. It is opened only once it is on the screen with the window in front, and
+// plays while it stays so. A window that loses the focus holds its frame. It is closed, its file
+// and its frames let go, when it leaves the screen, and when it leaves the composition, as when
+// its note is left or the app locks: back on the screen it plays from its start, a pause forgotten.
+// decodeSize is the size it shows at, as NoteePicture decodes a picture
 @Composable
 internal fun rememberNoteeGif(path: String, decodeSize: Pair<Int?, Int?>): NoteeGifState? {
     val setting = LocalNoteeAnimatesGifs.current
@@ -136,26 +143,35 @@ internal fun rememberNoteeGif(path: String, decodeSize: Pair<Int?, Int?>): Notee
     val window = LocalWindowInfo.current
     val size by rememberUpdatedState(decodeSize)
     LaunchedEffect(gif, window) {
-        val canPlay = { gif.isSeen && window.isWindowFocused }
-        snapshotFlow { canPlay() && gif.isPlaying }.first { it }
-        var player: NoteeGifPlayer? = null
-        try {
-            // Never left open by a cancel that comes while it opens
-            player = withContext(NonCancellable + Dispatchers.Default) { openNoteeGif(path, size.first, size.second) }
-            currentCoroutineContext().ensureActive()
-            // A gif of one frame is a picture
-            val opened = player ?: return@LaunchedEffect
-            noteeGifProbe?.opened(path)
-            gif.player = opened
-            snapshotFlow { canPlay() && gif.isPlaying }.collectLatest { plays ->
-                if (!plays) return@collectLatest
-                opened.play()
-                gif.hasEnded = true
+        snapshotFlow { gif.isSeen }.collectLatest { isSeen ->
+            if (!isSeen) return@collectLatest
+            snapshotFlow { window.isWindowFocused }.first { it }
+            var player: NoteeGifPlayer? = null
+            try {
+                // Kept here from the thread that opens it: a cancel that comes while it opens throws
+                // what withContext returns away, and the gif would stay open
+                withContext(NonCancellable + Dispatchers.Default) {
+                    val (width, height) = size
+                    player = openNoteeGif(path, width, height)?.also { noteeGifProbe?.opened(path) }
+                }
+                currentCoroutineContext().ensureActive()
+                // A gif of one frame is a picture
+                val opened = player ?: return@collectLatest
+                gif.player = opened
+                snapshotFlow { window.isWindowFocused && gif.isPlaying }.collectLatest { plays ->
+                    if (!plays) return@collectLatest
+                    opened.play()
+                    gif.hasEnded = true
+                }
+            } finally {
+                gif.player = null
+                gif.isPaused = false
+                gif.hasEnded = false
+                player?.let {
+                    it.close()
+                    noteeGifProbe?.closed(path)
+                }
             }
-        } finally {
-            gif.player = null
-            player?.close()
-            if (player != null) noteeGifProbe?.closed(path)
         }
     }
     return gif
@@ -196,31 +212,32 @@ internal fun Modifier.noteeGif(gif: NoteeGifState): Modifier = onGloballyPositio
 }
 
 // The play and pause of a gif, at the top left of its picture as the « ··· » is at its top right, a
-// round control of the pane's family. It shows while the pointer is over the picture, or for a
-// moment after a tap of a finger, once the gif is open
+// round control of the pane's family, once the gif is open. In the pane that can be changed it shows
+// and goes with its picture's « ··· », which showsWithControls tells. Where a picture has no
+// controls, it shows while the pointer is over the picture, or for a moment after a tap of a finger
 @Composable
-internal fun BoxScope.NoteeGifButton(gif: NoteeGifState) {
+internal fun BoxScope.NoteeGifButton(gif: NoteeGifState, showsWithControls: (@Composable () -> Boolean)? = null) {
     if (gif.player == null) return
-    var isTapShown by remember { mutableStateOf(false) }
-    LaunchedEffect(gif.taps) {
-        if (gif.taps == 0) return@LaunchedEffect
-        isTapShown = true
-        delay(TAP_SHOWN_MILLIS)
-        isTapShown = false
-    }
-    val shows = gif.isHovered || isTapShown
+    val shows = if (showsWithControls != null) showsWithControls() else showsByItself(gif)
     val alpha by animateFloatAsState(if (shows) 1f else 0f)
     if (!shows && alpha == 0f) return
     val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
     val isPlaying = gif.isPlaying
-    Box(Modifier.align(Alignment.TopStart).padding(MediumPadding).alpha(alpha)) {
+    // The « ··· »'s measures: a finger's button in a target of 44 dp, which reaches the same corner
+    val round = if (isTouch) 32.dp else 24.dp
+    val target = if (isTouch) NoteeTouchTarget else round
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    Box(
+        Modifier.align(Alignment.TopStart).padding(MediumPadding - (target - round) / 2).alpha(alpha).size(target)
+            .clickable(interactionSource = interactions, indication = null, role = Role.Button) { gif.playOrPause() },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Lit while it is held, as the « ··· » is while its menu is open and the grip while it is dragged
         NoteeRoundControl(
-            size = if (isTouch) 32.dp else 24.dp,
-            isLit = false,
+            size = round,
+            isLit = isPressed,
             label = stringResource(if (isPlaying) Res.string.composition_audio_pause else Res.string.composition_audio_play),
-            modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
-                gif.playOrPause()
-            },
         ) { tint ->
             Icon(
                 imageVector = if (isPlaying) NoteeIconPack.Pause else Icons.Filled.PlayArrow,
@@ -230,4 +247,16 @@ internal fun BoxScope.NoteeGifButton(gif: NoteeGifState) {
             )
         }
     }
+}
+
+@Composable
+private fun showsByItself(gif: NoteeGifState): Boolean {
+    var isTapShown by remember { mutableStateOf(false) }
+    LaunchedEffect(gif.taps) {
+        if (gif.taps == 0) return@LaunchedEffect
+        isTapShown = true
+        delay(TAP_SHOWN_MILLIS)
+        isTapShown = false
+    }
+    return gif.isHovered || isTapShown
 }

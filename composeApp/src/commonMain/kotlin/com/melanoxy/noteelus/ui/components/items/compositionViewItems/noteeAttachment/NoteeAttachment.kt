@@ -98,6 +98,7 @@ fun NoteeAttachment(
                                 onSlots = controls?.let { { slots -> it.slots = slots } },
                                 framed = framedIndex,
                                 framedLook = framed?.let { file -> controls.frameDraft?.let { file.look.copy(crop = it) } },
+                                showsControls = controls?.let { shown -> { index -> shown.showsOn(index) } },
                                 tile = { _, index, tileModifier, picture ->
                                     // The file as the note holds it, not as the grip shows it
                                     val file = uiState.files[index]

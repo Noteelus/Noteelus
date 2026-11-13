@@ -67,11 +67,13 @@ fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Com
 // is as wide as its place and as high as its part's proportions want. It is decoded near the size
 // it shows at, not at the size of its file. onSize hears the decoded size, which has its file's
 // proportions. A gif plays in the pane where animates says, and nowhere else: an export, the crop
-// mode and a tile being framed show its first frame
+// mode and a tile being framed show its first frame. showsControls says whether the controls of
+// this picture show now, where it has some: a gif's play and pause shows with them
 @Composable
 fun NoteePicture(
     path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier, onSize: ((Size) -> Unit)? = null,
     animates: Boolean = true,
+    showsControls: (@Composable () -> Boolean)? = null,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val shownWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 0
@@ -121,7 +123,7 @@ fun NoteePicture(
                     }
                 }
         ) {
-            if (gif != null) NoteeGifButton(gif)
+            if (gif != null) NoteeGifButton(gif, showsControls)
         }
     }
 }

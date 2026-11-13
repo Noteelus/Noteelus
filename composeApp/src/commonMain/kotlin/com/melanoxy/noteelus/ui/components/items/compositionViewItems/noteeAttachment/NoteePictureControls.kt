@@ -279,6 +279,10 @@ private fun NoteePictureControls.isShown(): Boolean {
     return isHovered || isPillHovered || isTapShown || openMenu != null || isDragging
 }
 
+// Whether the controls of the picture at index show now: its « ··· », and a gif's play and pause
+@Composable
+internal fun NoteePictureControls.showsOn(index: Int): Boolean = isShown() && pointed == index || openMenu == index
+
 // Where the pane measures w from: the whole width a picture's frame can take
 internal fun Modifier.noteePictureFrameOf(controls: NoteePictureControls?): Modifier =
     if (controls == null) this else onGloballyPositioned { controls.frame = it }
@@ -370,7 +374,7 @@ internal fun NoteePictureTile(
 @Composable
 internal fun BoxScope.NoteePictureMenuButton(controls: NoteePictureControls?, file: NoteeAttachedFile, index: Int) {
     if (controls == null) return
-    val shows = controls.isShown() && controls.pointed == index || controls.openMenu == index
+    val shows = controls.showsOn(index)
     val alpha by animateFloatAsState(if (shows) 1f else 0f)
     if (!shows && alpha == 0f) return
     val entries = noteePictureMenuEntries(controls, file)
