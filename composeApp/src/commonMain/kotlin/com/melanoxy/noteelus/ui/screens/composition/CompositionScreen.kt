@@ -97,6 +97,14 @@ import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
 import com.melanoxy.noteelus.ui.components.scroller.leadsTheScroll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.RememberObserver
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentUiState
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeView
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -113,6 +121,12 @@ fun CompositionScreen(
 ) {
 
     val scrollState = rememberKeptLazyListState("pane")
+    // The large view of the note's pictures, gifs and videos: in the pane's composition, under the
+    // lock, so that the app lock takes it out with the screens and it never comes back after it
+    val largeViewer = remember { NoteeLargeViewer() }
+    // Closed at the lock of a container, before its key goes. Remembered rather than an effect, so
+    // that the pane composes nothing more for it
+    remember(compositionUiState) { LargeViewerLocks(compositionUiState, largeViewer) }
     val interactionSource = remember { MutableInteractionSource() }
     val scrollbarAlpha = remember { Animatable(0f) }
     var isScrollInProgress by remember { mutableStateOf(false) }
@@ -127,7 +141,10 @@ fun CompositionScreen(
     LaunchedEffect(compositionUiState.builtTextStateFlow) {
         var previous: Long? = null
         compositionUiState.builtTextStateFlow.map { it?.bufferId }.filterNotNull().distinctUntilChanged().collect { buffer ->
-            if (previous != null && previous != buffer) scrollState.scrollToItem(0)
+            if (previous != null && previous != buffer) {
+                largeViewer.close()
+                scrollState.scrollToItem(0)
+            }
             previous = buffer
         }
     }
@@ -151,9 +168,12 @@ fun CompositionScreen(
     DisposableEffect(Unit) { onDispose { compositionUiState.onPaneGone() } }
     LaunchedEffect(compositionItems) {
         compositionUiState.onPaneFiles(filesOf(compositionItems, HashSet()))
+        largeViewer.update(noteeLargeEntriesOf(attachmentsOf(compositionItems, ArrayList())))
     }
     val keys by compositionUiState.keysStateFlow.collectAsStateWithLifecycle()
     keys?.let { NoteeKeysDialog(uiState = it) }
+    // Composed only while it shows one
+    if (largeViewer.isOpen) NoteeLargeView(largeViewer, isTouch)
     val fieldDialogs = remember { PaneFieldDialogs() }
     PaneFieldDialogHost(fieldDialogs)
     val isFullScreen by compositionUiState.isFullScreenStateFlow.collectAsStateWithLifecycle()
@@ -296,6 +316,7 @@ fun CompositionScreen(
             LocalPaneBlocks provides paneBlocks.takeIf { canMoveBlocks },
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
+            LocalNoteeLargeViewer provides largeViewer,
         ) {
 
             // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.
@@ -653,6 +674,35 @@ internal fun Modifier.asAnEmptyLine(lineHeight: TextUnit) = layout { measurable,
     val height = (lineHeight.toPx() - MediumPadding.toPx()).roundToInt().coerceAtLeast(0)
     val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+}
+
+// The attachments of the items in their order, with their keys, those inside a section or a frame too
+private fun attachmentsOf(items: List<CompositionItem>, into: MutableList<Pair<String, NoteeAttachmentUiState>>): List<Pair<String, NoteeAttachmentUiState>> {
+    items.forEach { item ->
+        when (item) {
+            is CompositionItem.Attachment -> into += item.key to item.uiState
+            is CompositionItem.Details -> attachmentsOf(item.items, into)
+            is CompositionItem.Frame -> attachmentsOf(item.items, into)
+            else -> Unit
+        }
+    }
+    return into
+}
+
+// Closes the large view at the lock of any container, for as long as the pane is composed
+private class LargeViewerLocks(private val uiState: CompositionUiState, private val viewer: NoteeLargeViewer) : RememberObserver {
+    private var stop: (() -> Unit)? = null
+
+    override fun onRemembered() {
+        stop = uiState.onContainerLock { withContext(Dispatchers.Main) { viewer.close() } }
+    }
+
+    override fun onForgotten() {
+        stop?.invoke()
+        stop = null
+    }
+
+    override fun onAbandoned() = onForgotten()
 }
 
 // The path of every file the items show, those inside a section or a frame too
