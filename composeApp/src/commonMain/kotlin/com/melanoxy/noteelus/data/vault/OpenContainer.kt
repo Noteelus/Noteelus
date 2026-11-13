@@ -1,0 +1,44 @@
+package com.melanoxy.noteelus.data.vault
+
+import com.melanoxy.noteelus.data.cipher.ContainerCipher
+import com.melanoxy.noteelus.data.cipher.ContainerKey
+import com.melanoxy.noteelus.data.cipher.PieceKind
+import com.melanoxy.noteelus.data.cipher.PieceOpening
+import com.melanoxy.noteelus.data.drive.SealedNoteBytes
+
+// A note of an encrypted container opened in memory: its head and its body
+data class OpenedNote(val title: String, val text: String, val created: Long, val edited: Long)
+
+data class OpenedFolder(val name: String, val created: Long, val edited: Long)
+
+// What Google Drive's sealed pass may do with an open container's key (lot K5): open what Drive
+// brought to compare it, and seal what came in clear for it (a plain edit made while the container
+// turned sealed, an old app's re-creation). Never the key's bytes. Given by the vault only while the
+// container is open; a lock that comes meanwhile wipes the key, and every call then throws
+class OpenContainer internal constructor(private val cipher: ContainerCipher, private val key: ContainerKey) {
+
+    val containerUuid: String get() = key.containerUuid
+
+    // null when a piece does not open: damaged, or of a newer Noteelus
+    fun openNote(uuid: String, head: ByteArray, body: ByteArray): OpenedNote? {
+        val opened = open(PieceKind.NoteHead, uuid, head)?.let(::noteHeadOf) ?: return null
+        val text = open(PieceKind.NoteBody, uuid, body)?.let(::textOf) ?: return null
+        return OpenedNote(opened.title, text, opened.created, opened.edited)
+    }
+
+    fun openFolder(uuid: String, head: ByteArray): OpenedFolder? =
+        open(PieceKind.FolderHead, uuid, head)?.let(::folderHeadOf)?.let { OpenedFolder(it.name, it.created, it.edited) }
+
+    fun sealNote(uuid: String, note: OpenedNote): SealedNoteBytes = SealedNoteBytes(
+        cipher.seal(key, PieceKind.NoteHead, uuid, NoteHead(note.title, note.created, note.edited).bytes()),
+        cipher.seal(key, PieceKind.NoteBody, uuid, note.text.encodeToByteArray()),
+    )
+
+    fun sealFolder(uuid: String, folder: OpenedFolder): ByteArray =
+        cipher.seal(key, PieceKind.FolderHead, uuid, FolderHead(folder.name, folder.created, folder.edited).bytes())
+
+    private fun open(kind: PieceKind, uuid: String, sealed: ByteArray): ByteArray? =
+        (cipher.open(key, kind, uuid, sealed) as? PieceOpening.Opened)?.bytes
+
+    override fun toString() = "OpenContainer($containerUuid)"
+}

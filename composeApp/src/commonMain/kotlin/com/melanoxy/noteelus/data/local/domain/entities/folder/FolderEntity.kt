@@ -47,4 +47,9 @@ data class FolderEntity(
     // In an encrypted container: its name and creation date sealed, while name is "" and the dates
     // 0. A database trigger refuses any other row there (encrypted-containers.md, §3)
     val sealedHead: ByteArray? = null,
+    // Kept aside in clear by Drive until its container's first unlock here, as a note can be (lot
+    // K5): made here while the container was plain, it was not on Drive when another device
+    // encrypted the container. Hidden, and sealed at that unlock
+    @ColumnInfo(defaultValue = "0")
+    val waitsForSeal: Boolean = false,
 )

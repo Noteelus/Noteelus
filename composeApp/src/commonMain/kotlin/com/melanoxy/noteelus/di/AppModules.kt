@@ -80,7 +80,7 @@ fun RoomDatabase.Builder<NoteeDatabase>.buildNoteeDatabase(): NoteeDatabase {
         // Every file of an older version held test data only (the owner, 11 and 12 November 2026):
         // it starts empty rather than being migrated, its settings and its Drive state with it. One
         // from a newer app is refused, never wiped
-        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7)
+        .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8)
         .addCallback(SealedRowsGuard)
         .build()
 }
@@ -171,6 +171,7 @@ val repositoryModule = module {
         DriveSyncService(
             get(), get(), get(), get<NoteRepository>().noteEditorSession, get(),
             isHeld = { koinScope.getOrNull<AppLock>()?.holdsSync == true }, storage = get(),
+            vault = get(), database = get(),
         )
     }
     single<DocumentFileRepository> { DocumentFileRepositoryImp(get()) }
