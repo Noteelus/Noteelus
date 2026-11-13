@@ -80,6 +80,15 @@ class ContainerVaultTest {
             val failure = runCatching { app.database.useWriterConnection { connection -> connection.usePrepared(sql) { it.step() } } }.exceptionOrNull()
             assertTrue(failure?.message.orEmpty().contains("encrypted container"), "not refused: $sql")
         }
+        // What Google Drive keeps aside in clear until the first unlock (lot K5) is the one plain row
+        // taken there, a note or a folder
+        val keptAside = listOf(
+            "INSERT INTO folder (name, updatedInstant, uuid, creationInstant, position, containerId, waitsForSeal) VALUES ('à part', 5, 'f2', 5, 0, $containerId, 1)",
+            "INSERT INTO note (containerId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite, waitsForSeal) VALUES ($containerId, 'à part', 'à part', 5, 5, 'u4', 0, 0, 1)",
+        )
+        for (sql in keptAside) app.database.useWriterConnection { connection -> connection.usePrepared(sql) { it.step() } }
+        app.database.useWriterConnection { connection -> connection.usePrepared("DELETE FROM note WHERE uuid = 'u4'") { it.step() } }
+        app.database.useWriterConnection { connection -> connection.usePrepared("DELETE FROM folder WHERE uuid = 'f2'") { it.step() } }
         // The plain writes of the DAOs leave a sealed row alone, its dates at 0
         app.repository.deleteNote(noteId)
         assertEquals(0L, app.row(noteId)?.updatedInstant?.toEpochMilliseconds())

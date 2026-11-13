@@ -42,11 +42,21 @@ class FakeDrive(private val idPrefix: String = "file") {
         var content: String = "",
         var bytes: ByteArray? = null, // a file sent as bytes, an attachment
         var revision: Int = 1,
+        var version: Int = 1, // any change, as Drive's `version`
         var modifiedTime: Instant,
         val createdTime: Instant,
         val appProperties: MutableMap<String, String>,
         var reportedSize: Long? = null, // a size Drive says that is not the bytes', as a broken answer
+        // Any metadata Drive was sent beyond what the fake keeps (a description, `properties`…), so
+        // that a scan of what Drive holds sees it too
+        var otherMetadata: String = "",
     )
+
+    private val keptMetadata = setOf("name", "parents", "mimeType", "appProperties", "trashed")
+
+    private fun File.remember(metadata: JsonObject) {
+        metadata.filterKeys { it !in keptMetadata }.takeIf { it.isNotEmpty() }?.let { otherMetadata += it.toString() }
+    }
 
     val files = linkedMapOf<String, File>()
     val validTokens = mutableSetOf("token-1")
@@ -106,6 +116,7 @@ class FakeDrive(private val idPrefix: String = "file") {
     // What the owner does by hand on Drive's site
     fun renameByHand(file: File, name: String) {
         file.name = name
+        file.version++
         file.modifiedTime = now()
     }
 
@@ -218,7 +229,7 @@ class FakeDrive(private val idPrefix: String = "file") {
     }
 
     private fun list(query: String, pageToken: String?, pageSize: Int): String {
-        val kinds = Regex("value='(\\w+)'").findAll(query).map { it.groupValues[1] }.toSet()
+        val kinds = Regex("value='([\\w-]+)'").findAll(query).map { it.groupValues[1] }.toSet()
         val parent = Regex("'([^']+)' in parents").find(query)?.groupValues?.get(1)
         val matching = files.values
             .filter { it.appProperties[DRIVE_KIND] in kinds }
@@ -251,12 +262,14 @@ class FakeDrive(private val idPrefix: String = "file") {
             createdTime = time,
             appProperties = metadata["appProperties"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }?.toMutableMap() ?: mutableMapOf(),
         )
+        file.remember(metadata)
         files[file.id] = file
         return file
     }
 
     private fun update(file: File, request: HttpRequestData, upload: Boolean, addParent: String?, removeParent: String?) {
         val (metadata, content) = bodyOf(request, upload)
+        file.remember(metadata)
         metadata["name"]?.let { file.name = it.jsonPrimitive.content }
         metadata["trashed"]?.let { file.explicitlyTrashed = it.jsonPrimitive.boolean }
         metadata["appProperties"]?.jsonObject?.forEach { (key, value) ->
@@ -268,6 +281,7 @@ class FakeDrive(private val idPrefix: String = "file") {
             file.content = content
             file.revision++
         }
+        file.version++
         file.modifiedTime = now()
     }
 
@@ -286,6 +300,7 @@ class FakeDrive(private val idPrefix: String = "file") {
         put("parents", JsonArray(file.parents.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("trashed", isTrashed(file))
         if (!file.isFolder) put("headRevisionId", "rev-${file.id}-${file.revision}")
+        put("version", file.version.toString())
         file.bytes?.let { bytes -> put("size", (file.reportedSize ?: bytes.size.toLong()).toString()) }
         put("modifiedTime", file.modifiedTime.toString())
         put("createdTime", file.createdTime.toString())
