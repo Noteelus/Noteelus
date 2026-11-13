@@ -101,14 +101,17 @@ class EditorTablesPicturesTest {
 
     private var noteCount = 0
 
-    private suspend fun picture(name: String, note: String, width: Int, height: Int, theme: ThemeMode, aligned: Boolean, caret: Int? = null, expected: String) {
+    private suspend fun picture(
+        name: String, note: String, width: Int, height: Int, theme: ThemeMode, aligned: Boolean, caret: Int? = null, expected: String?,
+        shows: (String) -> Boolean = { it == expected },
+    ) {
         app.userPreferencesRepository.setAlignEditorTables(aligned)
         app.waitUntil("the setting is $aligned") { app.userPreferencesRepository.userPreferencesFlow.first().alignEditorTables == aligned }
         scene(width, height, theme).use { screen ->
             val (folder, notes) = app.folder("Dossier ${noteCount++}", name to note)
             app.ui { app.clickNote(folder, notes.single()) }
             app.waitForEditorText(note)
-            app.waitUntil("the editor shows\n$expected\nit shows\n${screen.shownText()}") { screen.renderFrame(); screen.shownText() == expected }
+            app.waitUntil("the editor shows\n$expected") { screen.renderFrame(); screen.shownText()?.let(shows) == true }
             if (caret != null) {
                 screen.requestFocus { it.config.getOrNull(SemanticsProperties.EditableText) != null }
                 app.select(TextRange(caret))
@@ -129,9 +132,12 @@ class EditorTablesPicturesTest {
             val typing = twoTables.replace("| Alimentation |", "| Alimentation bio |")
             val caret = typing.indexOf("Alimentation bio") + "Alimentation bio".length
             picture("typing-in-a-cell", typing, 560, 330, theme, aligned = true, caret = caret, expected = shown(typing))
-            // A phone: the first table would not fit once lined up, the second does
+            // A phone: the first table would not fit once lined up and is cut to the width, the second
+            // fits
             val phone = tooWide.substringAfter("\n\n| Qui")
-            picture("too-wide-on-a-phone", tooWide, 300, 400, theme, aligned = true, expected = tooWide.replace("| Qui$phone", shown("| Qui$phone")))
+            picture("too-wide-on-a-phone", tooWide, 300, 400, theme, aligned = true, expected = null) { shownText ->
+                shownText.endsWith(shown("| Qui$phone")) && shownText.substringAfter("\n\n").substringBefore("\n\n").lines().let { lines -> lines.size == 4 && lines.map { it.length }.distinct().size == 1 }
+            }
         }
         assertTrue(File(out, "two-tables-after-dark.png").length() > 0)
     }

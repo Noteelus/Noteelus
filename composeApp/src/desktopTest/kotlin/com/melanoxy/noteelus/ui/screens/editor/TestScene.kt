@@ -272,6 +272,18 @@ class TestScene(
         }
     }
 
+    // A move sideways of a trackpad there, or of the wheel with ⇧ when shift is set
+    fun wheelSidewaysAt(x: Float, y: Float, deltaX: Float, shift: Boolean = false) {
+        SwingUtilities.invokeAndWait {
+            scene.sendPointerEvent(PointerEventType.Move, Offset(x, y))
+            scene.sendPointerEvent(
+                PointerEventType.Scroll, Offset(x, y),
+                scrollDelta = if (shift) Offset(0f, deltaX) else Offset(deltaX, 0f),
+                keyboardModifiers = PointerKeyboardModifiers(isShiftPressed = shift),
+            )
+        }
+    }
+
     // The mouse comes over there and stays, as for a tooltip
     fun hoverAt(x: Float, y: Float) {
         SwingUtilities.invokeAndWait { scene.sendPointerEvent(PointerEventType.Move, Offset(x, y)) }
