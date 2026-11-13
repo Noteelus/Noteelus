@@ -191,11 +191,13 @@ internal fun NoteePictureCropper(controls: NoteePictureControls, file: NoteeAtta
                 .onPreviewKeyEvent { event -> controls.onCropKey(event.key, event.type == KeyEventType.KeyDown, event.isShiftPressed, file, shown, minSide) }
                 .semantics { contentDescription = label }
         ) {
+            // A gif is cropped on its first frame, which holds still
             NoteePicture(
                 path = file.path,
                 look = NoteePictureLook(rotation = file.look.rotation),
                 fill = false,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(CornerShapeInSize)),
+                animates = false,
             )
             CropFrame(controls, draft, held, onHold = { held = it }, minSide = minSide)
         }

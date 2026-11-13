@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus
 
 import com.melanoxy.noteelus.ui.theme.SystemAppearance
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.LocalNoteeAnimatesGifs
 import androidx.compose.runtime.LaunchedEffect
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.AppearanceState
@@ -187,7 +188,8 @@ fun App(
                 // light background and its icons vanished over the dark lock screen
                 LockScreen(appLock, Modifier.background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding())
             } else {
-            CompositionLocalProvider(LocalKeptScroll provides keptScroll) {
+            // The gifs read Réglages' « Animer les GIF » themselves, so that nothing here composes again for it
+            CompositionLocalProvider(LocalKeptScroll provides keptScroll, LocalNoteeAnimatesGifs provides userPreferencesRepository.animateGifsFlow) {
             ProvideDriveConflictQueue(driveConflictQueue) {
             Scaffold(
                 modifier = Modifier,

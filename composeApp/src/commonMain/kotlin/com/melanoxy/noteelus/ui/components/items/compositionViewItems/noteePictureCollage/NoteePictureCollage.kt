@@ -81,6 +81,7 @@ internal fun NoteePictureCollage(
                 look = if (framed == 0 && framedLook != null) framedLook else single.look,
                 fill = true,
                 modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(single.path) },
+                animates = framed != 0,
             )
         }
         return
@@ -101,6 +102,8 @@ internal fun NoteePictureCollage(
                         fill = true,
                         modifier = Modifier.fillMaxSize().clickable { onPhotoClicked(data.path) },
                         onSize = { ratios.report(data.path, it) },
+                        // The picture being framed holds still, as in the crop mode
+                        animates = framed != index,
                     )
                 }
             }

@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.local.domain.model.EditorFont
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 // The settings of this device. The database never leaves it, so none of them goes to Drive
 interface UserPreferencesRepository {
@@ -35,4 +36,8 @@ interface UserPreferencesRepository {
     suspend fun setExplorerFavouritesOnly(favouritesOnly: Boolean)
     // A container's id is written after a « c », since its ids and the folders' can be equal
     suspend fun setExplorerOpenFolderIds(folderIds: Set<Long>, containerIds: Set<Long> = emptySet())
+    // « Animer les GIF », on by default: off, a gif shows its first frame. Kept in DeviceSettings,
+    // out of the database, so that its schema stays as it is
+    val animateGifsFlow: StateFlow<Boolean>
+    suspend fun setAnimateGifs(enabled: Boolean)
 }

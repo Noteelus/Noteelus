@@ -64,10 +64,12 @@ fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Com
 // fills the place it is given, as a tile of a gallery, the middle of its part showing; otherwise it
 // is as wide as its place and as high as its part's proportions want. It is decoded near the size
 // it shows at, not at the size of its file. onSize hears the decoded size, which has its file's
-// proportions
+// proportions. A gif plays in the pane where animates says, and nowhere else: an export, the crop
+// mode and a tile being framed show its first frame
 @Composable
 fun NoteePicture(
     path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier, onSize: ((Size) -> Unit)? = null,
+    animates: Boolean = true,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val shownWidth = constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: 0
@@ -94,19 +96,29 @@ fun NoteePicture(
         if (onSize != null && source != null) SideEffect { onSize(source) }
         val ratio = source?.let { shownRatioOf(it, look) } ?: PLACEHOLDER_RATIO
         val placeholder = Notee.colors.insetBg
+        // Asked of a gif only, so that any other picture composes what it always did
+        val gif = if (isNoteeGifName(path) && animates && LocalPictureLoads.current == null) rememberNoteeGif(path, decoded) else null
 
         Box(
             modifier = (if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio))
                 .clipToBounds()
+                .then(if (gif != null) Modifier.noteeGif(gif) else Modifier)
                 .drawBehind {
                     // A picture not decoded yet, or whose file does not decode, keeps its place
                     if (success == null || source == null) {
                         drawRect(placeholder)
                         return@drawBehind
                     }
-                    drawPicture(source, look, fill) { with(success.painter) { draw(source) } }
+                    // A gif's frame of now in the place of its first, read here so that a frame
+                    // only draws again; until its player has one, the first frame Coil decoded
+                    drawPicture(source, look, fill) {
+                        val player = gif?.player
+                        if (player == null || !with(player) { drawFrame(source) }) with(success.painter) { draw(source) }
+                    }
                 }
-        )
+        ) {
+            if (gif != null) NoteeGifButton(gif)
+        }
     }
 }
 

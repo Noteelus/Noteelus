@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.data.drive.driveHttpClient
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.lock.AppLock
 import com.melanoxy.noteelus.data.lock.LOCK_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.DeviceSettings
+import com.melanoxy.noteelus.data.repository.userPreferencesRepository.IosDeviceSettings
 
 actual fun platformModule() = module {
     single { provideDatabaseBuilder() }
@@ -37,6 +39,7 @@ actual fun platformModule() = module {
     single<FileOpener> { QuickLookFileOpener() }
     single<SoundPlayer> { AvSoundPlayer() }
     single<VideoPlayer> { OutsideVideoPlayer }
+    single<DeviceSettings> { IosDeviceSettings() }
     // Until the sign-in of this platform is built: Drive is not set up, and sync stays off
     single<DriveAuth> { UnavailableDriveAuth() }
     single { DriveClient(driveHttpClient(Darwin), get()) }
