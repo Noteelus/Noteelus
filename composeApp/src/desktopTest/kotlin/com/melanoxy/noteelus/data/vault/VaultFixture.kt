@@ -33,6 +33,9 @@ internal class FakeClipboard : SystemClipboard {
     override fun clear() {
         copied = null
     }
+    override fun copy(text: String) {
+        copied = text
+    }
 }
 
 // A data folder on the disk, its database as the app opens it (a file, its journal beside it), the

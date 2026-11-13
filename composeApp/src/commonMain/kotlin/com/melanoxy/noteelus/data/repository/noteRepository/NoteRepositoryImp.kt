@@ -115,9 +115,9 @@ class NoteRepositoryImp(
         containerDao.liveNotesFlow(),
         explorerOrderDao.sortModeFlow().map { it ?: SortMode.Manual }.distinctUntilChanged(),
         vaultState,
-    ) { containers, folders, notes, sortMode, _ ->
+    ) { containers, folders, notes, sortMode, state ->
         val (openFolders, openNotes) = vault?.treeRows(containers, folders, notes) ?: (folders to notes)
-        notesTreeOf(containers, openFolders, openNotes, sortMode)
+        notesTreeOf(containers, openFolders, openNotes, sortMode, state.open)
     }
 
 

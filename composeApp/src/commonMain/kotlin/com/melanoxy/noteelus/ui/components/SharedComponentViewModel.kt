@@ -48,6 +48,10 @@ import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerNameAndColorFields
 import com.melanoxy.noteelus.ui.components.fileTree.containerKey
 import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import noteelus.composeapp.generated.resources.delete_locked_text
+import noteelus.composeapp.generated.resources.delete_locked_title
 import kotlinx.coroutines.flow.update
 import com.melanoxy.noteelus.ui.components.fileTree.folderKey
 import com.melanoxy.noteelus.ui.components.fileTree.folderLevel
@@ -324,6 +328,9 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         stopListeningToLocks?.invoke()
     }
 
+    // The dialogs of the encrypted containers, none where the app has no vault (a test's graph)
+    private val containerDialogs: ContainerDialogs? = getKoin().getOrNull()
+
     // A phone's selection mode, entered from a row's menu
     private val explorerPickingMutableStateFlow = MutableStateFlow(false)
     val explorerPickingStateFlow = explorerPickingMutableStateFlow.asStateFlow()
@@ -523,6 +530,18 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is ActionBarAction.SetContainerColor -> {
                 viewModelScope.launch { noteRepository.setContainerColor(actionBarAction.containerId, actionBarAction.color) }
             }
+            is ActionBarAction.ContainerEncryption -> {
+                val dialogs = containerDialogs ?: return
+                val container = actionBarAction.container
+                when (actionBarAction.action) {
+                    EncryptionAction.Encrypt -> dialogs.encrypt(container)
+                    EncryptionAction.Lock -> dialogs.lock(container)
+                    EncryptionAction.Unlock -> dialogs.unlock(container)
+                    EncryptionAction.ChangePassword -> dialogs.changePassword(container)
+                    EncryptionAction.RemoveEncryption -> dialogs.removeEncryption(container)
+                    EncryptionAction.ResumeEncryption -> dialogs.resumeEncryption(container)
+                }
+            }
             ActionBarAction.CreateNewContainer -> createContainer()
             ActionBarAction.DownloadCurrentFolder -> downloadCurrentFolder()
             ActionBarAction.DownloadCurrentNote -> downloadCurrentNote()
@@ -541,7 +560,11 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
                 explorerElementSelectedMutableStateFlow.value = actionBarAction.explorerElement
 
                 when (actionBarAction.explorerElement) {
-                    is ContainerElement -> {
+                    // Locked: a click asks for its password, and nothing of it becomes the open place
+                    is ContainerElement -> if (actionBarAction.explorerElement.isLocked) {
+                        val key = actionBarAction.explorerElement.key
+                        containerDialogs?.unlock(actionBarAction.explorerElement.containerEntity) { emitExplorerEvent(ExplorerEvent.ExpandOnceOpen(key)) }
+                    } else {
                         viewModelScope.launch {
                             noteEditorSession.selectContainer(actionBarAction.explorerElement.id)
                         }
@@ -1186,8 +1209,27 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
         )
     }
 
-    // The question says how many notes go to the Corbeille with the container
+    // The question says how many notes go to the Corbeille with the container. A locked one says
+    // nothing of what it holds, not even how much, and asks for no password: its password brings
+    // it back out of the Corbeille (§5)
     private fun confirmContainerDeletion(container: ContainerElement) {
+        if (container.isLocked) {
+            noteeManager.triggerNoteeDialogBox(
+                noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+                    topCenterImageVector = ActionbarIconPack.Trash,
+                    dialogTitleResourceId = Res.string.delete_locked_title,
+                    dialogTitleArgument = container.name,
+                    dialogTextResourceId = Res.string.delete_locked_text,
+                    dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+                    confirmTextResourceId = Res.string.dialog_box_confirm_delete,
+                    onConfirmation = {
+                        noteRepository.deleteContainer(container.id)
+                        afterDeletion()
+                    }
+                )
+            )
+            return
+        }
         viewModelScope.launch {
             val count = noteRepository.getContainerNoteCountFlow(container.id).first()
             val text = if (count == 0) getString(Res.string.dialog_box_text_delete_empty_container, container.name)

@@ -66,6 +66,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import com.melanoxy.noteelus.ui.components.items.vault.ContainerDialogs
+import com.melanoxy.noteelus.ui.icons.ActionbarIconPack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.theme.containerSwatchOf
+import noteelus.composeapp.generated.resources.trash_locked_detail
+import noteelus.composeapp.generated.resources.trash_locked_line
+import noteelus.composeapp.generated.resources.unlock_button
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -234,6 +243,8 @@ fun SettingsScreen(
     driveAuth: DriveAuth? = currentKoinScope().getOrNull(),
     driveSync: DriveSync? = currentKoinScope().getOrNull(),
     appLock: AppLock? = currentKoinScope().getOrNull(),
+    containerVault: ContainerVault? = currentKoinScope().getOrNull(),
+    containerDialogs: ContainerDialogs? = currentKoinScope().getOrNull(),
     phoneInstaller: PhoneInstaller? = currentKoinScope().getOrNull(),
     background: Color = Notee.colors.windowBg, // transparent in the Mac's left panel, which has its own
 ) {
@@ -242,6 +253,8 @@ fun SettingsScreen(
     val preferences by userPreferencesRepository.userPreferencesFlow.collectAsState(UserPreferencesEntity())
     val animateGifs by userPreferencesRepository.animateGifsFlow.collectAsState()
     val trashedNotes by noteRepository.getTrashFlow().collectAsState(emptyList())
+    // One line per locked encrypted container, deleted or not, whatever it holds (§4)
+    val lockedContainers by remember(noteRepository) { noteRepository.getLockedContainersFlow() }.collectAsState(emptyList())
 
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
@@ -370,6 +383,8 @@ fun SettingsScreen(
 
                 // VERROUILLAGE
                 if (appLock != null) LockSection(appLock)
+                // The encrypted containers' time away, where the system can open them
+                containerVault?.takeIf { it.isAvailable }?.let { ContainersLockCard(it, withHeader = appLock == null) }
 
                 // APPARENCE
                 SettingsSectionHeader(stringResource(Res.string.settings_section_appearance))
@@ -539,10 +554,15 @@ fun SettingsScreen(
                         // The Corbeille: each note with its folder and date, then emptying it all
                         SettingsRow(
                             label = stringResource(Res.string.settings_trash_title),
-                            description = if (trashedNotes.isEmpty()) stringResource(Res.string.settings_trash_empty_message) else null,
-                            below = if (trashedNotes.isEmpty()) null else {
+                            description = if (trashedNotes.isEmpty() && lockedContainers.isEmpty()) stringResource(Res.string.settings_trash_empty_message) else null,
+                            below = if (trashedNotes.isEmpty() && lockedContainers.isEmpty()) null else {
                                 {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        // A locked container's line tells nothing of what it holds:
+                                        // its password shows it here. « Vider la corbeille » leaves it
+                                        lockedContainers.forEach { container ->
+                                            LockedContainerTrashRow(container) { containerDialogs?.unlock(container) }
+                                        }
                                         trashedNotes.forEach { note ->
                                             TrashedNoteRow(
                                                 note = note,
@@ -550,7 +570,7 @@ fun SettingsScreen(
                                                 onDeleteForever = { noteToDeleteForever = note },
                                             )
                                         }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        if (trashedNotes.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                             SettingsAction(stringResource(Res.string.settings_trash_empty), color = MaterialTheme.colorScheme.error) {
                                                 showEmptyTrashConfirmDialog = true
                                             }
@@ -769,6 +789,30 @@ private fun PercentText(value: Float) {
         text = "${(value * 100).roundToInt()} %",
         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted)
     )
+}
+
+// « Coffre · verrouillé », the closed padlock in its colour, and Déverrouiller: nothing of its notes
+@Composable
+private fun LockedContainerTrashRow(container: ContainerEntity, onUnlock: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Notee.colors.insetBg, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(ActionbarIconPack.Lock, contentDescription = null, tint = containerSwatchOf(container.color), modifier = Modifier.size(15.dp))
+            Text(
+                stringResource(Res.string.trash_locked_line, container.name), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp),
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = Notee.colors.text),
+            )
+        }
+        Text(
+            stringResource(Res.string.trash_locked_detail),
+            style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+            SettingsAction(stringResource(Res.string.unlock_button), onClick = onUnlock)
+        }
+    }
 }
 
 @Composable

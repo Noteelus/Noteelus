@@ -1,7 +1,15 @@
 package com.melanoxy.noteelus.ui.screens.settings
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.melanoxy.noteelus.data.vault.CONTAINER_LOCK_MINUTES
+import com.melanoxy.noteelus.data.vault.ContainerVault
+import noteelus.composeapp.generated.resources.settings_containers
+import noteelus.composeapp.generated.resources.settings_containers_after
+import noteelus.composeapp.generated.resources.settings_containers_at_close
+import noteelus.composeapp.generated.resources.settings_containers_note
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -151,6 +159,40 @@ fun LockSection(appLock: AppLock) {
     // A privacy lock only: said once, under the card
     Text(
         text = stringResource(Res.string.lock_settings_privacy),
+        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
+    )
+}
+
+// Réglages > Verrouillage, the encrypted containers: after how long away they lock, and the line
+// that says they lock with the app too (§7). Its own card under the app lock's, whatever the app
+// lock is; with its section's header where the app lock has none
+@Composable
+fun ContainersLockCard(vault: ContainerVault, withHeader: Boolean = false) {
+    var minutes by remember(vault) { mutableStateOf(vault.lockAfterMinutes) }
+    if (withHeader) SettingsSectionHeader(stringResource(Res.string.settings_section_lock))
+    Spacer(Modifier.height(10.dp))
+    SettingsCard({
+        SettingsRow(
+            label = stringResource(Res.string.settings_containers),
+            description = stringResource(Res.string.settings_containers_after),
+            below = {
+                SettingsSegmented(
+                    options = CONTAINER_LOCK_MINUTES.map { option ->
+                        if (option == 0) stringResource(Res.string.settings_containers_at_close)
+                        else stringResource(Res.string.lock_settings_away_minutes, option.toString())
+                    },
+                    selectedIndex = CONTAINER_LOCK_MINUTES.indexOf(minutes),
+                    onSelect = { index ->
+                        vault.lockAfterMinutes = CONTAINER_LOCK_MINUTES[index]
+                        minutes = vault.lockAfterMinutes
+                    },
+                )
+            },
+        )
+    })
+    Text(
+        text = stringResource(Res.string.settings_containers_note),
         style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.textMuted),
         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp),
     )

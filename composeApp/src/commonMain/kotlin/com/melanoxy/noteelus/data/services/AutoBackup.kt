@@ -60,4 +60,16 @@ class AutoBackup(
             .forEach { folder.delete(it, chosen) }
         return true
     }
+
+    // « Supprimer les sauvegardes automatiques faites avant », once a container is encrypted: every
+    // backup the app made holds it in clear. Only the files named as the app names them; the user's
+    // own zips stay. How many went
+    suspend fun deleteEveryBackup(): Int {
+        val settings = preferences.userPreferencesFlow.first()
+        val chosen = settings.autoBackupFolder
+        if (folder.isChosenByTheUser && chosen == null) return 0
+        val made = folder.list(chosen).filter { BACKUP_FILE_NAME.matches(it) }
+        made.forEach { folder.delete(it, chosen) }
+        return made.size
+    }
 }

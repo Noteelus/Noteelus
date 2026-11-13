@@ -25,6 +25,17 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.FilesPlus
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.SelectAll
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Bookmark
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.BookmarkFilled
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Key
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOff
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
+import com.melanoxy.noteelus.ui.components.items.actionBar.EncryptionAction
+import noteelus.composeapp.generated.resources.container_change_password
+import noteelus.composeapp.generated.resources.container_encrypt
+import noteelus.composeapp.generated.resources.container_lock
+import noteelus.composeapp.generated.resources.container_remove_encryption
+import noteelus.composeapp.generated.resources.container_resume_encryption
+import noteelus.composeapp.generated.resources.container_unlock
 import noteelus.composeapp.generated.resources.explorer_menu_duplicate
 import noteelus.composeapp.generated.resources.explorer_menu_select
 import noteelus.composeapp.generated.resources.explorer_menu_delete_rows
@@ -83,6 +94,10 @@ fun ContainerNameAndColorFields(name: MutableStateFlow<String>, color: MutableSt
     }
 }
 
+// What a container's menu offers of the encryption: whether this system can encrypt (not iOS), and
+// the files « Arrêter » left, by container uuid, for « Reprendre le chiffrement (12 fichiers) »
+data class ExplorerEncryption(val canEncrypt: Boolean, val filesPaused: Map<String, Int> = emptyMap())
+
 // The menu of a row, on a right click or a long press: what the row can do. Each entry acts on
 // that row, whatever the highlight was before
 @Composable
@@ -91,11 +106,14 @@ fun explorerMenuEntries(
     hasSomethingToPaste: Boolean,
     onAction: (ActionBarAction) -> Unit,
     onSelect: (() -> Unit)? = null,
+    // null where the app has no vault: no entry of the encryption
+    encryption: ExplorerEncryption? = null,
 ): List<NoteeMenuEntry> {
     fun on(action: ActionBarAction): () -> Unit = {
         onAction(ActionBarAction.ExplorerHighlightChanged(element))
         onAction(action)
     }
+    if (element is ContainerElement && element.isEncrypted) return encryptedContainerMenuEntries(element, hasSomethingToPaste, onAction, onSelect, encryption)
     val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
     val newNote = NoteeMenuEntry.Action(
         stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2,
@@ -139,7 +157,82 @@ fun explorerMenuEntries(
         NoteeMenuEntry.Divider,
         NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_select), ActionbarIconPack.SelectAll, onClick = onSelect),
     )
-    return own + NoteeMenuEntry.Divider + clipboard + select + NoteeMenuEntry.Divider + delete
+    // A plain container can be encrypted, where the system has the cipher: the group just before Supprimer
+    val encrypt = if (element is ContainerElement && encryption?.canEncrypt == true) listOf(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.container_encrypt), ActionbarIconPack.Lock,
+            onClick = on(ActionBarAction.ContainerEncryption(element.containerEntity, EncryptionAction.Encrypt)),
+        ),
+    ) else emptyList()
+    return own + NoteeMenuEntry.Divider + clipboard + select + encrypt + NoteeMenuEntry.Divider + delete
+}
+
+// An encrypted container's menu (§7). Open: as a container's, without Copier (a copy would need a
+// key of its own), and the encryption's group before Supprimer. Locked: Déverrouiller first, then
+// what its name, its colour and its key file allow, nothing of what it holds
+@Composable
+private fun encryptedContainerMenuEntries(
+    element: ContainerElement,
+    hasSomethingToPaste: Boolean,
+    onAction: (ActionBarAction) -> Unit,
+    onSelect: (() -> Unit)?,
+    encryption: ExplorerEncryption?,
+): List<NoteeMenuEntry> {
+    fun on(action: ActionBarAction): () -> Unit = {
+        onAction(ActionBarAction.ExplorerHighlightChanged(element))
+        onAction(action)
+    }
+    fun encryption(action: EncryptionAction) = on(ActionBarAction.ContainerEncryption(element.containerEntity, action))
+    val rename = NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_rename), ActionbarIconPack.Pencil, onClick = on(ActionBarAction.EditExplorerSelectedItem))
+    val color = NoteeMenuEntry.Swatches(
+        label = stringResource(Res.string.explorer_menu_color),
+        icon = ActionbarIconPack.Palette,
+        swatches = containerSwatches(),
+        selectedIndex = ContainerColor.entries.indexOf(element.containerEntity.color),
+        onSelect = { onAction(ActionBarAction.SetContainerColor(element.id, ContainerColor.entries[it])) },
+    )
+    val changePassword = NoteeMenuEntry.Action(stringResource(Res.string.container_change_password), ActionbarIconPack.Key, onClick = encryption(EncryptionAction.ChangePassword))
+    val delete = NoteeMenuEntry.Action(
+        stringResource(Res.string.explorer_tool_delete), ActionbarIconPack.Trash,
+        isDestructive = true, onClick = on(ActionBarAction.DeleteExplorerSelectedItem),
+    )
+    if (element.isLocked) return listOf(
+        NoteeMenuEntry.Action(stringResource(Res.string.container_unlock), ActionbarIconPack.LockOpen, onClick = encryption(EncryptionAction.Unlock)),
+        NoteeMenuEntry.Divider,
+        rename, color,
+        NoteeMenuEntry.Divider,
+        changePassword,
+        NoteeMenuEntry.Divider,
+        delete,
+    )
+    val paused = encryption?.filesPaused?.get(element.containerEntity.uuid)
+    val select = if (onSelect == null) emptyList() else listOf(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_select), ActionbarIconPack.SelectAll, onClick = onSelect),
+    )
+    return listOf(
+        rename, color,
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_new_folder), ActionbarIconPack.FolderPlus, onClick = on(ActionBarAction.CreateNewFolder)),
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_menu_new_note), NoteeIconPack.FilePlus2, onClick = on(ActionBarAction.CreateNewNoteIn(element.notePlace))),
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(stringResource(Res.string.explorer_tool_cut), ActionbarIconPack.Cut, onClick = on(ActionBarAction.CutExplorerSelectedItem)),
+        NoteeMenuEntry.Action(
+            stringResource(Res.string.explorer_tool_paste), ActionbarIconPack.ClipboardPaste,
+            isEnabled = hasSomethingToPaste, onClick = on(ActionBarAction.PasteExplorerSelectedItem),
+        ),
+    ) + select + listOfNotNull(
+        NoteeMenuEntry.Divider,
+        NoteeMenuEntry.Action(stringResource(Res.string.container_lock), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.Lock)),
+        changePassword,
+        NoteeMenuEntry.Action(stringResource(Res.string.container_remove_encryption), ActionbarIconPack.LockOff, onClick = encryption(EncryptionAction.RemoveEncryption)),
+        paused?.let {
+            NoteeMenuEntry.Action(stringResource(Res.string.container_resume_encryption, it), ActionbarIconPack.Lock, onClick = encryption(EncryptionAction.ResumeEncryption))
+        },
+        NoteeMenuEntry.Divider,
+        delete,
+    )
 }
 
 // The menu of several rows selected together: what applies to all of them, and how many. Favourites

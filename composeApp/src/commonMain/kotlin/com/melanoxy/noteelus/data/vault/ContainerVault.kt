@@ -8,6 +8,7 @@ import com.melanoxy.noteelus.data.cipher.ContainerKey
 import com.melanoxy.noteelus.data.cipher.FileOpening
 import com.melanoxy.noteelus.data.cipher.KeyFileChange
 import com.melanoxy.noteelus.data.cipher.KeyFileOpening
+import com.melanoxy.noteelus.data.cipher.NewContainerKey
 import com.melanoxy.noteelus.data.cipher.PieceKind
 import com.melanoxy.noteelus.data.cipher.PieceOpening
 import com.melanoxy.noteelus.data.cipher.RecoveryKey
@@ -42,8 +43,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,10 +73,12 @@ private const val LOCK_RETRY_MILLIS = 30_000L
 
 private val EPOCH = Instant.fromEpochMilliseconds(0)
 
-// Which containers are open, and the files their encryption still has to seal
+// Which containers are open, and the files their encryption still has to seal. filesPaused: those
+// « Arrêter » left, by container, for « Reprendre le chiffrement (12 fichiers) » while it is open
 data class VaultState(
     val open: Set<String> = emptySet(),
     val filesLeft: Map<String, Int> = emptyMap(),
+    val filesPaused: Map<String, Int> = emptyMap(),
 )
 
 // What a password, a recovery key or an encryption gave
@@ -97,6 +103,36 @@ sealed interface VaultAnswer {
 sealed interface Encryption {
     class Encrypted(val recoveryKey: RecoveryKey) : Encryption
     class Refused(val answer: VaultAnswer) : Encryption
+}
+
+// The key of an encryption made before anything is sealed, so that the dialog shows its recovery key
+// and « Annuler » there encrypts nothing (lot K3). Its owner either hands it to encrypt, which then
+// owns it, or discards it
+class PreparedEncryption internal constructor(val containerId: Long, internal val made: NewContainerKey) {
+    val recoveryKey: RecoveryKey get() = made.recoveryKey
+
+    // Once given to encrypt, the key may be the vault's: never wiped from here, never given twice
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    private val isHandedOver = kotlin.concurrent.atomics.AtomicBoolean(false)
+
+    // Annuler, the dialog dismissed, the app lock: nothing was sealed, both keys are wiped
+    fun discard() {
+        if (handOver()) {
+            made.key.wipe()
+            made.recoveryKey.wipe()
+        }
+    }
+
+    // true the first time only
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    internal fun handOver(): Boolean = isHandedOver.compareAndSet(false, true)
+
+    override fun toString() = "PreparedEncryption($containerId)"
+}
+
+sealed interface Preparation {
+    class Prepared(val encryption: PreparedEncryption) : Preparation
+    class Refused(val answer: VaultAnswer) : Preparation
 }
 
 // A container locking: its uuid and the rows it holds, for what has to forget them
@@ -143,11 +179,18 @@ class ContainerVault(
     private val damagedFlow = MutableStateFlow<Set<String>>(emptySet())
     val damaged: StateFlow<Set<String>> = damagedFlow.asStateFlow()
 
+    // A lock that could not be made, whoever asked for it (Verrouiller, the time away, the app
+    // lock): its container stays open, and the screens say so (lot K3)
+    private val lockRefusedFlow = MutableSharedFlow<ContainerEntity>(extraBufferCapacity = 8)
+    val lockRefused: SharedFlow<ContainerEntity> = lockRefusedFlow.asSharedFlow()
+
     // One lock or unlock at a time
     private val turns = Mutex()
     private val failures = mutableMapOf<String, Int>()
     private val retryAt = mutableMapOf<String, Long>()
     private val leftAtLock = mutableMapOf<String, LeftNote>()
+    // When each container was opened: a clipboard filled before cannot hold anything of it
+    private val openedAt = mutableMapOf<String, Long>()
     private val filesJobs = mutableMapOf<String, Job>()
     // Containers whose encryption is being removed: no file is sealed into them meanwhile
     private val removing = mutableSetOf<String>()
@@ -510,7 +553,10 @@ class ContainerVault(
     // The key kept, the container shown open, the note its lock left opened again, its files sealed
     private suspend fun opened(container: ContainerEntity, key: ContainerKey) {
         mutex.withLock {
-            keys[container.uuid]?.let { key.wipe() } ?: run { keys[container.uuid] = key }
+            keys[container.uuid]?.let { key.wipe() } ?: run {
+                keys[container.uuid] = key
+                openedAt[container.uuid] = now()
+            }
         }
         stateFlow.update { it.copy(open = it.open + container.uuid) }
         leftAtLock.remove(container.uuid)?.let { left -> session?.reopenAfterUnlock(left) }
@@ -565,7 +611,7 @@ class ContainerVault(
                 closing -= uuid
                 heads.keys.removeAll { it.startsWith("$uuid/") }
             }
-            stateFlow.update { it.copy(open = it.open - uuid, filesLeft = it.filesLeft - uuid) }
+            stateFlow.update { it.copy(open = it.open - uuid, filesLeft = it.filesLeft - uuid, filesPaused = it.filesPaused - uuid) }
         }
         val left = try {
             val session = session
@@ -586,6 +632,7 @@ class ContainerVault(
             // nothing typed is lost, and its files' job goes on
             mutex.withLock { closing -= uuid }
             container?.let { startFilesJob(it) }
+            container?.let { lockRefusedFlow.tryEmit(it) }
             return@withLock false
         }
         left?.let { leftAtLock[uuid] = it }
@@ -599,7 +646,8 @@ class ContainerVault(
     private suspend fun emptyTheClipboardOf(container: ContainerEntity?) {
         val clipboard = clipboard ?: return
         container ?: return
-        val copied = runCatching { clipboard.text() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return
+        val since = mutex.withLock { openedAt[container.uuid] } ?: 0L
+        val copied = runCatching { clipboard.textCopiedSince(since) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return
         val key = keyOf(container.uuid) ?: return
         val folders = dao.foldersOfContainer(container.id)
         val notes = dao.notesOfContainer(container.id)
@@ -668,12 +716,44 @@ class ContainerVault(
     // dialog closed) would wipe the key the rows are being sealed with, or leave a container sealed
     // with its recovery key never given, its journal not cleaned and its files in clear. Lot K3
     // must call it from a scope that outlives its dialog: the recovery key is given once, here
-    suspend fun encrypt(containerId: Long, password: CharArray): Encryption {
-        val cipher = cipher ?: return Encryption.Refused(VaultAnswer.Unavailable)
+    suspend fun encrypt(containerId: Long, password: CharArray): Encryption = withContext(NonCancellable) {
+        when (val preparation = prepareEncryption(containerId, password)) {
+            is Preparation.Prepared -> encrypt(preparation.encryption)
+            is Preparation.Refused -> Encryption.Refused(preparation.answer)
+        }
+    }
+
+    // Whether a Drive conflict of one of its notes waits: « Chiffrer » is refused until it is settled
+    suspend fun hasDriveConflicts(containerId: Long): Boolean =
+        dao.conflictCount(dao.notesOfContainer(containerId).map { it.uuid }) > 0
+
+    // The first half, for the dialog (lot K3): the key and its key file are made, nothing is
+    // sealed. Its recovery key is shown, and only once the owner has it put away is the encryption
+    // done, by encrypt(prepared); Annuler discards it. Refused at once for a container with a Drive
+    // conflict, so that nobody keeps a recovery key for an encryption the next step would refuse
+    suspend fun prepareEncryption(containerId: Long, password: CharArray): Preparation = withContext(NonCancellable) {
+        val cipher = cipher ?: return@withContext Preparation.Refused(VaultAnswer.Unavailable)
+        val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withContext Preparation.Refused(VaultAnswer.NotThere)
+        if (dao.conflictCount(dao.notesOfContainer(container.id).map { it.uuid }) > 0) return@withContext Preparation.Refused(VaultAnswer.ConflictsFirst)
+        val made = withContext(Dispatchers.Default) { cipher.newKey(container.uuid, password, now()) }
+        Preparation.Prepared(PreparedEncryption(containerId, made))
+    }
+
+    // The second half: the prepared key seals the container, which then owns it. Its recovery key is
+    // the one the dialog already showed. Refused, both keys are wiped
+    suspend fun encrypt(prepared: PreparedEncryption): Encryption {
+        val containerId = prepared.containerId
+        val made = prepared.made
+        // Discarded, or given already: nothing to seal with
+        if (!prepared.handOver()) return Encryption.Refused(VaultAnswer.NotThere)
         return withContext(NonCancellable) {
             turns.withLock {
-                val container = dao.container(containerId)?.takeIf { !it.isEncrypted } ?: return@withLock Encryption.Refused(VaultAnswer.NotThere)
-                val made = withContext(Dispatchers.Default) { cipher.newKey(container.uuid, password, now()) }
+                val container = dao.container(containerId)?.takeIf { !it.isEncrypted && it.uuid.equals(made.key.containerUuid, ignoreCase = true) }
+                if (container == null) {
+                    made.key.wipe()
+                    made.recoveryKey.wipe()
+                    return@withLock Encryption.Refused(VaultAnswer.NotThere)
+                }
                 val session = session
                 val outcome = try {
                     if (session == null) sealAll(container, made.key, made.keyFile) else session.holdForSealing { sealAll(container, made.key, made.keyFile) }
@@ -736,7 +816,11 @@ class ContainerVault(
             VaultAnswer.Done
         }
         if (answer == VaultAnswer.Done) {
-            mutex.withLock { keys[container.uuid] = key }
+            mutex.withLock {
+                keys[container.uuid] = key
+                // Plain until now: whatever the clipboard holds may come from it
+                openedAt[container.uuid] = 0L
+            }
             stateFlow.update { it.copy(open = it.open + container.uuid) }
         }
         return answer
@@ -779,7 +863,7 @@ class ContainerVault(
         try {
             // The files' job stopped and waited for: it deletes plain copies
             filesJobs.remove(container.uuid)?.cancelAndJoin()
-            stateFlow.update { it.copy(filesLeft = it.filesLeft - container.uuid) }
+            stateFlow.update { it.copy(filesLeft = it.filesLeft - container.uuid, filesPaused = it.filesPaused - container.uuid) }
             // In the session's order, the open note saved first: no file can reach a note of it
             // between the reading of the names and the rows opened
             val session = session
@@ -841,7 +925,7 @@ class ContainerVault(
                 keys.remove(container.uuid)?.wipe()
                 heads.keys.removeAll { it.startsWith("${container.uuid}/") }
             }
-            stateFlow.update { it.copy(open = it.open - container.uuid, filesLeft = it.filesLeft - container.uuid) }
+            stateFlow.update { it.copy(open = it.open - container.uuid, filesLeft = it.filesLeft - container.uuid, filesPaused = it.filesPaused - container.uuid) }
             leftAtLock.remove(container.uuid)
         }
         return answer
@@ -888,6 +972,7 @@ class ContainerVault(
         val files = files ?: return
         val cipher = cipher ?: return
         filesJobs[container.uuid]?.cancel()
+        stateFlow.update { it.copy(filesPaused = it.filesPaused - container.uuid) }
         filesJobs[container.uuid] = scope.launch(Dispatchers.Default) {
             try {
                 val key = keyOf(container.uuid) ?: return@launch
@@ -918,10 +1003,23 @@ class ContainerVault(
         }
     }
 
-    // « Arrêter »: the rest is done at the next unlock
+    // « Arrêter »: the rest is done at the next unlock, or at « Reprendre le chiffrement », which
+    // the container's menu offers with the count left while it stays open
     fun stopFiles(containerUuid: String) {
         filesJobs.remove(containerUuid)?.cancel()
-        stateFlow.update { it.copy(filesLeft = it.filesLeft - containerUuid) }
+        stateFlow.update { state ->
+            val left = state.filesLeft[containerUuid]?.takeIf { it > 0 }
+            state.copy(
+                filesLeft = state.filesLeft - containerUuid,
+                filesPaused = if (left != null && containerUuid in state.open) state.filesPaused + (containerUuid to left) else state.filesPaused,
+            )
+        }
+    }
+
+    // « Reprendre le chiffrement »: the files' job again, for an open container
+    suspend fun resumeFiles(containerId: Long) {
+        val container = dao.container(containerId)?.takeIf { it.isEncrypted && isOpen(it.uuid) } ?: return
+        startFilesJob(container)
     }
 
     // Waits for the files' job of a container, for the tests and the self-test
@@ -1155,4 +1253,14 @@ class ContainerVault(
 interface SystemClipboard {
     fun text(): String?
     fun clear()
+
+    // The recovery key's Copier (lot K3), marked as sensitive where the system hides such a text
+    // from its own preview of what was copied (Android 13 and later)
+    fun copy(text: String)
+
+    // What the lock compares: the text, but only when it was copied at or after that moment, where
+    // the system tells when (Android, without announcing it). Older, it cannot hold anything of a
+    // container opened since, and is not read at all: on Android 12 and later every read of a text
+    // another app copied shows « Noteelus a collé depuis le presse-papiers »
+    fun textCopiedSince(millis: Long): String? = text()
 }
