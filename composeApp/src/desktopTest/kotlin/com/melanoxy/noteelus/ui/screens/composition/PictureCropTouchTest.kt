@@ -196,21 +196,25 @@ class PictureCropTouchTest {
         assertEquals(0, backsLeftToTheSystem.get(), "Back never left the app")
     }
 
-    // On a phone the size pill sits over the pictures: it takes the touches on what it shows and no
-    // more, so that a double tap on the picture just beside it frames the tile
+    // On a phone the size pill sits over the pictures when they are large enough for it: it takes the
+    // touches on what it shows and no more, so that a double tap on the picture just beside it frames
+    // the tile
     @Test
     fun aDoubleTapJustBesideThePillFramesTheTile() = runBlocking {
-        openNote("![a](q.png) ![b](r.png)")
+        // Three, one large on top: a mosaic tall enough that the pill lies over its pictures
+        openNote("![a](q.png) ![b](r.png) ![c](q.png)")
         tapToSelect(Offset(60f, 60f))
         app.waitUntil("the pill shows") { scene.renderFrame(); scene.boundsOf(text(SMALL)) != null }
         repeat(3) { scene.clockMillis += 1_000; app.settle(); scene.renderFrame() }
-        // The pill's left edge as drawn: the first pixel of the picture left of « Petit »
+        // The pill's left edge as drawn: the first pixel of a picture left of « Petit », the pill lying
+        // over the tiles by the grip at the mosaic's corner
         val small = checkNotNull(scene.boundsOf(text(SMALL)))
         val y = small.center.y.toInt()
         val frame = ImageIO.read(ByteArrayInputStream(scene.pngAtTheClock()))
+        fun isNear(rgb: Int, r: Int, g: Int, b: Int) = abs((rgb shr 16 and 0xFF) - r) + abs((rgb shr 8 and 0xFF) - g) + abs((rgb and 0xFF) - b) < 24
         val edge = (small.left.toInt() downTo 0).first { x ->
             val rgb = frame.getRGB(x, y)
-            abs((rgb shr 16 and 0xFF) - 40) + abs((rgb shr 8 and 0xFF) - 120) + abs((rgb and 0xFF) - 200) < 24
+            isNear(rgb, 40, 120, 200) || isNear(rgb, 200, 40, 40)
         }
         assertTrue(edge > 20, "the pill lies over the left picture, its edge at $edge")
         val beside = Offset(edge - 2f, y.toFloat())

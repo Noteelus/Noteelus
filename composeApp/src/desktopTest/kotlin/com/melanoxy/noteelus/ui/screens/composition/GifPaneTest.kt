@@ -838,10 +838,9 @@ class GifPaneTest {
             assertEquals(dots.size, button.size)
             assertEquals(dots.top, button.top)
             assertEquals(at.right - dots.right, button.left - at.left, 1f)
-            // The pointer on the pill, beside the picture: the « ··· » stays, and the button with it
+            // The pointer on the pill, by the grip: the « ··· » stays, and the button with it
             val small = getString(Res.string.composition_picture_small)
             val pill = assertNotNull(scene.texts.firstOrNull { it.first == small }?.second, "no pill")
-            assertTrue(pill.left > at.right, "the pill at $pill is not beside the picture at $at")
             scene.hoverAt(pill.center.x, pill.center.y)
             repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
             assertNotNull(scene.boundsOf(described(options)), "the « ··· » went")

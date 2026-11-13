@@ -43,6 +43,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Size
+import com.melanoxy.noteelus.ui.theme.BigIconSize
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -140,8 +147,11 @@ internal class NoteePictureControls(val isTouch: Boolean) {
     // The pane's width, where the frame of w is measured from, in pixels
     var frame: LayoutCoordinates? = null
 
-    // Where the pictures' box is in the frame, which the pill is laid out under
+    // Where the pictures' box is in the frame, which the pill is laid out by
     var picturesBox by mutableStateOf<Rect?>(null)
+
+    // A video's picture, without its bar: its grip is at its corner
+    var videoPicture: LayoutCoordinates? = null
 
     val sized get() = uiState?.files?.firstOrNull()
 
@@ -438,8 +448,8 @@ internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, m
     )
 }
 
-// The pill of the three sizes, beside the pictures' box where the pane has room for it, else inside
-// its bottom edge: never under it, so that the gap under a picture stays free for a click there
+// The pill of the three sizes, by the grip it works with: inside the picture on the grip's row when it
+// holds it, else just past the grip's corner, else under or above the picture (noteePillPlace)
 @Composable
 internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     if (controls == null) return
@@ -466,10 +476,11 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     // A mouse goes on from the pictures to the pill through its margin. On a phone the pill sits
     // inside the pictures and the margin takes no touch: a finger beside the pill reaches the picture
     val margin = Modifier.padding(PillMargin)
+    val window = LocalWindowInfo.current
     Box(
         Modifier
             .matchParentSize()
-            .besideThePictures(controls)
+            .byTheGrip(controls, window)
             .then(if (controls.isTouch) margin else Modifier)
             .pointerInput(controls) {
                 awaitPointerEventScope {
@@ -504,37 +515,62 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     }
 }
 
-// Lays the pill out beside the pictures' box, its bottom level with theirs: on their right, or on
-// their left for pictures held to the right, where the frame has room for it. Where it has none, as
-// beside a large picture or on a phone, it goes inside the pictures' bottom edge, across their middle
-private fun Modifier.besideThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
+// Lays the pill out where noteePillPlace says, from where the pictures, the grip and the window are
+// now: never from where the pointer is, so that it does not move as the pointer goes to it
+private fun Modifier.byTheGrip(controls: NoteePictureControls, window: WindowInfo) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
-    val frameWidth = constraints.maxWidth
-    val box = controls.picturesBox
     val margin = PillMargin.roundToPx()
-    val bottom = box?.bottom ?: constraints.maxHeight.toFloat()
-    val right = box?.right ?: frameWidth.toFloat()
-    val left = box?.left ?: 0f
-    val besideY = bottom - placeable.height + margin
-    val (x, y) = when {
-        !controls.isTouch && frameWidth - right >= placeable.width -> right to besideY
-        !controls.isTouch && left >= placeable.width -> left - placeable.width to besideY
-        else -> {
-            // Clear of the desktop's grip at the bottom right corner; a phone keeps it centred
-            val centre = box?.center?.x ?: (frameWidth / 2f)
-            val clearOfTheGrip = if (controls.isTouch) Float.MAX_VALUE else right - GripReserve.toPx() - placeable.width + margin
-            val inside = (centre - placeable.width / 2f).coerceAtMost(clearOfTheGrip).coerceAtMost((frameWidth - placeable.width).toFloat()).coerceAtLeast(0f)
-            inside to bottom - placeable.height + margin - MediumPadding.toPx()
+    val place = noteePillPlace(controls.pillInput(this, Size((placeable.width - 2 * margin).toFloat(), (placeable.height - 2 * margin).toFloat()), constraints.maxWidth.toFloat(), window))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(place.x.roundToInt() - margin, place.y.roundToInt() - margin) }
+}
+
+// What noteePillPlace reads, in the frame's pixels: the picture the grip sizes (a video's without its
+// bar), the grip's box at its corner as NoteePictureGrip lays it out, the window, and the controls
+// over the pictures: each tile's « ··· », a gif's button, a video's round mark
+internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameWidth: Float, window: WindowInfo): NoteePillPlaceInput = with(density) {
+    val card = picturesBox ?: Rect(0f, 0f, frameWidth, 0f)
+    val frame = this@pillInput.frame?.takeIf { it.isAttached }
+    val video = videoPicture?.takeIf { it.isAttached }
+    val picture = if (frame != null && video != null) frame.localBoundingBoxOf(video, clipBounds = false) else card
+    val isLeft = sized?.look?.align == NoteePictureAlign.Right
+    val inset = if (isTouch) 0f else (MediumPadding / 2).toPx()
+    val side = (if (isTouch) NoteeTouchTarget else 28.dp).toPx()
+    val grip = if (isLeft) Rect(picture.left + inset, picture.bottom - inset - side, picture.left + inset + side, picture.bottom - inset)
+    else Rect(picture.right - inset - side, picture.bottom - inset - side, picture.right - inset, picture.bottom - inset)
+    val top = frame?.positionInWindow()?.y ?: 0f
+    // The discs as drawn, a medium padding in from their corners: a finger's target around them may
+    // lie under the pill's edge
+    val control = (if (isTouch) 32.dp else 24.dp).toPx()
+    val padding = MediumPadding.toPx()
+    val files = uiState?.files.orEmpty()
+    val tiles = if (files.size > 1 && slots.size == files.size) slots.map { it.translate(card.topLeft) } else listOf(picture)
+    val avoid = buildList {
+        tiles.forEachIndexed { index, tile ->
+            add(Rect(tile.right - padding - control, tile.top + padding, tile.right - padding, tile.top + padding + control))
+            if (files.getOrNull(index)?.path?.let(::isNoteeGifName) == true) add(Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control))
+        }
+        if (video != null) {
+            val mark = BigIconSize.toPx()
+            add(Rect(picture.center.x - mark / 2, picture.center.y - mark / 2, picture.center.x + mark / 2, picture.center.y + mark / 2))
         }
     }
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
+    NoteePillPlaceInput(
+        picture = picture,
+        card = card,
+        grip = grip,
+        isGripLeft = isLeft,
+        pill = pill,
+        frameWidth = frameWidth,
+        windowTop = -top,
+        windowBottom = window.containerSize.height - top,
+        avoid = avoid,
+        gap = DefaultPadding.toPx(),
+        maxShare = if (isTouch) 0.75f else 0.5f,
+    )
 }
 
 // Around the pill, between it and the pictures
 private val PillMargin = DefaultPadding
-
-// The width the grip takes at the pictures' corner, which the pill inside them leaves free
-private val GripReserve = 32.dp
 
 // The least a finger's target is, in each direction
 internal val NoteeTouchTarget = 44.dp
