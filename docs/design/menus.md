@@ -29,6 +29,7 @@ Pictures: `before/` (Material's look, 2026-11-11) and `after/`, drawn by `NoteeM
 | Disabled | Label and icon in `text` at 38 %, never lit | same | |
 | Choice that stays (search options) | ✓ in `accent` in the icon's place, the menu stays open | same | |
 | Colour dots | 22 dp with their ring, 2 dp apart; with a label on the entry's line, without it a line of their own starting where the words do | 26 dp | Réglages' accents |
+| Row of buttons (`NoteeMenuEntry.Buttons`) | On an entry's line, buttons of 28 dp, 2 dp apart, the first icon where the entries' icons are; each lit as an entry is (its band, its icon in `accent`), its name and keys in a tooltip after 500 ms | 44 dp each, wrapping | The toolbar's marks at the top of a selection's menu: eight words would make the menu too tall for a 600 dp window. Chosen by the owner on 13 November (« la rangée d'icônes -> c bien »), over the same marks as eight entries of their own |
 | Divider | 0.5 dp `menuBorder`, inset 14 dp at both ends, 4 dp above and below | same | Between groups only, never first or last |
 | Window | Never closer than 24 dp to the window's top or bottom: a longer menu scrolls | same | |
 | Animation | Material's: a fade and scale from the anchor, 120 ms in, 75 ms out | same | Short; nothing was added |
@@ -59,6 +60,18 @@ Groups by what they act on, the most used first, one divider between two groups:
   À puces, Numérotée and Case à cocher, with their icons. Thirteen entries, so that the list shows
   whole in a window 600 dp high; every block the toolbar writes is in it, in the toolbar's words.
   Pictures: `../history-and-insert/insert-*.png`.
+- Where the pane shows no block, a right click or a long press opens that list alone, the + of the
+  gap: in a gap, written there (inside a section for a gap of the section); under the last block,
+  written after it, Texte opening the line a click there opens; on a note with no block, written as
+  its first. A faint accent line shows where. Picture: `insert-3-gap-*.png`.
+- A table's cell keeps the table's menu (its row, its column, a selection's entries) with the
+  table's « Insérer » after them, before what destroys: written under the table.
+- A text being typed in, with text selected: the toolbar's marks as a row of buttons (Gras,
+  Italique, Souligné, Barré, Surligner, Code, Lien, Effacer) and « Couleur Texte » with its three
+  dots | Couper, Copier, Coller | the block's own entries. With a caret: Lien, Formule, Valeur d'un
+  champ ▸ (the note's fields), Code (the word at the caret), Lier une note | Coller | the block's own.
+  None of the marks in code. This menu leaves the text its caret, its selection and the keys, as
+  the toolbar's buttons do; Esc or any key closes it. Pictures: `insert-4-selection-*.png`, `insert-5-caret-*.png`.
 
 Whatever destroys comes last, alone. Entries are never renamed to fit a group.
 

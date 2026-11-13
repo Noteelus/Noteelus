@@ -5,10 +5,11 @@ import com.melanoxy.noteelus.ui.screens.composition.PaneInsertKind
 import com.melanoxy.noteelus.ui.screens.editor.EditorViewModel
 
 // « Insérer » of the pane, from the + under a block or from the block's menu: who writes the kind
-// under the block with this key, and where the keys go once it is written. isThePaneAlone says the
-// pane is the only view on the screen: a phone's, or the desktop's mode Rendu
+// under the block with this key, or as the first block of a note that has none for null, and where
+// the keys go once it is written. isThePaneAlone says the pane is the only view on the screen: a
+// phone's, or the desktop's mode Rendu
 internal fun insertFromThePane(
-    itemKey: String,
+    itemKey: String?,
     kind: PaneInsertKind,
     isThePaneAlone: Boolean,
     pane: CompositionViewModel,

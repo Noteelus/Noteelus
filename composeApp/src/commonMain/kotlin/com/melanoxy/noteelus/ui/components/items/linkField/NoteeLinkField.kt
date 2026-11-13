@@ -54,6 +54,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Link
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.MathFunction
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Pilcrow
 import com.melanoxy.noteelus.ui.theme.BigPadding
 import com.melanoxy.noteelus.ui.theme.DefaultBarSize
@@ -62,6 +63,7 @@ import com.melanoxy.noteelus.ui.theme.EditorStyle
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.formula_field_hint
 import noteelus.composeapp.generated.resources.link_field_address_hint
 import noteelus.composeapp.generated.resources.link_field_text_hint
 import org.jetbrains.compose.resources.StringResource
@@ -146,6 +148,57 @@ fun NoteeLinkField(
     LaunchedEffect(Unit) {
         if (asksText && label.isEmpty()) labelFocus.requestFocus() else addressFocus.requestFocus()
     }
+}
+
+// The formula card: the link field's card with one input, that asks for a formula written ${…} at
+// the caret of a text of the pane, which shows its value. Enter writes, Esc and a click outside
+// write nothing. onConfirm says whether it wrote: when it did not, the card stays open
+@Composable
+fun NoteeFormulaField(
+    onConfirm: (formula: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var formulaValue by remember { mutableStateOf(TextFieldValue("")) }
+    val formulaFocus = remember { FocusRequester() }
+    val confirm = { onConfirm(formulaValue.text) }
+    val margin = with(LocalDensity.current) { BigPadding.roundToPx() }
+
+    Popup(
+        popupPositionProvider = remember(margin) { UnderOrAboveTheLine(margin) },
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(LINK_FIELD_WIDTH)
+                .onPreviewKeyEvent { event ->
+                    when {
+                        event.key != Key.Enter && event.key != Key.NumPadEnter && event.key != Key.Escape -> false
+                        event.type != KeyEventType.KeyDown -> true
+                        event.key == Key.Escape -> { onDismiss(); true }
+                        else -> { confirm(); true }
+                    }
+                },
+            shape = MenuDefaults.shape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            tonalElevation = MenuDefaults.TonalElevation,
+            shadowElevation = MenuDefaults.ShadowElevation,
+        ) {
+            Column(modifier = Modifier.padding(MediumPadding)) {
+                LinkInput(
+                    value = formulaValue,
+                    onValueChange = { formulaValue = it },
+                    icon = ToolbarIconPack.MathFunction,
+                    hint = Res.string.formula_field_hint,
+                    focusRequester = formulaFocus,
+                    imeAction = ImeAction.Done,
+                    onImeAction = confirm,
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { formulaFocus.requestFocus() }
 }
 
 // One line of the card, as the search bar draws its field: its icon, the hint while it is empty,

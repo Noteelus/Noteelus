@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.ui.components.items.linkField.NoteeFormulaField
 import com.melanoxy.noteelus.ui.components.items.linkField.NoteeLinkField
 import com.melanoxy.noteelus.ui.components.items.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
@@ -154,9 +155,42 @@ internal fun NoteeShownTextField(
             )
         }
     }
-    DisposableEffect(paneMenus, linkEntries) {
+    // What its caret or its selection offers first in the menu of a right click while it is typed in
+    // (row R): the toolbar's marks on the selection; the link, a formula, a field's value, code and a
+    // link to a note at the caret. Read at the press, on the selection it then has. A phone keeps
+    // the system's own bar over a selection
+    val around = remember { TextMenuAround() }
+    around.blocks = LocalPaneBlocks.current
+    around.insert = LocalPaneItemInsert.current
+    val typedEntries: () -> List<NoteeMenuEntry>? = remember(editor) {
+        {
+            val blocks = around.blocks
+            val latestInsert = around.insert
+            val labels = blocks?.textLabels
+            val toolbar = editor.editing.toolbar
+            if (!isEditing || blocks == null || blocks.isTouch || labels == null || toolbar == null) null else {
+                editor.endTheBurst()
+                val selection = editor.value.selection
+                val actions = object : PaneTextActions {
+                    override fun format(function: (TextAndSelection) -> TextAndSelection) = editor.formatAt(selection, function)
+                    override fun link() = editor.openLinkField(selection)
+                    override fun formula() = editor.openFormulaField(selection)
+                    override fun value(name: String) {
+                        editor.writeAt(selection) { next -> paneValueSources(name, next) }
+                    }
+                    override val noteLink = latestInsert?.let { insert -> { insert.onInsert(PaneInsertKind.NoteLink) } }
+                }
+                paneTextMenuEntries(labels, !selection.collapsed, editor.isInAWord(selection), toolbar.takesMarks, toolbar.fieldNames(), actions)
+            }
+        }
+    }
+    DisposableEffect(paneMenus, linkEntries, typedEntries) {
         paneMenus?.addAtPoint(linkEntries)
-        onDispose { paneMenus?.removeAtPoint(linkEntries) }
+        paneMenus?.addTyped(typedEntries)
+        onDispose {
+            paneMenus?.removeAtPoint(linkEntries)
+            paneMenus?.removeTyped(typedEntries)
+        }
     }
 
     // How this text takes the caret that ↑ or ↓ sends it, told to the pane each time it is placed
@@ -188,6 +222,8 @@ internal fun NoteeShownTextField(
 
     // The colour a Text gives it, so that the field draws it the same
     val fieldStyle = style.copy(color = style.color.takeOrElse { LocalContentColor.current })
+    // The words of its menu, read once it is typed in, in the app's language
+    around.blocks?.let { PaneTextLabelsReader(it) }
     val focusRequester = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -198,11 +234,15 @@ internal fun NoteeShownTextField(
 
     // Annuler and Rétablir go to the note's history, never to the field's own. Backspace at the very
     // start and Tab follow the rules of the kind of text, when it has some
-    val keys: (KeyEvent) -> Boolean = { event ->
+    val keys: (KeyEvent) -> Boolean = keys@{ event ->
         val current = editor.editing
         val onKey = current.onKey
         val isTab = event.key == Key.Tab || event.utf16CodePoint == 9
         val format = formatOf(event.toShortcut())
+        // The menu of a right click leaves the keys here: Esc closes it, and any other key closes it
+        // before it does what it does
+        if (isMenuOpen && event.type == KeyEventType.KeyDown) latestCloseItemMenu()
+        if (isMenuOpen && event.key == Key.Escape) return@keys true
         when {
             // Cmd+B, Cmd+I and Cmd+U do what the toolbar's buttons do, and type nothing
             format != null -> {
@@ -276,21 +316,13 @@ internal fun NoteeShownTextField(
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
                     editor.onFocusLost()
                     editor.editing.onFocusChange(false, null)
-                    // The link field took the focus: the text stays as it is, and takes it back
-                    if (editor.linkField == null) isEditing = false
+                    // The link field or the formula's card took the focus: the text stays as it is,
+                    // and takes it back
+                    if (editor.linkField == null && editor.formulaField == null) isEditing = false
                 }
             }
             .onPreviewKeyEvent(keys)
             .onGloballyPositioned { linkMenu.coordinates = it; carets?.place(editor, it, takeCaret, caretKey); laysOutRows?.placed(it) }
-            // After the item's menu asked to open on this press, before anything is drawn
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) latestCloseItemMenu()
-                    }
-                }
-            }
             .drawBehind {
                 val shown = editor.value.annotatedString
                 val unknown = shown.getStringAnnotations(NOTEE_UNKNOWN_DIRECTIVE_TAG, 0, shown.length)
@@ -306,12 +338,13 @@ internal fun NoteeShownTextField(
                 if (placeholder != null && editor.value.text.isEmpty()) Text(text = placeholder, style = fieldStyle)
                 field()
                 editor.linkField?.let { linkField -> LinkFieldAtTheSelection(linkField, layout, editor, focusRequester) }
+                editor.formulaField?.let { at -> FormulaFieldAtTheCaret(at, layout, editor, focusRequester) }
             }
         },
     )
     linkMenu.text = editor.value.annotatedString
 
-    LaunchedEffect(Unit) { if (editor.linkField == null) focusRequester.requestFocus() }
+    LaunchedEffect(Unit) { if (editor.linkField == null && editor.formulaField == null) focusRequester.requestFocus() }
     // A text that goes from the screen with the focus tells no focus change: the toolbar goes back
     // to the editor
     DisposableEffect(Unit) { onDispose { editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false) } }
@@ -323,8 +356,16 @@ internal fun NoteeShownTextField(
             editor.typeHeld(holdsFor)
         }
     }
-    // A long press on a phone opens the item's menu once it has lasted: the field's selection wins
-    LaunchedEffect(isMenuOpen) { if (isMenuOpen) closeMenu() }
+    // A long press opens the item's menu once it has lasted: the field's selection wins. A right
+    // click opens it with what the text offers first
+    LaunchedEffect(isMenuOpen) { if (isMenuOpen && menuScope?.menus?.openMenu?.isRightClick != true) closeMenu() }
+}
+
+// The pane's blocks and the item's « Insérer » around a text, as last composed, for its menu to read
+// when it opens
+private class TextMenuAround {
+    var blocks: PaneBlocks? = null
+    var insert: PaneItemInsert? = null
 }
 
 // Whether the caret at offset is on the text's last line, going down, or on its first, going up
@@ -357,6 +398,27 @@ private fun LinkFieldAtTheSelection(linkField: NoteeShownLinkField, layout: Text
         }
     }
     DisposableEffect(linkField) { onDispose { runCatching { focusRequester.requestFocus() } } }
+}
+
+// The card that asks for a formula, under the caret it writes at. Once it closes, the text takes the
+// focus back, the caret after the formula it wrote or where it was
+@Composable
+private fun FormulaFieldAtTheCaret(at: TextRange, layout: TextLayoutResult?, editor: NoteeShownTextEditor, focusRequester: FocusRequester) {
+    val caret = layout?.takeIf { it.layoutInput.text.length == editor.value.text.length }
+        ?.getCursorRect(at.min.coerceIn(0, editor.value.text.length))
+    Box(
+        Modifier
+            .offset { IntOffset((caret?.left ?: 0f).roundToInt(), (caret?.top ?: 0f).roundToInt()) }
+            .size(width = 0.dp, height = with(LocalDensity.current) { (caret?.height ?: 0f).toDp() })
+    ) {
+        key(at) {
+            NoteeFormulaField(
+                onConfirm = { formula -> editor.writeFormula(formula) },
+                onDismiss = editor::closeFormulaField,
+            )
+        }
+    }
+    DisposableEffect(at) { onDispose { runCatching { focusRequester.requestFocus() } } }
 }
 
 // Where a text of the pane is and what it shows, as last laid out, for its menu to find the link
