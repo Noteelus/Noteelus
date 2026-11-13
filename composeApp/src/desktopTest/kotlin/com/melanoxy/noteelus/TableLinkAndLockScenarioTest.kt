@@ -72,9 +72,27 @@ class TableLinkAndLockScenarioTest {
         node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
     }
 
-    // Every node of every layer, the popups' too, that holds the text in any of its properties
-    private fun TestScene.nodesHolding(text: String): Int =
-        allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains(text) } }.size
+    // Every node of every layer, the popups' too, that holds the text in any of its properties. A
+    // property's value can be an object with no text of its own, printed with numbers the JVM draws
+    // at each run (« TextStringSimpleNode$$Lambda$1787/0x00000070014fd4f8@4dcfd4b6 »: 29 of them on
+    // the lock screen): « 125 » was found in one of them now and then, once in five runs after K2
+    // moved the lambdas' numbers (13 November). Those numbers are taken out before the text is looked for
+    private fun TestScene.nodesHolding(text: String): Int = holdersOf(text).size
+
+    private val identityNumbers = Regex("""\$\${'$'}Lambda\${'$'}?\d*(/0x[0-9a-f]+)?|@[0-9a-f]+""")
+
+    // What holds the text, for the message of a failure: the property and its value
+    private fun TestScene.holdersOf(text: String): List<String> {
+        val holders = mutableListOf<String>()
+        allBoundsOf { node ->
+            node.config.forEach { (key, value) ->
+                val shown = value.toString().replace(identityNumbers, "")
+                if (shown.contains(text)) holders += "${key.name}=$shown"
+            }
+            false
+        }
+        return holders
+    }
 
     // The menu fades out with the scene's clock, which only moves when a check moves it
     private suspend fun TestScene.waitForTheMenuToGo() {
@@ -151,13 +169,14 @@ class TableLinkAndLockScenarioTest {
 
             // The padlock, once a password is set: the window is the lock screen alone, and the note
             // is saved as it is
+            assertTrue(screen.nodesHolding("125") > 0, "the check below sees the note's text while it is on screen")
             assertTrue(lock.setPassword(password, lockNow = false))
             app.ui { lock.onPadlock() }
             val title = getString(Res.string.lock_title)
             app.waitUntil("the lock screen", WAIT) { screen.texts.any { it.first == title } }
             app.settle()
             for (part in listOf("voir le", "example.com", "Musée", "125", "Café", "Quoi", "Courses", "Projets")) {
-                assertEquals(0, screen.nodesHolding(part), "« $part » is still composed under the lock")
+                assertEquals(0, screen.nodesHolding(part), "« $part » is still composed under the lock: ${screen.holdersOf(part)}")
             }
             assertEquals(1, screen.textFields.size, "only the password field")
             app.waitForDatabaseText(noteId, linked)
