@@ -1,6 +1,8 @@
 package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.withTimeoutOrNull
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeNoteLink.NoteeNoteLink
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeAttachmentKind
 import androidx.compose.animation.core.Animatable
@@ -47,6 +49,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -261,6 +265,15 @@ fun CompositionScreen(
         val topPadding = with(LocalDensity.current) { BigPadding.toPx() }
         // Read by the tap above the first block, whose gesture keeps running across builds
         val firstItemKey by rememberUpdatedState(shownItems.firstOrNull()?.key)
+        // The last block of the note's own list, which the menu under it writes after: null when the
+        // note has none, and that menu writes the note's first
+        val lastBlockKey = compositionItems.lastOrNull { !it.isAnEmptyLine }?.key
+        paneBlocks.lastBlockKey = lastBlockKey
+        val canInsert by rememberUpdatedState(canMoveBlocks)
+        // A click below the last block, or Texte from the menu there: an empty paragraph to type in
+        val openTheEndParagraph = {
+            if (endParagraph == null) endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null }
+        }
 
         val carets = remember { PaneCarets() }
         // A click or a tap in a gap between two blocks: where empty lines of the note are there, the
@@ -284,6 +297,8 @@ fun CompositionScreen(
             LocalPaneFieldDialogs provides fieldDialogs,
         ) {
 
+            // The list, and the menu of its gaps in its coordinates
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = scrollState,
                 modifier = Modifier.fillMaxSize().paneBlocksList(paneBlocks)
@@ -301,19 +316,38 @@ fun CompositionScreen(
                             else compositionUiState.onDropFiles(files, landing?.beforeKey, landing?.afterKey)
                         },
                     )
+                    // A right click below the last block, or on a note with no block, opens the list
+                    // of « Insérer », written after the last block
                     .pointerInput(Unit) {
-                    // A tap below the last block, that no item took
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val down = event.changes.firstOrNull() ?: continue
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed && canInsert && isBelowTheLastBlock(scrollState, down.position.y, topPadding)) {
+                                    itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
+                                }
+                            }
+                        }
+                    }
+                    .pointerInput(Unit) {
+                    // A tap below the last block, that no item took. A long press of a finger there
+                    // opens the list of « Insérer »
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        fun isBelowTheLastBlock() = isBelowTheLastBlock(scrollState, down.position.y, topPadding)
                         if (currentEvent.buttons.isSecondaryPressed || currentEvent.buttons.isTertiaryPressed) return@awaitEachGesture
-                        val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                        val up = if (!(paneBlocks.isTouch && canInsert && isBelowTheLastBlock())) waitForUpOrCancellation() else {
+                            val lifted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { PaneLift(waitForUpOrCancellation()) }
+                            if (lifted == null) {
+                                itemMenuState.requestOpen(PANE_END_MENU_KEY, depth = -1, down.uptimeMillis, down.position)
+                                takeTheLift(down)
+                                return@awaitEachGesture
+                            }
+                            lifted.up
+                        } ?: return@awaitEachGesture
                         val layout = scrollState.layoutInfo
-                        val last = layout.visibleItemsInfo.lastOrNull()
-                        val isBelow = last == null || last.index == layout.totalItemsCount - 1 &&
-                            down.position.y > topPadding + last.offset + last.size
-                        if (isBelow && endParagraph == null) {
-                            endParagraph = compositionUiState.newParagraphAtTheEnd { endParagraph = null }
-                        }
+                        val isBelow = isBelowTheLastBlock()
+                        if (isBelow) openTheEndParagraph()
                         if (isBelow) up.consume()
                         // A tap above the first block: over a picture, a line before it
                         val first = layout.visibleItemsInfo.firstOrNull()
@@ -339,6 +373,9 @@ fun CompositionScreen(
                     }
                 }
             }
+            // Nothing is written into a note of a newer Notee
+            if (canMoveBlocks) PaneGapMenu(paneBlocks, itemMenuState, lastKey = lastBlockKey, onText = openTheEndParagraph)
+            }
 
         }
 
@@ -348,6 +385,13 @@ fun CompositionScreen(
 
 }
 
+
+// Whether a point of the pane's list, at y, is under its last block, or the list is empty
+private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Float): Boolean {
+    val layout = state.layoutInfo
+    val last = layout.visibleItemsInfo.lastOrNull()
+    return last == null || last.index == layout.totalItemsCount - 1 && y > topPadding + last.offset + last.size
+}
 
 // One item of the rendered pane, as the note shows it
 @Composable

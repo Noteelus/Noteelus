@@ -81,6 +81,10 @@ data class NoteeShownToolbar(
     val insertAfterLine: ((expected: NoteePaneBlock, line: Int, asBlock: (TextAndSelection, Int) -> TextAndSelection) -> Boolean)? = null,
     // The text has taken the focus, or lost it: the toolbar acts on it meanwhile
     val onFocus: (focus: NoteePaneFocus, hasFocus: Boolean) -> Unit,
+    // Whether the toolbar's marks can be written in it: not in code, where they would be text
+    val takesMarks: Boolean = true,
+    // The names of the note's fields, whose values its menu writes at the caret
+    val fieldNames: () -> List<String> = { emptyList() },
 )
 
 // The link field open on a text of the pane: what it edits, and the selection of the shown text it
@@ -313,6 +317,60 @@ internal class NoteeShownTextEditor(
             NoteeShownWritten.Refused -> false
             NoteeShownWritten.Stale -> { takeTheNote(); false }
         }
+    }
+
+    // ---- THE MENU OF THE TEXT (row R) ----
+
+    // The selection a right click opened the menu on: its entries act on it, whatever the press did
+    fun formatAt(selection: TextRange, function: (TextAndSelection) -> TextAndSelection) {
+        catchUp()
+        if (selection.max <= committed.text.length && committed.selection != selection) {
+            committed = committed.copy(selection = selection)
+            value = committed
+        }
+        formatSelection(function)
+    }
+
+    // Writes a value or a formula at the caret, as one step of Annuler, the caret after it: the
+    // first of sources, given the character after the caret, that reads as one value there with the
+    // text around it read as before. False when none does, and nothing is written
+    fun writeAt(selection: TextRange, sources: (next: Char?) -> List<String>): Boolean =
+        writeWithFunction(selection, writesText = true) { text ->
+            noteeValueWrittenAt(text, sources(text.text.getOrNull(text.selection.max))) ?: text
+        }
+
+    // Whether the caret is in a word, or just after one, where the toolbar's Code wraps it. A value
+    // shown is no word: its source would show in the code
+    fun isInAWord(selection: TextRange): Boolean {
+        val shown = committed.text
+        val at = selection.min.coerceIn(0, shown.length)
+        val values = atomics()
+        fun isLetter(index: Int) = shown.getOrNull(index)?.isLetterOrDigit() == true && values.none { index in it }
+        return isLetter(at) || isLetter(at - 1)
+    }
+
+    // The card that asks for a formula, open on the selection it writes at, or null
+    var formulaField by mutableStateOf<TextRange?>(null)
+        private set
+
+    fun openFormulaField(selection: TextRange) {
+        if (isComposing) onValueChange(value.copy(composition = null))
+        formulaField = selection
+        burst = null
+    }
+
+    fun closeFormulaField() {
+        formulaField = null
+    }
+
+    // Enter in the card: ${formula} at its selection, one step of Annuler. A formula that would not
+    // read as one, empty or with a } or a line end, writes nothing and the card stays open
+    fun writeFormula(formula: String): Boolean {
+        val at = formulaField ?: return false
+        val trimmed = formula.trim()
+        if (trimmed.isEmpty() || trimmed.any { it == '}' || it == '\n' || it == '\r' }) return false
+        if (writeAt(at) { listOf("\${$trimmed}") }) formulaField = null
+        return formulaField == null
     }
 
     // A toolbar function on the selection, or on the word at the caret. The text shows the same once

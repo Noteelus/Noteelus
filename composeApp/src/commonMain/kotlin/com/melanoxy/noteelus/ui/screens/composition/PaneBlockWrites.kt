@@ -2,11 +2,15 @@ package com.melanoxy.noteelus.ui.screens.composition
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.melanoxy.noteelus.data.repository.noteRepository.NoteEditorSession
+import com.melanoxy.noteelus.notee.NoteeBlock
 import com.melanoxy.noteelus.notee.NoteeEdit
+import com.melanoxy.noteelus.notee.parseNoteeBlocks
 import com.melanoxy.noteelus.notee.NoteePiece
 import com.melanoxy.noteelus.notee.NoteePieceLanding
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
+import com.melanoxy.noteelus.notee.isNoteeLineStart
 import com.melanoxy.noteelus.notee.noteeBlockInsertEdit
 import com.melanoxy.noteelus.notee.noteeBlockMoveEdits
 import com.melanoxy.noteelus.notee.noteeFirstLineStart
@@ -59,6 +63,13 @@ import noteelus.composeapp.generated.resources.toolbar_heading_2
 import noteelus.composeapp.generated.resources.toolbar_heading_3
 import noteelus.composeapp.generated.resources.toolbar_join_file
 import noteelus.composeapp.generated.resources.toolbar_note_link
+import noteelus.composeapp.generated.resources.toolbar_link
+import noteelus.composeapp.generated.resources.toolbar_text_color
+import noteelus.composeapp.generated.resources.toolbar_color_red
+import noteelus.composeapp.generated.resources.toolbar_color_green
+import noteelus.composeapp.generated.resources.toolbar_color_blue
+import noteelus.composeapp.generated.resources.composition_text_formula
+import noteelus.composeapp.generated.resources.composition_text_value
 import noteelus.composeapp.generated.resources.toolbar_table
 import noteelus.composeapp.generated.resources.toolbar_word_column_1
 import noteelus.composeapp.generated.resources.toolbar_word_column_2
@@ -87,7 +98,8 @@ internal data class PaneItemSource(val start: Int, val end: Int, val group: Stri
     val range get() = start until end
 }
 
-// A place the pane's + chose: after the part at after, in this text of this note
+// A place the pane's + chose: after the part at after, in this text of this note. An empty after is
+// a note with no block yet, which the block is written into as its first
 data class PanePlace(val bufferId: Long, val text: String, val after: IntRange)
 
 // What « Insérer » writes after a block of the pane, from the + under it or from its menu: every
@@ -175,6 +187,16 @@ internal fun PaneInsertLabelsReader(blocks: PaneBlocks) {
         kinds = PaneInsertKind.entries.map { stringResource(it.label) },
         families = PaneInsertFamily.entries.map { stringResource(it.label) },
     )
+    // And those of the menu of a text being typed in
+    blocks.textLabels = PaneTextLabels(
+        marks = PaneMark.entries.map { stringResource(it.label) },
+        link = stringResource(Res.string.toolbar_link),
+        colour = stringResource(Res.string.toolbar_text_color),
+        colours = listOf(Res.string.toolbar_color_red, Res.string.toolbar_color_green, Res.string.toolbar_color_blue).map { stringResource(it) },
+        formula = stringResource(Res.string.composition_text_formula),
+        value = stringResource(Res.string.composition_text_value),
+        noteLink = stringResource(Res.string.toolbar_note_link),
+    )
 }
 
 // The list of « Insérer », in groups with a divider between two, a family under its one entry
@@ -242,6 +264,7 @@ internal fun paneBlockOf(text: String, after: IntRange, write: (TextAndSelection
 // unless the note is still the text the place was chosen in. False when nothing was
 internal fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAndSelection) -> TextAndSelection): Boolean {
     if (editorStateFlow.value.bufferId != place.bufferId || editorStateFlow.value.textFieldValue.text != place.text) return false
+    if (place.after.isEmpty()) return writeIntoANoteWithNoBlock(place, write)
     val (block, selection) = paneBlockOf(place.text, place.after, write) ?: return false
     val (edit, start) = noteeBlockInsertEdit(place.text, place.after, block) ?: return false
     if (!writeNoteEdits(place.bufferId, place.text, listOf(edit))) return false
@@ -252,6 +275,23 @@ internal fun NoteEditorSession.writePaneInsert(place: PanePlace, write: (TextAnd
     }
     return true
 }
+
+// A note with no block yet, empty or blank lines only: what the toolbar writes with the cursor on its
+// first empty line, after the BOM some editors save, or on a new one after a line of spaces, as one
+// step of Annuler. False when the note has a block, or when the function writes nothing
+private fun NoteEditorSession.writeIntoANoteWithNoBlock(place: PanePlace, write: (TextAndSelection) -> TextAndSelection): Boolean {
+    val text = place.text
+    if (!isANoteWithNoBlock(text)) return false
+    val emptyLine = (noteeFirstLineStart(text)..text.length).firstOrNull { isNoteeLineStart(text, it) && isNoteeLineEnd(text, it) }
+    val nl = if ("\r\n" in text) "\r\n" else "\n"
+    val written = write(if (emptyLine != null) TextAndSelection(text, TextRange(emptyLine)) else TextAndSelection(text + nl, TextRange(text.length + nl.length)))
+    if (written.text == place.text) return false
+    edit(place.bufferId) { current -> if (current.text == place.text) TextFieldValue(written.text, written.selection) else current }
+    return editorStateFlow.value.textFieldValue.text == written.text
+}
+
+// Whether the note has no block: nothing, or blank lines
+internal fun isANoteWithNoBlock(text: String): Boolean = parseNoteeBlocks(text).all { it is NoteeBlock.Blank }
 
 // Moves the part at moved next to the part at target, after or before it, in one step of Annuler.
 // Nothing is written unless the note is still this text and both are parts of one list in it

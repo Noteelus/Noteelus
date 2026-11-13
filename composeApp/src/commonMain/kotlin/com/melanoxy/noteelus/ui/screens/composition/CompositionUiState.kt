@@ -37,8 +37,9 @@ data class CompositionUiState(
     val onMovePiece: (itemKey: String, piece: PanePiece, target: PanePieceTarget, seen: String?) -> Unit = { _, _, _, _ -> },
     // The text the pane was built from last, which a drag keeps from its start
     val paneBuiltText: () -> String? = { null },
-    // The + under an item: a new part of this kind after the item's part
-    val onInsertBlock: (itemKey: String, kind: PaneInsertKind) -> Unit = { _, _ -> },
+    // The + under an item: a new part of this kind after the item's part. No item is a note with no
+    // block yet, where it is the first
+    val onInsertBlock: (itemKey: String?, kind: PaneInsertKind) -> Unit = { _, _ -> },
     // « Ajouter une image à côté »: the files chosen in the app's file dialog, written as picture
     // embeds by write, which puts them beside the picture its menu was opened on
     val onAddPicturesBeside: (write: (embeds: List<String>) -> Boolean) -> Unit = {},

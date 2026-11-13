@@ -70,6 +70,7 @@ import com.melanoxy.noteelus.notee.readNoteeJson
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiStatus
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeApi.NoteeApiUiState
 import com.melanoxy.noteelus.notee.NoteeData
+import com.melanoxy.noteelus.notee.NoteeDefinedKind
 import com.melanoxy.noteelus.notee.NoteeDirectiveProblem
 import com.melanoxy.noteelus.notee.NoteeEdit
 import com.melanoxy.noteelus.notee.NoteePiece
@@ -702,9 +703,14 @@ class CompositionViewModel(
         return starts[itemKey] != null && starts[itemKey] == starts[otherKey]
     }
 
-    // Where the + under this item writes, in the text the pane was built from
-    fun placeAfter(itemKey: String): PanePlace? {
+    // Where the + under this item writes, in the text the pane was built from. No item is a note with
+    // no block yet, where the block is its first
+    fun placeAfter(itemKey: String?): PanePlace? {
         val built = sourceStarts
+        if (itemKey == null) {
+            val open = noteEditorSession.editorStateFlow.value
+            return if (built.bufferId == open.bufferId && isANoteWithNoBlock(built.text)) PanePlace(built.bufferId, built.text, IntRange.EMPTY) else null
+        }
         return built.starts[itemKey]?.let { PanePlace(built.bufferId, built.text, it.range) }
     }
 
@@ -737,7 +743,7 @@ class CompositionViewModel(
     // The + under an item: what the toolbar writes for this kind, after the item's part. The words
     // to type over are read first, in the app's language. With focusInPane, the new block's text
     // takes the caret in the pane once it is built there, where the editor would select it
-    private fun insertAfterItem(itemKey: String, kind: PaneInsertKind, focusInPane: Boolean = false) {
+    private fun insertAfterItem(itemKey: String?, kind: PaneInsertKind, focusInPane: Boolean = false) {
         val place = placeAfter(itemKey) ?: return
         viewModelScope.launch {
             val words = kind.words.map { getString(it) }
@@ -755,8 +761,8 @@ class CompositionViewModel(
     // keyboard comes up; the editor, out of sight, is left alone. Texte opens a line of its own
     // there, written by its first key, where it can: a line next to a block of a section is written
     // at once, empty
-    fun insertInPane(itemKey: String, kind: PaneInsertKind) {
-        if (kind == PaneInsertKind.Text && openParagraphAt(itemKey, after = true)) return
+    fun insertInPane(itemKey: String?, kind: PaneInsertKind) {
+        if (kind == PaneInsertKind.Text && itemKey != null && openParagraphAt(itemKey, after = true)) return
         insertAfterItem(itemKey, kind, focusInPane = true)
     }
 
@@ -1779,6 +1785,7 @@ class CompositionViewModel(
                 insertAfter = calls.of2(key, "insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
                 insertAfterLine = calls.of3(key, "insert after line") { expected, line, asBlock -> insertAfterLine(bufferId, expected, line, asBlock) },
                 onFocus = ::onToolbarFocus,
+                fieldNames = calls.of0(key, "field names") { shown.fieldNames() },
             ),
             onFocusChange = calls.of2(key, "focus change") { hasFocus, lines ->
                 if (hasFocus) {
@@ -1876,6 +1883,7 @@ class CompositionViewModel(
                     else insertNextToPicture(end.bufferId, range, anchor, after, function)
                 },
                 onFocus = toolbar.onFocus,
+                fieldNames = toolbar.fieldNames,
             )
         }
         val editing = opened.copy(toolbar = toolbar)
@@ -1955,6 +1963,9 @@ class CompositionViewModel(
             },
             insertAfter = calls.of2(owner, "$key/insert after") { expected, function -> insertAfterBlock(bufferId, expected, function) },
             onFocus = ::onToolbarFocus,
+            // Code is typed as it is: a mark there would be text
+            takesMarks = !kind.isPlain,
+            fieldNames = calls.of0(owner, "$key/field names") { shown.fieldNames() },
         ),
         blockNow = calls.of0(owner, "$key/block") { block },
     )
@@ -2409,6 +2420,9 @@ internal class NoteeShownValues(val values: NoteeNoteValues, private val words: 
 
     // A $name or a ${formula} of the text, from its source
     fun of(source: String): NoteeShownValue = shownOf(values.valueOfFormula(source))
+
+    // The names of the note's fields, in its order, whose values a text's menu writes at its caret
+    fun fieldNames(): List<String> = values.definedNames().filter { it.kind == NoteeDefinedKind.Field }.map { it.name }
 
     fun shownOf(value: NoteeData): NoteeShownValue =
         if (value is NoteeData.Error) NoteeShownValue(chipOf(value), isChip = true) else NoteeShownValue(textOf(value), isChip = false)
