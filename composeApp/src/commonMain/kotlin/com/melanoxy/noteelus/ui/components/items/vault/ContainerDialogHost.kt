@@ -244,14 +244,17 @@ private fun ProgressLines(line: String?, done: Int?, total: Int?) {
         // The accent's own track, faint: the inset grey does not show on a white dialog
         val track = Notee.colors.accent.copy(alpha = 0.2f)
         if (done != null && total != null && total > 0) {
+            // One line: Material's gap between the two colours and its dot at the end are not the app's
             LinearProgressIndicator(
                 progress = { done.toFloat() / total },
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 color = Notee.colors.accent,
                 trackColor = track,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
             )
         } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = Notee.colors.accent, trackColor = track)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), color = Notee.colors.accent, trackColor = track, gapSize = 0.dp)
         }
         if (line != null) NoteLine(line)
     }
@@ -825,9 +828,10 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
     blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.LockOff, Res.string.remove_encryption_title, dialog.container, it) }
 
     if (dialog.isRemoving) {
+        // Its own title, as the encryption's progress: the question is answered
         return NoteeDialogBox(
             topCenterImageVector = ActionbarIconPack.LockOff,
-            dialogTitleResourceId = Res.string.remove_encryption_title,
+            dialogTitleResourceId = Res.string.decrypting,
             dialogTitleArgument = dialog.container.name,
             dialogTextResourceId = null,
             dialogTextArgument = null,
@@ -837,7 +841,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
             onConfirmation = {},
             additionalButtonTextResourceId = null,
             onAdditionalButtonClicked = {},
-            additionalContent = { ProgressLines(stringResource(Res.string.decrypting, dialog.container.name), null, null) },
+            additionalContent = { ProgressLines(null, null, null) },
         )
     }
     val messages = mapOf(
