@@ -86,28 +86,50 @@ private class AnimatedGifPlayer(private val drawable: AnimatedImageDrawable) : N
         return true
     }
 
-    override suspend fun play() {
-        val ended = CompletableDeferred<Unit>()
-        val callback = object : Animatable2.AnimationCallback() {
+    // Told by the drawable each time it ends: by itself once it has played as many times as its file
+    // says, and after each stop() too. Registered once and never taken away: the drawable posts
+    // its end to its listeners later, and one taken away meanwhile leaves it a list that is null,
+    // which stops the app (seen on Android 15). Registered at the first play, on the main thread:
+    // the thread that opens the file has no looper, and the drawable refuses a listener from it
+    private var ended: CompletableDeferred<Unit>? = null
+    private var endsOfAStop = 0
+    private var isListening = false
+
+    private fun listen() {
+        if (isListening) return
+        isListening = true
+        drawable.registerAnimationCallback(object : Animatable2.AnimationCallback() {
             override fun onAnimationEnd(drawable: Drawable) {
-                ended.complete(Unit)
+                if (endsOfAStop > 0) endsOfAStop-- else ended?.complete(Unit)
             }
-        }
-        drawable.registerAnimationCallback(callback)
+        })
+    }
+
+    override suspend fun play() {
+        listen()
+        val end = CompletableDeferred<Unit>()
+        ended = end
         try {
             drawable.start()
-            ended.await()
+            end.await()
         } finally {
-            drawable.stop()
-            drawable.unregisterAnimationCallback(callback)
+            ended = null
+            stop()
         }
+    }
+
+    // A drawable stopped while it runs tells its end, which is not the end of its file
+    private fun stop() {
+        if (!drawable.isRunning) return
+        endsOfAStop++
+        drawable.stop()
     }
 
     // start() begins at the first frame
     override fun rewind() {}
 
     override fun close() {
-        drawable.stop()
+        stop()
         drawable.callback = null
         handler.removeCallbacksAndMessages(null)
     }
