@@ -203,8 +203,15 @@ class ContainerBorder(private val vault: ContainerVault) {
             throw e
         }
         step("committed")
-        // 5. The old copies, once the rows are where they go
-        afterTheCommit(crossing.values, carried, keys)
+        // 5. The old copies, once the rows are where they go. The rows have moved: nothing that fails
+        // from here may say they did not (what it leaves is the next launch's, as after a kill)
+        try {
+            afterTheCommit(crossing.values, carried, keys)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Left for the launch's clean-up
+        }
         // 6. The open note moved stays open there
         val session = vault.session
         if (session != null && paste.isCut) {

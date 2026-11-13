@@ -497,6 +497,38 @@ class BorderHostileTest {
         }
     }
 
+    // The launch's clean-up deletes a plain file whose sealed twin is whole and that no plain note
+    // names: exactly what a move out has made, between its file opened and its rows written. It
+    // waits for the crossing (the vault's turn), or the note would come out without its file
+    @Test
+    fun theLaunchsCleanUpWaitsForACrossingThatHasOpenedItsFile() = runBlocking<Unit> {
+        VaultFixture().use { app ->
+            val plain = app.container("Travail")
+            val coffre = app.container("Coffre")
+            app.encrypt(coffre)
+            app.vault.filesDone(uuidOfContainer(app, coffre))
+            val stored = plainFile(app, photo)
+            val noteId = app.note(NotePlace.Container(plain), "Photo", "![p]($stored)\n")
+            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(coffre), isCut = true, copySuffix = "(copie)"))
+            assertFalse(File(app.folder, stored).exists())
+
+            var cleanUp: kotlinx.coroutines.Job? = null
+            checkNotNull(app.repository.border).step = { step ->
+                if (step == "file" && cleanUp == null) {
+                    assertTrue(File(app.folder, stored).exists(), "the move out has opened its file")
+                    cleanUp = app.scope.launch { app.vault.cleanUpFiles() }
+                    // Time enough for it to delete the file, were nothing holding it back
+                    kotlinx.coroutines.delay(1_500)
+                }
+            }
+            assertEquals(PasteOutcome.Pasted, app.repository.pasteNote(noteId, NotePlace.Container(plain), isCut = true, copySuffix = "(copie)"))
+            checkNotNull(app.repository.border).step = {}
+            checkNotNull(cleanUp).join()
+            assertContentEquals(photo, File(app.folder, stored).takeIf { it.exists() }?.readBytes(), "the note came out with its file")
+            assertEquals("![p]($stored)\n", checkNotNull(app.row(noteId)).content)
+        }
+    }
+
     // ---- BETWEEN THE QUESTION AND ITS ANSWER ----
 
     // The explorer asks, the owner answers later: what the note became meanwhile is what moves, or
