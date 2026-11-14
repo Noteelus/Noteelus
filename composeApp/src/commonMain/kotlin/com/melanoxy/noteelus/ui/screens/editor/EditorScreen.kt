@@ -163,6 +163,7 @@ fun EditorScreen(
             resultsWay = resultsWay,
             fileNames = names,
             namesOf = editorUiState.suggestionNamesOf,
+            onStep = { change -> editorUiState.onSuggestionTaken(editorState.bufferId, change) },
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----

@@ -458,10 +458,12 @@ class EditorTablesKeysTest {
             app.waitForEditorText(note)
         }
 
-        // Tab in a cell: the row cannot be lined up and shows as it is, the caret after the tab
+        // A tab in a cell (the Tab key itself goes to the next cell now, row E, so the text comes as a
+        // paste or a keyboard's would): the row cannot be lined up and shows as it is, the caret after the tab
         screen.valueIs(note, TextRange(inCell))
-        screen.pressKey(Key.Tab)
         val tabbed = note.substring(0, inCell) + "\t" + note.substring(inCell)
+        app.type(tabbed)
+        app.select(TextRange(inCell + 1))
         app.waitForEditorText(tabbed)
         assertEquals(inCell + 1, app.cursor)
         screen.waitForShown(shownOf(tabbed).text)

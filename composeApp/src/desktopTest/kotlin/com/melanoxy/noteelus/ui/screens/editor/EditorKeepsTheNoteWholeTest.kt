@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.LocalAppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
 import com.melanoxy.noteelus.data.local.domain.model.KeyShortcut
+import com.melanoxy.noteelus.notee.noteeEditorTablesOf
 import com.melanoxy.noteelus.notee.NoteeFold
 import com.melanoxy.noteelus.notee.NoteeFoldWords
 import com.melanoxy.noteelus.notee.noteeFoldsOf
@@ -253,7 +254,9 @@ class EditorKeepsTheNoteWholeTest {
             scene.attempt("⌫", TextRange(place), backspace) { pressKey(Key.Backspace) }
             val delete = if (inside == null) afterTaking(place) else afterTaking(inside.start) + afterTaking(inside.end) + setOf(note.without(inside))
             scene.attempt("⌦", TextRange(place), delete) { pressKey(Key.Delete) }
-            scene.attempt("Tab", TextRange(place), setOf(if (inside == null) note.replaceRange(place, place, "\t") else note.replaceRange(inside.end, inside.end, "\t"))) { pressKey(Key.Tab) }
+            // In a table Tab goes to the next cell (row E): only the invariants are checked there
+            val inATable = noteeEditorTablesOf(note).any { place >= it.start && place <= it.end }
+            scene.attempt("Tab", TextRange(place), if (inATable) null else setOf(if (inside == null) note.replaceRange(place, place, "\t") else note.replaceRange(inside.end, inside.end, "\t"))) { pressKey(Key.Tab) }
             scene.attempt("Entrée", TextRange(place), null) { pressKey(Key.Enter) }
             // The word taken out by the editor's own keys: just after an identifier or just before
             // it, the identifier whole
