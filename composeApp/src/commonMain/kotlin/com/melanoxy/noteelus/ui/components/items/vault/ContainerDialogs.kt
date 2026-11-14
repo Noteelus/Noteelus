@@ -71,6 +71,8 @@ sealed interface ContainerDialog {
         val then: (suspend () -> Unit)? = null,
         // From the exit's question: the pass, once the key opened and the new password is set
         val atTheExit: (suspend (ExitPass) -> Unit)? = null,
+        // What the exit's pass is bound to, as the question that led here asked
+        val exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
     ) : ContainerDialog
 
     // « Sortir de « Coffre » ? » with the password of the container left, open or not (the owner's
@@ -92,7 +94,8 @@ sealed interface ContainerDialog {
 sealed interface ExitQuestion {
     // By hand: moved (isCut) or copied, to a plain place (into null) or into another encrypted
     // container. notes: those that leave this container, outOf: those the action carries in all
-    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?) : ExitQuestion
+    // rows: the rows of the paste it is asked for, which the pass is bound to (ExitScope)
+    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?, val rows: Set<com.melanoxy.noteelus.data.local.domain.model.PastedRow>? = null) : ExitQuestion
 
     // Taken out on another device, followed here too once the password is typed here. isWhole: the
     // encryption of the whole container was removed there
@@ -169,8 +172,10 @@ class ContainerDialogs(
 
     fun removeEncryption(container: ContainerEntity) = show(ContainerDialog.RemoveEncryption(container))
 
-    fun useRecoveryKey(container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null, atTheExit: (suspend (ExitPass) -> Unit)? = null) =
-        show(ContainerDialog.Recovery(container, toChange, then, atTheExit))
+    fun useRecoveryKey(
+        container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null, atTheExit: (suspend (ExitPass) -> Unit)? = null,
+        exitScope: com.melanoxy.noteelus.data.vault.ExitScope? = null,
+    ) = show(ContainerDialog.Recovery(container, toChange, then, atTheExit, exitScope))
 
     // The exit's question: asked whether the container is open or not, as the owner decided
     fun askToLeave(container: ContainerEntity, question: ExitQuestion, then: suspend (ExitPass) -> Unit) =
@@ -179,7 +184,7 @@ class ContainerDialogs(
     // « Sortir aussi ici… » of Réglages: the same question, for what another device took out of the
     // container; its pass is spent by Drive, which follows the move out at the sync it starts
     fun followOutHere(taken: TakenOutElsewhere) =
-        askToLeave(taken.container, ExitQuestion.Elsewhere(taken.notes, taken.isWhole)) { pass -> driveSync()?.followOut(taken.container.uuid, pass) }
+        askToLeave(taken.container, ExitQuestion.Elsewhere(taken.notes, taken.isWhole)) { pass -> driveSync()?.followOut(taken, pass) }
 
     // « Fusionner… » of Réglages, by the container's name as its line says it
     fun mergeByName(name: String) {

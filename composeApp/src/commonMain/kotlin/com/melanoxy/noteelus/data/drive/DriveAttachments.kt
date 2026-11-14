@@ -100,6 +100,8 @@ internal class DriveAttachments(
         val files = vault?.sealedFiles ?: return
         val sealedDao = sealedDao ?: return
         val encrypted = sealedDao.encryptedContainers().map { it.uuid }.toSet()
+        // A merge whose files the disk refused after its commit ends here if the disk now takes them
+        vault?.finishMergesLeft()
         // Only where this device's key file is the one on Drive (sent or taken, its row says so). A
         // container another device encrypted first is kept out of Drive here (two encryptions of
         // one container): its sealed files would go into the other's folder, and the other's come

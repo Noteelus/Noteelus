@@ -21,6 +21,9 @@ import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.vault.ExitPass
+import com.melanoxy.noteelus.data.vault.ExitScope
+import com.melanoxy.noteelus.data.local.domain.model.PastedRow
+import com.melanoxy.noteelus.data.local.domain.model.RowsPaste
 import com.melanoxy.noteelus.data.vault.VaultAnswer
 import com.melanoxy.noteelus.ui.components.fileTree.ContainerElement
 import com.melanoxy.noteelus.ui.components.fileTree.ExplorerDrop
@@ -229,6 +232,29 @@ class ExitPasswordFlowTest {
         assertEquals(PasteOutcome.Pasted, repository.pasteNote(claire.id, NotePlace.Container(coffre.id), isCut = true, copySuffix = "(copie)"))
     }
 
+    // A pass is for the rows its question was asked for (the review of the password at the exit): a
+    // wider paste, or a folder that gained a note since its question, moves nothing with it
+    @Test
+    fun aPassMovesOnlyTheRowsItWasAskedForAndNoMoreNotes() = runBlocking<Unit> {
+        val travail = container("Travail", ContainerColor.Blue)
+        val coffre = container("Coffre", ContainerColor.Violet, encrypted = true)
+        val codes = note(NotePlace.Container(coffre.id), "Codes")
+        val autre = note(NotePlace.Container(coffre.id), "Autre")
+        val to = NotePlace.Container(travail.id)
+        suspend fun passFor(row: PastedRow, notes: Int) = checkNotNull(vault.passToLeave(coffre.id, password.toCharArray(), ExitScope(setOf(row), notes)).pass)
+        val wider = RowsPaste(listOf(PastedRow.Note(codes.id), PastedRow.Note(autre.id)), true, to, null, null)
+        assertEquals(PasteOutcome.PasswordFirst, repository.pasteAcross(wider, "(copie)", listOf(passFor(PastedRow.Note(codes.id), 1))), "a wider paste")
+        for (kept in listOf(codes, autre)) assertNotNull(checkNotNull(app.database.sealedDao().note(kept.id)).sealedHead, "${kept.title} left")
+        val dossier = repository.createFolder(FolderEntity(name = "Dossier", containerId = coffre.id))
+        note(NotePlace.Folder(dossier), "Dedans")
+        val asked = passFor(PastedRow.Folder(dossier), 1)
+        val since = note(NotePlace.Folder(dossier), "Arrivée depuis")
+        val folderOut = RowsPaste(listOf(PastedRow.Folder(dossier)), true, null, travail.id, null)
+        assertEquals(PasteOutcome.PasswordFirst, repository.pasteAcross(folderOut, "(copie)", listOf(asked)), "a folder that gained a note")
+        assertNotNull(checkNotNull(app.database.sealedDao().note(since.id)).sealedHead)
+        assertEquals(PasteOutcome.Pasted, repository.pasteNote(codes.id, to, isCut = true, copySuffix = "(copie)", exits = listOf(passFor(PastedRow.Note(codes.id), 1))), "the rows it was asked for")
+    }
+
     // The dialog itself: the first field focused, Enter confirms, a wrong password says so in the
     // line that keeps its room and waits, the unlock then waits as long (one count), Esc cancels
     @Test
@@ -378,7 +404,16 @@ class ExitPasswordFlowTest {
                 screen.renderFrame()
                 write(screen, "5-exit-wrong-wait$suffix-$theme")
                 dialogs.close()
+                // The count of wrong tries starts again for the next pictures: once its wait is over,
+                // the right password (else the next questions drew « Réessayez dans 2 s. », 4 s…)
                 Thread.sleep(1_100)
+                var reset = false
+                var tries = 0
+                while (!reset && tries++ < 80) {
+                    reset = vault.passToLeave(coffre.id, password.toCharArray()).pass != null
+                    if (!reset) Thread.sleep(250)
+                }
+                assertTrue(reset, "the wait never ended")
                 app.settle()
             }
         }
