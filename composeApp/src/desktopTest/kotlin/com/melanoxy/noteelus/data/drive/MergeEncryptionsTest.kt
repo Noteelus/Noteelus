@@ -25,7 +25,8 @@ class MergeEncryptionsTest {
     private var shared = ""
     private var onlyOnB = ""
     private var onlyOnA = ""
-    private val sound = ByteArray(30_000) { (it * 7 % 251).toByte() }
+    // Four chunks of the stream (64 KiB each, the last short): the merge seals it again as it is read
+    private val sound = ByteArray(200_000) { (it * 7 % 251).toByte() }
     private var fileOfB = ""
     private var recoveryOfB: com.melanoxy.noteelus.data.cipher.RecoveryKey? = null
 
@@ -236,6 +237,28 @@ class MergeEncryptionsTest {
         assertEquals("écrite sur B après la fusion $marker\n![son]($fileOfB)\n", b.texts(box.id).getValue(onlyOnB).second)
         assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens under the first's key")
         assertEquals(null, b.sealedFiles!!.mergeMarkOf(box.uuid))
+    }
+
+    // The same refusal, then the password changed here before any launch (the key file rewrapped in
+    // another text): the files sealed again are the only ones that open, never thrown away; the next
+    // sync of the files ends the merge with no launch, and Drive gets the files
+    @Test
+    fun aPasswordChangedAfterADiskRefusalKeepsTheFilesAndTheNextSyncEndsTheMerge() = runBlocking<Unit> {
+        encryptedTwice()
+        val box = b.containerNamed("Coffre")
+        b.vaultHere().mergeStep = { at -> if (at == "in place") throw okio.IOException("le disque est plein") }
+        assertEquals(MergeAnswer.Done, merge(null, passwordOfA))
+        b.vaultHere().mergeStep = {}
+        assertEquals(VaultAnswer.Done, b.vaultHere().changePassword(box.id, passwordOfA.toCharArray(), "nouveau de B".toCharArray()))
+        assertTrue(b.sealedFiles!!.mergeMarkOf(box.uuid) != b.database.sealedDao().key(box.uuid)?.keyFile, "the key file is another text now")
+        b.syncedWithFiles()
+        assertEquals(null, b.sealedFiles!!.mergeMarkOf(box.uuid), "the sync ended the merge")
+        assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens at once")
+        b.lock(box.id)
+        b.vaultHere().cleanUpFiles()
+        assertEquals(VaultAnswer.Done, b.vaultHere().unlock(box.id, "nouveau de B".toCharArray()))
+        assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens after a launch")
+        assertEquals(emptyList(), drive.holding(marker))
     }
 
     private class KilledHere : RuntimeException()

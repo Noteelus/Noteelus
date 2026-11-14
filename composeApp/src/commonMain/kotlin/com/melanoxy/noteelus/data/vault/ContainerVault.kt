@@ -46,6 +46,9 @@ import com.melanoxy.noteelus.ui.screens.composition.apiAnswersFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -644,7 +647,7 @@ class ContainerVault(
     // one Drive brought, as the unlock tries them), with the unlock's own count of wrong tries and its
     // wait, so that nothing can be tried faster here. It opens nothing: the key it opened is wiped, the
     // pass is the proof, never a key (a locked container is opened by its unlock, as before)
-    suspend fun passToLeave(containerId: Long, password: CharArray): ExitAnswer {
+    suspend fun passToLeave(containerId: Long, password: CharArray, scope: ExitScope? = null): ExitAnswer {
         var pass: ExitPass? = null
         val answer = turns.withLock {
             val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
@@ -656,7 +659,7 @@ class ContainerVault(
             answerOf(container.uuid, opening) { key ->
                 adoptIfDrives(container.uuid, keyFile)
                 key.wipe()
-                pass = mutex.withLock { ExitPass(container.uuid, now()).also { passes += it } }
+                pass = mutex.withLock { ExitPass(container.uuid, now(), scope).also { passes += it } }
             }
         }
         return ExitAnswer(answer, pass)
@@ -664,17 +667,20 @@ class ContainerVault(
 
     // « Utiliser la clé de secours » at the exit, as at the unlock: the key, then a new password that
     // replaces the old one (the owner leaves with a password he knows); then the pass
-    suspend fun passWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray): ExitAnswer {
+    suspend fun passWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray, scope: ExitScope? = null): ExitAnswer {
         val answer = unlockWithRecoveryKey(containerId, recoveryKey, newPassword)
         val uuid = dao.container(containerId)?.uuid
-        val pass = if (answer == VaultAnswer.Done && uuid != null) mutex.withLock { ExitPass(uuid, now()).also { passes += it } } else null
+        val pass = if (answer == VaultAnswer.Done && uuid != null) mutex.withLock { ExitPass(uuid, now(), scope).also { passes += it } } else null
         return ExitAnswer(answer, pass)
     }
 
     // What spends them, the border or Drive's pass: every pass given is spent, needed or not. The
     // containers they were given for, those still good
-    internal suspend fun spend(given: Collection<ExitPass>): Set<String> = mutex.withLock {
-        given.filter { passes.remove(it) && now() - it.issuedAtMillis in 0..EXIT_PASS_MILLIS }.map { it.containerUuid }.toSet()
+    internal suspend fun spend(given: Collection<ExitPass>): Set<String> = spendEach(given).keys
+
+    // The same, each good pass by its container: the border reads what each was asked for
+    internal suspend fun spendEach(given: Collection<ExitPass>): Map<String, ExitPass> = mutex.withLock {
+        given.filter { passes.remove(it) && now() - it.issuedAtMillis in 0..EXIT_PASS_MILLIS }.associateBy { it.containerUuid }
     }
 
     // ---- TWO ENCRYPTIONS OF ONE CONTAINER, MERGED (the owner's answer of 14 November: « fusionner ») ----
@@ -795,21 +801,20 @@ class ContainerVault(
             // 1. The mark: the key file it adopts, so that the next launch tells what was committed
             files?.writeMergeMark(uuid, first.text)
             mergeStep("marked")
-            // 2. Each file sealed again under the first's key, opened in memory, never into a file
+            // 2. Each file sealed again under the first's key, opened chunk by chunk and sealed as it
+            // comes, never into a file in clear and never whole in memory (a 500 MB video on a phone:
+            // a few chunks at a time, the review of the password at the exit and the merge)
             for (fileUuid in fileUuids) {
                 val source = files!!.sealedFileOf(uuid, fileUuid)
-                val opening = withContext(Dispatchers.Default) { files.read(source) { cipher.openFileInMemory(here, fileUuid, it) } }
-                val bytes = (opening as? PieceOpening.Opened)?.bytes ?: run {
-                    files.forgetMerge(uuid)
-                    return VaultAnswer.RowsDamaged
-                }
-                try {
-                    withContext(Dispatchers.Default) { files.writeWhole(files.mergedFileOf(uuid, fileUuid)) { sink -> cipher.sealFile(firstKey, fileUuid, bytesSourceOf(bytes), sink) } }
+                val opening = try {
+                    resealStreaming(cipher, files, source, files.mergedFileOf(uuid, fileUuid), here, firstKey, fileUuid)
                 } catch (e: okio.IOException) {
                     files.forgetMerge(uuid)
                     throw e
-                } finally {
-                    bytes.fill(0)
+                }
+                if (opening !is FileOpening.Opened) {
+                    files.forgetMerge(uuid)
+                    return VaultAnswer.RowsDamaged
                 }
                 mergeStep("file")
             }
@@ -874,21 +879,80 @@ class ContainerVault(
     }
 
     // At launch: a merge a kill cut ends whole. Its mark names the key file it adopts: the database
-    // holds it, the commit was made, the files sealed again take their place; it does not, nothing was
-    // committed, they go
+    // holds a key file of that very key, the commit was made, the files sealed again take their place;
+    // it holds this device's old key, nothing was committed, they go. By the key, not by the text: a
+    // password changed here after a commit whose files the disk refused, or the first device's new
+    // password adopted at an unlock, rewrap the same key in another text, and the copies under it
+    // are then the only files that open (the review of the password at the exit and the merge). A key
+    // file that cannot be read keeps them, to be told at a later turn
     internal suspend fun finishMerges() {
         val files = files ?: return
         for (uuid in files.sealedContainers()) {
             val mark = files.mergeMarkOf(uuid) ?: continue
-            if (dao.key(uuid)?.keyFile == mark) finishMerge(files, uuid) else files.forgetMerge(uuid)
+            val held = dao.key(uuid)?.keyFile
+            when (if (held == null) false else if (held == mark) true else cipher?.wrapTheSameKey(held, mark)) {
+                true -> finishMerge(files, uuid)
+                false -> files.forgetMerge(uuid)
+                null -> {}
+            }
         }
     }
 
-    private fun bytesSourceOf(bytes: ByteArray): com.melanoxy.noteelus.data.cipher.ByteSource {
-        var at = 0
-        return com.melanoxy.noteelus.data.cipher.ByteSource { buffer, offset, length ->
-            if (at >= bytes.size) -1 else minOf(length, bytes.size - at).also { bytes.copyInto(buffer, offset, at, at + it); at += it }
+    // A merge whose files the disk refused after its commit, ended at a later turn than the launch
+    // (a phone is seldom launched again): in the vault's turn, never inside a merge on its way
+    suspend fun finishMergesLeft() = turns.withLock { runCatching { finishMerges() } }
+
+    // One sealed file opened under one key and sealed again under another as it is read: the opener
+    // pushes each checked chunk into a channel of a few, the sealer pulls them, each on its own
+    // thread. What is staged is the merge's copy only; a file whose end does not check (Damaged) is
+    // thrown away by the caller with the merge's other copies. Each chunk is wiped once sealed
+    private suspend fun resealStreaming(
+        cipher: ContainerCipher, files: SealedFiles, source: okio.Path, staged: okio.Path, from: ContainerKey, to: ContainerKey, fileUuid: String,
+    ): FileOpening = coroutineScope {
+        val chunks = kotlinx.coroutines.channels.Channel<ByteArray>(capacity = 4)
+        val opening = async(Dispatchers.IO) {
+            try {
+                files.read(source) { input ->
+                    cipher.openFile(from, fileUuid, input, object : com.melanoxy.noteelus.data.cipher.OpenedFileSink {
+                        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                            val chunk = buffer.copyOfRange(offset, offset + length)
+                            kotlinx.coroutines.runBlocking { chunks.send(chunk) }
+                        }
+
+                        // The sealer stops at the channel's end, short: the caller throws its copy away
+                        override fun discard() {}
+                    })
+                }
+            } finally {
+                chunks.close()
+            }
         }
+        try {
+            withContext(Dispatchers.IO) {
+                var chunk: ByteArray? = null
+                var at = 0
+                val pulled = com.melanoxy.noteelus.data.cipher.ByteSource { buffer, offset, length ->
+                    while (chunk == null || at >= chunk!!.size) {
+                        chunk?.fill(0)
+                        chunk = kotlinx.coroutines.runBlocking { chunks.receiveCatching().getOrNull() } ?: return@ByteSource -1
+                        at = 0
+                    }
+                    val current = checkNotNull(chunk)
+                    minOf(length, current.size - at).also { current.copyInto(buffer, offset, at, at + it); at += it }
+                }
+                try {
+                    files.writeWhole(staged) { sink -> cipher.sealFile(to, fileUuid, pulled, sink) }
+                } finally {
+                    chunk?.fill(0)
+                }
+            }
+        } catch (e: Throwable) {
+            // The opener waits on a full channel: it is let go, then its answer is not needed
+            chunks.cancel()
+            runCatching { opening.await() }
+            throw e
+        }
+        opening.await()
     }
 
     // The key files to try, the newer first: this device's, and the one Drive brought that has not

@@ -1118,7 +1118,7 @@ class SharedComponentViewModel(isDesktop: Boolean = platformIsDesktop()) : ViewM
             is BorderCrossing.Crosses -> {
                 val exit = crossing.exits.firstOrNull { exit -> passes.none { it.containerUuid == exit.from.uuid } } ?: return go()
                 val dialogs = containerDialogs ?: return done(PasteOutcome.PasswordFirst)
-                val question = ExitQuestion.ByHand(paste.isCut, exit.notes, crossing.notes, exit.into)
+                val question = ExitQuestion.ByHand(paste.isCut, exit.notes, crossing.notes, exit.into, paste.rows.toSet())
                 dialogs.askToLeave(exit.from, question) { pass ->
                     viewModelScope.launch {
                         val again = noteRepository.crossingOf(paste)

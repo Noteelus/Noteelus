@@ -652,7 +652,7 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
         isChecking = true
         scope.launch {
             val exit = try {
-                dialogs.withPasswords(values) { dialogs.vault.passToLeave(dialog.container.id, it[0]) }
+                dialogs.withPasswords(values) { dialogs.vault.passToLeave(dialog.container.id, it[0], exitScopeOf(dialog.question)) }
             } finally {
                 isChecking = false
             }
@@ -685,7 +685,7 @@ private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) 
                 PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
                 ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
                 words.note?.let { NoteLine(it) }
-                SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then) }
+                SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then, exitScope = exitScopeOf(dialog.question)) }
             }
         },
     )
@@ -904,7 +904,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                             when {
                                 dialog.toChange -> dialogs.vault.changePasswordWithRecoveryKey(dialog.container.id, key, passwords[0])
                                 // From the exit's question: the pass, as the password would give it
-                                dialog.atTheExit != null -> dialogs.vault.passWithRecoveryKey(dialog.container.id, key, passwords[0]).also { pass = it.pass }.answer
+                                dialog.atTheExit != null -> dialogs.vault.passWithRecoveryKey(dialog.container.id, key, passwords[0], dialog.exitScope).also { pass = it.pass }.answer
                                 else -> dialogs.vault.unlockWithRecoveryKey(dialog.container.id, key, passwords[0])
                             }
                         }
@@ -1152,3 +1152,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         },
     )
 }
+
+// The rows and the count a question at the border asked for: its pass moves nothing more
+private fun exitScopeOf(question: ExitQuestion): com.melanoxy.noteelus.data.vault.ExitScope? =
+    (question as? ExitQuestion.ByHand)?.rows?.let { com.melanoxy.noteelus.data.vault.ExitScope(it, question.notes) }

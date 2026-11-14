@@ -143,7 +143,7 @@ class ContainerBorder(private val vault: ContainerVault) {
     // exits: the passes of the passwords typed for this action, spent here whatever happens
     suspend fun paste(paste: RowsPaste, copySuffix: String, now: Instant, exits: List<ExitPass> = emptyList()): PasteOutcome = withContext(NonCancellable) {
         vault.turns.withLock {
-            val granted = vault.spend(exits)
+            val granted = vault.spendEach(exits)
             val session = vault.session
             if (session == null) inTurn(paste, copySuffix, now, granted) else session.afterSavingTheOpenNote { inTurn(paste, copySuffix, now, granted) }
         }
@@ -163,7 +163,7 @@ class ContainerBorder(private val vault: ContainerVault) {
         val crosses get() = from?.uuid != to?.uuid
     }
 
-    private suspend fun inTurn(paste: RowsPaste, copySuffix: String, now: Instant, granted: Set<String>): PasteOutcome {
+    private suspend fun inTurn(paste: RowsPaste, copySuffix: String, now: Instant, granted: Map<String, ExitPass>): PasteOutcome {
         // Planned again in the turn: what changed since the question counts
         val plans = paste.rows.map { Planned(it, sourceOf(it), targetOf(it, paste)) }
         val involved = plans.flatMap { listOfNotNull(it.from, it.to) }.distinctBy { it.uuid }
@@ -173,6 +173,14 @@ class ContainerBorder(private val vault: ContainerVault) {
         // asked for it (a paste, a drag, Déplacer, a call that crosses straight away), the container
         // open or not: the owner's decision of 14 November
         if (plans.any { plan -> plan.crosses && plan.from != null && plan.from.uuid !in granted }) return PasteOutcome.PasswordFirst
+        // Each pass for the rows its question was asked for, and no more notes than it counted: not a
+        // wider paste, not a folder that gained notes meanwhile (the review of the password at the exit)
+        for ((uuid, pass) in granted) {
+            val scope = pass.scope ?: continue
+            val leaving = plans.filter { it.crosses && it.from?.uuid == uuid }
+            if (leaving.any { it.row !in scope.rows }) return PasteOutcome.PasswordFirst
+            if (leaving.sumOf { notesCarried(it.row, paste.isCut) } > scope.notes) return PasteOutcome.PasswordFirst
+        }
         // The files' jobs of these containers wait for the crossing: they delete plain copies
         val running = involved.filter { vault.filesJobs[it.uuid]?.isActive == true }
         involved.forEach { vault.filesJobs.remove(it.uuid)?.cancelAndJoin() }
