@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeMosaicOf
@@ -101,7 +102,14 @@ class NoteePillPlaceTest {
             }
             val isInside = input.picture.contains(pill.topLeft) && input.picture.contains(pill.bottomRight)
             if (isInside) inside++ else outside++
-            if (isInside && isInsideByIt && hasRoomUnderOrOver) assertTrue(pill.width <= input.picture.width * input.maxShare + 0.5f, "inside a picture too small for it, $why")
+            // Inside a picture too small for it only as the last place: the window has room neither under
+            // the picture nor over it, and the row over the grip is taken (a control of a tile) or out
+            val overX = if (input.picture.width < input.pill.width) centredLeft
+            else (if (input.isGripLeft) input.grip.left else input.grip.right - input.pill.width).coerceIn(0f, (input.frameWidth - input.pill.width).coerceAtLeast(0f))
+            val overTheGrip = Rect(Offset(overX, input.grip.top - input.gap - input.pill.height), input.pill)
+            val isOverTheGripFree = overTheGrip.left >= -0.5f && overTheGrip.right <= input.frameWidth + 0.5f && overTheGrip.top >= input.windowTop - 0.5f &&
+                overTheGrip.bottom <= input.windowBottom + 0.5f && input.avoid.none { it.overlaps(overTheGrip) } && !input.grip.overlaps(overTheGrip)
+            if (isInside && isInsideByIt && (hasRoomUnderOrOver || isOverTheGripFree)) assertTrue(pill.width <= input.picture.width * input.maxShare + 0.5f, "inside a picture too small for it, $why")
         }
         assertTrue(inside > 1_000 && outside > 300, "the cases reach both sides of the rule: $inside inside, $outside outside")
     }
