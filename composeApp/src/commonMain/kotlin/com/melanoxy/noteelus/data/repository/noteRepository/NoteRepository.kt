@@ -13,6 +13,8 @@ import com.melanoxy.noteelus.data.local.domain.model.NotesTree
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import com.melanoxy.noteelus.data.local.domain.model.TrashedNote
 import com.melanoxy.noteelus.data.services.ZipEntry
+import com.melanoxy.noteelus.data.vault.SealedFolderSource
+import com.melanoxy.noteelus.data.vault.SealedImportOutcome
 import com.melanoxy.noteelus.ui.components.codeDetector.parser.ParseResult
 import com.melanoxy.noteelus.ui.components.codeDetector.prettify.PrettifyParser
 import com.melanoxy.noteelus.ui.components.codeDetector.theme.CodeTheme
@@ -93,6 +95,8 @@ interface NoteRepository {
     suspend fun createNewNote(place: NotePlace): Long
     suspend fun importNotes(folderId: Long, notes: List<Pair<String, String>>): Boolean
     suspend fun importNotes(place: NotePlace, notes: List<Pair<String, String>>): Boolean
+    // The encrypted containers a zip holds, each back as a locked container (lot K6); one outcome each
+    suspend fun importSealedFolders(folders: List<SealedFolderSource>): List<SealedImportOutcome>
     // A note written whole, last at its place, and not opened: the demonstration notes, whose uuids
     // are fixed so that their ::note lines find each other
     suspend fun createNote(place: NotePlace, title: String, content: String, uuid: String, isFavorite: Boolean = false): Long

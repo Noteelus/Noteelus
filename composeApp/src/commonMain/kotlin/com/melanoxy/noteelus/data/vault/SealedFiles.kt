@@ -225,6 +225,19 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun readBytes(path: Path): ByteArray = fileSystem.read(path) { readByteArray() }
 
+    // A file an import is about to write over, put aside and put back if the import is taken back,
+    // so that a refusal leaves every file as it was (the check of K6). Only a leftover of a run that
+    // was cut is ever there: no container of that uuid is here
+    fun putAside(path: Path): Path = "$path.aside".toPath().also { fileSystem.atomicMove(path, it) }
+
+    fun putBack(aside: Path, path: Path) = fileSystem.atomicMove(aside, path)
+
+    // What an import killed after its transaction and before it deleted what it had put aside left
+    fun deleteAsidesOf(containerUuid: String) {
+        val folder = sealedFolder(containerUuid)
+        if (fileSystem.exists(folder)) fileSystem.list(folder).filter { it.name.endsWith(".aside") }.forEach { fileSystem.delete(it, mustExist = false) }
+    }
+
     // Written aside then put in place whole: a file cut by a crash or a full disk never shows as one
     fun <T> writeWhole(path: Path, write: (ByteSink) -> T): T {
         path.parent?.let { fileSystem.createDirectories(it) }

@@ -98,7 +98,7 @@ private fun dosDateTime(instant: Instant): Int {
 internal expect fun localOffsetAt(instant: Instant): Duration
 
 // CRC-32 as zip computes it, one byte at a time through a table
-private val CRC_TABLE = IntArray(256) { index ->
+internal val CRC_TABLE = IntArray(256) { index ->
     var crc = index
     repeat(8) { crc = if (crc and 1 == 1) (crc ushr 1) xor 0xEDB88320.toInt() else crc ushr 1 }
     crc
