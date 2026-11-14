@@ -254,7 +254,12 @@ private suspend fun ContainerVault.write(folder: SealedFolderSource, checked: Ch
             copyFile(files, folder.pieces.getValue("$fileUuid$FILE_EXTENSION"), path)
             if (!wasThere) made += path
         }
-        insertRows(folder, checked, name)
+        if (!insertRows(folder, checked, name)) {
+            made.forEach { runCatching { files.delete(it) } }
+            if (!markWasThere) runCatching { files.noFilesLeft(uuid) }
+            runCatching { files.deleteFolderIfEmpty(files.sealedFolder(uuid)) }
+            return SealedImportOutcome.AlreadyHere(name)
+        }
         changed()
         return SealedImportOutcome.Imported(name)
     } catch (failure: Throwable) {
@@ -282,14 +287,15 @@ private fun copyFile(files: SealedFiles, piece: SealedPieceSource, path: Path) {
     }
 }
 
-private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checked: Checked, name: String) {
+// false when a container of this uuid came meanwhile (Drive's pass): nothing was written
+private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checked: Checked, name: String): Boolean {
     val index = checked.index
     val uuid = index.uuid
     val driveDao = database.driveDao()
     val now: Instant = Clock.System.now()
-    database.withWriteTransaction {
+    return database.withWriteTransaction {
         // Read again inside: a container that came meanwhile (Drive's pass) is left alone
-        if (dao.containerByUuid(uuid) != null) throw Refuse(SealedImportRefusal.Failed)
+        if (dao.containerByUuid(uuid) != null) return@withWriteTransaction false
         // Its row first, encrypted from its first write: the database refuses a sealed row in a plain one
         val containerId = driveDao.insertContainer(
             ContainerEntity(
@@ -298,20 +304,16 @@ private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checke
             )
         )
         dao.upsertKey(ContainerKeyEntity(uuid, checked.keyFile))
-        // What Drive's pass still remembered of a container deleted for good here and brought back: a
-        // new container to it, whose notes are compared with Drive's, never pushed over them as edits
-        // of a base this device no longer has. Plain sync rows of these uuids hold text and go too, as
-        // an encryption drops them
-        dao.deleteSealedSyncRows(uuid)
+        // What Drive's pass still remembered of a container deleted for good here and brought back: its
+        // rows of sealed items it had in sync, its conflicts (sealed bytes) and its folder to delete for
+        // good go, so that it is a new container to the pass, whose notes are compared with Drive's and
+        // never pushed over them as edits of a base this device no longer has. What it remembered of the
+        // plain files of before an encryption (isOldPlainFile, the files to delete for good of kinds note
+        // and folder) STAYS: they are what a local encryption leaves, and they are the only way those
+        // files, readable on Drive, are deleted for good. The plain sync rows hold text and are not touched
+        dao.deleteSealedSyncRowsButOldPlainFiles(uuid)
         dao.deleteSealedConflictsOf(uuid)
         dao.deleteStaleDeletionsOf(uuid)
-        dao.deleteContainerSyncRow(uuid)
-        checked.folders.uuids.chunked(CHUNK).forEach { dao.deleteFolderSyncRows(it) }
-        checked.folders.notes.map { it.first }.chunked(CHUNK).forEach { uuids ->
-            dao.deleteNoteSyncRows(uuids)
-            dao.deleteConflicts(uuids)
-            dao.deleteSealedConflicts(uuids)
-        }
         // In the order of the index, which is the order of creation: that is the position they get
         val folderIds = mutableMapOf<String, Long>()
         checked.folders.uuids.forEachIndexed { position, folderUuid ->
@@ -336,6 +338,7 @@ private suspend fun ContainerVault.insertRows(folder: SealedFolderSource, checke
                 )
             )
         }
+        true
     }
 }
 

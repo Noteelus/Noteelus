@@ -166,6 +166,38 @@ class SealedImportDriveTest {
         assertEquals("plus récent $marker", a.texts(box.id).getValue(directUuid).second)
     }
 
+    // The plain files an encryption left on Drive wait for the pass to delete them for good, and only the
+    // rows the encryption wrote know their ids: an import that forgot them would leave a text readable
+    // on Drive, for good
+    @Test
+    fun aContainerEncryptedWhileDriveHeldItsPlainFilesThenDeletedForGoodThenImportedStillHasThoseFilesDeletedForGood() = runBlocking<Unit> {
+        val id = a.container("Coffre")
+        val folder = a.folder("Dossier $marker", id)
+        a.note(folder, "Première $marker", "texte un $marker")
+        a.noteIn(id, "Directe $marker", "texte direct $marker")
+        a.synced()
+        assertTrue(drive.holds(marker), "the plain files are on Drive before the encryption")
+        a.encrypt(id)
+        val uuid = checkNotNull(a.database.sealedDao().container(id)).uuid
+        val texts = a.texts(id)
+        val zip = zipOf(a.repository.exportAllEntries("Sans titre"))
+        // Deleted for good before any pass: the rows the encryption wrote are all that knows those files
+        a.database.useWriterConnection { it.usePrepared("DELETE FROM container WHERE id = $id") { statement -> statement.step() } }
+        assertTrue(drive.holds(marker), "no pass ran: the plain files are still on Drive")
+        assertTrue(a.database.sealedDao().sealedSyncRows(uuid).any { it.isOldPlainFile })
+
+        assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Imported("Coffre")), a.importZip(zip))
+        a.syncedWithFiles()
+
+        val sealed = drive.ofKind(DRIVE_KIND_SEALED_CONTAINER).single()
+        assertEquals(emptyList(), drive.plainUnder(sealed.id).map { it.name })
+        assertEquals(emptyList(), drive.ofKind(DRIVE_KIND_CONTAINER), "no plain container of that uuid is left")
+        assertEquals(emptyList(), drive.holding(marker))
+        assertEquals(emptyList(), drive.sealedDuplicates())
+        a.unlock(a.containerNamed("Coffre").id)
+        assertEquals(texts, a.texts(a.containerNamed("Coffre").id))
+    }
+
     @Test
     fun aContainerDeletedForGoodHereWhosePassNeverRanComesBackWithoutWhatDriveStillRememberedOfIt() = runBlocking<Unit> {
         val box = aCoffreOnAAndItsZip()
