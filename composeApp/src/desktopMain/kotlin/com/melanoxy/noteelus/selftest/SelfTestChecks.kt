@@ -117,6 +117,7 @@ internal fun selfTestChecks(app: () -> SelfTestApp): List<Check> = listOf(
     Check("encrypted container on disk") { app().encryptedContainer() },
     // Last: its containers and notes would change what the explorer and the zip checks see
     Check("demo content") { app().demoContent() },
+    Check("files of the notes") { app().noteFiles() },
 )
 
 // The demonstration notes made in the self-test's data, as Réglages makes them: their files read

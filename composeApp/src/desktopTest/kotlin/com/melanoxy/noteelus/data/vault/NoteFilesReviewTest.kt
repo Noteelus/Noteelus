@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.vault
 
+import com.melanoxy.noteelus.data.local.domain.entities.note.NoteEntity
 import com.melanoxy.noteelus.data.local.domain.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
@@ -21,6 +22,7 @@ import okio.FileSystem
 import okio.ForwardingFileSystem
 import okio.Path
 import kotlin.test.assertTrue
+import kotlin.time.measureTimedValue
 
 // The hostile review of the files of the notes (docs/design/note-files.md, « What the review
 // changed »): what the launch's and the unlock's clean-ups must never take. When in doubt, a file
@@ -358,5 +360,31 @@ class NoteFilesReviewTest {
         assertEquals(emptySet(), noteFiles.cleanUpAtLaunch())
         assertEquals(setOf(stored), plainFiles())
         assertEquals(setOf(stored), aNewRun().cleanUpAtLaunch())
+    }
+
+    // What the launch costs with the review's guards: 2,000 files, 500 notes of some length that
+    // name four each, 100 files no note names, an encrypted container locked beside. Printed
+    // (MEASURE) for the design; it runs in the app's scope, never on the thread of the screen
+    @Test
+    fun theLaunchsCleanUpOfTwoThousandFilesAndFiveHundredNotesIsQuick() = runBlocking {
+        val plain = app.container("Travail")
+        val container = app.container("Coffre")
+        app.encrypt(container)
+        app.vault.filesDone(uuidOf(container))
+        app.vault.lock(container)
+        val names = List(2_000) { file(bytes = ByteArray(2_000) { 1 }) }
+        names.chunked(4).forEachIndexed { i, four ->
+            val text = "Texte $i\n" + "du texte encore, et encore. ".repeat(150) + four.joinToString("\n") { "![photo]($it)" }
+            app.database.noteDao().insertLast(NoteEntity(folderId = null, containerId = plain, title = "Note $i", content = text))
+        }
+        val orphans = List(100) { file() }.toSet()
+
+        val (gone, first) = measureTimedValue { aNewRun().cleanUpAtLaunch() }
+        val (none, again) = measureTimedValue { aNewRun().cleanUpAtLaunch() }
+        println("MEASURE launch's clean-up, 2000 files, 500 notes, a locked container: 100 orphans ${first.inWholeMilliseconds} ms, nothing to delete ${again.inWholeMilliseconds} ms")
+        assertEquals(orphans, gone)
+        assertEquals(emptySet(), none)
+        assertEquals(2_000, plainFiles().size)
+        assertTrue(again.inWholeMilliseconds < 2_000, "the launch's clean-up took ${again.inWholeMilliseconds} ms")
     }
 }
