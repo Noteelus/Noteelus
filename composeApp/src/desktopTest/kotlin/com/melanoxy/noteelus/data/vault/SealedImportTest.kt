@@ -58,41 +58,7 @@ class SealedImportTest {
         }
     }
 
-    private class Exported(
-        val zip: ByteArray,
-        val containerId: Long,
-        val containerUuid: String,
-        val recoveryKey: String,
-        // stored name to bytes
-        val files: Map<String, ByteArray>,
-    )
-
-    // On the first device: « Travail » in clear, and « Coffre » encrypted with a folder, two notes in
-    // it (one a favourite, each naming a picture), one directly in it and one in the Corbeille. Its
-    // zip is « Tout exporter »'s
-    private suspend fun exported(name: String = "Coffre", device: VaultFixture = source): Exported {
-        val plain = device.container("Travail")
-        device.note(NotePlace.Container(plain), "Claire", "un texte clair")
-        val containerId = device.container(name)
-        val folderId = device.folder("Dossier $marker", containerId)
-        val files = (1..2).associate { number ->
-            val stored = storageFileName("photo$number.png")
-            val bytes = "image $number $marker ".repeat(9_000 * number).encodeToByteArray()
-            File(device.folder, stored).writeBytes(bytes)
-            stored to bytes
-        }
-        val named = files.keys.toList()
-        val first = device.note(NotePlace.Folder(folderId), "Titre $marker", "Le texte $marker\n![p](${named[0]})\n", isFavorite = true)
-        device.note(NotePlace.Folder(folderId), "Second $marker", "deuxième $marker\n![q](${named[1]})\n")
-        device.note(NotePlace.Container(containerId), "Directe $marker", "texte direct $marker")
-        val trashed = device.note(NotePlace.Container(containerId), "Jetée $marker", "jeté $marker")
-        device.repository.deleteNote(trashed)
-        val recoveryKey = String(device.encrypt(containerId).recoveryKey.formatted())
-        val uuid = checkNotNull(device.database.sealedDao().container(containerId)).uuid
-        device.vault.filesDone(uuid)
-        assertTrue(device.row(first)?.isFavorite == true, "the note is a favourite where it was made")
-        return Exported(zipOf(device.repository.exportAllEntries("Sans titre")), containerId, uuid, recoveryKey, files)
-    }
+    private suspend fun exported(name: String = "Coffre", device: VaultFixture = source): Exported = exportedFrom(device, marker, name)
 
     private suspend fun VaultFixture.importZip(zip: ByteArray): List<SealedImportOutcome> =
         repository.importSealedFolders(ZipArchive.of(zip).contents().folders)
