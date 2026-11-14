@@ -131,7 +131,7 @@ import com.melanoxy.noteelus.ui.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.SearchOff
 import com.melanoxy.noteelus.ui.icons.noteeiconpack.X
-import com.melanoxy.noteelus.ui.icons.toolbariconpack.ArrowBack
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
 import com.melanoxy.noteelus.ui.theme.BigElevation
 import com.melanoxy.noteelus.ui.theme.CornerShapeInSize
@@ -334,6 +334,8 @@ fun NoteFilesGalleryDialog(
     // Files dragged from the Finder or the Explorer and dropped on the window, as on the first step
     onFilesDropped: ((List<PlatformFile>) -> Unit)? = null,
     look: GalleryLook = GalleryLook.Cards,
+    // A computer's keys work at once; a phone's keyboard stays down until the search is touched
+    takesKeysAtOnce: Boolean = remember { platformIsDesktop() },
 ) {
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(state) { if (!state.open()) close() }
@@ -387,7 +389,7 @@ fun NoteFilesGalleryDialog(
                 colors = CardDefaults.cardColors(containerColor = Notee.colors.dialogBg),
                 border = if (onFilesDropped == null) null else BorderStroke(2.dp, outline),
             ) {
-                GalleryContent(state, isNarrow, look, onBack, onClose, onAdd, onNewFiles, areFilesOver)
+                GalleryContent(state, isNarrow, look, takesKeysAtOnce, onBack, onClose, onAdd, onNewFiles, areFilesOver)
             }
         }
     }
@@ -401,6 +403,7 @@ private fun GalleryContent(
     state: NoteFilesGalleryState,
     isNarrow: Boolean,
     look: GalleryLook,
+    takesKeysAtOnce: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
     onAdd: (List<GalleryFile>) -> Unit,
@@ -410,9 +413,7 @@ private fun GalleryContent(
     val gridFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
     var isSearching by remember { mutableStateOf(false) }
-    val isDesktop = remember { platformIsDesktop() }
-    // The keys work at once on a computer; a phone's keyboard stays down until the search is touched
-    if (isDesktop) LaunchedEffect(state.isLoaded) { if (state.isLoaded) runCatching { gridFocus.requestFocus() } }
+    if (takesKeysAtOnce) LaunchedEffect(state.isLoaded) { if (state.isLoaded) runCatching { gridFocus.requestFocus() } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Short of room while searching on a phone, the keyboard up: the grid keeps the room
@@ -427,7 +428,7 @@ private fun GalleryContent(
             if (state.files.isNotEmpty()) {
                 if (isNarrow) {
                     search(Modifier.fillMaxWidth().padding(top = 8.dp))
-                    if (filters.isNotEmpty() && !isTight) GalleryFilters(state, filters, Modifier.fillMaxWidth().padding(top = 8.dp))
+                    if (filters.isNotEmpty() && !isTight) GalleryFilters(state, filters, Modifier.fillMaxWidth().padding(top = 8.dp), showsCounts = false)
                 } else Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     search(Modifier.weight(1f).widthIn(max = 360.dp))
                     if (filters.isNotEmpty()) GalleryFilters(state, filters, Modifier.padding(start = 16.dp))
@@ -444,7 +445,7 @@ private fun GalleryContent(
                 if (areFilesOver) GalleryDropOver()
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Notee.colors.dividerSoft))
-            GalleryBottom(state, isNarrow, showsLegend = !isTight, onAdd, onClose)
+            GalleryBottom(state, isNarrow, showsLegend = !isTight, hasFiles = !state.isLoaded || state.files.isNotEmpty(), onAdd, onClose)
         }
     }
 }
@@ -456,7 +457,7 @@ private fun GalleryHeader(state: NoteFilesGalleryState, onBack: () -> Unit, show
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, modifier = Modifier.size(40.dp).pointerHoverIcon(PointerIcon.Hand)) {
             Icon(
-                imageVector = ToolbarIconPack.ArrowBack,
+                imageVector = ActionbarIconPack.ArrowLeft,
                 contentDescription = stringResource(Res.string.a11y_gallery_back),
                 tint = Notee.colors.icon,
                 modifier = Modifier.size(22.dp),
@@ -470,7 +471,7 @@ private fun GalleryHeader(state: NoteFilesGalleryState, onBack: () -> Unit, show
                 style = NoteeStyle().copy(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, color = Notee.colors.textDefault),
             )
             val side = state.side
-            if (showsSubtitle && side != null) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showsSubtitle && side != null && (side is GallerySide.Sealed || side.files.isNotEmpty())) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (side is GallerySide.Sealed) Icon(
                     imageVector = ActionbarIconPack.Lock,
                     contentDescription = null,
@@ -574,7 +575,7 @@ private fun CompactField(
 }
 
 @Composable
-private fun GalleryFilters(state: NoteFilesGalleryState, filters: List<Pair<GalleryFilter, Int>>, modifier: Modifier) {
+private fun GalleryFilters(state: NoteFilesGalleryState, filters: List<Pair<GalleryFilter, Int>>, modifier: Modifier, showsCounts: Boolean = true) {
     Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         filters.forEach { (filter, count) ->
             val isSelected = state.filter == filter
@@ -594,7 +595,7 @@ private fun GalleryFilters(state: NoteFilesGalleryState, filters: List<Pair<Gall
                     maxLines = 1,
                     style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium, color = if (isSelected) Notee.colors.accent else Notee.colors.textDefault),
                 )
-                Text(
+                if (showsCounts) Text(
                     modifier = Modifier.padding(start = 6.dp),
                     text = count.toString(),
                     maxLines = 1,
@@ -739,7 +740,7 @@ private fun GalleryTile(
                 // The keys' file: a ring around it
                 .drawBehind {
                     if (isCurrent) {
-                        val out = with(density) { 3.dp.toPx() }
+                        val out = with(density) { (if (isMosaic) 1.5.dp else 3.dp).toPx() }
                         val stroke = with(density) { 2.dp.toPx() }
                         val radius = with(density) { (corner + 3.dp).toPx() }
                         drawRoundRect(focusRing, topLeft = Offset(-out, -out), size = Size(size.width + 2 * out, size.height + 2 * out), cornerRadius = CornerRadius(radius), style = Stroke(stroke))
@@ -750,10 +751,11 @@ private fun GalleryTile(
                 .border(if (isChosen) 2.dp else 0.dp, if (isChosen) accent else Color.Transparent, RoundedCornerShape(corner)),
         ) {
             Box(Modifier.fillMaxSize().padding(inset).clip(RoundedCornerShape(if (inset > 0.dp) corner - 3.dp else corner))) {
-                Thumbnail(file, state)
+                // In the mosaic, the name over the bottom of a picture takes the place of its badges
+                Thumbnail(file, state, nameOnCard = if (isMosaic) name else null, showsBadges = !(isMosaic && (isHovered || isChosen)))
                 // Under the pointer, a quiet veil
                 if (isHovered && !isChosen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.06f)))
-                if (isMosaic && (isHovered || isChosen)) MosaicName(name, file)
+                if (isMosaic && (isHovered || isChosen) && file.kind != GalleryKind.Sound && file.kind != GalleryKind.Other) MosaicName(name, file)
             }
             CheckBadge(isChosen = isChosen, isShown = isChosen || isHovered || hasAChoice, Modifier.align(Alignment.TopEnd).padding(7.dp))
         }
@@ -813,19 +815,19 @@ private fun CheckBadge(isChosen: Boolean, isShown: Boolean, modifier: Modifier) 
 // What a tile shows of its file: the pane's own drawing of a picture, decoded at the tile's size by
 // Coil and kept in its memory cache; a video's first picture as the pane reads it; a card for the rest
 @Composable
-private fun Thumbnail(file: GalleryFile, state: NoteFilesGalleryState) {
+private fun Thumbnail(file: GalleryFile, state: NoteFilesGalleryState, nameOnCard: String?, showsBadges: Boolean) {
     when (file.kind) {
-        GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file)
-        GalleryKind.Video -> VideoThumbnail(file, state)
-        GalleryKind.Sound -> FileCard(file, MusicIcon, isSound = true)
-        GalleryKind.Other -> FileCard(file, if (file.extension.equals("pdf", ignoreCase = true)) ActionbarIconPack.FileTypePdf else ActionbarIconPack.FileDescription, isSound = false)
+        GalleryKind.Picture, GalleryKind.Gif -> PictureThumbnail(file, showsBadges)
+        GalleryKind.Video -> VideoThumbnail(file, state, showsBadges)
+        GalleryKind.Sound -> FileCard(file, MusicIcon, isSound = true, nameOnCard)
+        GalleryKind.Other -> FileCard(file, if (file.extension.equals("pdf", ignoreCase = true)) ActionbarIconPack.FileTypePdf else ActionbarIconPack.FileDescription, isSound = false, nameOnCard)
     }
 }
 
 private val PLAIN_LOOK = NoteePictureLook()
 
 @Composable
-private fun PictureThumbnail(file: GalleryFile) {
+private fun PictureThumbnail(file: GalleryFile, showsBadges: Boolean) {
     Box(Modifier.fillMaxSize().background(Notee.colors.insetBg)) {
         var isDecoded by remember(file.path) { mutableStateOf(false) }
         NoteePicture(
@@ -843,12 +845,12 @@ private fun PictureThumbnail(file: GalleryFile) {
             tint = Notee.colors.textHint.copy(alpha = 0.55f),
             modifier = Modifier.align(Alignment.Center).size(26.dp),
         )
-        if (file.kind == GalleryKind.Gif) Badge(stringResource(Res.string.gallery_badge_gif), Modifier.align(Alignment.BottomStart))
+        if (file.kind == GalleryKind.Gif && showsBadges) Badge(stringResource(Res.string.gallery_badge_gif), Modifier.align(Alignment.BottomStart))
     }
 }
 
 @Composable
-private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState) {
+private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, showsBadges: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize().background(VIDEO_BACKDROP)) {
         val widthPx = constraints.maxWidth
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
@@ -863,15 +865,16 @@ private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState) {
         ) {
             Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
-        poster?.durationMillis?.takeIf { it > 0 }?.let { Badge(noteeTimeOf(it), Modifier.align(Alignment.BottomEnd)) }
+        poster?.durationMillis?.takeIf { it > 0 && showsBadges }?.let { Badge(noteeTimeOf(it), Modifier.align(Alignment.BottomEnd)) }
     }
 }
 
 private val VIDEO_BACKDROP = Color(0xFF26282D)
 
-// A sound or another file: its icon, its kind and its size. A sound in a wash of the accent
+// A sound or another file: its icon, its kind and its size (in the mosaic, its name above them).
+// A sound in a wash of the accent
 @Composable
-private fun FileCard(file: GalleryFile, icon: ImageVector, isSound: Boolean) {
+private fun FileCard(file: GalleryFile, icon: ImageVector, isSound: Boolean, name: String?) {
     val accent = Notee.colors.accent
     val base = Notee.colors.insetBg.compositeOver(Notee.colors.dialogBg)
     Column(
@@ -880,8 +883,16 @@ private fun FileCard(file: GalleryFile, icon: ImageVector, isSound: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = if (isSound) accent else Notee.colors.icon, modifier = Modifier.size(30.dp))
+        if (name != null) Text(
+            modifier = Modifier.padding(top = 8.dp),
+            text = name,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            style = NoteeStyle().copy(fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, color = Notee.colors.textDefault),
+        )
         Text(
-            modifier = Modifier.padding(top = 9.dp),
+            modifier = Modifier.padding(top = if (name != null) 2.dp else 9.dp),
             text = listOfNotNull(file.extension.uppercase().takeIf { it.isNotEmpty() }, file.size?.let { sizeText(it) }).joinToString(" · "),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -981,6 +992,8 @@ private fun GalleryBottom(
     state: NoteFilesGalleryState,
     isNarrow: Boolean,
     showsLegend: Boolean,
+    // With no file to choose, Annuler alone: the invitation above says the rest
+    hasFiles: Boolean,
     onAdd: (List<GalleryFile>) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -1004,7 +1017,9 @@ private fun GalleryBottom(
             Text(text = stringResource(Res.string.dialog_box_dismiss_button), style = NoteeStyle())
         }
     }
-    if (isNarrow) Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+    if (!hasFiles) Row(Modifier.fillMaxWidth().padding(top = if (isNarrow) 10.dp else 14.dp), horizontalArrangement = Arrangement.End) {
+        dismiss()
+    } else if (isNarrow) Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         if (showsLegend) LegendField(state, Modifier.fillMaxWidth().padding(bottom = 10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             dismiss()
