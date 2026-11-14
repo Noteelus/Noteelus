@@ -43,6 +43,11 @@ import com.melanoxy.noteelus.ui.theme.containerSwatchOf
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Box
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Lock
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.LockOpen
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.a11y_node_collapse
+import noteelus.composeapp.generated.resources.a11y_node_expand
+import noteelus.composeapp.generated.resources.a11y_node_favourite
+import org.jetbrains.compose.resources.stringResource
 
 // showDates: sorted by Date, the rows take the list's width so the dates make a column.
 // clipboard: what Couper remembered shows faded. selection: the rows selected together, whose icons
@@ -60,7 +65,13 @@ private fun explorerBonsaiStyle(
     clipboard: ExplorerClipboard?,
     selection: Set<String>,
     accent: Color,
+    // What a screen reader says of a favourite note's icon, in the language of the app
+    favourite: String = stringResource(Res.string.a11y_node_favourite),
+    expand: String = stringResource(Res.string.a11y_node_expand),
+    collapse: String = stringResource(Res.string.a11y_node_collapse),
 ): BonsaiStyle<ExplorerElement> = BonsaiStyle(
+    toggleExpandDescription = expand,
+    toggleCollapseDescription = collapse,
     // No sideways scroll: a long name is cut by an ellipsis at the explorer's edge
     useHorizontalScroll = false,
     fillRowWidth = showDates,
@@ -75,7 +86,7 @@ private fun explorerBonsaiStyle(
     // A favourite note shows the filled ribbon in place of the note icon
     nodeCollapsedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = false)) },
     nodeExpandedIcon = { node -> rememberVectorPainter(explorerIconOf(node, expanded = true)) },
-    nodeIconDescription = { node -> if (node.content.isFavoriteNote()) "Bookmark" else node.name },
+    nodeIconDescription = { node -> if (node.content.isFavoriteNote()) favourite else node.name },
     nodeAlpha = { node -> if (clipboard.fades(node.content)) CUT_ROW_ALPHA else 1f },
     // A container: its box in its colour, its name a little bolder, its colour down all it holds
     nodeIconTint = { node ->

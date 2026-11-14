@@ -122,7 +122,7 @@ class FavoriteTest {
             assertTrue(
                 screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Fav Note" } == true &&
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true
                 } != null,
                 "Fav Note's row should show the bookmark mark"
             )
@@ -130,7 +130,7 @@ class FavoriteTest {
             assertTrue(
                 screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Plain Note" } == true &&
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true
                 } == null,
                 "Plain Note's row should not show the bookmark mark"
             )
@@ -164,7 +164,7 @@ class FavoriteTest {
             assertTrue(
                 screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Toggle Note" } == true &&
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true
                 } == null
             )
 
@@ -174,7 +174,7 @@ class FavoriteTest {
             app.waitUntil("the bookmark mark appears on the row") {
                 screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Toggle Note" } == true &&
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true
                 } != null
             }
 
@@ -184,7 +184,7 @@ class FavoriteTest {
             app.waitUntil("the bookmark mark is removed from the row") {
                 screen.boundsOf {
                     it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Toggle Note" } == true &&
-                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true
                 } == null
             }
         }
@@ -206,7 +206,7 @@ class FavoriteTest {
             }
         }.use { screen ->
             assertTrue(
-                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true } == null
+                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true } == null
             )
 
             app.noteRepository.setFavorite(notes[0].id, true)
@@ -217,7 +217,7 @@ class FavoriteTest {
 
             app.settle()
             assertTrue(
-                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Bookmark") == true } == null
+                screen.boundsOf { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Favourite note") == true } == null
             )
         }
     }

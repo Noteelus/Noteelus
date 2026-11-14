@@ -219,7 +219,7 @@ class DragKeepsTheKeysTest {
     @Test
     fun aRowDraggedInTheExplorerLeavesTheKeysInTheEditor() = runBlocking {
         open()
-        screen.clickOn(isDescribed("MENU"))
+        screen.clickOn(isDescribed("Ouvrir ou fermer l'explorateur"))
         app.waitUntil("the explorer shows Other") { screen.renderFrame(); screen.texts.any { it.first == "Other" } }
         repeat(10) { screen.clockMillis += 500; screen.renderFrame() }
         // The folder opened, its note's row under it, left of the editor

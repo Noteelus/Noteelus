@@ -75,7 +75,7 @@ private fun <T> BonsaiScope<T>.ToggleIcon(
 
         Image(
             painter = toggleIcon,
-            contentDescription = if (node.isExpanded) "Collapse node" else "Expand node",
+            contentDescription = if (node.isExpanded) style.toggleCollapseDescription else style.toggleExpandDescription,
             colorFilter = style.toggleIconColorFilter,
             modifier = Modifier
                 .clip(style.toggleShape)

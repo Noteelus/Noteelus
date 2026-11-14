@@ -81,6 +81,10 @@ data class BonsaiStyle<T>(
     val toggleIconColorFilter: ColorFilter? = null,
     val toggleShape: Shape = CircleShape,
     val toggleIconRotationDegrees: Float = 90f,
+    // What a screen reader says of the caret, read once for the whole tree: a row does not read a
+    // resource of its own
+    val toggleExpandDescription: String = "",
+    val toggleCollapseDescription: String = "",
     val nodeIconSize: Dp = 24.dp,
     val nodePadding: PaddingValues = PaddingValues(all = 4.dp),
     val nodeShape: Shape = RoundedCornerShape(size = 4.dp),

@@ -59,7 +59,7 @@ class ExplorerSearchTest {
 
     private fun clickClearSearch() {
         screen.clickOn {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Clear search") == true
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Effacer la recherche") == true
         }
     }
 
