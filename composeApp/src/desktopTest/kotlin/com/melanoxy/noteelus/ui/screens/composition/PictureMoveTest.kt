@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_crop_frame
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_options
@@ -31,6 +32,7 @@ import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 // A picture moved by itself in the rendered pane (docs/design/pane-pictures.md, 6g-4): dragged up or
 // down it lands between two blocks in one step of Annuler; sideways in a gallery it changes the
@@ -190,13 +192,18 @@ class PictureMoveTest {
         undo(note)
     }
 
-    // A long press that does not move opens the picture's menu when the finger lifts
+    // A long press that does not move opens the large view when the finger lifts, and no menu
     @Test
-    fun aStillLongPressOfAFingerOpensThePicturesMenu() = runBlocking {
+    fun aStillLongPressOfAFingerOpensTheLargeViewWithNoMenu() = runBlocking {
         openNote(note)
         val at = picture()
         scene.touch(listOf(at, at), isLongPress = true)
-        app.waitUntil("the picture's menu is open") { scene.renderFrame(); scene.boundsOf(text(CROP)) != null }
+        app.waitUntil("the large view is open") { scene.renderFrame(); scene.boundsOf(described(LARGE)) != null }
+        assertNull(scene.boundsOf(text(CROP)), "no picture menu on a long press")
+        assertEquals(1, scene.popupCount, "only the large view popup, no menu open after a long press")
+        scene.back()
+        app.waitUntil("the large view closes") { scene.renderFrame(); scene.boundsOf(described(LARGE)) == null }
+        assertEquals(0, scene.popupCount, "no menu open after closing the large view")
         assertEquals(note, app.editorText)
     }
 
@@ -340,6 +347,7 @@ class PictureMoveTest {
     private val OPTIONS = words(Res.string.composition_picture_options)
     private val CROP = words(Res.string.composition_menu_crop)
     private val FRAME = words(Res.string.composition_crop_frame)
+    private val LARGE = words(Res.string.composition_large_view)
     private val MEDIUM = words(Res.string.composition_picture_medium)
 
     private fun words(resource: StringResource) = runBlocking { getString(resource) }
