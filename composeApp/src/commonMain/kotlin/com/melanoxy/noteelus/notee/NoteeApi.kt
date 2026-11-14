@@ -110,7 +110,7 @@ private class Filler(private val host: String, private val valueOf: (String) -> 
             val end: Int
             when {
                 part.startsWith("\${", index) -> {
-                    end = formulaEnd(part, index + 1) ?: return filled.append(part, index, part.length).toString()
+                    end = noteeFormulaEnd(part, index + 1) ?: return filled.append(part, index, part.length).toString()
                     val source = part.substring(index + 2, end - 1)
                     inserted = textOf(valueOf(source)) ?: return fail(NoteeApiProblem.NoValue, part.substring(index, end))
                 }
@@ -142,7 +142,7 @@ private class Filler(private val host: String, private val valueOf: (String) -> 
 
 // Just after the } that closes the ${ whose { is at open: braces counted, strings skipped. null when
 // the part never closes it, and the ${ is then text
-private fun formulaEnd(part: String, open: Int): Int? {
+internal fun noteeFormulaEnd(part: String, open: Int): Int? {
     var depth = 0
     var index = open
     while (index < part.length) {

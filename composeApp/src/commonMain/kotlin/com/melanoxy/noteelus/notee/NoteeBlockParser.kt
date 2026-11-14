@@ -52,6 +52,11 @@ private const val SHARED_READINGS = 4
 // | inside `code` cut nothing. None when no | cuts the line
 internal fun noteeTableLineCells(line: String): List<Pair<Int, Int>> = NoteeBlockParser(line).cellsOfFirstLine()
 
+// Reads a slice holding a table from its Table: or header line down to the caret's row, without
+// triggering noteeParseProbe
+internal fun parseNoteeTableSlice(slice: String): NoteeBlock.Table? =
+    NoteeBlockParser(slice).parse().lastOrNull() as? NoteeBlock.Table
+
 // Whether a line of the note starts at offset. The first line starts after the BOM some editors
 // save at the start of a text
 fun isNoteeLineStart(text: String, offset: Int): Boolean =

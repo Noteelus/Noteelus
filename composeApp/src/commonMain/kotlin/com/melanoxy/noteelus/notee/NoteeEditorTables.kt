@@ -175,6 +175,17 @@ class NoteeShownText(val note: String, pads: List<NoteeShownPad>, hidden: List<N
         return pad < count && at[pad] == offset
     }
 
+    // Whether the character at this offset of the note is hidden by a fold or a wide-table cut
+    fun isHidden(offset: Int): Boolean {
+        var low = 0
+        var high = hiddenCount
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (hiddenFrom[middle] <= offset) low = middle + 1 else high = middle
+        }
+        return low > 0 && offset < hiddenTo[low - 1]
+    }
+
     val padCount: Int get() = count
 
     // Whether the text shown is the note's, as typed
