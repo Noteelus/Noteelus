@@ -19,6 +19,12 @@ enum class LayoutMode(val stored: Int) {
     }
 }
 
+// The window a mode is shown in, named by the mode that holds it. Avancé and the pane alone are one
+// window: the pane alone is Avancé with its editor hidden, and the window stays as the user has it
+// when one becomes the other (the owner, 14 November: « ça ne respecte pas la size de l'app avant
+// l'appui »). It is kept under Avancé. Minimal, the compact layout, keeps a window of its own
+val LayoutMode.windowKey: LayoutMode get() = if (this == LayoutMode.Rendered) LayoutMode.Advanced else this
+
 // Where the window was, in its own units (dp, the screen's points)
 data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int)
 
@@ -26,7 +32,8 @@ data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int)
 const val DEFAULT_SPLIT_POSITION = 0.8f
 
 // What the desktop window keeps of its layout besides the mode: Avancé's split and panels, and the
-// window of each mode. Kept as one line of text, since that needs no new column
+// windows: one for Avancé and the pane alone, kept under Avancé, and Minimal's. Kept as one line of
+// text, since that needs no new column
 data class DesktopLayout(
     val splitPosition: Float = DEFAULT_SPLIT_POSITION,
     val isExplorerOpen: Boolean = false,
@@ -41,6 +48,18 @@ data class DesktopLayout(
             add("window${mode.stored}=${bounds.x},${bounds.y},${bounds.width},${bounds.height}")
         }
     }.joinToString(";")
+
+    // The windows as the app holds them: one for Avancé and the pane alone, under Avancé, and Minimal's.
+    // A line written when each mode had its window can hold two for those two: the mode the app opens
+    // in decides which is the one (the pane alone's if it opens there, else Avancé's), and the other's
+    // numbers are dropped. Opening in Minimal, Avancé's is the one, since Minimal goes back to Avancé
+    fun withOneWindowForAvanceAndThePane(openingIn: LayoutMode): DesktopLayout {
+        val shared = if (openingIn == LayoutMode.Rendered) windows[LayoutMode.Rendered] ?: windows[LayoutMode.Advanced]
+        else windows[LayoutMode.Advanced] ?: windows[LayoutMode.Rendered]
+        val one = windows.filterKeys { it == LayoutMode.Minimal } +
+            listOfNotNull(shared?.let { LayoutMode.Advanced to it })
+        return if (one == windows) this else copy(windows = one)
+    }
 
     companion object {
         // Anything missing or unreadable is left at its default: the line is never a reason not to open

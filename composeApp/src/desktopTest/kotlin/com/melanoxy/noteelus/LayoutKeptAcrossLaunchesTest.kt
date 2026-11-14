@@ -87,15 +87,71 @@ class LayoutKeptAcrossLaunchesTest {
         assertEquals(MIN_WINDOW_WIDTH to MIN_WINDOW_HEIGHT, width to height)
     }
 
+    // Avancé and the pane alone are one window: Avancé at its size, to the pane alone by the orange
+    // button (the window is not moved nor resized), and left there, through the red button: the app
+    // opens on the pane alone in the very window Avancé had (the owner, 14 November)
+    @Test
+    fun avanceAndThePaneAloneAreOneWindowThroughTheRedButton() {
+        launch(LayoutMode.Advanced, "exit")
+
+        val second = launch(LayoutMode.Rendered, "close", asIs = true)
+        assertEquals("Advanced", second.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), second.value("window"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), second.switchedWindow)
+
+        val third = launch(null, "exit")
+        assertEquals("Rendered", third.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Advanced).text(), third.value("window"))
+    }
+
+    // The same the other way, and through a kill: Avancé had its size, then the pane alone is left at
+    // another one; Avancé, back by the orange button, is in the pane alone's window, not its old one
+    @Test
+    fun thePaneAloneThenAvanceIsOneWindowThroughAKill() {
+        launch(LayoutMode.Advanced, "exit")
+        launch(LayoutMode.Rendered, "exit") // the pane alone's window is now the shared one
+        val second = launch(LayoutMode.Advanced, "wait", asIs = true)
+        assertEquals("Rendered", second.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Rendered).text(), second.value("window"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Rendered).text(), second.switchedWindow)
+
+        val third = launch(null, "exit")
+        assertEquals("Advanced", third.value("mode"))
+        assertEquals(ReopeningApp.boundsFor(LayoutMode.Rendered).text(), third.value("window"))
+    }
+
+    // A line written when each mode had its window can hold one for Avancé and another for the pane
+    // alone: the mode the app opens in decides which the window is
+    @Test
+    fun anOldLineWithTwoWindowsOpensInTheWindowOfTheModeItOpensIn() {
+        val first = launch(LayoutMode.Minimal, "exit")
+        val avance = ReopeningApp.boundsFor(LayoutMode.Advanced)
+        val pane = ReopeningApp.boundsFor(LayoutMode.Rendered)
+        for ((mode, expected) in listOf(LayoutMode.Rendered to pane, LayoutMode.Advanced to avance)) {
+            BundledSQLiteDriver().open(first.database).use { connection ->
+                connection.execSQL(
+                    "UPDATE userPreferences SET isEditorStartInMinimalistMode = ${mode.stored}, " +
+                        "uniqueId = 'split=600;explorer=0;folded=0;window0=${avance.text()};window2=${pane.text()}'"
+                )
+            }
+            val opened = launch(null, "exit")
+            assertEquals(mode.name, opened.value("mode"))
+            assertEquals(expected.text(), opened.value("window"), "opening in $mode")
+        }
+    }
+
     private fun com.melanoxy.noteelus.data.local.domain.model.WindowBounds.text() = "$x,$y,$width,$height"
 
     // What the app said it opened in, once it has ended the way it was told
-    private class Opened(val line: String, val database: String) {
+    private class Opened(val line: String, val database: String, val switchedLine: String?) {
         fun value(name: String): String =
             line.split(" ").firstOrNull { it.startsWith("$name=") }?.removePrefix("$name=") ?: fail("No $name in $line")
+
+        // The window after a switch of mode that left it alone
+        val switchedWindow: String get() = switchedLine?.removePrefix("SWITCHED window=") ?: fail("The app never switched in $line")
     }
 
-    private fun launch(goTo: LayoutMode?, quit: String): Opened {
+    private fun launch(goTo: LayoutMode?, quit: String, asIs: Boolean = false): Opened {
         val output = CopyOnWriteArrayList<String>()
         val java = File(System.getProperty("java.home"), "bin/java").path
         val processBuilder = ProcessBuilder(
@@ -109,6 +165,7 @@ class LayoutKeptAcrossLaunchesTest {
             ReopeningApp::class.java.name,
             goTo?.name ?: "-",
             quit,
+            if (asIs) "asis" else "-",
         ).redirectErrorStream(true)
         processBuilder.environment()["APPDATA"] = home.path
         val process = processBuilder.start().also { app = it }
@@ -129,6 +186,7 @@ class LayoutKeptAcrossLaunchesTest {
         return Opened(
             line = output.firstOrNull { it.startsWith("OPENED ") } ?: fail("The app never said what it opened in:\n$all"),
             database = output.first { it.startsWith("DATABASE ") }.removePrefix("DATABASE "),
+            switchedLine = output.firstOrNull { it.startsWith("SWITCHED ") },
         )
     }
 }
