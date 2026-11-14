@@ -76,8 +76,9 @@ interface DriveSync {
     val takenOutElsewhere: StateFlow<List<TakenOutElsewhere>> get() = nothingTakenOut
 
     // The password typed here for what waits of this container (its pass, spent here): followed at
-    // the sync this starts. false when the pass is not good, and nothing is followed
-    suspend fun followOut(containerUuid: String, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean = false
+    // the sync this starts, as the question showed it (taken: the line the owner clicked; what
+    // changed on Drive since asks again). false when the pass is not good, and nothing is followed
+    suspend fun followOut(taken: TakenOutElsewhere, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean = false
 
     // « Fusionner… » of a container kept out of Drive (keptOutOfDrive): this device's notes of it
     // sealed again under the key of the first device's key file, which Drive holds, then synced
@@ -130,4 +131,7 @@ data class TakenOutElsewhere(
     val container: com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity,
     val notes: Int,
     val isWhole: Boolean,
+    // What the question shows, by uuid: each Drive file as it was seen (DriveCrossings.stampOf). The
+    // yes is bound to it
+    val shown: Map<String, String> = emptyMap(),
 )

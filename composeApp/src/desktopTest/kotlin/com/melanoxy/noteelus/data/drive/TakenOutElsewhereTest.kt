@@ -24,7 +24,7 @@ class TakenOutElsewhereTest {
 
     private val drive = FakeDrive()
     private val a = SyncDevice(drive)
-    private val b = SyncDevice(drive).also { it.exits = SyncDevice.Exits.AskedLater }
+    private var b = SyncDevice(drive).also { it.exits = SyncDevice.Exits.AskedLater }
     private val marker = "QXZ-sortie"
     private var uuid = ""
 
@@ -272,6 +272,68 @@ class TakenOutElsewhereTest {
 
     // A plain file for the note's uuid in Travail's Drive folder, as someone who writes the account
     // would make it; createdBefore: its createdTime, older than the sealed file's
+    // The yes is bound to the Drive file as the question showed it (the review of the password at
+    // the exit): someone who writes the account rewrites that very file between the question and
+    // the sync that follows the yes. B keeps its sealed text, takes nothing it was not asked about,
+    // and asks again; a yes to what is shown then takes it
+    @Test
+    fun aPlainFileRewrittenAfterTheQuestionIsAskedAgainNeverTaken() = runBlocking<Unit> {
+        made()
+        assertEquals(PasteOutcome.Pasted, a.takeOut())
+        a.synced()
+        b.synced()
+        val shown = b.sync.takenOutElsewhere.value.single()
+        val plain = drive.files.values.single { it.appProperties[DRIVE_UUID] == uuid && it.appProperties[DRIVE_KIND] == DRIVE_KIND_NOTE }
+        plain.content = "le texte réécrit après la question"
+        plain.revision++
+        plain.version++
+        val pass = assertNotNull(b.vaultHere().passToLeave(b.containerNamed("Coffre").id, CONTAINER_PASSWORD.toCharArray()).pass)
+        assertTrue(b.sync.followOut(shown, pass))
+        b.synced()
+        b.synced()
+        assertTrue(b.isSealedHere(), "B followed a file it was never asked about")
+        assertEquals("le texte $marker", b.texts(b.containerNamed("Coffre").id)[uuid]?.second)
+        assertTrue(b.notes().none { it.content.contains("réécrit") }, "B took the rewritten text")
+        val again = b.sync.takenOutElsewhere.value.single()
+        assertTrue(again.shown != shown.shown, "the question shows the file as it is now")
+        // Its title alone changed (Drive's name, not its content): asked again too
+        drive.renameByHand(plain, "Autre titre.md")
+        val renamedPass = assertNotNull(b.vaultHere().passToLeave(b.containerNamed("Coffre").id, CONTAINER_PASSWORD.toCharArray()).pass)
+        assertTrue(b.sync.followOut(again, renamedPass))
+        b.synced()
+        assertTrue(b.isSealedHere(), "B followed a file renamed after its question")
+        assertEquals(listOf("Coffre"), b.sayYesToWhatWaits())
+        b.synced()
+        assertEquals("le texte réécrit après la question", b.noteOrNull(uuid)?.content)
+        assertNull(b.database.sealedDao().noteByUuid(uuid)?.sealedHead)
+    }
+
+    // A plain file added beside the sealed one (the sealed file kept, the plain one newer), B with
+    // an edit not sent: nothing decrypted, nothing in clear, before the question, after a refusal,
+    // ten passes, and across a restart of the app (the approvals and the waiting are in memory only)
+    @Test
+    fun aPlainFileForgedBesideTheSealedOneSendsNothingInClearAcrossTenPassesAndARestart() = runBlocking<Unit> {
+        made()
+        b.type(b.noteIdOf(uuid), "secret de B à côté $marker")
+        forgePlainFile(createdBefore = null)
+        b.synced()
+        assertTrue(drive.holding("secret de B").isEmpty(), "before the question: ${drive.holding("secret de B")}")
+        assertTrue(b.isSealedHere())
+        b.exits = SyncDevice.Exits.Refuses
+        repeat(10) { b.synced() }
+        assertTrue(drive.holding("secret de B").isEmpty(), "after a refusal: ${drive.holding("secret de B")}")
+        assertTrue(b.isSealedHere())
+        assertTrue(b.conflicts().none { it.noteUuid == uuid }, "no conflict offers to send it")
+        b = b.restarted()
+        repeat(2) { b.synced() }
+        b.unlock(b.containerNamed("Coffre").id)
+        repeat(3) { b.synced() }
+        assertTrue(drive.holding("secret de B").isEmpty(), "after a restart: ${drive.holding("secret de B")}")
+        assertTrue(b.isSealedHere())
+        assertEquals("secret de B à côté $marker", b.texts(b.containerNamed("Coffre").id)[uuid]?.second)
+        assertTrue(b.conflicts().none { it.noteUuid == uuid })
+    }
+
     private fun forgePlainFile(createdBefore: kotlin.time.Instant?) {
         val travail = drive.files.values.single { it.appProperties[DRIVE_KIND] == DRIVE_KIND_CONTAINER && it.name == "Travail" }
         val time = createdBefore ?: kotlin.time.Clock.System.now()
