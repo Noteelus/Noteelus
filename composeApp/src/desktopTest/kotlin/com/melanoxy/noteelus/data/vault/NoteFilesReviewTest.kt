@@ -347,4 +347,16 @@ class NoteFilesReviewTest {
         assertNotEquals(longer, added)
         assertContentEquals(bytes, File(app.folder, added).readBytes())
     }
+
+    // A file stored in this run whose line is in no text yet (the picker has copied it, the editor
+    // has not written its line) is not the running clean-up's to take: the next launch judges it
+    @Test
+    fun aFileStoredInThisRunWaitsForTheNextLaunch() = runBlocking {
+        val note = app.note(NotePlace.Container(app.container("Travail")), "Note", "texte")
+        app.session.openNote(note)
+        val stored = noteFiles.batch(note, null, "texte").store("photo.png", "png", byteArrayOf(9, 8, 7)).storedName
+        assertEquals(emptySet(), noteFiles.cleanUpAtLaunch())
+        assertEquals(setOf(stored), plainFiles())
+        assertEquals(setOf(stored), aNewRun().cleanUpAtLaunch())
+    }
 }

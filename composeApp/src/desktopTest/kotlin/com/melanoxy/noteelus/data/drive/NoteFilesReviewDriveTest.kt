@@ -287,4 +287,23 @@ class NoteFilesReviewDriveTest {
         assertEquals(1, liveCopies(picture))
         assertEquals(0, trashedCopies(picture))
     }
+
+    // Only the pass of the files that follows a sync of the notes takes a file out of Drive: one the
+    // pane asks for, with the notes as they were, takes nothing
+    @Test
+    fun aPassThatDoesNotFollowASyncOfTheNotesTakesNothingOutOfDrive() = runBlocking {
+        a.file(picture, pictureBytes)
+        val note = a.note(a.folder("Photos"), "Voyage", "![Le tram]($picture)")
+        a.syncedWithFiles()
+        a.edit(note, "sans photo")
+        a.syncedWithFiles()
+        assertEquals(setOf(picture), a.launch())
+
+        a.sync.syncFilesNow()
+        assertEquals(1, liveCopies(picture))
+        assertEquals(setOf(picture), a.storage.goneFileNames())
+        a.syncedWithFiles()
+        assertEquals(0, liveCopies(picture))
+        assertEquals(1, trashedCopies(picture))
+    }
 }
