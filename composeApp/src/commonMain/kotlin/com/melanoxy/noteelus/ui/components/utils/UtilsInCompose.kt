@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -53,6 +54,10 @@ class RoundedCutoutShape(private val cornerRadius: Float = 16f) : Shape {
 
         val cutoutX = size.width * 0.7f  // 75% of width, clearer than 0.7
 
+        // Where the notch ends and the foot, the thin strip under the orange button, begins
+        val footTop = size.height / 1.2f
+        val footRadius = (size.height - footTop) / 2f
+
         return Outline.Generic(
             Path().apply {
                 // Starting point
@@ -74,30 +79,25 @@ class RoundedCutoutShape(private val cornerRadius: Float = 16f) : Shape {
                 )
 
                 // Vertical line down
-                lineTo(cutoutX, size.height / 1.2f - cornerRadius)
+                lineTo(cutoutX, footTop - cornerRadius)
 
                 // Cutout bottom corner
                 quadraticTo(
-                    cutoutX, size.height / 1.2f,
-                    cutoutX + cornerRadius, size.height / 1.2f
+                    cutoutX, footTop,
+                    cutoutX + cornerRadius, footTop
                 )
 
-                // Horizontal line to right edge
-                lineTo(size.width - cornerRadius, size.height / 1.2f)
+                // The foot: the strip under the notch, along the top of the strip to its end
+                lineTo(size.width - footRadius, footTop)
 
-                // Right curve
-                quadraticTo(
-                    size.width, size.height / 1.2f,
-                    size.width, size.height / 1.2f + cornerRadius
-                )
-
-                // Right side vertical
-                lineTo(size.width, size.height - cornerRadius)
-
-                // Bottom-right corner
-                quadraticTo(
-                    size.width, size.height,
-                    size.width - cornerRadius, size.height
+                // Its end: a half circle as tall as the strip. (The corner radius is in pixels and
+                // the strip, a sixth of the bar, is less than two of them tall: two corners at that
+                // radius cross each other and leave a sliver, so the end's radius comes from the strip.)
+                arcTo(
+                    rect = Rect(size.width - 2f * footRadius, footTop, size.width, size.height),
+                    startAngleDegrees = -90f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
                 )
 
                 // Bottom line
