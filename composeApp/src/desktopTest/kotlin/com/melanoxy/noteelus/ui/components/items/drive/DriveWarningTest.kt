@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.drive_warning_conflict
+import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
 import noteelus.composeapp.generated.resources.drive_warning_failed
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
 import org.jetbrains.compose.resources.getString
@@ -87,6 +88,12 @@ class DriveWarningTest {
         for (error in listOf(DriveSyncError.RateLimited, DriveSyncError.Drive, DriveSyncError.Unexpected)) {
             assertEquals(DriveProblem.SyncFailed, driveProblemOf(DriveSyncState.Error(error), emptyList()))
         }
+        // A container encrypted on two devices, kept out of Drive here: said while nothing else is wrong,
+        // after a conflict and a failure, which have something to click
+        assertEquals(DriveProblem.EncryptedTwice, driveProblemOf(synced, emptyList(), listOf("Coffre")))
+        assertEquals(DriveProblem.EncryptedTwice, driveProblemOf(DriveSyncState.Offline, listOf(conflict(mergingByHand = true)), listOf("Coffre")))
+        assertEquals(DriveProblem.Conflict, driveProblemOf(synced, listOf(conflict()), listOf("Coffre")))
+        assertEquals(DriveProblem.SyncFailed, driveProblemOf(DriveSyncState.Error(DriveSyncError.Drive), emptyList(), listOf("Coffre")))
     }
 
     @Test
@@ -98,8 +105,10 @@ class DriveWarningTest {
             DriveProblem.Conflict to getString(Res.string.drive_warning_conflict),
             DriveProblem.SignIn to getString(Res.string.drive_warning_reconnect),
             DriveProblem.SyncFailed to getString(Res.string.drive_warning_failed),
+            DriveProblem.EncryptedTwice to getString(Res.string.drive_warning_encrypted_twice),
         )
-        assertEquals(3, said.values.toSet().size, "three problems, three different sentences")
+        assertEquals(DriveProblem.entries.toSet(), said.keys)
+        assertEquals(4, said.values.toSet().size, "four problems, four different sentences")
         for ((problem, sentence) in said) {
             TestScene { NoteeTheme { DriveWarningIcon(problem = problem, onClick = {}) } }.use { scene ->
                 assertNotNull(scene.warning(), "the icon for $problem")
