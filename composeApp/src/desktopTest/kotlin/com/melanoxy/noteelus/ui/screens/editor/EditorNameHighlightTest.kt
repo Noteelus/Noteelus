@@ -320,4 +320,52 @@ class EditorNameHighlightTest {
             "Nothing may be drawn over the line numbers gutter",
         )
     }
+
+    @Test
+    fun noStaleHighlightOnTyping() = runBlocking {
+        val scene = open()
+        app.waitUntil("results and folds are shown") {
+            scene.renderFrame()
+            val shown = scene.shownText()
+            "→ 6" in shown && linkUuid !in shown
+        }
+
+        // Baseline in prose ("# Refonte"): nothing is lit at the use of `marge`
+        scene.caretAt(TextRange(2))
+        val baseImage = scene.capture()
+        val shownBefore = scene.shownText()
+        val useStartBefore = shownBefore.indexOf("+ marge") + 2
+        val baseUseRgbs = (0 until "marge".length).map { i ->
+            scene.backgroundRgbAt(baseImage, useStartBefore + i)
+        }
+
+        // Put caret at the end of the definition `marge` in `::var[Marge]{marge=5}`
+        val caretInMargeDef = note.indexOf("marge=5") + "marge".length
+        scene.caretAt(TextRange(caretInMargeDef))
+        val litImage = scene.capture()
+        for (i in 0 until "marge".length) {
+            val litRgb = scene.backgroundRgbAt(litImage, useStartBefore + i)
+            val dist = colorDistance(baseUseRgbs[i], litRgb)
+            assertTrue(dist >= 10, "Use of 'marge' character $i should be lit before typing (dist=$dist)")
+        }
+
+        // Type "x" so the definition becomes `margex`, which has no uses
+        val expectedNote = note.replace("{marge=5}", "{margex=5}")
+        scene.typeText("x")
+        app.waitForEditorText(expectedNote)
+        app.settle()
+        scene.frames(6)
+
+        val afterImage = scene.capture()
+        val shownAfter = scene.shownText()
+        val useStartAfter = shownAfter.indexOf("+ marge") + 2
+        for (i in 0 until "marge".length) {
+            assertEquals(
+                baseUseRgbs[i],
+                scene.backgroundRgbAt(afterImage, useStartAfter + i),
+                "Former use of 'marge' character $i must return to baseline after typing 'x'",
+            )
+        }
+        assertEquals(expectedNote, app.editorText)
+    }
 }

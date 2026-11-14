@@ -627,7 +627,7 @@ private fun collectFormulaOccurrences(
 
 // Lexes a formula source with the same rules as tokensOf in NoteeFormula.kt, emitting each variable,
 // table, link, api, or column name token with RowNames scoping
-private inline fun scanFormulaNames(
+internal inline fun scanFormulaNames(
     source: String,
     baseOffset: Int,
     rowColumns: Set<String>,

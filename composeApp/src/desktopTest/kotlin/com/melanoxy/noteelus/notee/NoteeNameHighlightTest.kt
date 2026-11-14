@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.notee
 
 import java.io.File
+import kotlin.random.Random
 import kotlin.system.measureTimeMillis
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -443,5 +444,454 @@ class NoteeNameHighlightTest {
             assertEquals(1 + 36, occ2.size)
         }
         assertTrue(elapsed < 300, "Expected < 300 ms on 2,000-line note, took ${elapsed} ms")
+    }
+
+    private data class RecordedNameKey(
+        val table: String?,
+        val name: String,
+    )
+
+    private class GeneratedNote(
+        val text: String,
+        val occurrencesByName: Map<RecordedNameKey, List<NoteeNameOccurrence>>,
+        val proseOffsets: List<Int>,
+        val formulas: List<String>,
+    )
+
+    private fun generateNote(seed: Int): GeneratedNote {
+        val rng = Random(seed)
+        val fieldPool = listOf("Budget", "Épargne", "Coût", "Réserve", "Marge", "Plafond", "Acompte", "Impôt", "Solde", "Taux_été")
+        val tablePool = listOf("Lots", "Dépenses", "Achats", "Étapes", "Postes")
+        val columnPool = listOf("Prévus", "Passés", "Tarif", "Quantité", "Montant", "Heures", "Écart", "Bonus")
+        val linkPool = listOf("Suivi", "Bilan", "Annuel", "Archive", "Équipe")
+        val linkKeyPool = listOf("total", "reste", "solde", "clé")
+        val apiPool = listOf("meteo", "cours", "indice", "tarifs")
+        val apiKeyPool = listOf("temp", "taux", "valeur")
+        val uuid = "e7f2880a-6950-4820-8328-3d3663528768"
+
+        val fields = fieldPool.shuffled(rng).take(rng.nextInt(2, 5))
+        val tableName = tablePool.random(rng)
+        val shuffledCols = columnPool.shuffled(rng)
+        val col1 = shuffledCols[0]
+        val col2 = shuffledCols[1]
+        // Columns named as fields sometimes
+        val col3 = if (rng.nextBoolean()) fields.first() else shuffledCols[2]
+        val nonColumnField = fields.first { !it.equals(col3, ignoreCase = true) }
+        val linkName = linkPool.random(rng)
+        val linkKey = linkKeyPool.random(rng)
+        val apiName = apiPool.random(rng)
+        val apiKey = apiKeyPool.random(rng)
+
+        fun varyCase(word: String): String = when (rng.nextInt(4)) {
+            0 -> word
+            1 -> word.lowercase()
+            2 -> word.uppercase()
+            else -> word.lowercase().replaceFirstChar { it.uppercaseChar() }
+        }
+
+        fun anotherCase(word: String): String =
+            if (word == word.lowercase()) word.uppercase() else word.lowercase()
+
+        val sb = StringBuilder()
+        val recorded = LinkedHashMap<RecordedNameKey, MutableList<NoteeNameOccurrence>>()
+        val proseOffsets = ArrayList<Int>()
+        val formulas = ArrayList<String>()
+
+        fun appendName(written: String, isDefinition: Boolean, table: String? = null) {
+            val start = sb.length
+            sb.append(written)
+            val end = sb.length
+            val key = RecordedNameKey(table?.lowercase(), written.lowercase())
+            recorded.getOrPut(key) { ArrayList() } += NoteeNameOccurrence(start, end, isDefinition)
+        }
+
+        fun appendPlainProseLine(line: String) {
+            val start = sb.length
+            sb.append(line)
+            val end = sb.length
+            for (offset in start..end) {
+                proseOffsets += offset
+            }
+            sb.append('\n')
+        }
+
+        val buildFieldsBlock: () -> Unit = {
+            val f0Def = varyCase(fields[0])
+            sb.append("::var[Libellé 0]{")
+            appendName(f0Def, isDefinition = true)
+            sb.append("=").append(rng.nextInt(10, 500)).append("}\n")
+
+            val f1Def = varyCase(fields[1])
+            sb.append("::var[Libellé 1]{")
+            appendName(f1Def, isDefinition = true)
+            if (rng.nextBoolean()) {
+                val u0 = varyCase(fields[0])
+                sb.append("=\${")
+                appendName(u0, isDefinition = false)
+                sb.append(" * 2}}\n")
+                formulas += "$u0 * 2"
+            } else {
+                sb.append("=").append(rng.nextInt(10, 500)).append("}\n")
+            }
+
+            for (i in 2 until fields.size) {
+                val fiDef = varyCase(fields[i])
+                sb.append("::var[Libellé $i]{")
+                appendName(fiDef, isDefinition = true)
+                sb.append("=").append(rng.nextInt(10, 500)).append("}\n")
+            }
+
+            // Some fields written twice with another case (second ::var is definedTwice, not a definition)
+            if (rng.nextBoolean()) {
+                val dupName = anotherCase(f0Def)
+                sb.append("::var[Doublon]{$dupName=").append(rng.nextInt(1, 99)).append("}\n")
+            }
+        }
+
+        val buildLinkBlock: () -> Unit = {
+            sb.append("::note[Note liée]{")
+            appendName(varyCase(linkName), isDefinition = true)
+            sb.append("=").append(uuid).append("}\n")
+        }
+
+        val buildApiBlock: () -> Unit = {
+            sb.append("```api ")
+            appendName(varyCase(apiName), isDefinition = true)
+            sb.append('\n')
+            val uField = varyCase(fields[0])
+            sb.append("GET https://api.example.com/v1?b=\${")
+            appendName(uField, isDefinition = false)
+            sb.append("}\n```\n")
+            formulas += uField
+        }
+
+        val buildTableBlock: () -> Unit = {
+            sb.append("Table: ")
+            appendName(varyCase(tableName), isDefinition = true)
+            sb.append('\n')
+            sb.append("| ")
+            appendName(varyCase(col1), isDefinition = true, table = tableName)
+            sb.append(" | ")
+            appendName(varyCase(col2), isDefinition = true, table = tableName)
+            sb.append(" | ")
+            appendName(varyCase(col3), isDefinition = true, table = tableName)
+            sb.append(" |\n")
+            sb.append("|:---|---:|---:|\n")
+
+            // Row 1: =col1 - col2
+            val r1c1 = varyCase(col1)
+            val r1c2 = varyCase(col2)
+            sb.append("| ").append(rng.nextInt(10, 99)).append(" | ").append(rng.nextInt(1, 9)).append(" | =")
+            appendName(r1c1, isDefinition = false, table = tableName)
+            sb.append(" - ")
+            appendName(r1c2, isDefinition = false, table = tableName)
+            sb.append(" |\n")
+            formulas += "$r1c1 - $r1c2"
+
+            // Row 2: bare col3 (resolves to column inside table even when named as a field), bare field, and x.col
+            val r2c3 = varyCase(col3)
+            val r2Field = varyCase(nonColumnField)
+            val r2Tab = varyCase(tableName)
+            val r2Col1 = varyCase(col1)
+            sb.append("| ").append(rng.nextInt(10, 99)).append(" | =")
+            appendName(r2c3, isDefinition = false, table = tableName)
+            sb.append(" + ")
+            appendName(r2Field, isDefinition = false, table = null)
+            sb.append(" | =")
+            appendName(r2Tab, isDefinition = false, table = null)
+            sb.append('.')
+            appendName(r2Col1, isDefinition = false, table = tableName)
+            sb.append(" |\n")
+            formulas += "$r2c3 + $r2Field"
+            formulas += "$r2Tab.$r2Col1"
+
+            // Row 3: =sum(x.col)
+            val r3Tab1 = varyCase(tableName)
+            val r3Col2 = varyCase(col2)
+            val r3Tab2 = varyCase(tableName)
+            val r3Col3 = varyCase(col3)
+            sb.append("| Total | =sum(")
+            appendName(r3Tab1, isDefinition = false, table = null)
+            sb.append('.')
+            appendName(r3Col2, isDefinition = false, table = tableName)
+            sb.append(") | =sum(")
+            appendName(r3Tab2, isDefinition = false, table = null)
+            sb.append('.')
+            appendName(r3Col3, isDefinition = false, table = tableName)
+            sb.append(") |\n")
+            formulas += "sum($r3Tab1.$r3Col2)"
+            formulas += "sum($r3Tab2.$r3Col3)"
+        }
+
+        val buildValueProseBlock: () -> Unit = {
+            // Prose with $name, ${a + name * 2}, x.col, sum(x.col), link.key, api.key, and plain words without $
+            val pStart = sb.length
+            val plainWord = varyCase(fields[0])
+            sb.append("Prose avec $plainWord puis ")
+            for (offset in pStart..sb.length) proseOffsets += offset
+
+            // Bare $name in prose (resolves to the field even when col3 shares its name)
+            val bareField = varyCase(fields[0])
+            sb.append('$')
+            appendName(bareField, isDefinition = false, table = null)
+            formulas += bareField
+
+            val mid1Start = sb.length
+            sb.append(" et ")
+            for (offset in (mid1Start + 1)..sb.length) proseOffsets += offset
+
+            // ${a + name * 2}
+            val fA = varyCase(fields[0])
+            val fB = varyCase(fields[1])
+            sb.append("\${")
+            appendName(fA, isDefinition = false, table = null)
+            sb.append(" + ")
+            appendName(fB, isDefinition = false, table = null)
+            sb.append(" * 2}")
+            formulas += "$fA + $fB * 2"
+
+            val mid2Start = sb.length
+            sb.append(" ainsi que ")
+            for (offset in (mid2Start + 1)..sb.length) proseOffsets += offset
+
+            // ${x.col} and ${sum(x.col)}
+            val pTab1 = varyCase(tableName)
+            val pCol1 = varyCase(col3)
+            sb.append("\${")
+            appendName(pTab1, isDefinition = false, table = null)
+            sb.append('.')
+            appendName(pCol1, isDefinition = false, table = tableName)
+            sb.append("} et \${sum(")
+            val pTab2 = varyCase(tableName)
+            val pCol2 = varyCase(col1)
+            appendName(pTab2, isDefinition = false, table = null)
+            sb.append('.')
+            appendName(pCol2, isDefinition = false, table = tableName)
+            sb.append(")} et \${")
+            formulas += "$pTab1.$pCol1"
+            formulas += "sum($pTab2.$pCol2)"
+
+            // ${link.key} and ${api.key}
+            val pLink = varyCase(linkName)
+            appendName(pLink, isDefinition = false, table = null)
+            sb.append('.').append(linkKey).append("} et \${")
+            val pApi = varyCase(apiName)
+            appendName(pApi, isDefinition = false, table = null)
+            sb.append('.').append(apiKey).append("}")
+            formulas += "$pLink.$linkKey"
+            formulas += "$pApi.$apiKey"
+
+            val endStart = sb.length
+            sb.append(" fin de ligne.")
+            for (offset in (endStart + 1)..sb.length) proseOffsets += offset
+            sb.append('\n')
+        }
+
+        val buildPlainProseBlock1: () -> Unit = {
+            appendPlainProseLine(
+                "Texte ordinaire : ${varyCase(fields[0])} ${varyCase(fields[1])} ${varyCase(col3)} ${varyCase(tableName)} ${varyCase(col1)} ${varyCase(col2)} ${varyCase(linkName)} ${varyCase(apiName)} sans signe.",
+            )
+        }
+
+        val buildPlainProseBlock2: () -> Unit = {
+            appendPlainProseLine(
+                "Autre paragraphe avec ${anotherCase(fields[0])} et ${anotherCase(tableName)} et ${anotherCase(col1)} et ${anotherCase(linkName)} écrits en prose.",
+            )
+        }
+
+        val blocks = listOf(
+            buildFieldsBlock,
+            buildLinkBlock,
+            buildApiBlock,
+            buildTableBlock,
+            buildValueProseBlock,
+            buildPlainProseBlock1,
+            buildPlainProseBlock2,
+        ).shuffled(rng)
+
+        blocks.forEachIndexed { index, block ->
+            if (index > 0) sb.append('\n')
+            block()
+        }
+
+        return GeneratedNote(
+            text = sb.toString(),
+            occurrencesByName = recorded,
+            proseOffsets = proseOffsets,
+            formulas = formulas,
+        )
+    }
+
+    @Test
+    fun generatedNotesMatchRecordedDefinitionsUsesAndPlainProse() {
+        for (seed in 1..200) {
+            val generated = generateNote(seed)
+            val text = generated.text
+            val definedNames = noteeValuesOf(parseNoteeBlocks(text)).definedNames()
+            val sampleRng = Random(seed)
+
+            for ((key, expected) in generated.occurrencesByName) {
+                assertTrue(expected.isNotEmpty(), "Seed $seed: empty recorded list for $key")
+                for (i in expected.indices) {
+                    val occ = expected[i]
+                    assertTrue(occ.start < occ.end, "Seed $seed: empty range $occ for $key")
+                    if (i > 0) {
+                        assertTrue(
+                            expected[i - 1].end < occ.start,
+                            "Seed $seed: overlapping or unordered ranges ${expected[i - 1]} and $occ for $key",
+                        )
+                    }
+                    assertTrue(
+                        text.substring(occ.start, occ.end).equals(key.name, ignoreCase = true),
+                        "Seed $seed: range text '${text.substring(occ.start, occ.end)}' does not match '${key.name}'",
+                    )
+                }
+
+                val allCarets = expected.flatMap { occ -> (occ.start..occ.end).map { caret -> caret to occ } }
+                val sampledCarets = allCarets.shuffled(sampleRng).take(5)
+                for ((caret, expectedOcc) in sampledCarets) {
+                    val token = assertNotNull(
+                        noteeNameAt(text, caret),
+                        "Seed $seed: expected name token at caret=$caret for $key",
+                    )
+                    assertTrue(
+                        token.name.equals(key.name, ignoreCase = true),
+                        "Seed $seed: expected token name '${key.name}', got '${token.name}' at caret=$caret",
+                    )
+                    assertEquals(expectedOcc.start, token.start, "Seed $seed: token start mismatch at caret=$caret")
+                    assertEquals(expectedOcc.end, token.end, "Seed $seed: token end mismatch at caret=$caret")
+
+                    val actual = noteeNameOccurrences(text, token, definedNames)
+                    assertEquals(
+                        expected,
+                        actual,
+                        "Seed $seed: occurrences mismatch for $key at caret=$caret",
+                    )
+                    for (i in actual.indices) {
+                        val range = actual[i]
+                        if (i > 0) assertTrue(actual[i - 1].end <= range.start, "Seed $seed: overlapping ranges in $actual")
+                        assertTrue(
+                            text.substring(range.start, range.end).equals(key.name, ignoreCase = true),
+                            "Seed $seed: occurrence text '${text.substring(range.start, range.end)}' != '${key.name}'",
+                        )
+                    }
+                }
+            }
+
+            for (caret in generated.proseOffsets) {
+                assertNull(
+                    noteeNameAt(text, caret),
+                    "Seed $seed: expected null in plain prose at caret=$caret ('${text.take(caret).takeLast(12)}|${text.drop(caret).take(12)}')",
+                )
+            }
+        }
+    }
+
+    private fun extractNoteFormulas(text: String): List<String> {
+        val formulas = ArrayList<String>()
+        val toSee = ArrayDeque<Iterator<NoteeBlock>>()
+        toSee.addLast(parseNoteeBlocks(text).iterator())
+        while (toSee.isNotEmpty()) {
+            val iter = toSee.last()
+            if (!iter.hasNext()) {
+                toSee.removeLast()
+                continue
+            }
+            when (val block = iter.next()) {
+                is NoteeBlock.Container -> toSee.addLast(block.blocks.iterator())
+                is NoteeBlock.Table -> {
+                    for (row in block.rows) {
+                        for (cell in row.cells) {
+                            if (cell.isFormula) {
+                                formulas += cell.text.substring(1)
+                            } else {
+                                for (site in findNoteeValues(text.substring(cell.start, cell.end))) {
+                                    formulas += site.source
+                                }
+                            }
+                        }
+                    }
+                }
+                is NoteeBlock.Directive -> {
+                    if (block.name.substringBefore('-').equals("var", ignoreCase = true)) {
+                        val field = readNoteeField(block) as? NoteeField
+                        if (field != null && field.value.kind == NoteeValueKind.Computed) {
+                            formulas += field.value.text.removePrefix("\${").removeSuffix("}")
+                        }
+                    }
+                }
+                is NoteeBlock.Paragraph, is NoteeBlock.Title, is NoteeBlock.Quote, is NoteeBlock.ItemList -> {
+                    for (site in findNoteeValues(text.substring(block.start, block.end))) {
+                        formulas += site.source
+                    }
+                }
+                else -> {}
+            }
+        }
+        return formulas
+    }
+
+    private fun assertFormulaScannerMatchesLexer(source: String) {
+        val parsed = readNoteeFormula(source)
+        if (parsed.error != null) return
+
+        val emitted = ArrayList<NoteeNameToken>()
+        scanFormulaNames(
+            source = source,
+            baseOffset = 0,
+            rowColumns = emptySet(),
+            tableName = null,
+            tableBlockStart = -1,
+        ) { emitted += it }
+
+        val topWords = emitted.filter { it.table == null }.map { it.name }
+        assertEquals(
+            parsed.names.map { it.name },
+            topWords,
+            "Top-level formula names mismatch for '$source'",
+        )
+
+        val scannedNames = ArrayList<NoteeFormulaName>()
+        var i = 0
+        while (i < emitted.size) {
+            val tok = emitted[i]
+            assertNull(tok.table, "Unexpected after-dot token '${tok.name}' without top-level prefix in '$source'")
+            val next = emitted.getOrNull(i + 1)
+            if (next != null && next.table != null) {
+                assertEquals(tok.name, next.table, "After-dot prefix mismatch in '$source'")
+                scannedNames += NoteeFormulaName(tok.name, next.name)
+                i += 2
+            } else {
+                scannedNames += NoteeFormulaName(tok.name, null)
+                i += 1
+            }
+        }
+        assertEquals(
+            parsed.names,
+            scannedNames,
+            "Formula names and after-dot keys mismatch for '$source'",
+        )
+    }
+
+    @Test
+    fun scanFormulaNamesMatchesReadNoteeFormulaOnDemoAndGeneratedNotes() {
+        val valise = File("src/commonMain/composeResources/files/demo/lisbonne-valise.md").readText()
+        val budget = File("src/commonMain/composeResources/files/demo/lisbonne-budget.md").readText()
+        val demoFormulas = extractNoteFormulas(valise) + extractNoteFormulas(budget)
+        assertTrue(demoFormulas.isNotEmpty())
+        for (source in demoFormulas) {
+            assertNull(readNoteeFormula(source).error, "Demo formula '$source' should read without error")
+            assertFormulaScannerMatchesLexer(source)
+        }
+
+        for (seed in 1..200) {
+            val generated = generateNote(seed)
+            val allFormulas = generated.formulas + extractNoteFormulas(generated.text)
+            assertTrue(allFormulas.isNotEmpty())
+            for (source in allFormulas) {
+                assertNull(readNoteeFormula(source).error, "Seed $seed formula '$source' should read without error")
+                assertFormulaScannerMatchesLexer(source)
+            }
+        }
     }
 }
