@@ -382,6 +382,53 @@ class SealedImportTest {
         assertEquals(listOf("$fileUuid.nfile"), File(target.folder, "sealed/${made.containerUuid}").list()!!.filter { it.startsWith(fileUuid) }, "nothing put aside is left")
     }
 
+    // The check of K6: how long Importer takes for a big zip of the app's own export, stored as
+    // Noteelus writes it and deflated as Finder compresses it. Run only when asked
+    // (-PzipTiming=200, in megabytes): it writes that much twice
+    @Test
+    fun theTimeOfABigImport() = runBlocking<Unit> {
+        val megabytes = System.getProperty("noteelus.zipTiming")?.toIntOrNull() ?: return@runBlocking
+        val made = exported()
+        val all = ZipArchive.of(made.zip).entries.filter { !it.isDirectory }
+        val indexPath = all.first { it.path.endsWith("/index.json") }.path
+        val dir = indexPath.substringBeforeLast('/')
+        val uuids = List(megabytes / 10) { Uuid.random().toString() }
+        val index = Json.parseToJsonElement(all.first { it.path == indexPath }.bytes().decodeToString()).jsonObject
+        val bigIndex = JsonObject(index + ("files" to JsonArray(index.getValue("files").jsonArray + uuids.map { JsonPrimitive(it) })))
+        for (deflate in listOf(false, true)) {
+            val device = VaultFixture().also { extra += it }
+            val file = File.createTempFile("big", ".zip").apply { deleteOnExit() }
+            java.util.zip.ZipOutputStream(file.outputStream().buffered()).use { zip ->
+                fun add(path: String, bytes: ByteArray) {
+                    val entry = java.util.zip.ZipEntry(path)
+                    if (deflate) entry.method = java.util.zip.ZipEntry.DEFLATED
+                    else {
+                        entry.method = java.util.zip.ZipEntry.STORED
+                        entry.size = bytes.size.toLong(); entry.compressedSize = bytes.size.toLong()
+                        entry.crc = java.util.zip.CRC32().also { it.update(bytes) }.value
+                    }
+                    zip.putNextEntry(entry); zip.write(bytes); zip.closeEntry()
+                }
+                for (entry in all) add(entry.path, if (entry.path == indexPath) Json.encodeToString(JsonObject.serializer(), bigIndex).encodeToByteArray() else entry.bytes())
+                val piece = ByteArray(10 shl 20)
+                uuids.forEachIndexed { i, uuid ->
+                    java.util.Random(i.toLong()).nextBytes(piece)
+                    "NEF1".encodeToByteArray().copyInto(piece)
+                    add("$dir/$uuid.nfile", piece)
+                }
+            }
+            val start = System.nanoTime()
+            val bytes = file.readBytes()
+            val read = System.nanoTime()
+            val folders = ZipArchive.of(bytes).contents().folders
+            val listed = System.nanoTime()
+            assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Imported("Coffre")), device.repository.importSealedFolders(folders))
+            val imported = System.nanoTime()
+            println("ZIP TIMING ${if (deflate) "deflated" else "stored"} ${file.length() shr 20} MB: read ${(read - start) / 1_000_000} ms, listed ${(listed - read) / 1_000_000} ms, imported ${(imported - listed) / 1_000_000} ms")
+            file.delete()
+        }
+    }
+
     // A disk that is full when the second file is written
     private class FullAtTheSecondFile(delegate: FileSystem) : ForwardingFileSystem(delegate) {
         var sealedFilesStarted = 0
