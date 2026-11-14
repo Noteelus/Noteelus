@@ -170,10 +170,12 @@ internal class EditorFolds(private val nameOf: (String) -> String?, private val 
         return lastFolds
     }
 
-    // An edit of the field, no identifier cut by it, and its selection out of them
+    // An edit of the field, no identifier cut by it, and its selection out of them. While a keyboard
+    // composes a word its selection is its own, and so is its text unless it cuts an identifier: the
+    // keyboard then starts again from the text kept whole
     fun guarded(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-        if (new.composition != null) return new
         val (text, start, end) = noteeGuardedEdit(old.text, old.selection.start to old.selection.end, new.text, new.selection.start to new.selection.end, ::of)
+        if (new.composition != null && text == new.text) return new
         if (text == new.text && start == new.selection.start && end == new.selection.end) return new
         return TextFieldValue(new.annotatedString.takeIf { text == new.text } ?: AnnotatedString(text), TextRange(start, end))
     }
@@ -497,8 +499,15 @@ private fun TextFieldValue.without(start: Int, end: Int): TextFieldValue {
 // The field tells a screen reader the text shown, its pads in, and a reader that types or deletes
 // hands the whole text shown back with its change: the change alone goes into the note, at the note's
 // offsets, and a pad it took out was never in the note. Spaces taken out of a run of spaces, a pad and
-// the cell's own, are taken from the pad first
-internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue {
+// the cell's own, are taken from the pad first.
+//
+// A reader that read the text a moment before (a result came since, a table was scrolled, the editor
+// got wider) hands back a text that differs from the one shown now in several places, and all that
+// stands between the first and the last looks written by it: taken so, the pads, the results and the
+// names of the files would go into the note, and what a cut table hides would go out of it. So what
+// a reader replaces must be characters of the note, each one shown, and what it takes out no more than
+// what was shown: any other text is not taken (null), the note stays as it is
+internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownText, newShown: String): TextFieldValue? {
     val old = shown.text
     var prefix = 0
     val most = minOf(old.length, newShown.length)
@@ -524,5 +533,7 @@ internal fun editorValueAfterShownEdit(value: TextFieldValue, shown: NoteeShownT
     }
     val start = shown.toNote(from)
     val end = maxOf(start, shown.toNote(to))
+    if (end - start > to - from) return null
+    if (inserted.isNotEmpty()) for (place in from until to) if (shown.toNote(place + 1) != shown.toNote(place) + 1) return null
     return TextFieldValue(value.text.replaceRange(start, end, inserted), TextRange(start + inserted.length))
 }
