@@ -150,9 +150,23 @@ class EncryptedContainerDialogsTest {
         app.waitUntil("the field shows what was typed", WAIT) { textFields.reversed()[fromTheEnd].first.length >= text.length }
     }
 
+    // Empties the field the way a person does once he has the caret at its end: Backspace, held.
+    // Backspace only deletes what is before the caret, so the caret has to be at the end and seen
+    // there first. A click does not promise it: the field's second click is a double click, which
+    // selects a word, and in a long text (the recovery key's) even a single click at the field's
+    // middle lands inside the text. Whether the keys that followed took the caret where the click
+    // had put it, or found it still at the end, depended on a frame: half the keys, or all of the
+    // text after the caret, stayed in the field when a frame came before the first one (under
+    // load). So the field takes the focus the way a tap gives it (nothing selects, nothing moves),
+    // and the keys wait for the caret at the end of the text
     private suspend fun TestScene.clearField(fromTheEnd: Int) {
-        val center = textFields.reversed()[fromTheEnd].second
-        clickAt(center.x, center.y)
+        val length = textFields.reversed()[fromTheEnd].first.length
+        // The field by its place among the fields, not by where it was seen: the dialog may have
+        // moved a little since
+        var seen = 0
+        val place = textFields.size - 1 - fromTheEnd
+        requestFocus { it.config.getOrNull(SemanticsProperties.EditableText) != null && seen++ == place }
+        app.waitUntil("the caret at the end of the field", WAIT) { focusedFieldSelection == TextRange(length, length) }
         repeat(60) { pressKey(Key.Backspace) }
         app.waitUntil("the field is empty", WAIT) { textFields.reversed()[fromTheEnd].first.isEmpty() }
     }
