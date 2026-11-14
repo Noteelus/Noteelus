@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.notee
 
+import androidx.compose.ui.text.TextRange
+import com.melanoxy.noteelus.notee.format.TextAndSelection
+import com.melanoxy.noteelus.notee.format.insertNoteLink
 import com.melanoxy.noteelus.ui.screens.composition.FileType
 
 // What the raw editor offers to type at its caret, while a formula or a construct of Notee 1 is
@@ -17,6 +20,7 @@ enum class NoteeSuggestionPlace {
     Colour, // after : in a text
     Callout, // after > [!
     Keys, // inside the {…} of a construct
+    NoteLink, // in the label of a ::note[ being typed at the start of a line: the notes it can link
 }
 
 // The construct whose {…} the caret is in
@@ -47,16 +51,22 @@ enum class NoteeSuggestionKind {
     Function, Column, Field, Table, Api, ApiKey, Link, LinkedName,
     Directive, NoteLink, Section, Graph, ApiFence, Language,
     Colour, Highlight, Underline, Callout, Key,
+    LinkedNote, // a note of this device, for the ::note[ being typed
 }
 
+// A note a ::note line typed by hand can link to: its title, its uuid, and where it is, « Conteneur
+// / Dossier », to tell two notes of one title apart
+data class NoteeLinkedNote(val title: String, val uuid: String, val where: String)
+
 // One choice: what the list shows, what it writes in place of what was typed, and where the caret
-// goes in what it writes
+// goes in what it writes. A note to link writes its whole line instead
 data class NoteeSuggestion(
     val label: String,
     val insert: String,
     val caretInInsert: Int = insert.length,
     val kind: NoteeSuggestionKind,
     val function: NoteeFunction? = null,
+    val note: NoteeLinkedNote? = null,
 )
 
 class NoteeSuggestions(val trigger: NoteeSuggestionTrigger, val choices: List<NoteeSuggestion>) {
@@ -67,9 +77,27 @@ class NoteeSuggestions(val trigger: NoteeSuggestionTrigger, val choices: List<No
         val (from, caret) = trigger.from to trigger.caret
         if (selectionStart != caret || selectionEnd != caret || caret > text.length) return null
         if (!text.regionMatches(from, trigger.typed, 0, trigger.typed.length) || from + trigger.typed.length != caret) return null
+        choice.note?.let { note -> return noteLinkTaken(note, text) }
         return text.substring(0, from) + choice.insert + text.substring(caret) to from + choice.caretInInsert
     }
+
+    // The whole line being typed, ::note[ and what follows it, replaced by the line « Lier une note »
+    // writes for that note: its name made unique in the note, a blank line around it (principle 8)
+    private fun noteLinkTaken(note: NoteeLinkedNote, text: String): Pair<String, Int> {
+        val lineStart = trigger.start
+        var lineEnd = text.indexOf('\n', trigger.caret).let { if (it < 0) text.length else it }
+        if (lineEnd > lineStart && text[lineEnd - 1] == '\r') lineEnd--
+        val without = text.removeRange(lineStart, lineEnd)
+        val values = noteeValuesOf(parseNoteeBlocks(without))
+        val written = TextAndSelection(without, TextRange(lineStart)).insertNoteLink(note.title, note.uuid, values::defines)
+        return written.text to written.selection.start
+    }
 }
+
+// The notes a ::note[ being typed can link to, as given (those whose title holds what is typed, in
+// the explorer's order), the first lit. An empty list says that none matches
+fun noteeNoteLinkSuggestionsOf(trigger: NoteeSuggestionTrigger, notes: List<NoteeLinkedNote>, untitled: String): NoteeSuggestions =
+    NoteeSuggestions(trigger, notes.map { NoteeSuggestion(it.title.ifEmpty { untitled }, insert = "", kind = NoteeSuggestionKind.LinkedNote, note = it) })
 
 // ---- THE TRIGGER AT THE CARET ----
 
@@ -85,6 +113,7 @@ fun noteeSuggestionTriggerAt(text: String, caret: Int): NoteeSuggestionTrigger? 
     if (line.isEmpty()) return null
     val fence = Fences(text, lineStart)
 
+    noteLinkTrigger(text, line, lineStart, caret, fence)?.let { return it }
     lineStartTrigger(line, lineStart, caret, fence)?.let { return it }
 
     // ${…} computes in a text and in an api's request, never in the code of another language
@@ -108,6 +137,25 @@ fun noteeSuggestionTriggerAt(text: String, caret: Int): NoteeSuggestionTrigger? 
     }
 
     return keysTrigger(line, lineStart, caret, fence) ?: valueTrigger(line, lineStart, caret, fence) ?: colourTrigger(line, lineStart, caret, fence)
+}
+
+// The label of a ::note[ typed by hand at the start of a line, no ] typed in it yet: the notes it can
+// link to. Only with nothing after the caret on the line, or the ]{} the choice « note » of :: writes:
+// in the label of a link already whole, a choice would write over it. Never in code, nor in a note
+// of a newer Notee, which the app does not write in. A ::note is a line of its own (4.18): a link in
+// the middle of a paragraph does not exist, and nothing is offered there
+private const val NOTE_LINK_OPENER = "::note["
+
+private fun noteLinkTrigger(text: String, line: String, lineStart: Int, caret: Int, fence: Fences): NoteeSuggestionTrigger? {
+    if (!line.startsWith(NOTE_LINK_OPENER)) return null
+    val typed = line.substring(NOTE_LINK_OPENER.length)
+    if (']' in typed || '\r' in typed) return null
+    var lineEnd = text.indexOf('\n', caret).let { if (it < 0) text.length else it }
+    if (lineEnd > caret && text[lineEnd - 1] == '\r') lineEnd--
+    val rest = text.substring(caret, lineEnd)
+    if (rest.isNotEmpty() && rest != "]{}") return null
+    if (fence.kind != null || isNoteeOfANewerVersion(text)) return null
+    return NoteeSuggestionTrigger(NoteeSuggestionPlace.NoteLink, lineStart, lineStart + NOTE_LINK_OPENER.length, caret, typed)
 }
 
 // The triggers a line starts with: ``` of an opener, ::, ::: and > [!
@@ -350,6 +398,8 @@ private fun allChoicesOf(trigger: NoteeSuggestionTrigger, names: List<NoteeDefin
             NoteeSuggestion(name, "$name]", kind = NoteeSuggestionKind.Callout)
         }
         NoteeSuggestionPlace.Keys -> keyChoices(trigger)
+        // The notes of the device, which the editor reads apart (noteeNoteLinkSuggestionsOf)
+        NoteeSuggestionPlace.NoteLink -> emptyList()
     }
 
 // The names a formula or a $ reads: the columns of the row first, then the note's, or one level

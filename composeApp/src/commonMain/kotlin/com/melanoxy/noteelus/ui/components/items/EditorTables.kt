@@ -29,7 +29,9 @@ import com.melanoxy.noteelus.notee.NoteeEditorResults
 import com.melanoxy.noteelus.notee.NoteeEditorShown
 import com.melanoxy.noteelus.notee.NoteeFold
 import com.melanoxy.noteelus.notee.NoteeFoldWords
+import com.melanoxy.noteelus.notee.NoteeUnfold
 import com.melanoxy.noteelus.notee.noteeFoldsOf
+import com.melanoxy.noteelus.notee.without
 import com.melanoxy.noteelus.notee.noteeGuardedEdit
 import com.melanoxy.noteelus.notee.NoteeResultWay
 import com.melanoxy.noteelus.notee.NoteeShownResult
@@ -148,27 +150,59 @@ internal class EditorTableScrolls {
 // What stands between a formula and its result, after it
 internal const val RESULT_ARROW = " → "
 
+// The identifier a click showed again (the owner's « 1-a », 14 November): its place in the text it
+// was shown for, from the start of what the click covers to the end of its fold. It stays shown while
+// both ends of the selection are inside it; anything else folds it again, if it is still one
+internal class EditorUnfolded(val text: String, val unfold: NoteeUnfold) {
+    // Its place in another text: the one the screen shows a frame behind, or one from elsewhere
+    fun unfoldIn(other: String): NoteeUnfold? = if (other === text || other == text) unfold else unfold.across(text, other)
+
+    fun holds(value: TextFieldValue): Boolean = unfoldIn(value.text)?.let { it.holds(value.selection.start) && it.holds(value.selection.end) } == true
+}
+
 // The identifiers folded for each text, the last one kept: the field's display, its guard and the
-// search read the same folds
-internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords) {
+// search read the same folds. The one shown again by a click is left out of what shows
+internal class EditorFolds(private val nameOf: (String) -> String?, private val words: NoteeFoldWords, val unfolded: EditorUnfolded? = null) {
     private var lastText: String? = null
     private var lastFolds: List<NoteeFold> = emptyList()
 
-    fun of(text: String): List<NoteeFold> {
+    // Every fold of the text, the one shown again too
+    fun all(text: String): List<NoteeFold> {
         if (text === lastText) return lastFolds
         lastFolds = noteeFoldsOf(text, nameOf, words)
         lastText = text
         return lastFolds
     }
 
-    // An edit of the field, no identifier cut by it, and its selection out of them. While a keyboard
+    // The folds that show
+    fun of(text: String): List<NoteeFold> = all(text).let { folds -> if (unfolded == null) folds else folds.without(unfolded.unfoldIn(text)) }
+
+    fun guarded(old: TextFieldValue, new: TextFieldValue): TextFieldValue = guardedWithUnfold(old, new).first
+
+    // An edit of the field, no identifier cut by it, and its selection out of them, but for the one
+    // shown again: an edit in it is as typed. It stays shown while the selection is in it, and the
+    // place it is at then comes back; once the selection leaves it, null, and the selection is kept
+    // out of every fold the text now has, that one too if it is still an identifier. While a keyboard
     // composes a word its selection is its own, and so is its text unless it cuts an identifier: the
     // keyboard then starts again from the text kept whole
-    fun guarded(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-        val (text, start, end) = noteeGuardedEdit(old.text, old.selection.start to old.selection.end, new.text, new.selection.start to new.selection.end, ::of)
-        if (new.composition != null && text == new.text) return new
-        if (text == new.text && start == new.selection.start && end == new.selection.end) return new
-        return TextFieldValue(new.annotatedString.takeIf { text == new.text } ?: AnnotatedString(text), TextRange(start, end))
+    fun guardedWithUnfold(old: TextFieldValue, new: TextFieldValue): Pair<TextFieldValue, EditorUnfolded?> {
+        val unfold = unfolded?.unfoldIn(old.text)
+        val guarded = noteeGuardedEdit(old.text, old.selection.start to old.selection.end, new.text, new.selection.start to new.selection.end, ::all, unfold)
+        val text = guarded.text
+        var start = guarded.selectionStart
+        var end = guarded.selectionEnd
+        val stays = guarded.unfold?.takeIf { it.holds(start) && it.holds(end) }?.let { EditorUnfolded(text, it) }
+        if (unfold != null && stays == null) {
+            // Folded again: the selection out of it as out of any other
+            val (_, outStart, outEnd) = noteeGuardedEdit(text, start to end, text, start to end, ::all)
+            start = outStart
+            end = outEnd
+        }
+        // The same as before when only the caret moved in it, so that nothing shows anew
+        val kept = if (stays != null && unfolded != null && stays.text == unfolded.text && stays.unfold == unfolded.unfold) unfolded else stays
+        if (new.composition != null && text == new.text) return new to kept
+        if (text == new.text && start == new.selection.start && end == new.selection.end) return new to kept
+        return TextFieldValue(new.annotatedString.takeIf { text == new.text } ?: AnnotatedString(text), TextRange(start, end)) to kept
     }
 }
 

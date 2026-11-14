@@ -137,6 +137,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
@@ -659,6 +661,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
         onSelectedNewFilesToJoin = ::addNewFilesToJoinInCurrentNote,
         suggestionNamesOf = ::suggestionNamesOf,
         onSuggestionTaken = ::onSuggestionTaken,
+        noteLinkChoices = noteLinkChoicesFlow(),
         linkFieldStateFlow = linkFieldMutableStateFlow.asStateFlow(),
         onLinkFieldConfirm = ::onLinkFieldConfirm,
         onLinkFieldDismiss = { linkFieldMutableStateFlow.value = null },
@@ -1165,6 +1168,14 @@ class EditorViewModel : ViewModel(), KoinComponent {
         )
         values.definedNames().also { lastNames = text to it }
     }
+
+    // The notes a ::note line typed by hand can link to: those « Lier une note » lists (the open note,
+    // the Corbeille and a locked container's left out), in the explorer's order, made again off the
+    // main thread each time the notes or the open note change. Cold: read only while it is collected
+    private fun noteLinkChoicesFlow(): Flow<List<NoteLinkChoice>> =
+        combine(noteRepository.getNotesTreeFlow(), editorStateFlow.map { it.noteId }.distinctUntilChanged()) { tree, openNoteId ->
+            noteLinkChoicesOf(tree, openNoteId)
+        }.flowOn(Dispatchers.Default)
 
     // A choice of the list writes as a step of its own: Annuler takes it back to what was typed
     private fun onSuggestionTaken(bufferId: Long, change: (TextFieldValue) -> TextFieldValue) {

@@ -526,6 +526,7 @@
     <string name="editor_fold_video">video</string>
     <string name="editor_fold_sound">sound</string>
     <string name="editor_fold_file">file</string>
+    <string name="editor_fold_click_hint">Click to show the identifier</string>
     <string name="settings_export_action">Export…</string>
     <string name="settings_demo_notes">Demo notes</string>
     <string name="settings_demo_notes_detail">A trip, a recipe, a budget, a project: everything the app can do, in French</string>
