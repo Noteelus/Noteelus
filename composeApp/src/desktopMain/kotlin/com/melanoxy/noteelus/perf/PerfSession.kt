@@ -79,8 +79,8 @@ internal class PerfSession(private val run: PerfRun, private val report: File) {
         val session = notes.noteEditorSession
         val manager = koin.get<NoteeManager>()
         // The icons are named by their strings since 14 November (the labels follow the app's language)
-        val menuLabel = runBlocking { org.jetbrains.compose.resources.getString(Res.string.a11y_icon_menu) }
-        val settingsLabel = runBlocking { org.jetbrains.compose.resources.getString(Res.string.a11y_icon_settings) }
+        val menuLabel = runBlocking { com.melanoxy.noteelus.utils.getString(Res.string.a11y_icon_menu) }
+        val settingsLabel = runBlocking { com.melanoxy.noteelus.utils.getString(Res.string.a11y_icon_settings) }
         fun noteId(file: String): Long = runBlocking {
             notes.getNotesByUuidsFlow(listOf(DEMO_NOTES.first { it.file == file }.uuid)).first().single().id
         }

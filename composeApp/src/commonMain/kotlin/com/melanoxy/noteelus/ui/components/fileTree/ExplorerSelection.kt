@@ -23,7 +23,7 @@ import noteelus.composeapp.generated.resources.explorer_rows_folders
 import noteelus.composeapp.generated.resources.explorer_rows_items
 import noteelus.composeapp.generated.resources.explorer_rows_notes
 import org.jetbrains.compose.resources.PluralStringResource
-import org.jetbrains.compose.resources.getPluralString
+import com.melanoxy.noteelus.utils.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
 
 // Several rows of the explorer taken together (row « M » of the backlog). The selection is a set of

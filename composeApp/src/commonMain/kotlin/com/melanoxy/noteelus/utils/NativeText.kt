@@ -1,7 +1,6 @@
 package com.melanoxy.noteelus.utils
 
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 
 sealed class NativeText {
     abstract suspend fun toTextString(): String

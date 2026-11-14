@@ -54,7 +54,7 @@ import noteelus.composeapp.generated.resources.lock_set_password_title
 import noteelus.composeapp.generated.resources.lock_wait
 import noteelus.composeapp.generated.resources.lock_wrong_password
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import org.jetbrains.compose.resources.stringResource
 
 // The dialog of the first password, which the padlock or Réglages ask for: the two fields, a button

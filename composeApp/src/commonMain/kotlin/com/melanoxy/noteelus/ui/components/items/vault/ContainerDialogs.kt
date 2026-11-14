@@ -48,7 +48,7 @@ import noteelus.composeapp.generated.resources.unlock_damaged
 import noteelus.composeapp.generated.resources.unlock_newer
 import noteelus.composeapp.generated.resources.unlock_unavailable
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import kotlin.time.Clock
 import kotlin.time.Instant
 

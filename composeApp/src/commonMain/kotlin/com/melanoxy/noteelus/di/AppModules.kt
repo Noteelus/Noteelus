@@ -3,7 +3,7 @@ package com.melanoxy.noteelus.di
 import com.melanoxy.noteelus.ui.screens.composition.NoteSnapshotter
 import noteelus.composeapp.generated.resources.file_name_untitled
 import noteelus.composeapp.generated.resources.Res
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.ui.components.items.drive.DriveConflictQueue

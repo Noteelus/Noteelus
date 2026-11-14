@@ -140,7 +140,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.melanoxy.noteelus.data.demo.DemoContent
 import com.melanoxy.noteelus.utils.NativeText
-import org.jetbrains.compose.resources.getString
+import com.melanoxy.noteelus.utils.getString
 import noteelus.composeapp.generated.resources.settings_demo_notes
 import noteelus.composeapp.generated.resources.settings_demo_notes_action
 import noteelus.composeapp.generated.resources.settings_phone_install
