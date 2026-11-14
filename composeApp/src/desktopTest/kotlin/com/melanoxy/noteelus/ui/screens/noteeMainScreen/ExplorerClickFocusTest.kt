@@ -33,8 +33,8 @@ class ExplorerClickFocusTest {
 
     // The menu button opens the explorer, at the left of the notes
     private suspend fun openTheExplorer() {
-        app.waitUntil("the menu button is there") { screen.boundsOf(withDescription("MENU")) != null }
-        screen.clickOn(withDescription("MENU"))
+        app.waitUntil("the menu button is there") { screen.boundsOf(withDescription("Ouvrir ou fermer l'explorateur")) != null }
+        screen.clickOn(withDescription("Ouvrir ou fermer l'explorateur"))
         app.waitUntil("the explorer is open") { screen.texts.any { it.first == "Noteelus" } }
         showTheAnimationsToTheEnd()
     }

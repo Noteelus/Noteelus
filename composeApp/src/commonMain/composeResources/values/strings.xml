@@ -502,7 +502,8 @@
     <string name="settings_accent_violet">Violet</string>
     <string name="settings_accent_gold">Gold</string>
     <string name="settings_animate_gifs">Animate GIFs</string>
-    <string name="settings_animate_gifs_detail">Off, a GIF shows its first frame</string>
+    <string name="settings_animate_gifs_on">On, a GIF plays in the note</string>
+    <string name="settings_animate_gifs_off">Off, a GIF shows its first frame</string>
     <string name="settings_typewriter_mode">Typewriter mode</string>
 <!-- RÉGLAGES V2: AUTO BACKUP -->
     <string name="settings_auto_backup">Auto backup</string>
@@ -784,4 +785,16 @@
     <string name="sealed_export_folder">%1$s (encrypted)</string>
     <string name="sealed_export_readme_name">README.txt</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>
+    <!-- What a screen reader says of an icon that has no words beside it -->
+    <string name="a11y_node_expand">Expand</string>
+    <string name="a11y_node_favourite">Favourite note</string>
+    <string name="a11y_node_collapse">Collapse</string>
+    <string name="a11y_search_clear">Clear search</string>
+    <string name="a11y_toolbar_more">More options</string>
+    <string name="a11y_icon_menu">Open or close the explorer</string>
+    <string name="a11y_icon_settings">Settings</string>
+    <string name="a11y_icon_alert">Alert</string>
+    <string name="a11y_icon_maximize_minimize">Maximize or minimize</string>
+    <string name="a11y_photo_save">Save</string>
+    <string name="pane_empty_hint">Write here…</string>
 </resources>

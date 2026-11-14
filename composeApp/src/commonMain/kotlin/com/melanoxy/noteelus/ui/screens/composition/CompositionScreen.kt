@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -92,6 +93,8 @@ import com.melanoxy.noteelus.ui.theme.SmallIconSize
 import com.melanoxy.noteelus.utils.platformIsDesktop
 import com.melanoxy.noteelus.ui.components.scroller.PaneSources
 import com.melanoxy.noteelus.ui.components.scroller.ScrollSync
+import com.melanoxy.noteelus.ui.components.items.lock.KeptScroll
+import com.melanoxy.noteelus.ui.components.items.lock.LocalKeptScroll
 import com.melanoxy.noteelus.ui.components.items.lock.rememberKeptLazyListState
 import com.melanoxy.noteelus.ui.components.scroller.SyncSide
 import com.melanoxy.noteelus.ui.components.scroller.SyncedPane
@@ -106,6 +109,7 @@ import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttac
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.noteeLargeEntriesOf
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -137,15 +141,56 @@ fun CompositionScreen(
     }
 
     // Another note opens at its top, not where the previous one was scrolled. The first note shown
-    // keeps the place kept across the app lock, and so does the same note: its buffer is the same
+    // keeps the place kept across the app lock, and so does the same note: its buffer is the same.
+    // A note Précédent or Suivant comes back to is the one exception: it is shown where it was left
+    val keptScroll = LocalKeptScroll.current
+    // Whether the pane's last build is of a note with no text: set as the builds come, so that a note
+    // that is still being built is not taken for an empty one, and the pane composes again only when
+    // this changes, not for each key
+    var isNoteEmpty by remember { mutableStateOf(false) }
     LaunchedEffect(compositionUiState.builtTextStateFlow) {
         var previous: Long? = null
-        compositionUiState.builtTextStateFlow.map { it?.bufferId }.filterNotNull().distinctUntilChanged().collect { buffer ->
-            if (previous != null && previous != buffer) {
-                largeViewer.close()
-                scrollState.scrollToItem(0)
+        launch { compositionUiState.builtTextStateFlow.collect { isNoteEmpty = it != null && it.text.isEmpty() } }
+        // The place a note comes back to, until the list of its own items is on the screen
+        var restoring: Pair<Long, KeptScroll.NoteScroll>? = null
+
+        // Where the note is scrolled, kept as it moves: its first item by its rank among the items of its
+        // kind, and how far it is scrolled. Only while the list shown is the one of the note's own build,
+        // for the first frames of a note that comes in show the note that leaves
+        launch {
+            snapshotFlow {
+                val first = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()
+                Triple(first?.key as? String, first?.index ?: 0, scrollState.firstVisibleItemScrollOffset)
+            }.collect { (key, index, offset) ->
+                val built = compositionUiState.builtTextStateFlow.value ?: return@collect
+                val noteId = built.noteId ?: return@collect
+                if (key == null || !key.startsWith("${built.bufferId}:")) return@collect
+                keptScroll.keepNote(noteId, KeptScroll.NoteScroll(key.substringAfter(':'), offset, index))
             }
-            previous = buffer
+        }
+        // The list of the note that comes back: once its items are there, and shown, the pane goes to
+        // the item it was at the top of, else to the index it was at. Asked when the note comes and
+        // when its items do, whichever is later
+        suspend fun restoreIfItsItemsAreThere(items: List<CompositionItem>) {
+            val (buffer, target) = restoring ?: return
+            if (items.firstOrNull()?.key?.startsWith("$buffer:") != true) return
+            restoring = null
+            withFrameNanos { }
+            withFrameNanos { }
+            val at = target.itemSuffix?.let { suffix -> items.indexOfFirst { it.key.substringAfter(':') == suffix } }
+                ?.takeIf { it >= 0 } ?: target.index.coerceIn(0, items.lastIndex)
+            scrollState.scrollToItem(at, target.offset)
+        }
+        launch { compositionUiState.compositionItemListStateFlow.collect { items -> restoreIfItsItemsAreThere(items) } }
+
+        compositionUiState.builtTextStateFlow.filterNotNull().distinctUntilChangedBy { it.bufferId }.collect { built ->
+            if (previous != null && previous != built.bufferId) {
+                largeViewer.close()
+                val target = built.noteId?.takeIf { built.byHistory }?.let(keptScroll::noteScroll)
+                restoring = target?.let { built.bufferId to it }
+                if (target == null) scrollState.scrollToItem(0) else launch { restoreIfItsItemsAreThere(compositionUiState.compositionItemListStateFlow.value) }
+            }
+            previous = built.bufferId
         }
     }
 
@@ -397,6 +442,11 @@ fun CompositionScreen(
                         )
                     }
                 }
+                // A note with no block, in the pane that is alone (a phone's, or a desktop's rendered view):
+                // a faint line where its first block will be, which a tap turns into that block
+                if (isNoteEmpty && shownItems.isEmpty() && canMoveBlocks && (isTouch || isFullScreen)) {
+                    item(key = EMPTY_NOTE_HINT_KEY) { PaneEmptyNoteHint(openTheEndParagraph) }
+                }
             }
             // Nothing is written into a note of a newer Notee
 
@@ -408,6 +458,9 @@ fun CompositionScreen(
 
 }
 
+
+// The key of the hint of a note with no block: no block of a note has it
+private const val EMPTY_NOTE_HINT_KEY = "\u0000empty-note"
 
 // Whether a point of the pane's list, at y, is under its last block, or the list is empty
 private fun isBelowTheLastBlock(state: LazyListState, y: Float, topPadding: Float): Boolean {
