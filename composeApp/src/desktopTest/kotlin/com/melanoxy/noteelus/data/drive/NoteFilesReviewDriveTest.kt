@@ -306,4 +306,56 @@ class NoteFilesReviewDriveTest {
         assertEquals(0, liveCopies(picture))
         assertEquals(1, trashedCopies(picture))
     }
+
+    // The same for a NEW sealed note made on the other device, which names a plain file of this one
+    @Test
+    fun aNewSealedNoteComeFromDriveKeepsThePlainFilesToo() = runBlocking {
+        b.file(picture, pictureBytes)
+        val plain = b.note(b.folder("Photos"), "Voyage", "![Le tram]($picture)")
+        val box = b.container("Coffre")
+        b.noteIn(box, "Secret", "texte")
+        b.encrypt(box)
+        b.syncedWithFiles()
+        a.synced() // the notes only
+        val boxOnA = a.containerNamed("Coffre")
+        a.unlock(boxOnA.id)
+        a.newSealedNote(boxOnA.id, "Nouveau", "![Le tram]($picture)")
+        a.synced()
+
+        b.edit(plain, "sans photo")
+        b.lock(box)
+        b.syncedWithFiles()
+        assertEquals(2, b.database.sealedDao().notesOfContainer(box).size, "the new sealed note came")
+        assertEquals(emptySet(), b.launch())
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+    }
+
+    // And for a plain note moved into an encrypted container on a device that never had its file:
+    // the crossing is taken here, the note is sealed, and its plain file is the only copy
+    @Test
+    fun aCrossingIntoAnEncryptedContainerMadeElsewhereKeepsThePlainFilesToo() = runBlocking {
+        val work = b.container("Travail")
+        b.file(picture, pictureBytes)
+        b.noteIn(work, "Voyage", "![Le tram]($picture)")
+        val box = b.container("Coffre")
+        b.noteIn(box, "Secret", "texte")
+        b.encrypt(box)
+        b.lock(box)
+        b.syncedWithFiles()
+        a.synced() // the notes only
+        val boxOnA = a.containerNamed("Coffre")
+        a.unlock(boxOnA.id)
+        val voyageOnA = a.database.sealedDao().notesOfContainer(a.containerNamed("Travail").id).single()
+        assertEquals(PasteOutcome.Pasted, a.repository.pasteNote(voyageOnA.id, NotePlace.Container(boxOnA.id), isCut = true, copySuffix = "(copie)"))
+        a.synced()
+        a.synced()
+
+        b.syncedWithFiles()
+        b.syncedWithFiles()
+        assertEquals(2, b.database.sealedDao().notesOfContainer(box).count { it.sealedHead != null }, "the crossing was taken here")
+        assertEquals(emptySet(), b.launch())
+        assertContentEquals(pictureBytes, b.fileOrNull(picture))
+        b.syncedWithFiles()
+        assertEquals(1, liveCopies(picture))
+    }
 }

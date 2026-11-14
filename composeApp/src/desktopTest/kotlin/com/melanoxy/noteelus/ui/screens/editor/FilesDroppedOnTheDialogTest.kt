@@ -161,7 +161,9 @@ class FilesDroppedOnTheDialogTest {
             app.ui { app.joinFiles(*dropped.toTypedArray()) }
             app.waitUntil("the four are written by the picker") { app.editorText.count { it == '!' } == 4 }
             assertEquals(withTheNamesTheFilesHad(app.editorText), withTheNamesTheFilesHad(byDrop))
-            assertEquals(8, app.joinedFiles().size)
+            // The very bytes of the four the drop stored: no second copy, the picker's lines name
+            // those files (docs/design/note-files.md)
+            assertEquals(4, app.joinedFiles().size)
         }
     }
 
