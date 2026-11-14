@@ -118,24 +118,8 @@ import noteelus.composeapp.generated.resources.unlock_newer
 import noteelus.composeapp.generated.resources.unlock_title
 import noteelus.composeapp.generated.resources.unlock_unavailable
 import noteelus.composeapp.generated.resources.unlock_use_recovery
-import noteelus.composeapp.generated.resources.copy_out_text
-import noteelus.composeapp.generated.resources.copy_out_title
 import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
-import noteelus.composeapp.generated.resources.exit_between_text
-import noteelus.composeapp.generated.resources.exit_between_title
-import noteelus.composeapp.generated.resources.exit_copy_between_text
-import noteelus.composeapp.generated.resources.exit_copy_between_title
-import noteelus.composeapp.generated.resources.exit_folder_name_only
-import noteelus.composeapp.generated.resources.exit_here_too_not_you
-import noteelus.composeapp.generated.resources.exit_here_too_text
-import noteelus.composeapp.generated.resources.exit_here_too_title
-import noteelus.composeapp.generated.resources.exit_move_button
 import noteelus.composeapp.generated.resources.exit_password
-import noteelus.composeapp.generated.resources.explorer_tool_copy
-import noteelus.composeapp.generated.resources.move_out_button
-import noteelus.composeapp.generated.resources.move_out_some
-import noteelus.composeapp.generated.resources.move_out_text
-import noteelus.composeapp.generated.resources.move_out_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -618,50 +602,19 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
 
 // ---- SORTIR (the owner's decision of 14 November) ----
 
-// What the exit's question says: its title, its text, its button, and a line under the field
+// What the exit's question says, as the dialog shows it
 private class ExitWords(val title: String, val text: String?, val button: StringResource, val note: String?)
 
 @Composable
 private fun exitWords(dialog: ContainerDialog.Exit): ExitWords {
-    val name = dialog.container.name
-    return when (val question = dialog.question) {
-        is ExitQuestion.Elsewhere -> ExitWords(
-            stringResource(Res.string.exit_here_too_title, name),
-            pluralStringResource(Res.plurals.exit_here_too_text, question.notes, question.notes, name),
-            Res.string.move_out_button,
-            stringResource(Res.string.exit_here_too_not_you),
-        )
-        is ExitQuestion.ByHand -> {
-            val into = question.into
-            val notes = question.notes
-            when {
-                into == null && !question.isCut -> ExitWords(stringResource(Res.string.copy_out_title, name), stringResource(Res.string.copy_out_text), Res.string.explorer_tool_copy, null)
-                into == null -> ExitWords(
-                    stringResource(Res.string.move_out_title, name),
-                    when (notes) {
-                        // An empty folder: its name leaves the encryption all the same
-                        0 -> stringResource(Res.string.exit_folder_name_only)
-                        question.outOf -> pluralStringResource(Res.plurals.move_out_text, notes, notes)
-                        else -> pluralStringResource(Res.plurals.move_out_some, notes, notes, question.outOf, name)
-                    },
-                    Res.string.move_out_button,
-                    null,
-                )
-                !question.isCut -> ExitWords(
-                    stringResource(Res.string.exit_copy_between_title, name, into.name),
-                    stringResource(Res.string.exit_copy_between_text, into.name),
-                    Res.string.explorer_tool_copy,
-                    null,
-                )
-                else -> ExitWords(
-                    stringResource(Res.string.exit_between_title, name, into.name),
-                    if (notes == 0) null else pluralStringResource(Res.plurals.exit_between_text, notes, notes, name, into.name),
-                    Res.string.exit_move_button,
-                    null,
-                )
-            }
-        }
-    }
+    val lines = exitLinesOf(dialog)
+    return ExitWords(lines.title.shown(), lines.text?.shown(), lines.button, lines.note?.shown())
+}
+
+@Composable
+private fun ExitLine.shown(): String = when (this) {
+    is ExitLine.Text -> stringResource(resource, *args.toTypedArray())
+    is ExitLine.Plural -> pluralStringResource(resource, quantity, *args.toTypedArray())
 }
 
 // The question with the password of the container left, asked even when it is open: the count and

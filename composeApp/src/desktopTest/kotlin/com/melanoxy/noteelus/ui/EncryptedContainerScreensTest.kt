@@ -46,9 +46,11 @@ import noteelus.composeapp.generated.resources.unlock_button
 import noteelus.composeapp.generated.resources.unlock_title
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.getPluralString
-import com.melanoxy.noteelus.ui.components.items.vault.copyOutQuestion
-import com.melanoxy.noteelus.ui.components.items.vault.moveOutQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.ExitQuestion
+import com.melanoxy.noteelus.ui.components.items.vault.exitLinesOf
+import com.melanoxy.noteelus.ui.components.items.vault.read
 import noteelus.composeapp.generated.resources.copy_out_text
+import noteelus.composeapp.generated.resources.move_out_title
 import noteelus.composeapp.generated.resources.move_out_some
 import noteelus.composeapp.generated.resources.move_out_text
 import noteelus.composeapp.generated.resources.note_link_picker_title
@@ -313,15 +315,18 @@ class EncryptedContainerScreensTest {
         }
     }
 
-    // The questions at the border, as K4 will ask them: all the notes leave, or some of them
+    // The questions at the border: all the notes leave, or some of them (since the owner's decision
+    // of 14 November the exit's dialog, with the password: ExitPasswordFlowTest)
     @Test
     fun theQuestionsAtTheBorderCountTheNotesThatLeave() = runBlocking<Unit> {
-        val all = moveOutQuestion("Coffre", leaving = 3, moved = 3) {}
-        assertEquals(getPluralString(Res.plurals.move_out_text, 3, 3), all.dialogTextArgument)
-        assertEquals("Coffre", all.dialogTitleArgument)
-        val some = moveOutQuestion("Coffre", leaving = 2, moved = 5) {}
-        assertEquals(getPluralString(Res.plurals.move_out_some, 2, 2, 5, "Coffre"), some.dialogTextArgument)
-        assertEquals(Res.string.copy_out_text, copyOutQuestion("Coffre") {}.dialogTextResourceId)
+        val coffre = ContainerEntity(id = 1, name = "Coffre", uuid = "c")
+        fun exit(isCut: Boolean, notes: Int, outOf: Int) = ContainerDialog.Exit(coffre, ExitQuestion.ByHand(isCut, notes, outOf, null)) {}
+        val all = exitLinesOf(exit(true, 3, 3))
+        assertEquals(getPluralString(Res.plurals.move_out_text, 3, 3), all.text?.read())
+        assertEquals(getString(Res.string.move_out_title, "Coffre"), all.title.read())
+        val some = exitLinesOf(exit(true, 2, 5))
+        assertEquals(getPluralString(Res.plurals.move_out_some, 2, 2, 5, "Coffre"), some.text?.read())
+        assertEquals(getString(Res.string.copy_out_text), exitLinesOf(exit(false, 1, 1)).text?.read())
     }
 
     // App: the dialog shows over the screens, Esc closes it, and the app lock takes it away
