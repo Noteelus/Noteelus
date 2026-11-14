@@ -132,4 +132,6 @@ would turn that text into a `::note` line. It is dropped, as the brief asked if 
 |---|---|
 | `link-suggest-proj-*` | After `::note[Proj`: two « Projet Atlas » told apart by their folders, and the open container's note. On a phone, the chips above the keyboard. |
 | `link-suggest-empty-*` | Nothing matches. |
-| `android-link-suggest-*` | The emulator with its soft keyboard. |
+| `android-link-suggest.png` | The emulator after `::note[` and « syn » on Gboard: the chip above the keyboard. |
+| `android-link-taken.png` | The emulator after the chip was tapped: the line written and folded. |
+| `android-fold-click-shown.png` | The emulator after a tap on `{syntaxe}`: its uuid, the caret on the letter tapped. |
