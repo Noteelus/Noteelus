@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.ui.components.items.vault
 
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
+import com.melanoxy.noteelus.data.drive.TakenOutElsewhere
 import com.melanoxy.noteelus.data.local.domain.entities.container.ContainerEntity
 import com.melanoxy.noteelus.data.services.AutoBackup
 import com.melanoxy.noteelus.data.services.FileSaver
@@ -87,8 +88,9 @@ sealed interface ExitQuestion {
     // container. notes: those that leave this container, outOf: those the action carries in all
     data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?) : ExitQuestion
 
-    // Taken out on another device, followed here too once the password is typed here
-    data class Elsewhere(val notes: Int) : ExitQuestion
+    // Taken out on another device, followed here too once the password is typed here. isWhole: the
+    // encryption of the whole container was removed there
+    data class Elsewhere(val notes: Int, val isWhole: Boolean = false) : ExitQuestion
 }
 
 sealed interface EncryptStep {
@@ -167,6 +169,11 @@ class ContainerDialogs(
     // The exit's question: asked whether the container is open or not, as the owner decided
     fun askToLeave(container: ContainerEntity, question: ExitQuestion, then: suspend (ExitPass) -> Unit) =
         show(ContainerDialog.Exit(container, question, then))
+
+    // « Sortir aussi ici… » of Réglages: the same question, for what another device took out of the
+    // container; its pass is spent by Drive, which follows the move out at the sync it starts
+    fun followOutHere(taken: TakenOutElsewhere) =
+        askToLeave(taken.container, ExitQuestion.Elsewhere(taken.notes, taken.isWhole)) { pass -> driveSync()?.followOut(taken.container.uuid, pass) }
 
     // The exit's question answered: closed, and what asked for it goes on with the pass
     fun leaveWith(dialog: ContainerDialog, then: suspend (ExitPass) -> Unit, pass: ExitPass) {

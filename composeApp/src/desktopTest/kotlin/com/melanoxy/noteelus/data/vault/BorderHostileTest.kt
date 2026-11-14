@@ -624,9 +624,9 @@ class BorderHostileTest {
                 BorderCrossing.Crosses(leaving = 2, notes = 3, from = coffre, exits = listOf(BorderExit(coffre, 1, null), BorderExit(secondEntity, 1, null))),
                 app.repository.crossingOf(moved.copy(isCut = false)),
             )
-            // One of them locked: still an exit, whose password opens it; only a locked target is Locked
+            // One of them locked: its password first, nothing of it named but the container
             app.vault.lock(second)
-            assertEquals(listOf(first, second), (app.repository.crossingOf(moved) as BorderCrossing.Crosses).exits.map { it.from.id })
+            assertEquals(second, (app.repository.crossingOf(moved) as BorderCrossing.Locked).container.id)
         }
     }
 }

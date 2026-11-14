@@ -72,6 +72,38 @@ class DriveSyncService(
     private val keptOut = MutableStateFlow<List<String>>(emptyList())
     override val keptOutOfDrive: StateFlow<List<String>> = keptOut.asStateFlow()
 
+    // What waits for a password here, every container's as the last sync found it, and those of
+    // them open now
+    private var takenOutAll: List<TakenOutElsewhere> = emptyList()
+    private val takenOutOpen = MutableStateFlow<List<TakenOutElsewhere>>(emptyList())
+    override val takenOutElsewhere: StateFlow<List<TakenOutElsewhere>> = takenOutOpen.asStateFlow()
+
+    private suspend fun readTakenOut() {
+        val found = sealed?.crossings?.takenOut?.value.orEmpty()
+        takenOutAll = if (found.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in found }.sortedBy { it.position }.map { container ->
+            val waiting = found.getValue(container.uuid)
+            TakenOutElsewhere(container, waiting.notes.size, waiting.isWhole)
+        }
+        showTakenOut()
+    }
+
+    // Every container's, locked ones too: for the tests' devices, which answer as their owner would
+    internal val takenOutEverywhere: List<TakenOutElsewhere> get() = takenOutAll
+
+    private fun showTakenOut() {
+        val open = vault?.state?.value?.open.orEmpty()
+        takenOutOpen.value = takenOutAll.filter { it.container.uuid in open }
+    }
+
+    override suspend fun followOut(containerUuid: String, pass: com.melanoxy.noteelus.data.vault.ExitPass): Boolean {
+        val vault = vault ?: return false
+        val crossings = sealed?.crossings ?: return false
+        if (containerUuid !in vault.spend(listOf(pass))) return false
+        withContext(context) { oneAtATime.withLock { crossings.approve(containerUuid) } }
+        syncNow()
+        return true
+    }
+
     private suspend fun readKeptOut() {
         val uuids = sealed?.keptOutOfDrive?.value.orEmpty()
         keptOut.value = if (uuids.isEmpty()) emptyList() else dao.allContainers().filter { it.uuid in uuids }.sortedBy { it.position }.map { it.name }
@@ -84,6 +116,8 @@ class DriveSyncService(
     }
 
     init {
+        // A container that opens or locks shows or hides what of it waits for its password
+        vault?.let { vault -> scope.launch { vault.state.collect { showTakenOut() } } }
         // What waited for a container's key, settled as it opens, with no network: then a sync
         if (settlesAtUnlock) {
             vault?.onUnlock { container ->
@@ -187,6 +221,7 @@ class DriveSyncService(
                 stateFlow.value = try {
                     engine.syncOnce()
                     readKeptOut()
+                    readTakenOut()
                     // The pass after this sync looks for every file: the pane may ask again
                     askedSinceSync.value = emptySet()
                     files?.notesSynced()

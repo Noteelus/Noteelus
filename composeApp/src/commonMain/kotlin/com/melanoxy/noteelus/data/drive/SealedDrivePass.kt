@@ -124,6 +124,7 @@ internal class SealedDrivePass(
     // The containers whose encryption this device removed and whose Drive folder is still sealed, by
     // uuid: the plain pass fills that very folder, its kind left sealed until all of it is up
     suspend fun beforePlainPass(rootId: String, files: List<DriveFile>): Map<String, DriveFile> {
+        crossings.startPass()
         val rows = dao.sealedSyncRowsOfKind(SEALED_CONTAINER).associateBy { it.uuid }
         val tree = SealedTree(rootId, files, rows.mapValues { it.value.fileId })
         val containers = driveDao.allContainers()
@@ -288,11 +289,21 @@ internal class SealedDrivePass(
     // and the plain pass matches each note by uuid: an edit made here becomes an edit or a conflict.
     // Locked with something changed: it waits for the unlock
     private suspend fun openedElsewhere(container: ContainerEntity, folder: DriveFile, tree: SealedTree) {
+        // Its notes leave the encryption here too: only once its password was typed here for it (the
+        // owner's decision of 14 November). Until then it stays encrypted here, out of both passes
+        // (its folder is plain on Drive and its row is not an old plain file: the sealed pass leaves
+        // it), so that a folder's kind changed on Drive by someone who can write the account never
+        // opens it here, nor sends its notes in clear
+        if (!crossings.isApprovedWhole(container, folder.id)) {
+            crossings.awaitThePasswordForAll(container, dao.notesOfContainer(container.id).filter { !it.waitsForSeal }.map { it.uuid }, folder.id)
+            return
+        }
         val rows = dao.sealedSyncRows(container.uuid).associateBy { it.kind to it.uuid }
         val leftOnDrive = tree.childrenOf(folder.id).filter { it.kind == DRIVE_KIND_SEALED_NOTE }
         val mineLeft = leftOnDrive.filter { file -> file.itemUuid?.let { rows[SEALED_NOTE to it] }?.revision == file.revision }
         if (vault.isOpen(container.uuid)) {
             if (vault.openInPlaceForDrive(container.id) != com.melanoxy.noteelus.data.vault.VaultAnswer.Done) return
+            crossings.followed(container.uuid)
             // What this device had sent is in its rows, opened now
             mineLeft.forEach { drive.delete(it.id) }
             return
@@ -315,6 +326,7 @@ internal class SealedDrivePass(
             dao.deleteSealedConflictsOf(now.uuid)
             dao.setEncrypted(now.id, false)
         }
+        crossings.followed(container.uuid)
         vault.forgetSealedFiles(container.uuid)
     }
 

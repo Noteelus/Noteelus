@@ -21,6 +21,7 @@ import noteelus.composeapp.generated.resources.drive_warning_conflict
 import noteelus.composeapp.generated.resources.drive_warning_encrypted_twice
 import noteelus.composeapp.generated.resources.drive_warning_failed
 import noteelus.composeapp.generated.resources.drive_warning_reconnect
+import noteelus.composeapp.generated.resources.drive_warning_taken_out
 import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.currentKoinScope
 
@@ -31,16 +32,21 @@ enum class DriveProblem(val tooltip: StringResource) {
     SignIn(Res.string.drive_warning_reconnect), // Réglages, where Drive signs in again
     SyncFailed(Res.string.drive_warning_failed), // Réglages, where the reason is said
     EncryptedTwice(Res.string.drive_warning_encrypted_twice), // Réglages, where the container is named
+    // Notes taken out of an encrypted container on another device, waiting for its password here:
+    // Réglages, where « Sortir aussi ici… » asks it
+    TakenOutElsewhere(Res.string.drive_warning_taken_out),
 }
 
 // keptOut: the containers encrypted here that Drive holds under another device's key
-fun driveProblemOf(state: DriveSyncState, conflicts: List<DriveConflict>, keptOut: List<String> = emptyList()): DriveProblem? = when {
+// takenOut: the encrypted containers open here of which notes wait for the password (14 November)
+fun driveProblemOf(state: DriveSyncState, conflicts: List<DriveConflict>, keptOut: List<String> = emptyList(), takenOut: Int = 0): DriveProblem? = when {
     // Those merged by hand are in the owner's hands already
     conflicts.any { !it.mergingByHand } -> DriveProblem.Conflict
     state is DriveSyncState.Error ->
         if (state.error == DriveSyncError.MustReconnect) DriveProblem.SignIn else DriveProblem.SyncFailed
     // Nothing else tells the owner that what he writes in it here goes to no other device
     keptOut.isNotEmpty() -> DriveProblem.EncryptedTwice
+    takenOut > 0 -> DriveProblem.TakenOutElsewhere
     else -> null
 }
 
@@ -75,10 +81,11 @@ fun DriveWarning(modifier: Modifier = Modifier, size: Dp = 16.dp, buttonSize: Dp
     val state by remember(driveSync) { driveSync.state }.collectAsState()
     val conflicts by remember(driveSync) { driveSync.conflicts }.collectAsState(emptyList())
     val keptOut by remember(driveSync) { driveSync.keptOutOfDrive }.collectAsState()
+    val takenOut by remember(driveSync) { driveSync.takenOutElsewhere }.collectAsState()
     val queue = LocalDriveConflictQueue.current
     val noteeManager = koin.getOrNull<NoteeManager>()
     DriveWarningIcon(
-        problem = driveProblemOf(state, conflicts, keptOut),
+        problem = driveProblemOf(state, conflicts, keptOut, takenOut.size),
         onClick = {
             val waiting = conflicts.filter { !it.mergingByHand }
             if (waiting.isNotEmpty()) waiting.forEach { queue.reopen(it.noteUuid) }

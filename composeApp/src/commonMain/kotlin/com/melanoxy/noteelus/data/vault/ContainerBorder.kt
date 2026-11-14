@@ -83,8 +83,8 @@ class ContainerBorder(private val vault: ContainerVault) {
     // Whether rows cross the border, what is locked, and how many notes leave the encryption: asked
     // before anything moves, so that the explorer can ask for a password or a question first
     // Each encrypted container a row leaves (out, or into another one) is an exit, which asks for that
-    // container's password (ExitPass.kt), with the notes that leave it; a locked one is among them, its
-    // password opening it. Only a locked target is Locked: it opens with its own password, as before
+    // container's password (ExitPass.kt), with the notes that leave it. A locked container, the target
+    // or one a row leaves, is opened by its own password first, as before; then the exits are asked
     suspend fun crossingOf(paste: RowsPaste): BorderCrossing {
         var crosses = false
         var locked: ContainerEntity? = null
@@ -99,7 +99,7 @@ class ContainerBorder(private val vault: ContainerVault) {
             notes += carried
             if (source?.uuid == target?.uuid) continue
             crosses = true
-            if (target != null && !vault.isOpen(target.uuid)) locked = locked ?: target
+            locked = locked ?: listOfNotNull(target, source).firstOrNull { !vault.isOpen(it.uuid) }
             if (source != null) {
                 val exit = exits[source.uuid] ?: BorderExit(source, 0, target)
                 exits[source.uuid] = exit.copy(notes = exit.notes + carried)

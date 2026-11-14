@@ -48,6 +48,11 @@ private val NoteEntity.here: NotePlace get() = folderId?.let { NotePlace.Folder(
 // Those two need the key of the container it leaves (and of the one it goes to): locked, the note
 // stays where it is, out of both passes, until the unlock. A folder crosses with all its notes in one
 // write, or waits with them
+// What waits here for a container's password, taken out of it on another device: the notes (those of
+// a folder taken out too), and by uuid the Drive file each crossing goes to. isWhole: the encryption
+// of the whole container was removed elsewhere
+class TakenOut(val notes: Set<String> = emptySet(), val files: Map<String, String> = emptyMap(), val isWhole: Boolean = false)
+
 internal class DriveCrossings(
     private val drive: DriveClient,
     private val database: NoteeDatabase,
@@ -92,6 +97,51 @@ internal class DriveCrossings(
 
     val crossingNotes: Set<String> get() = notes.keys
     val crossingFolders: Set<String> get() = folders.keys
+
+    // ---- A MOVE OUT MADE ELSEWHERE WAITS FOR THE PASSWORD HERE (the owner's decision of 14 November) ----
+
+    // A note or a folder another device took out of an encrypted container is never opened, nor its
+    // clear text taken for its truth, on Drive's word: it stays sealed where it is, out of both
+    // passes (waitingNotes, waitingFolders), its sealed file kept, until the owner typed that
+    // container's password here for it. So someone who can write the Drive account, and forges a
+    // plain file for a sealed note (its sealed file deleted, or a createdTime made older), gets
+    // nothing decrypted or sent in clear from this device. By container uuid: what waits, as the
+    // last pass found it
+    private val waitingForThePassword = mutableMapOf<String, TakenOut>()
+    val takenOut = kotlinx.coroutines.flow.MutableStateFlow<Map<String, TakenOut>>(emptyMap())
+
+    // What the owner said yes to, with the password: by uuid, the plain file Drive held when he was
+    // asked. Another file since (made again, forged after) asks again
+    private val approved = mutableMapOf<String, String>()
+
+    // The password was typed here for what waits of this container: followed at the next pass
+    fun approve(containerUuid: String) {
+        val waiting = takenOut.value[containerUuid] ?: return
+        approved += waiting.files
+    }
+
+    private fun isApproved(uuid: String, seen: Seen): Boolean = approved[uuid] == seen.file.id
+
+    private suspend fun awaitThePassword(from: ContainerEntity, uuid: String, seen: Seen, notes: Collection<String>) {
+        val was = waitingForThePassword[from.uuid] ?: TakenOut()
+        waitingForThePassword[from.uuid] = TakenOut(was.notes + notes, was.files + (uuid to seen.file.id), was.isWhole)
+    }
+
+    // The encryption of a whole container removed elsewhere: followed only with its password too
+    internal fun awaitThePasswordForAll(container: ContainerEntity, notes: Collection<String>, folderFileId: String) {
+        waitingForThePassword[container.uuid] = TakenOut(notes.toSet(), mapOf(container.uuid to folderFileId), isWhole = true)
+    }
+
+    internal fun isApprovedWhole(container: ContainerEntity, folderFileId: String): Boolean = approved[container.uuid] == folderFileId
+
+    internal fun followed(uuid: String) {
+        approved -= uuid
+    }
+
+    // A sync begins: what waits is found again
+    internal fun startPass() {
+        waitingForThePassword.clear()
+    }
 
     // ---- FOUND, BEFORE THE PLAIN PASS ----
 
@@ -271,6 +321,13 @@ internal class DriveCrossings(
             }
         }
         if (notes.isNotEmpty() || folders.isNotEmpty()) vault.compact()
+        publishTakenOut()
+    }
+
+    // What waits for a password here, as this pass found it (the encryptions removed elsewhere were
+    // found before it, in the same sync)
+    internal fun publishTakenOut() {
+        takenOut.value = waitingForThePassword.toMap()
     }
 
     private suspend fun toTheRoot(read: NoteEntity, container: ContainerEntity) {
@@ -294,7 +351,14 @@ internal class DriveCrossings(
         val to = seen.containerUuid
         return when {
             from == null && to != null -> noteIn(local, seen)
-            from != null && to == null -> noteOut(local, from, seen, tree)
+            // Out to a plain place: only once the password of the container it leaves was typed
+            // here for it, whether it changed here or not (the owner's decision of 14 November)
+            from != null && to == null -> if (!isApproved(local.uuid, seen)) {
+                awaitThePassword(from, local.uuid, seen, listOf(local.uuid))
+                false
+            } else {
+                noteOut(local, from, seen, tree).also { if (it) followed(local.uuid) }
+            }
             from != null && to != null -> noteBetween(local, from, seen)
             else -> false
         }
@@ -502,7 +566,13 @@ internal class DriveCrossings(
         val to = seen.containerUuid
         return when {
             from == null && to != null -> folderIn(local, notes, seen)
-            from != null && to == null -> folderOut(local, from, notes, seen, tree)
+            // Out, with all its notes: only once the password was typed here for it, as a note's
+            from != null && to == null -> if (!isApproved(local.uuid, seen)) {
+                awaitThePassword(from, local.uuid, seen, notes.map { it.uuid })
+                false
+            } else {
+                folderOut(local, from, notes, seen, tree).also { if (it) followed(local.uuid) }
+            }
             from != null && to != null -> folderBetween(local, from, notes, seen)
             else -> false
         }
