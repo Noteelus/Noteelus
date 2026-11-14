@@ -19,7 +19,6 @@ import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
 import com.melanoxy.noteelus.data.services.GalleryFile
 import com.melanoxy.noteelus.data.services.GallerySide
 import com.melanoxy.noteelus.data.services.galleryKindOf
-import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryLook
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.mosaicRows
@@ -40,10 +39,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// The two looks of the gallery (docs/design/files-gallery/redesign): what each shows of a file, and
-// that both answer the pointer and the keys the same. The mosaic's rows and a file's words are
-// rules of their own, tried alone
-class FilesGalleryLooksTest {
+// The gallery's mosaic (docs/design/files-gallery/redesign): what it shows of a file with a pointer
+// and without, what it says to a screen reader, and how it answers the pointer and the keys. Its rows
+// and a file's words are rules of their own, tried alone
+class FilesGalleryMosaicTest {
 
     private val folder = Files.createTempDirectory("files-gallery-looks").toFile()
     private val locale = Locale.getDefault()
@@ -85,6 +84,17 @@ class FilesGalleryLooksTest {
         assertEquals(1, waiting.size, "the row that more files may still join is not shown yet")
         assertEquals(complete.first().ratios, waiting.single().ratios, "and the rows before it are the same")
         assertTrue(mosaicRows(emptyList(), 800f, 128f, 4f).isEmpty())
+    }
+
+    // Two tall pictures and a video on a phone: the video would squeeze them to 72 dp, where a word
+    // breaks; the row stays with the two, taller
+    @Test
+    fun aRowIsNotClosedOnAFileThatLeavesAnotherTooNarrowForItsWords() {
+        val ratios = listOf(0.8f, 0.8f, 1.78f, 1.35f)
+        assertEquals(listOf(3, 1), mosaicRows(ratios, width = 312f, target = 112f, gap = 4f).map { it.ratios.size })
+        val rows = mosaicRows(ratios, width = 312f, target = 112f, gap = 4f, minTile = 88f)
+        assertEquals(listOf(2, 2), rows.map { it.ratios.size })
+        rows.forEach { row -> assertTrue(row.ratios.min() * row.height >= 88f, "no file under 88: ${row.ratios.min() * row.height}") }
     }
 
     @Test
@@ -145,21 +155,21 @@ class FilesGalleryLooksTest {
 
     private fun tile(name: String): (SemanticsNode) -> Boolean = { node ->
         node.config.getOrNull(SemanticsProperties.ToggleableState) != null &&
-            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$name,") } == true
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("$name,") || it.contains(", $name,") } == true
     }
 
     private fun says(text: String): (SemanticsNode) -> Boolean = { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
 
     private fun TestScene.settled() = repeat(12) { clockMillis += 150; renderFrame(); Thread.sleep(60) }
 
-    private fun inTheGallery(look: GalleryLook, check: TestScene.(NoteFilesGalleryState, MutableList<List<GalleryFile>>) -> Unit) {
+    private fun inTheGallery(hasAPointer: Boolean = true, check: TestScene.(NoteFilesGalleryState, MutableList<List<GalleryFile>>) -> Unit) {
         val state = NoteFilesGalleryState(load = { GallerySide.Plain(files()) }, legend = MutableStateFlow(""))
         val added = mutableListOf<List<GalleryFile>>()
         TestScene(1000, 700, 1f) {
             CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(1000.dp, 700.dp)) {
                 NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
                     Box(Modifier.fillMaxSize().background(Notee.colors.windowBg)) {
-                        NoteFilesGalleryDialog(state = remember { state }, onBack = {}, onClose = {}, onAdd = { added += it }, onNewFiles = {}, look = look, takesKeysAtOnce = true)
+                        NoteFilesGalleryDialog(state = remember { state }, onBack = {}, onClose = {}, onAdd = { added += it }, onNewFiles = {}, hasAPointer = hasAPointer, takesKeysAtOnce = true)
                     }
                 }
             }
@@ -174,12 +184,12 @@ class FilesGalleryLooksTest {
     // The mosaic: each picture at its own proportions, in rows as wide as each other; its words only
     // under the pointer, under the keys or once chosen; a file with no picture says its words always
     @Test
-    fun theMosaicShowsThePicturesAtTheirProportionsAndTheirWordsUnderThePointer() = inTheGallery(GalleryLook.Mosaic) { state, _ ->
+    fun theMosaicShowsThePicturesAtTheirProportionsAndTheirWordsUnderThePointer() = inTheGallery { state, _ ->
         val sea = boundsOfTile("mer.jpg")
         val tower = boundsOfTile("tour.jpg")
         val beach = boundsOfTile("plage.jpg")
         assertTrue(abs(sea.width / sea.height - 2.4f) < 0.1f, "a panorama is held to 2.4: ${sea.width / sea.height}")
-        assertTrue(abs(tower.width / tower.height - 0.625f) < 0.05f, "a tall picture keeps its proportions: ${tower.width / tower.height}")
+        assertTrue(abs(tower.width / tower.height - 0.7f) < 0.03f, "a tall picture is held to 0.7: ${tower.width / tower.height}")
         assertTrue(abs(beach.width / beach.height - 1.5f) < 0.05f, "${beach.width / beach.height}")
         assertEquals(sea.height, tower.height, "one height a row")
         // Two rows end on the same line at the right
@@ -197,59 +207,70 @@ class FilesGalleryLooksTest {
         assertTrue(boundsOf(says("La mer à Étretat")) != null, "chosen, its legend stays")
     }
 
-    // The grid: every thumbnail the same, its words and its facts under it at rest
+    // Where no pointer comes over a picture (a phone, a tablet) it says its words at rest, and its
+    // facts once chosen
     @Test
-    fun theGridShowsEveryFileTheSameWithItsWordsUnderIt() = inTheGallery(GalleryLook.Grid) { _, _ ->
-        val sizes = listOf("mer.jpg", "tour.jpg", "plage.jpg", "devis.pdf").map { boundsOfTile(it).width }
-        assertTrue(sizes.max() - sizes.min() <= 1f, "one width for all, to the pixel: $sizes")
-        assertTrue(boundsOf(says("La mer à Étretat")) != null && boundsOf(says("Devis de la cuisine")) != null, "the legends, not the names")
-        assertNull(boundsOf(says("mer.jpg")))
-        assertTrue(allBoundsOf(says("JPG · 1,2 Mo · 2 notes")).size >= 4)
+    fun withNoPointerAPictureSaysItsWordsAtRest() = inTheGallery(hasAPointer = false) { state, _ ->
+        assertTrue(boundsOf(says("La mer à Étretat")) != null && boundsOf(says("La plage du Sud")) != null, "the legends, at rest")
+        assertNull(boundsOf(says("mer.jpg")), "not the names")
+        assertNull(boundsOf(says("JPG · 1,2 Mo · 2 notes")), "the facts wait for a choice")
+        state.toggle(state.files[2])
+        settled()
+        assertTrue(boundsOf(says("JPG · 1,2 Mo · 2 notes")) != null, "chosen, its facts")
     }
 
-    // The keys in both looks: the arrows move, also from a row to the next, Space chooses, Enter adds
+    // A screen reader hears the words written for a file first, then its name, its kind and the
+    // notes that use it
     @Test
-    fun theKeysMoveChooseAndAddInBothLooks() {
-        for (look in GalleryLook.entries) inTheGallery(look) { state, added ->
-            pressKey(Key.Spacebar)
-            pressKey(Key.DirectionRight)
-            pressKey(Key.DirectionRight)
-            pressKey(Key.Spacebar)
-            pressKey(Key.DirectionLeft)
-            settled()
-            assertEquals(1, state.current, "$look")
-            assertEquals(listOf("mer.jpg", "plage.jpg"), state.chosenFiles().map { it.name }, "$look")
-            val from = boundsOfTile(checkNotNull(state.files[state.current].name))
-            pressKey(Key.DirectionDown)
-            settled()
-            val to = boundsOfTile(checkNotNull(state.files[state.current].name))
-            assertTrue(to.top > from.top && to.left < from.right && to.right > from.left, "$look: ↓ goes to the file under, $from to $to")
-            pressKey(Key.DirectionUp)
-            settled()
-            assertEquals(from.top, boundsOfTile(checkNotNull(state.files[state.current].name)).top, "$look: ↑ comes back to the row above")
-            pressKey(Key.Enter)
-            settled()
-            assertEquals(listOf(listOf("mer.jpg", "plage.jpg")), added.map { files -> files.map { it.name } }, "$look")
+    fun aTileSaysItsLegendThenItsNameToAScreenReader() = inTheGallery { _, _ ->
+        val spoken = mutableListOf<String>()
+        allBoundsOf { node ->
+            if (node.config.getOrNull(SemanticsProperties.ToggleableState) != null) node.config.getOrNull(SemanticsProperties.ContentDescription)?.let { spoken += it.joinToString() }
+            false
         }
+        assertTrue(spoken.any { it.startsWith("La mer à Étretat, mer.jpg, image, utilisé dans 2 notes") }, spoken.toString())
+        assertTrue(spoken.any { it.startsWith("Devis de la cuisine, devis.pdf, fichier, utilisé dans 2 notes") }, spoken.toString())
     }
 
-    // A double click adds the file at once in both looks, and a click alone chooses it or lets it go
+    // The keys: the arrows move, also from a row to the next, Space chooses, Enter adds
     @Test
-    fun aClickChoosesAndADoubleClickAddsInBothLooks() {
-        for (look in GalleryLook.entries) inTheGallery(look) { state, added ->
-            val at = boundsOfTile("plage.jpg").center
-            clickAt(at.x, at.y)
-            settled()
-            assertEquals(listOf("plage.jpg"), state.chosenFiles().map { it.name }, "$look")
-            Thread.sleep(500)
-            clickAt(at.x, at.y)
-            settled()
-            assertTrue(state.chosen.isEmpty(), "$look: a second click later lets it go")
-            Thread.sleep(500)
-            val other = boundsOfTile("jardin.jpg").center
-            doubleClickAt(other.x, other.y)
-            settled()
-            assertEquals(listOf(listOf("jardin.jpg")), added.map { files -> files.map { it.name } }, "$look")
-        }
+    fun theKeysMoveChooseAndAdd() = inTheGallery { state, added ->
+        pressKey(Key.Spacebar)
+        pressKey(Key.DirectionRight)
+        pressKey(Key.DirectionRight)
+        pressKey(Key.Spacebar)
+        pressKey(Key.DirectionLeft)
+        settled()
+        assertEquals(1, state.current)
+        assertEquals(listOf("mer.jpg", "plage.jpg"), state.chosenFiles().map { it.name })
+        val from = boundsOfTile(checkNotNull(state.files[state.current].name))
+        pressKey(Key.DirectionDown)
+        settled()
+        val to = boundsOfTile(checkNotNull(state.files[state.current].name))
+        assertTrue(to.top > from.top && to.left < from.right && to.right > from.left, "↓ goes to the file under, $from to $to")
+        pressKey(Key.DirectionUp)
+        settled()
+        assertEquals(from.top, boundsOfTile(checkNotNull(state.files[state.current].name)).top, "↑ comes back to the row above")
+        pressKey(Key.Enter)
+        settled()
+        assertEquals(listOf(listOf("mer.jpg", "plage.jpg")), added.map { files -> files.map { it.name } })
+    }
+
+    // A click chooses a file or lets it go, and a double click adds it at once
+    @Test
+    fun aClickChoosesAndADoubleClickAdds() = inTheGallery { state, added ->
+        val at = boundsOfTile("plage.jpg").center
+        clickAt(at.x, at.y)
+        settled()
+        assertEquals(listOf("plage.jpg"), state.chosenFiles().map { it.name })
+        Thread.sleep(500)
+        clickAt(at.x, at.y)
+        settled()
+        assertTrue(state.chosen.isEmpty(), "a second click later lets it go")
+        Thread.sleep(500)
+        val other = boundsOfTile("jardin.jpg").center
+        doubleClickAt(other.x, other.y)
+        settled()
+        assertEquals(listOf(listOf("jardin.jpg")), added.map { files -> files.map { it.name } })
     }
 }
