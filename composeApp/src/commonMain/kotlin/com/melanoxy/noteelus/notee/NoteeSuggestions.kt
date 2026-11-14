@@ -416,7 +416,7 @@ private fun fenceChoices(languages: List<String>): List<NoteeSuggestion> =
 // The keys a construct knows, but those already written
 private fun keyChoices(trigger: NoteeSuggestionTrigger): List<NoteeSuggestion> {
     val keys = when (trigger.construct) {
-        NoteeConstruct.Picture -> listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN, NOTEE_PICTURE_CROP, NOTEE_PICTURE_ROTATION).map { it to "$it=" }
+        NoteeConstruct.Picture -> listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN, NOTEE_PICTURE_CROP, NOTEE_PICTURE_ROTATION, NOTEE_PICTURE_RATIO).map { it to "$it=" }
         NoteeConstruct.Video -> listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN).map { it to "$it=" }
         // The first name=value of a ::var is its field, the user's own name: a setting comes after
         NoteeConstruct.Field -> if (trigger.hasAField) listOf(NOTEE_FIELD_OPTIONS to "$NOTEE_FIELD_OPTIONS=") else emptyList()

@@ -40,6 +40,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -127,6 +129,10 @@ internal fun noteeVideoCardMinWidth(): Dp = if (LocalPictureLoads.current != nul
 internal fun NoteeVideoPlayer(
     file: NoteeAttachedFile,
     uiState: NoteeAttachmentUiState,
+    // What a click on its picture does, beside the round mark and the controls: open it large
+    onOpenLarge: (() -> Unit)? = null,
+    // Hears where its picture is, its bar left out: the pill of its sizes goes by the grip at its corner
+    onPicturePlaced: ((LayoutCoordinates) -> Unit)? = null,
     // Drawn over its picture: the pane's controls of the video
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -139,6 +145,8 @@ internal fun NoteeVideoPlayer(
     val colors = Notee.colors
     val isTouch = LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
     val pointer = remember { VideoPointer() }
+    // Shown in the large view, it plays there only: its card shows its first picture meanwhile
+    val isShownLarge = LocalNoteeLargeViewer.current?.shownEntry?.let { it.kind == NoteeLargeKind.Video && it.file.path == file.path } == true
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val posterWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else UNBOUNDED_POSTER_WIDTH
@@ -161,10 +169,13 @@ internal fun NoteeVideoPlayer(
                 .then(if (forExport) Modifier else Modifier.noteeVideoPointer(pointer))
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar),
+                modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(colors.inverseBar)
+                    .noteeClicks(key = onOpenLarge != null, onClick = onOpenLarge?.let { open -> { _ -> open() } })
+                    .noteeOpensLargeForAccessibility(onOpenLarge)
+                    .then(if (onPicturePlaced != null) Modifier.onGloballyPositioned(onPicturePlaced) else Modifier),
                 contentAlignment = Alignment.Center
             ) {
-                val video = own?.video
+                val video = own?.video?.takeIf { !isShownLarge }
                 val picture = shown?.picture
                 when {
                     video != null -> video.Picture(Modifier.fillMaxSize())
