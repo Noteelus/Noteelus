@@ -284,16 +284,16 @@ class PaneTextsTest {
     }
 
     @Test
-    fun backspaceAtTheStartOfAFilledItemWritesNothing() = runBlocking {
+    fun backspaceAtTheStartOfAFilledItemJoinsItToTheOneAbove() = runBlocking {
         openNote("- a\n- bc")
         clickAtTheEndOf("bc")
         press(Key.DirectionLeft)
         press(Key.DirectionLeft)
         app.waitUntil("the caret is at the start of the item") { scene.focusedFieldSelection == TextRange(0) }
         press(Key.Backspace)
-        app.settle()
-        assertEquals("- a\n- bc", app.editorText)
-        waitForField("bc")
+        app.waitForEditorText("- abc")
+        waitForField("abc")
+        app.waitUntil("the caret is where the two items met") { scene.focusedFieldSelection == TextRange(1) }
     }
 
     @Test

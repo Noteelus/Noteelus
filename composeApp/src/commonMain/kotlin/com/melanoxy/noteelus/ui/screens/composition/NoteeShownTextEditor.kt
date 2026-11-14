@@ -96,9 +96,10 @@ class NoteeShownLinkField(val edit: LinkEdit, val selection: TextRange)
 // kind gives a line past the text, so that Enter is never lost
 enum class NoteeShownKey { Enter, BackspaceAtStart, Tab, ShiftTab, EnterRefused }
 
-// Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE.
+// Asks a text of the pane to take the focus once, its caret at caret, the end for Int.MAX_VALUE; or,
+// with fromEnd, that many characters before its end: where a text joined to this one begins.
 // Each request is its own object, so that the field takes it once
-class NoteeFocusRequest(val caret: Int, val selectsAll: Boolean = false) {
+class NoteeFocusRequest(val caret: Int, val selectsAll: Boolean = false, val fromEnd: Boolean = false) {
     // What was typed in the text the focus left before this one took it, typed here once taken
     internal val held = StringBuilder()
     internal var isTaken = false
@@ -170,9 +171,9 @@ internal class NoteeShownTextEditor(
     private var editingAtLastWrite: NoteeShownEditing? = null
 
     // A click put the caret there, out of any value it falls in
-    fun startAt(offset: Int, selectsAll: Boolean = false) {
+    fun startAt(offset: Int, selectsAll: Boolean = false, fromEnd: Boolean = false) {
         catchUp()
-        val caret = offset.coerceIn(0, committed.text.length)
+        val caret = (if (fromEnd) committed.text.length - offset else offset).coerceIn(0, committed.text.length)
         committed = committed.copy(selection = if (selectsAll) TextRange(0, committed.text.length) else TextRange(snapped(caret, caret)))
         value = committed
         burst = null

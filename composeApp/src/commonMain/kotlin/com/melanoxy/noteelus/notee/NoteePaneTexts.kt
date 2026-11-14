@@ -370,6 +370,48 @@ fun noteeItemRemoved(block: String, index: Int): NoteeEdit? {
     return edit.takeIf { isAListOf(block.withEdit(edit), list.items.size - 1) }
 }
 
+// The item at index joined to the end of the one above it, as Backspace at its start does in a text
+// editor: its mark and the line end before it go, and its text goes on where the other's ends. Null
+// for the first item, and when the list would not then read as one item less whose joined item shows
+// the two texts one after the other (two marks that meet, `*a*` and `*b*`, would read otherwise)
+fun noteeItemJoinedToTheOneAbove(block: String, index: Int): NoteeEdit? {
+    val list = noteeListOf(block) ?: return null
+    if (index < 1 || index > list.items.lastIndex) return null
+    val above = NoteePaneText.ListItem(index - 1).linesOf(block) ?: return null
+    val lines = NoteePaneText.ListItem(index).linesOf(block) ?: return null
+    val edit = NoteeEdit(above.ranges.last().end, lines.ranges.first().start, "")
+    val joined = block.withEdit(edit)
+    val text = NoteePaneText.ListItem(index - 1).linesOf(joined)?.textOf(joined) ?: return null
+    val shows = parseNoteeInline(above.textOf(block)).text + parseNoteeInline(lines.textOf(block)).text
+    return edit.takeIf { isAListOf(joined, list.items.size - 1) && parseNoteeInline(text).text == shows }
+}
+
+// The paragraph that starts at start in the note joined to the end of the paragraph above it: the
+// empty lines between them go. With where the paragraph above starts, which the joined one starts at.
+// Null when what is above is no paragraph, and when the two would not read as one paragraph that
+// shows the two texts one after the other
+fun noteeParagraphJoinedToTheOneAbove(note: String, start: Int): Pair<NoteeEdit, Int>? {
+    if (start !in 1..note.length) return null
+    var aboveEnd = start
+    while (aboveEnd > 0 && note[aboveEnd - 1].let { it == '\n' || it == '\r' || it == ' ' || it == '\t' }) aboveEnd--
+    if (aboveEnd == 0 || !note.substring(aboveEnd, start).contains('\n')) return null
+    // The paragraph above begins after the nearest empty line over it, or with the note
+    var aboveStart = note.lastIndexOf('\n', aboveEnd - 1) + 1
+    while (aboveStart > 0) {
+        val lineStart = note.lastIndexOf('\n', aboveStart - 2) + 1
+        if (note.substring(lineStart, aboveStart).isBlank()) break
+        aboveStart = lineStart
+    }
+    var end = note.length
+    Regex("\\r?\\n[ \\t]*\\r?\\n").find(note, start)?.let { end = it.range.first }
+    val above = note.substring(aboveStart, aboveEnd)
+    val under = note.substring(start, end).trimEnd('\n', '\r')
+    fun isOneParagraph(text: String) = parseNoteeBlocks(text).let { blocks -> blocks.size == 1 && blocks[0] is NoteeBlock.Paragraph }
+    if (!isOneParagraph(above) || !isOneParagraph(under) || !isOneParagraph(above + under)) return null
+    if (parseNoteeInline(above + under).text != parseNoteeInline(above).text + parseNoteeInline(under).text) return null
+    return NoteeEdit(aboveEnd, start, "") to aboveStart
+}
+
 // The item at index two spaces deeper, or up to two spaces less deep. Null when that would not keep
 // as many items, as the first one, which no item is above
 fun noteeItemIndented(block: String, index: Int, isDeeper: Boolean): NoteeEdit? {

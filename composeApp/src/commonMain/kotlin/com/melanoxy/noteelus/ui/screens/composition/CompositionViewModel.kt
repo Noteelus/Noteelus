@@ -100,7 +100,9 @@ import com.melanoxy.noteelus.notee.noteePictureReset
 import com.melanoxy.noteelus.notee.noteeGalleryOrderEdits
 import com.melanoxy.noteelus.notee.noteeItemAddedAfter
 import com.melanoxy.noteelus.notee.noteeItemIndented
+import com.melanoxy.noteelus.notee.noteeItemJoinedToTheOneAbove
 import com.melanoxy.noteelus.notee.noteeItemRemoved
+import com.melanoxy.noteelus.notee.noteeParagraphJoinedToTheOneAbove
 import com.melanoxy.noteelus.notee.noteeLineEndOf
 import com.melanoxy.noteelus.notee.noteeLineRemoved
 import com.melanoxy.noteelus.notee.noteeListOf
@@ -1912,7 +1914,7 @@ class CompositionViewModel(
             },
             onUndo = calls.of0(key, "undo") { noteEditorSession.undo(bufferId) },
             onRedo = calls.of0(key, "redo") { noteEditorSession.redo(bufferId) },
-            onKey = calls.of5(key, "keys", lineAfterKeys(bufferId)),
+            onKey = calls.of5(key, "keys", lineAfterKeys(bufferId, key)),
             focus = focusOf(key),
             toolbar = NoteeShownToolbar(
                 bufferId = bufferId,
@@ -2370,7 +2372,7 @@ class CompositionViewModel(
     // leaves one level, as Shift+Tab, or on an item of the first level ends the list; Backspace at the
     // start of an empty item takes its line out; Tab and Shift+Tab indent it. The focus goes to the
     // new item, stays on the one lifted, or goes to the one above or the paragraph that ends the list
-    private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, _, _, wrote ->
+    private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, _, shown, wrote ->
         if (block == null) return@keys key != NoteeShownKey.BackspaceAtStart
         val isEmpty = isNoteeItemEmpty(block.text, index)
         // The item keeps the focus, and its field the list as written
@@ -2386,7 +2388,16 @@ class CompositionViewModel(
                 NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
             }
             NoteeShownKey.BackspaceAtStart -> when {
-                !isEmpty -> return@keys false
+                // An item with text joins the one above, the caret where the two meet; the first one,
+                // and one that cannot join, leave the key to the pane, which sends the caret up
+                !isEmpty -> {
+                    if (noteeItemJoinedToTheOneAbove(block.text, index) == null) return@keys false
+                    writeAtBlock(bufferId, block) { _, current ->
+                        val edit = noteeItemJoinedToTheOneAbove(current, index) ?: return@writeAtBlock null
+                        pendingFocus = PendingFocus("$listKey#${index - 1}", NoteeFocusRequest(shown.length, fromEnd = true))
+                        NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
+                    }
+                }
                 index == 0 -> endListAt(bufferId, block, index)
                 else -> writeAtBlock(bufferId, block) { _, current ->
                     val edit = noteeItemRemoved(current, index) ?: return@writeAtBlock null
@@ -2403,7 +2414,20 @@ class CompositionViewModel(
     // Enter in a paragraph, or in a quote, where its text can take no line end, which the note would
     // read as something else: a new paragraph under the block takes the focus, as after a title, so
     // that Enter always gives a line to type in
-    private fun lineAfterKeys(bufferId: Long): NoteeShownKeys = keys@{ key, block, _, _, _ ->
+    private fun lineAfterKeys(bufferId: Long, self: String? = null): NoteeShownKeys = keys@{ key, block, _, shown, _ ->
+        // Backspace at the start of a paragraph joins it to the paragraph above, the caret where the
+        // two meet. The joined paragraph keeps this one's key, so that the focus stays in it
+        if (key == NoteeShownKey.BackspaceAtStart && self != null && block != null && block.text.isNotEmpty()) {
+            val note = noteEditorSession.editorStateFlow.value.textFieldValue.text
+            if (currentBlockOf(note, block, owned = null) == null || noteeParagraphJoinedToTheOneAbove(note, block.start) == null) return@keys false
+            writeAtBlock(bufferId, block) { now, current ->
+                val (edit, start) = noteeParagraphJoinedToTheOneAbove(now, block.start) ?: return@writeAtBlock null
+                pinnedParagraph = PinnedParagraph(self, start, now.substring(start, edit.start) + current)
+                pendingFocus = PendingFocus(self, NoteeFocusRequest(shown.length, fromEnd = true))
+                edit
+            }
+            return@keys true
+        }
         if (key != NoteeShownKey.EnterRefused || block == null || block.text.isEmpty()) return@keys false
         val paragraph = newParagraphKey(bufferId)
         writeAtBlock(bufferId, block) { note, current ->
