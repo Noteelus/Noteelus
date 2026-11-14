@@ -301,7 +301,9 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
     val isBuilt = now.sources !== before.sources
     when (now.hand) {
         SyncSide.Editor -> {
-            val isScrolled = now.editorScroll != before.editorScroll
+            // The view the hand has just come into has not scrolled: its place is new to the step, not
+            // to the eye. A click in the editor then moved the pane to the editor's top (14 November)
+            val isScrolled = before.hand == SyncSide.Editor && now.editorScroll != before.editorScroll
             val isCaretMoved = now.caret != before.caret || now.textVersion != before.textVersion
             val isLaidOut = now.editorLayoutVersion != before.editorLayoutVersion
             // A press that moved the caret is a click in the text; one that did not is the scrollbar
@@ -316,7 +318,8 @@ private suspend fun ScrollSync.follow(before: SyncStep?, now: SyncStep) {
         SyncSide.Pane -> {
             // A click or a key in the pane leaves the editor where it is
             val isScrollLed = now.handKind == HandKind.Wheel || now.handKind == HandKind.Drag
-            val isScrolled = now.paneFirstIndex != before.paneFirstIndex || now.paneFirstOffset != before.paneFirstOffset
+            val isScrolled = before.hand == SyncSide.Pane &&
+                (now.paneFirstIndex != before.paneFirstIndex || now.paneFirstOffset != before.paneFirstOffset)
             if (isScrollLed && (isScrolled || now.editorLayoutVersion != before.editorLayoutVersion)) editorFollowsPane(animate = true)
         }
         null -> Unit
@@ -332,6 +335,9 @@ private suspend fun ScrollSync.paneFollowsEditor(animate: Boolean) {
     val layout = currentLayout() ?: return
     val list = paneList ?: return
     val sources = currentSources() ?: return
+    // An editor that shows its whole text is nowhere in it: it has no place to lead the pane to, which
+    // stays where it is. A short text beside a long pane (a graph, pictures) sent the pane to its top
+    if (scroll.maxValue == 0) return
     // At the end of the note in the editor, the pane shows the end too
     if (!scroll.canScrollForward && scroll.value > 0) return list.followToTheEnd(animate)
     val point = editorPoint(layout, scroll.value.toFloat(), sources)
@@ -344,6 +350,8 @@ private suspend fun ScrollSync.editorFollowsPane(animate: Boolean) {
     val layout = currentLayout() ?: return
     val list = paneList ?: return
     val sources = currentSources() ?: return
+    // The same for a pane that shows its whole note
+    if (!list.canScrollForward && !list.canScrollBackward) return
     if (!list.canScrollForward && (list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0)) {
         return scroll.followTo(scroll.maxValue, animate)
     }

@@ -280,6 +280,49 @@ class ScrollSyncTest {
         assertEquals(title, paneText("Bloc 4"))
     }
 
+    // The owner's case of 14 November: a text short enough to show whole in the editor, beside a pane
+    // made long by its graphs. The pane is at its end; a click in the editor, in the source of the last
+    // graph, which the pane shows, leaves the pane where it is, and so does a wheel that scrolls nothing
+    @Test
+    fun aClickInAnEditorThatShowsItsWholeTextLeavesThePaneWhereItIs() = runBlocking {
+        val short = (1..4).joinToString("\n\n") { "```graph-line Courbe $it\nx: [1, 2, 3, 4]\ny: [3, 1, 4, 2]\n```" } + "\n\nFin"
+        note = short
+        val (folder, notes) = app.folder("Dossier", "Courte" to short)
+        app.ui { app.clickNote(folder, notes.single()) }
+        app.waitForEditorText(short)
+        app.waitUntil("the pane shows the note") { paneText("Fin") != null || app.renderedItems.size >= 5 }
+        letItMove()
+        scroll(isEditor = false, by = 5_000f)
+        letItMove()
+        val end = assertNotNull(paneText("Fin"), "the pane is not at its end")
+        val editor = scrollerOf(isEditor = true)
+        assertTrue(assertNotNull(lineBounds(lineOf("Fin"))).bottom <= editor.bottom, "the editor does not show its whole text")
+
+        // A click in the source of the last graph
+        val line = assertNotNull(lineBounds(lineOf("```graph-line Courbe 4") + 1))
+        screen.clickAt(line.right + 60f, line.center.y)
+        app.waitUntil("the caret is in the last graph") { app.cursor > short.indexOf("Courbe 4") }
+        letItMove()
+        assertEquals(end, paneText("Fin"), "the click in the editor moved the pane")
+
+        // The hand back in the pane, then a click in the editor where the caret already is: a press that
+        // moves no caret is read as the scrollbar's, and the editor, which the hand has just come into,
+        // was read as scrolled
+        scroll(isEditor = false, by = 5_000f)
+        letItMove()
+        assertEquals(end, paneText("Fin"))
+        val caret = app.cursor
+        screen.clickAt(line.right + 60f, line.center.y)
+        letItMove()
+        assertEquals(caret, app.cursor)
+        assertEquals(end, paneText("Fin"), "a click in the editor where the caret was moved the pane")
+
+        // A wheel in the editor, which has nothing to scroll
+        scroll(isEditor = true, by = 300f)
+        letItMove()
+        assertEquals(end, paneText("Fin"), "a wheel in an editor that shows everything moved the pane")
+    }
+
     @Test
     fun theFollowerNeverLeadsBack() = runBlocking {
         openTheNote()
