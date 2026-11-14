@@ -158,6 +158,24 @@ class NoteEditorSession(
         }
     }
 
+    // The note tidied, no step of its own: the steps from the from-th on are tidied with it, and one
+    // that would show nothing new goes (UndoHistory.tidied). The cursor stays where it was
+    fun tidy(bufferId: Long, from: Int, tidy: (String) -> String, showsTheSame: (String, String) -> Boolean) {
+        editorStateMutableStateFlow.update { current ->
+            val text = current.textFieldValue.text
+            val tidied = tidy(text)
+            if (current.bufferId != bufferId || tidied == text) current
+            else {
+                val selection = current.textFieldValue.selection
+                val changed = TextFieldValue(tidied, TextRange(selection.start.coerceAtMost(tidied.length), selection.end.coerceAtMost(tidied.length)))
+                current.copy(
+                    textFieldValue = changed.copy(annotatedString = highlight(tidied)),
+                    undoHistory = current.undoHistory.tidied(from, tidied, tidy, showsTheSame),
+                )
+            }
+        }
+    }
+
     // The colours change, the text does not: the theme changed. Annuler and the save see nothing
     // The colouring of a text, for what puts search marks on top of it
     fun highlighted(text: String): AnnotatedString = highlight(text)

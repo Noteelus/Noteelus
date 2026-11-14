@@ -49,6 +49,11 @@ import com.melanoxy.noteelus.notee.NOTEE_CONTAINER_DIRECTIVES
 import com.melanoxy.noteelus.notee.isNoteeLineEnd
 import com.melanoxy.noteelus.notee.isNoteeEmptyLineAt
 import com.melanoxy.noteelus.notee.noteeEmptyLineAdded
+import com.melanoxy.noteelus.notee.noteeEndBlankLines
+import com.melanoxy.noteelus.notee.noteeEndBlankStart
+import com.melanoxy.noteelus.notee.noteeEndTrimmed
+import com.melanoxy.noteelus.notee.noteeLineEndCount
+import com.melanoxy.noteelus.notee.noteeShowsTheSame
 import com.melanoxy.noteelus.notee.noteeEmptyLineRemoved
 import com.melanoxy.noteelus.notee.noteeLineStartsIn
 import com.melanoxy.noteelus.notee.noteeShownEmptyLines
@@ -992,6 +997,10 @@ class CompositionViewModel(
         var isEmptiedShown = false
         // The text above the empty line being built that Backspace on it sends the caret to, if any
         var previousFocus: String? = null
+        // The line the pane's keys sent the caret down to under the last block, in the open note
+        val endTypedUntil = endTyping?.takeIf { starts != null && it.bufferId == bufferId && !isTooNew }?.until
+        // The keys of the empty lines shown there for them
+        val endLines = HashSet<String>()
         // An empty line of the note that shows, at at, the rank-th of the note. The emptied paragraph
         // is one, on its own key. An empty line is a part of its own of the list it is shown in, its
         // line and its line end, which the other view follows and no handle moves
@@ -1009,7 +1018,7 @@ class CompositionViewModel(
             if (!isTooNew && focusInsertedAt(text, at) != null) pendingFocus = PendingFocus(key, NoteeFocusRequest(0))
             val editing = if (isTooNew) null else paragraphEditing(bufferId, key, NoteePaneBlock(at, ""), shown, colors, calls)
                 .copy(
-                    onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
+                    onKey = calls.of5(key, "keys", emptyLineKeys(bufferId, self = key, below = "$bufferId:empty:${rank + 1}", above = previousFocus)),
                     // What is typed before the line Enter or Backspace went to takes the focus goes there
                     focusSentElsewhere = calls.of0(key, "focus sent") { pendingFocus?.takeIf { it.key != key }?.request },
                 )
@@ -1020,7 +1029,9 @@ class CompositionViewModel(
         fun emptyLinesOf(blank: NoteeBlock.Blank, isFirst: Boolean, isLast: Boolean, isInTheNote: Boolean, group: String): List<CompositionItem> {
             val all = noteeLineStartsIn(text, blank)
             val lines = if (pinnedAt != null && pinnedEnd != null) all.filter { it <= pinnedAt || it > pinnedEnd } else all
-            var shownLines = noteeShownEmptyLines(lines, isFirst = isFirst && lines.size == all.size, isLast = isLast, isInTheNote = isInTheNote)
+            // Under the last block, the lines the pane's keys are typing show down to the caret's
+            val typedUntil = endTypedUntil.takeIf { isLast && isInTheNote }
+            var shownLines = noteeShownEmptyLines(lines, isFirst = isFirst && lines.size == all.size, isLast = isLast, isInTheNote = isInTheNote, typedUntil = typedUntil)
             if (emptiedAt != null && emptiedAt in lines && emptiedAt !in shownLines) {
                 // When the emptied paragraph is the gap's only line, it shows all the same, in its place
                 val isTheGap = shownLines.size == lines.size - 1 && emptiedAt == lines.first() && lines.size > 1
@@ -1029,7 +1040,10 @@ class CompositionViewModel(
             return shownLines.map { at ->
                 val rank = partsOfKind["empty"] ?: 0
                 partsOfKind["empty"] = rank + 1
-                emptyLine(at, group, rank).also { previousFocus = it.key }
+                emptyLine(at, group, rank).also {
+                    previousFocus = it.key
+                    if (typedUntil != null) endLines += it.key
+                }
             }
         }
         // A text of a block typed in in the pane, with its styles and the values it shows
@@ -1301,7 +1315,12 @@ class CompositionViewModel(
         itemsOf(blocks).let { items ->
             if (emptiedAt == null || isEmptiedShown) items else items + emptyLine(emptiedAt, group = "", rank = partsOfKind["empty"] ?: 0)
         }.let { items -> if (starts == null) items else withArrowsPastPictures(items, starts, calls) }
-            .also { if (starts != null) publishEditorResults(bufferId, text, blocks, values, shown, ::valueOf) }
+            .also {
+                if (starts != null) {
+                    publishEditorResults(bufferId, text, blocks, values, shown, ::valueOf)
+                    endLineKeys = endLines
+                }
+            }
 
     } catch (e: CancellationException) {
         throw e
@@ -1877,6 +1896,7 @@ class CompositionViewModel(
         NoteeShownEditing(
             block = block,
             write = calls.of7(key, "write") { expected, base, baseShown, from, to, typed, burst ->
+                val before = noteEditorSession.editorStateFlow.value
                 paragraphWriter.write(
                     bufferId, expected, base, baseShown, from, to, typed, burst, shown::of,
                     styled = { source -> noteeEditableText(source, shown::of, colors) },
@@ -1884,7 +1904,7 @@ class CompositionViewModel(
                     // what it writes, which can begin before the write returns
                     writing = { lines -> pinnedParagraph = PinnedParagraph(key, lines.start, lines.text) },
                     place = place,
-                )
+                ).also { written -> if (written is NoteeShownWritten.Written) typedAtTheEnd(bufferId, key, before) }
             },
             isInNote = calls.of1(key, "in note") { lines ->
                 val state = noteEditorSession.editorStateFlow.value
@@ -1917,6 +1937,7 @@ class CompositionViewModel(
                     pinnedParagraph = null
                     paragraphPinChanges.update { it + 1 }
                 }
+                paneFocusChanged(key, hasFocus)
             },
             blockNow = calls.of0(key, "block") { block },
         )
@@ -2073,7 +2094,10 @@ class CompositionViewModel(
         },
         onUndo = calls.of0(owner, "$key/undo") { noteEditorSession.undo(bufferId) },
         onRedo = calls.of0(owner, "$key/redo") { noteEditorSession.redo(bufferId) },
-        onFocusChange = calls.of2(owner, "$key/focus change") { hasFocus, _ -> if (hasFocus && pendingFocus?.key == key) pendingFocus = null },
+        onFocusChange = calls.of2(owner, "$key/focus change") { hasFocus, _ ->
+            if (hasFocus && pendingFocus?.key == key) pendingFocus = null
+            paneFocusChanged(key, hasFocus)
+        },
         onKey = onKey?.let { calls.of5(owner, "$key/keys", it) },
         tabText = tabText,
         focus = focusOf(key),
@@ -2178,32 +2202,115 @@ class CompositionViewModel(
     }
 
     // An empty paragraph opened by a key at an empty line of the note: it keeps a key of its own, and
-    // takes the focus once the pane reads the note
-    private fun openParagraph(bufferId: Long, key: String, at: Int) {
+    // takes the focus once the pane reads the note. note is the note before edit, which opens it:
+    // under the last block, the keys are typing at the end of the note
+    private fun openParagraph(bufferId: Long, key: String, at: Int, note: String, edit: NoteeEdit) {
         pinnedParagraph = PinnedParagraph(key, at, "")
         pendingFocus = PendingFocus(key, NoteeFocusRequest(0))
+        if (at >= noteeEndBlankStart(note.replaceRange(edit.start, edit.end, edit.text))) typingAtTheEnd(bufferId, note, until = at, keys = listOf(key))
     }
 
     private fun newParagraphKey(bufferId: Long) = "$bufferId:paragraph-new:${newParagraphs++}"
 
     // Enter on an empty line writes one more under it, and the caret goes down onto it; Backspace
     // takes it out, and the caret goes to the end of the text above, when there is one (4.2). A line
-    // that holds text by now is a paragraph, whose keys are text
-    private fun emptyLineKeys(bufferId: Long, below: String, above: String?): NoteeShownKeys = keys@{ key, block, _, shown, _ ->
+    // that holds text by now is a paragraph, whose keys are text. Under the last block of the note,
+    // where empty lines push nothing, the lines these keys write show while the caret is on them
+    private fun emptyLineKeys(bufferId: Long, self: String, below: String, above: String?): NoteeShownKeys = keys@{ key, block, _, shown, _ ->
         if (block == null || block.text.isNotEmpty() || shown.isNotEmpty()) return@keys false
         when (key) {
             NoteeShownKey.Enter -> writeOnAnEmptyLine(bufferId, block.start) { note ->
                 pendingFocus = PendingFocus(below, NoteeFocusRequest(0))
-                noteeEmptyLineAdded(note, block.start)
+                noteeEmptyLineAdded(note, block.start).also { edit ->
+                    if (block.start >= noteeEndBlankStart(note)) typingAtTheEnd(bufferId, note, until = block.start + edit.text.length, keys = listOf(self, below))
+                }
             }
             NoteeShownKey.BackspaceAtStart -> writeOnAnEmptyLine(bufferId, block.start) { note ->
-                noteeEmptyLineRemoved(note, block.start)?.also {
+                noteeEmptyLineRemoved(note, block.start)?.also { edit ->
                     if (above != null) pendingFocus = PendingFocus(above, NoteeFocusRequest(Int.MAX_VALUE))
+                    // Up onto the line above, which is still being typed when it is one of those lines
+                    val typing = endTyping?.takeIf { it.bufferId == bufferId && block.start >= noteeEndBlankStart(note) }
+                    if (typing != null) endTyping = typing.copy(until = edit.start, keys = if (above != null && above in endLineKeys) typing.keys + above else typing.keys)
                 }
             }
             else -> return@keys false
         }
         true
+    }
+
+    // ---- TYPING AT THE END OF THE NOTE (docs/design/pane-enter.md) ----
+
+    // Keys of the pane typing under the last block of the note, where empty lines push nothing (4.2):
+    // the lines they write show while the caret is on them, down to the caret's, as they will once a
+    // text is typed under them. Once the caret has left them, the note ends again with the blank
+    // lines it ended with before these keys, as the editor or a sync left them: what the keys typed
+    // stays, and the steps of Annuler that only wrote those lines go with them
+    private data class EndTyping(
+        val bufferId: Long,
+        // The blank lines the note ended with before these keys
+        val tailBefore: String,
+        // How many steps Annuler had before them
+        val stepsBefore: Int,
+        // The texts of the pane they typed in, or sent the caret to
+        val keys: Set<String>,
+        // Where the line the caret was sent down to starts, the lowest that shows
+        val until: Int,
+    )
+
+    @Volatile
+    private var endTyping: EndTyping? = null
+
+    // The keys of the empty lines the newest build of the open note shows there
+    @Volatile
+    private var endLineKeys: Set<String> = emptySet()
+
+    // The key of the text of the pane that has the focus, or null
+    private var paneFocusedKey: String? = null
+
+    // A key of the pane wrote under the last block of the note, before as it was: the caret goes to
+    // the line that starts at until, and the texts keys belong to these keys
+    private fun typingAtTheEnd(bufferId: Long, before: String, until: Int, keys: Collection<String>) {
+        val typing = endTyping?.takeIf { it.bufferId == bufferId }
+        endTyping = typing?.copy(until = until, keys = typing.keys + keys) ?: EndTyping(
+            bufferId = bufferId,
+            tailBefore = noteeEndBlankLines(before),
+            stepsBefore = noteEditorSession.editorStateFlow.value.undoHistory.undoSteps.size,
+            keys = keys.toSet(),
+            until = until,
+        )
+    }
+
+    // A paragraph of the pane wrote, the note before as it was: a line end typed at the end of the
+    // last one, or of one opened below it, writes a line the note's end shows nothing of. The
+    // paragraph shows it while it has the caret
+    private fun typedAtTheEnd(bufferId: Long, key: String, before: NoteEditorState) {
+        val typing = endTyping
+        if (typing != null && typing.bufferId == bufferId) {
+            if (key !in typing.keys && key in endLineKeys) endTyping = typing.copy(keys = typing.keys + key)
+            return
+        }
+        val now = noteEditorSession.editorStateFlow.value
+        if (before.bufferId != bufferId || now.bufferId != bufferId) return
+        val tailBefore = noteeEndBlankLines(before.textFieldValue.text)
+        if (noteeLineEndCount(noteeEndBlankLines(now.textFieldValue.text)) <= noteeLineEndCount(tailBefore)) return
+        endTyping = EndTyping(bufferId, tailBefore, before.undoHistory.undoSteps.size, setOf(key), until = -1)
+    }
+
+    // A text of the pane took the focus or lost it. Once the caret has left what the keys typed at
+    // the end of the note, as the focus settles, the note ends as it did before them
+    private fun paneFocusChanged(key: String, hasFocus: Boolean) {
+        if (hasFocus) paneFocusedKey = key
+        else if (paneFocusedKey == key) paneFocusedKey = null
+        if (!hasFocus && endTyping != null) viewModelScope.launch(Dispatchers.Main) { leaveTheEndIfLeft() }
+    }
+
+    private fun leaveTheEndIfLeft() {
+        val typing = endTyping ?: return
+        fun isThere(key: String?) = key != null && (key in typing.keys || key in endLineKeys)
+        if (isThere(paneFocusedKey) || isThere(pendingFocus?.key)) return
+        endTyping = null
+        noteEditorSession.tidy(typing.bufferId, typing.stepsBefore, tidy = { noteeEndTrimmed(it, typing.tailBefore) }, showsTheSame = ::noteeShowsTheSame)
+        paragraphPinChanges.update { it + 1 }
     }
 
     // One change of the note made from the empty line at at, as one step of Annuler, if that line is
@@ -2222,7 +2329,7 @@ class CompositionViewModel(
         val paragraph = newParagraphKey(bufferId)
         writeAtBlock(bufferId, block) { note, current ->
             val (edit, at) = noteeParagraphAfter(note, block.start + current.length)
-            openParagraph(bufferId, paragraph, at)
+            openParagraph(bufferId, paragraph, at, note, edit)
             edit
         }
         true
@@ -2240,7 +2347,7 @@ class CompositionViewModel(
             var lineStart = last.start
             while (lineStart > 0 && current[lineStart - 1] != '\n' && current[lineStart - 1] != '\r') lineStart--
             val (edit, at) = noteeParagraphInPlaceOf(note, block.start + lineStart, block.start + current.length)
-            openParagraph(bufferId, paragraph, at)
+            openParagraph(bufferId, paragraph, at, note, edit)
             edit
         }
         true
@@ -2259,17 +2366,21 @@ class CompositionViewModel(
         true
     }
 
-    // The keys of the item at index of a list: Enter writes a new item under it, or on an empty item
-    // ends the list; Backspace at the start of an empty item takes its line out; Tab and Shift+Tab
-    // indent it. The focus goes to the new item, the one above, or the paragraph that ends the list
+    // The keys of the item at index of a list: Enter writes a new item under it; on an empty item it
+    // leaves one level, as Shift+Tab, or on an item of the first level ends the list; Backspace at the
+    // start of an empty item takes its line out; Tab and Shift+Tab indent it. The focus goes to the
+    // new item, stays on the one lifted, or goes to the one above or the paragraph that ends the list
     private fun itemKeys(bufferId: Long, listKey: String, index: Int): NoteeShownKeys = keys@{ key, block, _, _, wrote ->
         if (block == null) return@keys key != NoteeShownKey.BackspaceAtStart
         val isEmpty = isNoteeItemEmpty(block.text, index)
+        // The item keeps the focus, and its field the list as written
+        fun indent(isDeeper: Boolean) = writeItemIndent(bufferId, block, index, isDeeper)?.also { written -> wrote(NoteePaneBlock(block.start, written)) }
         when (key) {
-            // The item keeps the focus, and its field the list as written
-            NoteeShownKey.Tab, NoteeShownKey.ShiftTab -> writeItemIndent(bufferId, block, index, isDeeper = key == NoteeShownKey.Tab)
-                ?.let { written -> wrote(NoteePaneBlock(block.start, written)) }
-            NoteeShownKey.Enter -> if (isEmpty) endListAt(bufferId, block, index) else writeAtBlock(bufferId, block) { note, current ->
+            NoteeShownKey.Tab, NoteeShownKey.ShiftTab -> indent(isDeeper = key == NoteeShownKey.Tab)
+            NoteeShownKey.Enter -> if (isEmpty) {
+                val isNested = (noteeListOf(block.text)?.items?.getOrNull(index)?.level ?: 0) > 0
+                if (!isNested || indent(isDeeper = false) == null) endListAt(bufferId, block, index)
+            } else writeAtBlock(bufferId, block) { note, current ->
                 val (edit, _) = noteeItemAddedAfter(current, index, noteeLineEndOf(note)) ?: return@writeAtBlock null
                 pendingFocus = PendingFocus("$listKey#${index + 1}", NoteeFocusRequest(0))
                 NoteeEdit(block.start + edit.start, block.start + edit.end, edit.text)
@@ -2297,7 +2408,7 @@ class CompositionViewModel(
         val paragraph = newParagraphKey(bufferId)
         writeAtBlock(bufferId, block) { note, current ->
             val (edit, at) = noteeParagraphAfter(note, block.start + current.trimEnd('\n', '\r').length)
-            openParagraph(bufferId, paragraph, at)
+            openParagraph(bufferId, paragraph, at, note, edit)
             edit
         }
         true
@@ -2310,7 +2421,7 @@ class CompositionViewModel(
             val item = noteeListOf(current)?.items?.getOrNull(index) ?: return@writeAtBlock null
             val end = NoteePaneText.ListItem(index).linesOf(current)?.ranges?.last()?.end ?: return@writeAtBlock null
             val (edit, at) = noteeParagraphInPlaceOf(note, block.start + item.start, block.start + end)
-            openParagraph(bufferId, paragraph, at)
+            openParagraph(bufferId, paragraph, at, note, edit)
             edit
         }
     }
@@ -2636,6 +2747,8 @@ private fun caretKeyOf(item: CompositionItem): String? = when (item) {
     is CompositionItem.Text -> item.key.takeIf { item.editing != null }
     is CompositionItem.Title -> item.key.takeIf { item.uiState.editing != null }
     is CompositionItem.Quote -> item.key.takeIf { item.editing != null }
+    // A callout's lines, or its title when it has none to type in
+    is CompositionItem.Callout -> "${item.key}#body".takeIf { item.textEditing != null } ?: "${item.key}#title".takeIf { item.titleEditing != null }
     is CompositionItem.ItemList -> item.uiState.items.lastIndex.takeIf { it >= 0 && item.uiState.items[it].editing != null }?.let { "${item.key}#$it" }
     else -> null
 }

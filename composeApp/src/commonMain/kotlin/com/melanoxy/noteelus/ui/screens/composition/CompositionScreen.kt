@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.foundation.lazy.LazyListState
@@ -312,8 +313,12 @@ fun CompositionScreen(
         } ?: compositionItems
         val shownItems = endParagraph?.takeIf { end -> withPlaced.none { it.key == end.key } }
             ?.let { withPlaced + it } ?: withPlaced
+        // The text a key sent the caret to, as the paragraph Enter opens under a box at the bottom of
+        // the pane, or the line under it: an item out of view is not composed, and could not take the
+        // focus. The list brings it in, under the last line shown, as an editor does at its bottom
         LaunchedEffect(compositionItems) {
             if (endParagraph?.let { end -> compositionItems.any { it.key == end.key } } == true) endParagraph = null
+            bringInTheTextSentTheCaret(shownItems, scrollState)
         }
         // The empty paragraph is framed as the blocks of the note are: when the note takes it, on the
         // same key, nothing around it changes and it keeps its focus. Until then its handle moves
@@ -771,4 +776,24 @@ private fun filesOf(items: List<CompositionItem>, into: MutableSet<String>): Set
         }
     }
     return into
+}
+
+// Scrolls the list to the text of items a key sent the caret to while it is out of view: one under
+// the last item shown comes in at the bottom, one above the first at the top. Once composed, it
+// takes the focus, and its field keeps its caret in view as it is typed in
+private suspend fun bringInTheTextSentTheCaret(items: List<CompositionItem>, list: LazyListState) {
+    val index = items.indexOfFirst { item -> (item as? CompositionItem.Text)?.editing?.focus?.let { !it.isTaken } == true }
+    if (index < 0) return
+    val visible = list.layoutInfo.visibleItemsInfo
+    if (visible.isEmpty()) return
+    when {
+        index < visible.first().index -> list.scrollToItem(index)
+        index > visible.last().index -> {
+            list.scrollToItem(index)
+            val info = list.layoutInfo
+            val placed = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+            val room = info.viewportEndOffset - info.afterContentPadding - placed.offset - placed.size
+            if (room > 0) list.scrollBy(-room.toFloat())
+        }
+    }
 }
