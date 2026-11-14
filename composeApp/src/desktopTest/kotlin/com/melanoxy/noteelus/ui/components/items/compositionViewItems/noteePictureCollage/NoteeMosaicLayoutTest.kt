@@ -190,4 +190,57 @@ class NoteeMosaicLayoutTest {
         assertEquals("33.3,0,66.7,100", com.melanoxy.noteelus.notee.noteeTileCropValue(com.melanoxy.noteelus.notee.NoteePictureCrop(0.33333f, 0f, 0.66667f, 1f)))
         assertEquals("25,25,50,50", com.melanoxy.noteelus.notee.noteeTileCropValue(com.melanoxy.noteelus.notee.NoteePictureCrop(0.25f, 0.25f, 0.5f, 0.5f)))
     }
+
+    // ---- AT THEIR ORIGINAL PROPORTIONS (ratio=original) ----
+
+    // Over generated galleries, at every width: no picture cut (each tile has its picture's
+    // proportions, within a pixel), the pictures of a row as high as each other within a pixel, each
+    // row as wide as the gallery, the note's order kept, and the rows under each other with the gap
+    @Test
+    fun atTheirOriginalProportionsNothingIsCutEachRowIsOneHeightAndFillsTheWidth() {
+        val random = kotlin.random.Random(1311)
+        repeat(3_000) {
+            val count = random.nextInt(2, 13)
+            val ratios = List(count) { listOf(0.33f, 0.5f, 0.56f, 0.75f, 1f, 1.33f, 1.5f, 1.78f, 2.4f, 3.5f, random.nextFloat() * 4f + 0.2f).random(random) }
+            val narrow = random.nextBoolean()
+            val width = if (narrow) random.nextInt(280, 480).toFloat() else random.nextInt(480, 1400).toFloat()
+            val mosaic = noteeNaturalRowsOf(ratios, width, 4f, narrow)
+            val why = "$ratios at $width"
+            assertEquals(count, mosaic.tiles.size, why)
+            // Rounded to pixels as the pane places them: edges rounded, not sizes
+            val placed = mosaic.tiles.map { Rect(Math.round(it.left).toFloat(), Math.round(it.top).toFloat(), Math.round(it.right).toFloat(), Math.round(it.bottom).toFloat()) }
+            placed.forEachIndexed { index, tile ->
+                val wanted = ratios[index]
+                // A pixel more or less on either side
+                val low = (tile.width - 1f) / (tile.height + 1f)
+                val high = (tile.width + 1f) / (tile.height - 1f)
+                assertTrue(wanted in low..high, "picture $index cut: tile $tile for $wanted, $why")
+            }
+            val rows = placed.groupBy { it.top }
+            assertTrue(rows.keys.sorted().zipWithNext().all { (a, b) -> b > a }, why)
+            var expectedTop = 0f
+            rows.keys.sorted().forEach { top ->
+                val row = rows.getValue(top).sortedBy { it.left }
+                assertTrue(row.all { abs(it.height - row[0].height) <= 1f }, "a row of several heights: $row, $why")
+                assertEquals(0f, row.first().left, "a row starts at the left: $why")
+                assertEquals(width, row.last().right, 1f, "a row fills the width: $why")
+                row.zipWithNext().forEach { (a, b) -> assertEquals(4f, b.left - a.right, 1f, "the gap: $why") }
+                assertEquals(expectedTop, top, 1f, why)
+                expectedTop = top + row[0].height + 4f
+            }
+            // Read left to right and top to bottom, the order is the note's
+            val order = placed.withIndex().sortedWith(compareBy({ it.value.top }, { it.value.left })).map { it.index }
+            assertEquals((0 until count).toList(), order, why)
+            assertTrue(rows.values.all { it.size <= if (narrow) 2 else 3 }, why)
+        }
+    }
+
+    // Three landscapes side by side on a wide pane; a portrait and two landscapes on a phone in two rows
+    @Test
+    fun atTheirOriginalProportionsThreeLandscapesMakeOneRow() {
+        val wide = noteeNaturalRowsOf(listOf(1.5f, 1.33f, 1.78f), 900f, 4f, narrow = false)
+        assertTrue(wide.tiles.all { it.top == 0f }, "${wide.tiles}")
+        val phone = noteeNaturalRowsOf(listOf(0.75f, 1.5f, 1.5f), 360f, 4f, narrow = true)
+        assertTrue(phone.tiles.map { it.top }.distinct().size == 2, "${phone.tiles}")
+    }
 }

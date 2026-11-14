@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.utf16CodePoint
@@ -102,13 +105,18 @@ internal fun NoteeShownTextField(
     paneRow: Int = 0,
 ) {
     val editor = remember { NoteeShownTextEditor(text, editing.blockNow(), editing) }
-    var isEditing by remember { mutableStateOf(startsFocused) }
+    // A text drawn with the focus asked for it, as the paragraph Enter opened in place of the item
+    // that goes in the same frame, is a field at once: it takes the focus in that frame, and no key
+    // typed after it finds no text to go to
+    var isEditing by remember { mutableStateOf(startsFocused || editing.focus != null) }
     // A long press on a text typed in selects its words, and moves no line
     SideEffect { paneRows?.setEditing(paneRow, isEditing) }
     val laysOutRows = paneRows?.takeIf { !it.isList }
     // ↑ at its start and ↓ at its end take the caret to the text of the pane above or under it, an
     // empty line of the note included (4.2). Outside the pane, as in an export, there is none
     val carets = LocalPaneCarets.current
+    // What is typed here after a tap gave the caret to another text, until it has the focus, is its
+    editor.tappedElsewhere = remember(carets, editor) { carets?.let { placed -> { placed.tappedOtherThan(editor) } } ?: NO_TAP }
     val menuScope = LocalPaneMenuScope.current
     val isMenuOpen = isItemMenuOpen || menuKey != null && menuScope?.menus?.openMenu?.key == menuKey
     val closeMenu: () -> Unit = if (menuKey != null) ({ menuScope?.menus?.close() }) else closeItemMenu
@@ -214,6 +222,7 @@ internal fun NoteeShownTextField(
             onTapAt = { at ->
                 editor.startAt(if (showsPlaceholder) rest.length else at)
                 isEditing = true
+                carets?.tapped(editor)
             },
             onTextLayout = { linkMenu.layout = it; laysOutRows?.laidOut(it) },
         )
@@ -294,6 +303,12 @@ internal fun NoteeShownTextField(
             }
             event.key == Key.Backspace && onKey != null && editor.value.selection == TextRange.Zero && editor.value.composition == null ->
                 event.type == KeyEventType.KeyDown && onKey(NoteeShownKey.BackspaceAtStart, editor.expectedBlock, 0, editor.value.text, editor::onKeyWrote)
+            // Enter with a rule of its kind, or before the text the focus was sent to has it, is a
+            // key here, and the field types no line end; else it is a line end typed in the text.
+            // A selection does not change the rule, which is where the caret is in no kind
+            (event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed &&
+                editor.value.composition == null ->
+                event.type == KeyEventType.KeyDown && editor.enterKey()
             else -> false
         }
     }
@@ -309,8 +324,9 @@ internal fun NoteeShownTextField(
                     hadFocus = true
                     editor.editing.onFocusChange(true, editor.expectedBlock)
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, true)
-                    // What was typed before the focus came here, as just after Enter
+                    // What was typed before the focus came here, as just after Enter or a tap
                     editor.editing.focus?.let(editor::typeHeld)
+                    carets?.focused(editor)?.let(editor::typeHeld)
                 } else if (hadFocus) {
                     hadFocus = false
                     editor.editing.toolbar?.onFocus?.invoke(editor.toolbarFocus, false)
@@ -456,6 +472,8 @@ internal fun formatOf(shortcut: KeyShortcut?): ((TextAndSelection) -> TextAndSel
 // pane has read the note again: far longer than a parse, even on a phone
 private const val HELD_TEXT_MILLIS = 1_000L
 
+private val NO_TAP: () -> NoteeFocusRequest? = { null }
+
 // What the field draws of its text: the styles of its links too, which a field does not draw from
 // their annotations
 private object NoteeShownTransformation : VisualTransformation {
@@ -482,6 +500,24 @@ internal class PaneCarets {
 
     fun place(id: Any, coordinates: LayoutCoordinates, take: (caret: Int) -> Unit, key: String? = null) {
         texts[id] = Text(coordinates, take, key)
+    }
+
+    // The text a tap gave the caret to, until a text takes the focus: it draws its field at the next
+    // frame, and the keys typed before that in the text that still has the focus are held for it
+    private var tap: Pair<Any, NoteeFocusRequest>? = null
+
+    fun tapped(id: Any) {
+        tap = id to NoteeFocusRequest(0)
+    }
+
+    // What a text other than id holds what is typed in it for, or null
+    fun tappedOtherThan(id: Any): NoteeFocusRequest? = tap?.takeIf { it.first !== id && !it.second.isTaken }?.second
+
+    // The text of id has the focus: the tap is over, and what was held for it if it was the one tapped
+    fun focused(id: Any): NoteeFocusRequest? {
+        val held = tap?.takeIf { it.first === id }?.second
+        tap = null
+        return held
     }
 
     // The text placed with this key takes the caret: false when none is placed in the pane now

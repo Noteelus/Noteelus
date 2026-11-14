@@ -166,6 +166,10 @@
     <string name="composition_audio_loading">Chargement du son</string>
     <string name="composition_audio_plays_outside">Se lit dans le lecteur du système</string>
     <string name="composition_video_full_window">Plein écran, dans le lecteur du système</string>
+    <string name="composition_large_view">Vue en grand</string>
+    <string name="composition_large_close">Fermer</string>
+    <string name="composition_large_previous">Précédent</string>
+    <string name="composition_large_next">Suivant</string>
     <string name="composition_hint_inline_directive">%1$s s'écrit dans une ligne : :%1$s[…]</string>
     <string name="composition_hint_unknown_inline_directive">:%1$s inconnu (version plus récente ?)</string>
     <string name="composition_error_container_never_closed">%1$s jamais fermé</string>
@@ -241,6 +245,9 @@
     <string name="composition_picture_add_beside">Ajouter une image à côté</string>
     <string name="composition_picture_take_out">Sortir de la galerie</string>
     <string name="composition_menu_frame">Cadrer</string>
+    <string name="composition_picture_ratio_original">Proportions d'origine</string>
+    <string name="composition_picture_ratio_mosaic">Recadrer en mosaïque</string>
+    <string name="composition_picture_ratio_frame">Cadre 16:9</string>
     <string name="composition_frame_zoom">Zoom</string>
     <string name="composition_frame_tile">Image cadrée dans sa case</string>
     <string name="composition_attachment_caption_title">Modifier la légende</string>
@@ -656,6 +663,7 @@
     <string name="editor_suggestion_callout">encadré</string>
     <string name="editor_suggestion_key_width">largeur, %</string>
     <string name="editor_suggestion_key_align">left, center, right</string>
+    <string name="editor_suggestion_key_ratio">original : proportions du fichier</string>
     <string name="editor_suggestion_key_crop">gauche, haut, largeur, hauteur en %</string>
     <string name="editor_suggestion_key_rotation">90, 180, 270</string>
     <string name="editor_suggestion_key_options">les choix</string>

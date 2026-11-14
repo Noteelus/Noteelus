@@ -57,6 +57,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_menu_crop
@@ -837,10 +838,9 @@ class GifPaneTest {
             assertEquals(dots.size, button.size)
             assertEquals(dots.top, button.top)
             assertEquals(at.right - dots.right, button.left - at.left, 1f)
-            // The pointer on the pill, beside the picture: the « ··· » stays, and the button with it
+            // The pointer on the pill, by the grip: the « ··· » stays, and the button with it
             val small = getString(Res.string.composition_picture_small)
             val pill = assertNotNull(scene.texts.firstOrNull { it.first == small }?.second, "no pill")
-            assertTrue(pill.left > at.right, "the pill at $pill is not beside the picture at $at")
             scene.hoverAt(pill.center.x, pill.center.y)
             repeat(10) { scene.clockMillis += 100; scene.renderFrame() }
             assertNotNull(scene.boundsOf(described(options)), "the « ··· » went")
@@ -864,6 +864,10 @@ class GifPaneTest {
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             scene.touch(listOf(at.center, at.center))
+            // The tap opened it large (docs/design/pictures-large.md): Back, and its block is selected
+            val large = getString(Res.string.composition_large_view)
+            app.waitUntil("the large view opens") { scene.renderFrame(); scene.boundsOf(described(large)) != null }
+            scene.back()
             app.waitUntil("both show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null && scene.boundsOf(described(options)) != null }
             // What answers a finger: the disc of 32 in its target of 44, as the « ··· »
             val button = assertNotNull(scene.boundsOf(described(pause)))
@@ -889,11 +893,14 @@ class GifPaneTest {
             repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
             val rest = scene.colorAt((button.left + 10).toInt(), button.center.y.toInt())
             assertTrue(lit != rest, "held, the button is drawn as at rest: $lit")
-            // 26 px from its middle is the picture again
+            // 26 px from its middle is the picture again: the tap is the picture's, and opens it large
             val out = Offset(button.center.x + 26f, button.center.y)
             scene.touch(listOf(out, out))
-            repeat(3) { scene.clockMillis += 100; scene.renderFrame() }
-            assertNotNull(scene.boundsOf(described(play)), "a tap out of the target played it: the button at $button")
+            app.waitUntil("a tap out of the target opens the picture large, the button at $button") {
+                scene.renderFrame(); scene.boundsOf(described(large)) != null
+            }
+            scene.back()
+            app.waitUntil("Back closes it") { scene.renderFrame(); scene.boundsOf(described(large)) == null }
 
             val after = scene.texts.first { it.first == "Après" }.second
             scene.touch(listOf(after.center, after.center))

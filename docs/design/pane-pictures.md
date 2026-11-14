@@ -8,10 +8,13 @@ It belongs to the editable pane (`pane-editable.md`) and follows its rules: ever
 
 The owner showed another notes app for the idea only (11 Nov 2026): a menu button on the picture, one grip at a corner, a choice of three sizes under it. Everything is drawn in Noteelus's own components. Lot 6g-2 built the rows marked « built ».
 
-**At rest nothing shows.** While the pointer is over a picture, or after a tap of a finger on it (its block is then the selected one, until a press elsewhere), the controls fade in: the « ··· » at the top right of the picture, the round grip at its bottom right corner (bottom left for a picture held to the right, the corner that moves), and under the picture the pill of three sizes. The pill floats over what follows, its block raised over the next one, kept inside the pane on a narrow picture. The « ··· » and the grip are in the family of the block's « + »: round, the card's colour with a soft rim, the accent under the pointer. The pill is Réglages' small segmented choice on a card. None of it is drawn in an export or in a read-only note.
+**A click opens it large** (14 November, `pictures-large.md`): a click on a picture, a gif or a video's poster shows it over the whole window; on a mosaic's tile it waits the double click's time, 300 ms, since a double click there frames the tile. A finger's tap opens it too, and selects its block.
+
+**At rest nothing shows.** While the pointer is over a picture, or after a tap of a finger on it (its block is then the selected one, until a press elsewhere), the controls fade in: the « ··· » at the top right of the picture, the round grip at its bottom right corner (bottom left for a picture held to the right, the corner that moves), and the pill of three sizes by the grip: inside the picture on the grip's row when the picture is large enough, else just past its corner, under or above it (one rule, `noteePillPlace`, `pictures-large.md`). The « ··· » and the grip are in the family of the block's « + »: round, the card's colour with a soft rim, the accent under the pointer. The pill is Réglages' small segmented choice on a card. None of it is drawn in an export or in a read-only note.
 
 | Action | How | What is written | State |
 |---|---|---|---|
+| Proportions | the same menu: « Proportions d'origine » on a gallery or a picture alone in its 16:9 tile, then « Recadrer en mosaïque » or « Cadre 16:9 » | `ratio=original`, on a gallery's first picture | built (`pictures-large.md`) |
 | Size, three choices | the pill: « Petit », « Moyen », « Grand ». The one that matches the picture's w is raised; a size set by hand raises none | `w=33%`, `w=66%`, no `w` (only that key is taken out) | built |
 | Size, by hand | drag the grip; the picture keeps its proportions and follows the pointer; nothing is written while the pointer is down. A centred picture grows on both sides | on release, `w=` a whole percent of the pane, 5 to 100 | built |
 | Align | « ··· » or a right click (a long press on a phone): Aligner, then Gauche, Centre, Droite | `align=center` | built |
@@ -108,6 +111,7 @@ The spec (4.14) already reserves a `{…}` group right after a picture, read and
 - `align`: `left`, `center` or `right`. Without it, as today.
 - `crop`: left, top, width and height of the part that shows, in percent of the whole picture. **The stored file is never changed**: Réinitialiser brings the whole picture back, and another device sees the same crop because it is in the text.
 - `rot`: `90`, `180` or `270`, applied before the crop.
+- `ratio`: `original`, the file's own proportions, nothing cut (14 November): a gallery with it on its first picture is rows of one height, each picture as wide as its proportions want (`pictures-large.md`).
 - A key that is not known, or a value that cannot be read, is kept and ignored, with the warning dot of 4.14. The order of the keys the person wrote is kept; only the changed key is rewritten.
 - Audio players and file chips ignore the group, as today.
 

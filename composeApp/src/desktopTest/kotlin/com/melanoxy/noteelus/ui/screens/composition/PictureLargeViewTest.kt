@@ -1,0 +1,507 @@
+package com.melanoxy.noteelus.ui.screens.composition
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.melanoxy.noteelus.data.local.domain.entities.folder.FolderEntity
+import com.melanoxy.noteelus.data.local.domain.model.ContainerColor
+import com.melanoxy.noteelus.data.local.domain.model.NotePlace
+import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
+import com.melanoxy.noteelus.ui.screens.editor.TestScene
+import com.melanoxy.noteelus.ui.theme.NoteeTheme
+import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.unit.IntSize
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.NoteeGifProbe
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.noteeGifProbe
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.writeColourGif
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import androidx.compose.ui.unit.dp
+import com.melanoxy.noteelus.App
+import com.melanoxy.noteelus.data.drive.FakeDriveAuth
+import com.melanoxy.noteelus.data.local.domain.model.AppConfiguration
+import com.melanoxy.noteelus.data.lock.AppLock
+import com.melanoxy.noteelus.data.lock.InMemoryLockStore
+import com.melanoxy.noteelus.data.lock.PasswordCheck
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
+import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_play
+import noteelus.composeapp.generated.resources.composition_frame_tile
+import noteelus.composeapp.generated.resources.composition_large_close
+import noteelus.composeapp.generated.resources.composition_large_next
+import noteelus.composeapp.generated.resources.composition_large_previous
+import noteelus.composeapp.generated.resources.composition_large_view
+import noteelus.composeapp.generated.resources.composition_menu_rotate
+import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_ratio_mosaic
+import noteelus.composeapp.generated.resources.composition_picture_ratio_original
+import androidx.compose.ui.geometry.Rect
+import kotlin.math.abs
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+// The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a click
+// opens it, a double click on a mosaic's tile frames it and never opens it, Esc, Back, a click beside
+// and the close button close it, ← and → go through the note's in its order, and it closes at the
+// lock of a container. The note's text is never touched. Real pictures decoded by Coil, the whole pane
+class PictureLargeViewTest {
+
+    private val app = EditorTestApp(withVault = true)
+    private val session = app.noteRepository.noteEditorSession
+    private val folder = Files.createTempDirectory("picture-large").toFile()
+
+    init {
+        app.fileStorageManager.folder = folder.path
+        listOf("q.png" to java.awt.Color(200, 40, 40), "r.png" to java.awt.Color(40, 120, 200)).forEach { (name, colour) ->
+            val image = BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply { color = colour; fillRect(0, 0, 400, 200); dispose() }
+            val file = File(folder, name)
+            ImageIO.write(image, "png", file)
+            app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
+        }
+        app.fileStorageManager.files["${folder.path}/v.mp4"] = byteArrayOf(1)
+        // A portrait and a panorama, for the original proportions: green and violet
+        listOf(Triple("p.png", 200 to 400, java.awt.Color(40, 170, 60)), Triple("s.png", 600 to 100, java.awt.Color(150, 60, 200))).forEach { (name, size, colour) ->
+            val image = BufferedImage(size.first, size.second, BufferedImage.TYPE_INT_RGB)
+            image.createGraphics().apply { color = colour; fillRect(0, 0, size.first, size.second); dispose() }
+            val file = File(folder, name)
+            ImageIO.write(image, "png", file)
+            app.fileStorageManager.files["${folder.path}/$name"] = file.readBytes()
+        }
+    }
+
+    private val handler = object : UriHandler {
+        override fun openUri(uri: String) {}
+    }
+
+    private var scene: TestScene? = null
+
+    private fun scene(width: Int = 800, isTouch: Boolean = false): TestScene = TestScene(width = width) {
+        CompositionLocalProvider(LocalUriHandler provides handler) {
+            NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch) }
+        }
+    }.also { scene = it }
+
+    @AfterTest
+    fun close() {
+        scene?.close()
+        app.close()
+        folder.deleteRecursively()
+    }
+
+    private suspend fun openNote(text: String) {
+        val (explorerFolder, notes) = app.folder("Folder", "Note" to text)
+        app.ui { app.clickNote(explorerFolder, notes[0]) }
+        app.waitForEditorText(text)
+        app.waitUntil("the pictures are read") { app.renderedItems.any { it is CompositionItem.Attachment } }
+        repeat(3) { app.settle(); scene?.renderFrame(); Thread.sleep(80) }
+    }
+
+    private fun described(value: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(value) == true
+    }
+
+    private fun text(value: String): (SemanticsNode) -> Boolean = { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == value } == true
+    }
+
+    private fun TestScene.isLarge(): Boolean {
+        renderFrame()
+        return boundsOf(described(LARGE)) != null
+    }
+
+    private suspend fun TestScene.waitLarge(what: String = "the large view opens") = app.waitUntil(what) { isLarge() }
+    private suspend fun TestScene.waitClosed(what: String = "the large view closes") = app.waitUntil(what) { !isLarge() }
+
+    // Past the double click's time, real time: what waits for it has had all of it
+    private fun TestScene.pastTheDoubleClick() {
+        repeat(6) { renderFrame(); Thread.sleep(100) }
+    }
+
+    private val noteText get() = session.editorStateFlow.value.textFieldValue.text
+
+    // Inside the picture at the top of the pane, a 16:9 tile across it or the left tile of two
+    private val onThePicture = Offset(200f, 120f)
+
+    // ---- A CLICK OPENS, ESC CLOSES ----
+
+    @Test
+    fun aClickOnAPictureOpensItLargeAtOnceAndEscClosesItTheNoteUntouched() = runBlocking {
+        val note = "Avant\n\n![Le reçu](q.png)\n\nAprès"
+        val screen = scene()
+        openNote(note)
+        val avant = screen.texts.first { it.first == "Avant" }.second
+        screen.clickAt(300f, avant.bottom + 100f)
+        // No double click on a picture alone: it opens in the same frame
+        assertTrue(screen.isLarge(), "the large view opens at once on a picture alone")
+        assertNotNull(screen.boundsOf(text("Le reçu")), "the legend shows under it")
+        screen.pressKey(Key.Escape)
+        screen.waitClosed()
+        app.settle()
+        assertEquals(note, noteText, "opening and closing it changes no byte of the note")
+    }
+
+    @Test
+    fun aClickBesideThePictureAndTheCloseButtonCloseIt() = runBlocking {
+        val screen = scene()
+        openNote("![a](q.png)")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        // A click on the picture itself keeps it
+        screen.clickAt(400f, 300f)
+        screen.pastTheDoubleClick()
+        assertTrue(screen.isLarge(), "a click on the picture keeps it open")
+        // Beside it, in the scrim at the left
+        screen.clickAt(30f, 300f)
+        screen.waitClosed("a click beside the picture closes it")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        screen.clickOn(described(CLOSE))
+        screen.waitClosed("the close button closes it")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        screen.back()
+        screen.waitClosed("Back closes it")
+    }
+
+    // ---- THE DOUBLE CLICK STAYS THE FRAMING ----
+
+    @Test
+    fun aDoubleClickOnATileFramesItAndNeverOpensTheLargeView() = runBlocking {
+        val note = "![a](q.png) ![b](r.png)"
+        val screen = scene()
+        openNote(note)
+        screen.doubleClickAt(onThePicture.x, onThePicture.y)
+        app.waitUntil("the tile is framed") { screen.renderFrame(); screen.boundsOf(described(FRAMED)) != null }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a double click never opens the large view, even past the double click's time")
+        assertEquals(note, noteText)
+    }
+
+    @Test
+    fun aClickOnATileOpensOnlyOnceTheDoubleClickTimeIsOver() = runBlocking {
+        val screen = scene()
+        openNote("![a](q.png) ![b](r.png)")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        assertFalse(screen.isLarge(), "a click on a tile waits for a second click")
+        screen.waitLarge("then it opens")
+        assertNull(screen.boundsOf(described(FRAMED)), "and frames nothing")
+    }
+
+    // ---- ← AND → ----
+
+    @Test
+    fun theArrowsAndTheKeysGoThroughThePicturesGifsAndVideosInTheNotesOrder() = runBlocking {
+        val note = "![un](q.png)\n\nTexte\n\n![deux](r.png) ![trois](q.png)\n\n![quatre](v.mp4)\n\n:::details Plus\n![cinq](r.png)\n:::"
+        val screen = scene()
+        openNote(note)
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        assertNotNull(screen.boundsOf(text("1 / 5")))
+        assertNull(screen.boundsOf(described(PREVIOUS)), "no arrow before the first")
+        val order = mutableListOf<String>()
+        for (step in 1..5) {
+            screen.renderFrame()
+            order += listOf("un", "deux", "trois", "quatre", "cinq").first { screen.boundsOf(text(it)) != null }
+            assertNotNull(screen.boundsOf(text("$step / 5")))
+            if (step < 5) {
+                if (step % 2 == 0) screen.pressKey(Key.DirectionRight) else screen.clickOn(described(NEXT))
+                app.waitUntil("the next one shows") { screen.renderFrame(); screen.boundsOf(text("${step + 1} / 5")) != null }
+            }
+        }
+        assertEquals(listOf("un", "deux", "trois", "quatre", "cinq"), order)
+        assertNull(screen.boundsOf(described(NEXT)), "no arrow after the last")
+        screen.pressKey(Key.DirectionRight)
+        screen.renderFrame()
+        assertNotNull(screen.boundsOf(text("5 / 5")), "→ at the last stays there")
+        screen.pressKey(Key.DirectionLeft)
+        app.waitUntil("← goes back") { screen.renderFrame(); screen.boundsOf(text("4 / 5")) != null }
+        assertEquals(note, noteText)
+    }
+
+    // ---- A VIDEO ----
+
+    @Test
+    fun aClickOnAVideosPictureOpensItLargeItsMarkPlaysInPlaceAndTheLargeViewPausesWhatItLeaves() = runBlocking {
+        val screen = scene()
+        openNote("![film](v.mp4)\n\n![b](r.png)")
+        screen.hoverAt(onThePicture.x, onThePicture.y)
+        screen.renderFrame()
+        screen.clockMillis += 1_000
+        screen.renderFrame()
+        // The picture of the card: from a little above its « ··· » down to its bar
+        val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
+        val bar = screen.allBoundsOf(described(PLAY)).maxBy { it.top }
+        val centre = Offset((bar.left + options.right + 8f) / 2, (options.top - 8f + bar.top) / 2)
+        // The round mark in its middle plays it in the pane, as before, and opens nothing
+        screen.clickAt(centre.x, centre.y)
+        app.waitUntil("the mark plays it in the pane") { app.videoPlayer.loaded.any { it.isPlaying } }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "the mark plays in place")
+        app.videoPlayer.loaded.forEach { it.pause() }
+        // Anywhere else on its picture, it opens large
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge("a click on the video's picture opens it large")
+        // There a click on it plays it, and going to the next pauses it
+        screen.clickAt(400f, 250f)
+        app.waitUntil("a click on the video in the large view plays it") { app.videoPlayer.loaded.any { it.isPlaying } }
+        screen.pressKey(Key.DirectionRight)
+        app.waitUntil("the video it leaves is paused") { app.videoPlayer.loaded.none { it.isPlaying } }
+    }
+
+    // The pane built again while the large view shows a video playing (a key typed in the editor
+    // beside it, a sync): the view stays on it and the video plays on
+    @Test
+    fun theNoteBuiltAgainKeepsTheViewOpenAndItsVideoPlaying() = runBlocking {
+        val note = "![film](v.mp4)\n\nTexte"
+        val screen = scene()
+        openNote(note)
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        screen.clickAt(400f, 250f)
+        app.waitUntil("it plays in the large view") { app.videoPlayer.loaded.any { it.isPlaying } }
+        app.type("$note encore")
+        app.waitForEditorText("$note encore")
+        app.settle()
+        screen.pastTheDoubleClick()
+        assertTrue(screen.isLarge(), "the view closed when the note was built again")
+        assertTrue(app.videoPlayer.loaded.any { it.isPlaying }, "the video stopped when the note was built again")
+        screen.pressKey(Key.Escape)
+        screen.waitClosed()
+        app.waitUntil("closed, the video it showed is paused") { app.videoPlayer.loaded.none { it.isPlaying } }
+    }
+
+    // ---- A GIF ----
+
+    // It plays in the large view, its frames following each other there, while the pane's gif under
+    // it is closed as off the screen; back in the pane it plays again
+    @Test
+    fun aGifPlaysInTheLargeViewAndThePanesOneHoldsStillUnderIt() = runBlocking {
+        val gif = File(folder, "anim.gif")
+        writeColourGif(gif)
+        app.fileStorageManager.files["${folder.path}/anim.gif"] = gif.readBytes()
+        val opened = java.util.concurrent.atomic.AtomicInteger()
+        val closed = java.util.concurrent.atomic.AtomicInteger()
+        val shown = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        noteeGifProbe = object : NoteeGifProbe {
+            override fun opened(path: String) { opened.incrementAndGet() }
+            override fun closed(path: String) { closed.incrementAndGet() }
+            override fun shown(path: String, frame: Int) { shown += frame }
+        }
+        try {
+            val focused = object : WindowInfo {
+                override val isWindowFocused get() = true
+                override val containerSize get() = IntSize(800, 600)
+            }
+            val screen = TestScene {
+                CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides focused) {
+                    NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState) }
+                }
+            }.also { scene = it }
+            openNote("![g](anim.gif)")
+            app.waitUntil("the pane's gif plays") { screen.clockMillis += 50; screen.renderFrame(); opened.get() == 1 }
+            screen.clickAt(onThePicture.x, onThePicture.y)
+            screen.waitLarge()
+            app.waitUntil("the pane's gif is closed and the large view's opened") { screen.clockMillis += 50; screen.renderFrame(); closed.get() == 1 && opened.get() == 2 }
+            shown.clear()
+            app.waitUntil("its frames follow each other in the large view: $shown") { screen.clockMillis += 50; screen.renderFrame(); shown.toSet().size >= 2 }
+            screen.pressKey(Key.Escape)
+            screen.waitClosed()
+            app.waitUntil("back in the pane it plays again, the large view's closed") { screen.clockMillis += 50; screen.renderFrame(); opened.get() == 3 && closed.get() == 2 }
+        } finally {
+            noteeGifProbe = null
+        }
+    }
+
+    // ---- READ-ONLY ----
+
+    @Test
+    fun aReadOnlyNoteOpensItToo() = runBlocking {
+        val note = "::notee{v=2}\n\n![a](q.png) ![b](r.png)"
+        val screen = scene()
+        openNote(note)
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        // No framing in a read-only note: a click opens at once
+        assertTrue(screen.isLarge(), "a read-only note's picture opens at once")
+        screen.pressKey(Key.Escape)
+        screen.waitClosed()
+        assertEquals(note, noteText)
+    }
+
+    // ---- A FINGER ----
+
+    @Test
+    fun onAPhoneATapOpensItASwipeGoesToTheNextAndBackCloses() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![un](q.png)\n\n![deux](r.png)")
+        screen.touch(listOf(Offset(150f, 80f), Offset(150f, 80f)))
+        screen.waitLarge("a tap opens it")
+        assertNotNull(screen.boundsOf(text("1 / 2")))
+        screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
+        app.waitUntil("a swipe to the left shows the next") { screen.renderFrame(); screen.boundsOf(text("2 / 2")) != null }
+        screen.back()
+        screen.waitClosed()
+    }
+
+    @Test
+    fun onAPhoneADoubleTapFramesATileAndALongPressOpensTheMenuNeitherOpensLarge() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![a](q.png) ![b](r.png)")
+        screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
+        screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
+        app.waitUntil("a double tap frames the tile") { screen.renderFrame(); screen.boundsOf(described(FRAMED)) != null }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a double tap never opens the large view")
+        screen.pressKey(Key.Escape)
+        screen.renderFrame()
+        screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)), isLongPress = true)
+        app.waitUntil("a long press opens the picture's menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a long press never opens the large view")
+    }
+
+    // ---- THE LOCK OF A CONTAINER ----
+
+    @Test
+    fun theLockOfAContainerClosesIt() = runBlocking {
+        val vault = checkNotNull(app.vault)
+        val repository = app.noteRepository
+        val coffre = repository.createContainer("Coffre", ContainerColor.Violet)
+        val inside = repository.createFolder(FolderEntity(name = "Dedans", containerId = coffre))
+        repository.createNote(NotePlace.Folder(inside), "Codes", "texte", Uuid.random().toString())
+        vault.encrypt(coffre, "pain-et-lait".toCharArray())
+        val screen = scene()
+        openNote("![a](q.png)")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+        vault.lock(coffre)
+        screen.waitClosed("the lock of a container closes the large view")
+        assertEquals(0, screen.allBoundsOf(described(LARGE)).size)
+    }
+
+    // ---- THE ORIGINAL PROPORTIONS ----
+
+    // The box of the pixels near that colour in the frame
+    private fun TestScene.boxOf(colour: Int): Rect? {
+        val frame = ImageIO.read(java.io.ByteArrayInputStream(png()))
+        var box: Rect? = null
+        for (y in 0 until frame.height) for (x in 0 until frame.width) {
+            val rgb = frame.getRGB(x, y)
+            val isNear = (0..16 step 8).all { abs((rgb shr it and 0xFF) - (colour shr it and 0xFF)) < 16 }
+            if (isNear) box = box?.let { Rect(minOf(it.left, x.toFloat()), minOf(it.top, y.toFloat()), maxOf(it.right, x + 1f), maxOf(it.bottom, y + 1f)) } ?: Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f)
+        }
+        return box
+    }
+
+    // A portrait and a panorama: the mosaic cuts the panorama to 2:1; « Proportions d'origine » writes
+    // ratio=original on the first picture, read back as one row where each keeps its own proportions;
+    // « Recadrer en mosaïque » takes it out
+    @Test
+    fun theOriginalProportionsAreWrittenOnTheFirstPictureAndShowEachPictureWhole() = runBlocking {
+        val note = "![a](p.png) ![b](s.png)"
+        val screen = scene()
+        openNote(note)
+        val violet = 0x963CC8
+        val green = 0x28AA3C
+        val cut = assertNotNull(screen.boxOf(violet))
+        assertTrue(cut.width / cut.height < 2.2f, "the mosaic cuts the panorama to 2:1 at most: $cut")
+        screen.hoverAt(cut.center.x, cut.center.y)
+        screen.renderFrame()
+        screen.clockMillis += 1_000
+        app.waitUntil("the « ··· » shows") { screen.renderFrame(); screen.boundsOf(described(OPTIONS)) != null }
+        screen.clickOn(described(OPTIONS))
+        app.waitUntil("the menu opens") { screen.renderFrame(); screen.boundsOf(text(ORIGINAL)) != null }
+        screen.clickOn(text(ORIGINAL))
+        val written = "![a](p.png){ratio=original} ![b](s.png)"
+        app.waitForEditorText(written)
+        app.settle()
+        repeat(4) { screen.renderFrame(); Thread.sleep(100) }
+        val gallery = app.renderedItems.filterIsInstance<CompositionItem.Attachment>().single().uiState
+        assertTrue(gallery.files.first().look.isOriginalRatio, "read back on the first picture")
+        val panorama = assertNotNull(screen.boxOf(violet))
+        val portrait = assertNotNull(screen.boxOf(green))
+        assertEquals(6f, panorama.width / panorama.height, 0.15f, "the panorama whole: $panorama")
+        assertEquals(0.5f, portrait.width / portrait.height, 0.03f, "the portrait whole: $portrait")
+        assertEquals(portrait.height, panorama.height, 1f, "one row, one height")
+        screen.hoverAt(panorama.center.x, panorama.center.y)
+        screen.clockMillis += 1_000
+        app.waitUntil("the « ··· » shows") { screen.renderFrame(); screen.boundsOf(described(OPTIONS)) != null }
+        screen.clickOn(described(OPTIONS))
+        app.waitUntil("the menu opens") { screen.renderFrame(); screen.boundsOf(text(MOSAIC)) != null }
+        screen.clickOn(text(MOSAIC))
+        app.waitForEditorText(note)
+    }
+
+    // ---- THE APP LOCK ----
+
+    @Test
+    fun theAppLockClosesItLeavesNothingComposedAndItDoesNotComeBack() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val lock = AppLock(InMemoryLockStore(), FakeDriveAuth(), scope, iterations = 1_000)
+            loadKoinModules(module { single { lock } })
+            val secret = "recu-secret-4242"
+            val (_, notes) = app.folder("Projets", "Courses" to "Avant\n\n![$secret](q.png)")
+            app.noteRepository.noteEditorSession.openNote(notes.single().id)
+            app.settle()
+            assertTrue(lock.setPassword("bon", lockNow = false))
+            TestScene { App(AppConfiguration(800.dp, 600.dp)) }.use { screen ->
+                scene = null
+                fun holding(text: String) = screen.allBoundsOf { node -> node.config.any { (_, value) -> value.toString().contains(text) } }.size
+                app.waitUntil("the pane shows the paragraph", 10_000) { screen.renderFrame(); screen.texts.any { it.first == "Avant" } }
+                repeat(3) { app.settle(); screen.renderFrame(); Thread.sleep(100) }
+                val avant = screen.texts.last { it.first == "Avant" }.second
+                screen.clickAt(avant.left + 60f, avant.bottom + 60f)
+                app.waitUntil("the large view shows the legend") { screen.renderFrame(); holding(LARGE) > 0 && screen.texts.any { it.first == secret } }
+                lock.lock()
+                app.waitUntil("the lock screen", 10_000) { screen.renderFrame(); holding(LARGE) == 0 }
+                app.settle()
+                screen.renderFrame()
+                assertEquals(0, holding(LARGE), "the large view is still in a layer under the lock")
+                assertEquals(0, holding(secret), "its legend is still composed under the lock")
+                assertEquals(PasswordCheck.Right, lock.unlock("bon"))
+                app.waitUntil("the note is back", 10_000) { screen.renderFrame(); screen.texts.any { it.first == "Avant" } }
+                app.settle()
+                screen.renderFrame()
+                assertEquals(0, holding(LARGE), "the large view came back after the unlock")
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    private val LARGE = words(Res.string.composition_large_view)
+    private val CLOSE = words(Res.string.composition_large_close)
+    private val NEXT = words(Res.string.composition_large_next)
+    private val PREVIOUS = words(Res.string.composition_large_previous)
+    private val FRAMED = words(Res.string.composition_frame_tile)
+    private val PLAY = words(Res.string.composition_audio_play)
+    private val ROTATE = words(Res.string.composition_menu_rotate)
+    private val OPTIONS = words(Res.string.composition_picture_options)
+    private val ORIGINAL = words(Res.string.composition_picture_ratio_original)
+    private val MOSAIC = words(Res.string.composition_picture_ratio_mosaic)
+
+    private fun words(resource: StringResource) = runBlocking { getString(resource) }
+}

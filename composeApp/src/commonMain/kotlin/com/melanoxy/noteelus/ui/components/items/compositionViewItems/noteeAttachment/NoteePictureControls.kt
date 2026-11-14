@@ -5,7 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -40,6 +43,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Size
+import com.melanoxy.noteelus.ui.theme.BigIconSize
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.isNoteeGifName
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -49,6 +59,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_RATIO
+import com.melanoxy.noteelus.notee.NOTEE_PICTURE_RATIO_ORIGINAL
+import com.melanoxy.noteelus.ui.icons.toolbariconpack.Polaroid
+import noteelus.composeapp.generated.resources.composition_picture_ratio_original
+import noteelus.composeapp.generated.resources.composition_picture_ratio_mosaic
+import noteelus.composeapp.generated.resources.composition_picture_ratio_frame
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_WIDTH
 import com.melanoxy.noteelus.notee.NoteePictureAlign
 import com.melanoxy.noteelus.notee.NoteePictureCrop
@@ -137,8 +153,11 @@ internal class NoteePictureControls(val isTouch: Boolean) {
     // The pane's width, where the frame of w is measured from, in pixels
     var frame: LayoutCoordinates? = null
 
-    // Where the pictures' box is in the frame, which the pill is laid out under
+    // Where the pictures' box is in the frame, which the pill is laid out by
     var picturesBox by mutableStateOf<Rect?>(null)
+
+    // A video's picture, without its bar: its grip is at its corner
+    var videoPicture: LayoutCoordinates? = null
 
     val sized get() = uiState?.files?.firstOrNull()
 
@@ -208,6 +227,9 @@ internal class NoteePictureControls(val isTouch: Boolean) {
         isMoving = false
         reorderTarget = null
     }
+
+    // Framing a tile, cropping, or moving a picture: a click opens nothing then
+    val isBusy: Boolean get() = framing != null || cropping != null || isMoving
 
     // The look the frame shows: the grip's preview over the note's w
     fun lookOf(look: NoteePictureLook): NoteePictureLook = preview?.let { look.copy(width = it) } ?: look
@@ -348,23 +370,33 @@ internal fun NoteePictureTile(
     file: NoteeAttachedFile,
     index: Int,
     modifier: Modifier,
+    // What a click on it does: open it in the large view. A video's card takes it on its picture only
+    onOpen: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
     if (controls == null) {
-        Box(modifier) { content() }
+        Box(modifier.noteeClicks(key = onOpen != null, onClick = onOpen?.let { open -> { _ -> open() } }).noteeOpensLargeForAccessibility(onOpen)) { content() }
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
-    // In a mosaic a double click frames the picture in its tile
+    // In a mosaic a double click frames the picture in its tile; a click then waits the double
+    // click's time before it opens the large view
     val isMosaic = controls.uiState?.kind == NoteeAttachmentKind.Gallery && (controls.uiState?.files?.size ?: 0) > 1
     val focus = rememberFramingFocus(controls, index)
     val label = framingLabel()
     val framing = when {
         !isMosaic -> Modifier
         controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
-        else -> Modifier.noteeDoubleClickFrames(controls, index).noteeFramingDims(controls, index)
+        else -> Modifier.noteeFramingDims(controls, index)
     }
-    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing)) {
+    val clicks = Modifier.noteeClicks(
+        key = Triple(controls, index, onOpen != null && !isVideo),
+        onClick = onOpen?.takeIf { !isVideo }?.let { open -> { _ -> if (!controls.isBusy) open() } },
+        onDoubleClick = if (isMosaic) { _ -> controls.startFrame(index) } else null,
+        isDoubleClickOn = { isMosaic && !controls.isBusy },
+    )
+    PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo })) {
         Box { content() }
     }
 }
@@ -422,8 +454,8 @@ internal fun BoxScope.NoteePictureGripControl(controls: NoteePictureControls?, m
     )
 }
 
-// The pill of the three sizes, beside the pictures' box where the pane has room for it, else inside
-// its bottom edge: never under it, so that the gap under a picture stays free for a click there
+// The pill of the three sizes, by the grip it works with: inside the picture on the grip's row when it
+// holds it, else just past the grip's corner, else under or above the picture (noteePillPlace)
 @Composable
 internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     if (controls == null) return
@@ -450,10 +482,11 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     // A mouse goes on from the pictures to the pill through its margin. On a phone the pill sits
     // inside the pictures and the margin takes no touch: a finger beside the pill reaches the picture
     val margin = Modifier.padding(PillMargin)
+    val window = LocalWindowInfo.current
     Box(
         Modifier
             .matchParentSize()
-            .besideThePictures(controls)
+            .byTheGrip(controls, window)
             .then(if (controls.isTouch) margin else Modifier)
             .pointerInput(controls) {
                 awaitPointerEventScope {
@@ -488,37 +521,62 @@ internal fun BoxScope.NoteePicturePill(controls: NoteePictureControls?) {
     }
 }
 
-// Lays the pill out beside the pictures' box, its bottom level with theirs: on their right, or on
-// their left for pictures held to the right, where the frame has room for it. Where it has none, as
-// beside a large picture or on a phone, it goes inside the pictures' bottom edge, across their middle
-private fun Modifier.besideThePictures(controls: NoteePictureControls) = layout { measurable, constraints ->
+// Lays the pill out where noteePillPlace says, from where the pictures, the grip and the window are
+// now: never from where the pointer is, so that it does not move as the pointer goes to it
+private fun Modifier.byTheGrip(controls: NoteePictureControls, window: WindowInfo) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
-    val frameWidth = constraints.maxWidth
-    val box = controls.picturesBox
     val margin = PillMargin.roundToPx()
-    val bottom = box?.bottom ?: constraints.maxHeight.toFloat()
-    val right = box?.right ?: frameWidth.toFloat()
-    val left = box?.left ?: 0f
-    val besideY = bottom - placeable.height + margin
-    val (x, y) = when {
-        !controls.isTouch && frameWidth - right >= placeable.width -> right to besideY
-        !controls.isTouch && left >= placeable.width -> left - placeable.width to besideY
-        else -> {
-            // Clear of the desktop's grip at the bottom right corner; a phone keeps it centred
-            val centre = box?.center?.x ?: (frameWidth / 2f)
-            val clearOfTheGrip = if (controls.isTouch) Float.MAX_VALUE else right - GripReserve.toPx() - placeable.width + margin
-            val inside = (centre - placeable.width / 2f).coerceAtMost(clearOfTheGrip).coerceAtMost((frameWidth - placeable.width).toFloat()).coerceAtLeast(0f)
-            inside to bottom - placeable.height + margin - MediumPadding.toPx()
+    val place = noteePillPlace(controls.pillInput(this, Size((placeable.width - 2 * margin).toFloat(), (placeable.height - 2 * margin).toFloat()), constraints.maxWidth.toFloat(), window))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(place.x.roundToInt() - margin, place.y.roundToInt() - margin) }
+}
+
+// What noteePillPlace reads, in the frame's pixels: the picture the grip sizes (a video's without its
+// bar), the grip's box at its corner as NoteePictureGrip lays it out, the window, and the controls
+// over the pictures: each tile's « ··· », a gif's button, a video's round mark
+internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameWidth: Float, window: WindowInfo): NoteePillPlaceInput = with(density) {
+    val card = picturesBox ?: Rect(0f, 0f, frameWidth, 0f)
+    val frame = this@pillInput.frame?.takeIf { it.isAttached }
+    val video = videoPicture?.takeIf { it.isAttached }
+    val picture = if (frame != null && video != null) frame.localBoundingBoxOf(video, clipBounds = false) else card
+    val isLeft = sized?.look?.align == NoteePictureAlign.Right
+    val inset = if (isTouch) 0f else (MediumPadding / 2).toPx()
+    val side = (if (isTouch) NoteeTouchTarget else 28.dp).toPx()
+    val grip = if (isLeft) Rect(picture.left + inset, picture.bottom - inset - side, picture.left + inset + side, picture.bottom - inset)
+    else Rect(picture.right - inset - side, picture.bottom - inset - side, picture.right - inset, picture.bottom - inset)
+    val top = frame?.positionInWindow()?.y ?: 0f
+    // The discs as drawn, a medium padding in from their corners: a finger's target around them may
+    // lie under the pill's edge
+    val control = (if (isTouch) 32.dp else 24.dp).toPx()
+    val padding = MediumPadding.toPx()
+    val files = uiState?.files.orEmpty()
+    val tiles = if (files.size > 1 && slots.size == files.size) slots.map { it.translate(card.topLeft) } else listOf(picture)
+    val avoid = buildList {
+        tiles.forEachIndexed { index, tile ->
+            add(Rect(tile.right - padding - control, tile.top + padding, tile.right - padding, tile.top + padding + control))
+            if (files.getOrNull(index)?.path?.let(::isNoteeGifName) == true) add(Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control))
+        }
+        if (video != null) {
+            val mark = BigIconSize.toPx()
+            add(Rect(picture.center.x - mark / 2, picture.center.y - mark / 2, picture.center.x + mark / 2, picture.center.y + mark / 2))
         }
     }
-    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.roundToInt(), y.roundToInt()) }
+    NoteePillPlaceInput(
+        picture = picture,
+        card = card,
+        grip = grip,
+        isGripLeft = isLeft,
+        pill = pill,
+        frameWidth = frameWidth,
+        windowTop = -top,
+        windowBottom = window.containerSize.height - top,
+        avoid = avoid,
+        gap = DefaultPadding.toPx(),
+        maxShare = if (isTouch) 0.75f else 0.5f,
+    )
 }
 
 // Around the pill, between it and the pictures
 private val PillMargin = DefaultPadding
-
-// The width the grip takes at the pictures' corner, which the pill inside them leaves free
-private val GripReserve = 32.dp
 
 // The least a finger's target is, in each direction
 internal val NoteeTouchTarget = 44.dp
@@ -548,6 +606,13 @@ private fun NoteePictureGrip(controls: NoteePictureControls, minWidth: Dp, modif
             .onGloballyPositioned { coordinates = it }
             .pointerHoverIcon(PointerIcon.Hand)
             .semantics { contentDescription = label }
+            // A click on the grip that does not drag is the grip's: it opens nothing under it
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    waitForUpOrCancellation()?.consume()
+                }
+            }
             .pointerInput(controls) {
                 var startX = 0f
                 var startShare = 1f
@@ -715,7 +780,25 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         icon = ActionbarIconPack.Focus2,
         onClick = { controls.startFrame(index) },
     ).takeIf { !isVideo && uiState.files.size > 1 && index >= 0 }
-    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, reset)
+    // « Proportions d'origine »: a gallery's pictures, or a picture alone in its 16:9 tile, at their
+    // file's own proportions, nothing cut, written on the first picture as w and align are; then back
+    // to the mosaic, or to the 16:9 tile when the key was all its {…} held
+    val isGallery = uiState.files.size > 1
+    val ratio = when {
+        isVideo || index < 0 -> null
+        !sized.look.isOriginalRatio && (isGallery || sized.look.isPlain) -> NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_picture_ratio_original),
+            icon = ToolbarIconPack.Polaroid,
+            onClick = { onKey(sized, NOTEE_PICTURE_RATIO, NOTEE_PICTURE_RATIO_ORIGINAL) },
+        )
+        sized.look.isOriginalRatio && (isGallery || sized.look.copy(isOriginalRatio = false).isPlain) -> NoteeMenuEntry.Action(
+            label = stringResource(if (isGallery) Res.string.composition_picture_ratio_mosaic else Res.string.composition_picture_ratio_frame),
+            icon = ActionbarIconPack.Crop,
+            onClick = { onKey(sized, NOTEE_PICTURE_RATIO, null) },
+        )
+        else -> null
+    }
+    val looks = if (isVideo) listOf(align, reset) else listOfNotNull(align, rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))
