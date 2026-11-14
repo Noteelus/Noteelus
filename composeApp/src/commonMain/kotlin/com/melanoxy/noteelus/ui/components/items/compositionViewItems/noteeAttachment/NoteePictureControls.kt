@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableIntStateOf
 import com.melanoxy.noteelus.ui.components.utils.LocalDragKeys
 import com.melanoxy.noteelus.ui.components.utils.RegisterDragEsc
 import androidx.compose.runtime.getValue
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ALIGN
 import com.melanoxy.noteelus.notee.NOTEE_PICTURE_ROTATION
@@ -76,6 +80,7 @@ import com.melanoxy.noteelus.ui.icons.ToolbarIconPack
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignCenter
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignLeft
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.AlignRight
+import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowsDiagonal
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ArrowBarToDown
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.Focus2
 import com.melanoxy.noteelus.ui.icons.actionbariconpack.ColumnInsertRight
@@ -87,6 +92,7 @@ import com.melanoxy.noteelus.ui.icons.toolbariconpack.Eraser
 import androidx.compose.ui.focus.FocusRequester
 import com.melanoxy.noteelus.ui.screens.composition.ItemMenuState
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlockDragger
+import com.melanoxy.noteelus.ui.screens.composition.LocalPaneIsTouch
 import com.melanoxy.noteelus.ui.screens.composition.LocalPaneBlocks
 import com.melanoxy.noteelus.ui.screens.composition.PaneBlockDragger
 import com.melanoxy.noteelus.ui.screens.composition.PaneGalleryTarget
@@ -102,13 +108,16 @@ import com.melanoxy.noteelus.ui.theme.DefaultElevation
 import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
+import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.TAP_SHOWN_MILLIS
 import com.melanoxy.noteelus.utils.platformIsDesktop
+import kotlinx.coroutines.delay
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_menu_crop
 import noteelus.composeapp.generated.resources.composition_menu_edit_caption
 import noteelus.composeapp.generated.resources.composition_menu_reset
 import noteelus.composeapp.generated.resources.composition_menu_rotate
 import noteelus.composeapp.generated.resources.composition_picture_large
+import noteelus.composeapp.generated.resources.composition_picture_open_large
 import noteelus.composeapp.generated.resources.composition_picture_medium
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_picture_add_beside
@@ -376,7 +385,18 @@ internal fun NoteePictureTile(
 ) {
     val isVideo = controls?.uiState?.kind == NoteeAttachmentKind.Video
     if (controls == null) {
-        Box(modifier.noteeClicks(key = onOpen != null, onClick = onOpen?.let { open -> { _ -> open() } }).noteeOpensLargeForAccessibility(onOpen)) { content() }
+        // Nothing selects here (a note that cannot change, or an export): on a finger's pane a tap
+        // shows the « Agrandir » button for a moment, as it shows a gif's, and the button opens
+        val tap = if (onOpen != null && noteePaneIsTouch()) rememberNoteeTapShown() else null
+        val onClick: ((Offset) -> Unit)? = when {
+            onOpen == null -> null
+            tap != null -> { _ -> tap.taps++ }
+            else -> { _ -> onOpen() }
+        }
+        Box(modifier.noteeClicks(key = tap ?: (onOpen != null), onClick = onClick).noteeOpensLargeForAccessibility(onOpen)) {
+            content()
+            if (tap != null && onOpen != null) NoteePictureOpenButton(null, index, tap, isNoteeGifName(file.path), onOpen)
+        }
         return
     }
     val entries = noteePictureMenuEntries(controls, file)
@@ -390,14 +410,19 @@ internal fun NoteePictureTile(
         controls.framing == index -> Modifier.noteeFraming(controls, index, file, focus, label)
         else -> Modifier.noteeFramingDims(controls, index)
     }
+    // A finger's tap selects the block and shows its controls, « Agrandir » among them; a click opens
+    val opensByClick = onOpen != null && !isVideo && !controls.isTouch
     val clicks = Modifier.noteeClicks(
-        key = Triple(controls, index, onOpen != null && !isVideo),
-        onClick = onOpen?.takeIf { !isVideo }?.let { open -> { _ -> if (!controls.isBusy) open() } },
+        key = Triple(controls, index, opensByClick),
+        onClick = onOpen?.takeIf { opensByClick }?.let { open -> { _ -> if (!controls.isBusy) open() } },
         onDoubleClick = if (isMosaic) { _ -> controls.startFrame(index) } else null,
         isDoubleClickOn = { isMosaic && !controls.isBusy },
     )
     PaneMenuArea(key = "${controls.itemKey} picture $index", entries = entries, modifier = modifier.noteePicturePointed(controls, index).noteePictureTileOf(controls, index).then(framing).then(clicks).noteeOpensLargeForAccessibility(onOpen?.takeIf { !isVideo })) {
-        Box { content() }
+        Box {
+            content()
+            if (controls.isTouch && onOpen != null && !isVideo) NoteePictureOpenButton(controls, index, null, isNoteeGifName(file.path), onOpen)
+        }
     }
 }
 
@@ -434,6 +459,81 @@ internal fun BoxScope.NoteePictureMenuButton(controls: NoteePictureControls?, fi
             entries = entries,
             at = null,
         )
+    }
+}
+
+// Whether the pane is a finger's: the phone's, or the one a test draws as such
+@Composable
+internal fun noteePaneIsTouch(): Boolean = LocalPaneIsTouch.current ?: LocalPaneBlocks.current?.isTouch ?: !platformIsDesktop()
+
+// The taps of a finger on a picture that nothing selects, which show its « Agrandir » for a moment
+@Stable
+internal class NoteeTapShown {
+    var taps by mutableIntStateOf(0)
+    var isShown by mutableStateOf(false)
+}
+
+@Composable
+internal fun rememberNoteeTapShown(): NoteeTapShown {
+    val tap = remember { NoteeTapShown() }
+    LaunchedEffect(tap.taps) {
+        if (tap.taps == 0) return@LaunchedEffect
+        tap.isShown = true
+        delay(TAP_SHOWN_MILLIS)
+        tap.isShown = false
+    }
+    return tap
+}
+
+// Where « Agrandir » sits on a picture's box: on the top row, just left of the « ··· » at the top right
+// (a disc of `control` at `padding` from the edge, `step` from the « ··· »'s), so that it is with the
+// other controls of the picture and nowhere near the grip and the pill, which go along the bottom
+// row. A gif has its play button at the top left: the button stays on the top row when it leaves
+// `gap` clear of that one, and goes to the bottom row when the tile is too narrow for three discs: at
+// the bottom left, or in the middle of the bottom edge on a tile too low for two discs one above the
+// other (the gif's button at the top left), which the grip and that button leave free. A tile too
+// narrow even for two discs (a few dp) has it at the bottom left. noteePillPlace is given the same rect
+internal fun noteeOpenButtonRect(box: Rect, hasTopLeftButton: Boolean, control: Float, padding: Float, step: Float, gap: Float): Rect {
+    val left = box.right - padding - control - step
+    val clear = if (hasTopLeftButton) box.left + padding + control + gap else box.left + padding
+    if (left >= clear) return Rect(left, box.top + padding, left + control, box.top + padding + control)
+    val isShort = hasTopLeftButton && box.height < 2 * (control + padding) + gap
+    val bottomLeft = if (isShort) box.center.x - control / 2 else box.left + padding
+    return Rect(bottomLeft, box.bottom - padding - control, bottomLeft + control, box.bottom - padding)
+}
+
+// « Agrandir », on a finger's pane: a round button of the « ··· »'s family, left of it on the top
+// row, which opens the picture in the large view. It shows with the picture's controls
+// where it has some (a tap selects its block), else for a moment after a tap (tap). On a mouse's pane
+// the click opens the picture and the button is not there
+@Composable
+internal fun BoxScope.NoteePictureOpenButton(controls: NoteePictureControls?, index: Int, tap: NoteeTapShown?, isGif: Boolean, onOpen: () -> Unit) {
+    val shows = if (controls != null) controls.showsOn(index) else tap?.isShown == true
+    val alpha by animateFloatAsState(if (shows) 1f else 0f)
+    if (!shows && alpha == 0f) return
+    // The « ··· »'s measures: a disc of 32 dp in a target of 44 dp, which reaches the same corner
+    val round = 32.dp
+    val target = NoteeTouchTarget
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    // Where noteeOpenButtonRect says, in the box this is drawn over: its target around the disc
+    val density = LocalDensity.current
+    val place = remember(isGif, density) {
+        Alignment { size, space, _ ->
+            val disc = with(density) {
+                noteeOpenButtonRect(Rect(0f, 0f, space.width.toFloat(), space.height.toFloat()), isGif, round.toPx(), MediumPadding.toPx(), target.toPx(), DefaultPadding.toPx())
+            }
+            IntOffset((disc.left - (size.width - disc.width) / 2).roundToInt(), (disc.top - (size.height - disc.height) / 2).roundToInt())
+        }
+    }
+    Box(
+        Modifier.align(place).alpha(alpha).size(target)
+            .clickable(interactionSource = interactions, indication = null, role = Role.Button) { onOpen() },
+        contentAlignment = Alignment.Center,
+    ) {
+        NoteeRoundControl(size = round, isLit = isPressed, label = stringResource(Res.string.composition_picture_open_large)) { tint ->
+            Icon(ActionbarIconPack.ArrowsDiagonal, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -532,7 +632,7 @@ private fun Modifier.byTheGrip(controls: NoteePictureControls, window: WindowInf
 
 // What noteePillPlace reads, in the frame's pixels: the picture the grip sizes (a video's without its
 // bar), the grip's box at its corner as NoteePictureGrip lays it out, the window, and the controls
-// over the pictures: each tile's « ··· », a gif's button, a video's round mark
+// over the pictures: each tile's « ··· », a gif's button, a finger's « Agrandir » beside the « ··· », a video's round mark
 internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameWidth: Float, window: WindowInfo): NoteePillPlaceInput = with(density) {
     val card = picturesBox ?: Rect(0f, 0f, frameWidth, 0f)
     val frame = this@pillInput.frame?.takeIf { it.isAttached }
@@ -553,7 +653,10 @@ internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameW
     val avoid = buildList {
         tiles.forEachIndexed { index, tile ->
             add(Rect(tile.right - padding - control, tile.top + padding, tile.right - padding, tile.top + padding + control))
-            if (files.getOrNull(index)?.path?.let(::isNoteeGifName) == true) add(Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control))
+            val isGif = files.getOrNull(index)?.path?.let(::isNoteeGifName) == true
+            if (isGif) add(Rect(tile.left + padding, tile.top + padding, tile.left + padding + control, tile.top + padding + control))
+            // « Agrandir », left of the « ··· », on a finger's pane
+            if (isTouch) add(noteeOpenButtonRect(tile, isGif, control, padding, NoteeTouchTarget.toPx(), DefaultPadding.toPx()))
         }
         if (video != null) {
             val mark = BigIconSize.toPx()
@@ -572,6 +675,9 @@ internal fun NoteePictureControls.pillInput(density: Density, pill: Size, frameW
         avoid = avoid,
         gap = DefaultPadding.toPx(),
         maxShare = if (isTouch) 0.75f else 0.5f,
+        // The tile the grip is in: with a finger the pill stays inside it, never over the picture beside
+        gripTile = tiles.firstOrNull { it.contains(grip.center) } ?: picture,
+        staysInItsTile = isTouch,
     )
 }
 

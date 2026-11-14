@@ -71,7 +71,7 @@ fun NoteePictureFrame(look: NoteePictureLook, minWidth: Dp = 0.dp, content: @Com
 // mode and a tile being framed show its first frame. showsControls says whether the controls of
 // this picture show now, where it has some: a gif's play and pause shows with them. The large view
 // asks for the file at its own size (original, up to Coil's 4096 pixels a side), for its 100 %, and
-// for no placeholder over its dark scrim
+// for no placeholder over the large view's backdrop
 @Composable
 fun NoteePicture(
     path: String, look: NoteePictureLook, fill: Boolean, modifier: Modifier = Modifier, onSize: ((Size) -> Unit)? = null,

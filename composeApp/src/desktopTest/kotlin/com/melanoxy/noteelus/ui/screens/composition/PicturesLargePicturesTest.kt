@@ -15,8 +15,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.IntSize
 import com.melanoxy.noteelus.data.local.domain.model.DarkBackground
 import com.melanoxy.noteelus.data.local.domain.model.ThemeMode
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeLook
-import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.NoteeLargeLook
 import com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteePictureCollage.writeColourGif
 import com.melanoxy.noteelus.ui.screens.editor.EditorTestApp
 import com.melanoxy.noteelus.ui.screens.editor.TestScene
@@ -24,6 +22,9 @@ import com.melanoxy.noteelus.ui.theme.NoteeTheme
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
 import noteelus.composeapp.generated.resources.composition_large_view
+import noteelus.composeapp.generated.resources.composition_menu_rotate
+import noteelus.composeapp.generated.resources.composition_picture_open_large
+import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_picture_options
 import noteelus.composeapp.generated.resources.composition_picture_ratio_original
 import org.jetbrains.compose.resources.getString
@@ -61,6 +62,7 @@ class PicturesLargePicturesTest {
         write("tour.jpg", portrait(900, 1400))
         write("panorama.jpg", panorama(2400, 560))
         write("carre.jpg", landscape(1000, 1000))
+        write("recu.jpg", receipt(900, 1200))
         val gif = File(folder, "tram.gif")
         writeColourGif(gif, width = 480, height = 270)
         app.fileStorageManager.files["${folder.path}/tram.gif"] = gif.readBytes()
@@ -133,6 +135,14 @@ class PicturesLargePicturesTest {
         })
     }
 
+    // A white receipt, almost the colour of the light backdrop
+    private fun receipt(width: Int, height: Int) = canvas(width, height) {
+        color = Color(0xFDFDFC)
+        fillRect(0, 0, width, height)
+        color = Color(0xC9C9C6)
+        for (row in 0 until 14) fillRect((width * 0.12).toInt(), (height * (0.12 + row * 0.055)).toInt(), (width * (if (row % 3 == 2) 0.4 else 0.7)).toInt(), (height * 0.012).toInt())
+    }
+
     // ---- THE SCENES ----
 
     private var notes = 0
@@ -162,7 +172,6 @@ class PicturesLargePicturesTest {
         width: Int,
         height: Int,
         isTouch: Boolean = false,
-        look: NoteeLargeLook = NoteeLargeLook.Dark,
         test: suspend TestScene.() -> Unit,
     ) {
         open(note)
@@ -172,7 +181,7 @@ class PicturesLargePicturesTest {
             override val containerSize get() = IntSize((width * density).toInt(), (height * density).toInt())
         }
         TestScene((width * density).toInt(), (height * density).toInt(), density) {
-            Pane(mode, isTouch, look, window)
+            Pane(mode, isTouch, window)
         }.use { scene ->
             app.settle()
             scene.settled()
@@ -181,8 +190,8 @@ class PicturesLargePicturesTest {
     }
 
     @Composable
-    private fun Pane(mode: ThemeMode, isTouch: Boolean, look: NoteeLargeLook, window: WindowInfo) {
-        CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides window, LocalNoteeLargeLook provides look) {
+    private fun Pane(mode: ThemeMode, isTouch: Boolean, window: WindowInfo) {
+        CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides window) {
             NoteeTheme(themeMode = mode, darkBackground = DarkBackground.Graphite) {
                 CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = isTouch)
             }
@@ -203,6 +212,18 @@ class PicturesLargePicturesTest {
 
     private suspend fun TestScene.openTheFirst(at: Offset) {
         clickAt(at.x, at.y)
+        val large = getString(Res.string.composition_large_view)
+        app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(large)) != null }
+    }
+
+    // A phone: a tap on the picture shows its controls; the « Agrandir » button among them opens it large
+    private suspend fun TestScene.tapAndOpenLarge(at: Offset) {
+        touch(listOf(at, at))
+        val open = getString(Res.string.composition_picture_open_large)
+        app.waitUntil("the button shows") { clockMillis += 100; renderFrame(); boundsOf(described(open)) != null }
+        settled()
+        val button = checkNotNull(boundsOf(described(open)))
+        touch(listOf(button.center, button.center))
         val large = getString(Res.string.composition_large_view)
         app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(large)) != null }
     }
@@ -231,8 +252,7 @@ class PicturesLargePicturesTest {
                 save("large-video-last-$theme")
             }
             shoot(tour, mode, 390, 760, isTouch = true) {
-                touch(listOf(onTheFirst(), onTheFirst()))
-                app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(getString(Res.string.composition_large_view))) != null }
+                tapAndOpenLarge(onTheFirst())
                 save("large-phone-landscape-$theme")
                 pressKey(Key.DirectionRight)
                 save("large-phone-portrait-$theme")
@@ -240,16 +260,30 @@ class PicturesLargePicturesTest {
                 pressKey(Key.DirectionRight)
                 save("large-phone-video-$theme")
             }
-            // The other look: the theme's own background, the pane's round controls
-            shoot(tour, mode, 900, 600, look = NoteeLargeLook.Theme) {
+            // A white picture on the light backdrop must still read as a picture
+            shoot("Lisbonne, le premier soir.\n\n![Le reçu du café](recu.jpg)", mode, 900, 600) {
                 openTheFirst(onTheFirst())
-                pressKey(Key.DirectionRight)
-                save("alternative-portrait-$theme")
+                save("large-white-$theme")
             }
-            shoot(tour, mode, 390, 760, isTouch = true, look = NoteeLargeLook.Theme) {
-                touch(listOf(onTheFirst(), onTheFirst()))
-                app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(getString(Res.string.composition_large_view))) != null }
-                save("alternative-phone-landscape-$theme")
+        }
+    }
+
+    // The controls a finger's tap shows on a phone, « Agrandir » among them
+    @Test
+    fun theControlsAFingersTapShowsOnAPhone() = runBlocking {
+        val cases = listOf(
+            "phone-controls-picture" to "![Le soir](paysage.jpg){w=66%}",
+            "phone-controls-gif" to "![Le tram](tram.gif){w=40%}",
+            "phone-controls-video" to "![Le tram](tram.mp4){w=66%}",
+        )
+        for ((theme, mode) in themes) {
+            for ((name, embed) in cases) shoot(around(embed), mode, 390, 760, isTouch = true) {
+                val line = texts.first { it.first.startsWith("Lisbonne") }.second
+                val at = Offset(line.left + 60f, line.bottom + 220f)
+                touch(listOf(at, at))
+                val open = getString(Res.string.composition_picture_open_large)
+                app.waitUntil("the button shows") { clockMillis += 100; renderFrame(); boundsOf(described(open)) != null }
+                save("$name-$theme")
             }
         }
     }
@@ -313,14 +347,30 @@ class PicturesLargePicturesTest {
                 hoverAt(at.x, at.y)
                 save("$name-$theme")
             }
-            // A phone: a tap opens the large view and selects the block; Back, and its controls show
+            // A phone: a tap selects the block and shows its controls, « Agrandir » and the pill with them
             for ((name, embed) in listOf("pill-phone-wide" to "![Le soir](paysage.jpg)", "pill-phone-small-gif" to "![Le tram](tram.gif){w=40%}")) {
                 shoot(around(embed), mode, 390, 760, isTouch = true) {
                     val line = texts.first { it.first.startsWith("Lisbonne") }.second
                     val at = Offset(line.left + 60f, line.bottom + 220f)
                     touch(listOf(at, at))
-                    app.waitUntil("the large view opens") { renderFrame(); boundsOf(described(getString(Res.string.composition_large_view))) != null }
+                    save("$name-$theme")
+                }
+            }
+            // The owner's phone (411 dp wide, 14 November): two, then three pictures in a row, the left one
+            // long pressed, Back: the pill is under the row, never over the picture beside
+            for ((name, embed) in listOf(
+                "pill-phone-two-in-a-row" to "![Le soir](paysage.jpg) ![La tour](tour.jpg)",
+                "pill-phone-three-in-a-row" to "![Le soir](paysage.jpg) ![La tour](tour.jpg) ![Le carré](carre.jpg)",
+            )) {
+                shoot(around(embed), mode, 411, 760, isTouch = true) {
+                    val line = texts.first { it.first.startsWith("Lisbonne") }.second
+                    val at = Offset(line.left + 60f, line.bottom + 220f)
+                    touch(listOf(at, at), isLongPress = true)
+                    val rotate = getString(Res.string.composition_menu_rotate)
+                    val small = getString(Res.string.composition_picture_small)
+                    app.waitUntil("the menu opens") { renderFrame(); texts.any { it.first == rotate } }
                     back()
+                    app.waitUntil("the pill shows") { clockMillis += 100; renderFrame(); texts.none { it.first == rotate } && texts.any { it.first == small } }
                     save("$name-$theme")
                 }
             }

@@ -57,7 +57,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import noteelus.composeapp.generated.resources.Res
-import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_menu_crop
@@ -864,10 +863,6 @@ class GifPaneTest {
             val at = pictureOn(scene)
             app.waitUntil("the gif shows its first frame") { "shown 0" in events }
             scene.touch(listOf(at.center, at.center))
-            // The tap opened it large (docs/design/pictures-large.md): Back, and its block is selected
-            val large = getString(Res.string.composition_large_view)
-            app.waitUntil("the large view opens") { scene.renderFrame(); scene.boundsOf(described(large)) != null }
-            scene.back()
             app.waitUntil("both show") { scene.clockMillis += 100; scene.renderFrame(); scene.boundsOf(described(pause)) != null && scene.boundsOf(described(options)) != null }
             // What answers a finger: the disc of 32 in its target of 44, as the « ··· »
             val button = assertNotNull(scene.boundsOf(described(pause)))
@@ -893,14 +888,11 @@ class GifPaneTest {
             repeat(5) { scene.clockMillis += 100; scene.renderFrame() }
             val rest = scene.colorAt((button.left + 10).toInt(), button.center.y.toInt())
             assertTrue(lit != rest, "held, the button is drawn as at rest: $lit")
-            // 26 px from its middle is the picture again: the tap is the picture's, and opens it large
+            // 26 px from its middle is the picture again
             val out = Offset(button.center.x + 26f, button.center.y)
             scene.touch(listOf(out, out))
-            app.waitUntil("a tap out of the target opens the picture large, the button at $button") {
-                scene.renderFrame(); scene.boundsOf(described(large)) != null
-            }
-            scene.back()
-            app.waitUntil("Back closes it") { scene.renderFrame(); scene.boundsOf(described(large)) == null }
+            repeat(3) { scene.clockMillis += 100; scene.renderFrame() }
+            assertNotNull(scene.boundsOf(described(play)), "a tap out of the target played it: the button at $button")
 
             val after = scene.texts.first { it.first == "Après" }.second
             scene.touch(listOf(after.center, after.center))
