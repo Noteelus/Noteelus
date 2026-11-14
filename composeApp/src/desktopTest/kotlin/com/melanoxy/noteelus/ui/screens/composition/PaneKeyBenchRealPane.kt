@@ -391,15 +391,18 @@ private fun suspendOrRunBorderSet(
         }
     }
 
+    // A table cell is a one-line field of a spreadsheet: its edges do nothing there for Backspace, Delete,
+    // Left and Right (Tab and Enter move between cells), as in a plain editor, so those are no holes
+    val isCell = target.kind in TABLE_KINDS
     if (!isFirst) {
-        probe("BorderBackspace", 0, Key.Backspace)
-        probe("BorderLeft", 0, Key.DirectionLeft)
+        if (!isCell) probe("BorderBackspace", 0, Key.Backspace)
+        if (!isCell) probe("BorderLeft", 0, Key.DirectionLeft)
         probe("BorderUp", 0, Key.DirectionUp)
     }
     if (!isLast) {
         val len = target.shownText.length
-        probe("BorderDelete", len, Key.Delete)
-        probe("BorderRight", len, Key.DirectionRight)
+        if (!isCell) probe("BorderDelete", len, Key.Delete)
+        if (!isCell) probe("BorderRight", len, Key.DirectionRight)
         probe("BorderDown", len, Key.DirectionDown)
     }
 }

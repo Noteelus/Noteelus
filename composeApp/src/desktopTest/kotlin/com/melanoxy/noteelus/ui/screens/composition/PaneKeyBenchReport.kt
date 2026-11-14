@@ -125,11 +125,12 @@ private fun mergePureResults(results: List<BenchRunResult>): BenchRunResult {
 }
 
 private val EXAMPLE_ORDER = compareBy<BenchHoleExample>(
-    { it.shownBefore.length },
     { it.sourceBefore.length },
+    { it.caret },
+    { it.key.ordinal },
+    { it.shownBefore.length },
     { it.noteName },
     { it.kind.ordinal },
-    { it.key.ordinal },
     { it.punct },
     { it.caret },
     { it.holeClass.ordinal },
@@ -150,6 +151,21 @@ internal fun benchMdCell(raw: String, maxLen: Int = 44): String {
 }
 
 private fun mdCell(raw: String, maxLen: Int = 44): String = benchMdCell(raw, maxLen)
+
+// The text with the caret drawn as ▌ at its place, then cut to a window around it (see windowOf)
+private fun markedAt(text: String, caret: Int): String {
+    val at = caret.coerceIn(0, text.length)
+    return windowOf(text.substring(0, at) + "▌" + text.substring(at), at)
+}
+
+// A text of more than 90 characters is cut to 45 characters on each side of the place at, with … at
+// each cut end, so that what matters stays whole and the example stays deterministic
+private fun windowOf(text: String, at: Int): String {
+    if (text.length <= 90) return text
+    val from = (at - 45).coerceAtLeast(0)
+    val to = (at + 45).coerceAtMost(text.length)
+    return (if (from > 0) "…" else "") + text.substring(from, to) + (if (to < text.length) "…" else "")
+}
 
 private fun formatRatio(counts: BenchCellCounts?): String {
     val c = counts ?: return "0/0"
@@ -312,18 +328,22 @@ internal fun renderHolesMarkdown(summary: BenchSuiteSummary): String {
 
     sb.appendLine("## Table 5 — Shortest Examples per Non-Empty Cell (up to 3)")
     sb.appendLine()
-    sb.appendLine("| Key | Kind | Class | Note | Caret | Punct | Before | Expected | Actual |")
-    sb.append("|---|---|---|---|---:|---|---|---|---|")
+    sb.appendLine("The caret is drawn as ▌. Source = the source of the block (of the cell, for a table) the key was played in, line ends as ⏎. Mark = what is at the caret. A text longer than 90 characters is cut to a window around the caret.")
+    sb.appendLine()
+    sb.appendLine("| Key | Kind | Class | Note | Mark | Caret | Source | Shown | Expected | Got |")
+    sb.append("|---|---|---|---|---|---:|---|---|---|---|")
     sb.appendLine()
     val holesByCell = pure.holes.groupBy { it.key to it.kind }
     for (k in BenchKey.entries) {
         for (kind in BenchKind.entries) {
             val list = holesByCell[k to kind]?.sortedWith(EXAMPLE_ORDER)?.take(3) ?: continue
             for (ex in list) {
-                val p = if (ex.punct.isEmpty()) "-" else mdCell(ex.punct, maxLen = 8)
+                val keyName = if (ex.punct.isEmpty()) k.label else "${k.label}(${mdCell(ex.punct, maxLen = 8)})"
+                val got = if (ex.holeClass == HoleClass.Refused) "refused: ${markedAt(ex.shownBefore, ex.caret)}" else markedAt(ex.actualText, ex.actualCaret)
                 sb.appendLine(
-                    "| ${k.label} | ${kind.label} | ${ex.holeClass.label} | ${ex.noteName} | ${ex.caret} | $p | " +
-                        "${mdCell(ex.shownBefore)} | ${mdCell(ex.expectedText)} | ${mdCell(ex.actualText)} |"
+                    "| $keyName | ${kind.label} | ${ex.holeClass.label} | ${ex.noteName} | ${ex.markAtCaret.label} | ${ex.caret} | " +
+                        "${mdCell(windowOf(ex.sourceBefore.replace("\r\n", "\n").replace('\n', '⏎'), ex.sourceBefore.length / 2), 400)} | " +
+                        "${mdCell(markedAt(ex.shownBefore, ex.caret), 400)} | ${mdCell(markedAt(ex.expectedText, ex.expectedCaret), 400)} | ${mdCell(got, 400)} |"
                 )
             }
         }

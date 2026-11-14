@@ -29,11 +29,11 @@ Backspace|TableCaption|0
 Backspace|TableCell|1
 Backspace|TableHeader|1
 Backspace|Title|5
-BorderBackspace|Border|32
-BorderDelete|Border|32
+BorderBackspace|Border|20
+BorderDelete|Border|19
 BorderDown|Border|13
-BorderLeft|Border|32
-BorderRight|Border|32
+BorderLeft|Border|20
+BorderRight|Border|19
 BorderUp|Border|12
 Commit|CalloutBody|0
 Commit|CalloutTitle|0
