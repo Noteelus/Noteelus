@@ -70,6 +70,11 @@ internal class EditorTableHelp {
     private var lastHoveredTableStart: Int? = null
     private var colPlusLit by mutableStateOf(false)
     private var rowPlusLit by mutableStateOf(false)
+    // Which of the two marks the pointer asks for, not both at once (the owner, 14 November): the one
+    // for a column over the table's last column or past its right edge, the one for a row over its
+    // last line or under it. Kept while the pointer goes from the table to the mark
+    private var hoverAsksColumn by mutableStateOf(false)
+    private var hoverAsksRow by mutableStateOf(false)
     private var activeTouchTableStart by mutableStateOf<Int?>(null)
     var touchMenu by mutableStateOf<EditorTableTouchMenu?>(null)
     var isPlusMounted by mutableStateOf(false)
@@ -175,7 +180,24 @@ internal class EditorTableHelp {
         if (hit != null) {
             lastHoveredTableStart = hit
             isPlusMounted = true
+            val (column, row) = marksAskedAt(position, hit)
+            hoverAsksColumn = column
+            hoverAsksRow = row
         }
+    }
+
+    private fun marksAskedAt(position: Offset, tableStart: Int): Pair<Boolean, Boolean> {
+        val layout = layoutProvider() ?: return false to false
+        val target = noteeEditorTableTargetAt(text, tableStart) ?: return false to false
+        val maxShown = layout.layoutInput.text.length
+        fun toShown(offset: Int): Int = (shown?.toShown(offset) ?: offset).coerceIn(0, maxShown)
+        // The pipe that opens the header's last column
+        val headerEnd = lineEndInText(text, target.tableStart)
+        val lastPipe = text.lastIndexOf('|', (headerEnd - 2).coerceAtLeast(target.tableStart))
+        val lastColumnLeft = if (lastPipe >= target.tableStart) layout.getHorizontalPosition(toShown(lastPipe), true) else 0f
+        val lastChar = (target.end - 1).coerceAtLeast(target.tableStart)
+        val lastLine = layout.getLineForOffset(toShown(lineStartInText(text, lastChar)))
+        return (position.x >= lastColumnLeft) to (layout.getLineForVerticalPosition(position.y) >= lastLine)
     }
 
     fun onHoverExit() {
@@ -346,7 +368,8 @@ internal class EditorTableHelp {
         val lastRight = layout.getLineRight(lastLine)
         val rowFits = lastLine == lastEndLine && lastRight + gapPx + sizePx <= textWidth
 
-        val columnPos = if (colFits) {
+        // A finger hovers nothing: the table its caret is in shows both
+        val columnPos = if (colFits && (isTouch || colPlusLit || hoverAsksColumn)) {
             Offset(
                 x = headerRight + gapPx,
                 y = (layout.getLineTop(headerLine) + layout.getLineBottom(headerLine) - sizePx) / 2f,
@@ -360,7 +383,7 @@ internal class EditorTableHelp {
         val underLine = lastLine + 1
         val isRoomUnder = lastLine == lastEndLine &&
             (underLine >= layout.lineCount || layout.getLineEnd(underLine, visibleEnd = true) <= layout.getLineStart(underLine))
-        val rowPos = if (isRoomUnder) {
+        val rowPos = if (isRoomUnder && (isTouch || rowPlusLit || hoverAsksRow)) {
             val lineHeight = layout.getLineBottom(lastLine) - layout.getLineTop(lastLine)
             Offset(
                 x = (layout.getLineLeft(lastLine) + lastRight - sizePx) / 2f,

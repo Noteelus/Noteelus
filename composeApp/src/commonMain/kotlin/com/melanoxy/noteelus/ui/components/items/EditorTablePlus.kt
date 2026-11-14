@@ -10,7 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,8 +54,10 @@ import kotlin.math.roundToInt
 private val EditorTablePlusSize = 14.dp
 private val EditorTablePlusIconSize = 10.dp
 private val EditorTablePlusBorder = 1.dp
+// A square with rounded corners, not a circle (the owner, 14 November)
+private val EditorTablePlusShape = RoundedCornerShape(4.dp)
 
-// Quiet '+' marks to the right of a table's header and last line, styled like PaneBlockPlus
+// Quiet '+' marks: the one for a column to the right of a table's header, the one for a row under its last line
 @Composable
 internal fun EditorTablePlusOverlay(
     help: EditorTableHelp,
@@ -146,9 +148,9 @@ private fun EditorTablePlusButton(
             Box(
                 modifier = Modifier
                     .size(EditorTablePlusSize)
-                    .clip(CircleShape)
+                    .clip(EditorTablePlusShape)
                     .background(background)
-                    .border(EditorTablePlusBorder, if (isLit) Color.Transparent else Notee.colors.borderSoft, CircleShape)
+                    .border(EditorTablePlusBorder, if (isLit) Color.Transparent else Notee.colors.borderSoft, EditorTablePlusShape)
                     .focusProperties { canFocus = false }
                     .pointerHoverIcon(PointerIcon.Hand)
                     .pointerInput(Unit) {

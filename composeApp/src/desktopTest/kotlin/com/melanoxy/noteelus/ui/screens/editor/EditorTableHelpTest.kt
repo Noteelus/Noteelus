@@ -459,13 +459,14 @@ class EditorTableHelpTest {
         assertNull(scene.boundsOf(hasDesc(labelAddColumn)))
         assertNull(scene.boundsOf(hasDesc(labelAddRow)))
 
-        // Hover second table -> its + marks appear
-        val secondHeader = pointAtNoteOffset(scene, note.indexOf("| x | y |") + 2)
-        scene.hoverAt(secondHeader.x, secondHeader.y)
-        app.waitUntil("plus marks appear for hovered table") {
+        // The pointer over the header's last column: the mark for a column, and not the one for a row
+        val headerLastColumn = pointAtNoteOffset(scene, note.indexOf("| x | y |") + 6)
+        scene.hoverAt(headerLastColumn.x, headerLastColumn.y)
+        app.waitUntil("the mark for a column appears over the last column") {
             scene.renderFrame()
-            scene.boundsOf(hasDesc(labelAddColumn)) != null && scene.boundsOf(hasDesc(labelAddRow)) != null
+            scene.boundsOf(hasDesc(labelAddColumn)) != null
         }
+        assertNull(scene.boundsOf(hasDesc(labelAddRow)), "the two marks show at once")
 
         // Line tops must not shift by even a subpixel
         val (layoutAfter, fieldBounds) = scene.field()
@@ -474,32 +475,24 @@ class EditorTableHelpTest {
             assertTrue(abs(lineTopsBefore[i] - lineTopsAfter[i]) < 0.1f, "Line $i shifted vertically")
         }
 
-        // The mark for a column sits to the right of the header, the one for a row under the last line, over no glyph; rendered pixels show lit hover state
+        // The mark for a column sits to the right of the header, over no glyph
         scene.renderFrame()
         scene.clockMillis += 400
         scene.renderFrame()
         val colPlusBounds = scene.boundsOf(hasDesc(labelAddColumn))!!
-        val rowPlusBounds = scene.boundsOf(hasDesc(labelAddRow))!!
         val headerLineIdx = layoutAfter.getLineForOffset(shownOf(note).toShown(note.indexOf("| x | y |")))
         val lastRowLineIdx = layoutAfter.getLineForOffset(shownOf(note).toShown(note.indexOf("| 3 | 4 |")))
         assertTrue(colPlusBounds.left >= fieldBounds.left + layoutAfter.getLineRight(headerLineIdx))
-        // The one for a row is under the table, within its width, and not beside the one for a column
-        assertTrue(rowPlusBounds.top >= fieldBounds.top + layoutAfter.getLineBottom(lastRowLineIdx) - 0.5f)
-        assertTrue(rowPlusBounds.right <= fieldBounds.left + layoutAfter.getLineRight(lastRowLineIdx))
         val colCircleX = (colPlusBounds.left + 4f).toInt()
         val colCircleY = (colPlusBounds.top + 4f).toInt()
-        val rowCircleX = (rowPlusBounds.left + 4f).toInt()
-        val rowCircleY = (rowPlusBounds.top + 4f).toInt()
         val clearBg = scene.colorAt((colPlusBounds.right + 8f).toInt(), colPlusBounds.center.y.toInt())
         val unhoveredColPx = scene.colorAt(colCircleX, colCircleY)
-        val unhoveredRowPx = scene.colorAt(rowCircleX, rowCircleY)
-        assertTrue(unhoveredColPx != clearBg, "Column + circle pixels must render cleanly against editor background")
-        assertTrue(unhoveredRowPx != clearBg, "Row + circle pixels must render cleanly against editor background")
+        assertTrue(unhoveredColPx != clearBg, "Column + pixels must render cleanly against editor background")
 
         // Hover directly on Column + keeps it alive, lights its fill, and clicking adds column in header
         scene.hoverAt(colPlusBounds.center.x, colPlusBounds.center.y)
         scene.renderFrame()
-        app.waitUntil("Hovered Column + circle lights up to accent color") {
+        app.waitUntil("Hovered Column + lights up to accent color") {
             scene.clockMillis += 100
             scene.renderFrame()
             scene.colorAt(colCircleX, colCircleY) != unhoveredColPx
@@ -512,8 +505,21 @@ class EditorTableHelpTest {
         scene.renderFrame()
         scene.renderFrame()
 
-        // Click Row + adds row before # pied footer
+        // The pointer over the last line, in its first column: the mark for a row, under the table and
+        // within its width, and no longer the one for a column
+        val lastRowFirstColumn = pointAtNoteOffset(scene, app.editorText.indexOf("| 3 | 4 |") + 2)
+        scene.hoverAt(lastRowFirstColumn.x, lastRowFirstColumn.y)
+        app.waitUntil("the mark for a row appears alone over the last line") {
+            scene.clockMillis += 100
+            scene.renderFrame()
+            scene.boundsOf(hasDesc(labelAddRow)) != null && scene.boundsOf(hasDesc(labelAddColumn)) == null
+        }
+        val (layoutRow, fieldRow) = scene.field()
         val rowPlus2 = scene.boundsOf(hasDesc(labelAddRow))!!
+        assertTrue(rowPlus2.top >= fieldRow.top + layoutRow.getLineBottom(lastRowLineIdx) - 0.5f)
+        assertTrue(rowPlus2.right <= fieldRow.left + layoutRow.getLineRight(lastRowLineIdx))
+
+        // Click Row + adds row before # pied footer
         scene.hoverAt(rowPlus2.center.x, rowPlus2.center.y)
         scene.clickOn(hasDesc(labelAddRow))
         app.waitUntil("row added before footer via + mark") { "|  |  |  |\n\n# pied" in app.editorText }
@@ -670,7 +676,9 @@ class EditorTableHelpTest {
         // 6. Add row via Row + vs pane AddRow
         val paneAddRow = resetAndPaneAct(NoteeTableAction.AddRow)
         setValue(note, note.indexOf("Billet"))
-        scene.hoverAt(ptBillet.x, ptBillet.y)
+        // Over the table's last line, where the pointer asks for the mark for a row
+        val ptLastRow = pointAtNoteOffset(scene, note.indexOf("Musée") + 1)
+        scene.hoverAt(ptLastRow.x, ptLastRow.y)
         app.waitUntil("Row + visible") {
             scene.renderFrame()
             scene.boundsOf(hasDesc(labelAddRow)) != null
