@@ -370,10 +370,15 @@ interface SealedDao {
     @Query("SELECT uuid FROM folder WHERE uuid IN (:uuids)")
     suspend fun folderUuidsAmong(uuids: List<String>): List<String>
 
-    // What Drive's pass still remembered to delete of a container that was deleted for good here, and
-    // that its zip now brings back: it lives again, and what the zip holds is compared with Drive's
-    // copy as for a container this device never knew
-    @Query("DELETE FROM driveDeleteForGood WHERE containerUuid = :containerUuid AND kind IN ('container', 'sealed', 'note', 'folder')")
+    // What Drive's pass still remembered of a container that was deleted for good here and that its zip
+    // now brings back: the sealed items it had in sync (not the old plain files of before its
+    // encryption, which are the only way those files, readable on Drive, are deleted for good) and its
+    // folder to delete for good. It is then compared with Drive's copy as a container this device
+    // never knew
+    @Query("DELETE FROM sealedSync WHERE containerUuid = :containerUuid AND isOldPlainFile = 0")
+    suspend fun deleteSealedSyncRowsButOldPlainFiles(containerUuid: String)
+
+    @Query("DELETE FROM driveDeleteForGood WHERE containerUuid = :containerUuid AND kind IN ('container', 'sealed')")
     suspend fun deleteStaleDeletionsOf(containerUuid: String)
 
     // ---- THE UUIDS DRIVE'S PLAIN PASS LEAVES OUT ----
