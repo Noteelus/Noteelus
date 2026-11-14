@@ -747,6 +747,11 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
     private var lastScrolls: List<Int>? = null
     private var lastShown: NoteeEditorShown? = null
 
+    // How many times a note was shown as typed because its pads did not fit together: never, the
+    // tests say
+    internal var shownAsTyped = 0
+        private set
+
     // How many tables were lined up, for the tests: a key outside them lines up none again
     internal var linedUp = 0
         private set
@@ -793,8 +798,15 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
             pads.sortBy { it.at }
             hidden.sortBy { it.from }
         }
-        val shown = if (pads.isEmpty() && hidden.isEmpty()) null else NoteeShownText(text, pads, hidden)
-        return NoteeEditorShown(shown, wide).also {
+        // The editor is where the note is typed: pads or hidden texts that do not fit together must
+        // never close the app. The note then shows as typed, and the tests count it
+        val view = try {
+            NoteeEditorShown(if (pads.isEmpty() && hidden.isEmpty()) null else NoteeShownText(text, pads, hidden), wide)
+        } catch (e: IllegalArgumentException) {
+            shownAsTyped++
+            NoteeEditorShown(null, emptyList())
+        }
+        return view.also {
             lastScrolls = scrolls
             lastShown = it
         }
@@ -836,12 +848,16 @@ class NoteeTableAligner(private val widthOf: NoteeCharacterWidth? = null) {
                 val lined = known[key] ?: tables[key] ?: Lined(noteeAlignedTableOf(lines, widthOf, tableResults).also { linedUp++ })
                 known[key] = lined
                 placed += Placed(rank, table.start, table.end, lines, tableResults, lined)
-                // A result shown by its table; one it could not show is shown as outside it
+                // A result shown by its table; one it could not show is shown as outside it. Not in a
+                // table cut to the width: what such a table leaves out (a row with a tab or an emoji,
+                // shown as typed) is cut with the row, and a result or a name put there by the note's
+                // offsets would stand inside what the cut hides. That row shows its text alone
                 lined.aligned?.let { aligned ->
+                    val isCut = aligned.width > maxColumns
                     for (at in next until index) {
                         val result = results[at]
                         val inTable = tableResults[at - next]
-                        if (inTable !in aligned.leftOut) inTables += result
+                        if (isCut || inTable !in aligned.leftOut) inTables += result
                     }
                 }
                 next = index
