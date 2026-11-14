@@ -263,19 +263,22 @@ fun rememberEditorSuggestions(
 
     // The notes a ::note[ being typed can link to: read while the caret is in its label, again each
     // time the notes change (a container that locks takes its notes out at once), and dropped as soon
-    // as the caret leaves it, so that nothing of them stays in memory
+    // as the caret leaves it, so that nothing of them stays in memory. Composed only then: a key
+    // elsewhere composes nothing more
     val isNoteLink = trigger?.place == NoteeSuggestionPlace.NoteLink
-    LaunchedEffect(isNoteLink, noteLinks) {
-        if (isNoteLink) noteLinks.collect { links ->
-            memory.links = links
-            noteLinkSuggestionsProbe?.invoke(links)
-        } else if (memory.links != null) {
+    if (isNoteLink) LaunchedEffect(noteLinks) {
+        try {
+            noteLinks.collect { links ->
+                memory.links = links
+                noteLinkSuggestionsProbe?.invoke(links)
+            }
+        } finally {
             memory.links = null
             noteLinkSuggestionsProbe?.invoke(null)
         }
     }
     val links = memory.links
-    val untitled = stringResource(Res.string.file_name_untitled)
+    val untitled = if (isNoteLink) stringResource(Res.string.file_name_untitled) else ""
     val noteLinkSuggestions = remember(trigger, links, untitled) {
         if (trigger == null || trigger.place != NoteeSuggestionPlace.NoteLink || links == null) null
         else noteeNoteLinkSuggestionsOf(
