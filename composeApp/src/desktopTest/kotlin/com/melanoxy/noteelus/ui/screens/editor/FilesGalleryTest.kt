@@ -202,11 +202,11 @@ class FilesGalleryTest {
             val tiles = screen.tiles()
             assertTrue(tiles.any { it.startsWith("plage.png, image, utilisé dans 2 notes") }, tiles.toString())
             assertTrue(tiles.any { it.startsWith("devis.pdf, fichier, utilisé dans 1 note") }, tiles.toString())
-            assertTrue(tiles.any { it.startsWith("image.jpg, image, utilisé dans 1 note") }, tiles.toString())
+            assertTrue(tiles.any { it.startsWith("photo, image.jpg, image, utilisé dans 1 note") }, tiles.toString())
             assertFalse(tiles.any { it.startsWith("oubli") || it.startsWith("seul") }, tiles.toString())
             assertFalse(screen.isFirstStepShown(), "the gallery took the first step's place")
             // The most recently added first: the one from Drive has no row, its time is the disk's
-            assertEquals(listOf("devis.pdf", "plage.png"), tiles.filter { !it.startsWith("image.jpg") }.map { it.substringBefore(',') })
+            assertEquals(listOf("devis.pdf", "plage.png"), tiles.filter { !it.startsWith("photo, image.jpg") }.map { it.substringBefore(',') })
             assertTrue(seul.isNotEmpty() && folder.id > 0)
         }
     }
@@ -235,7 +235,7 @@ class FilesGalleryTest {
             app.waitUntil("the note opens") { app.editorText.startsWith("Texte") }
             screen.openTheGallery()
             app.waitUntil("its file is listed") { screen.tiles().size == 1 }
-            assertTrue(screen.tiles().single().startsWith("image.png, image, utilisé dans 1 note"))
+            assertTrue(screen.tiles().single().startsWith("marqueur-coffre, image.png, image, utilisé dans 1 note"))
             assertTrue(screen.texts.any { it.first.contains("« Coffre »") }, "the gallery says whose files these are")
             screen.typeInto(search, "marqueur")
             app.waitUntil("the search keeps its file") { screen.tiles().size == 1 }
@@ -249,7 +249,7 @@ class FilesGalleryTest {
             app.waitForEditorText("Texte\n\n![marqueur-clair]($clair)")
             screen.openTheGallery()
             app.waitUntil("the plain file is listed") { screen.tiles().size == 1 }
-            assertTrue(screen.tiles().single().startsWith("clair.png,"))
+            assertTrue(screen.tiles().single().startsWith("marqueur-clair, clair.png,"))
             screen.typeInto(search, "marqueur-coffre")
             app.waitUntil("nothing of the container is found") { screen.tiles().isEmpty() }
             assertEquals(0, screen.nodesHolding(secret.substringBefore('.')))
@@ -280,7 +280,7 @@ class FilesGalleryTest {
             screen.openTheGallery()
             app.waitUntil("its file is listed") { screen.tiles().size == 1 }
             val sealed = vault.sealedFilesHere(uuid).keys
-            screen.clickTile("image.png")
+            screen.clickTile("marqueur-coffre")
             screen.clickConfirm()
             app.waitForEditorText("![marqueur-coffre]($secret)\nTexte")
             assertEquals(sealed, vault.sealedFilesHere(uuid).keys, "no second sealed file")
@@ -432,7 +432,7 @@ class FilesGalleryTest {
             // By a legend of its line
             screen.typeInto(getString(Res.string.gallery_search), "facture")
             app.waitUntil("the legend is found") { screen.tiles().size == 1 }
-            assertTrue(screen.tiles().single().startsWith("devis.pdf,"))
+            assertTrue(screen.tiles().single().startsWith("Facture mars, devis.pdf,"))
             // Nothing: said, and the search cleared by its button
             screen.typeText("zzz")
             app.waitUntil("nothing is found") { screen.tiles().isEmpty() }
