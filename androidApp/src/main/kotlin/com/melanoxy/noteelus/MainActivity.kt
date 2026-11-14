@@ -21,8 +21,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -75,8 +77,14 @@ class MainActivity : FragmentActivity() {
             // The strip under the navigation bar takes the colour the screen shows at its bottom edge
             // (the bottom bar's), asked for by the screens, read by the activity's drawing and by
             // SystemAppearance for the bar's icons
+            // and, for how far the bottom bar slides down into it under a gesture bar, what is pressed
+            // in the strip (buttons) and the keyboard
             val navigationBars = WindowInsets.navigationBars
-            val navigationBarBackdrop = remember(navigationBars) { NavigationBarBackdrop(navigationBars) }
+            val tappableElement = WindowInsets.tappableElement
+            val ime = WindowInsets.ime
+            val navigationBarBackdrop = remember(navigationBars, tappableElement, ime) {
+                NavigationBarBackdrop(navigationBars, tappableElement, ime)
+            }
 
             // A phone has a soft keyboard: the editor keeps its focus only while it is open.
             // Judged by where it is going: a note opened while it slides down after Back would
