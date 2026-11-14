@@ -380,6 +380,11 @@ class SealedImportTest {
         assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.Imported("Coffre")), target.importZip(made.zip))
         assertTrue(leftover.readBytes().copyOf(4).decodeToString() == "NEF1", "the zip's file in its place")
         assertEquals(listOf("$fileUuid.nfile"), File(target.folder, "sealed/${made.containerUuid}").list()!!.filter { it.startsWith(fileUuid) }, "nothing put aside is left")
+        // A kill after the transaction and before the aside was deleted: the next launch deletes it
+        val aside = File(target.folder, "sealed/${made.containerUuid}/$fileUuid.nfile.aside").apply { writeText("a leftover") }
+        target.vault.cleanUpFiles()
+        assertFalse(aside.exists())
+        assertTrue(leftover.exists())
     }
 
     // The check of K6: how long Importer takes for a big zip of the app's own export, stored as

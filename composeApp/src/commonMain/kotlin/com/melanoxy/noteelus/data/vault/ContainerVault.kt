@@ -1553,6 +1553,7 @@ class ContainerVault(
         // reads or writes them once the note is sealed, so nothing else would
         containers.forEach { container -> runCatching { deletePlainLeftovers(container) } }
         encrypted.forEach { uuid -> runCatching { files.deletePlainPartsOf(uuid) } }
+        encrypted.forEach { uuid -> runCatching { files.deleteAsidesOf(uuid) } }
         files.sealedContainers().filter { it !in encrypted }.forEach { runCatching { files.deleteFolder(files.sealedFolder(it)) } }
         // What a crossing of the border (lot K4) killed in the middle left in clear
         runCatching { deletePlainTwinsOfSealedFiles() }
