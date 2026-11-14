@@ -191,18 +191,20 @@ class SealedImportTest {
         assertEquals(listOf(SealedImportOutcome.Imported("Coffre")), target.importZip(made.zip))
         val id = target.containerByUuid(made.containerUuid).id
 
-        suspend fun importedAgain() {
+        suspend fun importedAgain(state: String) {
+            // An unlock's files' job removes the mark on its own time: waited for, so that the snapshots compare
+            target.vault.filesDone(made.containerUuid)
             val before = target.snapshot()
             assertEquals(listOf<SealedImportOutcome>(SealedImportOutcome.AlreadyHere("Coffre")), target.importZip(made.zip))
-            assertEquals(before, target.snapshot())
+            assertEquals(before, target.snapshot(), state)
         }
-        importedAgain() // locked
+        importedAgain("locked")
         target.unlock(id)
-        importedAgain() // open
+        importedAgain("open")
         assertTrue(target.vault.lock(id))
         target.repository.deleteContainer(id)
         assertNotNull(target.containerByUuid(made.containerUuid).deletedAt)
-        importedAgain() // in the Corbeille
+        importedAgain("in the Corbeille")
         // Deleted for good it is not here: it comes back
         target.database.useWriterConnection { it.usePrepared("DELETE FROM container WHERE id = $id") { statement -> statement.step() } }
         assertEquals(listOf(SealedImportOutcome.Imported("Coffre")), target.importZip(made.zip))
