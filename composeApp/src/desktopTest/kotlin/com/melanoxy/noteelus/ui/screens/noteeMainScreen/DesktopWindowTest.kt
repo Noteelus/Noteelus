@@ -124,12 +124,12 @@ class DesktopWindowTest {
             fun icon(name: String): (SemanticsNode) -> Boolean = { node ->
                 node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(name) == true
             }
-            app.waitUntil("the menu is shown") { screen.boundsOf(icon("MENU")) != null }
-            screen.clickOn(icon("MENU"))
-            app.waitUntil("the explorer opens, its gear with it") { screen.boundsOf(icon("SETTINGS")) != null }
+            app.waitUntil("the menu is shown") { screen.boundsOf(icon("Ouvrir ou fermer l'explorateur")) != null }
+            screen.clickOn(icon("Ouvrir ou fermer l'explorateur"))
+            app.waitUntil("the explorer opens, its gear with it") { screen.boundsOf(icon("Réglages")) != null }
             screen.clockMillis += 5_000 // the explorer's opening, played to its end
             app.settle()
-            screen.clickOn(icon("SETTINGS"))
+            screen.clickOn(icon("Réglages"))
             app.waitUntil("Réglages are open") { app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
             fun shows(text: String) = screen.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.equals(text, ignoreCase = true) } == true
@@ -139,13 +139,13 @@ class DesktopWindowTest {
             app.waitUntil("Réglages show in the left panel, in the explorer's place") { shows("Réglages") && !shows("Nom") }
 
             // The gear again: back to the explorer, the panel still open
-            screen.clickOn(icon("SETTINGS"))
+            screen.clickOn(icon("Réglages"))
             app.waitUntil("back to the explorer") { !app.sharedComponentViewModel.isSettingsOpenStateFlow.value && shows("Nom") }
 
             // Réglages again, then the menu: the panel closes, Réglages with it
-            screen.clickOn(icon("SETTINGS"))
+            screen.clickOn(icon("Réglages"))
             app.waitUntil("Réglages again") { app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
-            screen.clickOn(icon("MENU"))
+            screen.clickOn(icon("Ouvrir ou fermer l'explorateur"))
             app.waitUntil("the menu closes Réglages") { !app.sharedComponentViewModel.isSettingsOpenStateFlow.value }
         }
     }
