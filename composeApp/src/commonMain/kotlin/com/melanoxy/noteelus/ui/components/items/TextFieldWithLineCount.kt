@@ -96,6 +96,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import com.melanoxy.noteelus.data.local.domain.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.data.repository.userPreferencesRepository.UserPreferencesRepository
+import com.melanoxy.noteelus.notee.NoteeDefinedName
 import com.melanoxy.noteelus.notee.NoteeShownText
 import com.melanoxy.noteelus.notee.NoteeEditorResults
 import com.melanoxy.noteelus.notee.NoteeFoldWords
@@ -179,6 +180,8 @@ fun TextFieldWithLineCount(
     fileNames: Map<String, String> = emptyMap(),
     // Réglages' « Afficher les identifiants »: the uuids shown as the note holds them
     showIdentifiers: Boolean = currentKoinScope().getOrNull<UserPreferencesRepository>()?.showIdentifiersFlow?.collectAsState()?.value ?: false,
+    // The names defined in the note, read off the main thread when the caret is in a name
+    namesOf: (suspend (String) -> List<NoteeDefinedName>)? = null,
 ) {
 
     val editorStyle = EditorStyle(font = editorFont, lineSpacing = editorLineSpacing)
@@ -572,6 +575,8 @@ fun TextFieldWithLineCount(
                     // The keys the editor takes while tables are padded, and what it changed that the
                     // field does not hold yet
                     val tableKeys = remember { EditorTableKeys() }
+                    val nameHighlight = remember { EditorNameHighlight() }
+                    nameHighlight.update(textFieldValue, isFieldFocused, namesOf, scope)
                     SideEffect { tableKeys.composed() }
                     NoSuggestions {
                     BasicTextField(
@@ -616,6 +621,9 @@ fun TextFieldWithLineCount(
                                     style = Stroke(width = 1f),
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
+                                if (layout != null) {
+                                    nameHighlight.draw(this, layout, shown, textFieldValue, isFieldFocused, linePadding.toPx(), accentColor, noteeColors.isDark)
+                                }
                             }
                             .onGloballyPositioned { fileDrop.field = it }
                             // Above the text, where files dragged over the field would land. Read

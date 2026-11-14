@@ -162,6 +162,7 @@ fun EditorScreen(
             results = results,
             resultsWay = resultsWay,
             fileNames = names,
+            namesOf = editorUiState.suggestionNamesOf,
         )
 
         // ---- THE CHOICES, ON A PHONE: CHIPS ABOVE ITS KEYBOARD ----
