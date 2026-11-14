@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 // A phone with its keyboard up, as Android and iOS report it. The scene is 800 by 600: the room
 // left between the two is what the dialog has
-private data class PhoneWithKeyboard(
+internal data class PhoneWithKeyboard(
     val statusBarHeight: Int,
     val keyboardHeight: Int
 ) : ModifierNodeElement<PhoneWithKeyboardNode>() {
@@ -38,7 +38,7 @@ private data class PhoneWithKeyboard(
     override fun update(node: PhoneWithKeyboardNode) {}
 }
 
-private class PhoneWithKeyboardNode(
+internal class PhoneWithKeyboardNode(
     private val statusBarHeight: Int,
     private val keyboardHeight: Int
 ) : PlatformWindowInsetsProviderNode() {
