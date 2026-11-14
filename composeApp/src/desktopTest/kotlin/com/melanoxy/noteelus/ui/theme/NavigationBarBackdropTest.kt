@@ -70,6 +70,50 @@ class NavigationBarBackdropTest {
         }
     }
 
+    // The drawer reaches down over the strip: the strip stays the bar's colour under its scrim, and
+    // the system's icons follow the panel they are over
+    @Test
+    fun theIconsFollowThePanelOverTheStripWhileTheStripStaysTheBars() {
+        val backdrop = backdrop()
+        var panelIsOver by mutableStateOf(false)
+        TestScene {
+            CompositionLocalProvider(LocalNavigationBarBackdrop provides backdrop) {
+                BehindTheNavigationBar(dark, iconsOver = if (panelIsOver) light else dark)
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertTrue(backdrop.isDark(density, themeIsDark = false), "the bar's strip: light icons")
+            panelIsOver = true
+            scene.renderFrame()
+            assertFalse(backdrop.isDark(density, themeIsDark = false), "over a light panel: dark icons")
+            panelIsOver = false
+            scene.renderFrame()
+            assertTrue(backdrop.isDark(density, themeIsDark = false))
+        }
+    }
+
+    // The bottom bar slides down into the strip: not while a screen laid over it holds the strip
+    @Test
+    fun theBackdropSaysWhenAScreenOverTheBarHoldsTheStrip() {
+        val backdrop = backdrop()
+        var over by mutableStateOf(false)
+        TestScene {
+            CompositionLocalProvider(LocalNavigationBarBackdrop provides backdrop) {
+                BehindTheNavigationBar(dark)
+                if (over) BehindTheNavigationBar(light, layer = 1)
+            }
+        }.use { scene ->
+            scene.renderFrame()
+            assertFalse(backdrop.isCovered, "the bar's own claim does not cover it")
+            over = true
+            scene.renderFrame()
+            assertTrue(backdrop.isCovered, "Réglages over the bar")
+            over = false
+            scene.renderFrame()
+            assertFalse(backdrop.isCovered)
+        }
+    }
+
     @Test
     fun withTheNavigationBarOnTheSideTheStripIsTheAppsBackground() {
         val backdrop = backdrop(bottom = 0)

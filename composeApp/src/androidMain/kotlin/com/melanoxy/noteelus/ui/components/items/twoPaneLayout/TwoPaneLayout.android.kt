@@ -63,6 +63,10 @@ import com.melanoxy.noteelus.ui.theme.IconSize
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.MediumTextSize
 import com.melanoxy.noteelus.ui.theme.BehindTheNavigationBar
+import com.melanoxy.noteelus.ui.theme.LocalNavigationBarBackdrop
+import com.melanoxy.noteelus.ui.theme.clearOfTheBottomEdge
+import com.melanoxy.noteelus.ui.theme.reachingTheBottomEdge
+import com.melanoxy.noteelus.ui.theme.slidingIntoTheNavigationStrip
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
 import com.melanoxy.noteelus.ui.theme.SmallPadding
@@ -115,10 +119,19 @@ actual fun TwoPaneLayout(
 
 // Screen content
 
+    // The drawer, with its scrim, reaches down over the strip under the navigation bar to the screen's
+    // bottom edge, as the bottom bar does: the strip goes on with what is above it. The screen
+    // ends above the strip, or, under a gesture bar, lets the bottom bar slide down into it so that
+    // the handle floats in the bar's own bottom margin, and the note takes the height. Réglages, over
+    // the screen, hides the bar: it goes back up
+    val backdrop = LocalNavigationBarBackdrop.current
     ModalDrawer(
         // Closed, the drawer waits left of the screen, where a phone on its side has its camera
-        // cutout: past the padding it would show there
-        modifier = modifier.clipToBounds(),
+        // cutout: past the padding it would show there. The clip is after the reach: it goes with
+        // the drawer over the strip
+        modifier = modifier
+            .reachingTheBottomEdge(backdrop)
+            .clipToBounds(),
         drawerState = drawerState,
         drawerBackgroundColor = Notee.colors.drawerBg,
         drawerContentColor = Notee.colors.textDefault,
@@ -132,7 +145,7 @@ actual fun TwoPaneLayout(
     }, content = {
 
         Column(
-
+            modifier = Modifier.slidingIntoTheNavigationStrip(backdrop)
         ) {
             val index by twoPaneLayoutUiState.paneIndexStateFlow.collectAsState()
 
@@ -165,13 +178,19 @@ actual fun TwoPaneLayout(
 }
 
 // The strip under the system's navigation bar goes on with the bottom bar, which then runs to the
-// bottom of the screen and carries the handle. The drawer, over the bar, leaves it the window's colour
+// bottom of the screen and carries the handle. The drawer, over the bar, reaches down over the strip
+// too: the strip stays the bar's colour under its scrim, and under its panel the panel's own colour is
+// what the system's icons are drawn over
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun BarBackdrop(drawerState: DrawerState) {
-    val drawerIsOver = drawerState.targetValue != DrawerValue.Closed || drawerState.currentValue != DrawerValue.Closed
-    BehindTheNavigationBar(if (drawerIsOver) Notee.colors.windowBg else MaterialTheme.colorScheme.background)
+    val bar = MaterialTheme.colorScheme.background
+    BehindTheNavigationBar(bar, iconsOver = if (drawerState.isOver()) Notee.colors.drawerBg else bar)
 }
+
+// Open, opening or closing: the drawer is over the bottom bar
+@OptIn(ExperimentalMaterialApi::class)
+private fun DrawerState.isOver() = targetValue != DrawerValue.Closed || currentValue != DrawerValue.Closed
 
 @Composable
 fun ActionBarDrawerContent(
@@ -180,6 +199,8 @@ fun ActionBarDrawerContent(
 
     Column(
         modifier = Modifier
+            // The panel reaches down over the strip: what it shows ends where it did
+            .clearOfTheBottomEdge(LocalNavigationBarBackdrop.current)
             .fillMaxSize()
             .noFocusWhileDrawerClosed(drawerState)
             .padding(vertical = DefaultPadding, horizontal = MediumPadding),
