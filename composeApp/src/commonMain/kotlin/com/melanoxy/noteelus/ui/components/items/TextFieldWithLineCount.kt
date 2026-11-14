@@ -645,7 +645,7 @@ fun TextFieldWithLineCount(
                                     cornerRadius = CornerRadius(4f, 4f)
                                 )
                                 if (layout != null) {
-                                    nameHighlight.draw(this, layout, shown, textFieldValue, isFieldFocused, linePadding.toPx(), accentColor, noteeColors.isDark)
+                                    nameHighlight.draw(this, layout, shown, textFieldValue, isFieldFocused, linePadding.toPx(), NAME_HIGHLIGHT_TINT(noteeColors), noteeColors.isDark)
                                 }
                             }
                             .onGloballyPositioned { fileDrop.field = it }
