@@ -73,6 +73,36 @@
     <string name="dialog_box_confirm_add_new_files">Ajouter de nouveaux fichiers</string>
     <string name="dialog_box_confirm_add_old_files">Utiliser d'anciens fichiers</string>
     <string name="dialog_box_hint_legend">Ajouter une description</string>
+    <plurals name="gallery_subtitle"><item quantity="one">%1$d fichier utilisé par vos notes</item><item quantity="other">%1$d fichiers utilisés par vos notes</item></plurals>
+    <string name="gallery_subtitle_sealed">Seulement les fichiers de « %1$s », conteneur chiffré</string>
+    <string name="gallery_search">Rechercher un nom, une légende</string>
+    <string name="gallery_filter_all">Tout</string>
+    <string name="gallery_filter_pictures">Images</string>
+    <string name="gallery_filter_videos">Vidéos</string>
+    <string name="gallery_filter_sounds">Sons</string>
+    <string name="gallery_filter_others">Autres</string>
+    <plurals name="gallery_in_notes"><item quantity="one">dans %1$d note</item><item quantity="other">dans %1$d notes</item></plurals>
+    <string name="gallery_confirm_none">Choisissez des fichiers</string>
+    <plurals name="gallery_confirm"><item quantity="one">Ajouter %1$d fichier</item><item quantity="other">Ajouter %1$d fichiers</item></plurals>
+    <string name="gallery_empty_title">Les fichiers de vos notes se retrouvent ici</string>
+    <string name="gallery_empty_text">Chaque image, vidéo, son ou document joint à une note apparaît dans cette galerie, prêt à resservir dans une autre note, sans être copié.</string>
+    <string name="gallery_empty_title_sealed">Les fichiers de « %1$s » se retrouvent ici</string>
+    <string name="gallery_empty_text_sealed">Chaque fichier joint à une note de ce conteneur chiffré apparaît ici, prêt à resservir dans une autre de ses notes. Il ne le quitte jamais.</string>
+    <string name="gallery_no_match">Aucun fichier ne correspond à « %1$s »</string>
+    <string name="gallery_clear_search">Effacer la recherche</string>
+    <string name="gallery_size_bytes">%1$s o</string>
+    <string name="gallery_size_kb">%1$s Ko</string>
+    <string name="gallery_size_mb">%1$s Mo</string>
+    <string name="gallery_size_gb">%1$s Go</string>
+    <string name="gallery_decimal_separator" translatable="false">,</string>
+    <string name="a11y_gallery_back">Revenir à Joindre des fichiers</string>
+    <plurals name="a11y_gallery_file"><item quantity="one">%1$s, %2$s, utilisé dans %3$d note</item><item quantity="other">%1$s, %2$s, utilisé dans %3$d notes</item></plurals>
+    <string name="a11y_gallery_kind_picture">image</string>
+    <string name="a11y_gallery_kind_gif">GIF animé</string>
+    <string name="a11y_gallery_kind_video">vidéo</string>
+    <string name="a11y_gallery_kind_sound">son</string>
+    <string name="a11y_gallery_kind_file">fichier</string>
+    <string name="a11y_gallery_clear_search">Effacer la recherche</string>
     <string name="dialog_box_confirm_delete">Supprimer</string>
     <string name="dialog_box_title_delete_folder">Supprimer ce dossier ?</string>
     <string name="dialog_box_text_delete_folder">« %1$s » et toutes ses notes seront supprimés.</string>

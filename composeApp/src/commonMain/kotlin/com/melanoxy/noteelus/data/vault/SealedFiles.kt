@@ -75,6 +75,9 @@ class SealedFiles(dataFolder: String, private val fileSystem: FileSystem = FileS
 
     fun size(path: Path): Long? = fileSystem.metadataOrNull(path)?.size
 
+    // When a sealed file was written here, for the gallery's order: nothing of it is read
+    fun modifiedAt(path: Path): Long? = fileSystem.metadataOrNull(path)?.lastModifiedAtMillis
+
     // length bytes from offset, or fewer where the file ends
     fun readPiece(path: Path, offset: Long, length: Int): ByteArray = fileSystem.openReadOnly(path).use { handle ->
         val bytes = ByteArray(length)
