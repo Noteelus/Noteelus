@@ -18,6 +18,7 @@ import com.melanoxy.noteelus.data.local.domain.model.DEFAULT_SPLIT_POSITION
 import com.melanoxy.noteelus.data.local.domain.model.DesktopLayout
 import com.melanoxy.noteelus.data.local.domain.model.LayoutMode
 import com.melanoxy.noteelus.data.local.domain.model.WindowBounds
+import com.melanoxy.noteelus.data.local.domain.model.windowKey
 
 interface NoteeManager {
 
@@ -47,9 +48,11 @@ interface NoteeManager {
     fun setExplorerOpen(open: Boolean)
     val splitPositionStateFlow: StateFlow<Float>
     fun setSplitPosition(position: Float)
-    // The window of each mode, as the user left it
+    // The windows as the user left them: one for Avancé and the pane alone (held under Avancé), and
+    // Minimal's. Ask for a mode's with keptWindowOf, which knows which one is its
     val windowBoundsStateFlow: StateFlow<Map<LayoutMode, WindowBounds>>
     fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds)
+    fun keptWindowOf(mode: LayoutMode): WindowBounds? = windowBoundsStateFlow.value[mode.windowKey]
     // The layout the preferences kept, once: until then nothing is written, so that the defaults
     // never take the place of what was kept. A second call does nothing
     val isLayoutRestored: Boolean
@@ -194,7 +197,7 @@ class NoteeManagerImpl : NoteeManager {
     private val windowBoundsMutableStateFlow = MutableStateFlow<Map<LayoutMode, WindowBounds>>(emptyMap())
     override val windowBoundsStateFlow = windowBoundsMutableStateFlow.asStateFlow()
     override fun keepWindowBounds(mode: LayoutMode, bounds: WindowBounds) {
-        windowBoundsMutableStateFlow.update { it + (mode to bounds) }
+        windowBoundsMutableStateFlow.update { it + (mode.windowKey to bounds) }
     }
 
     override var isLayoutRestored = false
@@ -207,7 +210,7 @@ class NoteeManagerImpl : NoteeManager {
         isExplorerOpenMutableStateFlow.value = layout.isExplorerOpen
         isSecondScreenToFoldMutableStateFlow.value = layout.isPaneFolded
         setSplitPosition(layout.splitPosition)
-        windowBoundsMutableStateFlow.value = layout.windows
+        windowBoundsMutableStateFlow.value = layout.withOneWindowForAvanceAndThePane(mode).windows
     }
 
 

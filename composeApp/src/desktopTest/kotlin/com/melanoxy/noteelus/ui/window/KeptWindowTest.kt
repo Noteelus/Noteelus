@@ -91,7 +91,7 @@ class KeptWindowTest {
         )
     }
 
-    // ---- THE WINDOW OF EACH MODE, WHILE THE APP RUNS ----
+    // ---- THE WINDOWS, WHILE THE APP RUNS: ONE FOR AVANCÉ AND THE PANE ALONE, ONE FOR MINIMAL ----
 
     private fun WindowState.bounds() = (position as? WindowPosition.Absolute)?.let {
         WindowBounds(it.x.value.roundToInt(), it.y.value.roundToInt(), size.width.value.roundToInt(), size.height.value.roundToInt())
@@ -110,82 +110,162 @@ class KeptWindowTest {
         assertTrue(met == true, "Timed out waiting until $what")
     }
 
-    // The window opened in the pane alone, as main() opens it at that mode's kept place
-    private fun opened(at: WindowBounds, vararg others: Pair<LayoutMode, WindowBounds>): Pair<NoteeManagerImpl, WindowState> {
+    // The window opened in a mode, as main() opens it at the kept place of that mode's window.
+    // `others` are windows kept for other modes: an old line could hold one for each mode
+    private fun opened(mode: LayoutMode, at: WindowBounds, vararg others: Pair<LayoutMode, WindowBounds>): Pair<NoteeManagerImpl, WindowState> {
         val noteeManager = NoteeManagerImpl()
-        noteeManager.restoreLayout(LayoutMode.Rendered, DesktopLayout(windows = mapOf(LayoutMode.Rendered to at) + others))
-        return noteeManager to WindowState(position = WindowPosition(at.x.dp, at.y.dp), size = DpSize(at.width.dp, at.height.dp))
+        noteeManager.restoreLayout(mode, DesktopLayout(windows = mapOf(mode to at) + others))
+        val first = checkNotNull(noteeManager.keptWindowOf(mode))
+        assertEquals(at, first, "the window main() opens at")
+        return noteeManager to WindowState(position = WindowPosition(first.x.dp, first.y.dp), size = DpSize(first.width.dp, first.height.dp))
     }
 
-    // A change of mode never takes the window from where the user has just put it, unless the mode
-    // he goes to has a window of its own: the one he left it with. His moves and resizes are those
-    // of the mode he is in, and of no other
-    @Test
-    fun aModeNeverSeenLeavesTheWindowWhereItIsAndAModeSeenTakesItsOwnBack() = runBlocking {
-        val (noteeManager, window) = opened(WindowBounds(100, 80, 800, 600))
-        fun kept() = noteeManager.windowBoundsStateFlow.value
+    private val large = WindowBounds(50, 40, 1200, 800)
+    // What the pane alone was left at some day, when each mode had a window of its own
+    private val oldPaneAlone = WindowBounds(160, 130, 720, 660)
+    private val oldAvance = WindowBounds(90, 100, 1000, 700)
+    private val minimalWindow = WindowBounds(140, 120, 520, 640)
+
+    private fun NoteeManagerImpl.go(mode: LayoutMode) = SwingUtilities.invokeAndWait { setLayoutMode(mode) }
+
+    // The owner, 14 November: he enlarges the window in Avancé, presses the orange button, and the
+    // window went to the size the pane alone had some day before. Now Avancé and the pane alone are
+    // one window, whatever size was kept for the other one, each way, by any number of switches
+    private fun theWindowNeverMovesBetweenAvanceAndThePaneAlone(opening: LayoutMode, other: LayoutMode) = runBlocking {
+        val (noteeManager, window) = opened(opening, large, other to oldPaneAlone)
         TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
-            val moved = WindowBounds(300, 200, 800, 600)
-            window.put(moved)
-            waitUntil("the move is the pane alone's") { kept() == mapOf(LayoutMode.Rendered to moved) }
-
-            // Avancé was never seen: the window stays where it was just put
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Advanced) }
-            waitUntil("Avancé starts with the window as it is") { kept()[LayoutMode.Advanced] == moved }
-            assertEquals(moved, window.bounds())
-
-            // Made large for Avancé: the pane alone keeps its own
-            val large = WindowBounds(50, 40, 1300, 850)
-            window.put(large)
-            waitUntil("the resize is Avancé's") { kept()[LayoutMode.Advanced] == large }
-            assertEquals(moved, kept()[LayoutMode.Rendered])
-
-            // Each mode gives its window back, and the switch itself changes neither
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Rendered) }
-            waitUntil("the pane alone takes its window back") { window.bounds() == moved }
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Advanced) }
-            waitUntil("Avancé takes its window back") { window.bounds() == large }
-            delay(200)
-            assertEquals(mapOf(LayoutMode.Rendered to moved, LayoutMode.Advanced to large), kept())
-
-            // Minimal, never seen, starts from the window as it is
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Minimal) }
-            waitUntil("Minimal starts with the window as it is") { kept()[LayoutMode.Minimal] == large }
-            assertEquals(large, window.bounds())
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(opening) == large }
+            repeat(3) {
+                noteeManager.go(other)
+                delay(300)
+                assertEquals(large, window.bounds(), "the window after the switch to $other")
+                noteeManager.go(opening)
+                delay(300)
+                assertEquals(large, window.bounds(), "the window after the switch back to $opening")
+            }
+            assertEquals(mapOf(LayoutMode.Advanced to large), noteeManager.windowBoundsStateFlow.value)
         }
     }
 
-    // A mode left on a screen that is gone gives its size back, and the window stays on the screen
+    @Test
+    fun avanceEnlargedThenThePaneAloneAndBackNeverMovesNorResizesTheWindowWhateverWasKeptForThePane() =
+        theWindowNeverMovesBetweenAvanceAndThePaneAlone(LayoutMode.Advanced, LayoutMode.Rendered)
+
+    @Test
+    fun thePaneAloneEnlargedThenAvanceAndBackNeverMovesNorResizesTheWindowWhateverWasKeptForAvance() =
+        theWindowNeverMovesBetweenAvanceAndThePaneAlone(LayoutMode.Rendered, LayoutMode.Advanced)
+
+    // What the user does to the window in one of the two is what the other opens with
+    @Test
+    fun aWindowResizedInThePaneAloneIsTheOneOfAvanceAndBack() = runBlocking {
+        val (noteeManager, window) = opened(LayoutMode.Advanced, large, LayoutMode.Rendered to oldPaneAlone)
+        TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Advanced) == large }
+            noteeManager.go(LayoutMode.Rendered)
+            val smaller = WindowBounds(300, 200, 900, 640)
+            window.put(smaller)
+            waitUntil("the resize is the one window's") { noteeManager.keptWindowOf(LayoutMode.Rendered) == smaller }
+            noteeManager.go(LayoutMode.Advanced)
+            delay(300)
+            assertEquals(smaller, window.bounds())
+            assertEquals(smaller, noteeManager.keptWindowOf(LayoutMode.Advanced))
+
+            val moved = WindowBounds(10, 30, 1000, 700)
+            window.put(moved)
+            waitUntil("the move in Avancé is the pane alone's too") { noteeManager.keptWindowOf(LayoutMode.Rendered) == moved }
+            noteeManager.go(LayoutMode.Rendered)
+            delay(300)
+            assertEquals(moved, window.bounds())
+            assertEquals(mapOf(LayoutMode.Advanced to moved), noteeManager.windowBoundsStateFlow.value)
+        }
+    }
+
+    // Minimal, the compact layout, has a window of its own, and Avancé and the pane alone get theirs
+    // back from it as it was when they were left, whichever of the two the user comes back to
+    @Test
+    fun minimalHasItsOwnWindowAndAvanceAndThePaneAloneGetTheirsBackFromIt() = runBlocking {
+        val (noteeManager, window) = opened(LayoutMode.Advanced, large, LayoutMode.Minimal to minimalWindow)
+        TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Advanced) == large }
+
+            noteeManager.go(LayoutMode.Minimal)
+            waitUntil("Minimal takes its window") { window.bounds() == minimalWindow }
+            // Made smaller in Minimal: Minimal's, and nobody else's
+            val smallest = WindowBounds(200, 150, MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+            window.put(smallest)
+            waitUntil("the resize is Minimal's") { noteeManager.keptWindowOf(LayoutMode.Minimal) == smallest }
+            assertEquals(large, noteeManager.keptWindowOf(LayoutMode.Advanced))
+
+            // Back to the pane alone: the shared window as it was left
+            noteeManager.go(LayoutMode.Rendered)
+            waitUntil("the pane alone takes the shared window back") { window.bounds() == large }
+            // Resized there, then to Minimal and back to Avancé: the new size, and Minimal's own in between
+            val resizedInThePane = WindowBounds(20, 20, 1100, 760)
+            window.put(resizedInThePane)
+            waitUntil("the resize is the shared window's") { noteeManager.keptWindowOf(LayoutMode.Advanced) == resizedInThePane }
+            noteeManager.go(LayoutMode.Minimal)
+            waitUntil("Minimal takes its own window again") { window.bounds() == smallest }
+            noteeManager.go(LayoutMode.Advanced)
+            waitUntil("Avancé takes the shared window back") { window.bounds() == resizedInThePane }
+            delay(200)
+            assertEquals(
+                mapOf(LayoutMode.Advanced to resizedInThePane, LayoutMode.Minimal to smallest),
+                noteeManager.windowBoundsStateFlow.value,
+            )
+        }
+    }
+
+    // Minimal never seen: the window stays as it is, and is Minimal's from then on
+    @Test
+    fun minimalNeverSeenLeavesTheWindowWhereItIsAndThePaneAloneGetsTheSharedOneBack() = runBlocking {
+        val (noteeManager, window) = opened(LayoutMode.Rendered, large)
+        TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Rendered) == large }
+            noteeManager.go(LayoutMode.Minimal)
+            waitUntil("Minimal starts with the window as it is") { noteeManager.keptWindowOf(LayoutMode.Minimal) == large }
+            assertEquals(large, window.bounds())
+            val small = WindowBounds(60, 60, 500, 600)
+            window.put(small)
+            waitUntil("the resize is Minimal's") { noteeManager.keptWindowOf(LayoutMode.Minimal) == small }
+            noteeManager.go(LayoutMode.Rendered)
+            waitUntil("the pane alone takes the shared window back") { window.bounds() == large }
+            assertEquals(mapOf(LayoutMode.Advanced to large, LayoutMode.Minimal to small), noteeManager.windowBoundsStateFlow.value)
+        }
+    }
+
+    // A window kept on a screen that is gone gives its size back, and the window stays on the screen
     // the user is on
     @Test
-    fun aModeLeftOnAScreenThatIsGoneTakesItsSizeBackWhereTheWindowIs() = runBlocking {
+    fun aWindowLeftOnAScreenThatIsGoneTakesItsSizeBackWhereTheWindowIs() = runBlocking {
         val here = WindowBounds(100, 80, 800, 600)
-        val (noteeManager, window) = opened(here, LayoutMode.Advanced to WindowBounds(-1500, 50, 1000, 700))
+        val (noteeManager, window) = opened(LayoutMode.Rendered, here, LayoutMode.Minimal to WindowBounds(-1500, 50, 1000, 700))
         TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
-            waitUntil("the window is followed") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == here }
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Advanced) }
-            waitUntil("Avancé takes its size back") { window.bounds() == WindowBounds(100, 80, 1000, 700) }
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Rendered) == here }
+            noteeManager.go(LayoutMode.Minimal)
+            waitUntil("Minimal takes its size back") { window.bounds() == WindowBounds(100, 80, 1000, 700) }
         }
     }
 
     // Full screen and a maximised window are the system's: a change of mode leaves them, and they
-    // are no mode's kept window
+    // are no window's kept one
     @Test
     fun aMaximisedWindowIsNeitherResizedNorKeptByAChangeOfMode() = runBlocking {
         val here = WindowBounds(100, 80, 800, 600)
-        val advanced = WindowBounds(50, 40, 1300, 850)
-        val (noteeManager, window) = opened(here, LayoutMode.Advanced to advanced)
+        val (noteeManager, window) = opened(LayoutMode.Rendered, here, LayoutMode.Minimal to minimalWindow)
         TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
-            waitUntil("the window is followed") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == here }
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Rendered) == here }
             SwingUtilities.invokeAndWait {
                 window.placement = WindowPlacement.Maximized
                 window.position = WindowPosition(0.dp, 25.dp)
                 window.size = DpSize(1512.dp, 957.dp)
             }
-            SwingUtilities.invokeAndWait { noteeManager.setLayoutMode(LayoutMode.Advanced) }
+            noteeManager.go(LayoutMode.Minimal)
             delay(300)
             assertEquals(WindowBounds(0, 25, 1512, 957), window.bounds())
-            assertEquals(mapOf(LayoutMode.Rendered to here, LayoutMode.Advanced to advanced), noteeManager.windowBoundsStateFlow.value)
+            noteeManager.go(LayoutMode.Advanced)
+            delay(300)
+            assertEquals(WindowBounds(0, 25, 1512, 957), window.bounds())
+            assertEquals(mapOf(LayoutMode.Advanced to here, LayoutMode.Minimal to minimalWindow), noteeManager.windowBoundsStateFlow.value)
         }
     }
 
@@ -194,13 +274,77 @@ class KeptWindowTest {
     @Test
     fun aWindowTheUserMadeAsSmallAsAllowedIsKept() = runBlocking {
         val here = WindowBounds(100, 80, 800, 600)
-        val (noteeManager, window) = opened(here)
+        val (noteeManager, window) = opened(LayoutMode.Rendered, here)
         TestScene { KeepTheWindow(window, noteeManager) { listOf(laptop) } }.use {
-            waitUntil("the window is followed") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == here }
+            waitUntil("the window is followed") { noteeManager.keptWindowOf(LayoutMode.Rendered) == here }
             val smallest = WindowBounds(100, 80, MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
             window.put(smallest)
-            waitUntil("the smallest window is kept") { noteeManager.windowBoundsStateFlow.value[LayoutMode.Rendered] == smallest }
+            waitUntil("the smallest window is kept") { noteeManager.keptWindowOf(LayoutMode.Rendered) == smallest }
         }
+    }
+
+    // ---- WHAT IS KEPT: ONE WINDOW FOR AVANCÉ AND THE PANE ALONE, WHATEVER THE LINE HELD BEFORE ----
+
+    // A line written when each mode had its window can hold two for Avancé and the pane alone: the mode
+    // the app opens in decides, and the other's numbers are dropped, not kept for later. Opening in
+    // Minimal, Avancé's is the one (Minimal goes back to Avancé)
+    @Test
+    fun anOldLineWithTwoWindowsForAvanceAndThePaneAloneKeepsTheOneOfTheModeTheAppOpensIn() {
+        val line = DesktopLayout(
+            windows = mapOf(
+                LayoutMode.Advanced to oldAvance,
+                LayoutMode.Rendered to oldPaneAlone,
+                LayoutMode.Minimal to minimalWindow,
+            ),
+        ).encode()
+        for ((opening, theOne) in listOf(
+            LayoutMode.Rendered to oldPaneAlone,
+            LayoutMode.Advanced to oldAvance,
+            LayoutMode.Minimal to oldAvance,
+        )) {
+            val noteeManager = NoteeManagerImpl()
+            noteeManager.restoreLayout(opening, DesktopLayout.decode(line))
+            assertEquals(theOne, noteeManager.keptWindowOf(LayoutMode.Advanced), "opening in $opening")
+            assertEquals(theOne, noteeManager.keptWindowOf(LayoutMode.Rendered), "opening in $opening")
+            assertEquals(minimalWindow, noteeManager.keptWindowOf(LayoutMode.Minimal), "opening in $opening")
+            // What is written next holds one window for the two, and Minimal's
+            assertEquals(
+                DesktopLayout(windows = mapOf(LayoutMode.Advanced to theOne, LayoutMode.Minimal to minimalWindow)).encode(),
+                noteeManager.desktopLayout.encode(),
+                "opening in $opening",
+            )
+        }
+    }
+
+    // A line that holds the window of one of the two only: that one, whichever the app opens in
+    @Test
+    fun aLineWithTheWindowOfOneOfTheTwoOnlyGivesItToBoth() {
+        for (kept in listOf(LayoutMode.Advanced, LayoutMode.Rendered)) {
+            for (opening in LayoutMode.entries) {
+                val noteeManager = NoteeManagerImpl()
+                noteeManager.restoreLayout(opening, DesktopLayout(windows = mapOf(kept to oldPaneAlone)))
+                assertEquals(oldPaneAlone, noteeManager.keptWindowOf(LayoutMode.Advanced), "$kept kept, opening in $opening")
+                assertEquals(oldPaneAlone, noteeManager.keptWindowOf(LayoutMode.Rendered), "$kept kept, opening in $opening")
+                assertEquals(mapOf(LayoutMode.Advanced to oldPaneAlone), noteeManager.windowBoundsStateFlow.value)
+            }
+        }
+        // Nothing kept, nothing invented
+        val none = NoteeManagerImpl().also { it.restoreLayout(LayoutMode.Rendered, DesktopLayout()) }
+        assertEquals(null, none.keptWindowOf(LayoutMode.Rendered))
+        assertEquals(emptyMap(), none.windowBoundsStateFlow.value)
+    }
+
+    // The window is kept under the one of the two, whichever mode the app is in when it is moved
+    @Test
+    fun aWindowKeptInThePaneAloneIsWrittenAsAvancesWindow() {
+        val noteeManager = NoteeManagerImpl()
+        noteeManager.restoreLayout(LayoutMode.Rendered, DesktopLayout())
+        noteeManager.keepWindowBounds(LayoutMode.Rendered, large)
+        assertEquals(large, noteeManager.keptWindowOf(LayoutMode.Advanced))
+        assertEquals("split=800;explorer=0;folded=0;window0=50,40,1200,800", noteeManager.desktopLayout.encode())
+        noteeManager.keepWindowBounds(LayoutMode.Minimal, minimalWindow)
+        assertEquals(large, noteeManager.keptWindowOf(LayoutMode.Rendered))
+        assertEquals(minimalWindow, noteeManager.keptWindowOf(LayoutMode.Minimal))
     }
 
     // ---- THE MINIMUM SIZE ----
