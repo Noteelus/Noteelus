@@ -37,8 +37,14 @@ import com.melanoxy.noteelus.notee.format.isAPicture
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardAttachments
 import com.melanoxy.noteelus.ui.components.fileDrop.ClipboardPaste
 import com.melanoxy.noteelus.ui.components.fileKit.core.extension
-import com.melanoxy.noteelus.notee.noteeEscapedAlt
-import com.melanoxy.noteelus.ui.screens.composition.FileType
+import com.melanoxy.noteelus.data.services.GalleryFile
+import com.melanoxy.noteelus.data.services.GallerySide
+import com.melanoxy.noteelus.data.services.VideoPlayer
+import com.melanoxy.noteelus.notee.format.embed
+import com.melanoxy.noteelus.notee.format.isAPicture
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.GalleryFilter
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryDialog
+import com.melanoxy.noteelus.ui.components.items.noteFilesGallery.NoteFilesGalleryState
 import com.melanoxy.noteelus.notee.format.insertField
 import com.melanoxy.noteelus.notee.format.insertGraph
 import com.melanoxy.noteelus.notee.format.linkEdit
@@ -701,29 +707,33 @@ class EditorViewModel : ViewModel(), KoinComponent {
                         noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                     }
 
-                    // Pictures asked for beside a picture of the pane go beside it, in its gallery.
-                    // What is no picture, or what the note no longer has room for, goes on. The lock
-                    // may have come while the files were read: nothing is written behind it
-                    val beside = picturesBeside
-                    picturesBeside = null
-                    val rest = if (isLocked()) emptyList() else if (beside == null) attachments else {
-                        val pictures = attachments.filter { FileType.fromExtension(it.storedName.substringAfterLast('.', "")) == FileType.PICTURE }
-                        val embeds = pictures.map { "![${noteeEscapedAlt(it.originalName.substringBeforeLast('.'))}](${it.storedName})" }
-                        if (pictures.isNotEmpty() && beside(embeds)) attachments.filter { it !in pictures } else attachments
-                    }
-                    // A picture the pane's + asked for goes there, with a blank line on each side.
-                    // If the note moved on since, it goes at the cursor, as from the toolbar
-                    val place = pictureBlockPlace?.takeIf { it.bufferId == bufferId }
-                    pictureBlockPlace = null
-                    if (rest.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(rest) })) {
-                        format(bufferId) { it.insertAttachments(rest) }
-                    }
-
+                    writeJoinedFiles(bufferId, attachments)
                     filesLegendMutableStateFlow.value = ""
                 }
 
             }
 
+    }
+
+    // Where the files of « Joindre des fichiers » go, its picker's and its gallery's alike: pictures
+    // asked for beside a picture of the pane go beside it, in its gallery; what is no picture, or
+    // what the note no longer has room for, goes on. The lock may have come while the files were
+    // read: nothing is written behind it
+    private fun writeJoinedFiles(bufferId: Long, attachments: List<StoredAttachment>) {
+        val beside = picturesBeside
+        picturesBeside = null
+        val rest = if (isLocked()) emptyList() else if (beside == null) attachments else {
+            val pictures = attachments.filter { it.isAPicture }
+            val embeds = pictures.map { it.embed }
+            if (pictures.isNotEmpty() && beside(embeds)) attachments.filter { it !in pictures } else attachments
+        }
+        // A picture the pane's + asked for goes there, with a blank line on each side.
+        // If the note moved on since, it goes at the cursor, as from the toolbar
+        val place = pictureBlockPlace?.takeIf { it.bufferId == bufferId }
+        pictureBlockPlace = null
+        if (rest.isNotEmpty() && (place == null || !noteEditorSession.writePaneInsert(place) { it.insertAttachments(rest) })) {
+            format(bufferId) { it.insertAttachments(rest) }
+        }
     }
 
     // Copies a file into the app's attachments and registers it, as Média does: what the note's
@@ -1429,8 +1439,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
     private fun triggerJoinFileDialogBox() {
 
-        noteeManager.triggerNoteeDialogBox(
-            noteeDialogBoxStateItem = NoteeDialogBoxStateItem(
+        lateinit var firstStep: NoteeDialogBoxStateItem
+        firstStep = NoteeDialogBoxStateItem(
                 topCenterImageVector = NoteeIconPack.HardDrive,
                 dialogTitleResourceId = Res.string.dialog_box_title_add_files,
                 // A desktop's window also takes the files dragged from the Finder or the Explorer
@@ -1446,7 +1456,8 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 // phone has no such drag, and its dialog stays as it is
                 onFilesDropped = if (platformIsDesktop()) ::addNewFilesToJoinInCurrentNote else null,
                 dropTextResourceId = Res.string.dialog_box_text_file_drop,
-                onAdditionalButtonClicked = { /*todo: create an inner picker screen ?*/ },
+                // « Utiliser d'anciens fichiers »: the gallery, in this dialog's place
+                additionalStep = { filesGallery(firstStep) },
                 additionalContent = {
                     NoteeOutlinedTextField(
                         textFieldValueMutableStateFlow = filesLegendMutableStateFlow,
@@ -1454,8 +1465,69 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     )
                 }
             )
-        )
+        noteeManager.triggerNoteeDialogBox(firstStep)
 
+    }
+
+    // The gallery of the files the notes of this device name already, for the note open now, on its
+    // side of the border (docs/design/files-gallery.md). Nothing is read before it shows. Not for a
+    // note of a newer Notee, which this app does not write: the first step stays, and says so
+    private fun filesGallery(firstStep: NoteeDialogBoxStateItem): NoteeDialogBoxStateItem {
+        val open = editorStateFlow.value
+        val gallery = noteFiles()?.gallery ?: return firstStep
+        if (isNoteeOfANewerVersion(open.textFieldValue.text)) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_toolbar_newer_version))
+            return firstStep
+        }
+        val state = NoteFilesGalleryState(
+            load = { gallery.filesFor(open.noteId, open.place, open.textFieldValue.text) },
+            legend = filesLegendMutableStateFlow,
+            // « Ajouter une image à côté » takes pictures: they show first
+            initialFilter = if (picturesBeside != null) GalleryFilter.Pictures else GalleryFilter.All,
+            poster = { path, width -> getKoin().getOrNull<VideoPlayer>()?.posterOf(path, width) },
+        )
+        return NoteeDialogBoxStateItem(wholeContent = { steps ->
+            NoteFilesGalleryDialog(
+                state = state,
+                onBack = { steps.show(firstStep) },
+                onClose = { steps.show(null) },
+                onAdd = { chosen ->
+                    val side = state.side
+                    if (chosen.isNotEmpty() && side != null) {
+                        steps.show(null)
+                        joinOldFiles(open.bufferId, open.noteId, open.place, side, chosen)
+                    }
+                },
+                onNewFiles = {
+                    steps.show(null)
+                    emitEditorEvent(EditorEvent.OpenPickerFiles)
+                },
+                onFilesDropped = if (platformIsDesktop()) { files ->
+                    steps.show(null)
+                    addNewFilesToJoinInCurrentNote(files)
+                } else null,
+            )
+        })
+    }
+
+    // The files chosen in the gallery, written as the picker writes its own, in one step, at the
+    // place the dialog was opened for, with no copy: each line names the file that is there. Its
+    // legend is the description typed, else the file's own (the name it was added with, or the
+    // legend a line gives it already). Nothing when the note crossed the border or its container
+    // locked meanwhile; a file gone meanwhile is left out and said
+    private fun joinOldFiles(bufferId: Long, noteId: Long?, place: NotePlace?, side: GallerySide, chosen: List<GalleryFile>) {
+        val gallery = noteFiles()?.gallery ?: return
+        if (isLocked()) return
+        val legend = filesLegendMutableStateFlow.value.trim()
+        viewModelScope.launch {
+            val taken = gallery.take(side, noteId, place, chosen)
+            if (taken == null || taken.size < chosen.size) {
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
+            }
+            if (taken.isNullOrEmpty() || isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
+            writeJoinedFiles(bufferId, taken.map { StoredAttachment(it.storedName, it.name ?: it.storedName, label = legend.ifEmpty { it.label }) })
+            filesLegendMutableStateFlow.value = ""
+        }
     }
 
     // The notes Précédent and Suivant go through, for a phone's Back

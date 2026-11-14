@@ -80,6 +80,16 @@ class NoteFiles(
         lock.withLock { keptThisRun += storedNames }
     }
 
+    // The gallery of « Utiliser d'anciens fichiers »: the files the notes name already, put into a
+    // note with no copy (docs/design/files-gallery.md)
+    val gallery: NoteFilesGallery by lazy { NoteFilesGallery(storage, dao, documentFiles, vault, ::takeForNewLines) }
+
+    // Plain files a new line of the gallery is about to name: those still here, taken under the lock
+    // as a twin is, so that the launch's clean-up either deleted one before or leaves it
+    private suspend fun takeForNewLines(storedNames: Collection<String>): Set<String> = lock.withLock {
+        storedNames.filter { storage.fileExists(pathOf(it)) }.toSet().also { keptThisRun += it }
+    }
+
     // ---- THE SAME BYTES ----
 
     // A plain file of the same size and extension, named by a note of a plain container (the
