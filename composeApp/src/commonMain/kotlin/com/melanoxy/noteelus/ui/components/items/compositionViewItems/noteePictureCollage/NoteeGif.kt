@@ -142,8 +142,10 @@ internal fun rememberNoteeGif(path: String, decodeSize: Pair<Int?, Int?>): Notee
     val gif = remember(path) { NoteeGifState(path) }
     val window = LocalWindowInfo.current
     val size by rememberUpdatedState(decodeSize)
-    LaunchedEffect(gif, window) {
-        snapshotFlow { gif.isSeen }.collectLatest { isSeen ->
+    // Under the large view a gif of the pane is hidden: it is closed as off the screen
+    val large = com.melanoxy.noteelus.ui.components.items.compositionViewItems.noteeAttachment.LocalNoteeLargeViewer.current
+    LaunchedEffect(gif, window, large) {
+        snapshotFlow { gif.isSeen && large?.isOpen != true }.collectLatest { isSeen ->
             if (!isSeen) return@collectLatest
             snapshotFlow { window.isWindowFocused }.first { it }
             var player: NoteeGifPlayer? = null

@@ -64,6 +64,9 @@ class MediaVideoPlayer : VideoPlayer {
 private class MediaVideo(private val player: MediaPlayer) : Video {
 
     private var isReleased = false
+    // The surface the player draws on now: a view that goes after another took the player keeps
+    // its hands off it (the pane's card and the large view hand the video to each other)
+    private var current: Surface? = null
 
     override val durationMillis get() = if (isReleased) 0L else player.duration.toLong()
     override val positionMillis get() = if (isReleased) 0L else player.currentPosition.toLong()
@@ -87,12 +90,18 @@ private class MediaVideo(private val player: MediaPlayer) : Video {
 
                         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                             if (isReleased) return
-                            surface = Surface(texture).also { player.setSurface(it) }
+                            surface = Surface(texture).also {
+                                player.setSurface(it)
+                                current = it
+                            }
                         }
 
                         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
                             // The video goes on, its sound heard, until a view shows it again
-                            if (!isReleased) player.setSurface(null)
+                            if (!isReleased && current === surface) {
+                                player.setSurface(null)
+                                current = null
+                            }
                             surface?.release()
                             surface = null
                             return true

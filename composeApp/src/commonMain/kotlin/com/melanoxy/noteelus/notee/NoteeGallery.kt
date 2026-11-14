@@ -217,7 +217,7 @@ private fun withGalleryKeysOf(first: String, embed: String): String? {
     return text
 }
 
-private val GALLERY_KEYS = listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN)
+private val GALLERY_KEYS = listOf(NOTEE_PICTURE_WIDTH, NOTEE_PICTURE_ALIGN, NOTEE_PICTURE_RATIO)
 
 private fun lineStartOf(note: String, at: Int): Int {
     var start = at

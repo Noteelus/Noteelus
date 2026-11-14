@@ -208,4 +208,36 @@ class NoteePictureTest {
         assertEquals("![b](b.jpg){w=50% align=center} ![a](a.jpg){rot=90}", line.withNoteeEdits(noteeGalleryOrderEdits(line, spans, 1, 0)!!))
         assertNull(noteeGalleryOrderEdits(line, spans, 1, 1))
     }
+
+    // ---- THE ORIGINAL PROPORTIONS (ratio=original, 4.14) ----
+
+    @Test
+    fun ratioOriginalReadsInAnyCaseAndAnotherValueGetsTheDot() {
+        assertEquals(NoteePictureLook(isOriginalRatio = true), lookOf("![a](a.jpg){ratio=original}"))
+        assertEquals(NoteePictureLook(isOriginalRatio = true), lookOf("![a](a.jpg){Ratio=ORIGINAL}"))
+        assertFalse(lookOf("![a](a.jpg){ratio=original}").isPlain, "a picture alone with it shows whole at its proportions")
+        listOf("ratio=16:9", "ratio=", "ratio", "ratio=natural").forEach { group ->
+            assertEquals(NoteePictureLook(hasIgnoredKeys = true), lookOf("![a](a.jpg){$group}"), group)
+        }
+        // A video always shows whole: the key is kept and ignored, with the dot
+        assertTrue(noteeVideoLookOf("{ratio=original}").hasIgnoredKeys)
+        assertFalse(noteeVideoLookOf("{ratio=original}").isOriginalRatio)
+    }
+
+    @Test
+    fun ratioIsWrittenAndTakenOutAsOneKeyTheOthersKept() {
+        val line = "![a](a.jpg){ rot=90  #x }"
+        val written = line.withNoteeEdits(listOf(noteePictureKeyEdit(line, 0, NOTEE_PICTURE_RATIO, NOTEE_PICTURE_RATIO_ORIGINAL)!!))
+        assertEquals("![a](a.jpg){ rot=90 ratio=original  #x }", written)
+        assertEquals(line, written.withNoteeEdits(listOf(noteePictureKeyRemoval(written, 0, NOTEE_PICTURE_RATIO)!!)))
+        assertEquals("![a](a.jpg)", "![a](a.jpg){ratio=original}".withNoteeEdits(listOf(noteePictureKeyRemoval("![a](a.jpg){ratio=original}", 0, NOTEE_PICTURE_RATIO)!!)))
+    }
+
+    // ratio is the gallery's, as w and align: it stays on whichever picture comes first
+    @Test
+    fun aGallerysRatioStaysOnItsFirstPictureWhenReordered() {
+        val line = "![a](a.jpg){ratio=original rot=90} ![b](b.jpg)"
+        val spans = noteeEmbedSpansOf(line)!!.map { it.start to it.end }
+        assertEquals("![b](b.jpg){ratio=original} ![a](a.jpg){rot=90}", line.withNoteeEdits(noteeGalleryOrderEdits(line, spans, 0, 1)!!))
+    }
 }

@@ -68,6 +68,9 @@ fun NoteeAttachment(
     val controls = if (uiState.kind == NoteeAttachmentKind.Gallery || uiState.kind == NoteeAttachmentKind.Video) {
         rememberNoteePictureControls(uiState, itemKey)
     } else null
+    // A click opens the file at that rank in the large view: in the pane, read-only too, never in an export
+    val viewer = LocalNoteeLargeViewer.current?.takeIf { LocalPictureLoads.current == null }
+    val opens: ((Int) -> Unit)? = if (viewer != null && itemKey != null) { index -> viewer.open(itemKey, index) } else null
 
     Column(modifier = modifier.fillMaxWidth()) {
 
@@ -92,7 +95,6 @@ fun NoteeAttachment(
                             NoteePictureCollage(
                                 modifier = Modifier.fillMaxWidth(),
                                 pictures = pictures,
-                                onPhotoClicked = {},
                                 // Only on the pictures it was made for: the note read again holds the new order
                                 arrangement = controls?.arrangement?.takeIf { it.files == uiState.files },
                                 onSlots = controls?.let { { slots -> it.slots = slots } },
@@ -102,7 +104,7 @@ fun NoteeAttachment(
                                 tile = { _, index, tileModifier, picture ->
                                     // The file as the note holds it, not as the grip shows it
                                     val file = uiState.files[index]
-                                    NoteePictureTile(controls, file, index, tileModifier) {
+                                    NoteePictureTile(controls, file, index, tileModifier, onOpen = opens?.let { open -> { open(index) } }) {
                                         picture()
                                         NoteePictureMenuButton(controls, file, index)
                                     }
@@ -128,7 +130,7 @@ fun NoteeAttachment(
                 Box(Modifier.fillMaxWidth().noteePictureFrameOf(shown)) {
                     NoteePictureFrame(look = shown?.lookOf(file.look) ?: file.look, minWidth = minWidth) {
                         NoteePictureTile(shown, file, index, Modifier.noteePictureHover(shown)) {
-                            NoteeVideoPlayer(file = file, uiState = uiState) {
+                            NoteeVideoPlayer(file = file, uiState = uiState, onOpenLarge = opens?.let { open -> { open(index) } }, onPicturePlaced = shown?.let { c -> { coordinates -> c.videoPicture = coordinates } }) {
                                 NoteePictureMenuButton(shown, file, index)
                                 NoteePictureGripControl(shown, minWidth = minWidth)
                             }
