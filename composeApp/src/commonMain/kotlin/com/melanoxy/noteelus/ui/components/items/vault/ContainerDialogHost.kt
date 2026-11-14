@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +40,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -204,17 +206,30 @@ private fun PasswordFields(
     }
 }
 
-// What went wrong, in the error's red, centred under the fields
+// What went wrong, in the error's red, centred under the fields. Its room is kept whether it says
+// anything or not: a line that came and went moved the dialog's whole content by its height (the
+// Pixel pass, 14 November). room holds every text the line may show here; the tallest of them,
+// laid out at the dialog's width and not drawn, is the room kept, one line at least
 @Composable
-private fun ErrorLine(text: String?) {
-    if (text == null) return
-    Text(
-        text = text,
-        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error),
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun ErrorLine(text: String?, room: List<String> = emptyList()) {
+    val style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal, color = Notee.colors.error)
+    Box(Modifier.fillMaxWidth()) {
+        (room + "").forEach { kept ->
+            Text(
+                text = kept,
+                style = style,
+                textAlign = TextAlign.Center,
+                minLines = 1,
+                modifier = Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {},
+            )
+        }
+        if (text != null) Text(text = text, style = style, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
 }
+
+// What a wrong password may say, at its longest: « Mot de passe incorrect. Réessayez dans 120 s. »
+@Composable
+private fun wrongPasswordRoom(): String = stringResource(Res.string.lock_wait, "120")
 
 // A quiet line under the fields, as the lock's footnote
 @Composable
@@ -386,7 +401,7 @@ private fun EncryptPasswordStep(dialogs: ContainerDialogs, dialog: ContainerDial
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PasswordFields(listOf(Res.string.lock_password, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
-                ErrorLine(newPasswordProblem(values[0], values[1]))
+                ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
                 NoteLine(stringResource(Res.string.encrypt_rule) + " " + stringResource(Res.string.encrypt_old_backups))
                 Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
                     RoundedCornerCheckbox(
@@ -571,7 +586,7 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(waitText(isWrong, seconds))
+                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
                 SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, then = dialog.then) }
             }
         },
@@ -631,11 +646,18 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     RecoveryKeyField(typed, onChange = { typed = it; message = null }, onDone = ::confirm)
                     val shownMessage = message?.invoke()
+                    val wait = stringResource(Res.string.container_try_again_in, "120")
                     ErrorLine(
                         when {
                             seconds > 0 -> listOfNotNull(shownMessage, stringResource(Res.string.container_try_again_in, seconds.toString())).joinToString("\n")
                             else -> shownMessage
-                        }
+                        },
+                        // A key that does not fit and the wait it brings, the longest of the messages
+                        room = listOf(
+                            stringResource(Res.string.recovery_group_wrong, 8),
+                            stringResource(Res.string.recovery_wrong_length, 48),
+                            stringResource(Res.string.recovery_wrong, dialog.container.name),
+                        ).map { "$it\n$wait" },
                     )
                 }
             },
@@ -693,7 +715,7 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             additionalContent = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PasswordFields(listOf(Res.string.change_password_new, Res.string.lock_confirm_password), values, onChange = {}, onDone = ::confirm, isEnabled = !isWorking)
-                    ErrorLine(newPasswordProblem(values[0], values[1]))
+                    ErrorLine(newPasswordProblem(values[0], values[1]), room = listOf(stringResource(Res.string.lock_passwords_differ)))
                     NoteLine(stringResource(Res.string.encrypt_rule))
                 }
             },
@@ -807,7 +829,10 @@ private fun ChangePasswordDialog(dialogs: ContainerDialogs, dialog: ContainerDia
                     listOf(Res.string.change_password_current, Res.string.change_password_new, Res.string.lock_confirm_password),
                     values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, isEnabled = !isWorking,
                 )
-                ErrorLine(waitText(isWrong, seconds) ?: newPasswordProblem(values[1], values[2]))
+                ErrorLine(
+                    waitText(isWrong, seconds) ?: newPasswordProblem(values[1], values[2]),
+                    room = listOf(wrongPasswordRoom(), stringResource(Res.string.lock_passwords_differ)),
+                )
                 NoteLine(stringResource(Res.string.encrypt_rule))
                 SideLink(Res.string.change_password_forgot) { dialogs.useRecoveryKey(dialog.container, toChange = true) }
             }
@@ -883,7 +908,7 @@ private fun RemoveEncryptionDialog(dialogs: ContainerDialogs, dialog: ContainerD
         additionalContent = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PasswordFields(listOf(Res.string.lock_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm)
-                ErrorLine(waitText(isWrong, seconds))
+                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
             }
         },
     )

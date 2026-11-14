@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +67,7 @@ import com.melanoxy.noteelus.ui.theme.DefaultPadding
 import com.melanoxy.noteelus.ui.theme.MediumPadding
 import com.melanoxy.noteelus.ui.theme.Notee
 import com.melanoxy.noteelus.ui.theme.NoteeStyle
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -117,6 +121,20 @@ fun NoteeDialogBox(
     var additionalContentHeight by remember { mutableStateOf(0.dp) }
     val isShortOfRoom = maxHeight < BigPadding * 2 + buttonsHeight + additionalContentHeight
 
+    // What the dialog asks for (its fields, the lines under them) is what the person types in, so it
+    // comes before the words above it: with too little room the dialog opens scrolled to it, and
+    // again once the room changes, as when the keyboard comes up. The fields and the line under
+    // them are in sight whole, the icon and the text above are what scrolls away. Once the room has
+    // stopped moving, and only while nothing was scrolled by hand, so that what the person
+    // scrolled to is left where it is
+    val contentInSight = remember { BringIntoViewRequester() }
+    val contentScroll = rememberScrollState()
+    val dialogScroll = rememberScrollState()
+    if (additionalContent != null) LaunchedEffect(maxHeight) {
+        delay(ROOM_SETTLES_MILLIS)
+        if (contentScroll.value == 0 && dialogScroll.value == 0) contentInSight.bringIntoView()
+    }
+
     // Only a dialog that takes files has anything to show of them: the others are as they were
     var areFilesOver by remember { mutableStateOf(false) }
     val outline = if (onFilesDropped == null) Color.Transparent
@@ -152,17 +170,16 @@ fun NoteeDialogBox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(dialogScroll)
                     .padding(BigPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
 
-                val contentScrollState = rememberScrollState()
                 Column(
                     modifier = if (isShortOfRoom) Modifier else Modifier
                         .heightIn(max = maxHeight - BigPadding * 2 - buttonsHeight)
-                        .verticalScroll(contentScrollState),
+                        .verticalScroll(contentScroll),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
@@ -213,6 +230,7 @@ fun NoteeDialogBox(
                                 .padding(vertical = DefaultPadding)
                                 .onSizeChanged { additionalContentHeight = with(density) { it.height.toDp() } }
                                 .fillMaxWidth()
+                                .bringIntoViewRequester(contentInSight)
                         ) {
                             content()
                         }
@@ -283,6 +301,10 @@ fun NoteeDialogBox(
         }
     }
 }
+
+// How long the room a dialog has stays the same before it scrolls to what it asks for: a keyboard
+// takes a quarter of a second to come up
+private const val ROOM_SETTLES_MILLIS = 120L
 
 // The outline of a dialog that takes files, which only shows while they are over it
 private val DropOutlineWidth = 2.dp
