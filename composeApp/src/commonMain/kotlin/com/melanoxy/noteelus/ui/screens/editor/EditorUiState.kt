@@ -12,6 +12,9 @@ import com.melanoxy.noteelus.ui.components.items.noteeTab.NoteeTabUiState
 import com.melanoxy.noteelus.ui.components.items.searchBar.SearchBarEditorUiState
 import com.melanoxy.noteelus.ui.components.items.toolbar.ToolbarItem
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import com.melanoxy.noteelus.ui.components.items.noteLinkPicker.NoteLinkChoice
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 
@@ -27,6 +30,10 @@ data class EditorUiState(
     val suggestionNamesOf: suspend (String) -> List<NoteeDefinedName> = { emptyList() },
     // A choice taken: the change it makes to the note of that buffer, one step to Annuler
     val onSuggestionTaken: (Long, (TextFieldValue) -> TextFieldValue) -> Unit = { _, _ -> },
+    // The notes a ::note line typed by hand can link to, as « Lier une note » lists them, read off the
+    // main thread and anew when the notes change (a container locks): collected only while the caret
+    // is in such a line's label
+    val noteLinkChoices: Flow<List<NoteLinkChoice>> = emptyFlow(),
     // The link field open on the editor's selection, and what Enter and Esc do in it
     val linkFieldStateFlow: StateFlow<EditorLinkField?> = MutableStateFlow(null),
     val onLinkFieldConfirm: (label: String, address: String) -> Unit = { _, _ -> },

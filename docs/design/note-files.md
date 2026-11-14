@@ -80,7 +80,7 @@ For a file added to a note of an **encrypted container** (`ContainerVault.sealNe
 
 ## « Utiliser d'anciens fichiers »
 
-It never did anything. Under the new rule it could only offer files that notes still name; with the search above, adding the file again does what choosing it would (the same file, a new line), so it has little use left. It stays as it is, the owner's to decide. To make it list the files notes name: a dialog over the `documentFile` rows whose stored file a plain note still names (`SealedDao.aNoteOfAPlainContainerNames`), with each one's name, legend and thumbnail, whose choice writes the line `![légende](<stored name>)` as `Batch.store` does for a twin, with no copy; plain notes only (a sealed file has no row in clear).
+It never did anything until 14 November (the owner: « le faire marcher, crée une UI pour la galerie »). **Built: `docs/design/files-gallery.md`.** It opens, in the place of « Joindre des fichiers », a gallery of the files the live notes of this device already name, on the side of the border of the note it is for: a plain note the plain files of the plain side (not those the Corbeille alone names), a note of an encrypted container that container's own sealed files, only while it is open (its texts opened in memory with its key, nothing of a locked one listed). A choice writes the picker's line naming the file that is there, **with no copy**, as the same-bytes rule does (no new file, no second `documentFile` row); the description typed is the line's legend, else the file's own name or a legend it already has. The plain files taken are kept from the launch's clean-up of this run under the same lock as a twin; once written, the note names the file, which then stays when its other lines go.
 
 ## The proofs
 
