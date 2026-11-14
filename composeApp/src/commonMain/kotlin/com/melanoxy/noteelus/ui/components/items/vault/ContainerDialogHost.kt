@@ -118,7 +118,26 @@ import noteelus.composeapp.generated.resources.unlock_newer
 import noteelus.composeapp.generated.resources.unlock_title
 import noteelus.composeapp.generated.resources.unlock_unavailable
 import noteelus.composeapp.generated.resources.unlock_use_recovery
+import noteelus.composeapp.generated.resources.copy_out_text
+import noteelus.composeapp.generated.resources.copy_out_title
+import noteelus.composeapp.generated.resources.dialog_box_text_as_it_is
+import noteelus.composeapp.generated.resources.exit_between_text
+import noteelus.composeapp.generated.resources.exit_between_title
+import noteelus.composeapp.generated.resources.exit_copy_between_text
+import noteelus.composeapp.generated.resources.exit_copy_between_title
+import noteelus.composeapp.generated.resources.exit_folder_name_only
+import noteelus.composeapp.generated.resources.exit_here_too_not_you
+import noteelus.composeapp.generated.resources.exit_here_too_text
+import noteelus.composeapp.generated.resources.exit_here_too_title
+import noteelus.composeapp.generated.resources.exit_move_button
+import noteelus.composeapp.generated.resources.exit_password
+import noteelus.composeapp.generated.resources.explorer_tool_copy
+import noteelus.composeapp.generated.resources.move_out_button
+import noteelus.composeapp.generated.resources.move_out_some
+import noteelus.composeapp.generated.resources.move_out_text
+import noteelus.composeapp.generated.resources.move_out_title
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // A password is at least this long, in characters as a person counts them
@@ -151,6 +170,8 @@ fun ContainerDialogHost(dialogs: ContainerDialogs, appLockState: StateFlow<AppLo
         is ContainerDialog.Recovery -> key(shown.container.id, "recovery", shown.toChange) { RecoveryDialog(dialogs, shown) }
         is ContainerDialog.ChangePassword -> key(shown.container.id, "change") { ChangePasswordDialog(dialogs, shown) }
         is ContainerDialog.RemoveEncryption -> key(shown.container.id, "remove") { RemoveEncryptionDialog(dialogs, shown) }
+        // A new question is a new dialog: its field starts empty, even for the same container
+        is ContainerDialog.Exit -> key(shown) { ExitDialog(dialogs, shown) }
     }
 }
 
@@ -166,6 +187,8 @@ private fun PasswordFields(
     onChange: () -> Unit,
     onDone: () -> Unit,
     isEnabled: Boolean = true,
+    // The container a label names (« Mot de passe de « Coffre » »)
+    labelArgument: String? = null,
 ) {
     val firstField = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -181,7 +204,7 @@ private fun PasswordFields(
             value = values[index],
             // Never cut: a password is kept whole, its emoji too
             onValueChange = { values[index] = it; onChange() },
-            label = { Text(stringResource(label)) },
+            label = { Text(if (labelArgument != null) stringResource(label, labelArgument) else stringResource(label)) },
             singleLine = true,
             enabled = isEnabled,
             visualTransformation = PasswordVisualTransformation(),
@@ -593,6 +616,118 @@ private fun UnlockDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Unlo
     )
 }
 
+// ---- SORTIR (the owner's decision of 14 November) ----
+
+// What the exit's question says: its title, its text, its button, and a line under the field
+private class ExitWords(val title: String, val text: String?, val button: StringResource, val note: String?)
+
+@Composable
+private fun exitWords(dialog: ContainerDialog.Exit): ExitWords {
+    val name = dialog.container.name
+    return when (val question = dialog.question) {
+        is ExitQuestion.Elsewhere -> ExitWords(
+            stringResource(Res.string.exit_here_too_title, name),
+            pluralStringResource(Res.plurals.exit_here_too_text, question.notes, question.notes, name),
+            Res.string.move_out_button,
+            stringResource(Res.string.exit_here_too_not_you),
+        )
+        is ExitQuestion.ByHand -> {
+            val into = question.into
+            val notes = question.notes
+            when {
+                into == null && !question.isCut -> ExitWords(stringResource(Res.string.copy_out_title, name), stringResource(Res.string.copy_out_text), Res.string.explorer_tool_copy, null)
+                into == null -> ExitWords(
+                    stringResource(Res.string.move_out_title, name),
+                    when (notes) {
+                        // An empty folder: its name leaves the encryption all the same
+                        0 -> stringResource(Res.string.exit_folder_name_only)
+                        question.outOf -> pluralStringResource(Res.plurals.move_out_text, notes, notes)
+                        else -> pluralStringResource(Res.plurals.move_out_some, notes, notes, question.outOf, name)
+                    },
+                    Res.string.move_out_button,
+                    null,
+                )
+                !question.isCut -> ExitWords(
+                    stringResource(Res.string.exit_copy_between_title, name, into.name),
+                    stringResource(Res.string.exit_copy_between_text, into.name),
+                    Res.string.explorer_tool_copy,
+                    null,
+                )
+                else -> ExitWords(
+                    stringResource(Res.string.exit_between_title, name, into.name),
+                    if (notes == 0) null else pluralStringResource(Res.plurals.exit_between_text, notes, notes, name, into.name),
+                    Res.string.exit_move_button,
+                    null,
+                )
+            }
+        }
+    }
+}
+
+// The question with the password of the container left, asked even when it is open: the count and
+// the sentence of before, the field, the unlock's error line and wait (the same count of wrong tries),
+// « Utiliser la clé de secours », and the action as its button. Annuler moves nothing
+@Composable
+private fun ExitDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Exit) {
+    val words = exitWords(dialog)
+    if (!dialogs.vault.isAvailable) {
+        return MessageDialog(dialogs, ActionbarIconPack.LockOpen, Res.string.unlock_title, dialog.container, stringResource(Res.string.unlock_unavailable))
+    }
+    val scope = rememberCoroutineScope()
+    val values = remember { mutableStateListOf("") }
+    var isChecking by remember { mutableStateOf(false) }
+    // A wait still running from an earlier dialog, the unlock's or this one's, shows from the start
+    var retryAt by remember { mutableStateOf(dialogs.vault.waitsUntil(dialog.container.uuid)) }
+    var isWrong by remember { mutableStateOf(false) }
+    var blocking by remember { mutableStateOf<StringResource?>(null) }
+    val seconds = secondsUntil(dialogs, retryAt)
+    blocking?.let { return MessageDialog(dialogs, ActionbarIconPack.LockOpen, Res.string.unlock_title, dialog.container, stringResource(it, dialog.container.name)) }
+
+    fun canConfirm() = !isChecking && values[0].isNotEmpty() && secondsLeft(dialogs, retryAt) == 0
+    fun confirm() {
+        if (!canConfirm()) return
+        isChecking = true
+        scope.launch {
+            val exit = try {
+                dialogs.withPasswords(values) { dialogs.vault.passToLeave(dialog.container.id, it[0]) }
+            } finally {
+                isChecking = false
+            }
+            val pass = exit.pass
+            when (val answer = exit.answer) {
+                VaultAnswer.Done -> if (pass != null) dialogs.leaveWith(dialog, dialog.then, pass) else dialogs.finish(dialog, null)
+                is VaultAnswer.Wrong -> { isWrong = true; retryAt = answer.retryAtMillis; values.empty() }
+                is VaultAnswer.Waiting -> { isWrong = true; retryAt = answer.retryAtMillis }
+                VaultAnswer.NotThere -> dialogs.finish(dialog, null)
+                else -> blocking = dialogs.messageOf(answer)
+            }
+        }
+    }
+    NoteeDialogBox(
+        topCenterImageVector = ActionbarIconPack.LockOpen,
+        dialogTitleResourceId = Res.string.dialog_box_text_as_it_is,
+        dialogTitleArgument = words.title,
+        dialogTextResourceId = words.text?.let { Res.string.dialog_box_text_as_it_is },
+        dialogTextArgument = words.text,
+        dismissTextResourceId = Res.string.dialog_box_dismiss_button,
+        onDismissRequest = dialogs::dismiss,
+        confirmTextResourceId = words.button,
+        confirmText = if (isChecking) stringResource(Res.string.unlock_checking) else null,
+        onConfirmation = ::confirm,
+        isConfirmEnabled = canConfirm() || isChecking,
+        additionalButtonTextResourceId = null,
+        onAdditionalButtonClicked = {},
+        additionalContent = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PasswordFields(listOf(Res.string.exit_password), values, onChange = { if (seconds == 0) isWrong = false }, onDone = ::confirm, labelArgument = dialog.container.name)
+                ErrorLine(waitText(isWrong, seconds), room = listOf(wrongPasswordRoom()))
+                words.note?.let { NoteLine(it) }
+                SideLink(Res.string.unlock_use_recovery) { dialogs.useRecoveryKey(dialog.container, toChange = false, atTheExit = dialog.then) }
+            }
+        },
+    )
+}
+
 // ---- LA CLÉ DE SECOURS ----
 
 // The key typed in groups of five, in capitals, the dashes put in as it is typed; then a new
@@ -669,11 +804,16 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
             if (!canConfirm()) return
             isWorking = true
             scope.launch {
+                var pass: com.melanoxy.noteelus.data.vault.ExitPass? = null
                 val answer = try {
                     dialogs.withPasswords(values) { passwords ->
                         dialogs.inTheAppsScope {
-                            if (dialog.toChange) dialogs.vault.changePasswordWithRecoveryKey(dialog.container.id, key, passwords[0])
-                            else dialogs.vault.unlockWithRecoveryKey(dialog.container.id, key, passwords[0])
+                            when {
+                                dialog.toChange -> dialogs.vault.changePasswordWithRecoveryKey(dialog.container.id, key, passwords[0])
+                                // From the exit's question: the pass, as the password would give it
+                                dialog.atTheExit != null -> dialogs.vault.passWithRecoveryKey(dialog.container.id, key, passwords[0]).also { pass = it.pass }.answer
+                                else -> dialogs.vault.unlockWithRecoveryKey(dialog.container.id, key, passwords[0])
+                            }
                         }
                     }
                 } finally {
@@ -684,7 +824,13 @@ private fun RecoveryDialog(dialogs: ContainerDialogs, dialog: ContainerDialog.Re
                     VaultAnswer.Done -> {
                         key.wipe()
                         readKey = null
-                        if (dialog.toChange) dialogs.passwordChanged(dialog) else dialogs.finish(dialog, dialog.then)
+                        val atTheExit = dialog.atTheExit
+                        val given = pass
+                        when {
+                            dialog.toChange -> dialogs.passwordChanged(dialog)
+                            atTheExit != null && given != null -> dialogs.leaveWith(dialog, atTheExit, given)
+                            else -> dialogs.finish(dialog, dialog.then)
+                        }
                     }
                     is VaultAnswer.Wrong, is VaultAnswer.Waiting -> {
                         // Back to the key, with what to say: two whole groups swapped pass every check

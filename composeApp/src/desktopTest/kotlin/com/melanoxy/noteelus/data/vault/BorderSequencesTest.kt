@@ -140,14 +140,14 @@ class BorderSequencesTest {
                     val source = checkNotNull(app.repository.getNoteById(note.id).first())
                     if (killFrom != null && step >= killFrom && isCut && sourceContainer != targetContainer && (sourceContainer in encrypted || targetContainer in encrypted)) {
                         log += "$step move note ${note.id} to $place, killed"
-                        if (killedDuring { app.repository.pasteNote(note.id, place, true, "(copie)") }) {
+                        if (killedDuring { app.repository.pasteNote(note.id, place, true, "(copie)", exits = app.vault.passesOut()) }) {
                             isKilled = true
                             return@repeat
                         }
                         crossings++
                         return@repeat
                     }
-                    val outcome = app.repository.pasteNote(note.id, place, isCut, "(copie)")
+                    val outcome = app.repository.pasteNote(note.id, place, isCut, "(copie)", exits = app.vault.passesOut())
                     log += "$step ${if (isCut) "move" else "copy"} note ${note.id} to $place: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
                     if (outcome == PasteOutcome.Pasted && sourceContainer != targetContainer && (sourceContainer in encrypted || targetContainer in encrypted)) crossings++
@@ -164,7 +164,7 @@ class BorderSequencesTest {
                     open(to)
                     val before = app.database.sealedDao().let { dao -> containers.flatMap { dao.notesOfContainer(it) } }.map { it.uuid }.toSet()
                     val sources = app.database.explorerOrderDao().notesOf(folderId).map { checkNotNull(app.repository.getNoteById(it.id).first()) }
-                    val outcome = app.repository.pasteFolder(folderId, isCut, "(copie)", containerId = to)
+                    val outcome = app.repository.pasteFolder(folderId, isCut, "(copie)", containerId = to, exits = app.vault.passesOut())
                     log += "$step ${if (isCut) "move" else "copy"} folder $folderId from $from to $to: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
                     if (outcome == PasteOutcome.Pasted && from != to && (from in encrypted || to in encrypted)) crossings++
@@ -199,14 +199,14 @@ class BorderSequencesTest {
                     )
                     if (killFrom != null && step >= killFrom && sides.any { it != target && (it in encrypted || target in encrypted) }) {
                         log += "$step move ${rows.map { it.id }} to $target, killed"
-                        if (killedDuring { app.repository.pasteAcross(paste, "(copie)") }) {
+                        if (killedDuring { app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut()) }) {
                             isKilled = true
                             return@repeat
                         }
                         crossings++
                         return@repeat
                     }
-                    val outcome = app.repository.pasteAcross(paste, "(copie)")
+                    val outcome = app.repository.pasteAcross(paste, "(copie)", exits = app.vault.passesOut())
                     log += "$step move ${rows.map { it.id }} to $target: $outcome"
                     assertTrue(outcome == PasteOutcome.Pasted || outcome == PasteOutcome.AlreadyThere, "seed $seed: ${log.last()}")
                     if (outcome == PasteOutcome.Pasted && sides.any { it != target && (it in encrypted || target in encrypted) }) crossings++

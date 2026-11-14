@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.data.vault.passesOut
 import com.melanoxy.noteelus.data.local.domain.model.NotePlace
 import com.melanoxy.noteelus.data.local.domain.model.PasteOutcome
 import kotlinx.coroutines.runBlocking
@@ -62,8 +63,8 @@ class BorderCrossingCutTest {
     }
 
     private suspend fun World.move(folder: Boolean, to: Long) {
-        val outcome = if (folder) a.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = to)
-            else a.repository.pasteNote(noteIds.single(), NotePlace.Container(to), isCut = true, copySuffix = "(copie)")
+        val outcome = if (folder) a.repository.pasteFolder(folderId, isCut = true, copySuffix = "(copie)", containerId = to, exits = a.vaultHere().passesOut(CONTAINER_PASSWORD))
+            else a.repository.pasteNote(noteIds.single(), NotePlace.Container(to), isCut = true, copySuffix = "(copie)", exits = a.vaultHere().passesOut(CONTAINER_PASSWORD))
         assertEquals(PasteOutcome.Pasted, outcome)
     }
 

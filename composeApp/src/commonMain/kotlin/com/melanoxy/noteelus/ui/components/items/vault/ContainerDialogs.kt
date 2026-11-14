@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.data.services.NoteeManager
 import com.melanoxy.noteelus.data.services.localOffsetAt
 import com.melanoxy.noteelus.data.vault.ContainerVault
 import com.melanoxy.noteelus.data.vault.Encryption
+import com.melanoxy.noteelus.data.vault.ExitPass
 import com.melanoxy.noteelus.data.vault.Preparation
 import com.melanoxy.noteelus.data.vault.PreparedEncryption
 import com.melanoxy.noteelus.data.vault.SystemClipboard
@@ -65,12 +66,29 @@ sealed interface ContainerDialog {
         override val container: ContainerEntity,
         val toChange: Boolean = false,
         val then: (suspend () -> Unit)? = null,
+        // From the exit's question: the pass, once the key opened and the new password is set
+        val atTheExit: (suspend (ExitPass) -> Unit)? = null,
     ) : ContainerDialog
+
+    // « Sortir de « Coffre » ? » with the password of the container left, open or not (the owner's
+    // decision of 14 November, data/vault/ExitPass.kt). then: what asked for it, with the pass, once
+    // the password opened the container's key file. Annuler: nothing moves
+    data class Exit(override val container: ContainerEntity, val question: ExitQuestion, val then: suspend (ExitPass) -> Unit) : ContainerDialog
 
     data class ChangePassword(override val container: ContainerEntity) : ContainerDialog
 
     // « Retirer le chiffrement de « Coffre » ? », then its progress while isRemoving
     data class RemoveEncryption(override val container: ContainerEntity, val isRemoving: Boolean = false) : ContainerDialog
+}
+
+// What the exit's question says
+sealed interface ExitQuestion {
+    // By hand: moved (isCut) or copied, to a plain place (into null) or into another encrypted
+    // container. notes: those that leave this container, outOf: those the action carries in all
+    data class ByHand(val isCut: Boolean, val notes: Int, val outOf: Int, val into: ContainerEntity?) : ExitQuestion
+
+    // Taken out on another device, followed here too once the password is typed here
+    data class Elsewhere(val notes: Int) : ExitQuestion
 }
 
 sealed interface EncryptStep {
@@ -143,8 +161,18 @@ class ContainerDialogs(
 
     fun removeEncryption(container: ContainerEntity) = show(ContainerDialog.RemoveEncryption(container))
 
-    fun useRecoveryKey(container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null) =
-        show(ContainerDialog.Recovery(container, toChange, then))
+    fun useRecoveryKey(container: ContainerEntity, toChange: Boolean, then: (suspend () -> Unit)? = null, atTheExit: (suspend (ExitPass) -> Unit)? = null) =
+        show(ContainerDialog.Recovery(container, toChange, then, atTheExit))
+
+    // The exit's question: asked whether the container is open or not, as the owner decided
+    fun askToLeave(container: ContainerEntity, question: ExitQuestion, then: suspend (ExitPass) -> Unit) =
+        show(ContainerDialog.Exit(container, question, then))
+
+    // The exit's question answered: closed, and what asked for it goes on with the pass
+    fun leaveWith(dialog: ContainerDialog, then: suspend (ExitPass) -> Unit, pass: ExitPass) {
+        dialogFlow.update { shown -> if (shown == dialog) null else shown }
+        scope.launch { then(pass) }
+    }
 
     // Before step 1: refused at once on a system without the cipher, with a Drive conflict of it, or
     // when Drive is signed in and a sync does not succeed (§5: Drive must hold nothing newer in clear)

@@ -634,6 +634,53 @@ class ContainerVault(
         changeAnswerOf(container, change, open = false)
     }
 
+    // ---- THE PASSWORD AT THE EXIT (the owner's decision of 14 November, ExitPass.kt) ----
+
+    // The passes given and not spent yet, by identity, inside the mutex
+    private val passes = mutableSetOf<ExitPass>()
+
+    // « Sortir de « Coffre » ? » answered: the password must open the key file (this device's, or the
+    // one Drive brought, as the unlock tries them), with the unlock's own count of wrong tries and its
+    // wait, so that nothing can be tried faster here. A container locked meanwhile opens with it. The
+    // key it opened is wiped: the pass is the proof, never a key
+    suspend fun passToLeave(containerId: Long, password: CharArray): ExitAnswer {
+        var unlocked: ContainerEntity? = null
+        var pass: ExitPass? = null
+        val answer = turns.withLock {
+            val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
+            val container = dao.container(containerId)?.takeIf { it.isEncrypted } ?: return@withLock VaultAnswer.NotThere
+            waiting(container.uuid)?.let { return@withLock it }
+            val (keyFile, opening) = withContext(Dispatchers.Default) {
+                firstThatOpens(container.uuid) { cipher.openKeyFile(it, container.uuid, password) }
+            } ?: return@withLock VaultAnswer.KeyFileDamaged
+            answerOf(container.uuid, opening) { key ->
+                adoptIfDrives(container.uuid, keyFile)
+                if (isOpen(container.uuid)) key.wipe() else {
+                    opened(container, key)
+                    unlocked = container
+                }
+                pass = mutex.withLock { ExitPass(container.uuid, now()).also { passes += it } }
+            }
+        }
+        unlocked?.let { afterUnlock(it) }
+        return ExitAnswer(answer, pass)
+    }
+
+    // « Utiliser la clé de secours » at the exit, as at the unlock: the key, then a new password that
+    // replaces the old one (the owner leaves with a password he knows); then the pass
+    suspend fun passWithRecoveryKey(containerId: Long, recoveryKey: RecoveryKey, newPassword: CharArray): ExitAnswer {
+        val answer = unlockWithRecoveryKey(containerId, recoveryKey, newPassword)
+        val uuid = dao.container(containerId)?.uuid
+        val pass = if (answer == VaultAnswer.Done && uuid != null) mutex.withLock { ExitPass(uuid, now()).also { passes += it } } else null
+        return ExitAnswer(answer, pass)
+    }
+
+    // What spends them, the border or Drive's pass: every pass given is spent, needed or not. The
+    // containers they were given for, those still good
+    internal suspend fun spend(given: Collection<ExitPass>): Set<String> = mutex.withLock {
+        given.filter { passes.remove(it) && now() - it.issuedAtMillis in 0..EXIT_PASS_MILLIS }.map { it.containerUuid }.toSet()
+    }
+
     // The key files to try, the newer first: this device's, and the one Drive brought that has not
     // opened here yet (the password changed on another device). Their dates are claims, checked by
     // nothing before a password opens one: good for the order, never for throwing one away (the
@@ -853,6 +900,8 @@ class ContainerVault(
                 keys.remove(uuid)?.wipe()
                 closing -= uuid
                 heads.keys.removeAll { it.startsWith("$uuid/") }
+                // A password typed at its exit goes with the lock
+                passes.removeAll { it.containerUuid == uuid }
             }
             stateFlow.update { it.copy(open = it.open - uuid, filesLeft = it.filesLeft - uuid, filesPaused = it.filesPaused - uuid) }
         }

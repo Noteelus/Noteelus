@@ -178,7 +178,7 @@ class NoteFilesPropertyTest {
                     val to = sides.filter { it != from }.random(random)
                     open(from)
                     open(to)
-                    val outcome = app.repository.pasteNote(note.id, NotePlace.Container(to.containerId), true, "(copie)")
+                    val outcome = app.repository.pasteNote(note.id, NotePlace.Container(to.containerId), true, "(copie)", exits = app.vault.passesOut())
                     sealed.forEach { if (app.vault.isOpen(checkNotNull(it.uuid))) app.vault.filesDone(it.uuid) }
                     log += "$step note ${note.id} moved from ${from.containerId} to ${to.containerId}: $outcome"
                     assertEquals(PasteOutcome.Pasted, outcome, "seed $seed: ${log.last()}")
