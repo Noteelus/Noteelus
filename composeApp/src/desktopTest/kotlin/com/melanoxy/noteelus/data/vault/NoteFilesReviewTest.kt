@@ -127,14 +127,17 @@ class NoteFilesReviewTest {
         assertEquals(setOf(x), aNewRun().cleanUpAtLaunch())
     }
 
-    // The text the editor holds and has not saved yet names its files as a saved one does
+    // The text the editor holds names its files as a saved one does, a draft's too (it has no row
+    // yet). The clean-up runs in the session's order, which saves the open note or the draft first:
+    // the editor's text is then counted twice, as a note and as itself
     @Test
-    fun theOpenNotesUnsavedTextKeepsItsFile() = runBlocking {
+    fun theTextOfADraftKeepsItsFile() = runBlocking {
         val plain = app.container("Travail")
-        val note = app.note(NotePlace.Container(plain), "Note", "rien")
+        app.note(NotePlace.Container(plain), "Note", "rien")
         val x = file()
-        app.session.openNote(note)
-        app.session.edit(app.session.editorStateFlow.value.bufferId) { it.copy(text = "rien\n![collé]($x)") }
+        val draft = app.session.editorStateFlow.value
+        assertEquals(null, draft.noteId)
+        app.session.edit(draft.bufferId) { it.copy(text = "![collé]($x)") }
 
         assertEquals(emptySet(), aNewRun().cleanUpAtLaunch())
         assertEquals(setOf(x), plainFiles())

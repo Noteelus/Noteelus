@@ -125,7 +125,9 @@ internal class DriveAttachments(
             // unlock does it). One a note names again comes down as any file there and not here
             val gone = files.goneUuidsOf(row.uuid)
             var notToTake = gone
-            if (gone.isNotEmpty()) {
+            // The container's texts are read again only when one is still to tell Drive, or is on
+            // Drive again: one told and gone from Drive costs nothing at each pass
+            if (gone.any { it in there.keys } || files.goneNotToldOf(row.uuid).isNotEmpty()) {
                 val named = vault?.fileUuidsNamedNowIn(row.uuid)
                 if (named != null) {
                     files.forgetGone(row.uuid, gone intersect (named + here))
