@@ -135,6 +135,32 @@ class PixelPassDialogsTest {
         }
     }
 
+    // The same on the emulator of a small phone, 360 by 640 dp, whose keyboard leaves 288 dp: too little
+    // for the buttons with the fields, so all of the dialog scrolls; the buttons are under them
+    @Test
+    fun theEncryptDialogOfASmallPhoneShowsItsTwoFieldsAndItsRuleAboveTheKeyboard() = runBlocking<Unit> {
+        val container = plain("Test Pixel")
+        val small = PhoneWithKeyboard(statusBarHeight = 24, keyboardHeight = 328)
+        TestScene(360, 640) {
+            CompositionLocalProvider(LocalAppConfiguration provides AppConfiguration(360.dp, 640.dp)) {
+                NoteeTheme(themeMode = ThemeMode.Light, darkBackground = DarkBackground.Graphite) {
+                    Box(Modifier.fillMaxSize().background(Notee.colors.windowBg).then(small)) { ContainerDialogHost(dialogs, null) }
+                }
+            }
+        }.use { screen ->
+            dialogs.encrypt(container)
+            app.waitUntil("step 1", WAIT) { screen.textFields.size == 2 }
+            settle(screen)
+            val fields = screen.allBoundsOf(isEditable())
+            assertEquals(2, fields.size)
+            fields.forEachIndexed { index, bounds -> assertTrue(bounds.height >= 55f, "field ${index + 1} is cut ($bounds)") }
+            val rule = startsWith("8 caractères au moins")
+            val shown = screen.boundsOf(rule)
+            assertNotNull(shown, "the rule line is not on the screen")
+            assertEquals(screen.fullBoundsOf(rule), shown, "the rule line is cut")
+        }
+    }
+
     private fun assertTheFieldsAndTheRuleAreShown(screen: TestScene, when_: String) {
         val fields = screen.allBoundsOf(isEditable())
         assertEquals(2, fields.size, "the two fields, $when_")

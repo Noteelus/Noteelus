@@ -125,14 +125,14 @@ fun NoteeDialogBox(
     // comes before the words above it: with too little room the dialog opens scrolled to it, and
     // again once the room changes, as when the keyboard comes up. The fields and the line under
     // them are in sight whole, the icon and the text above are what scrolls away. Once the room has
-    // stopped moving, and only while nothing was scrolled by hand, so that what the person
-    // scrolled to is left where it is
+    // stopped moving, and not before: what the person scrolls to afterwards is left where it is, as
+    // the room does not change then
     val contentInSight = remember { BringIntoViewRequester() }
     val contentScroll = rememberScrollState()
     val dialogScroll = rememberScrollState()
     if (additionalContent != null) LaunchedEffect(maxHeight) {
         delay(ROOM_SETTLES_MILLIS)
-        if (contentScroll.value == 0 && dialogScroll.value == 0) contentInSight.bringIntoView()
+        contentInSight.bringIntoView()
     }
 
     // Only a dialog that takes files has anything to show of them: the others are as they were
