@@ -261,6 +261,39 @@ class FilesGalleryTest {
         assertEquals(1, (app.noteFiles.gallery.filesFor(null, null, "") ?: error("plain")).files.size)
     }
 
+    // A sealed file chosen for another note of its container: its line, no second sealed file, and
+    // nothing of it in clear anywhere (the vault tests' markers: the data folder, open/ included,
+    // the plain files, the database's rows)
+    @Test
+    fun choosingASealedFileWritesItsLineWithNoCopyAndNothingInClear() = runBlocking {
+        val vault = checkNotNull(app.vault)
+        val coffre = app.noteRepository.createContainer("Coffre")
+        vault.encrypt(coffre, "pain-et-lait".toCharArray())
+        val uuid = checkNotNull(app.database.sealedDao().container(coffre)).uuid
+        val marker = "contenu-scelle-marqueur-91c4e7d2a8"
+        val secret = stored("secret.png", marker, NotePlace.Container(coffre))
+        app.noteRepository.createNote(NotePlace.Container(coffre), "Codes", "![marqueur-coffre]($secret)", Uuid.random().toString())
+        val vide = app.noteRepository.createNote(NotePlace.Container(coffre), "Vide", "Texte", Uuid.random().toString())
+        scene().use { screen ->
+            app.noteRepository.noteEditorSession.openNote(vide)
+            app.waitForEditorText("Texte")
+            screen.openTheGallery()
+            app.waitUntil("its file is listed") { screen.tiles().size == 1 }
+            val sealed = vault.sealedFilesHere(uuid).keys
+            screen.clickTile("image.png")
+            screen.clickConfirm()
+            app.waitForEditorText("![marqueur-coffre]($secret)\nTexte")
+            assertEquals(sealed, vault.sealedFilesHere(uuid).keys, "no second sealed file")
+            app.noteRepository.noteEditorSession.flush()
+        }
+        val dataFolder = checkNotNull(vault.sealedFiles).sealedFolder(uuid).parent!!.parent!!.toFile()
+        val needle = marker.encodeToByteArray()
+        val inClear = dataFolder.walkTopDown().filter { it.isFile && com.melanoxy.noteelus.data.vault.indexOf(it.readBytes(), needle) >= 0 }.toList()
+        assertEquals(emptyList(), inClear, "the file's bytes in clear on the disk")
+        assertTrue(app.fileStorageManager.files.values.none { com.melanoxy.noteelus.data.vault.indexOf(it, needle) >= 0 }, "never a plain file")
+        assertEquals(emptyList(), com.melanoxy.noteelus.data.vault.rowsBreakingTheRuleIn(app.database), "the note sealed, no row in clear")
+    }
+
     // The container's lock, the gallery open: it closes, and nothing it showed stays composed
     @Test
     fun theContainersLockClosesItsGalleryAndLeavesNothingComposed() = runBlocking {

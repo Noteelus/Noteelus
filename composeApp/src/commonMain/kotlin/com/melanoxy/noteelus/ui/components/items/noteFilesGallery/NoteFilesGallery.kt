@@ -483,7 +483,8 @@ private fun GalleryHeader(state: NoteFilesGalleryState, onBack: () -> Unit, show
                         is GallerySide.Sealed -> stringResource(Res.string.gallery_subtitle_sealed, side.container.name)
                         is GallerySide.Plain -> pluralStringResource(Res.plurals.gallery_subtitle, side.files.size, side.files.size)
                     },
-                    maxLines = 1,
+                    // The border's sentence whole, on two lines at a phone's width
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = quiet(13.sp),
                 )
@@ -853,7 +854,9 @@ private fun PictureThumbnail(file: GalleryFile, showsBadges: Boolean) {
 
 @Composable
 private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, showsBadges: Boolean) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(VIDEO_BACKDROP)) {
+    // A video with no poster (a sealed one, or one the device cannot read) keeps a dark slate
+    // that stands out of the dark theme's card too
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (Notee.colors.isDark) VIDEO_BACKDROP_ON_DARK else VIDEO_BACKDROP)) {
         val widthPx = constraints.maxWidth
         var poster by remember(file.path) { mutableStateOf<VideoPoster?>(null) }
         if (!file.isSealed) LaunchedEffect(file.path) { poster = state.posterOf(file, widthPx) }
@@ -872,6 +875,7 @@ private fun VideoThumbnail(file: GalleryFile, state: NoteFilesGalleryState, show
 }
 
 private val VIDEO_BACKDROP = Color(0xFF26282D)
+private val VIDEO_BACKDROP_ON_DARK = Color(0xFF40444D)
 
 // A sound or another file: its icon, its kind and its size (in the mosaic, its name above them).
 // A sound in a wash of the accent
