@@ -298,10 +298,15 @@ class ZipReaderTest {
         val zip = rawZip(listOf(stored("a.md", "un".encodeToByteArray())))
         // Bytes before the zip, as a self-extracting one has: the JDK reads it from the end record's place
         assertFailsWith<ZipProblem> { ZipArchive.of(ByteArray(10) + zip) }
+        // Bytes between the directory and the end record, every offset still true: the JDK then reads
+        // the directory 7 bytes further on, so this reader must not read it where it says either
+        val end = zip.size - 22
+        val gap = zip.copyOfRange(0, end) + ByteArray(7) + zip.copyOfRange(end, zip.size)
+        assertFailsWith<ZipProblem> { ZipArchive.of(gap) }
         // One entry said where the directory holds a second line
         val two = rawZip(listOf(stored("a.md", "un".encodeToByteArray()), stored("b.md", "deux".encodeToByteArray())))
-        val end = two.size - 22
-        two[end + 8] = 1; two[end + 10] = 1
+        val twoEnd = two.size - 22
+        two[twoEnd + 8] = 1; two[twoEnd + 10] = 1
         assertFailsWith<ZipProblem> { ZipArchive.of(two) }
     }
 
