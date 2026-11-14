@@ -317,6 +317,8 @@ fun CompositionScreen(
             LocalPaneGraphPanels provides graphPanels,
             LocalPaneFieldDialogs provides fieldDialogs,
             LocalNoteeLargeViewer provides largeViewer,
+            // What the pictures' controls read, in a note that can change as in one that cannot
+            LocalPaneIsTouch provides isTouch,
         ) {
 
             // The menu of the gaps, at the list's top left, which its point of no size leaves where it is.

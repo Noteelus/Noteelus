@@ -35,6 +35,7 @@ import com.melanoxy.noteelus.data.lock.PasswordCheck
 import org.koin.core.context.loadKoinModules
 import org.koin.dsl.module
 import noteelus.composeapp.generated.resources.Res
+import noteelus.composeapp.generated.resources.composition_audio_pause
 import noteelus.composeapp.generated.resources.composition_audio_play
 import noteelus.composeapp.generated.resources.composition_frame_tile
 import noteelus.composeapp.generated.resources.composition_large_close
@@ -42,7 +43,12 @@ import noteelus.composeapp.generated.resources.composition_large_next
 import noteelus.composeapp.generated.resources.composition_large_previous
 import noteelus.composeapp.generated.resources.composition_large_view
 import noteelus.composeapp.generated.resources.composition_menu_rotate
+import noteelus.composeapp.generated.resources.composition_picture_large
+import noteelus.composeapp.generated.resources.composition_picture_medium
+import noteelus.composeapp.generated.resources.composition_picture_open_large
 import noteelus.composeapp.generated.resources.composition_picture_options
+import noteelus.composeapp.generated.resources.composition_picture_resize
+import noteelus.composeapp.generated.resources.composition_picture_small
 import noteelus.composeapp.generated.resources.composition_picture_ratio_mosaic
 import noteelus.composeapp.generated.resources.composition_picture_ratio_original
 import androidx.compose.ui.geometry.Rect
@@ -65,7 +71,8 @@ import kotlin.uuid.Uuid
 // The large view of the pane's pictures, gifs and videos (docs/design/pictures-large.md): a click
 // opens it, a double click on a mosaic's tile frames it and never opens it, Esc, Back, a click beside
 // and the close button close it, ← and → go through the note's in its order, and it closes at the
-// lock of a container. The note's text is never touched. Real pictures decoded by Coil, the whole pane
+// lock of a container. On a finger's pane a tap shows the controls and opens nothing, and the
+// « Agrandir » button among them opens it. The note's text is never touched. Real pictures decoded by Coil, the whole pane
 class PictureLargeViewTest {
 
     private val app = EditorTestApp(withVault = true)
@@ -352,17 +359,71 @@ class PictureLargeViewTest {
 
     // ---- A FINGER ----
 
+    // The finger's tap at the middle of the bounds
+    private fun TestScene.tapOn(bounds: Rect) = touch(listOf(bounds.center, bounds.center))
+
+    // The finger's tap on the picture drawn in that colour (q.png is red, r.png blue), where it is now
+    private fun TestScene.tapOnThe(colour: Int) {
+        val box = assertNotNull(boxOf(colour), "no picture of that colour")
+        touch(listOf(box.center, box.center))
+    }
+
+    private suspend fun TestScene.waitShown(what: String, vararg values: String) {
+        try {
+            app.waitUntil("$what shows") { clockMillis += 100; renderFrame(); values.all { boundsOf(described(it)) != null } }
+        } catch (e: AssertionError) {
+            throw AssertionError("$what: missing ${values.filter { boundsOf(described(it)) == null }}", e)
+        }
+    }
+
+    // The tap of a finger on a picture selects its block and shows its controls, the « Agrandir » button
+    // among them, and opens nothing; the button opens the large view, a swipe goes to the next, Back closes
+    // it and the controls are there as they were left
     @Test
-    fun onAPhoneATapOpensItASwipeGoesToTheNextAndBackCloses() = runBlocking {
+    fun onAPhoneATapShowsTheControlsAndOpensNothingTheButtonOpensItASwipeGoesToTheNextAndBackCloses() = runBlocking {
+        val note = "![un](q.png)\n\n![deux](r.png)"
         val screen = scene(width = 400, isTouch = true)
-        openNote("![un](q.png)\n\n![deux](r.png)")
-        screen.touch(listOf(Offset(150f, 80f), Offset(150f, 80f)))
-        screen.waitLarge("a tap opens it")
+        openNote(note)
+        screen.tapOnThe(RED)
+        screen.waitShown("the controls", OPTIONS, OPEN)
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a tap never opens the large view")
+        // A target of 44, as the « ··· »'s
+        val button = assertNotNull(screen.boundsOf(described(OPEN)))
+        assertEquals(44f, button.width, 1f)
+        // On the top row, left of the « ··· » and in the same band
+        val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
+        assertTrue(button.right <= options.left + 1f && abs(button.center.y - options.center.y) < 2f, "the button $button is left of the « ··· » $options")
+        screen.tapOn(button)
+        screen.waitLarge("the button opens it")
         assertNotNull(screen.boundsOf(text("1 / 2")))
         screen.touch(listOf(Offset(330f, 300f), Offset(60f, 300f)), steps = 12)
         app.waitUntil("a swipe to the left shows the next") { screen.renderFrame(); screen.boundsOf(text("2 / 2")) != null }
         screen.back()
         screen.waitClosed()
+        assertNotNull(screen.boundsOf(described(OPTIONS)), "Back leaves the block selected, its controls there")
+        assertEquals(note, noteText)
+    }
+
+    // On a tile of a mosaic the button is the tile's own
+    @Test
+    fun onAPhoneTheButtonOfATileOpensThatTile() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![un](q.png) ![deux](r.png)")
+        screen.tapOnThe(RED)
+        screen.waitShown("the first tile's button", OPEN)
+        screen.pastTheDoubleClick()
+        val first = assertNotNull(screen.boundsOf(described(OPEN)))
+        assertEquals(1, screen.allBoundsOf(described(OPEN)).size, "one button, the pointed tile's")
+        screen.tapOnThe(BLUE)
+        screen.pastTheDoubleClick()
+        screen.waitShown("the second tile's button", OPEN)
+        val second = assertNotNull(screen.boundsOf(described(OPEN)))
+        assertTrue(second.left > first.right, "the second tile's button is at the second tile: $first, $second")
+        screen.tapOn(second)
+        screen.waitLarge()
+        assertNotNull(screen.boundsOf(text("2 / 2")), "the second picture opens")
+        Unit
     }
 
     @Test
@@ -380,6 +441,151 @@ class PictureLargeViewTest {
         app.waitUntil("a long press opens the picture's menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
         screen.pastTheDoubleClick()
         assertFalse(screen.isLarge(), "a long press never opens the large view")
+    }
+
+    // A mouse's pane: the click opens it, and the button is never there, hovered or not
+    @Test
+    fun aMouseNeverShowsTheOpenButton() = runBlocking {
+        val screen = scene()
+        openNote("![a](q.png)")
+        screen.hoverAt(onThePicture.x, onThePicture.y)
+        screen.waitShown("the « ··· »", OPTIONS)
+        repeat(5) { screen.clockMillis += 200; screen.renderFrame() }
+        assertNull(screen.boundsOf(described(OPEN)), "a click opens it: no button under a mouse")
+        screen.clickAt(onThePicture.x, onThePicture.y)
+        screen.waitLarge()
+    }
+
+    // A note that cannot change: no selection, no controls; a tap shows « Agrandir » for a moment, which opens
+    @Test
+    fun aReadOnlyNoteOnAPhoneShowsOnlyTheOpenButtonAfterATap() = runBlocking {
+        val note = "::notee{v=2}\n\n![a](q.png) ![b](r.png)"
+        val screen = scene(width = 400, isTouch = true)
+        openNote(note)
+        assertNull(screen.boundsOf(described(OPEN)), "nothing shows before a tap")
+        screen.tapOnThe(RED)
+        screen.waitShown("the button", OPEN)
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a tap opens nothing")
+        assertNull(screen.boundsOf(described(OPTIONS)), "a note that cannot change has no « ··· »")
+        assertNull(screen.boundsOf(text(SMALL)), "nor its pill")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(OPEN))))
+        screen.waitLarge("the button opens it")
+        screen.back()
+        screen.waitClosed()
+        // It goes by itself
+        app.waitUntil("the button goes after a moment") { screen.clockMillis += 500; screen.renderFrame(); screen.boundsOf(described(OPEN)) == null }
+        assertEquals(note, noteText)
+    }
+
+    // The pill and the grip go along the bottom row, « Agrandir » on the top row by the « ··· »: never under
+    // the pill, whatever the picture's width and side
+    @Test
+    fun onAPhoneThePillNeverCoversTheOpenButton() = runBlocking {
+        val cases = listOf("", "{w=80%}", "{w=75%}", "{w=66%}", "{w=50%}", "{w=33%}", "{w=66% align=right}", "{w=100% align=right}")
+        for (look in cases) {
+            val screen = scene(width = 400, isTouch = true)
+            openNote("![a](q.png)$look")
+            screen.tapOnThe(RED)
+            screen.waitShown("the controls $look", OPTIONS, OPEN, GRIP)
+            repeat(3) { screen.clockMillis += 500; screen.renderFrame() }
+            val button = assertNotNull(screen.boundsOf(described(OPEN)), "the button $look")
+            val grip = assertNotNull(screen.boundsOf(described(GRIP)), "the grip $look")
+            val words = listOf(SMALL, MEDIUM, LARGE_SIZE).map { assertNotNull(screen.boundsOf(text(it)), "the pill's $it $look") }
+            val pill = words.reduce { all, it -> Rect(minOf(all.left, it.left), minOf(all.top, it.top), maxOf(all.right, it.right), maxOf(all.bottom, it.bottom)) }
+            assertFalse(pill.overlaps(button), "the pill $pill covers the button $button, $look")
+            assertFalse(pill.overlaps(grip), "the pill $pill covers the grip $grip, $look")
+            assertFalse(button.overlaps(grip), "the button $button is over the grip $grip, $look")
+            screen.close()
+            scene = null
+        }
+    }
+
+    // The owner's phone, 14 November, two pictures in a row: the left one long pressed, Back, and the pill
+    // was drawn over the right picture. It is inside the tile of its grip, or outside the mosaic
+    @Test
+    fun onAPhoneThePillNeverCoversThePictureBesideTheOneItSizes() = runBlocking {
+        val green = 0x28AA3C
+        for ((note, colours) in listOf("![a](q.png) ![b](r.png)" to listOf(RED, BLUE), "![a](q.png) ![b](r.png) ![c](p.png)" to listOf(RED, BLUE, green))) {
+            val screen = scene(width = 411, isTouch = true)
+            openNote(note)
+            val tiles = colours.map { assertNotNull(screen.boxOf(it), "the tile of $it") }
+            val long = tiles.first().center
+            screen.touch(listOf(long, long), isLongPress = true)
+            app.waitUntil("a long press opens the picture's menu") { screen.renderFrame(); screen.boundsOf(text(ROTATE)) != null }
+            screen.back()
+            app.waitUntil("Back closes it and the pill shows") { screen.clockMillis += 100; screen.renderFrame(); screen.boundsOf(text(ROTATE)) == null && screen.boundsOf(text(SMALL)) != null }
+            repeat(3) { screen.clockMillis += 500; screen.renderFrame() }
+            val words = listOf(SMALL, MEDIUM, LARGE_SIZE).map { assertNotNull(screen.boundsOf(text(it)), "the pill's $it") }
+            val card = words.reduce { all, it -> Rect(minOf(all.left, it.left), minOf(all.top, it.top), maxOf(all.right, it.right), maxOf(all.bottom, it.bottom)) }
+            val pill = Rect(card.left - 8f, card.top - 8f, card.right + 8f, card.bottom + 8f)
+            val own = tiles.last()
+            for ((index, tile) in tiles.withIndex()) {
+                if (tile != own) assertFalse(pill.overlaps(tile), "the pill $pill covers the picture ${index + 1}, $tile, in $note")
+            }
+            assertTrue(!pill.overlaps(own) || (pill.left >= own.left && pill.right <= own.right), "the pill $pill is half over the grip's own picture $own, in $note")
+            screen.close()
+            scene = null
+        }
+    }
+
+    // A gif's own button keeps playing and pausing, and opens nothing; « Agrandir » sits apart from it
+    // and from the « ··· »
+    @Test
+    fun onAPhoneAGifKeepsItsButtonsAndTheOpenButtonSitsApart() = runBlocking {
+        val gif = File(folder, "anim.gif")
+        writeColourGif(gif)
+        app.fileStorageManager.files["${folder.path}/anim.gif"] = gif.readBytes()
+        val focused = object : WindowInfo {
+            override val isWindowFocused get() = true
+            override val containerSize get() = IntSize(400, 600)
+        }
+        val screen = TestScene(width = 400) {
+            CompositionLocalProvider(LocalUriHandler provides handler, LocalWindowInfo provides focused) {
+                NoteeTheme { CompositionScreen(compositionUiState = app.compositionViewModel.compositionUiState, isTouch = true) }
+            }
+        }.also { scene = it }
+        openNote("![g](anim.gif){w=66%}")
+        // A tap on the gif itself shows its controls: it neither pauses it (the button says « Pause »,
+        // so it plays still) nor opens it large
+        screen.touch(listOf(Offset(100f, 60f), Offset(100f, 60f)))
+        screen.waitShown("the controls", PAUSE, OPEN, OPTIONS)
+        assertNull(screen.boundsOf(described(PLAY)), "a tap on the gif paused it")
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a tap on the gif opened the large view")
+        val pause = assertNotNull(screen.boundsOf(described(PAUSE)))
+        val open = assertNotNull(screen.boundsOf(described(OPEN)))
+        val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
+        assertFalse(pause.overlaps(open) || open.overlaps(options) || pause.overlaps(options), "three buttons apart: $pause, $open, $options")
+        screen.tapOn(pause)
+        app.waitUntil("its button pauses it") { screen.clockMillis += 100; screen.renderFrame(); screen.boundsOf(described(PLAY)) != null }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "the gif's button opens nothing")
+        screen.tapOn(open)
+        screen.waitLarge()
+    }
+
+    // A video: a tap on its picture shows the controls, « Agrandir » among them; its round mark and its bar
+    // still play it in place; the button opens it large
+    @Test
+    fun onAPhoneAVideoKeepsItsMarkAndItsBarAndTheButtonOpensItLarge() = runBlocking {
+        val screen = scene(width = 400, isTouch = true)
+        openNote("![film](v.mp4)")
+        screen.touch(listOf(Offset(60f, 60f), Offset(60f, 60f)))
+        screen.waitShown("the controls", OPTIONS, OPEN)
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "a tap on the picture opens nothing")
+        // Its play mark, in the middle of its picture
+        val open = assertNotNull(screen.boundsOf(described(OPEN)))
+        val options = assertNotNull(screen.boundsOf(described(OPTIONS)))
+        val bar = screen.allBoundsOf(described(PLAY)).maxBy { it.top }
+        val mark = Offset((bar.left + options.right + 8f) / 2, (options.top - 8f + bar.top) / 2)
+        screen.touch(listOf(mark, mark))
+        app.waitUntil("the mark plays it in the pane") { app.videoPlayer.loaded.any { it.isPlaying } }
+        screen.pastTheDoubleClick()
+        assertFalse(screen.isLarge(), "the mark plays in place")
+        screen.tapOn(assertNotNull(screen.boundsOf(described(OPEN))))
+        screen.waitLarge("the button opens it large")
     }
 
     // ---- THE LOCK OF A CONTAINER ----
@@ -492,12 +698,20 @@ class PictureLargeViewTest {
         }
     }
 
+    private val RED = 0xC82828
+    private val BLUE = 0x2878C8
     private val LARGE = words(Res.string.composition_large_view)
     private val CLOSE = words(Res.string.composition_large_close)
     private val NEXT = words(Res.string.composition_large_next)
     private val PREVIOUS = words(Res.string.composition_large_previous)
     private val FRAMED = words(Res.string.composition_frame_tile)
     private val PLAY = words(Res.string.composition_audio_play)
+    private val PAUSE = words(Res.string.composition_audio_pause)
+    private val OPEN = words(Res.string.composition_picture_open_large)
+    private val GRIP = words(Res.string.composition_picture_resize)
+    private val SMALL = words(Res.string.composition_picture_small)
+    private val MEDIUM = words(Res.string.composition_picture_medium)
+    private val LARGE_SIZE = words(Res.string.composition_picture_large)
     private val ROTATE = words(Res.string.composition_menu_rotate)
     private val OPTIONS = words(Res.string.composition_picture_options)
     private val ORIGINAL = words(Res.string.composition_picture_ratio_original)

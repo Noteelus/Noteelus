@@ -11,14 +11,18 @@ private fun Rect.union(other: Rect) = Rect(minOf(left, other.left), minOf(top, o
 // pointer goes from the grip to the pill. In this order, the first that fits:
 //  1. inside the picture, on the grip's row, just inside of it (to its left, or its right for a grip
 //     at the bottom left), when the picture is large enough: the pill covers at most half its width
-//     (three quarters with a finger) and 40 % of its height;
+//     (three quarters with a finger) and 40 % of its height. With a finger the picture is the tile of
+//     the mosaic that holds the grip: the pill never covers a neighbouring tile, a tap meant for it
+//     would land on the pill;
 //  2. beside the picture, just past the grip's corner on the same row, when the pane has room there;
 //  3. under the picture (under a video's bar), its end under the grip's;
 //  4. above the picture, the same way;
 //  5. on the row over the grip, its end over the grip's, for a picture as tall as the window and
 //     narrower than the pill;
-//  6. else inside, kept in the window.
-// Never over another control of the pictures (a tile's « ··· », a gif's button, a video's mark), never
+//  6. else inside, kept in the window (5 and 6 are for a picture as tall as the window: they may
+//     cover a neighbouring tile there, since nothing else fits).
+// Never over another control of the pictures (a tile's « ··· », a gif's button, a finger's « Agrandir »,
+// a video's mark), never
 // past the pane's sides nor the window's top and bottom. All in the frame's pixels
 
 internal class NoteePillPlaceInput(
@@ -42,6 +46,10 @@ internal class NoteePillPlaceInput(
     // The most of the picture's width the pill may cover inside it: a smaller picture stays seen whole,
     // the pill past its corner. More with a finger, whose pane has no room beside a picture
     val maxShare: Float = 0.5f,
+    // The tile of the mosaic that holds the grip, which the pill stays inside of with `staysInItsTile`
+    // (a finger's pane); a picture alone is its own tile
+    val gripTile: Rect = picture,
+    val staysInItsTile: Boolean = false,
 )
 
 internal fun noteePillPlace(input: NoteePillPlaceInput): Offset = with(input) {
@@ -55,8 +63,9 @@ internal fun noteePillPlace(input: NoteePillPlaceInput): Offset = with(input) {
             avoid.none { it.overlaps(rect) } && !grip.overlaps(rect)
     }
     val inside = Offset(if (isGripLeft) grip.right + gap else grip.left - gap - width, rowTop)
-    val isLargeEnough = width <= picture.width * maxShare && height <= picture.height * MAX_HEIGHT_SHARE
-    val isInsideThePicture = isLargeEnough && inside.x >= picture.left + gap - 0.5f && inside.x + width <= picture.right - gap + 0.5f && rowTop >= picture.top + gap - 0.5f
+    val own = if (staysInItsTile) gripTile else picture
+    val isLargeEnough = width <= own.width * maxShare && height <= own.height * MAX_HEIGHT_SHARE
+    val isInsideThePicture = isLargeEnough && inside.x >= own.left + gap - 0.5f && inside.x + width <= own.right - gap + 0.5f && rowTop >= own.top + gap - 0.5f
     if (isInsideThePicture && fits(inside)) return inside
     // Out of the picture, clear of all it shows: on a tiny picture the grip and the controls stand past it
     val outer = avoid.fold(card.union(grip)) { all, rect -> all.union(rect) }
