@@ -110,7 +110,10 @@ class MergeDialogTest {
             screen.settle()
             assertEquals(ContainerDialog.Merge(container), dialogs.dialog.value)
             assertEquals(1, screen.textFields.size, "the merge was tried")
-            dialogs.close()
+            // Esc closes it, nothing tried (the review: the merge's keys as the exit's)
+            screen.pressKey(androidx.compose.ui.input.key.Key.Escape)
+            app.waitUntil("Esc closes it", WAIT) { dialogs.dialog.value == null }
+            assertEquals(null, vault.waitsUntil(container.uuid), "a password was tried")
             app.settle()
 
             vault.lock(container.id)

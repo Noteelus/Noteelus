@@ -246,14 +246,20 @@ class MergeEncryptionsTest {
     fun aPasswordChangedAfterADiskRefusalKeepsTheFilesAndTheNextSyncEndsTheMerge() = runBlocking<Unit> {
         encryptedTwice()
         val box = b.containerNamed("Coffre")
+        // Two files: the disk refuses once the first is in place, the second's copy is left staged
+        val noteOfB = b.noteIdOf(onlyOnB)
+        val second = checkNotNull(b.vaultHere().sealNewFile(noteOfB, "autre.m4a", sound.reversedArray()))
+        b.type(noteOfB, "écrite sur B $marker\n![son]($fileOfB)\n![autre]($second)\n")
         b.vaultHere().mergeStep = { at -> if (at == "in place") throw okio.IOException("le disque est plein") }
         assertEquals(MergeAnswer.Done, merge(null, passwordOfA))
         b.vaultHere().mergeStep = {}
+        assertEquals(1, b.sealedFiles!!.mergedFiles(box.uuid).size, "one copy left staged")
         assertEquals(VaultAnswer.Done, b.vaultHere().changePassword(box.id, passwordOfA.toCharArray(), "nouveau de B".toCharArray()))
         assertTrue(b.sealedFiles!!.mergeMarkOf(box.uuid) != b.database.sealedDao().key(box.uuid)?.keyFile, "the key file is another text now")
         b.syncedWithFiles()
         assertEquals(null, b.sealedFiles!!.mergeMarkOf(box.uuid), "the sync ended the merge")
         assertTrue(sound.contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, fileOfB))), "the file opens at once")
+        assertTrue(sound.reversedArray().contentEquals(b.vaultHere().openPicture(b.sealedFiles!!.shownPath(box.uuid, second))), "the second file opens at once")
         b.lock(box.id)
         b.vaultHere().cleanUpFiles()
         assertEquals(VaultAnswer.Done, b.vaultHere().unlock(box.id, "nouveau de B".toCharArray()))

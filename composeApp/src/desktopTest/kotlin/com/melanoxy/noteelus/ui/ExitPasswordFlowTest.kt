@@ -216,6 +216,18 @@ class ExitPasswordFlowTest {
         val to = NotePlace.Container(travail.id)
         assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(codes.id, to, isCut = true, copySuffix = "(copie)"))
         assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(codes.id, to, isCut = false, copySuffix = "(copie)"))
+        // A drop beside a row (a drag), a folder, an empty folder: the same check, no pass no move
+        // (the review: each was alive when the border skipped it for that kind of row)
+        val claireBeside = note(to, "À côté")
+        assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(codes.id, to, isCut = true, copySuffix = "(copie)", beside = com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour(claireBeside.id, isAfter = true)), "a drag")
+        val dossier = repository.createFolder(FolderEntity(name = "Dossier", containerId = coffre.id))
+        note(NotePlace.Folder(dossier), "Dedans")
+        val vide = repository.createFolder(FolderEntity(name = "Vide", containerId = coffre.id))
+        for (folder in listOf(dossier, vide)) for (isCut in listOf(true, false)) {
+            assertEquals(PasteOutcome.PasswordFirst, repository.pasteFolder(folder, isCut = isCut, copySuffix = "(copie)", containerId = travail.id), "a folder, cut $isCut")
+        }
+        assertEquals(PasteOutcome.PasswordFirst, repository.pasteFolder(dossier, isCut = true, copySuffix = "(copie)", containerId = travail.id, beside = com.melanoxy.noteelus.data.local.domain.model.ExplorerNeighbour(claireBeside.id, isAfter = false)), "a folder dragged")
+        assertNotNull(checkNotNull(app.database.sealedDao().note(codes.id)).sealedHead)
         val ofSecond = checkNotNull(vault.passToLeave(second.id, password.toCharArray()).pass)
         assertEquals(PasteOutcome.PasswordFirst, repository.pasteNote(codes.id, to, isCut = true, copySuffix = "(copie)", exits = listOf(ofSecond)), "another container's pass")
         val pass = checkNotNull(vault.passToLeave(coffre.id, password.toCharArray()).pass)
