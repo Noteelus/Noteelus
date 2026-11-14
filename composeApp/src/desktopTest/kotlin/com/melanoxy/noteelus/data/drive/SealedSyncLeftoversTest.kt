@@ -76,6 +76,20 @@ class SealedSyncLeftoversTest {
         b.synced()
         assertEquals(listOf(firstKey.id), drive.ofKind(DRIVE_KIND_CONTAINER_KEY).map { it.id })
         assertEquals(emptyList(), drive.holding(marker))
+        // Its files stay out of Drive too: one sealed on B since never goes into A's folder, and one
+        // of A's, sealed under A's key, never comes to B
+        val sound = ByteArray(20_000) { (it % 89).toByte() }
+        val onlyOnB = checkNotNull(b.vaultHere().sealNewFile(b.noteIdOf(uuid), "son.m4a", sound))
+        b.type(b.noteIdOf(uuid), "édité sur B $marker\n![son]($onlyOnB)\n")
+        val sealedOnA = checkNotNull(a.vaultHere().sealNewFile(a.noteIdOf(uuid), "autre.m4a", sound))
+        a.type(a.noteIdOf(uuid), "texte une $marker\n![autre]($sealedOnA)\n")
+        a.syncedWithFiles()
+        val sealedFilesOfA = drive.ofKind(DRIVE_KIND_SEALED_FILE).map { it.id }
+        assertEquals(1, sealedFilesOfA.size)
+        b.syncedWithFiles()
+        assertEquals(sealedFilesOfA, drive.ofKind(DRIVE_KIND_SEALED_FILE).map { it.id }, "the second device sent a sealed file into the first's folder")
+        assertFalse(sealedOnA.substringBefore('.') in checkNotNull(b.sealedFiles).sealedFileUuids(onB.uuid), "the second device took a file sealed under the first's key")
+        assertTrue(onlyOnB.substringBefore('.') in checkNotNull(b.sealedFiles).sealedFileUuids(onB.uuid))
         // A third device takes A's container, whole
         SyncDevice(drive).use { c ->
             c.synced()
