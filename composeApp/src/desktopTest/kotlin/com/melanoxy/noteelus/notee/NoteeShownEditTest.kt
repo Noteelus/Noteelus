@@ -78,7 +78,7 @@ class NoteeShownEditTest {
 
     @Test
     fun e8NothingIsTypedThatWouldReadAnotherName() {
-        assertNull(typeAtEnd("\$budget", "k"))
+        assertEquals("\${budget}k", typeAtEnd("\$budget", "k"))
         assertEquals("\$budget ", typeAtEnd("\$budget", " "))
         assertEquals("\$budget€", typeAtEnd("\$budget", "€"))
     }
@@ -109,7 +109,7 @@ class NoteeShownEditTest {
     @Test
     fun codeTakesNoEscapes() {
         assertEquals("`a*b`", typeAfter("`ab`", "a", "*"))
-        assertNull(typeAfter("`ab`", "a", "`"))
+        assertEquals("``a`b``", typeAfter("`ab`", "a", "`"))
         assertEquals("x ", delete("x `ab`", "ab"))
         assertEquals("`` a`b ``", typeAfter("`` ab ``", "a", "`"))
     }
@@ -148,8 +148,8 @@ class NoteeShownEditTest {
     fun theArrowIsAtomic() {
         assertEquals("a → b", shownOf("a -> b"))
         assertEquals("a  b", delete("a -> b", "→"))
-        // ->x is no arrow, and x has no punctuation to escape
-        assertNull(typeAfter("a -> b", "→", "x"))
+        // Writing the literal → keeps the arrow when x follows it
+        assertEquals("a →x b", typeAfter("a -> b", "→", "x"))
         assertEquals("a \\-\\>", typeAtEnd("a ", "->"))
         assertEquals("a ->", shownOf("a \\-\\>"))
     }
@@ -291,11 +291,11 @@ class NoteeShownEditTest {
     }
 
     @Test
-    fun aDeleteThatChangesWhatIsShownWritesNothing() {
-        // At the line start, -> is still an arrow, but without the space before it it is not
+    fun aDeleteBeforeAnArrowWritesNothingAndOneBeforeAStyleMovesItsMark() {
+        // At the line start, -> is still an arrow; without the space before it, -> is written as literal →
         assertEquals("-> b", delete("a -> b", "a "))
-        assertNull(change("a -> b", 1, 2, ""))
-        assertNull(change("a *b*", 1, 2, ""))
+        assertEquals("a→ b", change("a -> b", 1, 2, ""))
+        assertEquals("*ab*", change("a *b*", 1, 2, ""))
     }
 
     // ---- LINE BREAKS AND NO CHANGE ----

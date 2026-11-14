@@ -143,9 +143,23 @@ internal fun cellEditsOf(table: String, row: NoteeTableRow, column: Int, text: S
     return listOf(NoteeEdit(row.end, row.end, added))
 }
 
-// The cell's text replaced. A cell with settings keeps them, a space apart from its text
-private fun contentEditOf(table: String, cell: NoteeTableCell, text: String): NoteeEdit =
-    if (cell.settings != null) cellEdit(table, cell, text) else NoteeEdit(cell.start, cell.end, text)
+// The cell's text replaced. A cell with settings keeps them, a space apart from its text, and
+// a closing odd run of \ directly before | gets a space so it never escapes the cell's pipe
+private fun contentEditOf(table: String, cell: NoteeTableCell, text: String): NoteeEdit {
+    if (cell.settings != null) return cellEdit(table, cell, text)
+    val written = if (table.getOrNull(cell.end) == '|' && text.endsWithOddBackslashes()) "$text " else text
+    return NoteeEdit(cell.start, cell.end, written)
+}
+
+private fun String.endsWithOddBackslashes(): Boolean {
+    var count = 0
+    var index = length - 1
+    while (index >= 0 && this[index] == '\\') {
+        count++
+        index--
+    }
+    return count % 2 == 1
+}
 
 // Whether the table, written, still has its caption, its columns and its rows, every cell as it
 // was but this one, which holds text without the spaces around it
