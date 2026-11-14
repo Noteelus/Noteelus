@@ -576,7 +576,9 @@ private fun CompactField(
 
 @Composable
 private fun GalleryFilters(state: NoteFilesGalleryState, filters: List<Pair<GalleryFilter, Int>>, modifier: Modifier, showsCounts: Boolean = true) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // At a phone's width, without the counts and a little tighter, so that the five fit in 360 dp
+    val padding = if (showsCounts) 12.dp else 9.dp
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (showsCounts) 6.dp else 5.dp)) {
         filters.forEach { (filter, count) ->
             val isSelected = state.filter == filter
             val background by animateColorAsState(if (isSelected) Notee.colors.accent.copy(alpha = 0.16f) else Notee.colors.insetBg, tween(durationMillis = 120))
@@ -587,7 +589,7 @@ private fun GalleryFilters(state: NoteFilesGalleryState, filters: List<Pair<Gall
                         state.filter = filter
                         state.current = 0
                     }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = padding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
