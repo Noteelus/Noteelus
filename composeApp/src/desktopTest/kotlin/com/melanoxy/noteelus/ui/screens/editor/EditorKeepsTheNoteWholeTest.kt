@@ -263,8 +263,10 @@ class EditorKeepsTheNoteWholeTest {
             scene.attempt("⌦", TextRange(place), delete) { pressKey(Key.Delete) }
             scene.attempt("Tab", TextRange(place), setOf(if (inside == null) note.replaceRange(place, place, "\t") else note.replaceRange(inside.end, inside.end, "\t"))) { pressKey(Key.Tab) }
             scene.attempt("Entrée", TextRange(place), null) { pressKey(Key.Enter) }
-            scene.attempt("⌥⌫", TextRange(place), null) { pressKey(Key.Backspace, withAlt = true) }
-            scene.attempt("⌥⌦", TextRange(place), null) { pressKey(Key.Delete, withAlt = true) }
+            // The word taken out by the editor's own keys: just after an identifier or just before
+            // it, the identifier whole
+            scene.attempt("⌥⌫", TextRange(place), folds.firstOrNull { it.end == place }?.let { setOf(note.without(it)) }) { pressKey(Key.Backspace, withAlt = true) }
+            scene.attempt("⌥⌦", TextRange(place), folds.firstOrNull { it.start == place }?.let { setOf(note.without(it)) }) { pressKey(Key.Delete, withAlt = true) }
             scene.attempt("gras", TextRange(place), null) { pressKey(Key.B, withCommandKey = true) }
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n", prefix = "${failures.size} failures\n"))
