@@ -784,6 +784,17 @@
     <string name="snackbar_paste_no_room">A file could not be written, the disk may be full: nothing moved</string>
     <string name="sealed_export_folder">%1$s (encrypted)</string>
     <string name="sealed_export_readme_name">README.txt</string>
+    <string name="import_sealed_done">“%1$s” is back, locked: its password opens it</string>
+    <string name="import_sealed_here">“%1$s” is here already: nothing of it was imported</string>
+    <string name="import_sealed_no_key">The key file of “%1$s” is missing: nothing of it was imported</string>
+    <string name="import_sealed_key_damaged">The key file of “%1$s” is damaged: nothing of it was imported</string>
+    <string name="import_sealed_newer">“%1$s” was encrypted by a newer Noteelus: update the app, nothing of it was imported</string>
+    <string name="import_sealed_incomplete">“%1$s” is incomplete or damaged in this zip: nothing of it was imported</string>
+    <string name="import_sealed_clash">A note or a folder of “%1$s” is here already, in another container: nothing of it was imported</string>
+    <string name="import_sealed_no_room">A file of “%1$s” could not be written, the disk may be full: nothing of it was imported</string>
+    <string name="import_zip_unreadable">“%1$s” is not a zip that can be read: nothing of it was imported</string>
+    <string name="import_zip_unsafe">“%1$s” holds a path or a link that leaves its folder: nothing of it was imported</string>
+    <string name="import_zip_too_big">“%1$s” goes beyond what an import takes, in files or in bytes: nothing of it was imported</string>
     <string name="sealed_export_readme">This folder is the encrypted container “%1$s” of Noteelus, as it is kept: its notes, folders and files stay encrypted here. Only Noteelus opens them again, with its password or its recovery key.</string>
     <!-- What a screen reader says of an icon that has no words beside it -->
     <string name="a11y_node_expand">Expand</string>
