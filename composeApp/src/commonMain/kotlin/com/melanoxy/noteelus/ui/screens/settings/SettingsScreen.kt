@@ -270,6 +270,7 @@ fun SettingsScreen(
     val driveConflictQueue = LocalDriveConflictQueue.current
     val driveFolderId by remember(driveSync) { driveSync?.folderId ?: flowOf(null) }.collectAsState(null)
     val keptOutOfDrive by remember(driveSync) { driveSync?.keptOutOfDrive ?: MutableStateFlow(emptyList()) }.collectAsState()
+    val takenOutElsewhere by remember(driveSync) { driveSync?.takenOutElsewhere ?: MutableStateFlow(emptyList()) }.collectAsState()
 
     // The Drive warning of the window opens Réglages here: the screen scrolls to the Drive section
     val scrollState = rememberScrollState()
@@ -385,6 +386,9 @@ fun SettingsScreen(
                     folderId = driveFolderId?.takeIf { it.isNotBlank() },
                     onOpenFolder = { id -> uriHandler.openUri("https://drive.google.com/drive/folders/$id") },
                     keptOutOfDrive = keptOutOfDrive,
+                    onMerge = null,
+                    takenOutElsewhere = takenOutElsewhere,
+                    onFollowOut = { taken -> containerDialogs?.followOutHere(taken) },
                 ))
 
                 // VERROUILLAGE

@@ -12,6 +12,9 @@ import noteelus.composeapp.generated.resources.exit_here_too_not_you
 import noteelus.composeapp.generated.resources.exit_here_too_text
 import noteelus.composeapp.generated.resources.exit_here_too_title
 import noteelus.composeapp.generated.resources.exit_move_button
+import noteelus.composeapp.generated.resources.exit_unsealed_text
+import noteelus.composeapp.generated.resources.exit_unsealed_title
+import noteelus.composeapp.generated.resources.remove_encryption_button
 import noteelus.composeapp.generated.resources.explorer_tool_copy
 import noteelus.composeapp.generated.resources.move_out_button
 import noteelus.composeapp.generated.resources.move_out_some
@@ -49,7 +52,12 @@ class ExitLines(val title: ExitLine, val text: ExitLine?, val button: StringReso
 fun exitLinesOf(dialog: ContainerDialog.Exit): ExitLines {
     val name = dialog.container.name
     return when (val question = dialog.question) {
-        is ExitQuestion.Elsewhere -> ExitLines(
+        is ExitQuestion.Elsewhere -> if (question.isWhole) ExitLines(
+            ExitLine.Text(Res.string.exit_unsealed_title, listOf(name)),
+            ExitLine.Plural(Res.plurals.exit_unsealed_text, question.notes, listOf(question.notes)),
+            Res.string.remove_encryption_button,
+            ExitLine.Text(Res.string.exit_here_too_not_you),
+        ) else ExitLines(
             ExitLine.Text(Res.string.exit_here_too_title, listOf(name)),
             ExitLine.Plural(Res.plurals.exit_here_too_text, question.notes, listOf(question.notes, name)),
             Res.string.move_out_button,

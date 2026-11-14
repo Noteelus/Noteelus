@@ -782,6 +782,11 @@
     <plurals name="drive_taken_out_title"><item quantity="one">%1$d note of “%2$s” taken out on another device</item><item quantity="other">%1$d notes of “%2$s” taken out on another device</item></plurals>
     <string name="drive_taken_out_description">They stay encrypted here until the password of “%1$s” is typed on this device.</string>
     <string name="drive_taken_out_button">Take out here too…</string>
+    <string name="exit_unsealed_title">Remove the encryption of “%1$s” here too?</string>
+    <plurals name="exit_unsealed_text"><item quantity="one">It was removed on another device: %1$d note will no longer be encrypted here either.</item><item quantity="other">It was removed on another device: %1$d notes will no longer be encrypted here either.</item></plurals>
+    <string name="drive_unsealed_title">“%1$s” is no longer encrypted on another device</string>
+    <string name="drive_unsealed_description">It stays encrypted here until its password is typed on this device.</string>
+    <string name="drive_unsealed_button">Remove here too…</string>
     <!-- Two encryptions of one container, merged by the first device's password -->
     <string name="drive_merge_button">Merge…</string>
     <string name="merge_title">Merge “%1$s”</string>

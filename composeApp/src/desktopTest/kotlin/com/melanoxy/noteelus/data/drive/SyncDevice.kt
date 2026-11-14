@@ -75,8 +75,27 @@ class SyncDevice(
 
     fun fileOrNull(name: String): ByteArray? = storage.files["${storage.getStoragePath()}/$name"]
 
+    // What the owner of this device answers when a move out made on another device waits for the
+    // container's password here (the owner's decision of 14 November): yes, with the password, after
+    // each sync that leaves something waiting; no (Annuler); or nothing yet (asked later, by the test)
+    enum class Exits { SaysYes, Refuses, AskedLater }
+
+    var exits = Exits.SaysYes
+
+    // The password typed here for every container something waits for, locked or open (a test's
+    // owner opens the container to see the line; the yes itself opens nothing), then the sync that
+    // follows it. The containers answered
+    suspend fun sayYesToWhatWaits(password: String = CONTAINER_PASSWORD): List<String> {
+        val vault = vault ?: return emptyList()
+        return sync.takenOutEverywhere.mapNotNull { taken ->
+            val pass = vault.passToLeave(taken.container.id, password.toCharArray()).pass ?: return@mapNotNull null
+            if (sync.followOut(taken.container.uuid, pass)) taken.container.name else null
+        }
+    }
+
     suspend fun syncNow(): DriveSyncState {
         sync.syncNow()
+        if (exits == Exits.SaysYes) sayYesToWhatWaits()
         return sync.state.value
     }
 

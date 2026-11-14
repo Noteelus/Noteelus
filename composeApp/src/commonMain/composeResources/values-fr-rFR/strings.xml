@@ -777,6 +777,11 @@
     <plurals name="drive_taken_out_title"><item quantity="one">%1$d note de « %2$s » sortie sur un autre appareil</item><item quantity="other">%1$d notes de « %2$s » sorties sur un autre appareil</item></plurals>
     <string name="drive_taken_out_description">Elles restent chiffrées ici tant que le mot de passe de « %1$s » n'est pas tapé sur cet appareil.</string>
     <string name="drive_taken_out_button">Sortir aussi ici…</string>
+    <string name="exit_unsealed_title">Retirer le chiffrement de « %1$s » ici aussi ?</string>
+    <plurals name="exit_unsealed_text"><item quantity="one">Il a été retiré sur un autre appareil : %1$d note ne sera plus chiffrée ici non plus.</item><item quantity="other">Il a été retiré sur un autre appareil : %1$d notes ne seront plus chiffrées ici non plus.</item></plurals>
+    <string name="drive_unsealed_title">« %1$s » n'est plus chiffré sur un autre appareil</string>
+    <string name="drive_unsealed_description">Il reste chiffré ici tant que son mot de passe n'est pas tapé sur cet appareil.</string>
+    <string name="drive_unsealed_button">Retirer aussi ici…</string>
     <!-- Deux chiffrements d'un conteneur, fusionnés par le mot de passe du premier appareil -->
     <string name="drive_merge_button">Fusionner…</string>
     <string name="merge_title">Fusionner « %1$s »</string>

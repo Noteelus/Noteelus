@@ -641,10 +641,9 @@ class ContainerVault(
 
     // « Sortir de « Coffre » ? » answered: the password must open the key file (this device's, or the
     // one Drive brought, as the unlock tries them), with the unlock's own count of wrong tries and its
-    // wait, so that nothing can be tried faster here. A container locked meanwhile opens with it. The
-    // key it opened is wiped: the pass is the proof, never a key
+    // wait, so that nothing can be tried faster here. It opens nothing: the key it opened is wiped, the
+    // pass is the proof, never a key (a locked container is opened by its unlock, as before)
     suspend fun passToLeave(containerId: Long, password: CharArray): ExitAnswer {
-        var unlocked: ContainerEntity? = null
         var pass: ExitPass? = null
         val answer = turns.withLock {
             val cipher = cipher ?: return@withLock VaultAnswer.Unavailable
@@ -655,14 +654,10 @@ class ContainerVault(
             } ?: return@withLock VaultAnswer.KeyFileDamaged
             answerOf(container.uuid, opening) { key ->
                 adoptIfDrives(container.uuid, keyFile)
-                if (isOpen(container.uuid)) key.wipe() else {
-                    opened(container, key)
-                    unlocked = container
-                }
+                key.wipe()
                 pass = mutex.withLock { ExitPass(container.uuid, now()).also { passes += it } }
             }
         }
-        unlocked?.let { afterUnlock(it) }
         return ExitAnswer(answer, pass)
     }
 
